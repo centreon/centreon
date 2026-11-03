@@ -9,14 +9,15 @@ msgstr ""
 "Project-Id-Version: Centreon web\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2025-01-01 00:00+0000\n"
-"Last-Translator: Automatically generated\n"
-"Language-Team: Centreon Team\n"
+"PO-Revision-Date: 2026-11-04 16:34+0000\n"
+"Last-Translator: admin <noreply@centreon.com>\n"
+"Language-Team: English (United States) <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/24-10/web-messages-24-10/en_US/>\n"
 "Language: en_US\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 2026.10.1\n"
 
 #: centreon/www/install/smarty_translate.php
 msgid " + Add a new entry"
@@ -66,7 +67,7 @@ msgstr "'%s' service name already exists for host ID %d"
 
 #: centreon/www/include/monitoring/external_cmd/popup/massive_downtime.php
 msgid "*The timezone used is configured on your user settings"
-msgstr "*The timezone used is configured on your user settings"
+msgstr "*The timezone used is configured in your user settings"
 
 #: centreon/www/install/front_translate.php
 msgid "/*+&"
@@ -661,7 +662,7 @@ msgstr "Add a Data Source Template"
 #: centreon/www/include/configuration/configObject/service_dependency/formServiceDependency.php
 #: centreon/www/include/configuration/configObject/servicegroup_dependency/formServiceGroupDependency.php
 msgid "Add a Dependency"
-msgstr "Add a Dependency"
+msgstr "Add a dependency"
 
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 msgid "Add a Graph Template"
@@ -1879,7 +1880,7 @@ msgstr "Before last year"
 #: centreon/www/include/reporting/dashboard/csvExport/csv_ServiceGroupLogs.php
 #: centreon/www/include/reporting/dashboard/csvExport/csv_ServiceLogs.php
 msgid "Begin date"
-msgstr "Begin date"
+msgstr "Start date"
 
 #: centreon/www/install/front_translate.php
 msgid "Better"
@@ -10919,7 +10920,7 @@ msgstr "No resource found"
 
 #: centreon/www/install/front_translate.php
 msgid "No result found"
-msgstr "No result found"
+msgstr "No results found"
 
 #: centreon/www/install/front_translate.php
 msgid "No results found"
@@ -18643,8 +18644,8 @@ msgstr "24x7"
 msgid "<b><i>Help :</i></b> Select image folders that can be seen by associated users."
 msgstr "<b><i>Help :</i></b> Select image folders that can be seen by associated users."
 
-#, php-format
 #: unknown
+#, php-format
 msgid "A poller/agent configuration is already associated with poller ID(s) '%s'"
 msgstr "A poller/agent configuration is already associated with poller ID(s) '%s'"
 
@@ -18792,8 +18793,8 @@ msgstr "CA (.crt, .cert, .cer)"
 msgid "Calculations based on time period"
 msgstr "Calculations based on time period"
 
-#, php-format
 #: unknown
+#, php-format
 msgid ""
 "Centreon Broker's configuration directory '%s' does not exist and could not\n"
 "                                             be created for monitoring engine '%s'. Please check its path or create it"
@@ -18817,8 +18818,8 @@ msgstr "Clock / Timer"
 msgid "Condensed"
 msgstr "Condensed"
 
-#, php-format
 #: unknown
+#, php-format
 msgid ""
 "Could not find configuration directory '%s' for monitoring engine '%s'.\n"
 "                                 Please check its path or create it"
@@ -19246,8 +19247,8 @@ msgstr "Logarithmic"
 msgid "MBI reporting widgets"
 msgstr "MBI reporting widgets"
 
-#, php-format
 #: unknown
+#, php-format
 msgid "Max file size: %s"
 msgstr "Max file size: %s"
 
@@ -19339,8 +19340,8 @@ msgstr "Pie chart"
 msgid "Please note that domains outside your organization must be authorized in your Apache configuration."
 msgstr "Please note that domains outside your organization must be authorized in your Apache configuration."
 
-#, php-format
 #: unknown
+#, php-format
 msgid "Poller ID #%d is the only one linked to poller/agent configuration ID #%d"
 msgstr "Poller ID #%d is the only one linked to poller/agent configuration ID #%d"
 
@@ -19544,8 +19545,8 @@ msgstr "Success (OK/Up)"
 msgid "The min value must be lower than the max value."
 msgstr "The min value must be lower than the max value."
 
-#, php-format
 #: unknown
+#, php-format
 msgid "The poller/agent configuration name '%s' already exists"
 msgstr "The poller/agent configuration name '%s' already exists"
 
@@ -19673,8 +19674,8 @@ msgstr "Your changes will not be saved if you leave regex mode."
 msgid "Zero-centered"
 msgstr "Zero-centered"
 
-#, php-format
 #: unknown
+#, php-format
 msgid "[%s] The value \"%s\" was expected to be a valid ip address or domain name"
 msgstr "[%s] The value \"%s\" was expected to be a valid ip address or domain name"
 
