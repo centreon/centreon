@@ -5,15 +5,15 @@ msgstr ""
 "Project-Id-Version: Centreon web 2.x\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2026-03-20 10:47+0000\n"
-"Last-Translator: Cécile GENIER <cgenier@centreon.com>\n"
-"Language-Team: Spanish <https://translate.apps.centreon.com/projects/centreon-infra-monitoring/24-10/web-messages-24-10/es/>\n"
+"PO-Revision-Date: 2026-11-04 16:34+0000\n"
+"Last-Translator: admin <noreply@centreon.com>\n"
+"Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/24-10/web-messages-24-10/es/>\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.14.3\n"
+"X-Generator: Weblate 2026.10.1\n"
 
 #: centreon/www/install/smarty_translate.php
 msgid " + Add a new entry"
@@ -483,7 +483,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Actions"
-msgstr "Comportamiento"
+msgstr "Acciones"
 
 #: centreon/www/install/menu_translation.php
 msgid "Actions Access"
@@ -2111,7 +2111,7 @@ msgstr "No se puede escribir en el directorio"
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Cancel"
-msgstr "anular"
+msgstr "Cancelar"
 
 #: centreon/www/install/front_translate.php
 msgid "Cancel notification creation"
@@ -2981,7 +2981,7 @@ msgstr ""
 #: centreon/www/include/options/media/images/syncDir.php
 #: centreon/www/install/front_translate.php
 msgid "Close"
-msgstr "cerca"
+msgstr "Cerrar"
 
 #: centreon/www/install/front_translate.php
 msgid "Close a ticket"
@@ -3413,7 +3413,7 @@ msgstr "Configurar el servicio"
 
 #: centreon/www/install/front_translate.php
 msgid "Confirm"
-msgstr ""
+msgstr "Confirmar"
 
 #: centreon/www/include/Administration/myAccount/formMyAccount.php
 #: centreon/www/include/configuration/configObject/contact/formContact.php
@@ -5138,7 +5138,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Drop or"
-msgstr ""
+msgstr "Arrastrar o"
 
 #: centreon/www/install/front_translate.php
 msgid "Drop or select a file"
@@ -22155,8 +22155,8 @@ msgstr "La última vez en un estado desconocido."
 msgid "Last warning time"
 msgstr "Última vez en una advertencia estatal"
 
-#, php-format
 #: unknown
+#, php-format
 msgid "Latency detected on %s; check configuration for better optimisation"
 msgstr "Latencia detectada en %s; Compruebe la configuración para una mejor optimización"
 
@@ -23269,8 +23269,8 @@ msgstr "Color del texto"
 msgid "The CSRF * token is invalid, please click"
 msgstr "El token * CSRF no es válido, haga clic aquí"
 
-#, php-format
 #: unknown
+#, php-format
 msgid "The SQL files are located in %s"
 msgstr "Los archivos SQL se encuentran en %s"
 
