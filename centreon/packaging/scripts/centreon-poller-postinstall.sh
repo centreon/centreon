@@ -52,6 +52,14 @@ view centreon included .1.3.6.1" \
     -e "/^access.*$/i\
 access notConfigGroup \"\" any noauth exact centreon none none" \
     /etc/snmp/snmpd.conf
+  # el10 net-snmp no longer maps the public community to notConfigGroup (el9 does): add it, loopback only
+  if grep -q '^access notConfigGroup ' /etc/snmp/snmpd.conf && ! grep -q '^group\s\+notConfigGroup\s' /etc/snmp/snmpd.conf; then
+    sed -i '/^view centreon /i\
+com2sec notConfigUser 127.0.0.1 public\
+com2sec6 notConfigUser ::1 public\
+group notConfigGroup v1 notConfigUser\
+group notConfigGroup v2c notConfigUser' /etc/snmp/snmpd.conf
+  fi
 }
 
 fixPluginsPermissions() {
