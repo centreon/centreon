@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Centreon web 2.x\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2026-11-19 09:34+0000\n"
+"PO-Revision-Date: 2026-11-20 10:34+0000\n"
 "Last-Translator: admin <noreply@centreon.com>\n"
 "Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/develop/web-messages/es/>\n"
 "Language: es_ES\n"
@@ -6338,7 +6338,7 @@ msgstr ""
 #: centreon/src/Centreon/Domain/HostConfiguration/Exception/HostConfigurationServiceException.php
 #, php-format
 msgid "Error on updating a host (Reason: %s)"
-msgstr ""
+msgstr "Error al actualizar un host (Motivo: %s)"
 
 #: centreon/src/Centreon/Domain/HostConfiguration/Exception/HostMacroServiceException.php
 #, php-format
@@ -8771,7 +8771,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Filters"
-msgstr "filtros"
+msgstr "Filtros"
 
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/react_translation.php
@@ -9116,7 +9116,7 @@ msgstr ""
 #: centreon/www/include/monitoring/recurrentDowntime/ajaxForms.php
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
 msgid "Friday"
-msgstr "viernes"
+msgstr "Viernes"
 
 #: centreon/www/class/centreonWidget/Params/Date.class.php
 #: centreon/www/include/reporting/dashboard/initReport.php
@@ -9180,7 +9180,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configCentreonBroker/formCentreonBroker.php
 msgid "General"
-msgstr "general"
+msgstr "General"
 
 #: centreon/www/api/class/centreon_home_customview.class.php
 #: centreon/www/include/Administration/myAccount/formMyAccount.php
@@ -9658,7 +9658,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Host"
-msgstr "anfitrión"
+msgstr "Host"
 
 #: centreon/src/Core/Host/Application/Exception/HostException.php
 #, php-format
@@ -9876,7 +9876,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Host category"
-msgstr "Categoría de anfitriones"
+msgstr "Categoría de host"
 
 #: centreon/src/Centreon/Domain/HostConfiguration/Exception/HostCategoryException.php
 #, php-format
@@ -9915,7 +9915,7 @@ msgstr "Escaladas d`hôtes"
 
 #: centreon/www/install/front_translate.php
 msgid "Host group"
-msgstr ""
+msgstr "Grupo de host"
 
 #: centreon/src/Centreon/Domain/HostConfiguration/Exception/HostGroupException.php
 #, php-format
@@ -10300,13 +10300,13 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Hour"
-msgstr ""
+msgstr "Hora"
 
 #: centreon/www/include/monitoring/external_cmd/popup/massive_downtime.php
 #: centreon/www/include/monitoring/recurrentDowntime/ajaxForms.php
 #: centreon/www/install/front_translate.php
 msgid "Hours"
-msgstr "horas"
+msgstr "Horas"
 
 #: centreon/www/include/configuration/configObject/timeperiod/renderTimeperiod.php
 msgid "Hover on timeline to see more information"
@@ -10917,7 +10917,7 @@ msgstr ""
 msgid ""
 "It's possible to specify the criteria you precisely want to search, by using "
 "the following syntax:"
-msgstr ""
+msgstr "Es posible especificar precisamente los criterios que desea buscar utilizando la siguiente sintaxis:"
 
 #: centreon/www/install/menu_translation.php
 msgid "Knowledge Base"
@@ -11466,7 +11466,7 @@ msgstr "Hosts enlazados"
 
 #: centreon/www/include/configuration/configResources/formResources.php
 msgid "Linked Instances"
-msgstr "Vinculado al coleccionista"
+msgstr "Instancias vinculadas"
 
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
 #: centreon/www/include/configuration/configObject/servicegroup/formServiceGroup.php
@@ -11901,7 +11901,7 @@ msgstr "MIBs"
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
 msgid "Macro name"
-msgstr "Nombre de la macro"
+msgstr "Nombre de macro"
 
 #: centreon/src/Centreon/Domain/Monitoring/Exception/MonitoringServiceException.php
 msgid "Macro passwords cannot be detected"
@@ -11910,7 +11910,7 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
 msgid "Macro value"
-msgstr "Valor de la macro"
+msgstr "Valor de macro"
 
 #: centreon/www/include/configuration/configNagios/formNagios.php
 #: centreon/www/include/configuration/configObject/host/formHost.php
@@ -12027,7 +12027,7 @@ msgstr "Nombre obligatorio"
 
 #: centreon/www/include/views/componentTemplates/formComponentTemplate.php
 msgid "Manual"
-msgstr "definido"
+msgstr "Manual"
 
 #: centreon/www/install/front_translate.php
 msgid "Manual refresh"
@@ -12390,7 +12390,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Minute"
-msgstr ""
+msgstr "Minuto"
 
 #: centreon/www/include/monitoring/external_cmd/popup/massive_downtime.php
 #: centreon/www/include/monitoring/recurrentDowntime/ajaxForms.php
@@ -12735,7 +12735,7 @@ msgstr ""
 #: centreon/www/include/monitoring/recurrentDowntime/ajaxForms.php
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
 msgid "Monday"
-msgstr "lunes"
+msgstr "Lunes"
 
 #: centreon/www/install/front_translate.php
 msgid "Monitored hosts"
@@ -12810,7 +12810,7 @@ msgstr "Información sobre el motor de supervisión."
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/install/front_translate.php
 msgid "Monitoring server"
-msgstr ""
+msgstr "Servidor de supervisión"
 
 #: centreon/src/Centreon/Infrastructure/HostConfiguration/Repository/HostConfigurationRepositoryRDB.php
 #, php-format
@@ -12844,7 +12844,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Month"
-msgstr ""
+msgstr "Mes"
 
 #: centreon/www/install/dashboard_widgets.php
 msgid "Monthly"
@@ -12857,7 +12857,7 @@ msgstr "mensual"
 
 #: centreon/www/install/front_translate.php
 msgid "Months"
-msgstr ""
+msgstr "Meses"
 
 #: centreon/www/install/front_translate.php
 msgid "More"
@@ -12870,7 +12870,7 @@ msgstr ""
 #: centreon/www/widgets/host-monitoring/src/toolbar.php
 #: centreon/www/widgets/service-monitoring/src/toolbar.php
 msgid "More actions"
-msgstr "Otras acciones"
+msgstr "Más acciones"
 
 #: centreon/www/include/Administration/parameters/ldap/list.php
 #: centreon/www/include/Administration/performance/viewData.php
@@ -12916,7 +12916,7 @@ msgstr "Otras acciones"
 #: centreon/www/include/views/graphTemplates/listGraphTemplates.php
 #: centreon/www/include/views/virtualMetrics/listVirtualMetrics.php
 msgid "More actions..."
-msgstr "Otras acciones ..."
+msgstr "Más acciones..."
 
 #: centreon/www/include/configuration/configNagios/formNagios.php
 msgid "More detailed information"
@@ -13059,11 +13059,11 @@ msgstr "N/A"
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Name"
-msgstr "apellido"
+msgstr "Nombre"
 
 #: centreon/www/include/Administration/myAccount/formMyAccount.php
 msgid "Name already in use"
-msgstr "Nombre ya usado"
+msgstr "Nombre ya en uso"
 
 #: centreon/www/include/views/componentTemplates/formComponentTemplate.php
 #: centreon/www/include/views/virtualMetrics/formVirtualMetrics.php
@@ -13337,7 +13337,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "No results found"
-msgstr ""
+msgstr "No se encontraron resultados"
 
 #: centreon/www/install/front_translate.php
 msgid "No service found"
