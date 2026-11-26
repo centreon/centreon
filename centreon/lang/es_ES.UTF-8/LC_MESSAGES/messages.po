@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Centreon web 2.x\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2026-11-25 10:34+0000\n"
+"PO-Revision-Date: 2026-11-27 13:34+0000\n"
 "Last-Translator: admin <noreply@centreon.com>\n"
 "Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/develop/web-messages/es/>\n"
 "Language: es_ES\n"
@@ -1230,7 +1230,7 @@ msgstr "El alias ya existe"
 #: centreon/www/install/dashboard_widgets.php
 #: centreon/www/install/front_translate.php
 msgid "All"
-msgstr "todos"
+msgstr "Todos"
 
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
 msgid "All Comments for this service"
@@ -1515,7 +1515,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Apply"
-msgstr "aplicar"
+msgstr "Aplicar"
 
 #: centreon/www/include/views/graphs/graphs.php
 msgid "Apply Period"
@@ -10693,7 +10693,7 @@ msgstr "Instalación completada"
 
 #: centreon/www/install/front_translate.php
 msgid "Installed"
-msgstr "instalado"
+msgstr "Instalado"
 
 #: centreon/www/install/front_translate.php
 msgid "Installed plugins"
@@ -11285,7 +11285,7 @@ msgstr "Última vez"
 #: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 #: centreon/www/install/front_translate.php
 msgid "Last update"
-msgstr "última actualización"
+msgstr "Última actualización"
 
 #: centreon/www/include/Administration/corePerformance/nagiosStats.php
 #: centreon/www/install/dashboard_widgets.php
@@ -11335,7 +11335,7 @@ msgstr ""
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 #: centreon/www/install/dashboard_widgets.php
 msgid "Legend"
-msgstr "leyenda"
+msgstr "Leyenda"
 
 #: centreon/www/include/views/componentTemplates/formComponentTemplate.php
 msgid "Legend Name"
@@ -12861,7 +12861,7 @@ msgstr "Meses"
 
 #: centreon/www/install/front_translate.php
 msgid "More"
-msgstr ""
+msgstr "Más"
 
 #: centreon/www/include/configuration/configObject/service_categories/listServiceCategories.php
 #: centreon/www/include/configuration/configResources/listResources.php
@@ -13737,7 +13737,7 @@ msgstr "OID"
 #: centreon/www/include/reporting/dashboard/xmlInformations/initXmlFeed.php
 #: centreon/www/install/front_translate.php
 msgid "OK"
-msgstr "DE ACUERDO"
+msgstr "OK"
 
 #: centreon/www/install/front_translate.php
 msgid "OK status services"
@@ -19020,7 +19020,7 @@ msgstr "Consejos"
 #: centreon/www/include/home/customViews/index.php
 #: centreon/www/install/front_translate.php
 msgid "Title"
-msgstr "título"
+msgstr "Título"
 
 #: centreon/www/class/centreonWidget/Params/Date.class.php
 #: centreon/www/install/front_translate.php
@@ -19512,7 +19512,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Update"
-msgstr ""
+msgstr "Actualizar"
 
 #: centreon/www/install/front_translate.php
 msgid "Update agent configuration"
@@ -19520,7 +19520,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Update all"
-msgstr ""
+msgstr "Actualizar todo"
 
 #: centreon/src/Core/Platform/Application/UseCase/UpdateVersions/UpdateVersionsException.php
 msgid "Update already in progress"
@@ -24933,7 +24933,7 @@ msgstr "Registro de datos de rendimiento en la tabla `data_bin`"
 
 #: unknown
 msgid "Subscription"
-msgstr "suscripción"
+msgstr "Suscripción"
 
 #: unknown
 msgid "Support"
