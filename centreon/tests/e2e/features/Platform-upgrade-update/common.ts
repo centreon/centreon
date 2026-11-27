@@ -728,7 +728,9 @@ Then('every database migration should be executed', () => {
     );
     // The core sets, and those of the modules shipping migrations.
     expect(pending).not.to.be.empty;
-    pending.forEach((value) => expect(value).to.equal('-'));
+    for (const value of pending) {
+      expect(value).to.equal('-');
+    }
   });
 
   [
