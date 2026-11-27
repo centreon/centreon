@@ -223,19 +223,30 @@ final class WizardStepsTest extends TestCase
     }
 
     /**
-     * @return array{string, int} the version announced, and the bytes it added to the upgrade log
+     * @return array{string, int} the version announced, and the bytes it wrote to the upgrade log
      */
     private function targetVersion(string $legacy): array
     {
-        $output = $this->runCode(\sprintf(
-            'include \'www/install/steps/functions.php\'; $log = ' . \Adaptation\Log\LoggerUpgrade::class . '::logFile(); clearstatcache();'
-            . ' $size = is_file($log) ? filesize($log) : 0; $version = getUpgradeTargetVersion(%s); clearstatcache();'
-            . ' echo $version, "\\n", (is_file($log) ? filesize($log) : 0) - $size;',
-            var_export($legacy, true),
-        ));
-        [$version, $logged] = explode("\n", trim($output)) + ['', ''];
+        // A log directory of the test's own: the configured one may not be writable.
+        $logDirectory = sys_get_temp_dir() . '/wizard-steps-' . bin2hex(random_bytes(8));
+        $filesystem = new Filesystem();
+        $filesystem->mkdir($logDirectory);
 
-        return [$version, (int) $logged];
+        try {
+            $output = $this->runCode(\sprintf(
+                "define('_CENTREON_LOG_', %s); include 'www/install/steps/functions.php'; echo getUpgradeTargetVersion(%s);",
+                var_export($logDirectory, true),
+                var_export($legacy, true),
+            ));
+            $logged = 0;
+            foreach (glob($logDirectory . '/*.upgrade.log') ?: [] as $log) {
+                $logged += (int) filesize($log);
+            }
+
+            return [trim($output), $logged];
+        } finally {
+            $filesystem->remove($logDirectory);
+        }
     }
 
     /**
