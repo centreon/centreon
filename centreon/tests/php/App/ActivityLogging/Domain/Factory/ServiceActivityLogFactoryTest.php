@@ -87,7 +87,7 @@ final class ServiceActivityLogFactoryTest extends TestCase
         self::assertSame(42, $activityLog->target->id->value);
         self::assertSame('web-check', $activityLog->target->name->value);
         self::assertSame(TargetTypeEnum::Service, $activityLog->target->type);
-        self::assertSame(1, $activityLog->actor->id->value);
+        self::assertSame(1, $activityLog->actor?->id->value);
         self::assertSame($firedAt, $activityLog->performedAt);
         self::assertSame([
             'service_name' => 'web-check',

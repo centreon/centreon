@@ -33,7 +33,8 @@ final class ActivityLog
     public function __construct(
         private ?ActivityLogId $id,
         public readonly ActionEnum $action,
-        public readonly Actor $actor,
+        /** null for a change made by the system, not by a contact */
+        public readonly ?Actor $actor,
         public readonly Target $target,
         public readonly array $details = [],
         public readonly \DateTimeImmutable $performedAt = new \DateTimeImmutable(),

@@ -26,6 +26,8 @@ namespace Tests\App\ActivityLogging\Infrastructure\Double;
 use App\ActivityLogging\Domain\Aggregate\ActivityLog;
 use App\ActivityLogging\Domain\Aggregate\ActivityLogId;
 use App\ActivityLogging\Domain\Repository\ActivityLogRepository;
+use App\ActivityLogging\Domain\Repository\Criteria\ActivityLogCriteria;
+use App\Shared\Domain\Collection;
 
 final class FakeActivityLogRepository implements ActivityLogRepository
 {
@@ -65,5 +67,10 @@ final class FakeActivityLogRepository implements ActivityLogRepository
     public function find(ActivityLogId $id): ?ActivityLog
     {
         return $this->activityLogs[$id->value] ?? null;
+    }
+
+    public function findAll(ActivityLogCriteria $criteria): Collection
+    {
+        return new Collection([], ActivityLog::class);
     }
 }

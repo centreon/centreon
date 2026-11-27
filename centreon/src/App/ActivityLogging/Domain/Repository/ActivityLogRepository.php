@@ -25,6 +25,8 @@ namespace App\ActivityLogging\Domain\Repository;
 
 use App\ActivityLogging\Domain\Aggregate\ActivityLog;
 use App\ActivityLogging\Domain\Aggregate\ActivityLogId;
+use App\ActivityLogging\Domain\Repository\Criteria\ActivityLogCriteria;
+use App\Shared\Domain\Collection;
 
 interface ActivityLogRepository
 {
@@ -33,4 +35,13 @@ interface ActivityLogRepository
     public function count(): int;
 
     public function find(ActivityLogId $id): ?ActivityLog;
+
+    /**
+     * One page of the logs matching the criteria, most recent first unless sorted otherwise. Only the logs
+     * of an identified target, with a known type and a known action, are read; no total is computed.
+     * The logs come without their details.
+     *
+     * @return Collection<ActivityLog>
+     */
+    public function findAll(ActivityLogCriteria $criteria): Collection;
 }
