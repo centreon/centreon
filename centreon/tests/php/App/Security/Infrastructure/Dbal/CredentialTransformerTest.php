@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Infrastructure\Dbal;
 
+use App\ActivityLogging\Domain\Security\ActivityLogPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostSeverityPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
@@ -68,6 +69,27 @@ final class CredentialTransformerTest extends TestCase
         yield 'cloud admin' => [false, true, false, true];
 
         yield 'both' => [true, true, true, true];
+    }
+
+    /**
+     * The legacy "Administration > Logs" page, read-only or read/write, lets its users read every activity log.
+     */
+    #[DataProvider('logsTopologyProvider')]
+    public function testLogsTopologyGrantsActivityLogRead(string $topology): void
+    {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, topologyPermissions: [$topology]);
+
+        self::assertTrue($credential->isPermissionGranted(new Permission(ActivityLogPermissionEnum::CanRead->value)));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function logsTopologyProvider(): iterable
+    {
+        yield 'read' => ['ROLE_ADMINISTRATION_LOGS_R'];
+
+        yield 'read/write' => ['ROLE_ADMINISTRATION_LOGS_RW'];
     }
 
     /**
