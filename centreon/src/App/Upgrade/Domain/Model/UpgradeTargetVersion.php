@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace App\Upgrade\Domain\Model;
 
 /**
- * The version a platform is recorded at once its Centreon Web migration sets ran.
+ * The version a platform is recorded at once its Centreon Web migration sets ran, which the upgrade wizard announces beforehand.
  */
 final class UpgradeTargetVersion
 {
