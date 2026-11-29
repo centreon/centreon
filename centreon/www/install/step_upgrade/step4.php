@@ -222,7 +222,7 @@ $template->display('content.tpl');
           } else {
             jQuery('td[name="engine.context"]').html("<span style='color:red;'>" + data['msg'] + '</span>');
             engineContextFailed = true;
-            // As before the modules step: the modules and the cache do not depend on it.
+            // Not blocking: the modules and the cache do not depend on it.
             onSuccess();
           }
         },
