@@ -154,14 +154,14 @@ $template->display('content.tpl');
             });
     }
 
+    // Refresh replays the modules step: it is offered once the step is over.
+    let engineContextFailed = false;
+
     /**
      * Run the steps following the legacy scripts, also on a refresh once they all passed
      *
      * @return void
      */
-    // Refresh replays the modules step: it is offered once the step is over.
-    let engineContextFailed = false;
-
     function finishUpgrade() {
         migrateDatabases(function () {
             generateEngineContextConfiguration(updateModules);
