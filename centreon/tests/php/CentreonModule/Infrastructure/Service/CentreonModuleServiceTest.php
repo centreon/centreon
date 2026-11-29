@@ -81,6 +81,23 @@ class CentreonModuleServiceTest extends TestCase
         $this->assertSame(['bam'], array_map(static fn (Module $module): string => $module->getId(), $updated));
     }
 
+    public function testUpdateAllSkipsADependencyUpdatedByAModuleThatThenFailed(): void
+    {
+        $source = $this->createMock(ModuleSource::class);
+        $source->method('getList')->willReturn([$this->module('bam', updated: false), $this->module('license-manager', updated: false)]);
+        $source->method('getDetail')->willReturnMap([
+            ['license-manager', $this->module('license-manager', updated: true)],
+        ]);
+        $source->expects($this->once())->method('update')->with('bam')->willThrowException(new \Exception('upgrade.sql failed'));
+
+        try {
+            $this->service($source)->updateAll(ModuleSource::TYPE);
+            $this->fail('The failure must be reported');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Some updates failed. bam: upgrade.sql failed', $exception->getMessage());
+        }
+    }
+
     public function testUpdateAllReadsAModuleAgainOnlyOnceAnotherWasAttempted(): void
     {
         $source = $this->createMock(ModuleSource::class);

@@ -169,14 +169,16 @@ class CentreonModuleService
     {
         $updated = [];
         $failures = [];
-        $attempted = false;
+        $first = true;
         foreach ($this->getOutdated($type) as $outdated) {
+            // Possibly upgraded as a dependency of one attempted before, even a failed one.
+            $recheck = ! $first;
+            $first = false;
+
             try {
-                // Possibly upgraded as a dependency of one attempted before.
-                $entity = $attempted
+                $entity = $recheck
                     ? $this->updateIfOutdated($outdated->getId(), $type)
                     : $this->update($outdated->getId(), $type);
-                $attempted = true;
             } catch (\Throwable $exception) {
                 LoggerUpgrade::create()->error(
                     InstalledVersions::getRootPackage()['pretty_version'],

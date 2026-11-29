@@ -753,9 +753,6 @@ Then('every database migration should be executed', () => {
 });
 
 Then('the outdated module should be upgraded', () => {
-  cy.contains('td', `Module ${outdatedModule} upgrade`)
-    .next()
-    .should('have.text', 'OK');
   cy.requestOnDatabase({
     database: 'centreon',
     query: `SELECT mod_release FROM modules_informations WHERE name = '${outdatedModule}'`
