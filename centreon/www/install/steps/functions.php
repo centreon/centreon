@@ -223,10 +223,7 @@ function runDatabaseMigrations(): ?string
 }
 
 /**
- * Asked to the new kernel, which records it once the update ran.
- *
- * @return string the version the update reaches, or the one of the legacy scripts when it cannot be told: it is only
- *                announced
+ * @return string the version the update reaches, falling back to $lastLegacyVersion
  */
 function getUpgradeTargetVersion(string $lastLegacyVersion): string
 {

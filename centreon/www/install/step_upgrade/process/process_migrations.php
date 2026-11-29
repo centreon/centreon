@@ -35,10 +35,14 @@ $error = runDatabaseMigrations();
 if ($error === null) {
     // Shown by the last step: the migrations may record a later version than the legacy scripts.
     try {
-        $version = (new CentreonDB())->fetchOne(
-            'SELECT `value` FROM `informations` WHERE `key` = :key',
-            QueryParameters::create([QueryParameter::string('key', 'version')])
-        );
+        $db = new CentreonDB();
+        $queryBuilder = $db->createQueryBuilder();
+        $query = $queryBuilder
+            ->select('`value`')
+            ->from('`informations`')
+            ->where($queryBuilder->expr()->equal('`key`', ':key'))
+            ->getQuery();
+        $version = $db->fetchOne($query, QueryParameters::create([QueryParameter::string('key', 'version')]));
         if (is_string($version) && $version !== '') {
             $_SESSION['CURRENT_VERSION'] = $version;
         }

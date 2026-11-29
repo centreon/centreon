@@ -1706,8 +1706,8 @@ function play_update_api () {
 	fi
 	local module
 	for module in "${outdated_modules[@]}"; do
-		# The cache is cleared once, below: HTTP errors must not prevent it.
-		API_EXTRA_OK="500 502 504" api_curl "update of ${module} module" "$api_body" \
+		# Not 502/504: the update may still run behind a gateway timeout, and the next one would overlap it.
+		API_EXTRA_OK="500" api_curl "update of ${module} module" "$api_body" \
 			"${central_ip}/centreon/api/index.php?object=centreon_module&action=update&id=${module}&type=module&clearCache=0" \
 			--request POST \
 			--header "centreon-auth-token: ${tokenv1}"
