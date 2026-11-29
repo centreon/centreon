@@ -154,7 +154,7 @@ $template->display('content.tpl');
             });
     }
 
-    // Refresh replays the modules step: it is offered once the step is over.
+    // Offers Refresh next to Next when the engine context creation failed.
     let engineContextFailed = false;
 
     /**

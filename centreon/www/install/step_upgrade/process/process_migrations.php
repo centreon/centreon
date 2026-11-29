@@ -19,6 +19,8 @@
  *
  */
 
+declare(strict_types=1);
+
 use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use Adaptation\Log\LoggerUpgrade;

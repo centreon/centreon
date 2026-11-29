@@ -19,6 +19,8 @@
  *
  */
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../functions.php';
 
 set_time_limit(0);
