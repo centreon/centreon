@@ -19,6 +19,8 @@
  *
  */
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../../steps/functions.php';
 
 use Adaptation\Log\LoggerUpgrade;
@@ -95,7 +97,7 @@ switch ($_POST['action'] ?? '') {
             echo json_encode(['result' => 0, 'msg' => 'OK'], JSON_THROW_ON_ERROR);
         } catch (Throwable $exception) {
             $logFailure('Clearing the cache after updating the modules failed', $exception);
-            // Blocking, as the application cache generation always was.
+            // Blocking: the application needs its cache.
             echo json_encode(['result' => 1, 'msg' => $format($exception->getMessage())], JSON_THROW_ON_ERROR);
         }
 
