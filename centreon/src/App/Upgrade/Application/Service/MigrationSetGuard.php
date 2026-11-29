@@ -33,6 +33,7 @@ use App\Upgrade\Domain\Service\MigrationSetLockerInterface;
 
 /**
  * Runs the migration or rollback of a set under its lock: its own for an installed module, the update one for the Centreon Web sets.
+ * The platform update migrates the modules while holding the update one.
  */
 final readonly class MigrationSetGuard
 {
