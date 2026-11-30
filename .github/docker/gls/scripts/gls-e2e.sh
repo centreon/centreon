@@ -1492,6 +1492,11 @@ svc_realtime() { # both services enabled in centreon_storage
     WHERE h.name='$SVC_HOST' AND s.description IN ('GLS-eth0','GLS-eth1') AND s.enabled=1")" == 2 ]]
 }
 svc_reloaded() { jq -e --argjson p "$1" '(.result.pollers_reloaded // []) | map(tostring) | index($p | tostring) != null' "$PRIV_DIR/scan.json" >/dev/null 2>&1; }
+svc_no_reload_errors() { # svc_no_reload_errors <label>: result.reload_errors absent or empty in the last scan
+  jq -e '(.result.reload_errors // []) | length == 0' "$PRIV_DIR/scan.json" >/dev/null 2>&1 \
+    && record "svc-apply: $1 scan has no reload_errors" ok \
+    || record "svc-apply: $1 scan has no reload_errors" ko "$(jq -c '.result.reload_errors' "$PRIV_DIR/scan.json" 2>/dev/null | head -c 200)"
+}
 svc_audit_restore() { sql centreon_storage "UPDATE config SET audit_log_option='${1:-1}'" >>"$LOG_DIR/svc-disco.log" 2>&1; }
 
 cmd_svc_disco_apply() {
@@ -1516,6 +1521,7 @@ cmd_svc_disco_apply() {
     fi
     svc_reloaded "$pid" && record "svc-apply: ${POLLER_NAME} reloaded (pollers_reloaded)" ok \
       || record "svc-apply: ${POLLER_NAME} reloaded (pollers_reloaded)" ko "$(jq -c '.result.pollers_reloaded' "$PRIV_DIR/scan.json" 2>/dev/null)"
+    svc_no_reload_errors "first apply"
   else
     record "svc-apply: GLS-eth0, GLS-eth1 created (template, active, linked to the rule)" ko "HTTP $SCAN_CODE scan '${SCAN_ID}' $(jq -c '{status, message}' "$PRIV_DIR/last.json" 2>/dev/null | head -c 200)"
     svc_audit_restore "$audit0"; return
@@ -1541,6 +1547,7 @@ cmd_svc_disco_apply() {
     [[ "$(svc_service GLS-eth1 | cut -f2)" == 0 && "$(svc_service GLS-eth0 | cut -f2)" == 1 ]] \
       && record "svc-apply: GLS-eth1 disabled (rule_disable), GLS-eth0 kept" ok \
       || record "svc-apply: GLS-eth1 disabled (rule_disable), GLS-eth0 kept" ko "eth0 '$(svc_service GLS-eth0 | tr '\t' ' ')' eth1 '$(svc_service GLS-eth1 | tr '\t' ' ')'"
+    svc_no_reload_errors "apply after item removal"
     wait_until 180 svc_only_eth0_in_poller && record "svc-apply: GLS-eth1 gone from the ${POLLER_NAME} engine config" ok \
       || record "svc-apply: GLS-eth1 gone from the ${POLLER_NAME} engine config" ko
   else
@@ -1628,6 +1635,9 @@ cmd_svc_disco_cron() {
   [[ "$line" =~ [1-9][0-9]*\ created && "$line" =~ [1-9][0-9]*\ poller\(s\)\ reloaded ]] \
     && record "svc-cron: worker counter line (created, poller reloaded)" ok "${line##*finished: }" \
     || record "svc-cron: worker counter line (created, poller reloaded)" ko "'${line##*finished: }'"
+  [[ "$(sql centreon "SELECT IFNULL(JSON_LENGTH(result, '$.reload_errors'), 0) FROM mod_auto_disco_scan_request WHERE id=$sid")" == 0 ]] \
+    && record "svc-cron: scheduled scan has no reload_errors" ok \
+    || record "svc-cron: scheduled scan has no reload_errors" ko "$(sql centreon "SELECT LEFT(JSON_EXTRACT(result, '$.reload_errors'), 200) FROM mod_auto_disco_scan_request WHERE id=$sid")"
 
   # The recreate below drops the worker logs: keep them, and the scan rows (counts only, no plugin output).
   cc logs --no-color --timestamps autodiscovery-worker >"$LOG_DIR/worker-before-cron-restore.log" 2>&1
