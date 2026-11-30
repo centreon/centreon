@@ -7,10 +7,12 @@ import {
   assertPollerIsRunning,
   buildConfiguredPollerHostsQuery,
   buildDatabaseTimeQuery,
+  buildRealtimeHostsTagsStateQuery,
   buildRealtimePollerHostGroupsQuery,
   buildRealtimePollerHostsQuery,
   buildRealtimePollerResourcesQuery,
   buildRealtimePollerTagsQuery,
+  buildRealtimeTagsByNameQuery,
   buildRegisteredPollerQuery,
   buildRunningInstanceQuery,
   hostCategoryTagType,
@@ -155,16 +157,35 @@ Given('the poller configuration is exported and monitoring is running', () => {
   cy.wrap(null).then(() => waitForRunningInstance(0, realtimeTimeout));
   checkHostsAreMonitored(hostNames.map((name) => ({ name })));
 
-  // The tags of the hosts are written after the hosts
+  // The tags of the hosts are written after the hosts. On timeout, the
+  // message holds the real-time state of the hosts and tags
+  let tagsState = '';
+
   cy.wrap(null).then(() => {
     cy.waitUntil(
       () =>
         queryRows(
           'centreon_storage',
-          buildRealtimePollerTagsQuery(instanceId, hostCategoryTagType)
-        ).then((rows) => rows.length === hostNames.length),
+          buildRealtimeHostsTagsStateQuery(hostPrefix)
+        )
+          .then((resources) =>
+            queryRows(
+              'centreon_storage',
+              buildRealtimeTagsByNameQuery([hostGroup, hostCategory])
+            ).then((tags) => {
+              tagsState = JSON.stringify({ instanceId, resources, tags });
+            })
+          )
+          .then(() =>
+            queryRows(
+              'centreon_storage',
+              buildRealtimePollerTagsQuery(instanceId, hostCategoryTagType)
+            )
+          )
+          .then((rows) => rows.length === hostNames.length),
       {
-        errorMsg: `The tags of ${pollerName} are not in the real-time database`,
+        errorMsg: () =>
+          `The tags of ${pollerName} are not in the real-time database: ${tagsState}`,
         interval: pollingInterval,
         timeout: realtimeTimeout
       }

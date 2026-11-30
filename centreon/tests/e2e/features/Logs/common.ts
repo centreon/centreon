@@ -88,8 +88,9 @@ const buildInsertEngineLogsQuery = (
 const buildCentralPollerQuery = (): string =>
   `SELECT id, name FROM nagios_server WHERE localhost = '1' AND ns_activate = '1' ORDER BY id LIMIT 1`;
 
-const buildInsertPollerQuery = (name: string): string =>
-  `INSERT INTO nagios_server (name, localhost, ns_activate, ssh_port) VALUES ('${name}', '0', '1', 22)`;
+// uid: Snowflake identifier of the poller, required by nagios_server
+const buildInsertPollerQuery = (name: string, uid: number): string =>
+  `INSERT INTO nagios_server (name, localhost, ns_activate, ssh_port, uid) VALUES ('${name}', '0', '1', 22, ${uid})`;
 
 const buildPollerIdQuery = (name: string): string =>
   `SELECT id FROM nagios_server WHERE name = '${name}'`;

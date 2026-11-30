@@ -36,8 +36,10 @@ afterEach(() => {
 const searchInput = (): Cypress.Chainable<JQuery<HTMLElement>> =>
   cy.getIframeBody().find('input[name="searchH"]');
 
+const listingRowSelector = 'tr:not(.ListHeader)';
+
 const listingRows = (): Cypress.Chainable<JQuery<HTMLElement>> =>
-  cy.getIframeBody().find('table.ListTable tr:not(.ListHeader)');
+  cy.getIframeBody().find(`table.ListTable ${listingRowSelector}`);
 
 const submitSearch = (): void => {
   cy.getIframeBody().find('form[name="form"]').submit();
@@ -52,15 +54,21 @@ const rowSearchedFields = (row: HTMLElement): string => {
   return [1, 3, 4].map((index) => cells.eq(index).text().trim()).join('\n');
 };
 
+// The listing is loaded by the previous steps. An empty listing matches too:
+// no host name can hold a quote, an ampersand or markup
 const checkListingIsFiltered = (): void => {
   const filter = removeMarkup(searchedText).toLowerCase();
 
-  listingRows().each((row) => {
-    expect(
-      rowSearchedFields(row[0]).toLowerCase(),
-      'row of the filtered listing'
-    ).to.contain(filter);
-  });
+  cy.getIframeBody()
+    .find('table.ListTable')
+    .then((table) => {
+      table.find(listingRowSelector).each((_, row) => {
+        expect(
+          rowSearchedFields(row).toLowerCase(),
+          'row of the filtered listing'
+        ).to.contain(filter);
+      });
+    });
 };
 
 Given('an administrator is logged in', () => {

@@ -227,6 +227,18 @@ const buildRealtimePollerTagsQuery = (
 const hostGroupTagType = 1;
 const hostCategoryTagType = 3;
 
+// Real-time resources of the hosts with their tags, whatever the poller:
+// shows what is missing when the expected tags do not come
+const buildRealtimeHostsTagsStateQuery = (hostPrefix: string): string =>
+  `SELECT r.name, r.type, r.poller_id, r.enabled, t.name AS tag, t.type AS tag_type
+    FROM resources r
+    LEFT JOIN resources_tags rt ON rt.resource_id = r.resource_id
+    LEFT JOIN tags t ON t.tag_id = rt.tag_id
+    WHERE r.name LIKE '${hostPrefix}%'`;
+
+const buildRealtimeTagsByNameQuery = (names: Array<string>): string =>
+  `SELECT tag_id, id, type, name FROM tags WHERE name IN (${names.map((name) => `'${name}'`).join(', ')})`;
+
 const sortedPairs = (
   rows: Array<Record<string, unknown>>,
   keys: [string, string]
@@ -245,10 +257,12 @@ export {
   buildDeletePollerByNameQuery,
   buildInsertPollerQuery,
   buildInsertRunningInstanceQuery,
+  buildRealtimeHostsTagsStateQuery,
   buildRealtimePollerHostGroupsQuery,
   buildRealtimePollerHostsQuery,
   buildRealtimePollerResourcesQuery,
   buildRealtimePollerTagsQuery,
+  buildRealtimeTagsByNameQuery,
   buildRegisteredPollerQuery,
   buildRunningInstanceQuery,
   checkIfConfigurationIsNotExported,

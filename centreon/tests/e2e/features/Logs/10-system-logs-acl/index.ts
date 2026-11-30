@@ -17,6 +17,7 @@ import {
 
 const marker = 'rbt-syslog';
 const allowedPoller = 'rbt-syslog-poller';
+const allowedPollerUid = 900000101;
 const logsPerPoller = 3;
 const userName = 'rbt-syslog-user';
 const userPassword = 'Centreon!2021RbtSyslog';
@@ -110,7 +111,7 @@ Given('engine logs exist for several pollers over a given period', () => {
   // A second poller, known by the configuration and the real-time database
   cy.requestOnDatabase({
     database: 'centreon',
-    query: buildInsertPollerQuery(allowedPoller)
+    query: buildInsertPollerQuery(allowedPoller, allowedPollerUid)
   });
   cy.requestOnDatabase({
     database: 'centreon',
