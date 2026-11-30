@@ -63,8 +63,8 @@ const readGeneratedFile = (
   file: string
 ): Cypress.Chainable<GeneratedBrokerFile> =>
   cy
-    .execInContainer({ command: `cat ${file}`, name: 'web' }, { log: false })
-    .then(({ output }) =>
+    .readContainerOutput(`cat ${file}`)
+    .then((output) =>
       cy.wrap(JSON.parse(output) as GeneratedBrokerFile, { log: false })
     );
 
@@ -78,15 +78,9 @@ const countLogLines = (file: string): void => {
 };
 
 const logWrittenSinceRestart = (file: string): Cypress.Chainable<string> =>
-  cy
-    .execInContainer(
-      {
-        command: buildLinesAfterCommand(file, logLineCounts[file] ?? 0),
-        name: 'web'
-      },
-      { log: false }
-    )
-    .then(({ output }) => cy.wrap(String(output), { log: false }));
+  cy.readContainerOutput(
+    buildLinesAfterCommand(file, logLineCounts[file] ?? 0)
+  );
 
 const openBrokerStatistics = (): void => {
   cy.visit(PAGES.configuration.brokerStatisticsLegacy);
@@ -162,18 +156,14 @@ Given(
     cy.waitUntil(
       () =>
         cy
-          .execInContainer(
-            {
-              command: [
-                buildCountProcessCommand('(^|/)cbd .*central-broker\\.json'),
-                buildCountProcessCommand('(^|/)cbd .*central-rrd\\.json'),
-                buildCountProcessCommand('(^|/)centengine .*centengine\\.cfg')
-              ].join('; '),
-              name: 'web'
-            },
-            { log: false }
+          .readContainerOutput(
+            [
+              buildCountProcessCommand('(^|/)cbd .*central-broker\\.json'),
+              buildCountProcessCommand('(^|/)cbd .*central-rrd\\.json'),
+              buildCountProcessCommand('(^|/)centengine .*centengine\\.cfg')
+            ].join('; ')
           )
-          .then(({ output }) => {
+          .then((output) => {
             const [broker, rrd, engine] = output
               .trim()
               .split('\n')

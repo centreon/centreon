@@ -25,9 +25,13 @@ afterEach(() => {
   cy.stopContainers();
 });
 
+// cy.execInContainer replaces its output by "hidden command output" when it
+// runs with { log: false }: call its task to read the log file while polling
+// without printing it
 const readArgumentLogFile = (): Cypress.Chainable<string> =>
   cy
-    .execInContainer(
+    .task<{ exitCode: number; output: string }>(
+      'execInContainer',
       {
         command: `cat ${engineArgumentLogFile} 2> /dev/null || true`,
         name: 'web'

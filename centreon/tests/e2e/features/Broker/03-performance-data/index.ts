@@ -139,7 +139,8 @@ When('check results with performance data are submitted for it', () => {
     }
   );
 
-  // The Engine processed the last one
+  // The Engine processed the last one. services.output holds the output
+  // and the long output, joined by a new line: "rbt perf 3\n"
   cy.waitUntil(
     () =>
       cy
@@ -149,7 +150,8 @@ When('check results with performance data are submitted for it', () => {
         })
         .then(
           ([rows]) =>
-            rows.length === 1 && rows[0].output === lastSubmitted().output
+            rows.length === 1 &&
+            String(rows[0].output).split('\n')[0] === lastSubmitted().output
         ),
     {
       ...pollingOptions,
@@ -235,15 +237,9 @@ Then(
     cy.waitUntil(
       () =>
         cy
-          .execInContainer(
-            {
-              command: `${buildRrdLastUpdateCommand(metricId)} || true`,
-              name: 'web'
-            },
-            { log: false }
-          )
+          .readContainerOutput(`${buildRrdLastUpdateCommand(metricId)} || true`)
           .then(
-            ({ output }) =>
+            (output) =>
               parseRrdLastUpdate(output)?.time === lastSubmitted().time
           ),
       {

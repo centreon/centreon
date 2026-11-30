@@ -58,22 +58,17 @@ afterEach(() => {
 
 const countProcesses = (pattern: string): Cypress.Chainable<number> =>
   cy
-    .execInContainer(
-      { command: buildCountProcessCommand(pattern), name: 'web' },
-      { log: false }
-    )
-    .then(({ output }) =>
+    .readContainerOutput(buildCountProcessCommand(pattern))
+    .then((output) =>
       cy.wrap(Number.parseInt(output.trim(), 10), { log: false })
     );
 
 const generatedBbdoVersion = (file: string): Cypress.Chainable<string> =>
-  cy
-    .execInContainer({ command: `cat ${file}`, name: 'web' }, { log: false })
-    .then(({ output }) =>
-      cy.wrap(String(JSON.parse(output).centreonBroker.bbdo_version), {
-        log: false
-      })
-    );
+  cy.readContainerOutput(`cat ${file}`).then((output) =>
+    cy.wrap(String(JSON.parse(output).centreonBroker.bbdo_version), {
+      log: false
+    })
+  );
 
 const serviceAlertCounts = (): Cypress.Chainable<[number, number]> =>
   cy
@@ -232,17 +227,13 @@ Then('the module reconnects with the same BBDO version', () => {
           cy.waitUntil(
             () =>
               cy
-                .execInContainer(
-                  {
-                    command: buildLinesAfterCommand(
-                      brokerLogFiles.broker,
-                      brokerLogLineCount
-                    ),
-                    name: 'web'
-                  },
-                  { log: false }
+                .readContainerOutput(
+                  buildLinesAfterCommand(
+                    brokerLogFiles.broker,
+                    brokerLogLineCount
+                  )
                 )
-                .then(({ output }) => parseHandshakes(output).length > 0),
+                .then((output) => parseHandshakes(output).length > 0),
             {
               ...pollingOptions,
               errorMsg: 'No BBDO handshake logged since the start'

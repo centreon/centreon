@@ -62,27 +62,17 @@ afterEach(() => {
 // from the web container, which reaches it by its service name
 const storageRows = (query: string): Cypress.Chainable<Array<Array<string>>> =>
   cy
-    .execInContainer(
-      {
-        command: `${buildMysqlCommand('centreon_storage', query)} || true`,
-        name: 'web'
-      },
-      { log: false }
+    .readContainerOutput(
+      `${buildMysqlCommand('centreon_storage', query)} || true`
     )
-    .then(({ output }) => cy.wrap(parseMysqlRows(output), { log: false }));
+    .then((output) => cy.wrap(parseMysqlRows(output), { log: false }));
 
 const isDatabaseReachable = (): Cypress.Chainable<boolean> =>
   cy
-    .execInContainer(
-      {
-        command: `mysqladmin -h "\${MYSQL_HOST:-db}" -u centreon -pcentreon --connect-timeout=3 ping > /dev/null 2>&1 && echo reachable || echo unreachable`,
-        name: 'web'
-      },
-      { log: false }
+    .readContainerOutput(
+      `mysqladmin -h "\${MYSQL_HOST:-db}" -u centreon -pcentreon --connect-timeout=3 ping > /dev/null 2>&1 && echo reachable || echo unreachable`
     )
-    .then(({ output }) =>
-      cy.wrap(output.trim() === 'reachable', { log: false })
-    );
+    .then((output) => cy.wrap(output.trim() === 'reachable', { log: false }));
 
 Given(
   'a passive service is exported and Ok on a single-server platform',
@@ -143,20 +133,15 @@ When(
     cy.waitUntil(
       () =>
         cy
-          .execInContainer(
-            {
-              command: buildEngineAlertCountCommand(
-                passiveHost,
-                passiveService,
-                outputPrefix
-              ),
-              name: 'web'
-            },
-            { log: false }
+          .readContainerOutput(
+            buildEngineAlertCountCommand(
+              passiveHost,
+              passiveService,
+              outputPrefix
+            )
           )
           .then(
-            ({ output }) =>
-              Number.parseInt(output.trim(), 10) >= stateChangeCount
+            (output) => Number.parseInt(output.trim(), 10) >= stateChangeCount
           ),
       {
         ...pollingOptions,
@@ -290,11 +275,8 @@ Then('no retention file is left in the Broker directory', () => {
   cy.waitUntil(
     () =>
       cy
-        .execInContainer(
-          { command: buildQueueFileCountCommand(), name: 'web' },
-          { log: false }
-        )
-        .then(({ output }) => Number.parseInt(output.trim(), 10) === 0),
+        .readContainerOutput(buildQueueFileCountCommand())
+        .then((output) => Number.parseInt(output.trim(), 10) === 0),
     {
       ...pollingOptions,
       errorMsg: 'Queue files are left in /var/lib/centreon-broker'
