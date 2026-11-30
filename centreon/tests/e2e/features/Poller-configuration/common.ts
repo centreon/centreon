@@ -217,6 +217,34 @@ const buildServiceCheckQuery = (
 ): string =>
   `SELECT s.checked, s.last_check, UNIX_TIMESTAMP() AS now FROM services s INNER JOIN hosts h ON h.host_id = s.host_id WHERE h.name = '${hostName}' AND s.description = '${serviceName}' AND s.enabled = 1`;
 
+// The resources listing gives the last check as an age built by
+// CentreonDuration::toString ("1m 5s", "45s"; false when 0 s)
+const durationUnitsInSeconds: Record<string, number> = {
+  d: 86400,
+  h: 3600,
+  M: 2629743,
+  m: 60,
+  s: 1,
+  w: 604800,
+  y: 31556926
+};
+
+const durationToSeconds = (duration: string | false | null): number | null => {
+  if (duration === null) {
+    return null;
+  }
+
+  if (duration === false || duration === '') {
+    return 0;
+  }
+
+  return [...duration.matchAll(/(\d+)([yMwdhms])/g)].reduce(
+    (total, [, count, unit]) =>
+      total + Number(count) * durationUnitsInSeconds[unit],
+    0
+  );
+};
+
 interface PollerIssueLevel {
   poller?: Array<{ name: string }>;
 }
@@ -259,6 +287,7 @@ export {
   clearCentengineLogs,
   duplicatedPollerInstanceId,
   duplicatedPollerName,
+  durationToSeconds,
   enabledPollersCountQuery,
   getPoller,
   insertHost,

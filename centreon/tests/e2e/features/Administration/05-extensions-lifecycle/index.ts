@@ -21,7 +21,10 @@ const chipColors = {
   outdated: 'rgb(255, 154, 19)',
   upToDate: 'rgb(132, 189, 0)'
 };
-const chipAvatar = '.MuiChip-avatar';
+// The avatar icon (check or update) is rendered through a wrapper component
+// that drops the MuiChip-avatar class: it is the chip's icon other than the
+// delete icon
+const chipAvatar = 'svg.MuiSvgIcon-root:not(.MuiChip-deleteIcon)';
 const chipDeleteIcon = '.MuiChip-deleteIcon';
 const installButtonIcon = '.MuiButton-startIcon';
 
@@ -156,7 +159,7 @@ Then(
       .find('.MuiChip-root')
       .should('contain', version)
       .and('have.css', 'background-color', chipColors.upToDate)
-      .find(chipAvatar)
+      .children(chipAvatar)
       .should('exist');
 
     expectModuleRelease(version);
@@ -185,7 +188,7 @@ When(
       .find('.MuiChip-root')
       .should('contain', installedModuleVersion)
       .and('have.css', 'background-color', chipColors.outdated)
-      .find(chipAvatar)
+      .children(chipAvatar)
       .click();
 
     expectSuccessfulResponse('@updateExtension');
@@ -201,7 +204,7 @@ Then(
       .find('.MuiChip-root')
       .should('contain', version)
       .and('have.css', 'background-color', chipColors.upToDate)
-      .find(chipAvatar)
+      .children(chipAvatar)
       .should('exist');
 
     expectModuleRelease(version);

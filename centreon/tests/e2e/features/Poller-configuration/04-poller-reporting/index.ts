@@ -8,6 +8,7 @@ import {
   buildRemotePollerQuery,
   buildRunningProcessCommand,
   buildServiceCheckQuery,
+  durationToSeconds,
   enabledPollersCountQuery,
   getPoller,
   listPollersWithIssue,
@@ -17,12 +18,18 @@ import {
 } from '../common';
 
 interface ListedResource {
-  last_check: string | null;
+  // Age of the last check ("1m 5s"), false when it is 0 s
+  last_check: string | false | null;
   monitoring_server_name: string | null;
   name: string;
   parent?: { name: string } | null;
   status: { name: string };
   type: string;
+}
+
+interface ListingResponse {
+  body?: { result?: Array<ListedResource> };
+  headers?: Record<string, string | Array<string>>;
 }
 
 interface CheckRow {
@@ -41,12 +48,16 @@ const checkInterval = 1;
 const pollerRegistrationTimeout = 600_000;
 const checkResultTimeout = 300_000;
 const maxFreshnessSeconds = 120;
+// A newer check of the host comes one check interval after the previous one
+const minimalCheckGap = (checkInterval * 60_000) / 2;
 
 let pollerName = '';
 let pollerLastAlive = 0;
 let pollerLastUpdateText = '';
 let hostLastCheck = 0;
-let listedHostLastCheck = '';
+// Time of the last check of the host, as listed by Resources status
+let listedHostCheckTime = 0;
+let listingsBeforeReload = 0;
 
 beforeEach(() => {
   cy.startContainers({ profiles: ['poller'] });
@@ -55,7 +66,8 @@ beforeEach(() => {
   pollerLastAlive = 0;
   pollerLastUpdateText = '';
   hostLastCheck = 0;
-  listedHostLastCheck = '';
+  listedHostCheckTime = 0;
+  listingsBeforeReload = 0;
 
   cy.intercept({
     method: 'GET',
@@ -179,19 +191,35 @@ type ListedPredicate = (
   service: ListedResource
 ) => boolean;
 
+const listedResources = (response?: ListingResponse): Array<ListedResource> =>
+  response?.body?.result ?? [];
+
+// The listing gives the age of the last check: the time of the check is the
+// date of the response minus that age
+const listedHostLastCheckTime = (response?: ListingResponse): number | null => {
+  const { host } = findListed(listedResources(response));
+  const age = host ? durationToSeconds(host.last_check) : null;
+  const responseTime = Date.parse(String(response?.headers?.date ?? ''));
+
+  if (age === null || Number.isNaN(responseTime)) {
+    return null;
+  }
+
+  return responseTime - age * 1_000;
+};
+
 // Next listing response holding the host and its service as expected; the
 // listing refreshes itself, so older responses are skipped
 const waitForListedResources = (
   predicate: ListedPredicate,
   description: string,
   attempt = 0
-): Cypress.Chainable<Array<ListedResource>> =>
+): Cypress.Chainable<ListingResponse> =>
   cy.wait('@getResources', { requestTimeout: 60_000 }).then(({ response }) => {
-    const resources = (response?.body?.result ?? []) as Array<ListedResource>;
-    const { host, service } = findListed(resources);
+    const { host, service } = findListed(listedResources(response));
 
     if (host && service && predicate(host, service)) {
-      return cy.wrap(resources);
+      return cy.wrap(response as ListingResponse);
     }
 
     if (attempt >= 20) {
@@ -474,8 +502,8 @@ Then('the host and its service are no longer in PENDING status', () => {
     (host, service) =>
       host.status.name !== 'PENDING' && service.status.name !== 'PENDING',
     'out of PENDING'
-  ).then((resources) => {
-    const { host, service } = findListed(resources);
+  ).then((response) => {
+    const { host, service } = findListed(listedResources(response));
 
     expect(host?.status.name, `status of ${hostName}`).to.not.eq('PENDING');
     expect(service?.status.name, `status of ${serviceName}`).to.not.eq(
@@ -515,13 +543,16 @@ Then('their last check is less than {int} minutes old', (minutes: number) => {
 Then('the monitoring server displayed for the host is the poller', () => {
   cy.get('[aria-label="Refresh"]').click();
 
-  waitForListedResources(isListed, 'listed').then((resources) => {
-    const { host } = findListed(resources);
+  waitForListedResources(isListed, 'listed').then((response) => {
+    const { host } = findListed(listedResources(response));
+    const checkTime = listedHostLastCheckTime(response);
 
     expect(host?.monitoring_server_name, 'monitoring server').to.eq(pollerName);
-    expect(host?.last_check, 'last check of the host').to.not.eq(null);
+    expect(checkTime, `last check of the host (${host?.last_check})`).to.not.eq(
+      null
+    );
 
-    listedHostLastCheck = host?.last_check ?? '';
+    listedHostCheckTime = checkTime ?? 0;
   });
 
   cy.contains(hostName).click();
@@ -547,21 +578,44 @@ When('the user waits one check interval and refreshes the page', () => {
     }
   );
 
+  cy.get('@getResources.all').then((interceptions) => {
+    listingsBeforeReload = (interceptions as unknown as Array<unknown>).length;
+  });
   cy.reload();
 });
 
 Then('the last check of the host has moved forward', () => {
-  waitForListedResources(
-    (host) =>
-      new Date(host.last_check ?? 0).getTime() >
-      new Date(listedHostLastCheck).getTime(),
-    'with a newer last check of the host'
-  ).then((resources) => {
-    const { host } = findListed(resources);
+  let listedAges: Array<string> = [];
 
-    expect(
-      new Date(host?.last_check ?? 0).getTime(),
-      'last check of the host'
-    ).to.be.greaterThan(new Date(listedHostLastCheck).getTime());
-  });
+  // Every listing response received since the reload is read: the page
+  // refreshes itself, and the date of each response dates the age it lists
+  cy.waitUntil(
+    () =>
+      cy.get('@getResources.all').then((interceptions) => {
+        const responses = (
+          interceptions as unknown as Array<{ response?: ListingResponse }>
+        )
+          .slice(listingsBeforeReload)
+          .map(({ response }) => response);
+
+        listedAges = responses.map((response) =>
+          String(findListed(listedResources(response)).host?.last_check)
+        );
+
+        return responses.some((response) => {
+          const checkTime = listedHostLastCheckTime(response);
+
+          return (
+            checkTime !== null &&
+            checkTime >= listedHostCheckTime + minimalCheckGap
+          );
+        });
+      }),
+    {
+      errorMsg: () =>
+        `No listing of ${hostName} with a newer last check (listed ages: ${listedAges.slice(-5).join(', ')})`,
+      interval: 5_000,
+      timeout: checkResultTimeout
+    }
+  );
 });
