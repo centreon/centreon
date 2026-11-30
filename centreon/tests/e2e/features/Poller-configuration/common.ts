@@ -203,10 +203,18 @@ const parseLogLineCounts = (output: string): Record<string, number> =>
       .map(([file, count]) => [file, Number(count)])
   );
 
+// "systemctl stop cbd" stops the central Broker and the RRD Broker together:
+// each one logs at error level the loss of its connection to the other
+// (tcp_connection.cc logs any socket error but end of file as an error), and
+// the failover of the RRD output logs its retries. These lines describe the
+// stop itself, not a faulty exit.
+const logPeerConnectionLossPattern =
+  '\\[tcp\\] \\[error\\]|Failed to send event to stream|cannot connect endpoint';
+
 // Lines of a log file written after its first <lineCount> lines that hold an
-// error level or a crash trace
+// error level or a crash trace, apart from the loss of the peer connections
 const buildLogErrorCountCommand = (file: string, lineCount: number): string =>
-  `tail -n +${lineCount + 1} '${file}' | grep -Ei '${logErrorPattern}' || true`;
+  `tail -n +${lineCount + 1} '${file}' | grep -Ei '${logErrorPattern}' | grep -Ev '${logPeerConnectionLossPattern}' || true`;
 
 export {
   assertPollerIsRunning,

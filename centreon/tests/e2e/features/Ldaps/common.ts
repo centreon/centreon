@@ -1,10 +1,10 @@
 // LDAP configuration of the CI stack (openldap profile, glauth server)
 const ldapConfigurationName = 'openldap';
 
-// Groups of the glauth server are groupOfUniqueNames entries named by "ou"
-// and listing their members in uniqueMember: the group search of the stack
-// configuration (groupOfNames, member, cn) finds none of them. The trailing
-// posixGroup alternative makes glauth search its groups branch.
+// Groups of the glauth server are named by "ou" and list the DNs of their
+// members in uniqueMember (groupOfUniqueNames under ou=groups, posixGroup
+// under ou=users): the group search of the stack configuration (groupOfNames,
+// member, cn) finds none of them.
 const glauthGroupSearch = {
   group_filter:
     '(&(ou=%s)(|(objectClass=groupOfUniqueNames)(objectClass=posixGroup)))',

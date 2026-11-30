@@ -9,6 +9,8 @@ Feature: Poller services
     And monitoring events are flowing through the platform
     When the administrator stops the Broker service
     And the administrator stops the Engine agent service
+    # The two Broker processes stopped together log the loss of their connection to each other at
+    # error level (socket errors, retries of the RRD output): these lines are not counted as errors.
     Then each service has exited cleanly with no crash and no error in its log
     When the administrator starts the Broker and the Engine agent services again
     Then both services are running

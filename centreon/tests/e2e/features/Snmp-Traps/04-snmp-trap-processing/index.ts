@@ -7,10 +7,12 @@ import {
 } from '../../../commons';
 import {
   buildInsertPreexecQuery,
+  countTrapdLogLines,
   generateTrapDatabase,
   sendTrap,
   startTrapDaemons,
   testTrapOidBase,
+  trapdDatabaseReloadLogLine,
   trapdLogFile,
   waitForServiceOutput
 } from '../common';
@@ -154,7 +156,27 @@ When(
   (action: string, signal: 'Reload' | 'Restart') => {
     expect(action).to.eq('Apply configurations');
 
-    generateTrapDatabase({ apply: true, signal });
+    countTrapdLogLines(trapdDatabaseReloadLogLine).then((reloadsBefore) => {
+      generateTrapDatabase({ apply: true, signal });
+
+      if (signal !== 'Reload') {
+        return;
+      }
+
+      // The running centreontrapd reads the new database once it has
+      // reconnected to it on the reload sent through gorgone
+      cy.waitUntil(
+        () =>
+          countTrapdLogLines(trapdDatabaseReloadLogLine).then(
+            (reloads) => reloads > reloadsBefore
+          ),
+        {
+          errorMsg: 'centreontrapd has not reloaded its trap database',
+          interval: 2000,
+          timeout: 60000
+        }
+      );
+    });
   }
 );
 

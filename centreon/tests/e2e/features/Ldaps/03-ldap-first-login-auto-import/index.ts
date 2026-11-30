@@ -9,10 +9,12 @@ import {
   ldapConfigurationName
 } from '../common';
 
-// LDAP user of the glauth server (password = login), member of the groups
-// "windows", "linux" and "networking"
+// LDAP user of the glauth server (password = login). glauth only builds group
+// memberships from the primary group and the "othergroups" of its users: the
+// "members" lists of the groups of the stack configuration are not read, so
+// the only LDAP group the user belongs to is its primary group "people".
 const ldapUser = { login: 'centreon-ldap', password: 'centreon-ldap' };
-const ldapGroupName = 'networking';
+const ldapGroupName = 'people';
 const defaultContactGroupName = 'rbt-ldap-default-cg';
 const contactTemplateName = 'contact_template';
 

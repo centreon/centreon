@@ -34,8 +34,10 @@ Feature: SNMP trap reception
     Then the output of "qa-trap-svc" holds both parts on one line
     And no other service gets the result "injected"
 
+  # Title differs from Xray ('the output "$*"'): the scenario title names the log directory that
+  # the shared stopContainers command passes to a shell, where "$_" is expanded.
   @MON-216112 @system
-  Scenario: A trap with two varbinds and the output "$*" keeps its output
+  Scenario: A trap with two varbinds and the output of all its varbinds keeps its output
     Given the output of the trap definition is "$*"
     When a trap with the varbinds "first" and "second" is sent to the poller
     Then the output of "qa-trap-svc" is the same as before the fix

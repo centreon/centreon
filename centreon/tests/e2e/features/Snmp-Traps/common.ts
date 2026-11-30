@@ -212,6 +212,14 @@ interface Vendor {
 const trapdLogFile = '/var/log/centreon/centreontrapd.log';
 const engineLogFile = '/var/log/centreon-engine/centengine.log';
 const trapdSysconfigFile = '/etc/sysconfig/centreontrapd';
+// Trap database read by centreontrapd (poller mode, SQLite), and the one the
+// generation writes for the Central (poller id 1) before gorgone copies it
+const trapdDatabaseDirectory = '/etc/snmp/centreon_traps';
+const trapdDatabaseFile = `${trapdDatabaseDirectory}/centreontrapd.sdb`;
+const generatedTrapDatabaseFile = `${trapdDatabaseDirectory}/1/centreontrapd.sdb`;
+// Written by centreontrapd when it reconnects to its database on a reload
+const trapdDatabaseReloadLogLine =
+  'Sqlite database. Need to disconnect and connect file.';
 
 // Base of the OIDs of the traps created by the reception tests
 const testTrapOidBase = '.1.3.6.1.4.1.99999.2148';
@@ -241,12 +249,25 @@ const buildSendTrapCommand = ({
   ].join(' ');
 
 // The default "error" severity hides the info lines centreontrapd writes for
-// the PREEXEC and special commands it runs
+// the PREEXEC and special commands it runs.
+// centreontrapd exits at start while its database has never been generated
+// (it reads the cfg_nagios table of an empty SQLite file): a platform with
+// trapd running has a trap database, so one is written for the Central when
+// there is none yet. A failed start prints the end of the centreontrapd log.
 const buildStartTrapDaemonsCommands = (): Array<string> => [
   `sed -i -E 's/--severity=[a-z]+/--severity=debug/' ${trapdSysconfigFile}`,
+  `test -s ${trapdDatabaseFile} || { /usr/share/centreon/bin/generateSqlLite 1 ${trapdDatabaseFile} && chown centreon:centreon ${trapdDatabaseFile} && chmod 664 ${trapdDatabaseFile}; }`,
   'systemctl start snmptrapd',
-  'systemctl restart centreontrapd'
+  `systemctl restart centreontrapd || { tail -n 30 ${trapdLogFile}; exit 1; }`
 ];
+
+// "copied" once gorgone has copied the generated trap database of the Central
+// to the file read by centreontrapd
+const buildTrapDatabaseCopiedCommand = (): string =>
+  `[ -s ${generatedTrapDatabaseFile} ] && [ "$(md5sum < ${generatedTrapDatabaseFile})" = "$(md5sum < ${trapdDatabaseFile} 2>/dev/null)" ] && echo copied || echo pending`;
+
+const buildCountTrapdLogLinesCommand = (pattern: string): string =>
+  `grep -cF '${pattern}' ${trapdLogFile} 2>/dev/null || true`;
 
 const buildServiceOutputQuery = (): string =>
   'SELECT output, status FROM resources WHERE type = 0 AND enabled = 1 AND name = ? AND parent_name = ?';
@@ -286,6 +307,14 @@ const startTrapDaemons = (): Cypress.Chainable => {
   );
 };
 
+const countTrapdLogLines = (pattern: string): Cypress.Chainable<number> =>
+  cy
+    .execInContainer({
+      command: buildCountTrapdLogLinesCommand(pattern),
+      name: 'web'
+    })
+    .then(({ output }) => Number.parseInt(output.trim(), 10) || 0);
+
 const sendTrap = (trap: SentTrap): Cypress.Chainable =>
   cy.execInContainer({ command: buildSendTrapCommand(trap), name: 'web' });
 
@@ -315,6 +344,22 @@ const generateTrapDatabase = ({
     cy.getIframeBody()
       .find('#tab1 .ListTable')
       .should('contain', 'Poller (id:1): SYNCTRAP sent to centcore.cmd');
+
+    // gorgone copies the database asynchronously after SYNCTRAP
+    cy.waitUntil(
+      () =>
+        cy
+          .execInContainer({
+            command: buildTrapDatabaseCopiedCommand(),
+            name: 'web'
+          })
+          .then(({ output }) => output.trim() === 'copied'),
+      {
+        errorMsg: `${generatedTrapDatabaseFile} was not copied to ${trapdDatabaseFile}`,
+        interval: 2000,
+        timeout: 60000
+      }
+    );
   }
   if (signal) {
     cy.getIframeBody()
@@ -384,12 +429,14 @@ export {
   buildServiceOutputQuery,
   CheckVendorFieldsValues,
   CreateOrUpdateTrapGroup,
+  countTrapdLogLines,
   engineLogFile,
   generateTrapDatabase,
   sendTrap,
   startTrapDaemons,
   submitForm,
   testTrapOidBase,
+  trapdDatabaseReloadLogLine,
   trapdLogFile,
   trapsSnmpConfiguration,
   UpdateTrapsSnmpConfiguration,
