@@ -118,6 +118,7 @@ final class UpdateCommandHandlerTest extends TestCase
         } catch (MigrationSetBusyException $exception) {
             self::assertSame('An update is already in progress', $exception->getMessage());
         }
+        self::assertFalse($this->locker->unlockCalled, 'A lock held by another update is never released');
 
         // A lock failure happens before start(): it is surfaced as a standalone error(),
         // never a dangling failure().

@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Infrastructure\ApiPlatform\Resource;
 
+use App\Upgrade\Infrastructure\Lock\SymfonyUpdateLocker;
 use Symfony\Component\Lock\LockFactory;
 use Tests\App\Shared\ApiTestCase;
 
@@ -32,7 +33,7 @@ final class UpdateResourceTest extends ApiTestCase
     {
         /** @var LockFactory $lockFactory */
         $lockFactory = self::getContainer()->get(LockFactory::class);
-        $lock = $lockFactory->createLock('update-centreon');
+        $lock = $lockFactory->createLock(SymfonyUpdateLocker::LOCK_NAME);
         self::assertTrue($lock->acquire());
 
         try {
@@ -40,6 +41,7 @@ final class UpdateResourceTest extends ApiTestCase
             $this->request('POST', '/api/latest/platform/updates');
 
             self::assertResponseStatusCodeSame(409);
+            self::assertJsonContains(['code' => 409, 'message' => 'An update is already in progress']);
         } finally {
             $lock->release();
         }
