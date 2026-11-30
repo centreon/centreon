@@ -31,6 +31,7 @@ use CentreonModule\Infrastructure\Service\CentreonModuleService;
 use CentreonModule\Infrastructure\Source\ModuleSource;
 use CentreonModule\ServiceProvider;
 use Composer\InstalledVersions;
+use Core\Platform\Application\Repository\UpdateLockerRepositoryInterface;
 
 // One request per module, each with its own time budget, then a single cache clear.
 
@@ -77,7 +78,16 @@ switch ($_POST['action'] ?? '') {
 
                 break;
             }
-            $cacheClearer->suspended(static fn () => $moduleService->updateIfOutdated($id, ModuleSource::TYPE));
+            $updateLocker = App\Kernel::createForWeb()->getContainer()->get(UpdateLockerRepositoryInterface::class);
+            if (! $updateLocker->lock()) {
+                throw new RuntimeException('Update already in progress.');
+            }
+
+            try {
+                $cacheClearer->suspended(static fn () => $moduleService->updateIfOutdated($id, ModuleSource::TYPE));
+            } finally {
+                $updateLocker->unlock();
+            }
             ob_end_clean();
             echo json_encode(['result' => 0, 'msg' => 'OK'], JSON_THROW_ON_ERROR);
         } catch (Throwable $exception) {
