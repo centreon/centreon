@@ -1632,7 +1632,7 @@ cmd_svc_disco_cron() {
   # The recreate below drops the worker logs: keep them, and the scan rows (counts only, no plugin output).
   cc logs --no-color --timestamps autodiscovery-worker >"$LOG_DIR/worker-before-cron-restore.log" 2>&1
   sql centreon "SELECT id, trigger_source, manual, dry_run, force_rule, no_generate_config, status, LEFT(IFNULL(message,''),200),
-      JSON_EXTRACT(result, '$.pollers_reloaded'), JSON_LENGTH(result, '$.journal'), JSON_EXTRACT(result, '$.failed_discoveries')
+      JSON_EXTRACT(result, '$.pollers_reloaded'), JSON_LENGTH(result, '$.journal'), JSON_EXTRACT(result, '$.failed_discoveries'), JSON_EXTRACT(result, '$.reload_errors')
     FROM mod_auto_disco_scan_request ORDER BY id" >"$LOG_DIR/svc-scan-requests.tsv" 2>&1
 
   # C2 cron restored: default again, no further scheduled scan.
