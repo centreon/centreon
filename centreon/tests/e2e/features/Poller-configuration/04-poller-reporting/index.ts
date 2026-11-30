@@ -26,7 +26,7 @@ interface ListedResource {
 }
 
 interface CheckRow {
-  has_been_checked: number | string;
+  checked: number | string;
   last_check: number | string | null;
   now: number | string;
 }
@@ -152,7 +152,7 @@ const waitForCheckResult = (query: string, label: string): void => {
   cy.waitUntil(
     () =>
       getCheckRow(query).then(
-        (row) => row !== null && Number(row.has_been_checked) === 1
+        (row) => row !== null && Number(row.checked) === 1
       ),
     {
       errorMsg: `${label} has not been checked`,
@@ -525,8 +525,10 @@ Then('the monitoring server displayed for the host is the poller', () => {
   });
 
   cy.contains(hostName).click();
-  cy.contains('Monitoring server')
-    .closest('.MuiCard-root')
+  // Each line of the Details tab is a Paper whose title is a <p>
+  // (Resources/Details/tabs/Details/DetailsCard/index.tsx)
+  cy.contains('p', /^Monitoring server$/)
+    .closest('.MuiPaper-root')
     .should('contain', pollerName);
 });
 

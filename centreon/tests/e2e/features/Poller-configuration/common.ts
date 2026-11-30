@@ -209,13 +209,13 @@ const buildRunningProcessCommand = (pattern: string): string =>
   `for process in /proc/[0-9]*; do tr '\\0' ' ' < "$process/cmdline" 2>/dev/null; echo; done | grep -E '${pattern}'`;
 
 const buildHostCheckQuery = (hostName: string): string =>
-  `SELECT h.has_been_checked, h.last_check, UNIX_TIMESTAMP() AS now FROM hosts h WHERE h.name = '${hostName}' AND h.enabled = 1`;
+  `SELECT h.checked, h.last_check, UNIX_TIMESTAMP() AS now FROM hosts h WHERE h.name = '${hostName}' AND h.enabled = 1`;
 
 const buildServiceCheckQuery = (
   hostName: string,
   serviceName: string
 ): string =>
-  `SELECT s.has_been_checked, s.last_check, UNIX_TIMESTAMP() AS now FROM services s INNER JOIN hosts h ON h.host_id = s.host_id WHERE h.name = '${hostName}' AND s.description = '${serviceName}' AND s.enabled = 1`;
+  `SELECT s.checked, s.last_check, UNIX_TIMESTAMP() AS now FROM services s INNER JOIN hosts h ON h.host_id = s.host_id WHERE h.name = '${hostName}' AND s.description = '${serviceName}' AND s.enabled = 1`;
 
 interface PollerIssueLevel {
   poller?: Array<{ name: string }>;

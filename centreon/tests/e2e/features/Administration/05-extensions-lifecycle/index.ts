@@ -14,6 +14,17 @@ import {
 // Directory of the core widget "Live Top 10 Memory Usage" (www/widgets/)
 const memoryWidgetDirectory = 'live-top10-memory-usage';
 
+// The production build of the icons has no data-testid: the state of an
+// extension is read from the chip colour and the MUI classes instead
+// (www/front_src/src/Extensions/Listing/ExtensionsHolder/index.tsx)
+const chipColors = {
+  outdated: 'rgb(255, 154, 19)',
+  upToDate: 'rgb(132, 189, 0)'
+};
+const chipAvatar = '.MuiChip-avatar';
+const chipDeleteIcon = '.MuiChip-deleteIcon';
+const installButtonIcon = '.MuiButton-startIcon';
+
 let moduleName = '';
 // Version of the module files on the platform
 let moduleFilesVersion = '';
@@ -144,7 +155,8 @@ Then(
     moduleCard()
       .find('.MuiChip-root')
       .should('contain', version)
-      .find('[data-testid="CheckIcon"]')
+      .and('have.css', 'background-color', chipColors.upToDate)
+      .find(chipAvatar)
       .should('exist');
 
     expectModuleRelease(version);
@@ -167,12 +179,13 @@ When(
   (name: string) => {
     openExtensionsManager();
 
-    // An installed module older than its files is outdated: its chip shows
-    // the installed version and an update icon
+    // An installed module older than its files is outdated: its orange chip
+    // shows the installed version and an update icon as avatar
     cy.get(`[id="module-${name}"]`)
       .find('.MuiChip-root')
       .should('contain', installedModuleVersion)
-      .find('[data-testid="SystemUpdateAltIcon"]')
+      .and('have.css', 'background-color', chipColors.outdated)
+      .find(chipAvatar)
       .click();
 
     expectSuccessfulResponse('@updateExtension');
@@ -183,14 +196,13 @@ When(
 Then(
   'the module is listed as up to date in version {string}',
   (version: string) => {
+    // Green chip with a check icon: up to date, no update offered
     moduleCard()
       .find('.MuiChip-root')
       .should('contain', version)
-      .find('[data-testid="CheckIcon"]')
+      .and('have.css', 'background-color', chipColors.upToDate)
+      .find(chipAvatar)
       .should('exist');
-    moduleCard()
-      .find('[data-testid="SystemUpdateAltIcon"]')
-      .should('not.exist');
 
     expectModuleRelease(version);
   }
@@ -200,7 +212,7 @@ When(
   'the admin deletes {string} from the Extensions manager',
   (name: string) => {
     cy.get(`[id="module-${name}"]`)
-      .find('.MuiChip-root [data-testid="DeleteIcon"]')
+      .find(`.MuiChip-root ${chipDeleteIcon}`)
       .click();
 
     cy.getByTestId({ testId: 'Confirm' }).click();
@@ -214,7 +226,7 @@ Then('the module is listed as not installed', () => {
   moduleCard()
     .find('button')
     .should('contain', moduleFilesVersion)
-    .find('[data-testid="AddIcon"]')
+    .find(installButtonIcon)
     .should('exist');
   moduleCard().find('.MuiChip-root').should('not.exist');
 
@@ -248,7 +260,7 @@ Then('the widget offers no delete action', () => {
   cy.get(`[id="widget-${memoryWidgetDirectory}"]`)
     .find('.MuiChip-root')
     .should('exist')
-    .find('[data-testid="DeleteIcon"]')
+    .find(chipDeleteIcon)
     .should('not.exist');
 });
 
