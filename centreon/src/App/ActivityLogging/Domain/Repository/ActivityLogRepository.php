@@ -35,7 +35,20 @@ interface ActivityLogRepository
 
     public function count(): int;
 
+    /**
+     * The log with its details in the order they were recorded; null when it does not exist or is not
+     * kept by the same base filters as findAll.
+     */
     public function find(ActivityLogId $id): ?ActivityLog;
+
+    /**
+     * Every log of the same target (same id, any stored token of its type) kept by the same base filters
+     * as findAll, oldest first (date, then id), up to and including the given log, with their details in
+     * the order they were recorded.
+     *
+     * @return Collection<ActivityLog>
+     */
+    public function findHistory(ActivityLog $log): Collection;
 
     /**
      * One page of the logs matching the criteria, most recent first unless sorted otherwise. Only the logs
