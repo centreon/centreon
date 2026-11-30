@@ -1370,8 +1370,8 @@ svc_fixture() { # host template + host on POLLER_NAME, macros, rule 9101 (comman
     DELETE FROM mod_auto_disco_ht_rule_relation WHERE rule_rule_id=$SVC_RULE_ID;
     INSERT INTO mod_auto_disco_ht_rule_relation (host_host_id, rule_rule_id)
       SELECT host_id, $SVC_RULE_ID FROM host WHERE host_name='$SVC_HTPL' AND host_register='0';
+    -- No poller link: develop types instance_id as nagios_server.uid while gorgone and the port read nagios_server.id (15.M note).
     DELETE FROM mod_auto_disco_inst_rule_relation WHERE rule_rule_id=$SVC_RULE_ID;
-    INSERT INTO mod_auto_disco_inst_rule_relation (instance_id, rule_rule_id) VALUES ($pid, $SVC_RULE_ID);
     INSERT INTO cfg_resource_instance_relations (resource_id, instance_id)
       SELECT r.resource_id, $pid FROM cfg_resource r WHERE r.resource_name = '\$CENTREONPLUGINS\$'
         AND NOT EXISTS (SELECT 1 FROM cfg_resource_instance_relations x WHERE x.resource_id = r.resource_id AND x.instance_id = $pid);" \
