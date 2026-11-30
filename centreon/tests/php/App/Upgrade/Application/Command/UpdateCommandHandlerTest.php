@@ -29,6 +29,7 @@ use App\Upgrade\Application\Service\MigrationApplier;
 use App\Upgrade\Application\Service\TargetVersionRecorder;
 use App\Upgrade\Domain\Exception\ClosingStepsFailedException;
 use App\Upgrade\Domain\Exception\MigrationFailedException;
+use App\Upgrade\Domain\Exception\MigrationInterruptedException;
 use App\Upgrade\Domain\Model\MigrationSet;
 use App\Upgrade\Domain\Model\WebMigrationSetEnum;
 use PHPUnit\Framework\TestCase;
@@ -372,6 +373,31 @@ final class UpdateCommandHandlerTest extends TestCase
         self::assertSame(0, $this->cacheClearer->clears);
         self::assertTrue($this->locker->unlockCalled);
         self::assertContains('failure', $this->loggedMethods());
+    }
+
+    public function testAnUpdateInterruptedAfterTheLegacyScriptsKeepsTheLegacyVersion(): void
+    {
+        $this->scriptFinder->availableUpdates = ['24.10.1'];
+        $this->migrationRunner->failingSets = [WebMigrationSetEnum::Configuration->value];
+
+        try {
+            ($this->handler)(new UpdateCommand());
+            self::fail('Expected the interrupted migrations to propagate');
+        } catch (MigrationInterruptedException) {
+        }
+
+        self::assertSame(['24.10.1'], $this->updateRepository->updatesRun, 'Only the legacy version is recorded');
+        self::assertSame(
+            ['migrate:' . WebMigrationSetEnum::Realtime->value, 'migrate:' . WebMigrationSetEnum::Configuration->value],
+            $this->migrationRunner->journal->getArrayCopy(),
+        );
+        self::assertSame([], $this->updateRepository->calls, 'The install directory is neither backed up nor removed');
+        self::assertSame(0, $this->moduleRepository->updates);
+        self::assertSame(0, $this->cacheClearer->clears);
+        self::assertTrue($this->locker->unlockCalled);
+        $failure = $this->callFor('failure');
+        self::assertSame('24.10.0', $failure['fromVersion'], 'The version the update started from, not the legacy one');
+        self::assertSame(self::TARGET_VERSION, $failure['toVersion']);
     }
 
     public function testAModuleFailureStillEndsTheUpgradeThenIsReported(): void
