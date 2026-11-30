@@ -1003,6 +1003,14 @@ Without gorgone:
   delete, run now, manual save, service scan) fails cleanly: the job is set
   FAILED. Phase 3 P1 to P3 replace them with a worker and the cbd exec channel
   (contracts.md § 12);
+- service discovery (contracts.md § 15) runs in the same worker: the scan
+  page and `POST /auto-discovery/services/scans` queue a scan, the worker
+  runs the rules on the pollers over cbd, applies the changes, then
+  generates and reloads each impacted poller. The nightly full run (gorgone's
+  `30 22 * * *` cron) is scheduled by the worker from
+  `CENTREON_SERVICE_DISCOVERY_CRON` (worker env only, default `30 22 * * *`,
+  empty or `off` disables it). No mail report: the worker logs one counter
+  line per run;
 - local run: drop the license file (`epp.license`) into the
   `centreon-license` volume (`/etc/centreon/license.d`).
 
