@@ -72,6 +72,27 @@ export default () => {
       ).not.toBeInTheDocument();
     });
 
+    it('hides the export action when entering the edit mode and displays it again when leaving it', async () => {
+      const { setIsEditingDashboard } = initialize();
+      await screen.findByText('Service 1');
+
+      expect(getExportButton()).toBeInTheDocument();
+
+      setIsEditingDashboard(true);
+
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('button', { name: labelExportToCSV })
+        ).not.toBeInTheDocument();
+      });
+
+      setIsEditingDashboard(false);
+
+      expect(
+        await screen.findByRole('button', { name: labelExportToCSV })
+      ).toBeInTheDocument();
+    });
+
     it('does not display the export action in the widget preview', async () => {
       await initializeWidget({ isFromPreview: true });
 

@@ -169,6 +169,7 @@ const Listing = ({
         visibleColumnIds: exportedVisibleColumnIds
       }
     : undefined;
+  const serializedExportParameters = JSON.stringify(exportParameters);
 
   return (
     <>
@@ -186,7 +187,7 @@ const Listing = ({
           displayType,
           hasMetaService,
           isOpenTicketEnabled,
-          JSON.stringify(exportParameters)
+          serializedExportParameters
         ]}
         approximateTotalRows={showApproximate}
         checkable
@@ -214,7 +215,11 @@ const Listing = ({
           selectedResources,
           showApproximate,
           isExactCountLoading,
-          exactCount
+          exactCount,
+          // MemoizedListing does not re-render on actionsBarMemoProps, so the
+          // export action must also be part of its memo props to follow the
+          // edit mode.
+          serializedExportParameters
         ]}
         onApproximateCountClick={requestExactCount}
         onLimitChange={changeLimit}

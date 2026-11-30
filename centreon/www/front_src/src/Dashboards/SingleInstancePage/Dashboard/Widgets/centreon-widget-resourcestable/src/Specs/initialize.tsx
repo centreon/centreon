@@ -9,9 +9,9 @@ import {
 
 import { interceptAPIRequest } from '@test-setup/api';
 import { render } from '@test-setup/render';
-import type { RenderResult } from '@testing-library/react';
+import { act, type RenderResult } from '@testing-library/react';
 import i18next from 'i18next';
-import { createStore, Provider } from 'jotai';
+import { atom, createStore, Provider, useAtomValue } from 'jotai';
 import { initReactI18next } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
 
@@ -29,6 +29,18 @@ import {
   panelOptions
 } from './utils';
 
+// Lets a test enter or leave the edit mode of the dashboard once the widget is
+// rendered, as the dashboard does.
+const isEditingDashboardAtom = atom(false);
+
+const WidgetInDashboard = (
+  props: Omit<Parameters<typeof Widget>[0], 'isEditingDashboard'>
+): JSX.Element => {
+  const isEditingDashboard = useAtomValue(isEditingDashboardAtom);
+
+  return <Widget {...props} isEditingDashboard={isEditingDashboard} />;
+};
+
 interface Props {
   // The number of resources the count endpoint answers.
   count?: number;
@@ -44,7 +56,9 @@ const initialize = ({
   isFromPreview = false,
   options = {},
   playlistHash
-}: Props = {}): RenderResult => {
+}: Props = {}): RenderResult & {
+  setIsEditingDashboard: (isEditing: boolean) => void;
+} => {
   i18next.use(initReactI18next).init({
     lng: 'en',
     resources: {}
@@ -52,6 +66,7 @@ const initialize = ({
 
   const store = createStore();
 
+  store.set(isEditingDashboardAtom, isEditingDashboard);
   store.set(isOnPublicPageAtom, false);
   store.set(aclAtom, { actions: { host: {}, service: {} } } as Acl);
   store.set(platformVersionsAtom, {
@@ -81,18 +96,17 @@ const initialize = ({
     response: { count, is_approximate: false }
   });
 
-  return render(
+  const renderResult = render(
     <BrowserRouter>
       <TestQueryProvider>
         <SnackbarProvider>
           <Provider store={store}>
             <div style={{ height: '100vh', width: '100%' }}>
-              <Widget
+              <WidgetInDashboard
                 dashboardId={1}
                 globalRefreshInterval={{ interval: 30, type: 'manual' }}
                 hasDescription={false}
                 id="1"
-                isEditingDashboard={isEditingDashboard}
                 isFromPreview={isFromPreview}
                 isInViewport
                 panelData={panelData}
@@ -107,6 +121,15 @@ const initialize = ({
       </TestQueryProvider>
     </BrowserRouter>
   );
+
+  return {
+    ...renderResult,
+    setIsEditingDashboard: (isEditing: boolean): void => {
+      act(() => {
+        store.set(isEditingDashboardAtom, isEditing);
+      });
+    }
+  };
 };
 
 export default initialize;
