@@ -17,6 +17,7 @@
 #   gls-e2e.sh disco-plugin-install  provider plugin installed by the worker before the RemoteExec (14.S)
 #   gls-e2e.sh svc-disco          service discovery dry-run scan without gorgone (P5a, 15.S)
 #   gls-e2e.sh svc-disco-apply    apply scan, generate-and-reload over cbd, disable, audit (P5b, 15.S)
+#   gls-e2e.sh svc-disco-cron     scheduled service discovery run by the worker, cron restored (P5c, 15.S)
 #   gls-e2e.sh install-script     poller added with the generated install.sh command (broker channel), no secret leaked
 #   gls-e2e.sh license-fingerprint LM instance fingerprint: fpm == worker, kept on recreate, regenerate, MAC mode, license valid
 #   gls-e2e.sh logs | down
@@ -1572,6 +1573,73 @@ cmd_svc_disco_apply() {
   [[ "$(gorgone_procs)" == 0 ]] && record "svc-apply: no gorgone process" ok || record "svc-apply: no gorgone process" ko
 }
 
+# ---------- svc-disco-cron: nightly service discovery run by the worker (P5c, contracts § 15.S, 15.M.7) ----------
+
+SVC_CRON_DEFAULT="30 22 * * *"
+
+svc_worker_cron() { cc exec -T autodiscovery-worker printenv CENTREON_SERVICE_DISCOVERY_CRON 2>/dev/null | tr -d '\r'; }
+svc_worker_recreate() { # svc_worker_recreate [cron]: worker recreated with that cron (default when empty)
+  if [[ -n "${1:-}" ]]; then
+    GLS_SVC_DISCO_CRON="$1" cc up -d --force-recreate --no-deps autodiscovery-worker >>"$LOG_DIR/svc-disco.log" 2>&1
+  else
+    ( unset GLS_SVC_DISCO_CRON; cc up -d --force-recreate --no-deps autodiscovery-worker ) >>"$LOG_DIR/svc-disco.log" 2>&1
+  fi
+  wait_until 180 service_ready cc autodiscovery-worker
+}
+svc_sched_max() { sql centreon "SELECT IFNULL(MAX(id),0) FROM mod_auto_disco_scan_request WHERE trigger_source='schedule'"; }
+svc_sched_done_after() { # svc_sched_done_after <id>: a schedule scan newer than <id> is done
+  [[ -n "$(sql centreon "SELECT id FROM mod_auto_disco_scan_request WHERE trigger_source='schedule' AND id > $1 AND status='done' LIMIT 1")" ]]
+}
+svc_eth2_in_poller() { svc_in_poller GLS-eth2; }
+
+cmd_svc_disco_cron() {
+  login || { record "login" ko; return; }
+  local pid m0 sid row line s2
+  pid=$(poller_id)
+  svc_fixture "$pid" || { record "svc-cron: fixture" ko "see svc-disco.log"; return; }
+
+  # C0 default cron in the worker env.
+  [[ "$(svc_worker_cron)" == "$SVC_CRON_DEFAULT" ]] && record "svc-cron: worker default cron '$SVC_CRON_DEFAULT'" ok \
+    || record "svc-cron: worker default cron '$SVC_CRON_DEFAULT'" ko "'$(svc_worker_cron)'"
+
+  # C1 every minute: a scheduled scan runs on its own, applies and reloads.
+  svc_macro GLSITEMS "eth0,eth2"
+  m0=$(svc_sched_max)
+  if svc_worker_recreate "* * * * *" && [[ "$(svc_worker_cron)" == "* * * * *" ]]; then
+    record "svc-cron: worker recreated with cron '* * * * *'" ok
+  else
+    record "svc-cron: worker recreated with cron '* * * * *'" ko "'$(svc_worker_cron)'"; svc_worker_recreate; return
+  fi
+  if wait_until 240 svc_sched_done_after "$m0"; then
+    sid=$(sql centreon "SELECT MIN(id) FROM mod_auto_disco_scan_request WHERE trigger_source='schedule' AND id > $m0 AND status='done'")
+    row=$(sql centreon "SELECT manual, dry_run FROM mod_auto_disco_scan_request WHERE id=$sid")
+    [[ "$row" == $'0\t0' ]] && record "svc-cron: scheduled scan ran on its own (non-manual, apply)" ok "scan $sid" \
+      || record "svc-cron: scheduled scan ran on its own (non-manual, apply)" ko "scan $sid manual/dry_run '$(tr '\t' ' ' <<<"$row")'"
+  else
+    record "svc-cron: scheduled scan ran on its own (non-manual, apply)" ko "$(sql centreon "SELECT id, trigger_source, status FROM mod_auto_disco_scan_request WHERE id > $m0" | tr '\t\n' ' ;' | head -c 200)"
+    svc_worker_recreate; return
+  fi
+  s2=$(svc_service GLS-eth2)
+  [[ "$(cut -f2,3 <<<"$s2")" == $'1\t'"$SVC_STPL" ]] && record "svc-cron: GLS-eth2 created by the scheduled scan" ok \
+    || record "svc-cron: GLS-eth2 created by the scheduled scan" ko "'$(tr '\t' ' ' <<<"$s2")'"
+  wait_until 180 svc_eth2_in_poller && record "svc-cron: GLS-eth2 delivered to the ${POLLER_NAME} engine config" ok \
+    || record "svc-cron: GLS-eth2 delivered to the ${POLLER_NAME} engine config" ko
+  line=$(cc logs --no-color autodiscovery-worker 2>&1 | grep -F "Service discovery scan $sid finished:" | head -1)
+  [[ "$line" =~ [1-9][0-9]*\ created && "$line" =~ [1-9][0-9]*\ poller\(s\)\ reloaded ]] \
+    && record "svc-cron: worker counter line (created, poller reloaded)" ok "${line##*finished: }" \
+    || record "svc-cron: worker counter line (created, poller reloaded)" ko "'${line##*finished: }'"
+
+  # C2 cron restored: default again, no further scheduled scan.
+  svc_worker_recreate && [[ "$(svc_worker_cron)" == "$SVC_CRON_DEFAULT" ]] \
+    && record "svc-cron: worker back on the default cron" ok \
+    || record "svc-cron: worker back on the default cron" ko "'$(svc_worker_cron)'"
+  m0=$(svc_sched_max); sleep 120
+  [[ "$(svc_sched_max)" == "$m0" ]] && record "svc-cron: no scheduled scan in the next 2 min" ok \
+    || record "svc-cron: no scheduled scan in the next 2 min" ko "$m0 -> $(svc_sched_max)"
+
+  [[ "$(gorgone_procs)" == 0 ]] && record "svc-cron: no gorgone process" ok || record "svc-cron: no gorgone process" ko
+}
+
 # ---------- install-script: poller added with the generated command (contracts § 11) ----------
 
 IS_NAME="${IS_NAME:-gls-poller-is}"
@@ -1967,11 +2035,12 @@ case "$cmd" in
   disco-plugin-install) cmd_disco_plugin_install ;;
   svc-disco) cmd_svc_disco ;;
   svc-disco-apply) cmd_svc_disco_apply ;;
+  svc-disco-cron) cmd_svc_disco_cron ;;
   install-script) cmd_install_script ;;
   license-fingerprint) cmd_license_fp ;;
   logs) cmd_logs; exit 0 ;;
   down) cmd_down; exit 0 ;;
-  *) sed -n '2,26p' "$0"; exit 2 ;;
+  *) sed -n '2,27p' "$0"; exit 2 ;;
 esac
 summary "$cmd $*"
 exit $(( failures > 0 ))

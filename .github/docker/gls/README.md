@@ -111,6 +111,7 @@ The command holds the poller token, the appsecret and the salt: do not paste it 
 ## Service discovery without gorgone (phase 3 P5, contracts §15)
 
 - The scan page and `POST /auto-discovery/services/scans` queue a scan in the DB. The worker runs each (rule, host) on the host's poller through cbd RemoteExec, then parses the `--disco-show` XML (a port of gorgone's services discovery). P5a is a dry-run only.
+- The worker runs the full service discovery (all active rules, apply, then reload) on `CENTREON_SERVICE_DISCOVERY_CRON`, default `30 22 * * *` (compose override `GLS_SVC_DISCO_CRON`; empty or `off` disables it). It sends no mail and logs one counter line per scan.
 - The e2e `svc-disco` step uses `fixtures/gls_disco_stub --disco-show --items a,b` (one `<label name=...>` per item). It checks the would-be services, that nothing is written, the bad XML and stopped poller errors, and that the password macro does not leak.
 
 ## License fingerprint in containers (phase 3, MON-216369)

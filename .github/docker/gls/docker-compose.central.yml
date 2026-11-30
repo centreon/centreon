@@ -125,6 +125,8 @@ services:
       CENTREON_BROKER_API_TOKEN: "${CENTREON_BROKER_API_TOKEN:-gls-poc-token}"
       # e2e TIMEOUT case (default 300 s).
       CENTREON_AUTODISCOVERY_EXEC_TIMEOUT: "${CENTREON_AUTODISCOVERY_EXEC_TIMEOUT:-10}"
+      # Full service discovery (all active rules, apply), contracts 15.M.7; empty or "off" disables it.
+      CENTREON_SERVICE_DISCOVERY_CRON: "${GLS_SVC_DISCO_CRON:-30 22 * * *}"
       # P3 automatic save + export through the web API (install defaults, PoC only).
       CENTREON_INTERNAL_API_BASE_URL: "http://httpd:80"
       CENTREON_API_USERNAME: "${CENTREON_API_USERNAME:-admin}"
