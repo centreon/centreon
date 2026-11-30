@@ -59,6 +59,14 @@ const sendVarbinds = (varbinds: Array<string>): void => {
   sendTrap({ oid: trapOid, varbinds });
 };
 
+// centreontrapd reads the trap definitions from the generated database: a
+// definition changed after the Background needs a new database
+const regenerateTrapDatabase = (): void => {
+  generateTrapDatabase({ apply: true });
+  installGeneratedTrapDatabase();
+  startTrapDaemons();
+};
+
 const outputOfTrapService = (
   matches: (output: string) => boolean
 ): Cypress.Chainable<string> =>
@@ -202,6 +210,7 @@ Then('no other service gets the result {string}', (result: string) => {
 
 Given('the output of the trap definition is {string}', (output: string) => {
   clapi('SETPARAM', 'TRAP', `${trapName};output;${output}`);
+  regenerateTrapDatabase();
 });
 
 Then(
@@ -232,6 +241,7 @@ Given(
 
     clapi('SETPARAM', 'TRAP', `${trapName};execution_command_enable;1`);
     clapi('SETPARAM', 'TRAP', `${trapName};execution_command;${command}`);
+    regenerateTrapDatabase();
   }
 );
 
