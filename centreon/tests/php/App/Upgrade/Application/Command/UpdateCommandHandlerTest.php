@@ -395,7 +395,9 @@ final class UpdateCommandHandlerTest extends TestCase
         self::assertSame(0, $this->moduleRepository->updates);
         self::assertSame(0, $this->cacheClearer->clears);
         self::assertTrue($this->locker->unlockCalled);
-        self::assertSame(self::TARGET_VERSION, $this->callFor('failure')['toVersion']);
+        $failure = $this->callFor('failure');
+        self::assertSame('24.10.0', $failure['fromVersion'], 'The version the update started from, not the legacy one');
+        self::assertSame(self::TARGET_VERSION, $failure['toVersion']);
     }
 
     public function testAModuleFailureStillEndsTheUpgradeThenIsReported(): void
