@@ -6,10 +6,14 @@ Feature: Check period
   @MON-214308 @system
   Scenario: A service is not checked outside its check period
     Given an administrator is logged in a Centreon server
-    And a time period "rbt-tp-closed" with no time range on any day
+    # Engine treats a time period without any time range as always valid for
+    # checks (centreon-collect timeperiod_utils.hh, get_next_valid_time falls
+    # back to the preferred time), so the closed period gets a range three days
+    # from today only: no time of the current day is covered, whatever the timezone
+    And a time period "rbt-tp-closed" open only on the day three days from today
     And a host "rbt-tp-host" with two services checked every minute, "rbt-tp-open" on the check period "24x7" and "rbt-tp-closed" on the check period "rbt-tp-closed"
     When the configuration of the Central is exported and reloaded
-    Then timeperiods.cfg contains "rbt-tp-closed" without any day line and services.cfg sets the check_period of "rbt-tp-closed" on it
+    Then timeperiods.cfg contains "rbt-tp-closed" with a time range on that day only and services.cfg sets the check_period of "rbt-tp-closed" on it
     And within 3 minutes "rbt-tp-open" is Ok with a last check and "rbt-tp-closed" is still Pending without a last check
     When the time period "rbt-tp-closed" is given the range 00:00-24:00 on every day and the configuration is exported again
     Then within 2 minutes "rbt-tp-closed" is checked and leaves the Pending state

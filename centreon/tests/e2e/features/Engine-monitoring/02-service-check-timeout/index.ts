@@ -11,6 +11,8 @@ const checkCommand = 'rbt-timeout-check';
 const secondsPerMinute = 60;
 // Gap accepted between the planned and the measured check interval
 const scheduleTolerance = 15;
+// Window over which a restart spreads the first check of the services
+const initialCheckSpreadMinutes = 1;
 
 let hostName = '';
 let serviceCheckTimeout = 0;
@@ -90,6 +92,13 @@ Given(
 );
 
 When('the configuration of the poller is exported and Engine restarted', () => {
+  // A restart schedules the first check of every service over the max
+  // service check spread (15 minutes on the stack): keep it to one minute so
+  // that the first checks happen within the time the next steps wait for
+  cy.setEngineParameter({
+    parameter: 'max_service_check_spread',
+    value: String(initialCheckSpreadMinutes)
+  });
   cy.exportConfigurationAndRestartEngine();
 });
 

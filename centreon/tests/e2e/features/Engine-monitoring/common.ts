@@ -35,6 +35,10 @@ const weekDays = [
   'saturday'
 ];
 
+// Name of the week day <days> days after the current UTC day
+const weekDayInDays = (days: number): string =>
+  weekDays[(new Date().getUTCDay() + days) % weekDays.length];
+
 const exitCodes = {
   critical: 2,
   ok: 0,
@@ -283,5 +287,6 @@ export {
   processServiceCheckResult,
   scheduleFixedServiceDowntime,
   testCheckScript,
+  weekDayInDays,
   weekDays
 };

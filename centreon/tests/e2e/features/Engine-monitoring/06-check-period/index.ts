@@ -6,6 +6,7 @@ import {
   exitCodes,
   hostCheckCommandName,
   parseCfgObjects,
+  weekDayInDays,
   weekDays
 } from '../common';
 
@@ -13,9 +14,14 @@ const checkCommand = 'rbt-tp-check';
 const pendingStatus = 4;
 // One check interval, so that a service on an open period would be checked
 const checkIntervalWait = 70000;
+// The closed period is open on one day only, out of reach of the current day
+// in any timezone (the local day is at most one day away from the UTC day)
+const daysAhead = 3;
+const fullDayRange = '00:00-24:00';
 
 let hostName = '';
 let closedService = '';
+let openDay = '';
 
 const toNumber = (value: string | number | null | undefined): number =>
   Number(value ?? 0);
@@ -25,6 +31,7 @@ beforeEach(() => {
 
   hostName = '';
   closedService = '';
+  openDay = '';
 
   cy.intercept({
     method: 'GET',
@@ -41,13 +48,21 @@ Given('an administrator is logged in a Centreon server', () => {
 });
 
 Given(
-  'a time period {string} with no time range on any day',
+  'a time period {string} open only on the day three days from today',
   (timePeriod: string) => {
+    openDay = weekDayInDays(daysAhead);
+
     cy.executeActionViaClapi({
       bodyContent: {
         action: 'ADD',
         object: 'TP',
         values: `${timePeriod};${timePeriod}`
+      }
+    }).executeActionViaClapi({
+      bodyContent: {
+        action: 'SETPARAM',
+        object: 'TP',
+        values: `${timePeriod};${openDay};${fullDayRange}`
       }
     });
   }
@@ -101,7 +116,7 @@ When('the configuration of the Central is exported and reloaded', () => {
 });
 
 Then(
-  'timeperiods.cfg contains {string} without any day line and services.cfg sets the check_period of {string} on it',
+  'timeperiods.cfg contains {string} with a time range on that day only and services.cfg sets the check_period of {string} on it',
   (timePeriod: string, service: string) => {
     cy.execInContainer({
       command: `cat ${engineConfigurationDirectory}/timeperiods.cfg`,
@@ -113,6 +128,13 @@ Then(
 
       expect(definition, `time period ${timePeriod}`).to.not.eq(undefined);
       weekDays.forEach((day) => {
+        if (day === openDay) {
+          expect(definition?.[day], `${day} of ${timePeriod}`).to.eq(
+            fullDayRange
+          );
+
+          return;
+        }
         expect(definition, `${day} of ${timePeriod}`).to.not.have.property(day);
       });
     });
@@ -168,7 +190,7 @@ When(
         bodyContent: {
           action: 'SETPARAM',
           object: 'TP',
-          values: `${timePeriod};${day};00:00-24:00`
+          values: `${timePeriod};${day};${fullDayRange}`
         }
       });
     });
