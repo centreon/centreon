@@ -1575,7 +1575,6 @@ msgid "Apply only first role"
 msgstr ""
 
 #: centreon/www/include/eventLogs/viewLog.php
-#: centreon/www/include/eventLogs/viewLog.php
 #: centreon/www/include/reporting/dashboard/initReport.php
 msgid "Apply period"
 msgstr ""
@@ -12589,6 +12588,7 @@ msgstr ""
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Next page"
 msgstr ""
@@ -14433,6 +14433,7 @@ msgstr ""
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Previous page"
 msgstr ""
@@ -15633,6 +15634,10 @@ msgstr ""
 
 #: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
 msgid "Run monitoring engine debug (-v)"
+msgstr ""
+
+#: centreon/www/include/eventLogs/viewLog.php
+msgid "Run query"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
