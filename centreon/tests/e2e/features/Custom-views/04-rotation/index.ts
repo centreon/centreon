@@ -119,7 +119,9 @@ When(
   (seconds: number) => {
     rotationSeconds = seconds;
 
-    cy.getIframeBody().find('button.setRotate').click();
+    // The Rotation button sits in the action bar, shown in edit mode only
+    cy.getIframeBody().find('a[title="Show/Hide edit mode"]').click();
+    cy.getIframeBody().find('button.setRotate').should('be.visible').click();
     cy.getIframeBody().find('#rotationTabs').should('be.visible');
 
     // The slider moves by steps of 5 seconds from 0

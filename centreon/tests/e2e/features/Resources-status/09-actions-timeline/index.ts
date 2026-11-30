@@ -309,7 +309,18 @@ When(
 Then(
   'the service is marked as in downtime and the downtime is started by Engine',
   () => {
-    cy.waitForDowntime({ host: actionHost, service: actionService });
+    // Engine may take more than the 5 s of cy.waitForDowntime to start it
+    cy.waitUntil(
+      () =>
+        lastDowntimeOf(actionHost, actionService).then(
+          (downtime) => Number(downtime?.started) === 1
+        ),
+      {
+        errorMsg: 'Engine did not start the downtime',
+        interval: 2_000,
+        timeout: engineTimeout
+      }
+    );
     checkServicesAreMonitored([{ inDowntime: true, name: actionService }]);
 
     lastDowntimeOf(actionHost, actionService).then((downtime) => {
@@ -436,6 +447,9 @@ Then('the service is no longer marked as in downtime nor acknowledged', () => {
   ]);
 
   cy.refreshListing();
+  // A hovered row shows its quick actions in place of the status chip: the
+  // row selected for the disacknowledgement is still hovered
+  resourceRow(actionService).trigger('mouseout');
   resourceRow(actionService).should('contain', 'Critical');
   stateChip(actionService, 'Acknowledged').should('not.exist');
   stateChip(actionService, 'In downtime').should('not.exist');

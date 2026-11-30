@@ -13,8 +13,8 @@ const unknownLegacyPage = PAGES.configuration.hostsLegacy.replace(
   /p=\d+$/,
   'p=99999'
 );
-const unknownHostGroupId = 999999;
 const listedHostGroup = 'rbt-ui-error-hg';
+const deletedHostGroup = 'rbt-ui-error-deleted-hg';
 
 beforeEach(() => {
   cy.startContainers();
@@ -29,8 +29,8 @@ beforeEach(() => {
   }).as('getHostGroups');
   cy.intercept({
     method: 'GET',
-    url: `${INTERCEPTORS.api.hosts_configuration}/groups/${unknownHostGroupId}`
-  }).as('getUnknownHostGroup');
+    url: `${INTERCEPTORS.api.hosts_configuration}/groups/*`
+  }).as('getHostGroup');
   cy.intercept({
     method: 'GET',
     url: `${INTERCEPTORS.api.monitor_resources}?*`
@@ -42,6 +42,16 @@ afterEach(() => {
 });
 
 const mainMenu = (): Cypress.Chainable => cy.get('div[data-testid="sidebar"]');
+
+const hostGroupsNamed = (
+  names: Array<string>
+): Cypress.Chainable<Array<HostGroupRow>> =>
+  cy
+    .requestOnDatabase({
+      database: 'centreon',
+      query: buildHostGroupsByNameQuery(names)
+    })
+    .then(([rows]) => cy.wrap(rows as Array<HostGroupRow>, { log: false }));
 
 Given('an admin user is logged in a Centreon server', () => {
   cy.loginByTypeOfUser({ jsonName: 'admin', loginViaApi: false });
@@ -75,30 +85,33 @@ Then(
 );
 
 When('the user opens the edit form of a host group that does not exist', () => {
-  // The listing shows rows, not its welcome page, once one host group exists
+  // The host group is deleted once the listing shows it: its row is still
+  // listed and opening it asks the API for a host group that no longer
+  // exists. The edit form URL (?mode=edit&id=) does not open the form when
+  // loaded in the browser, see 02-form-validation.feature.
   cy.addHostGroup({ name: listedHostGroup });
-  cy.requestOnDatabase({
-    database: 'centreon',
-    query: buildHostGroupsByNameQuery([listedHostGroup])
-  }).then(([rows]) => {
-    expect(rows as Array<HostGroupRow>).to.have.length(1);
-  });
+  cy.addHostGroup({ name: deletedHostGroup });
+  hostGroupsNamed([listedHostGroup, deletedHostGroup]).should('have.length', 2);
 
-  cy.visit(
-    `${PAGES.configuration.hostGroups}?mode=edit&id=${unknownHostGroupId}`
-  );
+  cy.visit(PAGES.configuration.hostGroups);
+  cy.wait('@getHostGroups');
+  cy.contains('p', deletedHostGroup).should('be.visible');
+
+  cy.executeActionViaClapi({
+    bodyContent: { action: 'DEL', object: 'HG', values: deletedHostGroup }
+  });
+  hostGroupsNamed([deletedHostGroup]).should('have.length', 0);
+
+  cy.contains('p', deletedHostGroup).click();
 });
 
 Then(
   'the error message {string} is displayed and the listing stays displayed',
   (message: string) => {
-    cy.wait('@getUnknownHostGroup')
-      .its('response.statusCode')
-      .should('eq', 404);
+    cy.wait('@getHostGroup').its('response.statusCode').should('eq', 404);
 
     cy.contains(message).should('be.visible');
 
-    cy.wait('@getHostGroups');
     cy.contains('Host groups').should('be.visible');
     cy.contains('p', listedHostGroup).should('be.visible');
     mainMenu().should('be.visible');

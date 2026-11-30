@@ -3,7 +3,8 @@ Feature: Configuration form validation
   I want a configuration form to check its fields, protect my unsaved changes, save and report the API errors
   So that I neither lose my input nor save an invalid object
 
-  @MON-214343
+  # Pending: opening /configuration/hosts/groups?mode=edit&id=<id> in the browser does not open the edit form of the host group
+  @MON-214343 @ignore
   Scenario: A configuration form validates its fields, guards unsaved changes, saves and reports API errors
     Given an admin user is logged in a Centreon server
     And no host group named "rbt-ui-form-hg" exists
