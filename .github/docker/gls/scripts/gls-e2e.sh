@@ -1392,9 +1392,9 @@ svc_scan() { # svc_scan <json body>: SCAN_ID and SCAN_CODE set, result in $PRIV_
   SCAN_ID=$(jq -r '.id // empty' "$PRIV_DIR/last.json" 2>/dev/null)
   [[ -n "$SCAN_ID" ]] && wait_until 180 svc_scan_done "$SCAN_ID" && cp "$PRIV_DIR/last.json" "$PRIV_DIR/scan.json"
 }
-svc_body() { # svc_body <dry_run true|false>
+svc_body() { # svc_body <dry_run true|false>: an apply scan is non-manual, as gorgone reloads pollers only when manual=0 (discovery.pm:759)
   jq -nc --arg r "$SVC_RULE" --arg h "$SVC_HOST" --argjson d "$1" \
-    '{filter_rules: [$r], filter_hosts: [$h], manual: true, dry_run: $d, force_rule: true}'
+    '{filter_rules: [$r], filter_hosts: [$h], manual: $d, dry_run: $d, force_rule: true}'
 }
 svc_entry() { # manual entry of gls-svc-1 / rule 9101 from the last scan
   jq -c --arg h "$(svc_host_id)" --arg r "$SVC_RULE_ID" '.result.manual[$h].rules[$r] // empty' "$PRIV_DIR/scan.json" 2>/dev/null
