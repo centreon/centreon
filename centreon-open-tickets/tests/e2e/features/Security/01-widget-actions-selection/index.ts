@@ -597,8 +597,10 @@ Then('no resource matches and no PHP warning is logged', () => {
 });
 
 When('the user opens an existing GLPI rule', () => {
-  // The rules page is an administration page: the restricted user has no access to it
-  cy.loginByTypeOfUser({ jsonName: 'admin', loginViaApi: false });
+  // The rules page is an administration page: the restricted user has no access to it.
+  // Its session is still open, so the login page would never show: drop it first.
+  cy.clearCookies();
+  cy.loginByTypeOfUser({ jsonName: 'admin', loginViaApi: true });
 
   cy.then(() => {
     cy.visit(
