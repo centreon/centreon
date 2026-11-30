@@ -365,6 +365,26 @@ const createDashboardWithWidgets = ({
   });
 };
 
+// Same call as the share form (ShareDashboardRoute.yaml): the shared
+// cy.shareDashboardToUser wraps cy.request in Promise.all and posts to a
+// route that no longer exists
+const shareDashboardWithUser = (user: string, role: string): void => {
+  const search = encodeURIComponent(JSON.stringify({ name: user }));
+
+  cy.request({
+    method: 'GET',
+    url: `${apiLatest}/configuration/users?search=${search}`
+  }).then(({ body }) => {
+    expect(body.result, `user ${user}`).to.have.length(1);
+
+    cy.request({
+      body: { contact_groups: [], contacts: [{ id: body.result[0].id, role }] },
+      method: 'PUT',
+      url: `${apiLatest}/configuration/dashboards/${dashboardId}/shares`
+    });
+  });
+};
+
 // MON-214314
 
 Given(
@@ -622,7 +642,7 @@ When(
       tableHosts: [firstHost, secondHost]
     });
 
-    cy.shareDashboardToUser({ dashboardName, role: 'viewer', userName: user });
+    shareDashboardWithUser(user, 'viewer');
   }
 );
 
