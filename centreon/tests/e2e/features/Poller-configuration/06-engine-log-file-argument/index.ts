@@ -9,8 +9,10 @@ import {
   parseEngineOptions
 } from '../common';
 
-// Message of the config logger (info) once the Engine runs its event loop
-const engineStartedMessage = 'Event loop start';
+// Message of the process logger (info) once the Engine has loaded its
+// configuration and runs its main loop
+const engineStartedMessage = 'Configuration loaded, main loop starting.';
+const engineStartErrorLine = /\] \[(config|process)\] \[(error|critical)\]/;
 const pollingOptions = { interval: 5_000, timeout: 120_000 };
 
 let engineOptions: Record<string, string> = {};
@@ -26,19 +28,29 @@ afterEach(() => {
 });
 
 // cy.execInContainer replaces its output by "hidden command output" when it
-// runs with { log: false }: call its task to read the log file while polling
+// runs with { log: false }: call its task to read a log file while polling
 // without printing it
-const readArgumentLogFile = (): Cypress.Chainable<string> =>
+const readLogFile = (path: string): Cypress.Chainable<string> =>
   cy
     .task<{ exitCode: number; output: string }>(
       'execInContainer',
       {
-        command: `cat ${engineArgumentLogFile} 2> /dev/null || true`,
+        command: `cat ${path} 2> /dev/null || true`,
         name: 'web'
       },
       { log: false }
     )
     .then(({ output }) => cy.wrap(String(output), { log: false }));
+
+const readArgumentLogFile = (): Cypress.Chainable<string> =>
+  readLogFile(engineArgumentLogFile);
+
+// Configuration and process errors, without their time, logger, level and pid
+const startErrors = (log: string): Array<string> =>
+  log
+    .split('\n')
+    .filter((line) => engineStartErrorLine.test(line))
+    .map((line) => line.replace(/^(\[[^\]]*\] )+/, ''));
 
 const enginePid = (): Cypress.Chainable<number> =>
   cy
@@ -84,10 +96,18 @@ Then('the poller starts with no error', () => {
   );
 
   enginePid();
-  readArgumentLogFile().then((log) => {
-    expect(log, 'configuration and process errors').to.not.match(
-      /\] \[(config|process)\] \[(error|critical)\]/
-    );
+  // The regular start of the Central already logs some errors (a deprecated
+  // broker module in the exported configuration): the log file argument must
+  // not add any
+  readLogFile(engineDefaultLogFile).then((defaultLog) => {
+    const regularStartErrors = startErrors(defaultLog);
+
+    readArgumentLogFile().then((log) => {
+      expect(
+        startErrors(log).filter((error) => !regularStartErrors.includes(error)),
+        'configuration and process errors not logged by a regular start'
+      ).to.deep.eq([]);
+    });
   });
 });
 
