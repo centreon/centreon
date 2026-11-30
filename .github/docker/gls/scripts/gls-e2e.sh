@@ -1550,7 +1550,7 @@ cmd_svc_disco_apply() {
   st0=$(sql centreon_storage "SELECT action_type, COUNT(*), MIN(IFNULL(log_contact_id,-1)), MAX(IFNULL(log_contact_id,-1)) FROM log_action
     WHERE object_type='service' AND object_name IN ('GLS-eth0','GLS-eth1') AND action_log_date >= $t0 AND action_type IN ('a','disable')
     GROUP BY action_type ORDER BY action_type" | tr '\t\n' ' ;')
-  [[ "$st0" == "a 2 $cid $cid ;disable 1 $cid $cid ;" ]] \
+  [[ "$st0" == "a 2 $cid $cid;disable 1 $cid $cid;" ]] \
     && record "svc-apply: audit rows (a x2, disable x1, by the API user)" ok \
     || record "svc-apply: audit rows (a x2, disable x1, by the API user)" ko "'$st0' (contact $cid)"
 
