@@ -91,7 +91,7 @@ Then('the user stays logged in while the page keeps polling', () => {
   // Requests sent before this login (expired session) are not waited for
   cy.intercept({
     method: 'GET',
-    url: `${INTERCEPTORS.api.monitor_resources}?page`
+    url: `${INTERCEPTORS.api.monitor_resources}?page=*`
   }).as('getResourcesAfterLogin');
 
   cy.loginByTypeOfUser({ jsonName: 'admin', loginViaApi: false });

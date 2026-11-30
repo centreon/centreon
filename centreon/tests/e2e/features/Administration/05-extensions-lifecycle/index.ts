@@ -38,19 +38,19 @@ beforeEach(() => {
   }).as('getExtensions');
   cy.intercept({
     method: 'POST',
-    url: `${INTERCEPTORS.api.centreon_module}&action=install`
+    url: `${INTERCEPTORS.api.centreon_module}&action=install*`
   }).as('installExtension');
   cy.intercept({
     method: 'POST',
-    url: `${INTERCEPTORS.api.centreon_module}&action=update`
+    url: `${INTERCEPTORS.api.centreon_module}&action=update*`
   }).as('updateExtension');
   cy.intercept({
     method: 'DELETE',
-    url: `${INTERCEPTORS.api.centreon_module}&action=remove`
+    url: `${INTERCEPTORS.api.centreon_module}&action=remove*`
   }).as('removeExtension');
   cy.intercept({
     method: 'GET',
-    url: `${INTERCEPTORS.api.monitor_resources}?page`
+    url: `${INTERCEPTORS.api.monitor_resources}?page=*`
   }).as('getResources');
   cy.intercept({
     method: 'GET',

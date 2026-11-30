@@ -67,7 +67,7 @@ beforeEach(() => {
   }).as('getTimeZone');
   cy.intercept({
     method: 'GET',
-    url: `${INTERCEPTORS.api.monitor_resources}?page`
+    url: `${INTERCEPTORS.api.monitor_resources}?page=*`
   }).as('getResources');
 });
 
@@ -440,7 +440,9 @@ Then('the export log reports no error', () => {
     .find('#consoleDetails')
     .invoke('text')
     .then((text) => {
-      expect(text, 'Engine configuration test').to.match(/Total Errors:\s+0\b/);
+      expect(text, 'Engine configuration test').to.match(
+        /Total Errors:\s*0(?!\d)/
+      );
     });
 
   cy.getIframeBody()
