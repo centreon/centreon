@@ -25,17 +25,13 @@ namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State;
 
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Uid\Uuid;
+use Tests\App\ActivityLogging\Infrastructure\ApiPlatform\GrantsLogsTopologyRole;
 use Tests\App\Shared\ApiTestCase;
 
 final class ListActivityLogsProviderTest extends ApiTestCase
 {
+    use GrantsLogsTopologyRole;
     private const ENDPOINT = '/api/administration/activity-logs';
-
-    // CentreonACL read-only access right, see Centreon\Domain\Repository\TopologyRepository
-    private const ACL_ACCESS_READ_ONLY = 2;
-
-    // topology pages whose hierarchy builds ROLE_ADMINISTRATION_LOGS_R
-    private const LOGS_TOPOLOGY_PAGES = [5, 508];
 
     private Connection $connection;
 
@@ -98,7 +94,7 @@ final class ListActivityLogsProviderTest extends ApiTestCase
     public function testItListsEveryLogToANonAdminWithTheLogsPage(): void
     {
         $tag = Uuid::v4()->toRfc4122();
-        $contactId = $this->loginAsLogsReader($tag);
+        $contactId = $this->loginAsLogsReader($this->connection, $tag);
         $hostId = $this->insertHost("host-{$tag}");
         $serviceId = random_int(1_000_000_000, 2_000_000_000);
         $deletedContactId = random_int(1_000_000_000, 2_000_000_000);
@@ -198,34 +194,6 @@ final class ListActivityLogsProviderTest extends ApiTestCase
         self::assertArrayHasKey('next', $this->view($fullLastPage));
         self::assertCount(0, $this->members($emptyPage));
         self::assertArrayNotHasKey('next', $this->view($emptyPage));
-    }
-
-    private function loginAsLogsReader(string $alias): int
-    {
-        $this->createApiUser($this->connection, $alias, admin: false);
-        $contactId = $this->connection->fetchOne('SELECT contact_id FROM contact WHERE contact_alias = :alias', ['alias' => $alias]);
-        \assert(is_numeric($contactId));
-
-        $this->connection->insert('acl_groups', ['acl_group_name' => "logs-{$alias}", 'acl_group_alias' => "logs-{$alias}", 'acl_group_activate' => '1']);
-        $aclGroupId = (int) $this->connection->lastInsertId();
-        $this->connection->insert('acl_group_contacts_relations', ['acl_group_id' => $aclGroupId, 'contact_contact_id' => (int) $contactId]);
-        $this->connection->insert('acl_topology', ['acl_topo_name' => "logs-{$alias}", 'acl_topo_alias' => "logs-{$alias}", 'acl_topo_activate' => '1']);
-
-        $aclTopologyId = (int) $this->connection->lastInsertId();
-        $this->connection->insert('acl_group_topology_relations', ['acl_group_id' => $aclGroupId, 'acl_topology_id' => $aclTopologyId]);
-        foreach (self::LOGS_TOPOLOGY_PAGES as $page) {
-            $topologyId = $this->connection->fetchOne('SELECT topology_id FROM topology WHERE topology_page = :page', ['page' => $page]);
-            \assert(is_numeric($topologyId));
-            $this->connection->insert('acl_topology_relations', [
-                'topology_topology_id' => (int) $topologyId,
-                'acl_topo_id' => $aclTopologyId,
-                'access_right' => self::ACL_ACCESS_READ_ONLY,
-            ]);
-        }
-
-        $this->login($alias);
-
-        return (int) $contactId;
     }
 
     private function insertHost(string $name): int

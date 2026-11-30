@@ -30,6 +30,7 @@ use ApiPlatform\Metadata\NotExposed;
 use ApiPlatform\OpenApi\Model;
 use App\ActivityLogging\Domain\Aggregate\ActionEnum;
 use App\ActivityLogging\Domain\Security\ActivityLogPermissionEnum;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogActorsProvider;
 use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogsProvider;
 
 #[ApiResource(
@@ -112,6 +113,15 @@ use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogsProvide
             securityMessage: 'You are not allowed to list activity logs',
             itemUriTemplate: '/administration/activity-logs/{id}',
             provider: ListActivityLogsProvider::class,
+        ),
+        new GetCollection(
+            uriTemplate: '/administration/activity-logs/actors',
+            openapi: false,
+            paginationEnabled: false,
+            security: 'is_granted("' . ActivityLogPermissionEnum::CanRead->value . '")',
+            securityMessage: 'You are not allowed to list activity logs',
+            output: ActivityLogActorOutput::class,
+            provider: ListActivityLogActorsProvider::class,
         ),
         new NotExposed(
             uriTemplate: '/administration/activity-logs/{id}',
