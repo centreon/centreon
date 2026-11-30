@@ -26,11 +26,11 @@ namespace Tests\App\Upgrade\Infrastructure\Legacy;
 use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\Model\ConnectionConfig;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
+use App\Kernel;
+use Core\Platform\Application\Repository\UpdateLockerRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\Lock\LockFactory;
-use Symfony\Component\Lock\Store\FlockStore;
-use Symfony\Component\Lock\Store\SemaphoreStore;
+use Symfony\Component\Process\InputStream;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 
@@ -192,12 +192,25 @@ final class WizardStepsTest extends TestCase
 
     public function testTheUpgradeWizardLeavesAModuleAloneWhileAnUpdateIsInProgress(): void
     {
-        // The default store of the framework lock.
-        $store = SemaphoreStore::isSupported() ? new SemaphoreStore() : new FlockStore();
-        $lock = (new LockFactory($store))->createLock('update-centreon');
-        self::assertTrue($lock->acquire());
+        // Held by the application itself, whatever its lock store.
+        $release = new InputStream();
+        $holder = new Process(
+            [(new PhpExecutableFinder())->find(false) ?: 'php', '-r', \sprintf(
+                "require_once 'www/install/steps/functions.php'; echo %s::createForWeb()->getContainer()->get(%s::class)->lock() ? 'locked' : 'busy'; fgets(STDIN);",
+                Kernel::class,
+                UpdateLockerRepositoryInterface::class,
+            )],
+            \dirname(__DIR__, 6),
+            null,
+            $release,
+            null,
+        );
+        $holder->start();
 
         try {
+            $holder->waitUntil(static fn (string $type): bool => $type === Process::OUT);
+            self::assertSame('locked', $holder->getOutput(), $holder->getErrorOutput());
+
             $this->withModule(self::MODULE_PATH, "<?php\n", function (): void {
                 $response = $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'update', 'id' => self::MODULE]);
 
@@ -208,7 +221,8 @@ final class WizardStepsTest extends TestCase
                 self::assertSame('1.0.0', $this->moduleRelease(self::MODULE));
             });
         } finally {
-            $lock->release();
+            $release->close();
+            $holder->wait();
         }
     }
 
