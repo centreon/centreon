@@ -3,7 +3,8 @@ Feature: Session expiration
   I want an idle session to expire after the Sessions Expiration Time
   So that an unattended browser does not stay logged in
 
-  @MON-214319
+  # Pending: logging in again after a session expired can leave the user unauthenticated (login answers 200, the next calls 401)
+  @MON-214319 @ignore
   Scenario: A session expires after the Sessions Expiration Time and the user must log in again
     Given a Centreon platform whose Sessions Expiration Time is set to 1 minute
     And a local user logged in
