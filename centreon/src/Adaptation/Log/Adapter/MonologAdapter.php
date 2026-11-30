@@ -30,6 +30,7 @@ use Adaptation\Log\Logger;
 use App\Shared\Infrastructure\Logging\ExceptionFormatterProcessor;
 use App\Shared\Infrastructure\Logging\PayloadSanitizer;
 use App\Shared\Infrastructure\Logging\SanitizingProcessor;
+use App\Shared\Infrastructure\Logging\UpgradeRunIdProcessor;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
@@ -181,6 +182,9 @@ final class MonologAdapter implements LoggerInterface
         $this->logger->pushProcessor(new ExceptionFormatterProcessor());
         $this->logger->pushProcessor(new WebProcessor());
         $this->logger->pushProcessor(self::uidProcessor());
+        if ($this->channel === LogChannelEnum::UPGRADE) {
+            $this->logger->pushProcessor(new UpgradeRunIdProcessor());
+        }
     }
 
     /**

@@ -32,7 +32,7 @@ use Tests\App\Shared\Infrastructure\Legacy\Double\RecordingLogger;
 
 final class MigrationStepLoggerTest extends TestCase
 {
-    public function testGivesTheDoctrineLinesTheContextOfTheUpgradeSteps(): void
+    public function testGivesTheLineEndingAMigrationTheContextOfACompletedUpgradeStep(): void
     {
         $logger = new RecordingLogger();
 
@@ -47,16 +47,28 @@ final class MigrationStepLoggerTest extends TestCase
                 'message' => 'Migration Centreon\Migrations\Realtime\Version20261201000000 up (took 12.5ms)',
                 'context' => [
                     'direction' => 'up',
-                    'time' => 12.5,
                     'migration_version' => 'Centreon\Migrations\Realtime\Version20261201000000',
+                    'duration_ms' => 13,
                     'event' => 'upgrade.migration',
-                    'status' => 'running',
+                    'status' => 'completed',
                     'version' => '26.12.0',
                     'step' => 'migrations:realtime',
                 ],
             ],
             $logger->lastRecord(),
         );
+    }
+
+    public function testKeepsTheOtherDoctrineLinesRunningWithTheirDurationInMilliseconds(): void
+    {
+        $logger = new RecordingLogger();
+
+        (new MigrationStepLogger($logger, '26.12.0', 'migrations:realtime'))->notice('Query took {duration}ms', ['duration' => 4]);
+
+        $record = $logger->lastRecord();
+        self::assertNotNull($record);
+        self::assertSame('Query took 4ms', $record['message']);
+        self::assertSame(['duration_ms' => 4, 'status' => 'running'], array_intersect_key($record['context'], ['duration_ms' => 0, 'duration' => 0, 'status' => 0]));
     }
 
     public function testMarksAnErrorAsAFailure(): void
@@ -95,5 +107,22 @@ final class MigrationStepLoggerTest extends TestCase
         $stepLogger->info('Not a warning', ['migration' => $migration]);
 
         self::assertSame([$migration::class . ': 2 rows were left out'], $stepLogger->warnings());
+    }
+
+    public function testNamesTheMigrationThatWritesALineByItsClassOnly(): void
+    {
+        $logger = new RecordingLogger();
+        $stepLogger = new MigrationStepLogger($logger, '26.12.0', 'migrations:configuration');
+        $migration = new class (DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]), $stepLogger) extends AbstractMigration {
+            public function up(Schema $schema): void
+            {
+            }
+        };
+
+        $stepLogger->notice('The hosts were already migrated', ['migration' => $migration]);
+
+        $context = $logger->lastRecord()['context'] ?? [];
+        self::assertArrayNotHasKey('migration', $context);
+        self::assertSame($migration::class, $context['migration_version'] ?? null);
     }
 }

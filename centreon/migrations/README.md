@@ -91,6 +91,8 @@ Logging (`<APP_ENV>.upgrade.log` in the Centreon log directory, like the legacy 
   duration, and the failing one with its error: do not log the statements yourself.
 - Trace a decision the migration takes with `$this->write()`, a skipped change included, and a degraded but accepted
   outcome with `$this->warnIf()`. Never log a secret.
+- Every line of a run carries its `run_id` (in `extra`): filter on it to read one update, wizard steps and module
+  processes included.
 
 ## Operating
 
