@@ -17,6 +17,7 @@ const operatorPassword = 'Centreon!2021RbtApi';
 const aclGroup = 'rbt-api-group';
 const aclMenu = 'rbt-api-menus';
 const aclResources = 'rbt-api-resources';
+const aclAction = 'rbt-api-actions';
 
 // Spaces are stored as underscores, the other printable characters as sent
 const createdName = 'rbt-hôte é-1 [a]{b}';
@@ -136,6 +137,11 @@ Given('a non-admin configuration operator is logged in to the API', () => {
   clapi('SETCONTACT', 'ACLGROUP', `${aclGroup};${operator}`);
   clapi('ADDMENU', 'ACLGROUP', `${aclGroup};${aclMenu}`);
   clapi('ADDRESOURCE', 'ACLGROUP', `${aclGroup};${aclResources}`);
+  // The generation through the API requires the "Generate configuration files"
+  // action (ROLE_GENERATE_CONFIGURATION of MonitoringServerController)
+  clapi('ADD', 'ACLACTION', `${aclAction};${aclAction}`);
+  clapi('GRANT', 'ACLACTION', `${aclAction};generate_cfg`);
+  clapi('ADDACTION', 'ACLGROUP', `${aclGroup};${aclAction}`);
   clapi('RELOAD', 'ACL', '');
   cy.applyAcl();
 
