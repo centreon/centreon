@@ -249,13 +249,16 @@ const createDashboardWithWidgets = ({
     }).then(([rows]) => {
       expect(rows, `metric ${metricName} of ${graphHost}`).to.have.length(1);
 
+      // The front end finds a widget by its panel name (the module name):
+      // useDashboardDetails.ts formatPanel; the type is the widget path
       const panels = [
         {
-          name: 'rbt status grid',
+          name: 'centreon-widget-statusgrid',
           settings: {
             data: {
               resources: [{ resources: hostResources, resourceType: 'host' }]
             },
+            name: 'rbt status grid',
             options: {
               ...widgetBase.options,
               resourceType: 'host',
@@ -266,14 +269,15 @@ const createDashboardWithWidgets = ({
               viewMode: 'standard'
             }
           },
-          type: 'centreon-widget-statusgrid'
+          type: '/widgets/statusgrid'
         },
         {
-          name: 'rbt resource table',
+          name: 'centreon-widget-resourcestable',
           settings: {
             data: {
               resources: [{ resources: hostResources, resourceType: 'host' }]
             },
+            name: 'rbt resource table',
             options: {
               ...widgetBase.options,
               displayType: 'all',
@@ -282,10 +286,10 @@ const createDashboardWithWidgets = ({
               statuses: []
             }
           },
-          type: 'centreon-widget-resourcestable'
+          type: '/widgets/resourcestable'
         },
         {
-          name: 'rbt metrics graph',
+          name: 'centreon-widget-graph',
           settings: {
             data: {
               metrics: [
@@ -306,6 +310,7 @@ const createDashboardWithWidgets = ({
                 }
               ]
             },
+            name: 'rbt metrics graph',
             options: {
               ...widgetBase.options,
               threshold: {
@@ -318,7 +323,7 @@ const createDashboardWithWidgets = ({
               timeperiod: { end: null, start: null, timePeriodType: 1 }
             }
           },
-          type: 'centreon-widget-graph'
+          type: '/widgets/graph'
         }
       ];
 
@@ -342,9 +347,11 @@ const createDashboardWithWidgets = ({
 
           formData.append(`${prefix}[name]`, name);
           formData.append(`${prefix}[widget_type]`, type);
-          formData.append(`${prefix}[layout][x]`, '0');
-          formData.append(`${prefix}[layout][y]`, String(index * 4));
-          formData.append(`${prefix}[layout][width]`, '12');
+          // Side by side on the first row: a widget only loads its data
+          // once it is in the viewport
+          formData.append(`${prefix}[layout][x]`, String(index * 4));
+          formData.append(`${prefix}[layout][y]`, '0');
+          formData.append(`${prefix}[layout][width]`, '4');
           formData.append(`${prefix}[layout][height]`, '4');
           formData.append(`${prefix}[layout][min_width]`, '2');
           formData.append(`${prefix}[layout][min_height]`, '2');
