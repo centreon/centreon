@@ -78,10 +78,10 @@ Rules:
   creates the schema with it, then runs every migration.
 - Once a module ships migrations, its `install.sql` is frozen the same way: new changes come as migrations, which run
   after it at install. Its `uninstall.sql` must still drop everything the module owns, migrations included: an
-  uninstallation does not revert them.
-- A module version that failed resumes after its last successful `upgrade.sql` query. A changed `upgrade.sql` is
-  refused until restored, or replayed whole once its `module_upgrade_progress:<name>` option is deleted: a fixed
-  `upgrade.sql` must be idempotent.
+  uninstallation does not revert them, but forgets them, so that a reinstallation runs them all again.
+- A module version that failed resumes after its last successful `upgrade.sql` query. An `upgrade.sql` whose queries
+  already executed changed is refused until restored, or replayed whole once its `module_upgrade_progress:<name>`
+  option is deleted: a fixed `upgrade.sql` must be idempotent.
 - Never write a secret in a migration: a failing statement can quote its values in the upgrade log. Secrets go through
   the vault.
 
@@ -110,9 +110,9 @@ bin/console.new centreon:migrations:rollback <version|prev|first> (--set=realtim
 - A failing migration stops the run: a `DmlMigration` leaves nothing behind, the migrations executed before it stay
   applied, and the next run resumes there. A module left with pending migrations is reported as outdated, even at its
   installed version.
-- Each run opens its own connection, with the parameters of the DoctrineBundle one but its `server_version`: DBAL
+- Each run opens its own connection, with the parameters of the DoctrineBundle one without its `server_version`: DBAL
   detects the actual server (MySQL or MariaDB), which the schema introspection of Doctrine and of the migrations
-  relies on. The DoctrineBundle connections declare a MariaDB server whatever the database.
+  relies on. The DoctrineBundle connections declare `DATABASE_SERVER_VERSION`, a MariaDB server by default.
 - A rollback is explicit and per set: it reverts the executed migrations versioned after the given one (as `status -v`
   lists it, or its timestamp), whatever order they ran in, after listing them for confirmation (skipped with
   `--no-interaction`). It changes neither `informations.version`, nor `mod_release`, nor the code. The legacy scripts
@@ -124,10 +124,9 @@ bin/console.new centreon:migrations:rollback <version|prev|first> (--set=realtim
   them through migrations yet.
 - Migrations run behind web requests (wizard, Extension Manager): a long change on a large table can hit the web
   server timeout. Keep them short, or run them with the console.
-- A module set only takes its own lock, as the platform update runs it while holding the update one: do not migrate a
-  module (console or Extension Manager) while the platform is being updated.
-- Uninstalling a module keeps its `doctrine_migration_versions_<name>` table: once reinstalled, the migrations it
-  already executed do not run again.
+- A module set only takes its own lock, as the platform update upgrades the modules while holding the update one: do
+  not migrate a module (console or Extension Manager) while the platform is being updated. The wizard holds the
+  update lock per request only.
 - After a doctrine/migrations upgrade changing its metadata table, `status` and `rollback` fail until `migrate`
   syncs the table.
 - A migration statement holds no semicolon outside its literals and comments: a trigger, procedure, function or event
