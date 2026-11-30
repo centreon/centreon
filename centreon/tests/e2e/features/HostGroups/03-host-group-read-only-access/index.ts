@@ -16,7 +16,8 @@ const aclResources = 'rbt-ro-resources';
 // Host group the user can see, so that the listing is not empty
 const visibleHostGroup = 'rbt-ro-hostgroup';
 const newHostGroup = 'rbt-ro-new-hostgroup';
-const readOnlyFormTitle = 'View a host group';
+// Title the creation form would have (labelModalTitle of ConfigurationBase)
+const creationFormTitle = 'Add a host group';
 
 let creationStatus = 0;
 
@@ -106,8 +107,9 @@ When('the user tries to add a host group', () => {
 });
 
 Then('the host group creation is not possible', () => {
-  // The creation link only opens the host group in read-only mode
-  cy.contains(readOnlyFormTitle).should('be.visible');
+  // The creation link opens no creation form: the listing is displayed (checked
+  // by visitHostGroups) without any form title or submit button
+  cy.contains(creationFormTitle).should('not.exist');
   cy.get('button[data-testid="submit"]').should('not.exist');
 
   cy.then(() => {

@@ -28,7 +28,10 @@ const extraDirective = 'rbt_extra_directive';
 const refusedNamePrefix = 'rbt-line';
 const nameWithLineBreak = `${refusedNamePrefix}\n${extraDirective} 1`;
 const nameWithTab = `rbt-tab\t${extraDirective} 1`;
-const controlCharactersMessage = 'must not contain control characters';
+// The request schema of the host API refuses the control characters in a name
+// (pattern ^[^\x00-\x1F\x7F]*$ of AddHostOnPremSchema.json and
+// PartialUpdateHostOnPremSchema.json): 400 with the field and the pattern
+const refusedNameMessages = ['[name]', 'Does not match the regex pattern'];
 
 interface ApiResponse {
   body: unknown;
@@ -107,10 +110,12 @@ const storedHostName = (): Cypress.Chainable<string> =>
     });
 
 const expectValidationError = (): void => {
-  expect(lastResponse.status, 'status code').to.eq(422);
-  expect(JSON.stringify(lastResponse.body)).to.contain(
-    controlCharactersMessage
-  );
+  expect(lastResponse.status, 'status code').to.eq(400);
+
+  const { message } = lastResponse.body as { message: string };
+  refusedNameMessages.forEach((text) => {
+    expect(message, 'validation error').to.contain(text);
+  });
 };
 
 Given('a non-admin configuration operator is logged in to the API', () => {
@@ -164,7 +169,11 @@ When(
   'the operator creates a host whose name contains printable special characters',
   () => {
     operatorRequest(() => ({
-      body: { address: '127.0.0.1', name: createdName, poller_id: pollerId },
+      body: {
+        address: '127.0.0.1',
+        monitoring_server_id: pollerId,
+        name: createdName
+      },
       method: 'POST',
       url: '/configuration/hosts'
     }));
@@ -206,8 +215,8 @@ When('the operator creates a host whose name contains a line break', () => {
   operatorRequest(() => ({
     body: {
       address: '127.0.0.1',
-      name: nameWithLineBreak,
-      poller_id: pollerId
+      monitoring_server_id: pollerId,
+      name: nameWithLineBreak
     },
     method: 'POST',
     url: '/configuration/hosts'

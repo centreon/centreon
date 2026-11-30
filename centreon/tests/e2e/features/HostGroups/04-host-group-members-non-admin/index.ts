@@ -211,7 +211,8 @@ const removeMemberInForm = (hostGroup: string, host: ReachableHost): void => {
 
   openHostGroup(hostGroup);
   memberChip(host.host_id).should('be.visible');
-  memberChip(host.host_id).find('[data-testid="CancelIcon"]').click();
+  // The data-testid of the MUI icons only exists in development builds
+  memberChip(host.host_id).find('svg[class*="deleteIcon"]').click();
   memberChip(host.host_id).should('not.exist');
   saveHostGroup();
 };

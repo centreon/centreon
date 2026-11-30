@@ -87,6 +87,20 @@ Given('two host templates notifying the same contact group', () => {
     name: notifiedContact,
     password: 'Centreon!2021RbtCg'
   });
+  // A contact linked to a host is exported to the Engine, which refuses a
+  // contact without notification commands
+  clapi(
+    'SETPARAM',
+    'CONTACT',
+    `${notifiedContact};hostnotifcmd;host-notify-by-email`
+  );
+  clapi(
+    'SETPARAM',
+    'CONTACT',
+    `${notifiedContact};svcnotifcmd;service-notify-by-email`
+  );
+  clapi('SETPARAM', 'CONTACT', `${notifiedContact};hostnotifperiod;24x7`);
+  clapi('SETPARAM', 'CONTACT', `${notifiedContact};svcnotifperiod;24x7`);
   clapi('ADD', 'CG', `${sharedContactGroup};${sharedContactGroup}`);
 
   hostTemplates.forEach((template) => {
