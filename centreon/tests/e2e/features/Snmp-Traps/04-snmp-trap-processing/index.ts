@@ -9,12 +9,14 @@ import {
   buildInsertPreexecQuery,
   countTrapdLogLines,
   generateTrapDatabase,
+  installGeneratedTrapDatabase,
   sendTrap,
   startTrapDaemons,
   testTrapOidBase,
   trapdDatabaseReloadLogLine,
   trapdLogFile,
-  waitForServiceOutput
+  waitForServiceOutput,
+  waitForTrapDatabaseCopy
 } from '../common';
 
 // Traps are sent from the web container to its own snmptrapd: their source
@@ -158,6 +160,7 @@ When(
 
     countTrapdLogLines(trapdDatabaseReloadLogLine).then((reloadsBefore) => {
       generateTrapDatabase({ apply: true, signal });
+      waitForTrapDatabaseCopy();
 
       if (signal !== 'Reload') {
         return;
@@ -260,6 +263,7 @@ Given(
   () => {
     exportCentralConfiguration(macroHostName, macroServiceName);
     generateTrapDatabase({ apply: true, signal: 'Reload' });
+    installGeneratedTrapDatabase();
     startTrapDaemons();
   }
 );

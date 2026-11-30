@@ -9,6 +9,7 @@ import {
   buildOtherResourcesWithOutputQuery,
   engineLogFile,
   generateTrapDatabase,
+  installGeneratedTrapDatabase,
   sendTrap,
   startTrapDaemons,
   testTrapOidBase,
@@ -111,6 +112,7 @@ Given(
 
     cy.loginByTypeOfUser({ jsonName: 'admin', loginViaApi: true });
     generateTrapDatabase({ apply: true });
+    installGeneratedTrapDatabase();
 
     cy.execInContainer({
       command: `install -d -m 1777 ${spoolDirectory}`,

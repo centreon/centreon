@@ -6,6 +6,8 @@ Feature: SNMP trap reception
   Background:
     Given a passive service "qa-trap-svc" on a host monitored by a poller
     And a trap definition linked to "qa-trap-svc" with the output "$1" and "Submit result" enabled
+    # The generated database is put in place by the test: gorgone does not copy the one of the Central
+    # (see the pending scenario MON-214337 in 04-snmp-trap-processing.feature).
     And the trap database is generated and exported and centreontrapd is restarted on the poller
 
   @MON-216112 @system

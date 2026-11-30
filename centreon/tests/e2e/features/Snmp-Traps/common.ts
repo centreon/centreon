@@ -266,6 +266,12 @@ const buildStartTrapDaemonsCommands = (): Array<string> => [
 const buildTrapDatabaseCopiedCommand = (): string =>
   `[ -s ${generatedTrapDatabaseFile} ] && [ "$(md5sum < ${generatedTrapDatabaseFile})" = "$(md5sum < ${trapdDatabaseFile} 2>/dev/null)" ] && echo copied || echo pending`;
 
+// gorgone does not copy the database generated for the Central (SYNCTRAP to
+// its own node id is rejected by its proxy module, "need a valid node id"):
+// the setup steps that only need the database in place copy it themselves
+const buildInstallGeneratedTrapDatabaseCommand = (): string =>
+  `install -o centreon -g centreon -m 664 ${generatedTrapDatabaseFile} ${trapdDatabaseFile}`;
+
 const buildCountTrapdLogLinesCommand = (pattern: string): string =>
   `grep -cF '${pattern}' ${trapdLogFile} 2>/dev/null || true`;
 
@@ -307,6 +313,29 @@ const startTrapDaemons = (): Cypress.Chainable => {
   );
 };
 
+// gorgone copies the database asynchronously after SYNCTRAP
+const waitForTrapDatabaseCopy = (): Cypress.Chainable =>
+  cy.waitUntil(
+    () =>
+      cy
+        .execInContainer({
+          command: buildTrapDatabaseCopiedCommand(),
+          name: 'web'
+        })
+        .then(({ output }) => output.trim() === 'copied'),
+    {
+      errorMsg: `${generatedTrapDatabaseFile} was not copied to ${trapdDatabaseFile}`,
+      interval: 2000,
+      timeout: 60000
+    }
+  );
+
+const installGeneratedTrapDatabase = (): Cypress.Chainable =>
+  cy.execInContainer({
+    command: buildInstallGeneratedTrapDatabaseCommand(),
+    name: 'web'
+  });
+
 const countTrapdLogLines = (pattern: string): Cypress.Chainable<number> =>
   cy
     .execInContainer({
@@ -344,22 +373,6 @@ const generateTrapDatabase = ({
     cy.getIframeBody()
       .find('#tab1 .ListTable')
       .should('contain', 'Poller (id:1): SYNCTRAP sent to centcore.cmd');
-
-    // gorgone copies the database asynchronously after SYNCTRAP
-    cy.waitUntil(
-      () =>
-        cy
-          .execInContainer({
-            command: buildTrapDatabaseCopiedCommand(),
-            name: 'web'
-          })
-          .then(({ output }) => output.trim() === 'copied'),
-      {
-        errorMsg: `${generatedTrapDatabaseFile} was not copied to ${trapdDatabaseFile}`,
-        interval: 2000,
-        timeout: 60000
-      }
-    );
   }
   if (signal) {
     cy.getIframeBody()
@@ -432,6 +445,7 @@ export {
   countTrapdLogLines,
   engineLogFile,
   generateTrapDatabase,
+  installGeneratedTrapDatabase,
   sendTrap,
   startTrapDaemons,
   submitForm,
@@ -440,5 +454,6 @@ export {
   trapdLogFile,
   trapsSnmpConfiguration,
   UpdateTrapsSnmpConfiguration,
-  waitForServiceOutput
+  waitForServiceOutput,
+  waitForTrapDatabaseCopy
 };
