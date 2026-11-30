@@ -257,7 +257,7 @@ const buildSendTrapCommand = ({
 const buildStartTrapDaemonsCommands = (): Array<string> => [
   `sed -i -E 's/--severity=[a-z]+/--severity=debug/' ${trapdSysconfigFile}`,
   `test -s ${trapdDatabaseFile} || { /usr/share/centreon/bin/generateSqlLite 1 ${trapdDatabaseFile} && chown centreon:centreon ${trapdDatabaseFile} && chmod 664 ${trapdDatabaseFile}; }`,
-  'systemctl start snmptrapd',
+  'systemctl is-active -q snmptrapd || systemctl start snmptrapd',
   `systemctl restart centreontrapd || { tail -n 30 ${trapdLogFile}; exit 1; }`
 ];
 
