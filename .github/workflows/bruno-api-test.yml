@@ -217,7 +217,6 @@ jobs:
           WEB_IMAGE: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/${{ inputs.image_name }}-${{ inputs.operating_system }}:${{ steps.image_tag.outputs.tag }}
           MYSQL_IMAGE: ${{ inputs.database_image }}
           UPLOAD_ARTIFACTS: ${{ inputs.upload_artifacts }}
-          OS_INPUT: ${{ inputs.operating_system }}
         run: |
           COLLECTION_DIRECTORY="collections/$FEATURE"
           echo "COLLECTION_DIRECTORY=${COLLECTION_DIRECTORY}/"
@@ -231,19 +230,17 @@ jobs:
           docker compose --profile web -f ../../../../.github/docker/docker-compose.yml up -d --wait
 
           if [[ "$UPLOAD_ARTIFACTS" == "true" ]]; then
-            if [[ "$OS_INPUT" == "alma9" ]]; then
-              WEB_USER="apache"
-            else
-              WEB_USER="www-data"
-            fi
-
-            # Necessary for collecting deprecation logs
+            # Necessary for collecting deprecation logs (apache on EL images, www-data on Debian)
             docker compose -f ../../../../.github/docker/docker-compose.yml exec web \
-              bash -c "mkdir -p /var/log/centreon && chown ${WEB_USER}:${WEB_USER} /var/log/centreon"
-
-            docker compose -f ../../../../.github/docker/docker-compose.yml exec -e OS_INPUT="$OS_INPUT" web \
               bash -c '
-                if [[ "$OS_INPUT" == "alma9" ]]; then
+                WEB_USER=apache
+                id -u apache > /dev/null 2>&1 || WEB_USER=www-data
+                mkdir -p /var/log/centreon && chown "$WEB_USER:$WEB_USER" /var/log/centreon
+              '
+
+            docker compose -f ../../../../.github/docker/docker-compose.yml exec web \
+              bash -c '
+                if [[ -f /etc/php.ini ]]; then
                   PHP_INI="/etc/php.ini"
                 else
                   PHP_INI=$(find /etc/php -name "php.ini" -path "*/fpm/*" 2>/dev/null | head -1)
