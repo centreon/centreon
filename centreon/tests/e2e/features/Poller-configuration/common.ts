@@ -185,8 +185,10 @@ const assertPollerIsRunning = (name: string): void => {
 const buildRegisteredPollerQuery = (): string =>
   `SELECT id, name FROM nagios_server WHERE localhost = '0' AND ns_activate = '1' ORDER BY id LIMIT 1`;
 
+// The instance id of a registered poller is its Snowflake uid, above the
+// integer precision of JavaScript numbers: it is read as a string
 const buildRunningInstanceQuery = (name: string): string =>
-  `SELECT instance_id, start_time, UNIX_TIMESTAMP() AS now FROM instances WHERE name = '${name}' AND running = 1 AND deleted = 0`;
+  `SELECT CAST(instance_id AS CHAR) AS instance_id, start_time, UNIX_TIMESTAMP() AS now FROM instances WHERE name = '${name}' AND running = 1 AND deleted = 0`;
 
 const buildDatabaseTimeQuery = (): string => 'SELECT UNIX_TIMESTAMP() AS now';
 
@@ -230,7 +232,7 @@ const hostCategoryTagType = 3;
 // Real-time resources of the hosts with their tags, whatever the poller:
 // shows what is missing when the expected tags do not come
 const buildRealtimeHostsTagsStateQuery = (hostPrefix: string): string =>
-  `SELECT r.name, r.type, r.poller_id, r.enabled, t.name AS tag, t.type AS tag_type
+  `SELECT r.name, r.type, CAST(r.poller_id AS CHAR) AS poller_id, r.enabled, t.name AS tag, t.type AS tag_type
     FROM resources r
     LEFT JOIN resources_tags rt ON rt.resource_id = r.resource_id
     LEFT JOIN tags t ON t.tag_id = rt.tag_id

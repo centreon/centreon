@@ -72,17 +72,24 @@ const buildEngineLogOutputs = (
   );
 
 // Engine messages (msg_type 4) have no host: they are linked to the poller by
-// its instance name only
+// its instance name only. The columns are filled as Broker writes them: 0 for
+// the host and service ids, empty strings for the names (NULL ids make the
+// System Logs page fail).
 const buildInsertEngineLogsQuery = (
   instanceName: string,
   outputs: Array<string>
 ): string => {
   const rows = outputs.map(
     (output, index) =>
-      `(UNIX_TIMESTAMP() - ${(index + 1) * 60}, '${instanceName}', 4, '${output}')`
+      `(UNIX_TIMESTAMP() - ${(index + 1) * 60}, 0, '', '${instanceName}', 4, ` +
+      `'${output}', 0, '', 0, 0, 0, '', '')`
   );
 
-  return `INSERT INTO logs (ctime, instance_name, msg_type, output) VALUES ${rows.join(', ')}`;
+  return (
+    'INSERT INTO logs (ctime, host_id, host_name, instance_name, msg_type, output, retry, ' +
+    'service_description, service_id, status, type, notification_cmd, notification_contact) ' +
+    `VALUES ${rows.join(', ')}`
+  );
 };
 
 const buildCentralPollerQuery = (): string =>
