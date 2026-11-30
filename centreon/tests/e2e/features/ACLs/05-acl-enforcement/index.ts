@@ -322,8 +322,14 @@ const createDashboardWithWidgets = ({
         }
       ];
 
+      // AddDashboardSchema.json requires description, panels and refresh
       cy.request({
-        body: { name: dashboardName },
+        body: {
+          description: null,
+          name: dashboardName,
+          panels: [],
+          refresh: { interval: null, type: 'global' }
+        },
         method: 'POST',
         url: `${apiLatest}/configuration/dashboards`
       }).then(({ body }) => {
