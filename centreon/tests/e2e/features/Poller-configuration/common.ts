@@ -203,7 +203,12 @@ const buildBrokerLogLevelQuery = (configId: number, logName: string): string =>
 const buildInstanceProcessQuery = (pollerName: string): string =>
   `SELECT pid, running FROM instances WHERE name = '${pollerName}' AND deleted = 0`;
 
+// "Conf Changed" flag of a poller
+const buildPollerUpdatedQuery = (pollerId: number): string =>
+  `SELECT updated FROM nagios_server WHERE id = ${pollerId}`;
+
 // Columns of the pollers list
+const confChangedColumnIndex = 5;
 const pidColumnIndex = 6;
 
 // Logger level of a Broker JSON configuration file
@@ -230,9 +235,11 @@ export {
   buildInsertPollerQuery,
   buildInsertRunningInstanceQuery,
   buildInstanceProcessQuery,
+  buildPollerUpdatedQuery,
   checkIfConfigurationIsNotExported,
   checkIfMethodIsAppliedToPollers,
   clearCentengineLogs,
+  confChangedColumnIndex,
   duplicatedPollerInstanceId,
   duplicatedPollerName,
   getPoller,

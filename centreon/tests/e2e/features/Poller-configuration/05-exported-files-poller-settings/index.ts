@@ -9,15 +9,14 @@ import {
   buildBrokerModuleQuery,
   buildEngineConfigurationQuery,
   buildInstanceProcessQuery,
+  buildPollerUpdatedQuery,
+  confChangedColumnIndex,
   getPoller,
   pidColumnIndex,
   waitPollerListToLoad
 } from '../common';
 
 const pollerName = 'Central';
-// Notice of the pollers list about the "Conf Changed" column
-const confChangedNotice =
-  'Only services, servicegroups, hosts and hostgroups are taken in account in order to calculate this status.';
 const exportTimeout = 120_000;
 const restartTimeout = 120_000;
 const pollingInterval = 5_000;
@@ -200,14 +199,31 @@ When(
   }
 );
 
-Then(
-  'the pollers list states that only hosts, services and their groups raise the "Conf changed" flag',
-  () => {
-    visitPollersList();
-    cy.getIframeBody().contains('td', 'Conf Changed').should('exist');
-    cy.getIframeBody().contains(confChangedNotice).should('exist');
-  }
-);
+Then('the poller is flagged as "Conf changed" in the pollers list', () => {
+  cy.then(() =>
+    cy
+      .requestOnDatabase({
+        database: 'centreon',
+        query: buildPollerUpdatedQuery(pollerId)
+      })
+      .then(([rows]) => {
+        expect(rows, `${pollerName} in nagios_server`).to.have.length(1);
+        expect(String(rows[0].updated), 'nagios_server.updated').to.eq('1');
+      })
+  );
+
+  visitPollersList();
+  cy.wait(waitPollerListToLoad);
+  cy.getIframeBody()
+    .contains('td', pollerName)
+    .parent('tr')
+    .find('td')
+    .eq(confChangedColumnIndex)
+    .invoke('text')
+    .then((text) => {
+      expect(text.trim(), 'Conf Changed of the poller').to.eq('Yes');
+    });
+});
 
 When(
   'the user exports the poller configuration with the generate, debug, move and restart steps',
