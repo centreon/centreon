@@ -301,11 +301,14 @@ if ($form->validate()) {
 
     if ($valid && ! $downtime->areSubmittedServicesLinkedToTheirHost($submittedRelations, $editedDowntimeId)) {
         $valid = false;
-        $tpl->assign('relations_err', _("You can't link this downtime to services that do not belong to their host"));
+        $tpl->assign(
+            'relations_err',
+            _("You can't apply this downtime because this service is not linked to this host")
+        );
     }
     if ($valid && ! $downtime->areSubmittedRelationsEnabled($submittedRelations, $editedDowntimeId)) {
         $valid = false;
-        $tpl->assign('relations_err', _("You can't link this downtime to disabled resources"));
+        $tpl->assign('relations_err', _("You can't apply a downtime to disabled resources"));
     }
     if (
         $valid
@@ -313,7 +316,7 @@ if ($form->validate()) {
         && ! $downtime->areSubmittedRelationsAllowedForUser($submittedRelations, $editedDowntimeId, $userAcl)
     ) {
         $valid = false;
-        $tpl->assign('relations_err', _("You can't link this downtime to resources you don't have access to"));
+        $tpl->assign('relations_err', _("You can't apply a downtime to resources you don't have access to"));
     }
     if ($valid) {
         if ($values['o'] == 'a') {

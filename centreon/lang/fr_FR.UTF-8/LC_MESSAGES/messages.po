@@ -19309,22 +19309,22 @@ msgid "You can't edit this downtime because you don't have access to all of its 
 msgstr "Vous ne pouvez pas éditer cette plage de maintenance car vous n'avez pas la permission d'accéder à toutes les ressources liées"
 
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
-msgid "You can't link this downtime to disabled resources"
+msgid "You can't apply a downtime to disabled resources"
 msgstr ""
-"Vous ne pouvez pas lier cette plage de maintenance à des ressources "
+"Vous ne pouvez pas appliquer une plage de maintenance à des ressources "
 "désactivées"
 
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
-msgid "You can't link this downtime to resources you don't have access to"
+msgid "You can't apply a downtime to resources you don't have access to"
 msgstr ""
-"Vous ne pouvez pas lier cette plage de maintenance à des ressources "
+"Vous ne pouvez pas appliquer une plage de maintenance à des ressources "
 "auxquelles vous n'avez pas accès"
 
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
-msgid "You can't link this downtime to services that do not belong to their host"
+msgid "You can't apply this downtime because this service is not linked to this host"
 msgstr ""
-"Vous ne pouvez pas lier cette plage de maintenance à des services qui "
-"n'appartiennent pas à leur hôte"
+"Vous ne pouvez pas appliquer cette plage de maintenance car ce service "
+"n'est pas lié à cet hôte"
 
 #: centreon/www/install/smarty_translate.php
 msgid "You cannot add more charts. The maximum charts is "
