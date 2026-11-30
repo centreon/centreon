@@ -35,6 +35,11 @@ interface Credentials {
   password: string;
 }
 
+interface ExecInContainerResult {
+  exitCode: number;
+  output: string;
+}
+
 interface ActionPair {
   injected: WidgetActionResult;
   plain: WidgetActionResult;
@@ -156,15 +161,21 @@ const markGorgoneOffset = (): void => {
   });
 };
 
-const readGorgoneCommands = (): Cypress.Chainable<Array<ExternalCommand>> =>
+// cy.execInContainer returns a placeholder instead of the output when its log
+// is disabled: polled reads call the task itself to stay silent
+const readWebContainerOutput = (command: string): Cypress.Chainable<string> =>
   cy
-    .execInContainer(
-      { command: buildGorgoneCommandsCommand(gorgoneOffset), name: 'web' },
+    .task<ExecInContainerResult>(
+      'execInContainer',
+      { command, name: 'web' },
       { log: false }
     )
-    .then(({ output }) =>
-      cy.wrap(parseGorgoneCommands(output), { log: false })
-    );
+    .then(({ output }) => cy.wrap(output, { log: false }));
+
+const readGorgoneCommands = (): Cypress.Chainable<Array<ExternalCommand>> =>
+  readWebContainerOutput(buildGorgoneCommandsCommand(gorgoneOffset)).then(
+    (output) => cy.wrap(parseGorgoneCommands(output), { log: false })
+  );
 
 const waitForCommands = (
   matches: (commands: Array<ExternalCommand>) => boolean,
@@ -192,12 +203,7 @@ const markLogSizes = (): void => {
 };
 
 const readNewLogContent = (): Cypress.Chainable<string> =>
-  cy
-    .execInContainer(
-      { command: buildNewLogContentCommand(logSizes), name: 'web' },
-      { log: false }
-    )
-    .then(({ output }) => cy.wrap(output, { log: false }));
+  readWebContainerOutput(buildNewLogContentCommand(logSizes));
 
 const loginAs = ({ login, password }: Credentials): void => {
   cy.clearCookies();
