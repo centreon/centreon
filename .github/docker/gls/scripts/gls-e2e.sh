@@ -16,6 +16,7 @@
 #   gls-e2e.sh disco-scheduled    cron discovery job, automatic save + export to the poller, pause
 #   gls-e2e.sh disco-plugin-install  provider plugin installed by the worker before the RemoteExec (14.S)
 #   gls-e2e.sh svc-disco          service discovery dry-run scan without gorgone (P5a, 15.S)
+#   gls-e2e.sh svc-disco-apply    apply scan, generate-and-reload over cbd, disable, audit (P5b, 15.S)
 #   gls-e2e.sh install-script     poller added with the generated install.sh command (broker channel), no secret leaked
 #   gls-e2e.sh license-fingerprint LM instance fingerprint: fpm == worker, kept on recreate, regenerate, MAC mode, license valid
 #   gls-e2e.sh logs | down
@@ -1446,10 +1447,6 @@ cmd_svc_disco() {
   [[ "$st1" == "$st0" ]] && record "svc-disco dry-run: services and rule relations unchanged" ok \
     || record "svc-disco dry-run: services and rule relations unchanged" ko "$(diff <(echo "$st0") <(echo "$st1") | head -c 200)"
 
-  # A8 apply refused in P5a.
-  code=$(api POST /auto-discovery/services/scans "$(svc_body false)")
-  [[ "$code" == 400 ]] && record "svc-disco: dry_run=false refused in P5a (400)" ok || record "svc-disco: dry_run=false refused in P5a (400)" ko "HTTP $code"
-
   # A4 plugin output that is not XML.
   svc_macro GLSMODE "--bad-xml"
   svc_failed_case "bad XML" "load xml issue"
@@ -1478,6 +1475,101 @@ cmd_svc_disco() {
 
   # A7 no gorgone.
   [[ "$(gorgone_procs)" == 0 ]] && record "svc-disco: no gorgone process" ok || record "svc-disco: no gorgone process" ko
+}
+
+# ---------- svc-disco-apply: apply scan, generate-and-reload over cbd, disable, audit (P5b, contracts § 15.S, 15.S1) ----------
+
+svc_service() { # svc_service <description>: "service_id<TAB>activate<TAB>template id" on gls-svc-1
+  sql centreon "SELECT s.service_id, s.service_activate, IFNULL(s.service_template_model_stm_id,'') FROM service s
+    JOIN host_service_relation r ON r.service_service_id=s.service_id WHERE r.host_host_id=$(svc_host_id) AND s.service_description='$1'" | head -1
+}
+svc_in_poller() { cp_ exec -T poller-engine grep -rqsF "$1" /etc/centreon-engine/services.cfg; }
+svc_both_in_poller() { svc_in_poller GLS-eth0 && svc_in_poller GLS-eth1; }
+svc_only_eth0_in_poller() { svc_in_poller GLS-eth0 && ! svc_in_poller GLS-eth1; }
+svc_realtime() { # both services enabled in centreon_storage
+  [[ "$(sql centreon_storage "SELECT COUNT(*) FROM services s JOIN hosts h ON h.host_id=s.host_id
+    WHERE h.name='$SVC_HOST' AND s.description IN ('GLS-eth0','GLS-eth1') AND s.enabled=1")" == 2 ]]
+}
+svc_reloaded() { jq -e --argjson p "$1" '(.result.pollers_reloaded // []) | map(tostring) | index($p | tostring) != null' "$PRIV_DIR/scan.json" >/dev/null 2>&1; }
+svc_audit_restore() { sql centreon_storage "UPDATE config SET audit_log_option='${1:-1}'" >>"$LOG_DIR/svc-disco.log" 2>&1; }
+
+cmd_svc_disco_apply() {
+  login || { record "login" ko; return; }
+  local pid puid audit0 t0 e s0 s1 cid n cv0 st0
+  pid=$(poller_id); puid=$(sql centreon "SELECT uid FROM nagios_server WHERE name='${POLLER_NAME}'")
+  svc_fixture "$pid" || { record "svc-apply: fixture" ko "see svc-disco.log"; return; }
+  audit0=$(sql centreon_storage "SELECT audit_log_option FROM config LIMIT 1")
+  svc_audit_restore 1
+  t0=$(date +%s)
+  cid=$(sql centreon "SELECT contact_id FROM contact WHERE contact_alias='${CENTREON_API_USERNAME:-admin}'" | head -1)
+
+  # B1 apply scan creates the services, linked to the rule, poller reloaded.
+  if svc_scan "$(svc_body false)"; then
+    s0=$(svc_service GLS-eth0); s1=$(svc_service GLS-eth1)
+    if [[ "$(cut -f2,3 <<<"$s0")" == $'1\t'"$SVC_STPL" && "$(cut -f2,3 <<<"$s1")" == $'1\t'"$SVC_STPL" ]] \
+       && [[ "$(sql centreon "SELECT COUNT(*) FROM mod_auto_disco_rule_service_relation WHERE rule_rule_id=$SVC_RULE_ID AND service_service_id IN (${s0%%$'\t'*}, ${s1%%$'\t'*})")" == 2 ]]; then
+      record "svc-apply: GLS-eth0, GLS-eth1 created (template, active, linked to the rule)" ok "scan $SCAN_ID"
+    else
+      record "svc-apply: GLS-eth0, GLS-eth1 created (template, active, linked to the rule)" ko \
+        "scan $SCAN_ID status $(jq -r .status "$PRIV_DIR/scan.json") eth0 '$(tr '\t' ' ' <<<"$s0")' eth1 '$(tr '\t' ' ' <<<"$s1")' $(jq -c '{failed: .result.failed_discoveries, j: [.result.journal[]? | .type]}' "$PRIV_DIR/scan.json" 2>/dev/null | head -c 150)"
+    fi
+    svc_reloaded "$pid" && record "svc-apply: ${POLLER_NAME} reloaded (pollers_reloaded)" ok \
+      || record "svc-apply: ${POLLER_NAME} reloaded (pollers_reloaded)" ko "$(jq -c '.result.pollers_reloaded' "$PRIV_DIR/scan.json" 2>/dev/null)"
+  else
+    record "svc-apply: GLS-eth0, GLS-eth1 created (template, active, linked to the rule)" ko "HTTP $SCAN_CODE scan '${SCAN_ID}' $(jq -c '{status, message}' "$PRIV_DIR/last.json" 2>/dev/null | head -c 200)"
+    svc_audit_restore "$audit0"; return
+  fi
+
+  # B2 delivered over cbd: engine config of the poller, then realtime.
+  wait_until 180 svc_both_in_poller && record "svc-apply: GLS-eth0, GLS-eth1 in the ${POLLER_NAME} engine config" ok \
+    || record "svc-apply: GLS-eth0, GLS-eth1 in the ${POLLER_NAME} engine config" ko
+  wait_until 300 svc_realtime && record "svc-apply: both services in centreon_storage (engine runs them)" ok \
+    || record "svc-apply: both services in centreon_storage (engine runs them)" ko
+
+  # B3 item removed: dry-run lists the disable, apply disables GLS-eth1 only.
+  svc_macro GLSITEMS "eth0"
+  if svc_scan "$(svc_body true)"; then
+    e=$(svc_entry)
+    jq -e '(.disable // []) == ["GLS-eth1"]' <<<"$e" >/dev/null 2>&1 \
+      && record "svc-apply: dry-run lists GLS-eth1 to disable" ok \
+      || record "svc-apply: dry-run lists GLS-eth1 to disable" ko "$(jq -c '{failed, message, disable}' <<<"$e" 2>/dev/null | head -c 200)"
+  else
+    record "svc-apply: dry-run lists GLS-eth1 to disable" ko "HTTP $SCAN_CODE"
+  fi
+  if svc_scan "$(svc_body false)"; then
+    [[ "$(svc_service GLS-eth1 | cut -f2)" == 0 && "$(svc_service GLS-eth0 | cut -f2)" == 1 ]] \
+      && record "svc-apply: GLS-eth1 disabled (rule_disable), GLS-eth0 kept" ok \
+      || record "svc-apply: GLS-eth1 disabled (rule_disable), GLS-eth0 kept" ko "eth0 '$(svc_service GLS-eth0 | tr '\t' ' ')' eth1 '$(svc_service GLS-eth1 | tr '\t' ' ')'"
+    wait_until 180 svc_only_eth0_in_poller && record "svc-apply: GLS-eth1 gone from the ${POLLER_NAME} engine config" ok \
+      || record "svc-apply: GLS-eth1 gone from the ${POLLER_NAME} engine config" ko
+  else
+    record "svc-apply: GLS-eth1 disabled (rule_disable), GLS-eth0 kept" ko "HTTP $SCAN_CODE"
+  fi
+
+  # B4 audit: 2 creations and 1 disable, by the worker API user.
+  st0=$(sql centreon_storage "SELECT action_type, COUNT(*), MIN(IFNULL(log_contact_id,-1)), MAX(IFNULL(log_contact_id,-1)) FROM log_action
+    WHERE object_type='service' AND object_name IN ('GLS-eth0','GLS-eth1') AND action_log_date >= $t0 AND action_type IN ('a','disable')
+    GROUP BY action_type ORDER BY action_type" | tr '\t\n' ' ;')
+  [[ "$st0" == "a 2 $cid $cid ;disable 1 $cid $cid ;" ]] \
+    && record "svc-apply: audit rows (a x2, disable x1, by the API user)" ok \
+    || record "svc-apply: audit rows (a x2, disable x1, by the API user)" ko "'$st0' (contact $cid)"
+
+  # B5 unchanged rescan: nothing to change, no reload.
+  cv0=$(poller_config_version "$puid"); n=$(svc_state)
+  if svc_scan "$(svc_body false)"; then
+    ! svc_reloaded "$pid" && [[ "$(svc_state)" == "$n" ]] \
+      && record "svc-apply: unchanged rescan changes nothing, no reload" ok \
+      || record "svc-apply: unchanged rescan changes nothing, no reload" ko "$(jq -c '.result.pollers_reloaded' "$PRIV_DIR/scan.json" 2>/dev/null)"
+    sleep 20
+    [[ "$(poller_config_version "$puid")" == "$cv0" ]] \
+      && record "svc-apply: ${POLLER_NAME} config version unchanged" ok "$cv0" \
+      || record "svc-apply: ${POLLER_NAME} config version unchanged" ko "$cv0 -> $(poller_config_version "$puid")"
+  else
+    record "svc-apply: unchanged rescan changes nothing, no reload" ko "HTTP $SCAN_CODE"
+  fi
+
+  svc_audit_restore "$audit0"
+  [[ "$(gorgone_procs)" == 0 ]] && record "svc-apply: no gorgone process" ok || record "svc-apply: no gorgone process" ko
 }
 
 # ---------- install-script: poller added with the generated command (contracts § 11) ----------
@@ -1874,11 +1966,12 @@ case "$cmd" in
   disco-scheduled) cmd_disco_scheduled ;;
   disco-plugin-install) cmd_disco_plugin_install ;;
   svc-disco) cmd_svc_disco ;;
+  svc-disco-apply) cmd_svc_disco_apply ;;
   install-script) cmd_install_script ;;
   license-fingerprint) cmd_license_fp ;;
   logs) cmd_logs; exit 0 ;;
   down) cmd_down; exit 0 ;;
-  *) sed -n '2,25p' "$0"; exit 2 ;;
+  *) sed -n '2,26p' "$0"; exit 2 ;;
 esac
 summary "$cmd $*"
 exit $(( failures > 0 ))
