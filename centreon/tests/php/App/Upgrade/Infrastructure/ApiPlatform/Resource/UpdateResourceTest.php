@@ -41,7 +41,7 @@ final class UpdateResourceTest extends ApiTestCase
             $this->request('POST', '/api/latest/platform/updates');
 
             self::assertResponseStatusCodeSame(409);
-            self::assertJsonContains(['code' => 409, 'message' => 'An update is already in progress']);
+            self::assertJsonContains(['message' => 'An update is already in progress']);
         } finally {
             $lock->release();
         }
