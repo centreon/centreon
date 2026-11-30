@@ -37,6 +37,15 @@ beforeEach(() => {
     method: 'POST',
     url: INTERCEPTORS.pages.customViews_action
   }).as('action');
+  // The edit mode toggle posts to the same page: tell the rotation apart
+  cy.intercept(
+    { method: 'POST', url: INTERCEPTORS.pages.customViews_action },
+    (request) => {
+      if (String(request.body).includes('action=setRotate')) {
+        request.alias = 'setRotate';
+      }
+    }
+  );
 });
 
 afterEach(() => {
@@ -135,7 +144,7 @@ When(
     cy.getIframeBody()
       .find('#rotationTabs input[type="button"][value="Apply"]')
       .click();
-    cy.wait('@action').then(({ request }) => {
+    cy.wait('@setRotate').then(({ request }) => {
       expect(String(request.body)).to.include('action=setRotate');
       expect(String(request.body)).to.include(`timer=${seconds}`);
       rotationAppliedAt = Date.now();

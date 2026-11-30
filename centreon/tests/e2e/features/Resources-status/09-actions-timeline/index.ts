@@ -11,6 +11,7 @@ import {
   buildServiceAcknowledgementQuery,
   buildServiceCommentQuery,
   buildServiceDowntimeQuery,
+  buildSetAcknowledgementForcedCheckQuery,
   buildSetDefaultDowntimeDurationQuery,
   typeToSearchInput
 } from '../common';
@@ -215,6 +216,12 @@ Given(
     cy.requestOnDatabase({
       database: 'centreon',
       query: buildSetDefaultDowntimeDurationQuery(downtimeDuration)
+    });
+    // By default the acknowledgement also forces an active check: Engine
+    // would then run the ping of the passive service and turn it OK
+    cy.requestOnDatabase({
+      database: 'centreon',
+      query: buildSetAcknowledgementForcedCheckQuery(false)
     });
   }
 );
@@ -448,8 +455,9 @@ Then('the service is no longer marked as in downtime nor acknowledged', () => {
 
   cy.refreshListing();
   // A hovered row shows its quick actions in place of the status chip: the
-  // row selected for the disacknowledgement is still hovered
-  resourceRow(actionService).trigger('mouseout');
+  // row selected for the disacknowledgement is still hovered. The row is a
+  // display: contents element, so it has no size of its own
+  resourceRow(actionService).trigger('mouseout', { force: true });
   resourceRow(actionService).should('contain', 'Critical');
   stateChip(actionService, 'Acknowledged').should('not.exist');
   stateChip(actionService, 'In downtime').should('not.exist');

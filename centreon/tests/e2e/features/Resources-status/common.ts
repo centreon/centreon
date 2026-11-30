@@ -290,6 +290,12 @@ const buildSetDefaultDowntimeDurationQuery = (seconds: number): string =>
     END
     WHERE \`key\` IN ('monitoring_dwt_duration', 'monitoring_dwt_duration_scale', 'monitoring_dwt_fixed')`;
 
+// Whether the acknowledgement of Resources Status also forces an active check
+// of the resource (the form has no field for it: the platform default applies)
+const buildSetAcknowledgementForcedCheckQuery = (enabled: boolean): string =>
+  `UPDATE options SET \`value\` = '${enabled ? 1 : 0}'
+    WHERE \`key\` = 'monitoring_ack_active_checks'`;
+
 // Same rendering as toDateTime of @centreon/ui ("L LT" in English):
 // MM/DD/YYYY h:mm AM|PM in the timezone of the user
 const formatEnglishDateTime = (timestamp: number, timeZone: string): string => {
@@ -320,6 +326,7 @@ export {
   buildServiceCommentQuery,
   buildServiceDowntimeQuery,
   buildServiceLastResultQuery,
+  buildSetAcknowledgementForcedCheckQuery,
   buildSetDefaultDowntimeDurationQuery,
   checkIfNotificationsAreNotBeingSent,
   checkIfUserNotificationsAreEnabled,
