@@ -5,7 +5,7 @@ import type { ActionResult } from '../models';
 export const actionResultDecoder = JsonDecoder.object<ActionResult>(
   {
     result: JsonDecoder.nullable(
-      JsonDecoder.object<{ message: string | null }>(
+      JsonDecoder.object<Required<ActionResult['result']>>(
         { message: JsonDecoder.nullable(JsonDecoder.string) },
         'ActionResultDetail'
       )
