@@ -32,6 +32,7 @@ use App\Upgrade\Application\Service\TargetVersionRecorder;
 use App\Upgrade\Application\UpdateLockerInterface;
 use App\Upgrade\Application\UpgradeLoggerInterface;
 use App\Upgrade\Domain\Exception\ClosingStepsFailedException;
+use App\Upgrade\Domain\Exception\MigrationSetBusyException;
 use App\Upgrade\Domain\Repository\ModuleRepository;
 use App\Upgrade\Domain\Repository\UpdateRepository;
 use App\Upgrade\Domain\Repository\UpdateScriptFinder;
@@ -56,7 +57,8 @@ final readonly class UpdateCommandHandler
     }
 
     /**
-     * @throws \RuntimeException when another update is already in progress or the current version cannot be read
+     * @throws \RuntimeException when the current version cannot be read
+     * @throws MigrationSetBusyException when another update holds the lock
      * @throws ClosingStepsFailedException when closing steps failed, after all of them ran
      * @throws \Throwable any failure thrown by validation, the repositories or the migrations (re-thrown after the lock is released and the failure is logged)
      */
@@ -71,7 +73,7 @@ final readonly class UpdateCommandHandler
             $this->dbmsVersionValidator->validateOrFail();
 
             if (! $this->updateLocker->lock()) {
-                throw new \RuntimeException('An update is already in progress');
+                throw MigrationSetBusyException::updateInProgress();
             }
 
             try {

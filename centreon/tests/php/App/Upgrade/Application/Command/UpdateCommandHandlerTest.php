@@ -29,6 +29,7 @@ use App\Upgrade\Application\Service\MigrationApplier;
 use App\Upgrade\Application\Service\TargetVersionRecorder;
 use App\Upgrade\Domain\Exception\ClosingStepsFailedException;
 use App\Upgrade\Domain\Exception\MigrationFailedException;
+use App\Upgrade\Domain\Exception\MigrationSetBusyException;
 use App\Upgrade\Domain\Model\MigrationSet;
 use App\Upgrade\Domain\Model\WebMigrationSetEnum;
 use PHPUnit\Framework\TestCase;
@@ -114,8 +115,8 @@ final class UpdateCommandHandlerTest extends TestCase
         try {
             ($this->handler)(new UpdateCommand());
             self::fail('Expected the lock failure to propagate');
-        } catch (\RuntimeException $exception) {
-            self::assertMatchesRegularExpression('/already in progress/', $exception->getMessage());
+        } catch (MigrationSetBusyException $exception) {
+            self::assertSame('An update is already in progress', $exception->getMessage());
         }
 
         // A lock failure happens before start(): it is surfaced as a standalone error(),
