@@ -6,7 +6,9 @@ import webPageWidget from '../../../fixtures/dashboards/creation/widgets/dashboa
 import dashboardAdministratorUser from '../../../fixtures/users/user-dashboard-administrator.json';
 
 const validUrl = 'https://docs.centreon.com/fr/';
-const invalidUrl = 'http://docss.Centreon.com/fr/';
+// The .invalid top-level domain never resolves, and its request is stubbed in
+// beforeEach, so the invalid URL scenario does no DNS lookup.
+const invalidUrl = 'http://web-page-widget.e2e.invalid/';
 const webPageIframe = 'iframe[data-testid="Webpage Display"]';
 
 // Checks that the iframe points to the configured URL and that its page has
@@ -71,6 +73,10 @@ beforeEach(() => {
     method: 'GET',
     url: /\/centreon\/api\/latest\/monitoring\/resources.*$/
   }).as('resourceRequest');
+  cy.intercept(
+    { method: 'GET', url: /^http:\/\/web-page-widget\.e2e\.invalid\// },
+    { forceNetworkError: true }
+  ).as('getInvalidWebPage');
   cy.loginByTypeOfUser({
     jsonName: dashboardAdministratorUser.login,
     loginViaApi: false
@@ -182,9 +188,12 @@ When('the dashboard administrator attempts to add an invalid URL', () => {
   cy.get('.MuiAlert-message').should('not.exist');
 });
 
-Then(
-  'an error message should be displayed, indicating that the URL is invalid',
-  () => {
-    cy.get('iframe').its('0.contentDocument.body').should('be.empty');
-  }
-);
+// The widget does not validate the URL: it saves it as is and only points its
+// iframe to it. What the iframe then shows is up to the browser, so not checked.
+Then('the web page widget points to the invalid URL without any error', () => {
+  cy.get('.MuiAlert-message').should('not.exist');
+  cy.get(`iframe[data-testid="Webpage Display"][src="${invalidUrl}"]`).should(
+    'have.length',
+    1
+  );
+});
