@@ -2,7 +2,7 @@ import { Group } from '@visx/group';
 import type { HierarchyPointNode } from '@visx/hierarchy/lib/types';
 import { gt, isNil, pluck } from 'ramda';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import { useState } from 'react';
+import { useRef } from 'react';
 
 import type { BaseProp, Node, TreeProps } from './models';
 
@@ -23,17 +23,20 @@ const DescendantNodes = <TData extends BaseProp>({
   getExpanded,
   nodeSize
 }: Props<TData>): Array<JSX.Element> => {
-  const [pressEventTimeStamp, setPressEventTimeStamp] = useState<number | null>(
-    null
-  );
+  // A ref, not state: mouseUp must read the timestamp written by the
+  // mouseDown of the same click, even when no re-render happened in between.
+  const pressEventTimeStampRef = useRef<number | null>(null);
 
   const mouseDown = (e: ReactMouseEvent): void => {
-    setPressEventTimeStamp(e.timeStamp);
+    pressEventTimeStampRef.current = e.timeStamp;
   };
 
   const mouseUp =
     (callback: () => void) =>
     (e: ReactMouseEvent): void => {
+      const pressEventTimeStamp = pressEventTimeStampRef.current;
+      pressEventTimeStampRef.current = null;
+
       if (isNil(pressEventTimeStamp)) {
         callback();
 

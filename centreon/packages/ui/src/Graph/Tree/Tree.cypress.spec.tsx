@@ -1,6 +1,11 @@
 import { equals } from 'ramda';
 
-import { type Node, StandaloneTree, type TreeProps } from '.';
+import {
+  type ChildrenProps,
+  type Node,
+  StandaloneTree,
+  type TreeProps
+} from '.';
 import { ComplexContent, SimpleContent } from './stories/contents';
 import {
   type ComplexData,
@@ -192,5 +197,67 @@ describe('Complex data tree', () => {
     cy.contains(/^T$/).should('be.visible');
 
     cy.makeSnapshot();
+  });
+});
+
+const dispatchQuickClick = (name: string): void => {
+  // mousedown and mouseup are dispatched in the same task, so React has no
+  // chance to re-render between them: this reproduces a quick real click.
+  cy.contains(new RegExp(`^${name}$`)).then(([element]) => {
+    element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+};
+
+describe('Node click gate', () => {
+  const initializeClickableTree = (): void => {
+    const nodeClick = cy.stub().as('nodeClick');
+
+    const ClickableContent = ({
+      node,
+      onMouseDown,
+      onMouseUp
+    }: ChildrenProps<SimpleData>): JSX.Element => (
+      <button
+        onMouseDown={onMouseDown}
+        onMouseUp={onMouseUp(() => nodeClick(node.data.name))}
+        type="button"
+      >
+        {node.data.name}
+      </button>
+    );
+
+    initializeStandaloneTree({
+      children: ClickableContent as TreeProps<
+        SimpleData | ComplexData
+      >['children']
+    });
+  };
+
+  it('calls the click callback of each node when two nodes are clicked one after the other', () => {
+    initializeClickableTree();
+
+    dispatchQuickClick('A');
+    cy.get('@nodeClick').should('have.been.calledOnceWith', 'A');
+
+    // Let the previous press timestamp become older than the 120 ms gate.
+    cy.wait(200);
+
+    dispatchQuickClick('Z');
+    cy.get('@nodeClick').should('have.been.calledTwice');
+    cy.get('@nodeClick').should('have.been.calledWith', 'Z');
+  });
+
+  it('does not call the click callback when a node is pressed for more than 120 ms', () => {
+    initializeClickableTree();
+
+    cy.contains(/^A$/).trigger('mousedown');
+    cy.wait(200);
+    cy.contains(/^A$/).trigger('mouseup');
+
+    cy.get('@nodeClick').should('not.have.been.called');
+
+    dispatchQuickClick('A');
+    cy.get('@nodeClick').should('have.been.calledOnceWith', 'A');
   });
 });
