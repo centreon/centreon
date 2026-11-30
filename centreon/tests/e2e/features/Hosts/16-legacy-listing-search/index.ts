@@ -13,11 +13,13 @@ import {
 const hostName = 'rbt-websrv1';
 
 let searchedText = '';
+let configuredAlias = '';
 
 beforeEach(() => {
   cy.startContainers();
 
   searchedText = '';
+  configuredAlias = '';
 
   cy.intercept({
     method: 'GET',
@@ -62,12 +64,24 @@ const checkListingIsFiltered = (): void => {
   cy.getIframeBody()
     .find('table.ListTable')
     .then((table) => {
-      table.find(listingRowSelector).each((_, row) => {
+      const rows = table.find(listingRowSelector);
+
+      rows.each((_, row) => {
         expect(
           rowSearchedFields(row).toLowerCase(),
           'row of the filtered listing'
         ).to.contain(filter);
       });
+
+      // The configured host matches the search: it must be listed (fail closed)
+      if (configuredAlias.toLowerCase().includes(filter)) {
+        expect(
+          rows
+            .toArray()
+            .some((row) => rowSearchedFields(row).includes(hostName)),
+          `${hostName} listed for the search "${searchedText}"`
+        ).to.eq(true);
+      }
     });
 };
 
@@ -76,6 +90,8 @@ Given('an administrator is logged in', () => {
 });
 
 Given('a host with the alias {string} is configured', (alias: string) => {
+  configuredAlias = alias;
+
   cy.executeActionViaClapi({
     bodyContent: {
       action: 'ADD',
