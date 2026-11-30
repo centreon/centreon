@@ -28,6 +28,9 @@ use Adaptation\Database\Connection\Model\ConnectionConfig;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\FlockStore;
+use Symfony\Component\Lock\Store\SemaphoreStore;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 
@@ -185,6 +188,28 @@ final class WizardStepsTest extends TestCase
             self::assertIsString($response['msg']);
             self::assertStringContainsString('the fixture upgrade failed', $response['msg']);
         });
+    }
+
+    public function testTheUpgradeWizardLeavesAModuleAloneWhileAnUpdateIsInProgress(): void
+    {
+        // The default store of the framework lock.
+        $store = SemaphoreStore::isSupported() ? new SemaphoreStore() : new FlockStore();
+        $lock = (new LockFactory($store))->createLock('update-centreon');
+        self::assertTrue($lock->acquire());
+
+        try {
+            $this->withModule(self::MODULE_PATH, "<?php\n", function (): void {
+                $response = $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'update', 'id' => self::MODULE]);
+
+                self::assertSame(0, $response['result']);
+                self::assertTrue($response['warning'] ?? false);
+                self::assertIsString($response['msg']);
+                self::assertStringContainsString('Update already in progress', $response['msg']);
+                self::assertSame('1.0.0', $this->moduleRelease(self::MODULE));
+            });
+        } finally {
+            $lock->release();
+        }
     }
 
     public function testTheUpgradeWizardAnnouncesTheTargetOfTheNewKernel(): void

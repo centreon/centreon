@@ -86,7 +86,11 @@ switch ($_POST['action'] ?? '') {
             try {
                 $cacheClearer->suspended(static fn () => $moduleService->updateIfOutdated($id, ModuleSource::TYPE));
             } finally {
-                $updateLocker->unlock();
+                try {
+                    $updateLocker->unlock();
+                } catch (Throwable $exception) {
+                    $logFailure('Releasing the update lock failed', $exception);
+                }
             }
             ob_end_clean();
             echo json_encode(['result' => 0, 'msg' => 'OK'], JSON_THROW_ON_ERROR);
