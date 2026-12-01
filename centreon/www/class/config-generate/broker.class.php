@@ -20,6 +20,7 @@
  */
 
 use App\Kernel;
+use Centreon\Infrastructure\RemoteChannel\RpcListenAddress;
 use Core\Common\Application\UseCase\VaultTrait;
 use Core\MonitoringServer\Application\Repository\ReadMonitoringServerRepositoryInterface;
 use Pimple\Container;
@@ -480,10 +481,10 @@ class Broker extends AbstractObjectJSON
                 $anomalyDetectionLuaOutputGroupID = -1;
             }
 
-            // gRPC parameters
+            // gRPC management API (no authentication), not the BBDO input the pollers dial
             $object['grpc'] = [
                 'rpc_port' => 51000 + (int) $row['config_id'],
-                'listen_address' => $this->engine['poller_type'] === 'docker' ? '0.0.0.0' : '127.0.0.1',
+                'listen_address' => RpcListenAddress::of($this->engine['poller_type'], $this->engine['remote_channel']),
             ];
 
             // Force as list-array eventually wrong indexed object keys (input, output)
