@@ -3,7 +3,6 @@ import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
 import { PAGES } from 'fixtures/shared/constants/pages';
 import {
   checkHostsAreMonitored,
-  checkMetricsAreMonitored,
   checkServicesAreMonitored
 } from '../../../commons';
 import dashboards from '../../../fixtures/dashboards/creation/dashboards.json';
@@ -15,7 +14,26 @@ const orangeCssBackground = 'background: rgb(253, 155, 39)';
 const redCssBackground = 'background: rgb(255, 102, 102)';
 const blueCssBackground = 'background: rgb(30, 190, 179)';
 
-const hostGroupName = 'Linux-Servers';
+// A host group holding only the hosts of this test: Linux-Servers also holds
+// Centreon-Server, whose real checks make the percentages vary.
+const hostGroupName = 'status-chart-hosts';
+let hostGroupId: number;
+
+// Hosts: 2 up. Services: 2 ok, 1 warning, 1 critical, 2 pending.
+const hostValues = ['100.0%'];
+const serviceValues = ['33.3%', '16.7%', '16.7%', '33.3%'];
+
+const getStatusChartWidget = (): typeof statuschartWidget => ({
+  ...statuschartWidget,
+  data: {
+    resources: [
+      {
+        resources: [{ id: hostGroupId, name: hostGroupName }],
+        resourceType: 'host-group'
+      }
+    ]
+  }
+});
 
 const services = {
   serviceCritical: {
@@ -75,8 +93,15 @@ before(() => {
   cy.executeCommandsViaClapi(
     'resources/clapi/config-ACL/dashboard-metrics-graph.json'
   );
+  cy.addHostGroup({ name: hostGroupName });
+  cy.requestOnDatabase({
+    database: 'centreon',
+    query: `SELECT hg_id FROM hostgroup WHERE hg_name = '${hostGroupName}'`
+  }).then(([rows]) => {
+    hostGroupId = rows[0].hg_id;
+  });
   cy.addHost({
-    hostGroup: 'Linux-Servers',
+    hostGroup: hostGroupName,
     name: services.serviceOk.host,
     template: 'generic-host'
   })
@@ -102,7 +127,7 @@ before(() => {
       template: services.serviceCritical.template
     });
   cy.addHost({
-    hostGroup: 'Linux-Servers',
+    hostGroup: hostGroupName,
     name: services.serviceCritical.host,
     template: 'generic-host'
   })
@@ -150,17 +175,9 @@ before(() => {
   cy.scheduleHostCheck({ host: services.serviceOk.host }).scheduleHostCheck({
     host: services.serviceCritical.host
   });
-
-  ['Disk-/', 'Load', 'Memory', 'Ping'].forEach((service) => {
-    cy.scheduleServiceCheck({ host: 'Centreon-Server', service });
-  });
-
-  checkMetricsAreMonitored([
-    {
-      host: 'Centreon-Server',
-      name: 'rta',
-      service: 'Ping'
-    }
+  checkHostsAreMonitored([
+    { name: services.serviceOk.host, status: 'up' },
+    { name: services.serviceCritical.host, status: 'up' }
   ]);
   cy.logoutViaAPI();
   cy.applyAcl();
@@ -279,7 +296,7 @@ Then(
         redCssBackground,
         blueCssBackground
       ],
-      ['100.0%', '41.7%', '50.0%', '8.3%']
+      hostValues
     );
   }
 );
@@ -297,15 +314,15 @@ Then("the Status Chart widget is added in the dashboard's layout", () => {
       redCssBackground,
       blueCssBackground
     ],
-    ['100.0%', '41.7%', '50.0%', '8.3%'],
-    ['41.7%', '50.0%', '100.0%', '33.3%']
+    hostValues,
+    serviceValues
   );
 });
 
 Given('a dashboard that includes a configured Status Chart widget', () => {
   cy.insertDashboardWithWidget(
     dashboards.default,
-    statuschartWidget,
+    getStatusChartWidget(),
     'centreon-widget-statuschart',
     '/widgets/statuschart'
   );
@@ -329,17 +346,15 @@ Then('the unit of the resources already displayed should be updated', () => {
       redCssBackground,
       blueCssBackground
     ],
-    ['50.0%', '8.3%', '16.7%', '33.3%'],
-    ['33.3%', '25.0%', '8.3%', '33.3%'],
-    ['41.7%']
+    serviceValues
   );
 });
 
 Given('a dashboard featuring two Status Chart widgets', () => {
   cy.insertDashboardWithDoubleWidget(
     dashboards.default,
-    statuschartWidget,
-    statuschartWidget,
+    getStatusChartWidget(),
+    getStatusChartWidget(),
     'centreon-widget-statuschart',
     '/widgets/statuschart'
   );
@@ -366,16 +381,14 @@ Then('only the contents of the other widget are displayed', () => {
       redCssBackground,
       blueCssBackground
     ],
-    ['50.0%', '16.7%', '16.7%', '33.3%'],
-    ['33.3%', '8.3%', '8.3%', '33.3%'],
-    ['41.7%']
+    serviceValues
   );
 });
 
 Given('a dashboard having a configured Status Chart widget', () => {
   cy.insertDashboardWithWidget(
     dashboards.default,
-    statuschartWidget,
+    getStatusChartWidget(),
     'centreon-widget-statuschart',
     '/widgets/statuschart'
   );
@@ -399,8 +412,7 @@ Then('a second Status Chart widget is displayed on the dashboard', () => {
       redCssBackground,
       blueCssBackground
     ],
-    ['50.0%', '16.7%', '16.7%', '33.3%'],
-    ['33.3%', '8.3%', '8.3%', '33.3%']
+    serviceValues
   );
 });
 
@@ -409,7 +421,7 @@ Given(
   () => {
     cy.insertDashboardWithWidget(
       dashboards.default,
-      statuschartWidget,
+      getStatusChartWidget(),
       'centreon-widget-statuschart',
       '/widgets/statuschart'
     );
@@ -436,8 +448,7 @@ Then(
         redCssBackground,
         blueCssBackground
       ],
-      ['50.0%', '8.3%', '16.7%', '33.3%'],
-      ['33.3%', '25.0%', '8.3%', '33.3%']
+      serviceValues
     );
   }
 );
@@ -445,7 +456,7 @@ Then(
 Given('a dashboard with a Status Chart widget', () => {
   cy.insertDashboardWithWidget(
     dashboards.default,
-    statuschartWidget,
+    getStatusChartWidget(),
     'centreon-widget-statuschart',
     '/widgets/statuschart'
   );
