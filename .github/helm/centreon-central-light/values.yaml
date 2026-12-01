@@ -10,17 +10,17 @@ images:
   fpm:
     repository: docker.centreon.com/centreon/centreon-web-split-fpm-trixie
     tag: ""
-    digest: sha256:b36f1f7dd9064384b8abbf0211884bb77d29a6f983ffb97d83e6cb176ccc79c7
+    digest: sha256:171646388a15cbf6863a63c817b75ab97485406b9d372c5075586e1f35c920c7
     pullPolicy: IfNotPresent
   httpd:
     repository: docker.centreon.com/centreon/centreon-web-split-httpd-trixie
     tag: ""
-    digest: sha256:702a54856022a842a0a60ac6f616b557a440df53cb17551aeb6409723b7b2533
+    digest: sha256:bbf96d048c13b962f5acb36b6769574e5f70de35c8404c923a0367b9efe8550d
     pullPolicy: IfNotPresent
   rrdcached:
     repository: docker.centreon.com/centreon/centreon-web-split-rrdcached-trixie
     tag: ""
-    digest: sha256:488250a5c6fa94262a011a202589207dbb15ade67acfa495e167c64dcff62d69
+    digest: sha256:bb7f720cd56fc3d39c1cf19f0b6309376d0a1bc36b04aadf7abcf7d56a68499a
     pullPolicy: IfNotPresent
   broker:
     repository: docker.centreon.com/centreon/centreon-broker-trixie
@@ -32,11 +32,11 @@ images:
     tag: ""
     digest: sha256:1f98dc9df1f4542b891a520ef417ea6a6ce7e08d9fe454a8ef5b6ff8d0513056
     pullPolicy: IfNotPresent
-  # Same web build as fpm (MON-215450 branch tag at rev 09d75e4c60).
+  # Same web build as fpm (MON-215450 branch tag at rev 986b4b6f47).
   cron:
     repository: docker.centreon.com/centreon/centreon-web-split-cron-trixie
     tag: ""
-    digest: sha256:60e64c9bf01cf02fed089c368e485fc3717a267e1171f9456d09d7cb738a6bb2
+    digest: sha256:0917b0c59fd513690289a46f3dbe9776294e5789856db189b2f19f41de1e0b37
     pullPolicy: IfNotPresent
   # CI license source (licenseCi.enabled only).
   licenseCi:
