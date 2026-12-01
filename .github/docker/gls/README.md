@@ -37,12 +37,13 @@ No helper container on the poller. Docker seeds each empty named volume from the
 ## How the stack starts (`gls-e2e.sh up`)
 
 1. **Central poller, from env only (contracts §9):** `up` generates `CENTRAL_POLLER_UID` once (decimal, 63-bit, saved in `central.env`) and passes it to fpm and `central-engine`.
-   - fpm installs the central (id 1) with that uid, `remote_channel=broker` and `poller_type=vm`;
+   - fpm installs the central (id 1) with that uid, `localhost=1`, `poller_type=docker` and `remote_channel=broker` (D-26: `poller_type` is the deployment only, `remote_channel` alone picks the transport);
    - cbd renders a bootstrap `central-broker.json` (remote API 8099 + token, TLS input 5669, no output) and creates its CA and server certificate (`GET /v1/ca` serves the public CA);
    - `central-engine` bootstraps like a poller (`POLLER_ID=1`, `POLLER_NAME=Central`, CA from the cbd certs volume) and announces `remote_actions`;
    - fpm (`RUN_CONFIG_DELIVERY=true`) exports the central through `POST /v1/deployments`, retrying on 409 until the peer is capable. cbd reloads itself on the delivered config (SQL and RRD outputs). No local copy.
 2. **New poller, from env only:** it is created through the API once cbd is up. The answer gives `id`, `uid` and `broker_ca` (PEM and SHA-256 fingerprint). The container starts with `CENTRAL_BROKER_HOST`, `POLLER_NAME`, `POLLER_ID`, `POLLER_UID`, `BROKER_CA_PEM` and `BROKER_CA_FINGERPRINT`. The engine image writes the CA (and refuses to start on a fingerprint mismatch), renders a minimal bootstrap config, connects over TLS and announces `remote_actions`.
 3. **First configuration through the channel:** `generate-and-reload` on the new poller. The poller restarts on the delivered configuration and reports a `config_version`.
+4. **Deployment type (D-26):** the harness poller is created as `vm`, then set to `poller_type=docker` and `remote_channel=broker` by SQL, so its stored dial host stays `centreon-broker`. `up` checks both rows (`nagios_server.tsv` in the logs) and that CLAPI `APPLYCFG` on it prints the `OK: ... through the central broker` lines with exit 0, while `SENDTRAPCFG` fails with exit 1 and a clear message.
 
 ## Prerequisites
 

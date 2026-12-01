@@ -284,6 +284,10 @@ cmd_up() {
   crow=$(sql centreon "SELECT uid, remote_channel FROM nagios_server WHERE id=1")
   [[ "$crow" == "$cuid"$'\t'broker ]] && record "central installed on the broker channel with CENTRAL_POLLER_UID" ok "uid $cuid" \
     || record "central installed on the broker channel with CENTRAL_POLLER_UID" ko "got '$crow', want '$cuid broker'"
+  # D-26: poller_type is the deployment only (docker), remote_channel alone picks the transport.
+  crow=$(sql centreon "SELECT localhost, poller_type, remote_channel FROM nagios_server WHERE id=1")
+  [[ "$crow" == $'1\tdocker\tbroker' ]] && record "central row id 1 = localhost 1 / docker / broker (D-26)" ok \
+    || record "central row id 1 = localhost 1 / docker / broker (D-26)" ko "got '$(tr '\t' ' ' <<<"$crow")'"
   wait_until 300 poller_capable "$cuid" && record "central engine connected over TLS from its bootstrap, capable" ok \
     || { record "central engine connected over TLS from its bootstrap, capable" ko "$(cbd_pollers | head -c 300)"; return 1; }
   # fpm RUN_CONFIG_DELIVERY: first central export through the cbd API, no local copy.
@@ -342,6 +346,10 @@ cmd_up() {
     ca_pem=$(cbd_get /v1/ca | jq -r '.pem // empty')
   fi
   use_broker_channel "id=$pid"
+  # D-26: docker deployment, flipped by SQL so the stored dial host stays centreon-broker (11.S4, 16.W).
+  sql centreon "UPDATE nagios_server SET poller_type='docker' WHERE id=$pid"
+  [[ "$(sql centreon "SELECT poller_type, remote_channel FROM nagios_server WHERE id=$pid")" == $'docker\tbroker' ]] \
+    && record "poller ${POLLER_NAME} = docker / broker (D-26)" ok || record "poller ${POLLER_NAME} = docker / broker (D-26)" ko
   printf 'POLLER_ID=%s\nPOLLER_UID=%s\n' "$pid" "$uid" >"$LOG_DIR/poller.env"
   add_host gls-hp "${POLLER_NAME}"
   add_service gls-hp && record "fixture gls-hp/gls-crit" ok || record "fixture gls-hp/gls-crit" ko "see clapi.log"
@@ -376,6 +384,25 @@ cmd_up() {
     || record "poller instance running after the first export" ko "$(instances_dump)"
   wait_until 300 service_ready cp_ poller-engine && record "poller connected to centreon-broker:5669" ok \
     || record "poller connected to centreon-broker:5669" ko
+
+  # CLAPI on a broker poller gives a clear, synchronous result (contracts 16.W).
+  local out rc
+  out=$(clapi -o POLLER -a APPLYCFG -v "$POLLER_NAME" 2>&1); rc=$?
+  printf '%s\n' "$out" >"$LOG_DIR/clapi-applycfg.log"
+  if [[ $rc == 0 ]] \
+    && grep -c -F "OK: All configuration has been sent to '${POLLER_NAME}' through the central broker." <<<"$out" >/dev/null \
+    && grep -c -F "OK: A reload signal has been sent to '${POLLER_NAME}' through the central broker" <<<"$out" >/dev/null; then
+    record "CLAPI APPLYCFG on a broker poller: sent + reload OK, exit 0" ok
+  else
+    record "CLAPI APPLYCFG on a broker poller: sent + reload OK, exit 0" ko "exit $rc, see clapi-applycfg.log"
+  fi
+  out=$(clapi -o POLLER -a SENDTRAPCFG -v "$pid" 2>&1); rc=$?
+  printf '%s\n' "$out" >"$LOG_DIR/clapi-sendtrapcfg.log"
+  [[ $rc == 1 ]] && grep -c -F "cannot be sent through the central broker" <<<"$out" >/dev/null \
+    && record "CLAPI SENDTRAPCFG on a broker poller: clear error, exit 1" ok \
+    || record "CLAPI SENDTRAPCFG on a broker poller: clear error, exit 1" ko "exit $rc, see clapi-sendtrapcfg.log"
+  wait_until 300 poller_capable "$uid" && record "poller capable after CLAPI APPLYCFG" ok \
+    || record "poller capable after CLAPI APPLYCFG" ko "$(cbd_pollers | head -c 300)"
 }
 
 # ---------- negative TLS: central cert not signed by the pollers' CA ----------
@@ -2016,7 +2043,7 @@ cmd_logs() {
   { cc ps -a; cp_ ps -a; } >"$LOG_DIR/ps.txt" 2>&1
   cc logs --no-color --timestamps >"$LOG_DIR/central.log" 2>&1
   cp_ logs --no-color --timestamps >"$LOG_DIR/poller.log" 2>&1
-  sql centreon "SELECT id,name,localhost,poller_type,ns_activate FROM nagios_server" >"$LOG_DIR/nagios_server.tsv" 2>&1
+  sql centreon "SELECT id,name,localhost,poller_type,remote_channel,ns_activate FROM nagios_server" >"$LOG_DIR/nagios_server.tsv" 2>&1
   sql centreon_storage "SELECT instance_id,name,running,deleted,last_alive FROM instances" >"$LOG_DIR/instances.tsv" 2>&1
   return 0
 }
