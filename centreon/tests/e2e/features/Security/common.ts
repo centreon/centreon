@@ -27,12 +27,14 @@ const buildHostIdQuery = (hostName: string): string =>
 const buildHostAcknowledgedQuery = (hostName: string): string =>
   `SELECT acknowledged FROM hosts WHERE name = '${hostName}' AND enabled = 1`;
 
-// Files of the directories holding one of the values as plain text
+// Files of the directories holding one of the values as plain text.
+// grep exits 1 when nothing matches; any other failure (missing or unreadable
+// directory) makes the command fail with the grep diagnostic.
 const buildFilesContainingCommand = (
   directories: Array<string>,
   values: Array<string>
 ): string =>
-  `grep -rlF ${values.map((value) => `-e '${value}'`).join(' ')} ${directories.join(' ')} 2>/dev/null || true`;
+  `grep -rlF ${values.map((value) => `-e '${value}'`).join(' ')} ${directories.join(' ')}; test $? -le 1`;
 
 // Value of a custom macro in the definition of a host of an Engine hosts file
 const hostMacroValue = (

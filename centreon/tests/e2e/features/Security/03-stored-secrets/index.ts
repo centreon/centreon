@@ -98,12 +98,21 @@ Then('both values are masked and absent from the page source', () => {
     .find('input[name="host_snmp_community"]')
     .should('have.value', maskedSecretValue);
 
+  // The value input of the row whose name input holds the password macro
   cy.getIframeBody()
-    .find('input[name^="macroValue"]')
+    .find('input[id^="macroInput_"]')
     .filter(
-      (_, input) => (input as HTMLInputElement).value === maskedSecretValue
+      (_, input) => (input as HTMLInputElement).value === passwordMacroName
     )
-    .should('have.length', 1);
+    .should('have.length', 1)
+    .invoke('attr', 'id')
+    .then((id) => {
+      const index = String(id).replace('macroInput_', '');
+
+      cy.getIframeBody()
+        .find(`#macroValue_${index}`)
+        .should('have.value', maskedSecretValue);
+    });
 
   cy.getIframeBody().then((body) => {
     const source = body[0].ownerDocument.documentElement.outerHTML;

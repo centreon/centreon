@@ -183,7 +183,8 @@ When('{word} acknowledges {word} by its id', (user: string, host: string) => {
 });
 
 Then('the call is refused and {word} is not acknowledged', (host: string) => {
-  expect(lastResponse?.status).to.be.within(400, 499);
+  // 401 would be the action-right refusal, not the resource ACL one
+  expect(lastResponse?.status).to.be.oneOf([403, 404]);
 
   cy.wait(acknowledgementWaitingTime);
 

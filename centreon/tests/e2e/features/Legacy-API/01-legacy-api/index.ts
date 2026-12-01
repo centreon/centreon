@@ -536,9 +536,11 @@ Then(
     entry.data.forEach((curve) => {
       expect(curve.label).to.be.a('string').and.not.be.empty;
       expect(curve.data).to.have.length(entry.times.length);
+      expect(
+        curveHasNumericValue(curve),
+        `numeric value in ${curve.label}`
+      ).to.eq(true);
     });
-
-    expect(entry.data.some(curveHasNumericValue)).to.eq(true);
   }
 );
 
