@@ -368,11 +368,14 @@ fi
 if [ "$CONFIG_DELIVERY_CHANNEL" = "broker" ]; then
   # Broker channel (contracts 9): no gorgone node for the Central, its engine
   # connects to the central cbd like any poller and the web delivers its
-  # configuration through POST /v1/deployments.
-  echo "Marking Central as a broker channel poller (remote_channel=broker, poller_type=vm)..."
+  # configuration through POST /v1/deployments. D-26: remote_channel alone
+  # picks the transport, poller_type only describes the deployment (docker:
+  # the engine runs in another container). Applied at every start, so a kept
+  # database installed as vm is converted too.
+  echo "Marking Central as a broker channel poller (remote_channel=broker, poller_type=docker)..."
   mysql -h"${MYSQL_HOST}" -P"${MYSQL_PORT}" -u"${MYSQL_ROOT_USER}" "${MYSQL_DB_CONFIGURATION}" -e "
     UPDATE nagios_server
-       SET localhost = '1', poller_type = 'vm', remote_channel = 'broker'
+       SET localhost = '1', poller_type = 'docker', remote_channel = 'broker'
      WHERE id = ${CENTRAL_ID}"
 else
   echo "Marking Central as a containerized poller (poller_type=docker, pullwss)..."

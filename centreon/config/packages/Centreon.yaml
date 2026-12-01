@@ -301,6 +301,10 @@ services:
         alias: Core\RemoteChannel\Infrastructure\Repository\DbReadPollerTargetRepository
         public: true
 
+    # MON-215450 D-26: read by the legacy readers (CLAPI, PollerInteractionService) before poller_type/localhost.
+    Centreon\Infrastructure\RemoteChannel\LegacyRemoteChannelBridge:
+        public: true
+
     Core\RemoteChannel\Infrastructure\Broker\BrokerApiClient:
         arguments: [null]
 

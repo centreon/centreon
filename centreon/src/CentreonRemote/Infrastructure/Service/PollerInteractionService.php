@@ -23,13 +23,16 @@ namespace CentreonRemote\Infrastructure\Service;
 
 use App\Kernel;
 use Centreon;
+use Centreon\Infrastructure\Gorgone\LegacyCommandException;
 use Centreon\Infrastructure\Gorgone\LegacyCommandSender;
+use Centreon\Infrastructure\RemoteChannel\LegacyRemoteChannelBridge;
 use Centreon\Infrastructure\Service\VmwareConfigurationService;
 use Centreon\ServiceProvider;
 use CentreonBroker;
 use CentreonContactgroup;
 use CentreonDB;
 use Core\MonitoringServer\Model\MonitoringServer;
+use Core\RemoteChannel\Domain\Model\DeploymentAction;
 use Exception;
 use Generate;
 use Pimple\Container;
@@ -50,6 +53,8 @@ class PollerInteractionService
 
     /** @var Centreon */
     private $centreon;
+
+    private ?LegacyRemoteChannelBridge $remoteChannelBridge = null;
 
     /**
      * PollerInteractionService constructor
@@ -147,8 +152,15 @@ class PollerInteractionService
             }
         }
 
+        // The files go with the deployment; the VMware configuration is not deployed through the central broker
+        [$legacyPollerIds, , $brokerFailures] = $this->deployBrokerPollers(
+            array_keys($tabServer),
+            DeploymentAction::None,
+            true
+        );
+
         foreach ($tabServer as $host) {
-            if (in_array($host['id'], $pollerIDs)) {
+            if (in_array((int) $host['id'], $legacyPollerIds, true)) {
                 if ($legacyCommandSender->isContainerized((int) $host['id'])) {
                     // Configuration files are embedded in the request: Gorgone does not share the cache directory
                     $legacyCommandSender->sendConfigurationFiles((int) $host['id']);
@@ -172,6 +184,10 @@ class PollerInteractionService
                     isset($host['localhost']) && $host['localhost'] == 1
                 );
             }
+        }
+
+        if ($brokerFailures !== []) {
+            throw new Exception(implode("\n", $brokerFailures));
         }
     }
 
@@ -211,7 +227,25 @@ class PollerInteractionService
 
         $legacyCommandSender = Kernel::createForWeb()->getContainer()->get(LegacyCommandSender::class);
 
+        [$legacyPollerIds, $brokerPollerIds, $brokerFailures] = $this->deployBrokerPollers(
+            array_keys($tabServers),
+            DeploymentAction::Restart,
+            false
+        );
+
         foreach ($tabServers as $poller) {
+            if (! in_array((int) $poller['id'], $legacyPollerIds, true)) {
+                // On the broker channel: restarted above (its restart time is recorded), or failed (reported below)
+                if (in_array((int) $poller['id'], $brokerPollerIds, true)) {
+                    $this->db->query(
+                        "UPDATE `nagios_server` SET `last_restart` = '" . time() . "' WHERE `id` = '"
+                        . (int) $poller['id'] . "'"
+                    );
+                }
+
+                continue;
+            }
+
             if ($legacyCommandSender->isContainerized((int) $poller['id'])) {
                 $legacyCommandSender->sendCommand('RESTART', (int) $poller['id']);
             } elseif (isset($poller['localhost']) && (int) $poller['localhost'] === 1) {
@@ -244,6 +278,45 @@ class PollerInteractionService
                 }
             }
         }
+
+        if ($brokerFailures !== []) {
+            throw new Exception(implode("\n", $brokerFailures));
+        }
+    }
+
+    /**
+     * MON-215450 D-26: deploys the pollers reached through the central broker first. remote_channel alone picks the
+     * transport, before poller_type (isContainerized()) and localhost: the central on the broker channel is
+     * localhost=1 but its engine runs elsewhere.
+     *
+     * @param array<int|string> $pollerIds
+     * @param DeploymentAction $action
+     * @param bool $withFiles
+     *
+     * @return array{list<int>, list<int>, list<string>} the pollers left to the Gorgone/centcore/local path, the
+     *                                                   broker pollers deployed, the messages of the broker failures
+     */
+    private function deployBrokerPollers(array $pollerIds, DeploymentAction $action, bool $withFiles): array
+    {
+        $bridge = $this->remoteChannelBridge ??= LegacyRemoteChannelBridge::create();
+        $brokerPollers = $bridge->findBrokerPollers($pollerIds);
+        $failures = $bridge->deploy($brokerPollers, $action, $withFiles);
+
+        $legacyPollerIds = [];
+        foreach ($pollerIds as $pollerId) {
+            if (! isset($brokerPollers[(int) $pollerId])) {
+                $legacyPollerIds[] = (int) $pollerId;
+            }
+        }
+
+        return [
+            $legacyPollerIds,
+            array_values(array_diff(array_keys($brokerPollers), array_keys($failures))),
+            array_values(array_map(
+                static fn (LegacyCommandException $failure): string => $failure->getMessage(),
+                $failures
+            )),
+        ];
     }
 
     /**

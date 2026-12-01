@@ -38,6 +38,9 @@ use Core\RemoteChannel\Domain\Model\PollerTarget;
  * central broker (nagios_server.remote_channel = 'broker') and reports their failures as the Gorgone delivery
  * failures those scripts already handle, so the UI and the REST export (MonitoringServerController) answer the
  * same way whatever the channel.
+ *
+ * MON-215450 D-26: nagios_server.remote_channel alone picks the transport, poller_type only describes the
+ * deployment. Every legacy reader asks this bridge before looking at poller_type (isContainerized()) or localhost.
  */
 class LegacyRemoteChannelBridge
 {
@@ -74,6 +77,34 @@ class LegacyRemoteChannelBridge
         }
 
         return $targets;
+    }
+
+    /**
+     * Tell whether the poller is reached through the central broker (D-26: whatever its poller_type and localhost).
+     */
+    public function isBrokerPoller(int|string $pollerId): bool
+    {
+        return $this->findBrokerPollers([$pollerId]) !== [];
+    }
+
+    /**
+     * Deploys one poller reached through the central broker, synchronously (APPLIED or a failure).
+     *
+     * @throws LegacyCommandException when the poller is not on the broker channel or is not deployed
+     */
+    public function deployToPoller(int|string $pollerId, DeploymentAction $action, bool $withFiles): void
+    {
+        $targets = $this->findBrokerPollers([$pollerId]);
+        if ($targets === []) {
+            throw new LegacyCommandException(
+                sprintf('Poller %d is not reached through the central broker', (int) $pollerId),
+                GorgoneDeliveryException::DELIVERY_FAILED
+            );
+        }
+        $failure = $this->deploy($targets, $action, $withFiles)[(int) $pollerId] ?? null;
+        if ($failure !== null) {
+            throw $failure;
+        }
     }
 
     /**
