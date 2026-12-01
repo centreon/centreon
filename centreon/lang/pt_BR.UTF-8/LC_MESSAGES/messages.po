@@ -12143,6 +12143,7 @@ msgstr ""
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Next page"
 msgstr "Próxima página"
@@ -13781,6 +13782,7 @@ msgstr "Anterior"
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Previous page"
 msgstr "Página anterior"
