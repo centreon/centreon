@@ -232,6 +232,7 @@ sub get_alarms {
         FROM mod_dsm_cache mdc, hosts
         WHERE mdc.host_id = hosts.host_id AND
             hosts.enabled = '1'
+        ORDER BY mdc.cache_id
         "
     );
     if ($status == -1) {
