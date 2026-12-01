@@ -1,0 +1,53 @@
+# Legacy architecture
+
+Procedural PHP pages (`www/`) and early Symfony code (`src/Centreon*`, …), served by the legacy kernel
+(`config/`). Terms: see the PHP glossary.
+Decisions: ADRs whose scope includes `Legacy` (files `NNNN-legacy-*.md`,
+plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
+
+## Zones
+
+| Path                                                    | Content                                                                              |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `www/include/<menu>/`                                   | Pages (Smarty `*.ihtml` templates, HTML_QuickForm forms)                             |
+| `www/class/`                                            | Legacy classes (`CentreonDB`, `Centreon*.class.php`)                                 |
+| `www/api/`                                              | Legacy REST API v1 (`index.php`; webservices in `www/api/class/`)                    |
+| `www/widgets/`                                          | Dashboard widgets                                                                    |
+| `www/install/php/`                                      | Install and upgrade scripts (`Update-<version>.php`)                                 |
+| `lib/`                                                  | Legacy library classes                                                               |
+| `src/Centreon/`, `src/CentreonLegacy/`, `src/Centreon*` | Symfony services, controllers and webservices                                        |
+| `src/Security/`                                         | Legacy authentication services                                                       |
+| `src/Utility/`, `src/EventSubscriber/`                  | Shared helpers and legacy kernel event subscribers                                   |
+| `src/Adaptation/`                                       | Logging and database wrappers shared with `src/Core` (see glossary:adaptation-layer) |
+
+## Request flow
+
+- Pages: `www/main.php?p=<topology_page>` → `main.get.php` resolves the page in the `topology` table
+  → includes its `topology_url` file under `www/include/`.
+- API v1: `www/api/index.php` → webservice class in `www/api/class/`.
+- Symfony routes: `config/routes/Centreon/*.yaml` → controllers in `src/Centreon/Application/Controller/`,
+  under `/api/{version}`.
+
+## Guides
+
+<!-- Work in progress: the guides are being reworked; this list is incomplete. -->
+
+- [HTML escaping](../doc/php/guide/html-escaping.md): escaping values in `www/` output, per context.
+
+## Tests
+
+| Suite | Path                                                                               | Command         |
+| ----- | ---------------------------------------------------------------------------------- | --------------- |
+| Unit  | `tests/php/{Centreon,CentreonLegacy,CentreonRemote,Security,…}/`, `tests/php/www/` | `composer test` |
+
+## Checks
+
+`composer stan:legacy`, `composer cs:legacy`, `composer rector:legacy` (all three: `composer legacy:check`).
+`src/Adaptation/`: the `src/App` checks instead — `composer stan:new`, `composer cs:new`, `composer rector:new`
+(`new` sets of `phpstan.new.neon`, `.php-cs-fixer.conf.php`, `rector.conf.php`); no deptrac.
+`tests/php/Adaptation/`: `composer cs:new`, `composer rector:new`, PHPStan through `composer stan:core`.
+
+## Definition of done
+
+A change is done when `composer legacy:check` and `composer test` pass; for `src/Adaptation/`, the checks above
+replace `composer legacy:check`.

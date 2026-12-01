@@ -3,13 +3,14 @@
 ## Backend (PHP)
 
 - Zones: App (`src/App/`, DDD + CQRS on API Platform), Core (`src/Core/`, hexagonal), legacy
-  (`www/` procedural pages and REST API, `lib/`, `src/Centreon*`, `src/Security`, …).
+  (`www/` procedural pages and REST API, `lib/`, `src/Centreon*`, `src/Security`, `src/Adaptation`, …).
 - Stack: Symfony, API Platform, Symfony Messenger, Doctrine DBAL (no ORM), Doctrine Migrations;
   tests with PHPUnit. Versions: `composer.json`.
 - New endpoints go in `src/App`, served under `/api`.
 - `src/App/Shared/`: building blocks also used by Core and legacy (`#[Sensitive]`, `Assert`,
   `DatabaseTLSResolver`).
-- Details: [src/App/ARCHITECTURE.md](src/App/ARCHITECTURE.md), [src/Core/ARCHITECTURE.md](src/Core/ARCHITECTURE.md).
+- Details: [src/App/ARCHITECTURE.md](src/App/ARCHITECTURE.md), [src/Core/ARCHITECTURE.md](src/Core/ARCHITECTURE.md),
+  [www/ARCHITECTURE.md](www/ARCHITECTURE.md) (legacy).
 
 ### Kernels
 
@@ -33,7 +34,7 @@
   `@centreon/js-config`).
 - Stack: React, MUI, Jotai, TanStack Query, Tailwind, built with Rspack. Versions: `package.json`.
 - pnpm workspace (`pnpm-workspace.yaml`).
-- Details: [www/front_src/src/ARCHITECTURE.md](www/front_src/src/ARCHITECTURE.md).
+- Details: [www/front_src/ARCHITECTURE.md](www/front_src/ARCHITECTURE.md).
 
 ## Cross-stack tests
 
