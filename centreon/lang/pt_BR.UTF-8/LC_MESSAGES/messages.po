@@ -11500,6 +11500,14 @@ msgstr ""
 msgid "No time period selected"
 msgstr "Nenhum período de tempo selecionado"
 
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "No timezone is set for this downtime. The first one found is used by default, in this order: host, poller, Centreon platform, server configuration."
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "No timezone is set in your user settings. The first one found is used by default, in this order: host, poller, Centreon platform, server configuration."
+msgstr ""
+
 #: centreon/src/Centreon/Domain/PlatformTopology/PlatformTopologyService.php
 #: centreon/src/Centreon/Domain/RemoteServer/RemoteServerService.php
 msgid "No top level platform found to link the child platforms"
@@ -16049,6 +16057,11 @@ msgstr "O host do serviço (id: %d) não esta definido"
 #: centreon/src/Core/HostSeverity/Application/Exception/HostSeverityException.php
 #, php-format
 msgid "The host severity icon with id '%d' does not exist"
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+#, php-format
+msgid "The hours are applied in the %s timezone."
 msgstr ""
 
 #: centreon/src/Core/Host/Application/Exception/HostException.php
