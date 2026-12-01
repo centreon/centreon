@@ -18,7 +18,7 @@ description: |
   understand your network infrastructure thanks to charts and graphical representations
   of the gathered information. Skilled users still have access to specific and technical
   information collected  by Nagios though.
-  Commit: @COMMIT_HASH@
+  Commit: ${COMMIT_HASH}
 vendor: "Centreon"
 homepage: "https://www.centreon.com"
 license: "Apache-2.0"

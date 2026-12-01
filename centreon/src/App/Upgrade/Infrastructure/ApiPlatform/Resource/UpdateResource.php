@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\Upgrade\Infrastructure\ApiPlatform\Resource;
 
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\OpenApi\Model;
 use App\Upgrade\Infrastructure\ApiPlatform\State\UpdateProcessor;
 
 #[Post(
@@ -32,6 +33,13 @@ use App\Upgrade\Infrastructure\ApiPlatform\State\UpdateProcessor;
     processor: UpdateProcessor::class,
     status: 204,
     deserialize: false,
+    errors: [],
+    openapi: new Model\Operation(
+        responses: [
+            409 => new Model\Response('An update is already in progress'),
+            500 => new Model\Response('The update failed'),
+        ],
+    ),
     security: "is_granted('ROLE_SUPER_ADMIN')",
     securityMessage: 'Only admin users can perform upgrades',
 )]
