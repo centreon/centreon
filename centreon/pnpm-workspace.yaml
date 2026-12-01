@@ -2,7 +2,6 @@ packages:
   - 'packages/*'
   - 'tests/e2e'
   - 'www/widgets'
-  - 'tests/api'
   - 'doc/API'
 
 overrides:
