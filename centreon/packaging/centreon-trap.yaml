@@ -9,7 +9,7 @@ priority: "optional"
 maintainer: "Centreon <contact@centreon.com>"
 description: |
   This package contains Centreon Trap engine
-  Commit: @COMMIT_HASH@
+  Commit: ${COMMIT_HASH}
 vendor: "Centreon"
 homepage: "https://www.centreon.com"
 license: "Apache-2.0"
@@ -65,11 +65,12 @@ contents:
     dst: "/etc/logrotate.d/centreontrapd"
     type: config|noreplace
     file_info:
-      mode: 0400
+      mode: 0644
 
 scripts:
   postinstall: ./scripts/centreon-trap-postinstall.sh
   preremove: ./scripts/centreon-trap-preremove.sh
+  postremove: ./scripts/centreon-trap-postremove.sh
 
 overrides:
   rpm:
@@ -81,6 +82,8 @@ overrides:
     replaces:
       - centreon-trap-central
       - centreon-trap-poller
+    recommends:
+      - logrotate
   deb:
     depends:
       - "centreon-perl-libs (>= ${MAJOR_VERSION}~)"
@@ -88,6 +91,8 @@ overrides:
       - libsnmp-perl
       - snmptrapd
       - snmpd
+    recommends:
+      - logrotate
 
 rpm:
   summary: Centreon Traps

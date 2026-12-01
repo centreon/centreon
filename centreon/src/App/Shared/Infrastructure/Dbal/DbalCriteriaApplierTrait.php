@@ -23,12 +23,15 @@ declare(strict_types=1);
 
 namespace App\Shared\Infrastructure\Dbal;
 
+use App\Shared\Domain\Collection;
+use App\Shared\Domain\Repository\PaginableCriteria;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\SearchableCriteria;
 use App\Shared\Domain\Repository\SearchCondition;
 use App\Shared\Domain\Repository\SearchOperatorEnum;
 use App\Shared\Domain\Repository\SortableCriteria;
 use App\Shared\Domain\Repository\SortDirectionEnum;
+use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Webmozart\Assert\Assert;
@@ -144,10 +147,42 @@ trait DbalCriteriaApplierTrait
     }
 
     /**
+     * The result of a listing known to match nothing, e.g. for a restricted actor with an empty
+     * access scope, without running any query. When pagination was requested, it still carries the
+     * pagination envelope (page, page size, totalItems: 0) instead of degrading to a bare array: the
+     * client can't otherwise tell "zero matches" from "pagination metadata omitted".
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $itemClass
+     *
+     * @return Collection<T>|InMemoryPaginator<T>
+     */
+    private function emptyResult(PaginableCriteria $criteria, string $itemClass): Collection|InMemoryPaginator
+    {
+        $pagination = $criteria->getPagination();
+        if (! $pagination instanceof Pagination) {
+            return new Collection([], $itemClass);
+        }
+
+        return new InMemoryPaginator(
+            items: new Collection([], $itemClass),
+            totalItems: 0,
+            currentPage: $pagination->page,
+            itemsPerPage: $pagination->itemsPerPage,
+        );
+    }
+
+    /**
      * Count the rows matching the current query, ignoring its sort and
      * pagination. Counted on a clone so the listing query keeps its
      * sort / pagination — SQL_CALC_FOUND_ROWS is deprecated in MySQL 8.x, so we
      * run a dedicated COUNT instead.
+     *
+     * Also resets GROUP BY: a base query that groups rows to collapse a one-to-many
+     * join (e.g. to GROUP_CONCAT a to-many relation) would otherwise have its COUNT
+     * expression evaluated per group instead of once overall. A no-op when the base
+     * query has no GROUP BY.
      *
      * @param string $countExpression the COUNT expression to select, e.g. 'COUNT(DISTINCT t.id)'
      *
@@ -159,6 +194,7 @@ trait DbalCriteriaApplierTrait
 
         $count = $countQb
             ->resetOrderBy()
+            ->resetGroupBy()
             ->select($countExpression)
             ->setFirstResult(0)
             ->setMaxResults(null)

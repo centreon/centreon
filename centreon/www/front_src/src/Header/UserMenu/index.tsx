@@ -36,7 +36,7 @@ import {
   useState
 } from 'react';
 import { useTranslation, withTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Link as RouterLink, useNavigate } from 'react-router';
 import { makeStyles } from 'tss-react/mui';
 
 import useNavigation from '../../Navigation/useNavigation';
@@ -45,6 +45,7 @@ import { userEndpoint } from '../api/endpoints';
 import Clock from '../Clock';
 import SwitchMode from './SwitchThemeMode';
 import {
+  labelAbout,
   labelCopyAutologinLink,
   labelEditProfile,
   labelFullscreen,
@@ -122,7 +123,7 @@ const useStyles = makeStyles()((theme) => ({
     marginRight: theme.spacing(1)
   },
   icons: {
-    borderLeft: `1px solid ${theme.palette.common.white}`,
+    borderLeft: `1px solid ${theme.palette.divider}`,
     paddingLeft: theme.spacing(3)
   },
   listItem: {
@@ -173,13 +174,9 @@ const useStyles = makeStyles()((theme) => ({
   },
   userIcon: {
     alignItems: 'center',
-    backgroundColor: equals(theme.palette.mode, ThemeMode.dark)
-      ? theme.palette.primary.main
-      : theme.palette.common.white,
+    backgroundColor: theme.palette.primary.main,
     borderRadius: '50%',
-    color: equals(theme.palette.mode, ThemeMode.dark)
-      ? theme.palette.background.paper
-      : theme.palette.primary.main,
+    color: theme.palette.primary.contrastText,
     cursor: 'pointer',
     display: 'flex',
     fontSize: theme.spacing(2),
@@ -465,6 +462,21 @@ const UserMenu = ({ headerRef }: Props): JSX.Element => {
                       </ListItemButton>
                     </ListItem>
                   )}
+                  <ListItem className={classes.listItem}>
+                    <ListItemButton
+                      className={cx(classes.listItemButton, 'pl-7')}
+                      component={RouterLink}
+                      data-testid="user-menu-about"
+                      onClick={closeUserMenu}
+                      to={routeMap.about}
+                    >
+                      <ListItemText
+                        primaryTypographyProps={primaryTypographyProps}
+                      >
+                        {t(labelAbout)}
+                      </ListItemText>
+                    </ListItemButton>
+                  </ListItem>
                   {data.autologinkey && (
                     <ListItem className={classes.listItem}>
                       <ListItemButton

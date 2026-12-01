@@ -420,6 +420,43 @@ class CentreonACL
     }
 
     /**
+     * Runtime ids of the pollers the user can see, to match against instances.instance_id
+     *
+     * Returns the Snowflake uid (nagios_server.uid) of each poller when set, and always its
+     * configuration id (nagios_server.id): legacy pollers unaware of the uid still report the id
+     * as instance_id, so both are kept for mixed-version platforms.
+     *
+     * Poller ACLs are only loaded for non-admin users: always returns [] for admins, so callers
+     * must check admin status first.
+     *
+     * Also returns [] for a user with no ACL resource: setPollers() then falls back to every
+     * active poller, which only makes sense when the user's resources set no poller restriction.
+     *
+     * @return int[]
+     */
+    public function getPollerRuntimeIds(): array
+    {
+        if ($this->pollers === [] || $this->resourceGroups === []) {
+            return [];
+        }
+
+        $pollerIds = array_map('intval', array_keys($this->pollers));
+        $DBRESULT = CentreonDBInstance::getDbCentreonInstance()->query(
+            'SELECT id, uid FROM nagios_server WHERE id IN (' . implode(',', $pollerIds) . ')'
+        );
+        $runtimeIds = [];
+        while ($row = $DBRESULT->fetchRow()) {
+            $runtimeIds[] = (int) $row['id'];
+            if ($row['uid'] !== null) {
+                $runtimeIds[] = (int) $row['uid'];
+            }
+        }
+        $DBRESULT->closeCursor();
+
+        return $runtimeIds;
+    }
+
+    /**
      * Service groups Getter
      *
      * @return array
@@ -1490,6 +1527,7 @@ class CentreonACL
                             }
                         }
                     }
+                    $this->invalidateAclFingerprints((int) $data['id']);
                 } elseif (isset($data['type']) && $data['type'] == 'SERVICE'
                     && ($data['action'] == 'ADD' || $data['action'] == 'DUP')
                 ) {
@@ -1530,6 +1568,7 @@ class CentreonACL
                                 $statement->execute();
                             }
                         }
+                        $this->invalidateAclFingerprints((int) $host_id, (int) $data['id']);
                     }
                 }
             }
@@ -2327,6 +2366,49 @@ class CentreonACL
         foreach ($scs as $copyId => $originalId) {
             CentreonDBInstance::getDbCentreonInstance()->query(sprintf($sql, $tb, $copyId, $tb, $originalId));
         }
+    }
+
+    /**
+     * cron/centAcl.php skips an access group whose fingerprint still matches the rows it computes for it. The rows
+     * written by updateACL(), outside the cron, remove the fingerprint of the groups that got them, so that their next
+     * recompute compares their rows instead of skipping them.
+     *
+     * @param int $hostId host that got rows
+     * @param int|null $serviceId service of this host that got rows, null for the host and its services
+     */
+    private function invalidateAclFingerprints(int $hostId, ?int $serviceId = null): void
+    {
+        $storageDb = CentreonDBInstance::getDbCentreonStorageInstance();
+        if ($serviceId === null) {
+            $groupIds = $storageDb->fetchFirstColumn(
+                'SELECT DISTINCT group_id FROM centreon_acl WHERE host_id = :hostId',
+                QueryParameters::create([QueryParameter::int('hostId', $hostId)])
+            );
+        } else {
+            // With the host id, the lookup uses the (host_id, service_id, group_id) index.
+            $groupIds = $storageDb->fetchFirstColumn(
+                'SELECT DISTINCT group_id FROM centreon_acl WHERE host_id = :hostId AND service_id = :serviceId',
+                QueryParameters::create([
+                    QueryParameter::int('hostId', $hostId),
+                    QueryParameter::int('serviceId', $serviceId),
+                ])
+            );
+        }
+        if ($groupIds === []) {
+            return;
+        }
+
+        // Deleted by id, after a plain read: the delete locks no centreon_acl row, so it never waits for the cron.
+        $parameters = [];
+        $placeholders = [];
+        foreach (array_values($groupIds) as $index => $groupId) {
+            $parameters[] = QueryParameter::int("groupId{$index}", (int) $groupId);
+            $placeholders[] = ":groupId{$index}";
+        }
+        $storageDb->executeStatement(
+            'DELETE FROM centreon_acl_checksum WHERE group_id IN (' . implode(', ', $placeholders) . ')',
+            QueryParameters::create($parameters)
+        );
     }
 
     /**

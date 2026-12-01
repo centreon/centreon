@@ -57,10 +57,15 @@ function _installParseArguments() {
         http://*) CENTRAL_URL_SSL="false" ;;
       esac
       local _url_no_scheme
-      _url_no_scheme=$(echo "${CENTRAL_URL}" | sed 's|^https\?://||')
+      _url_no_scheme=$(echo "${CENTRAL_URL}" | sed -E 's|^https?://||')
       CENTRAL_HOST=$(echo "${_url_no_scheme}" | cut -d: -f1 | cut -d/ -f1)
       # Explicit port only; the per-mode default is applied in _installDeriveCentral.
       CENTRAL_PORT=$(echo "${_url_no_scheme}" | cut -s -d: -f2 | cut -d/ -f1)
+      # Path segment of --central_url (e.g. "/centreon"), if any. The
+      # generated install one-liner always includes the real base_uri here,
+      # so an absent path legitimately means the app is mounted at "/".
+      CENTRAL_BASE_URI=$(echo "${_url_no_scheme}" | grep -o '/.*' || true)
+      CENTRAL_BASE_URI="${CENTRAL_BASE_URI%/}"
       ;;
     --appsecret)
       shift
@@ -85,14 +90,45 @@ function _installParseArguments() {
     --no-start)
       START_STACK=0
       ;;
+    --overwrite)
+      OVERWRITE=1
+      ;;
     --with-vmware)
       WITH_VMWARE=1
+      ;;
+    --vmware-path)
+      shift
+      if [ $# -eq 0 ] || [ "${1#--}" != "$1" ]; then
+        consoleError "--vmware-path requires a path."
+        exit 1
+      fi
+      VMWARE_PATH=$1
       ;;
     --with-snmptrap)
       WITH_SNMPTRAP=1
       ;;
     --with-cma)
       WITH_CMA=1
+      ;;
+    --cma-hostname)
+      shift
+      if [ $# -eq 0 ] || [ "${1#--}" != "$1" ]; then
+        consoleError "--cma-hostname requires a hostname."
+        exit 1
+      fi
+      CMA_HOSTNAME=$1
+      ;;
+    --registry)
+      shift
+      FORCE_REGISTRY=$1
+      ;;
+    --tag)
+      shift
+      FORCE_TAG=$1
+      ;;
+    --stability)
+      shift
+      FORCE_STABILITY=$1
       ;;
     *)
       consoleError "Unknown argument: '$1'. Run with --help to list valid flags."
@@ -144,13 +180,44 @@ function _installValidateArgs() {
     ret=1
   fi
 
+  if [ -n "${FORCE_REGISTRY}" ]; then
+    case "${FORCE_REGISTRY}" in
+    harbor | ghcr) ;;
+    *)
+      consoleError "Invalid --registry '${FORCE_REGISTRY}'. Valid values: harbor, ghcr."
+      ret=1
+      ;;
+    esac
+  fi
+
+  if [ -n "${FORCE_STABILITY}" ]; then
+    case "${FORCE_STABILITY}" in
+    stable | testing-release | testing-hotfix | unstable) ;;
+    *)
+      consoleError "Invalid --stability '${FORCE_STABILITY}'. Valid values: stable, testing-release, testing-hotfix, unstable."
+      ret=1
+      ;;
+    esac
+  fi
+
+  # Becomes the centengine container hostname: RFC 1123, max 64 chars (kernel limit)
+  if [ -n "${CMA_HOSTNAME}" ] && [ "${POLLER_TYPE}" = "docker" ]; then
+    local label='[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
+    if [ "${#CMA_HOSTNAME}" -gt 64 ] || ! [[ "${CMA_HOSTNAME}" =~ ^${label}(\.${label})*$ ]]; then
+      consoleError "Invalid --cma-hostname '${CMA_HOSTNAME}'. Expected a hostname or FQDN (e.g. poller.example.com), max 64 characters, no scheme or port."
+      ret=1
+    fi
+  fi
+
   return ${ret}
 }
 
 # Single source of truth for the gorgone connection parameters,
 # shared by both the docker and vm code paths.
 # Gorgone's poller-facing websocket is fronted by Apache (mod_proxy_wstunnel) on
-# the standard web port in both modes, not on a gorgone-specific port anymore.
+# the standard web port in both modes, not on a gorgone-specific port or
+# dedicated "gorgone-" endpoint anymore — cloud and on-prem both reach it
+# through the same central host, just at ${GORGONE_PULLWSS_CENTRAL_URI}.
 #
 # SSL is resolved in priority order: explicit --gorgone-ssl, then the
 # http(s):// scheme in --central_url, then the --cloud default (Cloud is
@@ -159,13 +226,15 @@ function _installValidateArgs() {
 # match whichever SSL value was resolved, unless explicitly set via
 # --central_url's host:port.
 function _installDeriveCentral() {
+  GORGONE_ADDRESS="${CENTRAL_HOST}"
+
   if [ "${CLOUD_MODE}" = "true" ]; then
-    GORGONE_ADDRESS="gorgone-centreon-${CENTRAL_HOST}"
     ENGINE_PORT="443"
   else
-    GORGONE_ADDRESS="${CENTRAL_HOST}"
     ENGINE_PORT="5669"
   fi
+
+  GORGONE_PULLWSS_CENTRAL_URI="${CENTRAL_BASE_URI}/gorgone/pullwss/websocket"
 
   if [ -z "${GORGONE_SSL}" ]; then
     if [ -n "${CENTRAL_URL_SSL}" ]; then

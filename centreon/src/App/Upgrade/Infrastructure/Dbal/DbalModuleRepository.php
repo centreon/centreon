@@ -23,9 +23,8 @@ declare(strict_types=1);
 
 namespace App\Upgrade\Infrastructure\Dbal;
 
-use Adaptation\Database\Connection\Adapter\Dbal\DbalConnectionAdapter;
-use Adaptation\Database\Connection\Model\ConnectionConfig;
 use App\Upgrade\Domain\Repository\ModuleRepository;
+use App\Upgrade\Infrastructure\Legacy\LegacyConnectionFactory;
 use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -45,11 +44,9 @@ final class DbalModuleRepository implements ModuleRepository
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.default_connection')]
         private readonly Connection $configConnection,
-        #[Autowire(service: 'doctrine.dbal.realtime_connection')]
-        private readonly Connection $realtimeConnection,
         #[Autowire(param: 'upgrade.modules_dir')]
         private readonly string $modulesDir,
-        private readonly ConnectionConfig $connectionConfig,
+        private readonly LegacyConnectionFactory $legacyConnectionFactory,
         #[Autowire(param: 'upgrade.centreon_path')]
         private readonly string $centreonPath,
         private readonly LoggerInterface $logger,
@@ -65,6 +62,19 @@ final class DbalModuleRepository implements ModuleRepository
         foreach (array_keys($this->installedModuleVersions) as $moduleName) {
             $this->upgradeModuleIfNeeded($moduleName);
         }
+    }
+
+    public function isInstalled(string $module): bool
+    {
+        $queryBuilder = $this->configConnection->createQueryBuilder();
+
+        return $queryBuilder
+            ->select('1')
+            ->from('modules_informations')
+            ->where('name = ' . $queryBuilder->createNamedParameter($module))
+            ->setMaxResults(1)
+            ->executeQuery()
+            ->fetchOne() !== false;
     }
 
     private function upgradeModuleIfNeeded(string $moduleName): void
@@ -295,8 +305,9 @@ final class DbalModuleRepository implements ModuleRepository
             return;
         }
 
-        $pearDB = DbalConnectionAdapter::createFromDbalConnection($this->configConnection, $this->connectionConfig);
-        $pearDBO = DbalConnectionAdapter::createFromDbalConnection($this->realtimeConnection, $this->connectionConfig);
+        // See LegacyConnectionFactory: module upgrade scripts still call legacy CentreonDB/PDO methods.
+        $pearDB = $this->legacyConnectionFactory->createConfigurationConnection();
+        $pearDBO = $this->legacyConnectionFactory->createRealtimeConnection();
         $centreon_path = $this->centreonPath;
 
         require_once $filePath;

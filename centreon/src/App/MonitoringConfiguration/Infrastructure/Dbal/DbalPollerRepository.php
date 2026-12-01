@@ -24,23 +24,36 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Aggregate\GlobalMacro\GlobalMacro;
+use App\MonitoringConfiguration\Domain\Aggregate\Host\Host;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\CMACertificateCN;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\CMACertificateSHA;
-use App\MonitoringConfiguration\Domain\Aggregate\Poller\GorgoneCommunicationTypeEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\Poller;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerAddress;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerCMACertificates;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerName;
+use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
 use App\MonitoringConfiguration\Domain\Exception\PollerAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\PollerNotFoundException;
+use App\MonitoringConfiguration\Domain\Repository\Criteria\PollerCriteria;
 use App\MonitoringConfiguration\Domain\Repository\PollerRepository;
+use App\MonitoringConfiguration\Infrastructure\GorgoneCommunicationTypeMapping;
+use App\Security\Domain\Aggregate\AccessScope;
+use App\Security\Domain\Service\AccessScopeResolver;
+use App\Shared\Domain\Aggregate\AggregateRoot;
+use App\Shared\Domain\Aggregate\AggregateRootId;
+use App\Shared\Domain\Aggregate\PollerScopedInterface;
 use App\Shared\Domain\Collection;
+use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
+use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use App\Shared\Infrastructure\TransformerInterface;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Webmozart\Assert\Assert;
 
 /**
  * @phpstan-import-type RowTypeAlias from DbalGlobalMacroRepository as GlobalMacroRowTypeAlias
@@ -54,7 +67,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *   is_activated: '0'|'1',
  *   poller_type: 'vm'|'docker',
  *   poller_uid: int,
- *   gorgone_communication_type: '1'|'2'|'3'|'4',
+ *   gorgone_communication_type: string,
  *   gorgone_port: int|null,
  *   ssh_port: int|null,
  *   remote_server_use_as_proxy: '0'|'1',
@@ -83,7 +96,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *   is_activated: '0'|'1',
  *   poller_type: 'vm'|'docker',
  *   poller_uid: int,
- *   gorgone_communication_type: '1'|'2'|'3'|'4',
+ *   gorgone_communication_type: string,
  *   gorgone_port: int|null,
  *   ssh_port: int|null,
  *   remote_server_use_as_proxy: '0'|'1',
@@ -112,6 +125,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class DbalPollerRepository extends DbalRepository implements PollerRepository
 {
+    use DbalCriteriaApplierTrait;
     public const TABLE_NAME = 'nagios_server';
     public const GLOBAL_MACRO_JOIN_TABLE_NAME = 'cfg_resource_instance_relations';
 
@@ -126,11 +140,13 @@ final readonly class DbalPollerRepository extends DbalRepository implements Poll
         #[Autowire(service: 'doctrine.dbal.realtime_connection')]
         private Connection $realTimeConnection,
 
-        #[Autowire(service: DbalPollerTransformer::class)]
+        #[Autowire(service: PollerTransformer::class)]
         private TransformerInterface $pollerTransformer,
 
-        #[Autowire(service: DbalGlobalMacroTransformer::class)]
+        #[Autowire(service: GlobalMacroTransformer::class)]
         private TransformerInterface $globalMacroTransformer,
+
+        private AccessScopeResolver $accessScopes,
 
         private bool $withCmaCertificates = false,
     ) {
@@ -176,7 +192,7 @@ final readonly class DbalPollerRepository extends DbalRepository implements Poll
                 ->setParameter('is_activated', $poller->isActivated ? '1' : '0')
                 ->setParameter('poller_type', $poller->pollerType->value)
                 ->setParameter('uid', $poller->uid->value)
-                ->setParameter('gorgone_communication_type', $this->communicationTypeToDatabase($poller->gorgoneConfiguration->communicationType))
+                ->setParameter('gorgone_communication_type', GorgoneCommunicationTypeMapping::toDatabase($poller->gorgoneConfiguration->communicationType))
                 ->setParameter('gorgone_port', $poller->gorgoneConfiguration->gorgonePort)
                 ->setParameter('ssh_port', $poller->gorgoneConfiguration->sshPort)
                 ->setParameter('remote_server_use_as_proxy', $poller->gorgoneConfiguration->useRemoteServerAsProxy ? '1' : '0')
@@ -187,10 +203,10 @@ final readonly class DbalPollerRepository extends DbalRepository implements Poll
                 ->setParameter('nagios_bin', $poller->engineInformation->binaryPath)
                 ->setParameter('nagiostats_bin', $poller->engineInformation->statisticsBinaryPath)
                 ->setParameter('nagios_perfdata', $poller->engineInformation->perfdataFilePath)
-                ->setParameter('broker_reload_command', $poller->brokerConfiguration->reloadCommand)
-                ->setParameter('centreonbroker_cfg_path', $poller->brokerConfiguration->configurationPath)
-                ->setParameter('centreonbroker_module_path', $poller->brokerConfiguration->modulesPath)
-                ->setParameter('centreonbroker_logs_path', $poller->brokerConfiguration->logsPath)
+                ->setParameter('broker_reload_command', $poller->brokerInformation->reloadCommand)
+                ->setParameter('centreonbroker_cfg_path', $poller->brokerInformation->configurationPath)
+                ->setParameter('centreonbroker_module_path', $poller->brokerInformation->modulesPath)
+                ->setParameter('centreonbroker_logs_path', $poller->brokerInformation->logsPath)
                 ->setParameter('centreonconnector_path', $poller->connectorConfiguration->connectorPath)
                 ->setParameter('init_script_centreontrapd', $poller->trapConfiguration->initScriptPath)
                 ->setParameter('snmp_trapd_path_conf', $poller->trapConfiguration->snmpTrapPathConf)
@@ -327,6 +343,69 @@ final readonly class DbalPollerRepository extends DbalRepository implements Poll
         return $this->createPollers($pollerRows, $globalMacroRows);
     }
 
+    public function findNamesByIds(Collection $ids): Collection
+    {
+        $idValues = array_map(static fn (PollerId $id): int => $id->value, $ids->toArray());
+        if ($idValues === []) {
+            return new Collection([], PollerName::class);
+        }
+
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('id', 'name')
+            ->from(self::TABLE_NAME)
+            ->where($qb->expr()->in('id', $qb->createNamedParameter($idValues, ArrayParameterType::INTEGER)));
+
+        /** @var list<array{id: int|string, name: string}> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        $names = [];
+        foreach ($rows as $row) {
+            $names[(int) $row['id']] = new PollerName($row['name']);
+        }
+
+        return new Collection($names, PollerName::class);
+    }
+
+    public function findAll(PollerCriteria $criteria): \IteratorAggregate&\Countable
+    {
+        $scope = $criteria->accessScope($this->accessScopes->pollers(...), PollerId::class);
+        if ($scope->allowsNothing()) {
+            return $this->emptyResult($criteria, Poller::class);
+        }
+
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select(...self::getSelectColumns())
+            // a correlated subquery, not a JOIN: platform_topology.server_id carries no UNIQUE
+            // constraint, and a JOIN fan-out here would corrupt LIMIT/OFFSET-based pagination
+            ->addSelect('(SELECT pt.central_address FROM platform_topology pt WHERE pt.server_id = p.id LIMIT 1) AS central_address')
+            ->from(self::TABLE_NAME, 'p')
+            ->orderBy('p.id'); // required for deterministic pagination
+
+        $this->filterByPollerCriteria($qb, $criteria, $scope);
+
+        $pagination = $criteria->getPagination();
+        if (! $pagination instanceof \App\Shared\Domain\Repository\Pagination) {
+            /** @var array<RowTypeAlias> $rows */
+            $rows = $qb->executeQuery()->fetchAllAssociative();
+
+            return $this->createPollers($rows);
+        }
+
+        $this->paginatePollers($qb, $criteria);
+
+        $count = $this->countPollersOnQueryBuilder($qb); // counts a clone, so this order has no effect on either result
+
+        /** @var array<RowTypeAlias> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        return new InMemoryPaginator(
+            items: $this->createPollers($rows),
+            totalItems: $count,
+            currentPage: $pagination->page,
+            itemsPerPage: $pagination->itemsPerPage,
+        );
+    }
+
     public function get(PollerId $pollerId): Poller
     {
         $qb = $this->connection->createQueryBuilder();
@@ -355,6 +434,32 @@ final readonly class DbalPollerRepository extends DbalRepository implements Poll
         return $poller;
     }
 
+    /**
+     * @param AggregateRoot<AggregateRootId>&PollerScopedInterface $resource
+     */
+    public function flagAsChanged(AggregateRoot&PollerScopedInterface $resource): void
+    {
+        $pollerId = match (true) {
+            $resource instanceof Host => $resource->pollerId,
+            $resource instanceof Service => $resource->pollerToFlag(),
+            default => throw new \LogicException(sprintf('No poller mapping for aggregate %s.', $resource::class)),
+        };
+
+        if ($pollerId instanceof PollerId) {
+            $this->flagIdAsChanged($pollerId);
+        }
+    }
+
+    public function flagIdAsChanged(PollerId $pollerId): void
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->update(self::TABLE_NAME)
+            ->set('updated', $qb->createNamedParameter('1'))
+            ->where('id = :poller_id')
+            ->setParameter('poller_id', $pollerId->value)
+            ->executeStatement();
+    }
+
     public function withCmaCertificates(): self
     {
         return new self(
@@ -362,6 +467,7 @@ final readonly class DbalPollerRepository extends DbalRepository implements Poll
             realTimeConnection: $this->realTimeConnection,
             pollerTransformer: $this->pollerTransformer,
             globalMacroTransformer: $this->globalMacroTransformer,
+            accessScopes: $this->accessScopes,
             withCmaCertificates: true,
         );
     }
@@ -401,6 +507,65 @@ final readonly class DbalPollerRepository extends DbalRepository implements Poll
         ];
     }
 
+    /**
+     * @param AccessScope<PollerId> $scope
+     */
+    private function filterByPollerCriteria(QueryBuilder $qb, PollerCriteria $criteria, AccessScope $scope): void
+    {
+        if (($name = $criteria->getName()) !== null) {
+            $qb->andWhere($qb->expr()->like('p.name', $qb->createNamedParameter('%' . $name . '%')));
+        }
+
+        if ($criteria->isActiveOnly()) {
+            $qb->andWhere($qb->expr()->eq('p.ns_activate', $qb->createNamedParameter('1')));
+        }
+
+        if ($criteria->excludeUnknownCentral()) {
+            // a central not registered as a remote server's address is excluded, matching legacy's
+            // "isLocalhost() && address not in remoteServersIps" rule, expressed here in SQL to keep
+            // pagination correct. EXISTS rather than a JOIN: remote_servers.ip carries no UNIQUE
+            // constraint, and a JOIN fan-out here would corrupt LIMIT/OFFSET-based pagination.
+            $qb->andWhere($qb->expr()->or(
+                $qb->expr()->neq('p.localhost', $qb->createNamedParameter('1')),
+                'EXISTS (SELECT 1 FROM remote_servers rs WHERE rs.ip = p.ns_ip_address)',
+            ));
+        }
+
+        if (! $scope->isUnrestricted()) {
+            $qb->andWhere($qb->expr()->in(
+                'p.id',
+                $qb->createNamedParameter($scope->allowedIdValues(), ArrayParameterType::INTEGER)
+            ));
+        }
+    }
+
+    private function paginatePollers(QueryBuilder $qb, PollerCriteria $criteria): void
+    {
+        $pagination = $criteria->getPagination();
+        if (! $pagination instanceof \App\Shared\Domain\Repository\Pagination) {
+            return;
+        }
+
+        $qb->setFirstResult($pagination->getOffset())
+            ->setMaxResults($pagination->itemsPerPage);
+    }
+
+    private function countPollersOnQueryBuilder(QueryBuilder $qb): int
+    {
+        $qb = clone $qb; // avoid modifying the initial query builder
+
+        $count = $qb
+            ->select('COUNT(DISTINCT p.id)')
+            ->setFirstResult(0) // reset any pagination
+            ->setMaxResults(null)
+            ->executeQuery()
+            ->fetchOne();
+
+        Assert::integer($count);
+
+        return $count;
+    }
+
     private function loadCmaCertificates(Poller $poller): void
     {
         $qb = $this->realTimeConnection->createQueryBuilder();
@@ -428,8 +593,8 @@ final readonly class DbalPollerRepository extends DbalRepository implements Poll
      */
     private function createPollers(array $rows, ?array $globalMacroRowsByPollerId = null): Collection
     {
-        // fetch all global macros of given pollers
-        if ($globalMacroRowsByPollerId !== null && $rows !== []) {
+        // fetch all global macros of given pollers in a single batch, unless the caller already provided them
+        if ($globalMacroRowsByPollerId === null && $rows !== []) {
             $globalMacroQb = $this->connection->createQueryBuilder();
             $globalMacroQb->select('p.id AS poller_id', ...DbalGlobalMacroRepository::getSelectColumns())
                 ->from(self::TABLE_NAME, 'p')
@@ -447,7 +612,7 @@ final readonly class DbalPollerRepository extends DbalRepository implements Poll
              */
             $globalMacroRowsByPollerId = [];
             foreach ($globalMacroRows as $globalMacrosRow) {
-                $globalMacroRowsByPollerId['poller_id'][] = $globalMacrosRow;
+                $globalMacroRowsByPollerId[$globalMacrosRow['poller_id']][] = $globalMacrosRow;
             }
         }
 
@@ -456,7 +621,7 @@ final readonly class DbalPollerRepository extends DbalRepository implements Poll
             $pollerId = $row['poller_id'];
             $pollers[$pollerId] ??= $this->createPoller(
                 $row,
-                $globalMacroRowsByPollerId[$pollerId] ?? null,
+                $globalMacroRowsByPollerId[$pollerId] ?? [],
             );
         }
 
@@ -516,15 +681,5 @@ final readonly class DbalPollerRepository extends DbalRepository implements Poll
                 ],
             );
         }
-    }
-
-    private function communicationTypeToDatabase(GorgoneCommunicationTypeEnum $communicationType): string
-    {
-        return match ($communicationType) {
-            GorgoneCommunicationTypeEnum::ZMQ => '1',
-            GorgoneCommunicationTypeEnum::SSH => '2',
-            GorgoneCommunicationTypeEnum::Pull => '3',
-            GorgoneCommunicationTypeEnum::PullWss => '4',
-        };
     }
 }

@@ -15,7 +15,6 @@ import { flatten, isNil, not } from 'ramda';
 import { lazy, Suspense } from 'react';
 import { Route, Routes, useLocation, useParams } from 'react-router';
 
-import BreadcrumbTrail from '../../BreadcrumbTrail';
 import { childrenComponentsMapping } from '../../federatedModules/childrenComponentsMapping';
 import { Remote } from '../../federatedModules/Load';
 import { FederatedModule } from '../../federatedModules/models';
@@ -30,7 +29,7 @@ const NotFoundPage = lazy(() => import('../../FallbackPages/NotFoundPage'));
 
 const PageContainer = styled('div')(() => ({
   display: 'grid',
-  gridTemplateRows: 'auto 1fr',
+  gridTemplateRows: '1fr',
   height: '100%',
   overflow: 'auto'
 }));
@@ -108,7 +107,6 @@ const getExternalPageRoutes = ({
             <Route
               element={
                 <PageContainer>
-                  <BreadcrumbTrail />
                   {ChildrenComponent ? (
                     <Remote
                       component={component}
@@ -174,16 +172,18 @@ const ReactRouterContent = ({
                 />
               ))}
             {internalPagesRoutes.map(({ path, comp: Comp, ...rest }) => {
-              const isLogoutPage = path === routeMap.logout;
+              // These pages are reachable by every user, whatever their ACL.
+              const isPublicPage = [routeMap.logout, routeMap.about].includes(
+                path
+              );
               const isAllowed =
-                isLogoutPage || isAllowedPage({ allowedPages, path });
+                isPublicPage || isAllowedPage({ allowedPages, path });
 
               return (
                 <Route
                   element={
                     isAllowed ? (
                       <PageContainer>
-                        <BreadcrumbTrail />
                         <Comp />
                       </PageContainer>
                     ) : (

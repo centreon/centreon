@@ -67,7 +67,18 @@ function returnSvg(string $svgPath, string $color, float $height, float $width):
     $path = _CENTREON_PATH_ . DIRECTORY_SEPARATOR . $svgPath;
     if (file_exists($path)) {
         $data = file_get_contents($path);
-        $data = str_replace('<svg ', "<svg height='{$height}' width='{$width}' ", $data);
+        // Replace the size set in the file: a duplicated attribute is invalid XML,
+        // which breaks the legacy pages transformed with the XSLT polyfill.
+        $data = preg_replace_callback(
+            '/<svg\b[^>]*>/',
+            static fn (array $match): string => preg_replace(
+                '/^<svg\b/',
+                "<svg height='{$height}' width='{$width}'",
+                preg_replace('/\s(?:height|width)=(?:\'[^\']*\'|"[^"]*")/', '', $match[0])
+            ),
+            $data,
+            1
+        );
 
         return "<span style='fill:{$color} ; vertical-align: middle'>" . $data . '</span>';
     }
@@ -1799,9 +1810,14 @@ function purgeOutdatedCSRFTokens()
         $elapsedTime = time() - $value;
 
         if ($elapsedTime > (15 * 60)) {
-            $tokenKey = array_search((string) $key, $_SESSION['x-centreon-token']);
-            unset($_SESSION['x-centreon-token'][$tokenKey], $_SESSION['x-centreon-token-generated-at'][(string) $key]);
-
+            // Strict, and guarded: a loose search returns false for a token missing
+            // from the list, and unset(...[false]) then deletes index 0 — a live
+            // token. Reachable whenever the two structures drift apart.
+            $tokenKey = array_search((string) $key, $_SESSION['x-centreon-token'], true);
+            if ($tokenKey !== false) {
+                unset($_SESSION['x-centreon-token'][$tokenKey]);
+            }
+            unset($_SESSION['x-centreon-token-generated-at'][(string) $key]);
         }
     }
 }

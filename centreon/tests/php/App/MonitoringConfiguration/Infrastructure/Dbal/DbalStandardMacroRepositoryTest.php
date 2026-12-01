@@ -26,12 +26,16 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 use App\MonitoringConfiguration\Domain\Aggregate\StandardMacro\StandardMacro;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\StandardMacroCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalStandardMacroRepository;
+use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Tests\App\Shared\ClearsInstalledPlatformRows;
 
 final class DbalStandardMacroRepositoryTest extends KernelTestCase
 {
+    use ClearsInstalledPlatformRows;
+
     private DbalStandardMacroRepository $repository;
 
     protected function setUp(): void
@@ -42,6 +46,8 @@ final class DbalStandardMacroRepositoryTest extends KernelTestCase
 
         /** @var Connection $connection */
         $connection = self::getContainer()->get('doctrine.dbal.default_connection');
+        $this->clearInstalledPlatformRows($connection, 'nagios_macro');
+
         $macros = [
             [1, '$HOSTNAME$'],
             [2, '$HOSTALIAS$'],
@@ -81,7 +87,7 @@ final class DbalStandardMacroRepositoryTest extends KernelTestCase
     public function testFindAllWithPagination(): void
     {
         $criteria = new StandardMacroCriteria();
-        $criteria = $criteria->withPagination(page: 1, itemsPerPage: 1);
+        $criteria = $criteria->withPagination(new Pagination(1, 1));
 
         $paginator = $this->repository->findAll($criteria);
         self::assertInstanceOf(InMemoryPaginator::class, $paginator);
@@ -97,7 +103,7 @@ final class DbalStandardMacroRepositoryTest extends KernelTestCase
         $criteria = new StandardMacroCriteria();
         $criteria = $criteria->withName('NAME', StandardMacroCriteria::OPERATOR_LIKE);
         $criteria = $criteria->withName('ALIAS', StandardMacroCriteria::OPERATOR_LIKE);
-        $criteria = $criteria->withPagination(page: 1, itemsPerPage: 2);
+        $criteria = $criteria->withPagination(new Pagination(1, 2));
 
         $paginator = $this->repository->findAll($criteria);
         self::assertInstanceOf(InMemoryPaginator::class, $paginator);
@@ -110,7 +116,7 @@ final class DbalStandardMacroRepositoryTest extends KernelTestCase
         $criteria = new StandardMacroCriteria();
         $criteria = $criteria->withName('$HOSTALIAS$', StandardMacroCriteria::OPERATOR_EQUAL);
         $criteria = $criteria->withName('$HOSTNAME$', StandardMacroCriteria::OPERATOR_EQUAL);
-        $criteria = $criteria->withPagination(page: 1, itemsPerPage: 2);
+        $criteria = $criteria->withPagination(new Pagination(1, 2));
 
         $paginator = $this->repository->findAll($criteria);
         self::assertInstanceOf(InMemoryPaginator::class, $paginator);

@@ -26,7 +26,8 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 use App\MonitoringConfiguration\Domain\Aggregate\EngineConfiguration\BrokerOptions;
 use App\MonitoringConfiguration\Domain\Aggregate\EngineConfiguration\EngineConfiguration;
 use App\MonitoringConfiguration\Domain\Aggregate\GlobalMacro\GlobalMacro;
-use App\MonitoringConfiguration\Domain\Aggregate\Poller\BrokerConfiguration;
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\BrokerInformation;
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\CentralAddress;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\ConnectorConfiguration;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\EngineInformation;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\GorgoneConfiguration;
@@ -45,9 +46,12 @@ use App\Shared\Domain\Collection;
 use App\Shared\Domain\Event\EventBus;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Tests\App\Shared\ClearsInstalledPlatformRows;
 
 final class PollerCreatedEngineConfigurationTest extends KernelTestCase
 {
+    use ClearsInstalledPlatformRows;
+
     private Connection $connection;
 
     private EventBus $eventBus;
@@ -61,6 +65,8 @@ final class PollerCreatedEngineConfigurationTest extends KernelTestCase
         /** @var EventBus $eventBus */
         $eventBus = self::getContainer()->get(EventBus::class);
         $this->eventBus = $eventBus;
+
+        $this->clearInstalledPlatformRows($this->connection, 'cfg_resource_instance_relations', 'cfg_resource', 'nagios_server');
 
         $this->connection->insert('nagios_server', [
             'id' => 1,
@@ -163,6 +169,8 @@ final class PollerCreatedEngineConfigurationTest extends KernelTestCase
             id: null,
             name: new PollerName($pollerName),
             address: new PollerAddress('192.168.1.100'),
+            // Required by the broker handler, which also listens to PollerCreated.
+            centralAddress: new CentralAddress('10.0.0.1'),
             isCentral: false,
             isDefault: false,
             isActivated: true,
@@ -171,7 +179,7 @@ final class PollerCreatedEngineConfigurationTest extends KernelTestCase
             globalMacros: new Collection([], GlobalMacro::class),
             gorgoneConfiguration: new GorgoneConfiguration(),
             engineInformation: new EngineInformation(),
-            brokerConfiguration: new BrokerConfiguration(),
+            brokerInformation: new BrokerInformation(),
             connectorConfiguration: new ConnectorConfiguration(),
             trapConfiguration: new TrapConfiguration(),
             pollerCommands: new Collection([], PollerCommand::class),
