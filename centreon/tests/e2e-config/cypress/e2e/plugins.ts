@@ -49,14 +49,15 @@ export default (
       });
     }
 
-    // Save the testRetries object to a file in the e2e/results directory
-    const resultFilePath = path.join(
-      __dirname,
-      '../../../../tests/e2e/results',
-      'retries.json'
-    );
+    // Save the testRetries object in the results directory of the consuming
+    // e2e project, wherever this package is installed.
+    const resultsDirectory = path.join(config.projectRoot, 'results');
+    fs.mkdirSync(resultsDirectory, { recursive: true });
 
-    fs.writeFileSync(resultFilePath, JSON.stringify(testRetries, null, 2));
+    fs.writeFileSync(
+      path.join(resultsDirectory, 'retries.json'),
+      JSON.stringify(testRetries, null, 2)
+    );
   });
 
   return config;
