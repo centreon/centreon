@@ -74,7 +74,7 @@ beforeEach(() => {
     url: /\/centreon\/api\/latest\/monitoring\/resources.*$/
   }).as('resourceRequest');
   cy.intercept(
-    { method: 'GET', url: /^http:\/\/web-page-widget\.e2e\.invalid\// },
+    { method: 'GET', url: invalidUrl },
     { forceNetworkError: true }
   ).as('getInvalidWebPage');
   cy.loginByTypeOfUser({
