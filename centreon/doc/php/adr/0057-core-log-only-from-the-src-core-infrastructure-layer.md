@@ -22,8 +22,6 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 
 **A repository never logs**: it throws a `RepositoryException` ([ADR-0029](0029-core-make-src-core-repositories-throw-repository-exception.md)).
 
-An example is in [logging.md](../logging.md#14-logging-from-core).
-
 ## Consequences
 
 - A use case is built and tested without a logger, and its failure is logged once, by its presenter.
@@ -34,3 +32,7 @@ An example is in [logging.md](../logging.md#14-logging-from-core).
 
 - `src/Core` is fully migrated to `src/App`.
 - Support needs a business trace that only a use case can produce.
+
+## Relates to
+
+- [logging.md — 14. Logging from Core](../guide/logging.md#14-logging-from-core)

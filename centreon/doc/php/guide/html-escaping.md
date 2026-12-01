@@ -1,6 +1,6 @@
 # HTML escaping in `www/` — per-context guide
 
-This document describes how to escape a user-controlled or database-sourced value in `www/` PHP output per [ADR-0022](adr/0022-legacy-escape-at-www-html-output.md), including the output contexts that `HtmlSanitizer` or Smarty's `|escape:'html'` alone does not cover.
+This document describes how to escape a user-controlled or database-sourced value in `www/` PHP output per [ADR-0022](../adr/0022-legacy-escape-at-www-html-output.md), including the output contexts that `HtmlSanitizer` or Smarty's `|escape:'html'` alone does not cover.
 
 ## PHP output
 

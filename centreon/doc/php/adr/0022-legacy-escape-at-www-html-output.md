@@ -32,11 +32,11 @@ In `www/` PHP that emits HTML **text or a quoted attribute value** directly (ech
 - `HtmlSanitizer::createFromString($value)->sanitize()->getString()` to escape.
 - To strip tags as well, call `->removeTags($allowedTags)` **before** `->sanitize()`. `removeTags()` alone does not encode, and `$allowedTags` is a tag filter, not an XSS-safe allowlist.
 
-Do **not** hand-roll `htmlspecialchars()` or `htmlentities()` at the call site, and do **not** reach for the deprecated `HtmlAnalyzer`, except to match an existing input-side sanitizing. Keep the value out of the translated string, through a `%s` placeholder, so the translation key does not change. An example is in [html-escaping.md](../html-escaping.md#php-output).
+Do **not** hand-roll `htmlspecialchars()` or `htmlentities()` at the call site, and do **not** reach for the deprecated `HtmlAnalyzer`, except to match an existing input-side sanitizing. Keep the value out of the translated string, through a `%s` placeholder, so the translation key does not change. An example is in [html-escaping.md](../guide/html-escaping.md#php-output).
 
 Output rendered through a **Smarty template** is escaped by Smarty: apply the `|escape:'html'` modifier to the variable in the template, and pass the raw value from PHP. Do **not** pre-escape a Smarty-bound value with `HtmlSanitizer`, which double-escapes.
 
-`HtmlSanitizer` makes a value safe in HTML text and quoted attribute values only. In an `on*` attribute, a URL attribute or inline `<script>` content, apply the context-specific encoding described in [html-escaping.md](../html-escaping.md), which also covers HTML_QuickForm elements, `select2` and `CentreonXML` endpoints; a URL attribute also needs its scheme checked against an allowlist. **Never** put a user-controlled or database-sourced value in a `style` attribute, inline `<style>` content or an unquoted attribute.
+`HtmlSanitizer` makes a value safe in HTML text and quoted attribute values only. In an `on*` attribute, a URL attribute or inline `<script>` content, apply the context-specific encoding described in [html-escaping.md](../guide/html-escaping.md), which also covers HTML_QuickForm elements, `select2` and `CentreonXML` endpoints; a URL attribute also needs its scheme checked against an allowlist. **Never** put a user-controlled or database-sourced value in a `style` attribute, inline `<style>` content or an unquoted attribute.
 
 ## Consequences
 
@@ -49,3 +49,7 @@ Output rendered through a **Smarty template** is escaped by Smarty: apply the `|
 
 - `www/` HTML rendering is replaced, so the backend no longer emits markup and all output goes through DTOs and the frontend.
 - `HtmlSanitizer` is superseded by another escaping helper, or Smarty's global auto-escape is turned on.
+
+## Relates to
+
+- [html-escaping.md — HTML escaping in www/](../guide/html-escaping.md)

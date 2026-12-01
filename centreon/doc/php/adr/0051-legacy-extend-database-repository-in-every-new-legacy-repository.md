@@ -32,3 +32,7 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302#pullrequestr
 
 - `DatabaseRepository` is replaced or removed.
 - No legacy repository remains.
+
+## Relates to
+
+- [database.md — 2. Legacy code](../guide/database.md#2-legacy-code)

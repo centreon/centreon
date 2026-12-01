@@ -2,10 +2,10 @@
 
 This page shows how to apply the database records outside `src/App`. The examples use a fictitious `gadget` table.
 
-- **All scopes:** [ADR-0010](adr/0010-apip-core-legacy-parameterize-repository-queries.md) (bound values, identifier allowlist, `LIKE` escaping).
-- **`src/Core`:** [ADR-0027](adr/0027-core-reach-the-database-from-src-core-through-connection-interface.md), [ADR-0029](adr/0029-core-make-src-core-repositories-throw-repository-exception.md), [ADR-0050](adr/0050-core-extend-database-repository-in-every-new-src-core-repository.md).
-- **Legacy:** [ADR-0028](adr/0028-legacy-reach-the-database-from-legacy-code-through-connection-interface.md), [ADR-0030](adr/0030-legacy-make-legacy-repositories-throw-repository-exception.md), [ADR-0051](adr/0051-legacy-extend-database-repository-in-every-new-legacy-repository.md).
-- **Secret writes:** [ADR-0048](adr/0048-core-drop-the-driver-exception-when-a-repository-write-of-a-secret-fails.md) for `src/Core`, [ADR-0049](adr/0049-legacy-drop-the-driver-exception-when-a-repository-write-of-a-secret-fails.md) for legacy code.
+- **All scopes:** [ADR-0010](../adr/0010-apip-core-legacy-parameterize-repository-queries.md) (bound values, identifier allowlist, `LIKE` escaping).
+- **`src/Core`:** [ADR-0027](../adr/0027-core-reach-the-database-from-src-core-through-connection-interface.md), [ADR-0029](../adr/0029-core-make-src-core-repositories-throw-repository-exception.md), [ADR-0050](../adr/0050-core-extend-database-repository-in-every-new-src-core-repository.md).
+- **Legacy:** [ADR-0028](../adr/0028-legacy-reach-the-database-from-legacy-code-through-connection-interface.md), [ADR-0030](../adr/0030-legacy-make-legacy-repositories-throw-repository-exception.md), [ADR-0051](../adr/0051-legacy-extend-database-repository-in-every-new-legacy-repository.md).
+- **Secret writes:** [ADR-0048](../adr/0048-core-drop-the-driver-exception-when-a-repository-write-of-a-secret-fails.md) for `src/Core`, [ADR-0049](../adr/0049-legacy-drop-the-driver-exception-when-a-repository-write-of-a-secret-fails.md) for legacy code.
 
 ---
 
@@ -142,7 +142,7 @@ $ids = $pearDB->fetchFirstColumn(
 
 ## 3. Repository failure
 
-The repository wraps the caught infrastructure exception in a `Core\Common\Domain\Exception\RepositoryException`, with its business message, context and `previous`; a new method throws this one, under an alias when the class already imports the deprecated `Centreon\Domain\Repository\RepositoryException`, which its existing methods keep throwing. A method that writes a [secret](glossary.md#secret) drops `previous` and uses a generic message ([ADR-0048](adr/0048-core-drop-the-driver-exception-when-a-repository-write-of-a-secret-fails.md), [ADR-0049](adr/0049-legacy-drop-the-driver-exception-when-a-repository-write-of-a-secret-fails.md)).
+The repository wraps the caught infrastructure exception in a `Core\Common\Domain\Exception\RepositoryException`, with its business message, context and `previous`; a new method throws this one, under an alias when the class already imports the deprecated `Centreon\Domain\Repository\RepositoryException`, which its existing methods keep throwing. A method that writes a [secret](../glossary.md#secret) drops `previous` and uses a generic message ([ADR-0048](../adr/0048-core-drop-the-driver-exception-when-a-repository-write-of-a-secret-fails.md), [ADR-0049](../adr/0049-legacy-drop-the-driver-exception-when-a-repository-write-of-a-secret-fails.md)).
 
 ```php
 try {
