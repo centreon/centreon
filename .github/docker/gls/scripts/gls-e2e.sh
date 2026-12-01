@@ -399,7 +399,7 @@ cmd_up() {
 
   # CLAPI on a broker poller gives a clear, synchronous result (contracts 16.W).
   local out rc
-  out=$(clapi -o POLLER -a APPLYCFG -v "$POLLER_NAME" 2>&1); rc=$?
+  out=$(clapi -a APPLYCFG -v "$POLLER_NAME" 2>&1); rc=$?
   printf '%s\n' "$out" >"$LOG_DIR/clapi-applycfg.log"
   if [[ $rc == 0 ]] \
     && grep -c -F "OK: All configuration has been sent to '${POLLER_NAME}' through the central broker." <<<"$out" >/dev/null \
@@ -408,7 +408,7 @@ cmd_up() {
   else
     record "CLAPI APPLYCFG on a broker poller: sent + reload OK, exit 0" ko "exit $rc, see clapi-applycfg.log"
   fi
-  out=$(clapi -o POLLER -a SENDTRAPCFG -v "$pid" 2>&1); rc=$?
+  out=$(clapi -a SENDTRAPCFG -v "$pid" 2>&1); rc=$?
   printf '%s\n' "$out" >"$LOG_DIR/clapi-sendtrapcfg.log"
   [[ $rc == 1 ]] && grep -c -F "cannot be sent through the central broker" <<<"$out" >/dev/null \
     && record "CLAPI SENDTRAPCFG on a broker poller: clear error, exit 1" ok \
