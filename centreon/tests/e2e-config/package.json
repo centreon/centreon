@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/centreon/centreon.git"
+    "url": "git+https://github.com/centreon/centreon.git",
+    "directory": "centreon/tests/e2e-config"
   },
   "keywords": [
     "centreon",
