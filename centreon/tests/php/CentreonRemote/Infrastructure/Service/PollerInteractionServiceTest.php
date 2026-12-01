@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -89,10 +89,7 @@ class PollerInteractionServiceTest extends TestCase
         $service = $class->newInstanceWithoutConstructor();
         $class->getProperty('remoteChannelBridge')->setValue($service, $bridge);
 
-        /** @var array{list<int>, list<int>, list<string>} $result */
-        $result = $class->getMethod('deployBrokerPollers')->invoke($service, $pollerIds, $action, $withFiles);
-
-        return $result;
+        return $class->getMethod('deployBrokerPollers')->invoke($service, $pollerIds, $action, $withFiles);
     }
 
     private function target(int $id): PollerTarget
