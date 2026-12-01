@@ -141,6 +141,9 @@ jobs:
                 .split(',')
                 .map(label => label.trim())
                 .filter(label => label.length > 0);
+            } else if (eventName === 'push' && /^(release|hotfix)-/.test(process.env.GITHUB_REF_NAME)) {
+              // A merge on a release or hotfix branch runs the full system and database tests
+              labels = ['system', 'database'];
             }
 
             core.setOutput('labels', labels);
