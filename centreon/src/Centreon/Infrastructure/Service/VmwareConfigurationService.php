@@ -26,6 +26,7 @@ namespace Centreon\Infrastructure\Service;
 use Centreon\Domain\Log\LoggerTrait;
 use Centreon\Infrastructure\Gorgone\LegacyCommandException;
 use Centreon\Infrastructure\Gorgone\LegacyCommandSender;
+use Centreon\Infrastructure\RemoteChannel\LegacyRemoteChannelBridge;
 use Core\MonitoringServer\Application\Repository\WriteMonitoringServerRepositoryInterface;
 use Exception;
 use Symfony\Component\Process\Process;
@@ -38,6 +39,7 @@ final class VmwareConfigurationService
     public function __construct(
         private readonly WriteMonitoringServerRepositoryInterface $writeMonitoringServerRepository,
         private readonly LegacyCommandSender $legacyCommandSender,
+        private readonly LegacyRemoteChannelBridge $remoteChannelBridge,
     ) {
     }
 
@@ -46,6 +48,9 @@ final class VmwareConfigurationService
      * containerized poller through the Gorgone API) if and only if the VMware configuration has changed
      * since the last export.
      *
+     * A poller reached through the central broker (MON-215450 D-26) is skipped: the broker channel does not
+     * deploy the VMware configuration (contracts.md § 5). Its change flag is kept for a later export.
+     *
      * @param int $pollerId
      * @param bool $isLocalhost true → systemctl restart locally, false → write VMWARERESTART to centcore pipe
      *
@@ -53,6 +58,15 @@ final class VmwareConfigurationService
      */
     public function restartIfConfigurationChanged(int $pollerId, bool $isLocalhost): void
     {
+        if ($this->remoteChannelBridge->isBrokerPoller($pollerId)) {
+            $this->info(sprintf(
+                'VMware restart skipped for poller %d: not deployed through the central broker',
+                $pollerId
+            ));
+
+            return;
+        }
+
         if (! $this->writeMonitoringServerRepository->resetVmwareConfigurationChange($pollerId)) {
             return;
         }

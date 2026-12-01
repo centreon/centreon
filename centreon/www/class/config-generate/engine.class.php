@@ -19,6 +19,7 @@
  *
  */
 
+use Centreon\Infrastructure\RemoteChannel\RpcListenAddress;
 use Symfony\Component\DependencyInjection\Exception\ServiceCircularReferenceException;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 
@@ -431,19 +432,22 @@ class Engine extends AbstractObject
     }
 
     /**
+     * Listen address of the engine gRPC API (no authentication): see RpcListenAddress (MON-215450 D-26).
+     *
      * @param int $poller_id
      *
-     * @return string 'vm'|'docker'
+     * @return string
      */
-    private function getPollerType(int $poller_id): string
+    private function getRpcListenAddress(int $poller_id): string
     {
         $stmt = $this->backend_instance->db->prepare(
-            'SELECT poller_type FROM nagios_server WHERE id = :poller_id'
+            'SELECT poller_type, remote_channel FROM nagios_server WHERE id = :poller_id'
         );
         $stmt->bindParam(':poller_id', $poller_id, PDO::PARAM_INT);
         $stmt->execute();
+        $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
-        return $stmt->fetchColumn() ?: 'vm';
+        return RpcListenAddress::of($row['poller_type'] ?? null, $row['remote_channel'] ?? null);
     }
 
     /**
@@ -496,9 +500,8 @@ class Engine extends AbstractObject
         $object['global_service_event_handler']
             = $command_instance->generateFromCommandId($object['global_service_event_handler_id']);
 
-        $pollerType = $this->getPollerType($poller_id);
         $object['grpc_port'] = 50155;
-        $object['rpc_listen_address'] = $pollerType === 'docker' ? '0.0.0.0' : '127.0.0.1';
+        $object['rpc_listen_address'] = $this->getRpcListenAddress((int) $poller_id);
         $this->generate_filename = 'centengine.DEBUG';
         $object['cfg_file'] = $this->cfg_file['debug']['cfg_file'];
         $object['resource_file'] = $this->cfg_file['debug']['resource_file'];
