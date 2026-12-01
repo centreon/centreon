@@ -50,6 +50,12 @@ const NavigationMenuItem = ({
 
   const { Icon, label, route } = entry;
   const hasChildren = hasChildRoutes(entry);
+  // The icon of the entry holding the current page, or one of its sub-pages,
+  // stays highlighted, like a selected row.
+  const isSelected = containsRoute(entry, actions.selectedRoute);
+  const iconBackgroundClassName = isSelected
+    ? 'bg-white/40'
+    : `group-hover:bg-white/16 dark:group-hover:bg-white/8 ${isPopoverOpen ? 'bg-white/16 dark:bg-white/8' : ''}`;
 
   return (
     <li>
@@ -62,7 +68,7 @@ const NavigationMenuItem = ({
           aria-expanded={hasChildren ? isPopoverOpen : undefined}
           aria-label={label}
           className="group size-11 flex-none justify-center rounded-sm p-0 hover:bg-transparent"
-          data-selected={containsRoute(entry, actions.selectedRoute)}
+          data-selected={isSelected}
           onClick={(event): void =>
             hasChildren
               ? onTogglePopover(entry, event.currentTarget)
@@ -73,7 +79,7 @@ const NavigationMenuItem = ({
           }
         >
           <span
-            className={`flex size-7 items-center justify-center rounded-sm text-white transition-colors duration-[120ms] group-hover:bg-white/16 dark:group-hover:bg-white/8 ${isPopoverOpen ? 'bg-white/16 dark:bg-white/8' : ''}`}
+            className={`flex size-7 items-center justify-center rounded-sm text-white transition-colors duration-[120ms] ${iconBackgroundClassName}`}
           >
             {Icon ? (
               <Icon />
