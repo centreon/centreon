@@ -1,7 +1,7 @@
 
 
 import 'cypress-wait-until';
-import '../../../packages/js-config/cypress/e2e/commands';
+import '@centreon/e2e-config/cypress/e2e/commands';
 import { refreshButton } from '../features/Resources-status/common';
 import '../features/ACLs/commands';
 import '../features/Api-Token/commands';
