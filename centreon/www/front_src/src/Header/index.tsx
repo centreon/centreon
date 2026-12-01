@@ -35,21 +35,6 @@ const useStyles = makeStyles()((theme) => ({
       marginRight: theme.spacing(1.5)
     }
   },
-  fullscreenActivated: {
-    display: 'none'
-  },
-  header: {
-    alignItems: 'center',
-    backgroundColor: isDarkMode(theme)
-      ? theme.palette.common.black
-      : theme.palette.background.paper,
-    borderBottom: `1px solid ${theme.palette.divider}`,
-    display: 'flex',
-    maxHeight: theme.spacing(headerHeight),
-    minHeight: theme.spacing(headerHeight),
-    padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
-    zIndex: theme.zIndex.drawer
-  },
   item: {
     '&:empty, &:last-of-type': {
       marginRight: 0
@@ -73,17 +58,14 @@ const useStyles = makeStyles()((theme) => ({
 }));
 
 const Header = (): JSX.Element => {
-  const { classes, cx } = useStyles();
+  const { classes } = useStyles();
   const headerRef = useRef<HTMLElement>(null);
 
   const { isFullscreenActivated } = useFullscreen();
 
   return (
     <header
-      className={cx(
-        classes.header,
-        isFullscreenActivated && classes.fullscreenActivated
-      )}
+      className={`z-[1200] max-h-12 min-h-12 items-center border-b border-divider bg-background-paper px-6 py-2 ${isFullscreenActivated ? 'hidden' : 'flex'}`}
       ref={headerRef}
     >
       <div className={classes.leftContainer}>
