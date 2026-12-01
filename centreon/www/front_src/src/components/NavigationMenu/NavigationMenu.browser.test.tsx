@@ -244,6 +244,30 @@ describe('NavigationMenu', () => {
       ).toHaveAttribute('aria-current', 'page');
     });
 
+    it('highlights the icon of the entry holding the current sub-page, also on hover', async () => {
+      renderMenu({ selectedRoute: '/ba/indicators/new' });
+
+      const transparent = 'rgba(0, 0, 0, 0)';
+      const getIconBackground = (name: string): string =>
+        getComputedStyle(
+          screen.getByRole('button', { name }).firstElementChild as Element
+        ).backgroundColor;
+
+      const selectedBackground = getIconBackground('Configuration');
+
+      expect(selectedBackground).not.toBe(transparent);
+      expect(getIconBackground('Home')).toBe(transparent);
+      expect(getIconBackground('Administration')).toBe(transparent);
+
+      await userEvent.hover(
+        screen.getByRole('button', { name: 'Configuration' })
+      );
+
+      await waitFor(() =>
+        expect(getIconBackground('Configuration')).toBe(selectedBackground)
+      );
+    });
+
     it('renders the leaves with the given link component', async () => {
       const clickedLinks: Array<string> = [];
       const Link = forwardRef<
