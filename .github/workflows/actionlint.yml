@@ -51,6 +51,7 @@ jobs:
           allowlist: |
             centreon/security-tools
             centreon/github-actions/pulp/
+            centreon/github-actions/packaging/
             centreon/github-actions/download-site/
 
   yaml-lint:
@@ -94,4 +95,4 @@ jobs:
         run: yamllint -c ./yamllint_rules.yml ./.github/actions/ ./.github/workflows/ ./**/packaging/
 
       - name: Check package descriptions
-        run: python3 .github/scripts/check-package-descriptions.py
+        uses: centreon/github-actions/packaging/check-descriptions@packaging/v1
