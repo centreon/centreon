@@ -1,0 +1,55 @@
+# src/Core architecture
+
+Hexagonal architecture, served by the legacy kernel (`config/`) under `/api/{version}`.
+Terms: see the PHP glossary.
+Decisions: ADRs whose scope includes `Core` (files `NNNN-core-*.md`,
+plus ADR-0010); `APIP` and `Legacy` ADRs do not apply here.
+
+## Contexts
+
+One folder per context: `src/Core/<Context>/`. `Common/` holds the shared building blocks.
+`src/Core/{Application,Domain,Infrastructure}/` is an older layer-first layout (`Configuration`,
+`RealTime`, `Platform`).
+
+## Layers
+
+| Layer             | Content                                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Domain/`         | `Model/` (entities, `New<Entity>` for creation), sometimes `Exception/`                                                                    |
+| `Application/`    | `UseCase/<UseCase>/` (use case, request, response, presenter interface), `Repository/` (`Read*`/`Write*RepositoryInterface`), `Exception/` |
+| `Infrastructure/` | `API/<UseCase>/` (or `Api/`; controller, presenter, `*Route.yaml`, JSON schema), `Repository/` (`Db*`), `Configuration/symfony.yaml`       |
+
+No deptrac config covers `src/Core`: layer boundaries are enforced in review only.
+
+## Request flow
+
+Controller (`Infrastructure/API/<UseCase>/`) → use case (`Application/UseCase/<UseCase>/`)
+→ `Read*`/`Write*RepositoryInterface` → `Db*Repository` (`Infrastructure/Repository/`)
+→ presenter (`Infrastructure/API/<UseCase>/`) builds the response.
+
+- No bus, no middleware: the use case opens its own transaction.
+- OnPrem and SaaS can have separate presenters and schemas (`*OnPremPresenter`, `*SaasPresenter`).
+- Routes: `*Route.yaml` and `#[Route]` on `*Controller.php`, loaded by `config/routes/centreon.yaml`.
+- Service wiring: `config/packages/Centreon.yaml`, plus the context's `Infrastructure/Configuration/symfony.yaml`.
+
+## Guides
+
+<!-- Work in progress: the guides are being reworked; this list is incomplete. -->
+
+- [Database access](../../doc/php/guide/database.md): applying the database ADRs outside `src/App`.
+
+## Tests
+
+| Suite       | Path                                    | Command                            |
+| ----------- | --------------------------------------- | ---------------------------------- |
+| Unit        | `tests/php/Core/`, mirroring `src/Core` | `composer test`                    |
+| Integration | `tests/php/Core/Integration/`           | `composer test:core` (needs MySQL) |
+
+## Checks
+
+`composer stan:core`, `composer cs:core`, `composer rector:core`.
+
+## Definition of done
+
+A change is done when the checks above and `composer test` pass. When it touches a repository or
+another database access, `composer test:core` passes too.
