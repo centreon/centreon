@@ -1,0 +1,54 @@
+# Omnisim SNMP simulator for the gls-central k3d test (image imported with k3d image import).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: omnisim
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: snmp
+  namespace: omnisim
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: omnisim-snmp}
+  template:
+    metadata:
+      labels: {app: omnisim-snmp}
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        runAsNonRoot: true
+      containers:
+        - name: snmp
+          image: omnisim/snmp:latest
+          imagePullPolicy: Never
+          env:
+            - {name: TZ, value: Europe/Paris}
+          ports:
+            - {name: snmp, containerPort: 1161, protocol: UDP}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: state, mountPath: /var/lib/omnisim/state}
+      volumes:
+        - name: state
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: snmp
+  namespace: omnisim
+spec:
+  selector: {app: omnisim-snmp}
+  ports:
+    - {name: snmp, port: 161, targetPort: 1161, protocol: UDP}
+    - {name: snmp-1616, port: 1616, targetPort: 1161, protocol: UDP}

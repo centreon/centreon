@@ -1,0 +1,31 @@
+{{- $local := deepCopy .Values.persistence.local }}
+{{- if .Values.rrdcached.journal.persistent }}
+{{- $_ := set $local "rrdcachedJournal" (dict "size" .Values.rrdcached.journal.size) }}
+{{- end }}
+{{- $sets := list
+  (dict "vols" .Values.persistence.shared "mode" .Values.persistence.sharedAccessMode "class" (.Values.persistence.sharedStorageClass | default .Values.persistence.storageClass))
+  (dict "vols" $local "mode" "ReadWriteOnce" "class" .Values.persistence.storageClass) }}
+{{- range $set := $sets }}
+{{- range $key, $vol := $set.vols }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "ccl.pvcName" (dict "ctx" $ "name" ($key | kebabcase)) }}
+  labels:
+    {{- include "ccl.labels" $ | nindent 4 }}
+  {{- if $.Values.persistence.keepOnUninstall }}
+  annotations:
+    helm.sh/resource-policy: keep
+  {{- end }}
+spec:
+  accessModes:
+    - {{ $set.mode }}
+  {{- with ($vol.storageClass | default $set.class) }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $vol.size }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,14 @@
+apiVersion: v2
+name: centreon-central-light
+description: >-
+  Gorgone-less light Centreon central (PoC MON-215448): web (fpm, httpd,
+  autodiscovery worker), rrdcached, centreon-broker and the central engine.
+  Kubernetes port of docker/central-light/docker-compose.yml, derived from the
+  centreon-central chart (MON-214850).
+type: application
+version: 26.0.1
+appVersion: "27.01-poc"
+kubeVersion: ">=1.29.0-0"
+keywords:
+  - centreon
+  - monitoring
