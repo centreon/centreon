@@ -207,20 +207,6 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
           PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "true"
 
-      # The shared e2e configuration is a standalone package with its own lockfile.
-      - name: Install e2e-config dependencies
-        if: ${{ hashFiles(format('{0}/tests/e2e-config/pnpm-lock.yaml', inputs.module_name)) != '' }}
-        working-directory: ${{ inputs.module_name }}/tests/e2e-config
-        run: |
-          pnpm install \
-            --frozen-lockfile \
-            --config.trustPolicy=no-downgrade \
-            --config.minimumReleaseAge=2880 \
-            --config.blockExoticSubdeps=true
-        shell: bash
-        env:
-          CYPRESS_INSTALL_BINARY: "0"
-
       - name: Install Cypress binary
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
         env:

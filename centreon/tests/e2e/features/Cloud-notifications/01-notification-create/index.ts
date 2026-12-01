@@ -2,7 +2,7 @@ import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
 import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
 import { PAGES } from 'fixtures/shared/constants/pages';
 
-import { CopyToContainerContentType } from '../../../../../tests/e2e-config/cypress/e2e/commands';
+import { CopyToContainerContentType } from '@centreon/e2e-config/cypress/e2e/commands';
 import {
   checkHostsAreMonitored,
   checkServicesAreMonitored
