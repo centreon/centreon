@@ -259,6 +259,16 @@ legacy_xml() { # legacy_xml <script> <body> -> 0 when statuscode is 0
   grep -qF -e "<statuscode><![CDATA[0]]></statuscode>" -e "<statuscode>0</statuscode>" "$out"
 }
 
+engine_rpc_listen() { # engine_rpc_listen <cc|cp_> <service>: rpc_listen_address in the delivered centengine.cfg
+  "$1" exec -T "$2" sh -c 'grep -E "^[[:space:]]*rpc_listen_address[[:space:]]*=" /etc/centreon-engine/centengine.cfg 2>/dev/null' \
+    | tail -1 | sed 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*$//' | tr -d '\r'
+}
+check_rpc_listen() { # check_rpc_listen <cc|cp_> <service> <label>: engine gRPC stays on loopback (D-26 side effect)
+  local v; v=$(engine_rpc_listen "$1" "$2")
+  [[ "$v" == 127.0.0.1 ]] && record "$3 centengine.cfg rpc_listen_address=127.0.0.1" ok \
+    || record "$3 centengine.cfg rpc_listen_address=127.0.0.1" ko "got '${v:-none}'"
+}
+
 use_broker_channel() { # use_broker_channel <SQL condition> (contracts § 4)
   sql centreon "UPDATE nagios_server SET remote_channel='broker' WHERE $1"
 }
@@ -312,6 +322,7 @@ cmd_up() {
     || record "central export through the cbd API" ko "HTTP $code $(head -c 300 "$LOG_DIR/last.json")"
   wait_until 120 eval 'cc exec -T central-engine grep -q "host_name *gls-hc" /etc/centreon-engine/hosts.cfg' \
     && record "delivered config in place on the central engine (gls-hc)" ok || record "delivered config in place on the central engine (gls-hc)" ko
+  check_rpc_listen cc central-engine "central-engine:"
   # cbd reloads itself on the delivered central-broker.json (SQL outputs).
   wait_until 120 eval 'cc exec -T centreon-broker cat /etc/centreon-broker/central-broker.json 2>/dev/null | jq -e "[.centreonBroker.output[]? | select(.type == \"unified_sql\")] | length > 0" >/dev/null' \
     && record "central cbd runs the delivered config (unified_sql output)" ok || record "central cbd runs the delivered config (unified_sql output)" ko
@@ -374,6 +385,7 @@ cmd_up() {
     || record "new poller reconnected with a config version" ko
   cp_ exec -T poller-engine grep -q 'host_name *gls-hp' /etc/centreon-engine/hosts.cfg \
     && record "delivered config in place on the poller (gls-hp)" ok || record "delivered config in place on the poller (gls-hp)" ko
+  check_rpc_listen cp_ poller-engine "${POLLER_NAME}:"
   # The deploy must not touch certs/: the bootstrap CA is still there, same one.
   local pfp
   pfp=$(cp_ exec -T poller-engine cat /etc/centreon-broker/certs/ca.crt 2>/dev/null \
