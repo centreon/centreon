@@ -1,0 +1,6 @@
+# Marks this project as its own pnpm workspace root, so its dependencies are
+# resolved in its own lockfile instead of the frontend workspace one.
+packages: []
+
+# Same 48 h gate as the CI installs, applied whenever the lockfile is resolved.
+minimumReleaseAge: 2880
