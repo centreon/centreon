@@ -147,6 +147,7 @@ jobs:
       e2e_test_paths: |
         "centreon/tests/clapi_export/**"
         "centreon/tests/e2e/**"
+        "centreon/tests/e2e-config/**"
         "centreon/tests/performance/**"
       upgrade_test_paths: |
         "centreon/www/install/**"
