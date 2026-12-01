@@ -38,10 +38,15 @@ class RpcListenAddressTest extends TestCase
     public static function pollers(): iterable
     {
         yield 'broker channel central (docker)' => ['docker', 'broker', '127.0.0.1'];
+
         yield 'broker channel vm poller' => ['vm', 'broker', '127.0.0.1'];
+
         yield 'containerized gorgone poller' => ['docker', 'gorgone', '0.0.0.0'];
+
         yield 'gorgone vm poller' => ['vm', 'gorgone', '127.0.0.1'];
+
         yield 'no remote channel stored (gorgone)' => ['docker', null, '0.0.0.0'];
+
         yield 'nothing stored' => [null, null, '127.0.0.1'];
     }
 
