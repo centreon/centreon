@@ -3,7 +3,8 @@
 # so a registry error fails this retryable step instead of the tests.
 #
 # Usage: pull-test-images.sh <compose-file> [cypress-step-definitions-dir]
-# Env: the image variables of the start step (MYSQL_IMAGE, WEB_IMAGE, OPENID_IMAGE, SAML_IMAGE).
+# Env: the image variables of the start step (MYSQL_IMAGE, WEB_IMAGE, OPENID_IMAGE, SAML_IMAGE),
+# and GHCR_TOKEN (optional) to log in to ghcr.io.
 # With a step definitions dir, the profiles and the web image are read from the
 # cy.startContainers() options (profiles, moduleName, useSlim), as e2e-config commands.ts
 # does; WEB_IMAGE_OS and WEB_IMAGE_TAG are then required.
@@ -25,6 +26,11 @@ if [[ -n "$step_dir" ]]; then
   fi
   export COMPOSE_PROFILES=$profiles
   export WEB_IMAGE="docker.centreon.com/centreon/${module:-centreon-web}${slim}-${WEB_IMAGE_OS}:${WEB_IMAGE_TAG}"
+fi
+
+# authenticated ghcr pulls (keycloak, ldap...), inside the caller's retry; any username works with GITHUB_TOKEN
+if [[ -n "${GHCR_TOKEN:-}" ]]; then
+  echo "$GHCR_TOKEN" | docker login ghcr.io -u github-actions --password-stdin
 fi
 
 echo "Compose profiles: ${COMPOSE_PROFILES:-none}"
