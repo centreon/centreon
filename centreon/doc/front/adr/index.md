@@ -2,14 +2,6 @@
 
 Decisions taken by the frontend team on the React code, by topic. The terms they use are defined in the [glossary](../glossary.md). To write a new record, see the [README](README.md).
 
-## Guides
-
-The guides show how to apply the records; the code examples live there.
-
-| Guide                                                                                     | Records                                                                    |
-| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [MIGRATING_FROM_CYPRESS.md](../../../test-setup/MIGRATING_FROM_CYPRESS.md)                | 0028, 0029, 0030, 0031, 0032, 0033, 0034, 0035, 0036, 0037, 0038, 0039, 0040, 0041 |
-
 ## Styling
 
 | ADR                                                                             | Decision                                                                                       | Scope | Status   |

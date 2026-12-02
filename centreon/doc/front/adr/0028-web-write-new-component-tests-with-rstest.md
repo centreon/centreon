@@ -33,3 +33,7 @@ Settled in [#12141](https://github.com/centreon/centreon/pull/12141).
 
 - `test-setup/` is published; the module frontends can then adopt the record.
 - rstest is replaced.
+
+## Relates to
+
+- [MIGRATING_FROM_CYPRESS.md — Commands](../../../test-setup/MIGRATING_FROM_CYPRESS.md#commands)

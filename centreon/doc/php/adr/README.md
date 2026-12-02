@@ -4,14 +4,22 @@ An ADR records one decision taken by the PHP team on the backend architecture: t
 
 ## When to write an ADR
 
-An ADR keeps the memory of a decision: there were alternatives, and the reason for the choice must outlive the discussion. Not every strong rule needs one.
+An ADR keeps the memory of an architecture decision: there were alternatives, and the reason for the choice must outlive the discussion. Not every strong rule needs one.
 
-| Kind of rule                                  | Example                                              | Home                                                                |
-| --------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------- |
-| A fact: this is how it works                  | Modules are copied into `www/modules/` at build time | The layer's `ARCHITECTURE.md`, or a [guide](../guide/README.md)     |
-| A convention with no real debate              | One test file per tested class                       | One line in the layer's `ARCHITECTURE.md`, or in the guide          |
-| A rule a tool can check                       | Enum names end with `Enum`                           | The tool (PHPStan, deptrac, Rector, PHP CS Fixer): its config rules |
-| A decision with alternatives and consequences | The bus handles transactions, not the handlers       | An ADR                                                              |
+**Architecture**, for an ADR, is a choice about the structure of the code — where things live, what may depend on what, which mechanism owns a cross-cutting concern (transactions, logging, validation, data access) — that the team debated between real alternatives.
+
+Ask these questions in order. The first answer that does not say "next question" gives the rule its home.
+
+| #   | Question                                                                                                       | Yes                                                               | No                                                                                                                  |
+| --- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Tool:** can a tool check it (PHPStan, deptrac, Rector, PHP CS Fixer)?                                        | The tool's config _(ex: Enum names end with `Enum`)_              | Next question                                                                                                       |
+| 2   | **Structure:** does it decide where code lives, what may depend on what, or which mechanism owns a concern?    | Next question                                                     | One line in the layer's `ARCHITECTURE.md` or the [guide](../guide/README.md) _(ex: One test file per tested class)_ |
+| 3   | **Alternatives:** did the team weigh at least one real alternative, with its consequences?                     | Next question                                                     | The layer's `ARCHITECTURE.md` or the guide _(ex: Modules are copied into `www/modules/` at build time)_             |
+| 4   | **Weight:** does it set a dependency rule, would replacing it be a migration, or was the debate worth keeping? | **An ADR** _(ex: The bus handles transactions, not the handlers)_ | One line in the layer's `ARCHITECTURE.md` or the guide                                                              |
+
+- **Layer file or guide:** a fact or convention of one layer goes in that layer's `ARCHITECTURE.md`. How a topic that spans several layers works, and what goes wrong with it, goes in a guide.
+- **A tool could check it, but does not:** still not an ADR. Write one line in the layer's `ARCHITECTURE.md` or the guide. Mark it "not yet enforced by a tool" when a tool rule is planned, and remove the line once that rule exists. Otherwise, mark it "enforced in review only".
+- **Cost of reversal only matters at question 4.** Replacing a library is a migration when it touches many files or modules rely on it, as with Doctrine DBAL, Symfony Messenger or `webmozart/assert`. A debated structural choice that is cheap to undo still keeps its reason in an ADR when the debate is worth keeping.
 
 An ADR costs its price once, when the team decides. Day to day, readers reach the records of their scope from the layer's `ARCHITECTURE.md`, through the [index](index.md), and apply them with the guides; they open an ADR only to challenge the rule or understand its reason.
 
@@ -26,10 +34,10 @@ An ADR costs its price once, when the team decides. Day to day, readers reach th
 
 - **One decision per record.** Two independent decisions make two ADRs.
 - **One scope per record:** `APIP`, `Core` or `Legacy`, as defined in the [glossary](../glossary.md#scope). A decision that holds for several scopes makes one ADR per scope. A record before ADR-0016 may list several scopes.
-- **Title:** the decision, stated as an imperative (`Name a Transformer after the object it produces`), repeated after `ADR-NNNN:` in the heading.
+- **Title:** the decision, stated as an imperative (`Let the command bus own the transaction`), repeated after `ADR-NNNN:` in the heading.
 - **Context:** the problem, the current practice and why it is not settled. Name the alternatives weighed and why each lost. End with `Settled in`, linking the pull request or review comment where the question was settled, not the Jira ticket; link a Jira ticket only when no pull request exists yet, such as a follow-up. Every link is a clickable Markdown link, never a bare ID. A record before ADR-0016 may lack the `Settled in` line.
 - **Decision:** the rule, in a few imperative sentences. Use bold for the words that carry the rule.
-- **Consequences:** what changes, what it costs, the known exceptions, and how the rule is enforced (tooling, or review only).
+- **Consequences:** what changes, what it costs and the known exceptions. An ADR is enforced by review only: a rule the CI can enforce goes in a tool, not in an ADR.
 - **When to Amend:** the facts that would reopen the decision.
 - **Relates to:** links to the [guide](../guide/) sections that show how to apply the record, with their code examples.
 - **No forward reference:** a record never cites a higher-numbered ADR, except in its `Replaced by ADR-NNNN` status.
@@ -42,3 +50,4 @@ An ADR costs its price once, when the team decides. Day to day, readers reach th
 - Fix wording, links or facts in place.
 - Replace a decision with a new record rather than rewriting it. Set the new record's status to `Replaces ADR-NNNN` and the old record's status to `Replaced by ADR-NNNN`, and update the index.
 - When a record is replaced, update the guides listed in its `Relates to` section, and any `ARCHITECTURE.md` line that restates its rule, in the same pull request.
+- Delete a record whose rule moves to a tool, a layer's `ARCHITECTURE.md` or a guide: remove the file and its index row, update every link to it (glossary, guides, other ADRs, `ARCHITECTURE.md` files), and say in the pull request where its content went.

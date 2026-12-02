@@ -119,7 +119,7 @@ The part of the codebase a rule applies to:
 - **Core:** `src/Core`, modules included.
 - **Legacy:** everything else, including `config/` with its kernel `src/App/Kernel.php`, and `src/Adaptation`, shared with `src/Core` and removed last.
 
-Every [ADR](adr/index.md) states its scope, so a scope's records can be dropped with its code. A record before ADR-0016 may list several scopes.
+Every [ADR](adr/index.md) states its scope, so a scope's records can be dropped with its code.
 
 ### Bounded context
 

@@ -28,3 +28,7 @@ Find a **control** (a button, a field, a link, a tab) **by its role and accessib
 ## When to Amend
 
 - Every control of the package exposes an accessible name; the last resort may then go.
+
+## Relates to
+
+- [MIGRATING_FROM_CYPRESS.md](../../../test-setup/MIGRATING_FROM_CYPRESS.md)
