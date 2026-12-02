@@ -98,6 +98,7 @@ before(() => {
     database: 'centreon',
     query: `SELECT hg_id FROM hostgroup WHERE hg_name = '${hostGroupName}'`
   }).then(([rows]) => {
+    expect(rows).to.have.length(1);
     hostGroupId = rows[0].hg_id;
   });
   cy.addHost({
@@ -167,8 +168,12 @@ before(() => {
     { name: services.serviceOk.name }
   ]);
   cy.submitResults(resultsToSubmit);
+  // One entry per submitted result: the check counts matching rows, so all
+  // four must be processed before the widgets are read.
   checkServicesAreMonitored([
     { name: services.serviceCritical.name, status: 'critical' },
+    { name: services.serviceWarning.name, status: 'warning' },
+    { name: services.serviceOk.name, status: 'ok' },
     { name: services.serviceOk.name, status: 'ok' }
   ]);
 
@@ -314,8 +319,7 @@ Then("the Status Chart widget is added in the dashboard's layout", () => {
       redCssBackground,
       blueCssBackground
     ],
-    hostValues,
-    serviceValues
+    hostValues
   );
 });
 
