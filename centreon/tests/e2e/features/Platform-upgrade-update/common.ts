@@ -7,8 +7,6 @@ import { checkIfConfigurationIsExported, insertFixture } from '../../commons';
 const dateBeforeLogin = new Date();
 
 const localPackageDirectory = 'fixtures/packages';
-const dependenciesImage = (majorVersion: string): string =>
-  `ghcr.io/centreon/centreon/centreon-web-dependencies:${majorVersion}-${Cypress.env('WEB_IMAGE_OS')}`;
 const outdatedModule = 'centreon-e2e-outdated';
 const containerPackageDirectory = '/tmp/packages-update-centreon';
 const failingMigration = 'Version20991231235959';
@@ -901,7 +899,6 @@ export {
   checkPlatformVersion,
   containerPackageDirectory,
   dateBeforeLogin,
-  dependenciesImage,
   getCentreonPreviousMajorVersion,
   getCentreonStableMinorVersions,
   insertResources,

@@ -3,7 +3,6 @@ import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
 
 import {
   checkPlatformVersion,
-  dependenciesImage,
   getCentreonPreviousMajorVersion,
   getCentreonStableMinorVersions,
   installCentreon,
@@ -76,11 +75,6 @@ beforeEach(() => {
     }
   );
 
-  cy.intercept({
-    method: 'POST',
-    url: INTERCEPTORS.pages.upgrade_migrations
-  }).as('migrateDatabases');
-
   cy.intercept(`${INTERCEPTORS.api.monitor_resources}*`).as(
     'monitoringEndpoint'
   );
@@ -105,13 +99,58 @@ Given(
 
     cy.log(`Testing ${Cypress.env('IS_CLOUD') ? 'cloud' : 'onprem'} upgrade`);
 
-    return cy.getWebVersion().then(({ major_version }) => {
+    return cy.getWebVersion().then(({ major_version, minor_version }) => {
       cy.task('logVersion', `Current Major version value is ${major_version}`);
-      let majorVersionFrom: string;
+      let majorVersionFrom = '0';
       switch (majorVersionFromExpression) {
-        case 'n - 1':
-          majorVersionFrom = getCentreonPreviousMajorVersion(major_version);
+        case 'n - 1': {
+          const previousVersion =
+            getCentreonPreviousMajorVersion(major_version);
+          cy.log(`Getting Centreon previous major version: ${previousVersion}`);
+          cy.task(
+            'logVersion',
+            `Previous Major version value is ${previousVersion}`
+          );
+          // Cloud versioning is different from on-prem
+          if (Cypress.env('IS_CLOUD')) {
+            const versionDir = './././../../www/install/php';
+            // Check if a file with the major version exists
+            const versionFilePath = `${versionDir}/Update-${previousVersion}.${minor_version}.php`;
+            cy.task('fileExists', versionFilePath).then((exists) => {
+              if (exists) {
+                cy.log(`The file with version: ${previousVersion} exist`);
+                cy.wrap(previousVersion).as('majorVersionFrom');
+                majorVersionFrom = previousVersion;
+                cy.task(
+                  'logVersion',
+                  `Found version value is ${previousVersion}`
+                );
+              } else {
+                cy.log(
+                  `The file with version: ${previousVersion} does not exist`
+                );
+                // If the version isn't found, use the closest available one
+                cy.getClosestVersionFile(previousVersion, versionDir).then(
+                  (versionFilePath) => {
+                    cy.log(`The last cloud version is: ${versionFilePath}`);
+                    const newVersion = versionFilePath;
+                    majorVersionFrom = versionFilePath;
+                    cy.wrap(newVersion).as('majorVersionFrom');
+                    cy.task(
+                      'logVersion',
+                      `Closest version found value is ${newVersion}`
+                    );
+                  }
+                );
+              }
+            });
+          } else {
+            majorVersionFrom = previousVersion;
+            cy.wrap(previousVersion).as('majorVersionFrom');
+            cy.task('logVersion', `Found version value is ${previousVersion}`);
+          }
           break;
+        }
         case 'n - 2':
           majorVersionFrom = getCentreonPreviousMajorVersion(
             getCentreonPreviousMajorVersion(major_version)
@@ -120,19 +159,22 @@ Given(
         default:
           throw new Error(`${majorVersionFromExpression} not managed.`);
       }
-      cy.task('logVersion', `Upgrading from major version ${majorVersionFrom}`);
 
-      return cy
-        .startContainer({
-          command: 'tail -f /dev/null',
-          image: dependenciesImage(majorVersionFrom),
-          name: 'web',
-          portBindings: [
-            {
-              destination: 4000,
-              source: 80
-            }
-          ]
+      cy.get('@majorVersionFrom')
+        .then((majorVersionFrom) => {
+          cy.startContainer({
+            command: 'tail -f /dev/null',
+            image: `docker.centreon.com/centreon/centreon-web-dependencies-${Cypress.env(
+              'WEB_IMAGE_OS'
+            )}:${majorVersionFrom}`,
+            name: 'web',
+            portBindings: [
+              {
+                destination: 4000,
+                source: 80
+              }
+            ]
+          });
         })
         .then(() => {
           Cypress.config('baseUrl', 'http://127.0.0.1:4000');
