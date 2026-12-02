@@ -3,6 +3,7 @@ import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
 
 import {
   checkPlatformVersion,
+  dependenciesImage,
   getCentreonStableMinorVersions,
   installCentreon
 } from '../common';
@@ -66,11 +67,6 @@ beforeEach(() => {
       }
     );
 
-    cy.intercept({
-      method: 'POST',
-      url: INTERCEPTORS.pages.upgrade_migrations
-    }).as('migrateDatabases');
-
     cy.intercept(`${INTERCEPTORS.api.monitor_resources}*`).as(
       'monitoringEndpoint'
     );
@@ -83,9 +79,7 @@ beforeEach(() => {
     return cy
       .startContainer({
         command: 'tail -f /dev/null',
-        image: `docker.centreon.com/centreon/centreon-web-dependencies-${Cypress.env(
-          'WEB_IMAGE_OS'
-        )}:${major_version}`,
+        image: dependenciesImage(major_version),
         name: 'web',
         portBindings: [
           {
