@@ -26,6 +26,10 @@ interface Props {
   isClearCacheRefused?: boolean;
   // Whether the list refresh answers an HTTP error.
   isRefreshFailing?: boolean;
+  // The module whose update answers a failure status without a result.
+  resultlessUpdateId?: string;
+  // The module whose update answers an HTTP error with a bare JSON string, as the legacy API does.
+  stringErrorUpdateId?: string;
   // The module whose update answers a failure status.
   refusedUpdateId?: string;
   updateDelay?: number;
@@ -46,6 +50,8 @@ const initialize = ({
   isClearCacheRefused = false,
   isRefreshFailing = false,
   refusedUpdateId,
+  resultlessUpdateId,
+  stringErrorUpdateId,
   updateDelay = 0
 }: Props = {}): InitializeResult => {
   i18next.use(initReactI18next).init({
@@ -121,10 +127,16 @@ const initialize = ({
       if (id === failingUpdateId) {
         return HttpResponse.json({ message: 'Update failed' }, { status: 500 });
       }
+      if (id === stringErrorUpdateId) {
+        return HttpResponse.json('Bad parameters', { status: 400 });
+      }
+      if (id === resultlessUpdateId) {
+        return HttpResponse.json({ result: null, status: false });
+      }
 
       return HttpResponse.json(
         id === refusedUpdateId
-          ? getRefusedResponse('Update refused')
+          ? getRefusedResponse('Update refused: check "/var/log/upgrade.log"')
           : getUpdatedResponse(id as string)
       );
     },

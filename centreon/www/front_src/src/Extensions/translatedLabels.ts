@@ -9,6 +9,7 @@ export const labelInstall = 'Install';
 export const labelUpdate = 'Update';
 export const labelUpdateSucceeded = 'update succeeded';
 export const labelUnexpectedResponse = 'Unexpected response from the server';
+export const labelExtensionFailure = '{{id}}: {{message}}';
 export const labelLicenseRequired = 'License required';
 export const labelLicenseEndDate = 'License end date:';
 export const labelLicenseExpired = 'License expired';

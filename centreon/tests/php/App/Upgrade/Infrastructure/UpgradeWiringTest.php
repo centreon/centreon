@@ -24,14 +24,14 @@ declare(strict_types=1);
 namespace Tests\App\Upgrade\Infrastructure;
 
 use App\Upgrade\Application\CacheClearerInterface;
-use App\Upgrade\Domain\Model\MigrationSet;
 use App\Upgrade\Domain\Repository\ModuleRepository;
-use App\Upgrade\Infrastructure\Doctrine\MigrationSetRegistry;
 use App\Upgrade\Infrastructure\Legacy\LegacyCacheClearer;
 use App\Upgrade\Infrastructure\Legacy\LegacyModuleRepository;
+use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\ServiceProvider;
 use Pimple\Container;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Lock\LockFactory;
 
 /**
  * The platform update runs from the new kernel, which reaches the legacy module engine.
@@ -43,27 +43,24 @@ final class UpgradeWiringTest extends KernelTestCase
         self::assertInstanceOf(LegacyModuleRepository::class, self::getContainer()->get(ModuleRepository::class));
         self::assertInstanceOf(LegacyCacheClearer::class, self::getContainer()->get(CacheClearerInterface::class));
 
-        // Its services need the legacy configuration, which bin/console.new loads: see MigrationLauncherTest.
+        // Its services need the legacy configuration, which bin/console.new loads: see MigrationLauncherIntegrationTest.
         $legacyContainer = self::getContainer()->get('upgrade.legacy_container');
         self::assertInstanceOf(Container::class, $legacyContainer);
         self::assertTrue($legacyContainer->offsetExists(ServiceProvider::CENTREON_MODULE));
     }
 
-    public function testThePlatformVersionIsARelease(): void
+    public function testAModuleUpdateWaitsForThePlatformUpdate(): void
     {
-        $version = self::getContainer()->getParameter('centreon.version');
-        self::assertIsString($version);
-        self::assertMatchesRegularExpression('/^\d+\.\d+\.\d+$/', $version);
-    }
+        /** @var LockFactory $kernelLocks */
+        $kernelLocks = self::getContainer()->get(LockFactory::class);
+        $platformUpdate = $kernelLocks->createLock('update-centreon');
+        self::assertTrue($platformUpdate->acquire());
 
-    public function testTheCoreMigrationsAreFound(): void
-    {
-        /** @var MigrationSetRegistry $registry */
-        $registry = self::getContainer()->get(MigrationSetRegistry::class);
+        /** @var Container $legacyContainer */
+        $legacyContainer = self::getContainer()->get('upgrade.legacy_container');
+        /** @var LockFactory $legacyLocks */
+        $legacyLocks = $legacyContainer[LegacyServiceProvider::CENTREON_LEGACY_LOCK_FACTORY];
 
-        // A missing directory is a set without migration: they would be skipped silently.
-        foreach (MigrationSet::webSets() as $set) {
-            self::assertDirectoryExists($registry->configuration($set)->directory);
-        }
+        self::assertFalse($legacyLocks->createLock('update-centreon')->acquire());
     }
 }

@@ -400,6 +400,32 @@ class UpgraderTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(['script:upgrade.pre.php'], $journal->getArrayCopy(), 'Nothing runs once the progress cannot be kept');
     }
 
+    public function testAnUnreadableProgressStopsTheUpgradeBeforeAnyScript(): void
+    {
+        $journal = new \ArrayObject();
+        $options = new InMemoryOptionsConnection();
+        $options->rows[ModuleUpgradeProgressRepository::KEY_PREFIX . 'my-module'] = '{"version": "1.0.1", "sql": "3"}';
+        $upgrader = $this->multiVersionUpgrader(['1.0.1'], $journal, $options);
+        $this->utils->method('executeSqlFile')->willReturnCallback(static function (string $file) use ($journal): void {
+            $journal[] = 'script:' . basename($file);
+        });
+        $this->utils->method('executePhpFile')->willReturnCallback(static function (string $file) use ($journal): void {
+            $journal[] = 'script:' . basename($file);
+        });
+
+        try {
+            $upgrader->upgrade();
+            $this->fail('The unreadable progress must propagate');
+        } catch (RepositoryException $exception) {
+            $this->assertStringContainsString('The upgrade progress of the "my-module" module is unreadable', $exception->getMessage());
+        }
+
+        $this->assertSame([], array_values(array_filter(
+            $journal->getArrayCopy(),
+            static fn (string $entry): bool => str_starts_with($entry, 'script:'),
+        )), 'Neither upgrade.pre.php nor upgrade.sql runs');
+    }
+
     public function testAProgressThatCannotBeClearedDoesNotStopTheUpgrade(): void
     {
         $journal = new \ArrayObject();

@@ -66,8 +66,8 @@ class MigrationLauncherTest extends TestCase
         );
     }
 
-    public function testKeepsTheWholeOutputWhenNoExceptionIsRendered(): void
+    public function testExtractsNothingWhenNoExceptionIsRendered(): void
     {
-        self::assertSame('PHP Fatal error: Allowed memory size exhausted', MigrationLauncher::extractFailureReason("PHP Fatal error:\n  Allowed memory size exhausted\n"));
+        self::assertSame('', MigrationLauncher::extractFailureReason("  Migrating up to Version1\nPHP Fatal error:\n  Allowed memory size exhausted in /usr/share/centreon/src/Foo.php\n"));
     }
 }

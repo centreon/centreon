@@ -25,7 +25,6 @@ namespace App\Upgrade\Infrastructure\Legacy;
 
 use App\Upgrade\Domain\Model\MigrationSet;
 use App\Upgrade\Domain\Repository\ModuleRepository;
-use App\Upgrade\Infrastructure\Doctrine\MigrationSetRegistry;
 use CentreonLegacy\Core\Cache\CacheClearer;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\Infrastructure\Service\CentreonModuleService;
@@ -127,7 +126,7 @@ final readonly class LegacyModuleRepository implements ModuleRepository
      */
     public function countExecutedMigrations(string $module): int
     {
-        $table = MigrationSetRegistry::table(MigrationSet::module($module));
+        $table = MigrationSet::module($module)->metadataTable();
         if (! $this->connection->createSchemaManager()->tablesExist([$table])) {
             return 0;
         }

@@ -111,6 +111,36 @@ final class LegacyModuleRepositoryTest extends KernelTestCase
         self::assertSame([], $cacheClearer->commands);
     }
 
+    public function testReportsTheFailedModuleUpdatesAndResumesTheCacheClears(): void
+    {
+        $cacheClearer = new class () extends CacheClearer {
+            /** @var list<string> */
+            public array $commands = [];
+
+            protected function run(array $command): void
+            {
+                $this->commands[] = implode(' ', $command);
+            }
+        };
+        $moduleService = $this->createMock(CentreonModuleService::class);
+        $moduleService->method('updateAll')->willThrowException(new \RuntimeException('Some updates failed. bam: upgrade.sql failed'));
+
+        $container = new Container();
+        $container[ServiceProvider::CENTREON_MODULE] = $moduleService;
+        $container[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER] = $cacheClearer;
+
+        try {
+            (new LegacyModuleRepository($container, DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]), $this->modulesDir))->updateAll();
+            self::fail('The failure must reach the modules_update step');
+        } catch (\RuntimeException $exception) {
+            self::assertSame('Some updates failed. bam: upgrade.sql failed', $exception->getMessage());
+        }
+
+        // The cache_clear step that follows must not be suspended.
+        $cacheClearer->clear();
+        self::assertSame(['bin/console cache:clear', 'bin/console.new cache:clear'], $cacheClearer->commands);
+    }
+
     public function testAModuleIsInstalledWhenItHasARowInModulesInformations(): void
     {
         $this->install($this->module('installed'), '24.10.0');

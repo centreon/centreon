@@ -21,6 +21,7 @@
 
 namespace CentreonLegacy\Core\Module;
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
 use Centreon\Test\Mock\CentreonDB;
 use Centreon\Test\Mock\DependencyInjector\ConfigurationDBProvider;
 use Centreon\Test\Mock\DependencyInjector\FilesystemProvider;
@@ -29,6 +30,7 @@ use CentreonLegacy\Core\Migration\MigrationLauncher;
 use CentreonLegacy\ServiceProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Pimple\Psr11\Container;
+use Tests\CentreonLegacy\Core\Module\Double\InMemoryOptionsConnection;
 
 class InstallerTest extends \PHPUnit\Framework\TestCase
 {
@@ -40,21 +42,40 @@ class InstallerTest extends \PHPUnit\Framework\TestCase
 
     private $utils;
 
+    private InMemoryOptionsConnection $options;
+
+    /** @var array<string, mixed>|false the modules_informations row of the module */
+    private array|false $installedInformation = false;
+
     public function setUp(): void
     {
         $this->container = new ServiceContainer();
 
-        $this->db = new CentreonDB();
+        // Records the statements forgetting a previous upgrade history.
+        $this->db = new class () extends CentreonDB {
+            /** @var list<string> */
+            public array $executedStatements = [];
+
+            public function executeStatement(string $query, ?QueryParameters $queryParameters = null): int
+            {
+                $this->executedStatements[] = $query;
+
+                return 0;
+            }
+        };
+        $this->options = new InMemoryOptionsConnection();
+        $this->container[ServiceProvider::CENTREON_LEGACY_MODULE_UPGRADE_PROGRESS] = new ModuleUpgradeProgressRepository($this->options);
 
         $configuration = ['name' => 'my-module', 'rname' => 'my-module', 'mod_release' => '1.0.0', 'is_removeable' => 1, 'infos' => 'my module for unit test', 'author' => 'unit test', 'svc_tools' => null, 'host_tools' => null];
         $this->information = $this->getMockBuilder(Information::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['getConfiguration'])
+            ->onlyMethods(['getConfiguration', 'getInstalledInformation'])
             ->getMock();
 
         $this->information->expects($this->any())
             ->method('getConfiguration')
             ->willReturn($configuration);
+        $this->information->method('getInstalledInformation')->willReturnCallback(fn (): array|false => $this->installedInformation);
 
         $this->utils = $this->getMockBuilder(\CentreonLegacy\Core\Utils\Utils::class)
             ->disableOriginalConstructor()
@@ -118,6 +139,52 @@ class InstallerTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(['install.pre.php', 'install.sql', 'install.php', 'migrations'], $journal->getArrayCopy());
     }
 
+    public function testInstallForgetsTheHistoryARemovalLeftBehind(): void
+    {
+        // Kept, it would make the migrations of the new installation look executed.
+        (new ModuleUpgradeProgressRepository($this->options))->save('my-module', '1.0.1', ['pre' => true, 'sql' => 1, 'checksum' => '']);
+        $this->registerAnInstallableModule();
+        $this->container[ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER] = $this->createMock(MigrationLauncher::class);
+        // Forgotten after the scripts, it would drop the history of the migrations they are followed by.
+        $statementsBeforeTheScripts = new \ArrayObject();
+        $this->utils->method('executePhpFile')->willReturnCallback(function () use ($statementsBeforeTheScripts): void {
+            $statementsBeforeTheScripts[] = $this->db->executedStatements;
+        });
+
+        (new Installer(new Container($this->container), $this->information, 'my-module', $this->utils))->install();
+
+        $this->assertSame([], $this->options->rows);
+        $this->assertSame(['DROP TABLE IF EXISTS `doctrine_migration_versions_my_module`'], $this->db->executedStatements);
+        $this->assertSame(['DROP TABLE IF EXISTS `doctrine_migration_versions_my_module`'], $statementsBeforeTheScripts[0]);
+    }
+
+    public function testReinstallingAnInstalledModuleKeepsItsHistory(): void
+    {
+        // The installation wizard installs the modules it is sent, installed or not.
+        $this->installedInformation = ['id' => 1, 'name' => 'my-module'];
+        (new ModuleUpgradeProgressRepository($this->options))->save('my-module', '1.0.1', ['pre' => true, 'sql' => 1, 'checksum' => '']);
+        $this->registerAnInstallableModule();
+        $this->container[ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER] = $this->createMock(MigrationLauncher::class);
+
+        (new Installer(new Container($this->container), $this->information, 'my-module', $this->utils))->install();
+
+        $this->assertCount(1, $this->options->rows);
+        $this->assertSame([], $this->db->executedStatements);
+    }
+
+    public function testAFailingMigrationFailsTheInstallation(): void
+    {
+        $this->registerAnInstallableModule();
+        $migrationLauncher = $this->createMock(MigrationLauncher::class);
+        $migrationLauncher->method('migrate')->willThrowException(new \RuntimeException('Version20260101000001 failed'));
+        $this->container[ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER] = $migrationLauncher;
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Version20260101000001 failed');
+
+        (new Installer(new Container($this->container), $this->information, 'my-module', $this->utils))->install();
+    }
+
     /**
      * @return iterable<string, array{string}>
      */
@@ -165,5 +232,22 @@ class InstallerTest extends \PHPUnit\Framework\TestCase
         $this->expectExceptionMessage('The module "centreon_foo" ships migrations');
 
         (new Installer(new Container($this->container), $this->information, 'centreon_foo', $this->utils))->install();
+    }
+
+    private function registerAnInstallableModule(): void
+    {
+        $filesystem = $this->createMock(\Symfony\Component\Filesystem\Filesystem::class);
+        $filesystem->method('exists')->willReturn(true);
+        $this->container->registerProvider(new FilesystemProvider($filesystem));
+        $this->db->addResultSet(
+            'INSERT INTO modules_informations '
+            . '(`name` , `rname` , `mod_release` , `is_removeable` , `infos` , `author` , '
+            . '`svc_tools`, `host_tools`)'
+            . 'VALUES ( :name , :rname , :mod_release , :is_removeable , :infos , :author , '
+            . ':svc_tools , :host_tools )',
+            []
+        );
+        $this->db->addResultSet('SELECT MAX(id) as id FROM modules_informations', [['id' => 1]]);
+        $this->container->registerProvider(new ConfigurationDBProvider($this->db));
     }
 }
