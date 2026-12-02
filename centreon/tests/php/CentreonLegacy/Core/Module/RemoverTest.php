@@ -177,13 +177,12 @@ class RemoverTest extends \PHPUnit\Framework\TestCase
         $this->container->registerProvider(new ConfigurationDBProvider($this->db));
         $options = $this->optionsWithAProgress();
 
+        $this->expectException(\Exception::class);
         try {
             (new Remover(new Container($this->container), $this->information, 'my-module', $this->utils))->remove();
-            $this->fail('The row removal failure must propagate');
-        } catch (\Exception) {
+        } finally {
+            $this->assertCount(1, $options->rows, 'The upgrade progress is kept');
         }
-
-        $this->assertCount(1, $options->rows, 'The upgrade progress is kept');
     }
 
     public function testRemoveLeavesTheTablesOfUnsupportedModuleNamesAlone(): void

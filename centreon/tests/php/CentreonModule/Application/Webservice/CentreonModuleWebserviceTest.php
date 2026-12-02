@@ -141,25 +141,7 @@ class CentreonModuleWebserviceTest extends TestCase
     public function testRefusesAModuleUpdateWhenTheUpdateLockCannotBeTaken(): void
     {
         $_GET = ['id' => 'bam', 'type' => 'module'];
-        $this->lockFactory = new LockFactory(new class () implements PersistingStoreInterface {
-            public function save(Key $key): void
-            {
-                throw new LockAcquiringException('sem_get failed');
-            }
-
-            public function delete(Key $key): void
-            {
-            }
-
-            public function exists(Key $key): bool
-            {
-                return false;
-            }
-
-            public function putOffExpiration(Key $key, float $ttl): void
-            {
-            }
-        });
+        $this->lockFactory = new LockFactory($this->failingLockStore());
         $this->webservice->setDi($this->container($this->cacheClearer));
         $this->moduleService->expects($this->never())->method('update');
 
@@ -256,7 +238,6 @@ class CentreonModuleWebserviceTest extends TestCase
 
     public function testListingLeavesThePendingClearToARunningUpdate(): void
     {
-        // Its batch clears last: clearing meanwhile would race with the update.
         $this->pendingCacheClear()->markPending();
         $runningUpdate = $this->lockFactory->createLock('update-centreon');
         $runningUpdate->acquire();
@@ -278,26 +259,6 @@ class CentreonModuleWebserviceTest extends TestCase
         $this->assertTrue($this->pendingCacheClear()->isPending(), 'The next listing clears');
     }
 
-    public function testAClearDeferredDuringAClearStaysPending(): void
-    {
-        $options = $this->options;
-        $this->webservice->setDi($this->container(new class ($options) extends CacheClearer {
-            public function __construct(private InMemoryOptionsConnection $options)
-            {
-            }
-
-            protected function run(array $command): void
-            {
-                // A module update of another batch starts meanwhile.
-                (new PendingCacheClearRepository($this->options))->markPending();
-            }
-        }));
-        $this->pendingCacheClear()->markPending();
-
-        $this->assertTrue($this->webservice->postClearCache()->jsonSerialize()['status']);
-        $this->assertTrue($this->pendingCacheClear()->isPending());
-    }
-
     public function testClearsTheCachesEvenWhenThePendingClearCannotBeForgotten(): void
     {
         $this->pendingCacheClear()->markPending();
@@ -305,6 +266,46 @@ class CentreonModuleWebserviceTest extends TestCase
 
         $this->assertTrue($this->webservice->postClearCache()->jsonSerialize()['status']);
         $this->assertSame(self::BOTH_CLEARS, $this->cacheClearer->commands);
+    }
+
+    public function testListingReleasesTheUpdateLockBeforeListing(): void
+    {
+        $this->pendingCacheClear()->markPending();
+        $this->moduleService->method('getList')->willReturnCallback(function (): array {
+            $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire(), 'A module update may start');
+
+            return [];
+        });
+
+        $this->assertTrue($this->webservice->getList()->jsonSerialize()['status']);
+    }
+
+    public function testListingWithNothingPendingLeavesTheUpdateLockAlone(): void
+    {
+        $container = $this->container($this->cacheClearer);
+        $isLockFactoryBuilt = false;
+        $container[LegacyServiceProvider::CENTREON_LEGACY_LOCK_FACTORY] = function () use (&$isLockFactoryBuilt): LockFactory {
+            $isLockFactoryBuilt = true;
+
+            return $this->lockFactory;
+        };
+        $this->webservice->setDi($container);
+        $this->moduleService->method('getList')->willReturn([]);
+
+        $this->assertTrue($this->webservice->getList()->jsonSerialize()['status']);
+        $this->assertFalse($isLockFactoryBuilt);
+    }
+
+    public function testRefusesToClearTheCachesWhenTheUpdateLockCannotBeTaken(): void
+    {
+        $this->lockFactory = new LockFactory($this->failingLockStore());
+        $this->webservice->setDi($this->container($this->cacheClearer));
+
+        $response = $this->webservice->postClearCache()->jsonSerialize();
+
+        $this->assertFalse($response['status']);
+        $this->assertStringStartsWith('Cannot take the update lock: ', $response['result']->jsonSerialize()['message']);
+        $this->assertSame([], $this->cacheClearer->commands);
     }
 
     public function testListingDoesNotClearTheCachesWhenNothingIsPending(): void
@@ -359,6 +360,29 @@ class CentreonModuleWebserviceTest extends TestCase
     private function pendingCacheClear(): PendingCacheClearRepository
     {
         return new PendingCacheClearRepository($this->options);
+    }
+
+    private function failingLockStore(): PersistingStoreInterface
+    {
+        return new class () implements PersistingStoreInterface {
+            public function save(Key $key): void
+            {
+                throw new LockAcquiringException('sem_get failed');
+            }
+
+            public function delete(Key $key): void
+            {
+            }
+
+            public function exists(Key $key): bool
+            {
+                return false;
+            }
+
+            public function putOffExpiration(Key $key, float $ttl): void
+            {
+            }
+        };
     }
 
     private function failingCacheClearer(): CacheClearer

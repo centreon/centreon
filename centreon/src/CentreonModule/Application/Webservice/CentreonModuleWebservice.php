@@ -86,12 +86,18 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
             $updated = null;
         }
 
-        // Runs the cache clear an interrupted batch left pending: nothing else would trigger it.
+        // Clears what an interrupted batch left pending.
         try {
-            $lock = $this->updateLock();
-            // While an update runs, its batch still clears last.
-            if ($this->pendingCacheClear()->isPending() && $lock->acquire()) {
-                $this->clearCache();
+            if ($this->pendingCacheClear()->isPending()) {
+                $lock = $this->updateLock();
+                // Skipped during an update: its batch clears last.
+                if ($lock->acquire()) {
+                    try {
+                        $this->clearCache();
+                    } finally {
+                        $lock->release();
+                    }
+                }
             }
         } catch (\Throwable $e) {
             LoggerUpgrade::create()->error(
@@ -262,10 +268,27 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     {
         try {
             $lock = $this->updateLock();
-            // Left pending for the next listing: clearing during an update would race with it.
-            if (! $lock->acquire()) {
-                return new Response(null);
-            }
+            $isLocked = $lock->acquire();
+        } catch (\Throwable $e) {
+            LoggerUpgrade::create()->error(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                'Cannot take the update lock to clear the cache',
+                $e
+            );
+
+            return new Response(new UpdateAction(null, 'Cannot take the update lock: ' . $e->getMessage()), false);
+        }
+        if (! $isLocked) {
+            // Clearing during an update would race with it.
+            LoggerUpgrade::create()->info(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                'Another update is running: the cache clear is left pending for the next listing'
+            );
+
+            return new Response(null);
+        }
+
+        try {
             $this->clearCache();
         } catch (\Throwable $e) {
             LoggerUpgrade::create()->error(
@@ -342,9 +365,6 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         }
     }
 
-    /**
-     * Forgotten first: an update deferring its clear meanwhile keeps it pending.
-     */
     private function clearCache(): void
     {
         $pendingCacheClear = $this->pendingCacheClear();
@@ -369,7 +389,7 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     }
 
     /**
-     * The one of the platform update.
+     * Shared with the platform update.
      */
     private function updateLock(): LockInterface
     {

@@ -99,9 +99,9 @@ class ServiceProvider implements AutoloadServiceProviderInterface
             return new PendingCacheClearRepository($container['configuration_db']);
         };
 
-        // Built as the new kernel builds its default store, so that its locks are the same.
+        // Same store as the new kernel's default: both share their locks.
         $pimple[static::CENTREON_LEGACY_LOCK_FACTORY] = function (Container $container): LockFactory {
-            $projectDir = \dirname(__DIR__, 2);
+            $projectDir = dirname(__DIR__, 2);
 
             return new LockFactory(SemaphoreStore::isSupported()
                 ? new SemaphoreStore($projectDir)

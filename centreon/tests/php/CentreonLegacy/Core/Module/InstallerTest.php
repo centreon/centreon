@@ -145,7 +145,7 @@ class InstallerTest extends \PHPUnit\Framework\TestCase
         (new ModuleUpgradeProgressRepository($this->options))->save('my-module', '1.0.1', ['pre' => true, 'sql' => 1, 'checksum' => '']);
         $this->registerAnInstallableModule();
         $this->container[ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER] = $this->createMock(MigrationLauncher::class);
-        // Forgotten after the scripts, it would drop the history of the migrations they are followed by.
+        // Forgotten before the scripts: after them, it would drop the new migration history.
         $statementsBeforeTheScripts = new \ArrayObject();
         $this->utils->method('executePhpFile')->willReturnCallback(function () use ($statementsBeforeTheScripts): void {
             $statementsBeforeTheScripts[] = $this->db->executedStatements;
