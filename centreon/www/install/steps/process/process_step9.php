@@ -19,7 +19,11 @@
  *
  */
 
-session_start();
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/../../../../bootstrap.php';
 require_once __DIR__ . '/../../../include/common/vault-functions.php';
 
@@ -32,19 +36,24 @@ use Symfony\Component\Dotenv\Dotenv;
 $step = new CentreonLegacy\Core\Install\Step\Step9($dependencyInjector);
 $version = $step->getVersion();
 
-$parameters = filter_input_array(INPUT_POST);
-if ((int) $parameters['send_statistics'] == 1) {
-    $query = "INSERT INTO options (`key`, `value`) VALUES ('send_statistics', '1')";
-} else {
-    $query = "INSERT INTO options (`key`, `value`) VALUES ('send_statistics', '0')";
-}
-
 $db = $dependencyInjector['configuration_db'];
-$db->query("DELETE FROM options WHERE `key` = 'send_statistics'");
-$db->query($query);
-
 $message = '';
 try {
+    $recorded = $db->query("SELECT value FROM informations WHERE `key` = 'version'")->fetchColumn();
+    if ($recorded !== $version || ! preg_match('/^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,79}$/D', $version)) {
+        throw new RuntimeException('Cannot confirm the installed version.');
+    }
+    $db->beginTransaction();
+    try {
+        $db->exec("DELETE FROM options WHERE `key` = 'send_statistics'");
+        $db->prepare("INSERT INTO options (`key`, value) VALUES ('send_statistics', ?)")
+            ->execute([(int) ($input['send_statistics'] ?? 0)]);
+        $db->commit();
+    } catch (Throwable $exception) {
+        $db->rollBack();
+        throw $exception;
+    }
+
     // Handle the migration of the database credentials to Vault.
     (new Dotenv())->bootEnv('/usr/share/centreon/.env');
     $isCloudPlatform = false;
@@ -54,8 +63,13 @@ try {
     $featuresFileContent = file_get_contents(__DIR__ . '/../../../../config/features.json');
     $featureFlagManager = new FeatureFlags($isCloudPlatform, $featuresFileContent);
     $isVaultFeatureEnable = $featureFlagManager->isEnabled('vault');
+    if ($isVaultFeatureEnable && ($input['use_vault'] ?? false)) {
+        $vaultFile = _CENTREON_VARLIB_ . '/vault/vault.json';
+        $dependencyInjector['filesystem']->copy(CENTREON_DEPLOYMENT_DIR . '/vault-pending.json', $vaultFile, true);
+        $dependencyInjector['filesystem']->chmod($vaultFile, 0640);
+    }
     $kernel = Kernel::createForWeb();
-    if ($isVaultFeatureEnable && file_exists(_CENTREON_VARLIB_ . '/vault/vault.json')) {
+    if ($isVaultFeatureEnable && ($input['use_vault'] ?? false) && file_exists(_CENTREON_VARLIB_ . '/vault/vault.json')) {
         $writeVaultRepository = $kernel->getContainer()->get(WriteVaultRepositoryInterface::class);
         $writeVaultRepository->setCustomPath('database');
         $databaseVaultPaths = migrateDatabaseCredentialsToVault($writeVaultRepository);
@@ -78,6 +92,9 @@ try {
     $backupDir = _CENTREON_VARLIB_ . '/installs/'
         . '/install-' . $version . '-' . date('Ymd_His');
     $installDir = realpath(__DIR__ . '/../..');
+    foreach (['admin', 'database', 'vault'] as $name) {
+        $dependencyInjector['filesystem']->remove($installDir . '/tmp/' . $name . '.json');
+    }
     $dependencyInjector['filesystem']->mirror($installDir, $backupDir);
     $dependencyInjector['filesystem']->remove($installDir);
     if ($dependencyInjector['filesystem']->exists($installDir)) {
@@ -86,13 +103,12 @@ try {
             . ', please move it manually.'
         );
     }
-    $dependencyInjector['filesystem']->remove($backupDir . '/tmp/admin.json');
-    $dependencyInjector['filesystem']->remove($backupDir . '/tmp/database.json');
 
     $result = true;
 } catch (Throwable $e) {
     $result = false;
-    $message = $e->getMessage();
+    error_log(sprintf('Centreon finalization: %s (%s:%d)', $e::class, basename($e->getFile()), $e->getLine()));
+    $message = 'Check Engine context permissions, Vault configuration and the installation archive directory.';
 }
 
-echo json_encode(['result' => $result, 'message' => $message]);
+return ['result' => $result, 'message' => $message];

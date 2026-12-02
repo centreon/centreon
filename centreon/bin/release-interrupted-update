@@ -1,0 +1,30 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use CentreonLegacy\Core\Install\Deployment;
+
+require dirname(__DIR__) . '/src/CentreonLegacy/Core/Install/Deployment.php';
+if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+    fwrite(STDERR, "Run this command as the Centreon PHP-FPM pool user.\n");
+    exit(1);
+}
+
+if ($argc !== 1) {
+    fwrite(STDERR, "Usage: release-interrupted-update\n");
+    exit(1);
+}
+$installConfig = dirname(__DIR__) . '/www/install/install.conf.php';
+if (is_file($installConfig)) {
+    require $installConfig;
+    $directory = $conf_centreon['centreon_varlib'] . '/deployment';
+} else {
+    require dirname(__DIR__) . '/config/centreon.config.php';
+    $directory = _CENTREON_VARLIB_ . '/deployment';
+}
+if (! is_file($directory . '/state.json')) {
+    fwrite(STDERR, "No deployment receipt exists.\n");
+    exit(1);
+}
+(new Deployment($directory))->releaseInterruptedUpdate();

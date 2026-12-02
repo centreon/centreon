@@ -43,7 +43,7 @@ class Step2 extends AbstractStep
         return $template->fetch('content.tpl');
     }
 
-    private function getPhpLib()
+    public function getPhpLib()
     {
         $libs = [
             'loaded' => [],

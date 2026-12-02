@@ -19,7 +19,11 @@
  *
  */
 
-session_start();
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/../../../../bootstrap.php';
 require_once __DIR__ . '/../functions.php';
 require_once __DIR__ . '/../../install.conf.php';
@@ -37,16 +41,22 @@ $err = [
     'connection_error' => '',
 ];
 
-$parameters = filter_input_array(INPUT_POST);
+$parameters = $input;
 
-foreach (array_keys($parameters) as $fieldName) {
-    if (in_array($fieldName, $requiredParameters) && trim($value) === '') {
+foreach ($requiredParameters as $name) {
+    if (trim($parameters[$name] ?? '') === '') {
         $err['required'][] = $name;
     }
 }
 
+if ($err['required'] !== []) {
+    return $err;
+}
+
 try {
-    $url = $parameters['address'] . ':' . $parameters['port'] . '/v1/auth/approle/login';
+    $host = filter_var($parameters['address'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)
+        ? '[' . $parameters['address'] . ']' : $parameters['address'];
+    $url = $host . ':' . $parameters['port'] . '/v1/auth/approle/login';
     $url = sprintf('%s://%s', 'https', $url);
     $body = [
         'role_id' => $parameters['role_id'],
@@ -54,7 +64,7 @@ try {
     ];
 
     $httpClient = new Symfony\Component\HttpClient\CurlHttpClient();
-    $loginResponse = $httpClient->request('POST', $url, ['json' => $body]);
+    $loginResponse = $httpClient->request('POST', $url, ['json' => $body, 'max_redirects' => 0]);
     $content = json_decode($loginResponse->getContent(), true);
     if (! isset($content['auth']['client_token'])) {
         throw new Exception('Unable to authenticate to Vault');
@@ -68,7 +78,7 @@ try {
     $encryption->setFirstKey($_ENV['APP_SECRET']);
     $writeVaultConfigurationRepository
         = new Core\Security\Vault\Infrastructure\Repository\FsWriteVaultConfigurationRepository(
-            $conf_centreon['centreon_varlib'] . '/vault/vault.json',
+            CENTREON_DEPLOYMENT_DIR . '/vault-pending.json',
             new Symfony\Component\Filesystem\Filesystem()
         );
     $vaultConfiguration = new Core\Security\Vault\Domain\Model\NewVaultConfiguration(
@@ -89,7 +99,8 @@ try {
 
 if ($err['required'] === []  && trim($err['connection_error']) == '') {
     $step = new CentreonLegacy\Core\Install\Step\Step6Vault($dependencyInjector);
+    unset($parameters['secret_id'], $parameters['role_id']);
     $step->setVaultConfiguration($parameters);
 }
 
-echo json_encode($err);
+return $err;

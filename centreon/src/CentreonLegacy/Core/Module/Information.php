@@ -181,6 +181,7 @@ class Information
             if (! isset($modules[$name])) {
                 $modules[$name] = $properties;
                 $modules[$name]['is_installed'] = true;
+                $modules[$name]['installed_version'] = $properties['mod_release'];
                 $modules[$name]['source_available'] = false;
             }
         }

@@ -74,7 +74,7 @@ class Utils
      * @throws NotFoundExceptionInterface
      * @throws \Exception
      */
-    public function executeSqlFile($fileName, $customMacros = [], $monitoring = false): void
+    public function executeSqlFile($fileName, $customMacros = [], $monitoring = false, bool $quoteLiterals = false): void
     {
         $dbName = 'configuration_db';
         if ($monitoring) {
@@ -84,6 +84,17 @@ class Utils
             throw new \Exception('Cannot execute sql file "' . $fileName . '" : File does not exist.');
         }
 
+        $literalReplacements = [];
+        if ($quoteLiterals) {
+            $macros = $customMacros + [
+                'DB_CENTREON' => $this->services->get('configuration')->get('db'),
+                'DB_CENTSTORAGE' => $this->services->get('configuration')->get('dbcstg'),
+            ];
+            $connection = $this->services->get($dbName);
+            foreach ($macros as $name => $value) {
+                $literalReplacements['@' . $name . '@'] = substr($connection->quote((string) $value), 1, -1);
+            }
+        }
         $file = fopen($fileName, 'r');
         $str = '';
         $delimiter = ';';
@@ -97,7 +108,9 @@ class Utils
                 $pos = strrpos($line, $delimiter);
                 $str .= $line;
                 if ($pos !== false) {
-                    $str = rtrim($this->replaceMacros($str, $customMacros));
+                    $str = rtrim($quoteLiterals
+                        ? strtr($str, $literalReplacements)
+                        : $this->replaceMacros($str, $customMacros));
                     if ($delimiter !== ';') {
                         $str = preg_replace('/' . preg_quote($delimiter, '/') . '$/', '', $str);
                     }

@@ -19,7 +19,11 @@
  *
  */
 
-session_start();
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/../../../../bootstrap.php';
 require_once __DIR__ . '/../functions.php';
 require_once __DIR__ . '/../../functions.php';
@@ -35,7 +39,10 @@ $parameters = $step->getDatabaseConfiguration();
 $configuration = $step->getBaseConfiguration();
 $engine = $step->getEngineConfiguration();
 $gorgonePassword = generatePassword();
+$filesystem = $dependencyInjector['filesystem'];
 
+// New credential files must be private from their first write.
+$previousMask = umask(0137);
 $host = $parameters['address'] ?: 'localhost';
 
 /*
@@ -103,37 +110,36 @@ $centreonEtcPath = rtrim($configuration['centreon_etc'], '/');
  * centreon.conf.php
  */
 $centreonConfFile = $centreonEtcPath . '/centreon.conf.php';
-$contents = file_get_contents('../../var/configFileTemplate');
+$contents = $filesystem->readFile('../../var/configFileTemplate');
 $contents = strtr($contents, $singleQuotedReplacements);
-file_put_contents($centreonConfFile, $contents);
-chmod($centreonConfFile, 0640);
+$filesystem->dumpFile($centreonConfFile, $contents);
+$filesystem->chmod($centreonConfFile, 0640);
 
 /**
  * conf.pm
  */
 $centreonConfPmFile = $centreonEtcPath . '/conf.pm';
-$contents = file_get_contents('../../var/configFilePmTemplate');
+$contents = $filesystem->readFile('../../var/configFilePmTemplate');
 $contents = strtr($contents, $singleQuotedReplacements);
-file_put_contents($centreonConfPmFile, $contents);
+$filesystem->dumpFile($centreonConfPmFile, $contents);
+$filesystem->chmod($centreonConfPmFile, 0640);
 
 /**
  * Database configuration file
  */
 $gorgoneDatabaseFile = $centreonEtcPath . '/config.d/10-database.yaml';
-$contents = file_get_contents('../../var/databaseTemplate.yaml');
+$contents = $filesystem->readFile('../../var/databaseTemplate.yaml');
 $contents = strtr($contents, $doubleQuotedReplacements);
-$oldMask = umask(0137);
-file_put_contents($gorgoneDatabaseFile, $contents);
-umask($oldMask);
+$filesystem->dumpFile($gorgoneDatabaseFile, $contents);
 
 /**
  * Gorgone API configuration file
  */
 $apiConfigurationFile = $centreonEtcPath . '/../centreon-gorgone/config.d/31-centreon-api.yaml';
 if (file_exists($apiConfigurationFile) && is_writable($apiConfigurationFile)) {
-    file_put_contents(
+    $filesystem->dumpFile(
         $apiConfigurationFile,
-        strtr(file_get_contents($apiConfigurationFile), $doubleQuotedReplacements),
+        strtr($filesystem->readFile($apiConfigurationFile), $doubleQuotedReplacements),
     );
 }
 
@@ -142,12 +148,11 @@ if (file_exists($apiConfigurationFile) && is_writable($apiConfigurationFile)) {
  */
 $gorgoneCoreFileForCentral = $centreonEtcPath . '/../centreon-gorgone/config.d/40-gorgoned.yaml';
 if (is_writable(dirname($gorgoneCoreFileForCentral))) {
-    $contents = file_get_contents('../../var/gorgone/gorgoneCentralTemplate.yaml');
+    $contents = $filesystem->readFile('../../var/gorgone/gorgoneCentralTemplate.yaml');
     $contents = strtr($contents, $doubleQuotedReplacements);
-    file_put_contents($gorgoneCoreFileForCentral, $contents);
+    $filesystem->dumpFile($gorgoneCoreFileForCentral, $contents);
 }
 
+umask($previousMask);
 $return['result'] = 0;
-echo json_encode($return);
-
-exit;
+return $return;

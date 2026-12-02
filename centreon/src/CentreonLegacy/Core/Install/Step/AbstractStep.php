@@ -63,7 +63,7 @@ abstract class AbstractStep implements StepInterface
             'db_password_confirm' => '',
         ];
 
-        return $this->getConfiguration(self::TMP_INSTALL_DIR . '/database.json', $configuration);
+        return $this->getConfiguration(CENTREON_DEPLOYMENT_DIR . '/database.json', $configuration);
     }
 
     /**
@@ -81,7 +81,7 @@ abstract class AbstractStep implements StepInterface
             'email' => '',
         ];
 
-        return $this->getConfiguration(self::TMP_INSTALL_DIR . '/admin.json', $configuration);
+        return $this->getConfiguration(CENTREON_DEPLOYMENT_DIR . '/admin.json', $configuration);
     }
 
     public function getVaultConfiguration()
@@ -94,7 +94,7 @@ abstract class AbstractStep implements StepInterface
             'secret_id' => '',
         ];
 
-        return $this->getConfiguration(self::TMP_INSTALL_DIR . '/vault.json', $configuration);
+        return $this->getConfiguration(CENTREON_DEPLOYMENT_DIR . '/vault.json', $configuration);
     }
 
     /**
@@ -104,7 +104,7 @@ abstract class AbstractStep implements StepInterface
      */
     public function getEngineConfiguration()
     {
-        return $this->getConfiguration(self::TMP_INSTALL_DIR . '/engine.json');
+        return $this->getConfiguration(CENTREON_DEPLOYMENT_DIR . '/engine.json');
     }
 
     /**
@@ -114,7 +114,7 @@ abstract class AbstractStep implements StepInterface
      */
     public function getBrokerConfiguration()
     {
-        return $this->getConfiguration(self::TMP_INSTALL_DIR . '/broker.json');
+        return $this->getConfiguration(CENTREON_DEPLOYMENT_DIR . '/broker.json');
     }
 
     /**
@@ -124,7 +124,15 @@ abstract class AbstractStep implements StepInterface
      */
     public function getVersion()
     {
-        return $this->getConfiguration(self::TMP_INSTALL_DIR . '/version.json', '1.0.0');
+        return $this->getConfiguration(CENTREON_DEPLOYMENT_DIR . '/version.json', '');
+    }
+
+    protected function savePrivateConfiguration(string $name, array|string $value): void
+    {
+        $this->dependencyInjector['filesystem']->dumpFile(
+            CENTREON_DEPLOYMENT_DIR . '/' . $name . '.json',
+            json_encode($value, JSON_THROW_ON_ERROR)
+        );
     }
 
     /**
@@ -138,14 +146,7 @@ abstract class AbstractStep implements StepInterface
     private function getConfiguration($file, $configuration = [])
     {
         if ($this->dependencyInjector['filesystem']->exists($file)) {
-            $configuration = json_decode(file_get_contents($file), true);
-            if (is_array($configuration)) {
-                foreach ($configuration as $key => $configurationValue) {
-                    $configuration[$key] = htmlspecialchars($configurationValue, ENT_QUOTES);
-                }
-            } else {
-                $configuration = htmlspecialchars($configuration, ENT_QUOTES);
-            }
+            $configuration = json_decode(file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
         }
 
         return $configuration;

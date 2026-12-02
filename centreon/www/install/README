@@ -1,3 +1,19 @@
+= Opening the web setup wizard =
+
+Open install/install.php or install/upgrade.php under the Centreon web URL.
+Review the configuration or target version before starting. Refreshing the page
+reads the recorded progress. A retry is offered when a prerequisite failed
+before the operation wrote anything. For an interrupted write, check the last
+operation against the database, configuration files and server logs. Upgrade
+operations also report their results in the Centreon upgrade log. Between
+version requests, a reservation keeps the API and CLI from starting a second
+update. After a failed or interrupted update, once the database has been reconciled,
+the pool user can run bin/release-interrupted-update to release
+that reservation. The interrupted operation remains marked as failed.
+
+After finalization, deployment.php displays the installed version and the
+sign-in link. The receipt is kept in the deployment directory under Centreon's
+configured variable-data directory.
 
 = Common tasks for editing database schemas and data = 
 

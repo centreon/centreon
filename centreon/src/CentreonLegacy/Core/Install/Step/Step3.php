@@ -72,7 +72,6 @@ class Step3 extends AbstractStep
 
     public function setEngineConfiguration($parameters): void
     {
-        $configurationFile = __DIR__ . '/../../../../../www/install/tmp/engine.json';
-        file_put_contents($configurationFile, json_encode($parameters));
+        $this->savePrivateConfiguration('engine', $parameters);
     }
 }

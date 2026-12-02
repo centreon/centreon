@@ -19,9 +19,13 @@
  *
  */
 
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 use App\Shared\Infrastructure\Database\DatabaseTLSResolver;
 
-session_start();
 require_once __DIR__ . '/../../../../bootstrap.php';
 require_once '../functions.php';
 
@@ -42,10 +46,9 @@ try {
         DatabaseTLSResolver::getTLSOptions()
     );
 } catch (PDOException $e) {
+    $return['precondition'] = 'Database connection failed. Check the service and its credentials.';
     $return['msg'] = $e->getMessage();
-    echo json_encode($return);
-
-    exit;
+    return $return;
 }
 
 $host = 'localhost';
@@ -84,7 +87,7 @@ $mandatoryPrivileges = [
     'TRIGGER',
 ];
 $privilegesQuery = implode(', ', $mandatoryPrivileges);
-$query = 'GRANT ' . $privilegesQuery . " ON `%s`.* TO '" . $parameters['db_user'] . "'@'" . $host . "'";
+$account = $link->quote($parameters['db_user']) . '@' . $link->quote($host);
 $flushQuery = 'FLUSH PRIVILEGES';
 
 try {
@@ -103,8 +106,8 @@ try {
         $prepareCreate->execute();
 
         // granting privileges
-        $link->exec(sprintf($query, $parameters['db_configuration']));
-        $link->exec(sprintf($query, $parameters['db_storage']));
+        $link->exec('GRANT ' . $privilegesQuery . ' ON `' . $parameters['db_configuration'] . '`.* TO ' . $account);
+        $link->exec('GRANT ' . $privilegesQuery . ' ON `' . $parameters['db_storage'] . '`.* TO ' . $account);
 
         // enabling the new parameters
         $link->exec($flushQuery);
@@ -172,11 +175,7 @@ try {
     }
 } catch (Exception $e) {
     $return['msg'] = $e->getMessage();
-    echo json_encode($return);
-
-    exit;
+    return $return;
 }
 $return['result'] = 0;
-echo json_encode($return);
-
-exit;
+return $return;

@@ -162,6 +162,10 @@ final class DbalUpdateRepositoryTest extends TestCase
     {
         $this->realFilesystem->mkdir($this->libDir . '/installs');
         file_put_contents($this->installDir . '/marker.txt', 'data');
+        $this->realFilesystem->mkdir($this->installDir . '/tmp');
+        foreach (['admin', 'database', 'vault'] as $name) {
+            file_put_contents($this->installDir . '/tmp/' . $name . '.json', '{}');
+        }
 
         $this->repository()->backupInstallDirectory(self::VERSION);
 
@@ -169,6 +173,9 @@ final class DbalUpdateRepositoryTest extends TestCase
         $backups = glob($this->libDir . '/installs/install-' . self::VERSION . '-*') ?: [];
         self::assertCount(1, $backups);
         self::assertFileExists($backups[0] . '/marker.txt');
+        foreach (['admin', 'database', 'vault'] as $name) {
+            self::assertFileDoesNotExist($backups[0] . '/tmp/' . $name . '.json');
+        }
         // The install directory itself is left untouched by the backup step.
         self::assertDirectoryExists($this->installDir);
     }

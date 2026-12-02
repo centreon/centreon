@@ -1,0 +1,58 @@
+:root {
+    color-scheme: light;
+    font: 16px/1.5 "Inter", "Segoe UI", Arial, sans-serif;
+    color: #09093f;
+    background: #f4f5fb;
+    --purple: #3102dd;
+    --navy: #00003d;
+    --mint: #37d6ae;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: white; border-bottom: 1px solid #dfe1ed; padding: 18px clamp(20px,5vw,88px); display: flex; align-items: center; gap: 24px; }
+header img { width: 148px; height: 36px; object-fit: contain; }
+header span { border-left: 1px solid #cdd0df; padding-left: 22px; color: #494960; }
+main { max-width: 1160px; margin: clamp(24px,5vw,68px) auto; padding: 0 24px; display: grid; grid-template-columns: minmax(210px, 260px) minmax(0, 1fr); align-items: start; gap: 24px; }
+aside { background: var(--navy); color: white; border-radius: 18px; padding: 22px 14px; }
+aside ol { list-style: none; padding: 0; margin: 0; }
+aside li { padding: 9px 12px; display: flex; align-items: center; gap: 13px; font-size: .92rem; color: #cbcbe0; }
+aside li span { flex: 0 0 26px; border: 1px solid #787898; border-radius: 50%; text-align: center; font-size: .8rem; line-height: 24px; }
+aside li[aria-current] { background: #29295e; border-radius: 8px; color: white; font-weight: 650; }
+aside li[aria-current] span, aside .past span { color: var(--navy); background: var(--mint); border-color: var(--mint); }
+section { border: 1px solid #dddfea; border-radius: 18px; background: white; padding: clamp(22px,4vw,48px); box-shadow: 0 8px 26px #00003d08; }
+h1 { margin: 0 0 20px; font-size: clamp(1.7rem,3vw,2.4rem); line-height: 1.12; letter-spacing: -.035em; }
+h2, legend { font-weight: 650; font-size: 1.08rem; margin: 0; }
+p { color: #484960; }
+.eyebrow { font-weight: 650; font-size: .85rem; margin: 0 0 10px; color: var(--purple); }
+.field { margin: 16px 0; }
+label { display: block; margin: 8px 0 5px; font-weight: 600; }
+input:not([type=hidden],[type=checkbox]) { min-height: 44px; padding: 10px 12px; border: 1px solid #9597b0; border-radius: 7px; color: var(--navy); width: 100%; font: inherit; }
+:focus-visible { outline: 3px solid #5332ef; outline-offset: 3px; }
+input[aria-invalid=true] { border-color: #aa2341; }
+input[type=checkbox] { accent-color: var(--purple); width: 18px; height: 18px; }
+.choice { display: flex; gap: 10px; align-items: center; font-weight: 450; padding: 6px 0; }
+fieldset { border: 1px solid #dfe1ed; border-radius: 8px; margin: 16px 0; padding: 12px 16px; }
+footer { margin-top: 28px; padding-top: 20px; border-top: 1px solid #dfe1ed; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+button, .primary { border: 1px solid #c1c2d5; border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; background: white; color: var(--navy); }
+.primary { margin-left: auto; background: var(--purple); border-color: var(--purple); color: white; text-decoration: none; }
+.primary:hover { background: #2804a9; }
+button:disabled { opacity: .6; cursor: wait; }
+.summary { display: grid; grid-template-columns: 1fr auto; align-items: center; margin: 18px 0; border-bottom: 1px solid #dfe1ed; }
+.summary dl { grid-column: 1/-1; }
+.link { background: transparent; padding: 5px 8px; color: var(--purple); border: none; }
+dl { display: grid; grid-template-columns: minmax(115px, 1fr) 1.3fr; gap: 6px 14px; }
+dt { color: #515268; } dd { margin: 0; overflow-wrap: anywhere; }
+.results { list-style: none; padding: 0; }
+.results li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid #e8e8f0; }
+.good, .badge { color: #13644e; }
+.badge { display: inline-block; border-radius: 30px; background: #d3f8ed; padding: 5px 13px; font-weight: 650; }
+.bad, small { color: #982341; }
+[role=alert] { padding: 12px 16px; border-radius: 8px; background: #fff0f2; color: #93203d; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#network-status:empty { display: none; }
+@media (max-width: 720px) {
+    main { grid-template-columns: 1fr; gap: 12px; padding: 0 14px; }
+    aside { padding: 6px; } aside li:not([aria-current]) { display: none; }
+    header { gap: 12px; } header img { width: 106px; } header span { padding-left: 12px; }
+    dl { display: block; } dd { margin-bottom: 10px; }
+}

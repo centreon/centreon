@@ -211,6 +211,7 @@ class InformationTest extends \PHPUnit\Framework\TestCase
         $configuration['autoRefresh'] = 0;
         $configuration['source_available'] = true;
         $configuration['is_installed'] = true;
+        $configuration['is_internal'] = false;
         $configuration['upgradeable'] = false;
         $configuration['installed_version'] = '1.0.0';
         $configuration['available_version'] = '1.0.0';

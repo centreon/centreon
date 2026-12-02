@@ -21,6 +21,11 @@
 
 declare(strict_types=1);
 
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/../../../../bootstrap.php';
 
 use Core\Common\Infrastructure\FeatureFlags;
@@ -34,4 +39,4 @@ if (array_key_exists('IS_CLOUD_PLATFORM', $_ENV) && $_ENV['IS_CLOUD_PLATFORM']) 
 $featuresFileContent = file_get_contents(__DIR__ . '/../../../../config/features.json');
 $featureFlagManager = new FeatureFlags($isCloudPlatform, $featuresFileContent);
 
-echo json_encode($featureFlagManager->getAll());
+return $featureFlagManager->getAll();

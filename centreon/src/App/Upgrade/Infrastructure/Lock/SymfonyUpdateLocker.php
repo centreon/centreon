@@ -24,6 +24,8 @@ declare(strict_types=1);
 namespace App\Upgrade\Infrastructure\Lock;
 
 use App\Upgrade\Application\UpdateLockerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\LockInterface;
 
@@ -35,13 +37,56 @@ final class SymfonyUpdateLocker implements UpdateLockerInterface
 
     public function __construct(
         LockFactory $lockFactory,
+        #[Autowire(param: 'upgrade.lib_dir')]
+        private readonly ?string $libDirectory = null,
     ) {
         $this->lock = $lockFactory->createLock(self::LOCK_NAME);
     }
 
     public function lock(): bool
     {
-        return $this->lock->acquire();
+        return $this->acquire(null);
+    }
+
+    public function lockForWeb(string $run): bool
+    {
+        return $this->acquire($run);
+    }
+
+    public function releaseWebReservation(string $run): void
+    {
+        $path = $this->libDirectory . '/installs/.web-updating';
+        if (is_file($path) && file_get_contents($path) === $run && ! unlink($path)) {
+            throw new \RuntimeException('Cannot release the web update reservation.');
+        }
+    }
+
+    private function acquire(?string $run): bool
+    {
+        if (! $this->lock->acquire()) {
+            return false;
+        }
+        try {
+            if ($this->libDirectory === null) {
+                return true;
+            }
+            $directory = $this->libDirectory . '/installs';
+            $reservation = $directory . '/.web-updating';
+            if (is_file($directory . '/.web-installing')
+                || (is_file($reservation) && ($run === null || file_get_contents($reservation) !== $run))) {
+                $this->unlock();
+
+                return false;
+            }
+            if ($run !== null && ! is_file($reservation)) {
+                (new Filesystem())->dumpFile($reservation, $run);
+            }
+
+            return true;
+        } catch (\Throwable $exception) {
+            $this->unlock();
+            throw $exception;
+        }
     }
 
     public function unlock(): void

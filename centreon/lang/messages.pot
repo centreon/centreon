@@ -22010,3 +22010,427 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 msgid "{{total}} element(s) found"
 msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Welcome"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Prerequisites"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Review configuration"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Deployment progress"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Finalization"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Deployment complete"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Platform update"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon Setup"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Deployment steps"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Step %d of %d"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Check the highlighted fields."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Check this server and review the installed and target versions before starting the update."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Configure the monitoring engine, broker, administrator and databases. You can review these settings before installation starts."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Missing"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "The administrator will sign in as admin."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Store credentials in Vault"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Installed version"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Target version"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Starting the update applies database migrations, updates extensions and regenerates the application cache."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Starting installation writes the configuration files and initializes both databases."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Verify the last operation in the server logs before resuming."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Select the extensions to install. Leave the selection empty to continue."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "No extensions available."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Share anonymous usage statistics with Centreon."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Sign in to Centreon"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Refresh status"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Start update"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Start installation"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Run pending operations"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Finish installation"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Check again"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Update details"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Administrator password"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Database host"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Database administrator"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Database administrator password"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon database user"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon database password"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Confirm database password"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Vault host"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon storage path"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "This field is required."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Enter a single line of text."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Enter a hostname or IP address."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Enter a port between 1 and 65535."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Enter a valid database name (up to 64 characters)."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Use a separate database for storage."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Passwords must match."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Use at least 12 characters with uppercase, lowercase, a digit and one of @$!%*?&."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Enter a valid email address."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Connection check failed. Verify the host, credentials and supported server version."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "This page has changed. Reload to see the latest step."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Resolve the missing prerequisites and check again."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Some extensions failed. Review their status before continuing."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Check the request and reload the current step."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon could not complete this step. Consult the server log before continuing."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "The installation files are unavailable. Check the deployment log and the installed version."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Configuration files"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Database user"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Initial configuration"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Table partitions"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Application cache"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Running"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Completed"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Failed"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "File not found."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Directory not found."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon Engine Stats binary"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon Engine var lib directory"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon Engine Connector path"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon Engine Library (*.so) directory"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon Plugins Path"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon Broker etc directory"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon Broker log directory"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Retention file directory"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon Broker lib (*.so) directory"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Retry operation"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Retryable"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Enable innodb_file_per_table and restart the database service."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Raise the database open_files_limit to at least 32000."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Database connection failed. Check the service and its credentials."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Check the installed extensions before selecting any remaining items."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "The last request ended without confirming its result. Check the server before resuming."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Re-enter the credentials to save changes, or go back to keep the current settings."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Vault is unavailable. Go back to the database settings."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Migration sequence"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Realtime database"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Pre-migration script"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Post-migration script"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Record version"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Realtime schema migrations"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Configuration schema migrations"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Archive installation files"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Remove installation directory"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Update modules"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Update widgets"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Engine context"
+msgstr ""
+
+#: www/deployment.php
+msgid "Another update is running. Check its status before retrying."
+msgstr ""
+
+#: www/install/steps/process/process_step6.php
+msgid "Access denied. Check the database administrator username and password."
+msgstr ""
+
+#: www/install/steps/process/process_step6.php
+msgid "Cannot reach the database server. Check the host, port and database service."
+msgstr ""
+
+#: www/install/steps/process/process_step6.php
+msgid "Could not verify the connection to the database server."
+msgstr ""
+
+#: www/install/steps/process/process_step6.php
+msgid "This MariaDB version is too old for this Centreon release."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Thank you for installing Centreon"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "We hope you will enjoy your monitoring experience"
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Centreon uses a telemetry system and a Centreon Customer Experience Improvement Program whereby anonymous information about the usage of this server may be sent to Centreon. This information will solely be used to improve the software user experience. You will be able to opt-out at any time about CEIP program through administration menu."
+msgstr ""
+
+#: src/CentreonLegacy/Core/Install/deployment-view.php
+msgid "Learn more about the Centreon Customer Experience Improvement Program"
+msgstr ""
