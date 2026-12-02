@@ -1,4 +1,4 @@
-import '@centreon/js-config/cypress/e2e/commands';
+import '@centreon/e2e-config/cypress/e2e/commands';
 import '../features/Dashboards/commands';
 
 Cypress.Commands.add('enableDashboardFeature', () => {

@@ -139,7 +139,7 @@ export default (on: Cypress.PluginEvents): void => {
         return null;
       }
     },
-    requestOnDatabase: async ({ database, query }) => {
+    requestOnDatabase: async ({ database, query, params }) => {
       let container: StartedTestContainer | null = null;
 
       if (dockerEnvironment !== null) {
@@ -156,7 +156,9 @@ export default (on: Cypress.PluginEvents): void => {
         user: 'centreon'
       });
 
-      const [rows, fields] = await client.execute(query);
+      const [rows, fields] = params
+        ? await client.execute(query, params)
+        : await client.execute(query);
 
       await client.end();
 
