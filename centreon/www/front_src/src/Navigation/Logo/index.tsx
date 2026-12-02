@@ -18,22 +18,23 @@ const tagline =
 
 const viewBoxes = { full: '8 8 173.69 35', mini: '8 8 30 35' };
 
-// Navy on the light page, white in dark mode. The glyph stays 7px from the
-// edge of the menu in both modes.
+// Navy on the light page, white in dark mode. The glyph fills the 24px box
+// of the menu icons below it (28px tall), 10px from the edge of the menu, so
+// that it is aligned with them in both modes.
 const Logo = ({ onClick, isMiniLogo }: Props): JSX.Element => {
   const { t } = useTranslation();
 
   return (
     <button
       aria-label={t(labelCentreonLogo)}
-      className="flex cursor-pointer items-center border-0 bg-transparent p-0 pl-[7px] text-background-navigation dark:text-white"
+      className="flex cursor-pointer items-center border-0 bg-transparent p-0 pl-[10px] text-background-navigation dark:text-white"
       onClick={onClick}
       title={t(labelCentreonLogo)}
       type="button"
     >
       <svg
         aria-hidden="true"
-        className={`h-[35px] fill-current ${isMiniLogo ? 'w-[30px]' : 'w-[174px]'}`}
+        className={`h-7 fill-current ${isMiniLogo ? 'w-6' : 'w-[139px]'}`}
         viewBox={isMiniLogo ? viewBoxes.mini : viewBoxes.full}
       >
         <path d={glyph} />
