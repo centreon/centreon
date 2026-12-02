@@ -33,7 +33,6 @@ use CentreonModule\Infrastructure\Service\CentreonModuleService;
 use CentreonModule\ServiceProvider;
 use DAMA\DoctrineTestBundle\PHPUnit\SkipDatabaseRollback;
 use Doctrine\DBAL\Connection;
-use Doctrine\Migrations\DependencyFactory;
 use Doctrine\Migrations\Version\Direction;
 use Doctrine\Migrations\Version\ExecutionResult;
 use Doctrine\Migrations\Version\Version;
@@ -256,10 +255,13 @@ final class LegacyModuleRepositoryTest extends KernelTestCase
     #[SkipDatabaseRollback]
     public function testCountsTheExecutedMigrationsOfAModuleAndNoneBeforeItsFirstRun(): void
     {
-        $this->recordExecutedMigrations(self::FIXTURE_MODULE, ['CentreonLauncherFixture\Migrations\Version20260101000001']);
+        $this->recordExecutedMigrations(self::FIXTURE_MODULE, [
+            'CentreonLauncherFixture\Migrations\Version20260101000001',
+            'CentreonLauncherFixture\Migrations\Version20260101000002',
+        ]);
 
         try {
-            self::assertSame(1, $this->repository()->countExecutedMigrations(self::FIXTURE_MODULE));
+            self::assertSame(2, $this->repository()->countExecutedMigrations(self::FIXTURE_MODULE));
             self::assertSame(0, $this->repository()->countExecutedMigrations($this->module('never-run')));
         } finally {
             $this->dropMetadataTable(self::FIXTURE_MODULE);
@@ -289,37 +291,27 @@ final class LegacyModuleRepositoryTest extends KernelTestCase
     private function recordExecutedMigrations(string $module, array $versions): void
     {
         $this->dropMetadataTable($module);
-        $this->withMigrationFactory($module, true, static function (DependencyFactory $factory) use ($versions): void {
-            foreach ($versions as $version) {
-                $factory->getMetadataStorage()->complete(new ExecutionResult(new Version($version), Direction::UP, new \DateTimeImmutable()));
-            }
-        });
-    }
-
-    private function dropMetadataTable(string $module): void
-    {
-        $this->withMigrationFactory($module, false, static function (DependencyFactory $factory) use ($module): void {
-            $connection = $factory->getConnection();
-            $connection->executeStatement('DROP TABLE IF EXISTS ' . $connection->quoteSingleIdentifier(MigrationSet::module($module)->metadataTable()));
-        });
-    }
-
-    /**
-     * @param \Closure(DependencyFactory): void $use
-     */
-    private function withMigrationFactory(string $module, bool $initialize, \Closure $use): void
-    {
         $connections = self::getContainer()->get('doctrine');
         self::assertInstanceOf(ConnectionRegistry::class, $connections);
         $set = MigrationSet::module($module);
         $provider = new MigrationFactoryProvider($connections, new NullLogger(), '26.12.0');
-        $factory = $provider->create($set, (new MigrationSetRegistry('/nonexistent', self::FIXTURE_MODULES_DIR, new NullLogger()))->configuration($set), $set->migrationStep(), $initialize);
+        $factory = $provider->create($set, (new MigrationSetRegistry('/nonexistent', self::FIXTURE_MODULES_DIR, new NullLogger()))->configuration($set), $set->migrationStep(), true);
 
         try {
-            $use($factory);
+            foreach ($versions as $version) {
+                $factory->getMetadataStorage()->complete(new ExecutionResult(new Version($version), Direction::UP, new \DateTimeImmutable()));
+            }
         } finally {
             $provider->release($factory);
         }
+    }
+
+    /**
+     * Outside the engine: it refuses a table holding versions the module does not ship.
+     */
+    private function dropMetadataTable(string $module): void
+    {
+        $this->connection->executeStatement('DROP TABLE IF EXISTS ' . $this->connection->quoteSingleIdentifier(MigrationSet::module($module)->metadataTable()));
     }
 
     /**
