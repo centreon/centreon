@@ -259,6 +259,14 @@ jobs:
           docker tag "$SLIM_IMAGE_NAME:$IMAGE_TAG" "docker.centreon.com/centreon/$SLIM_IMAGE_NAME:$IMAGE_TAG"
         shell: bash
 
+      # authenticated ghcr pulls (keycloak, ldap...): no anonymous token per pull
+      - name: Login to ghcr.io
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       # Registry errors must fail here, not inside cy.startContainers().
       - name: Pull test images
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
