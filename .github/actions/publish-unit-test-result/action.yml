@@ -18,5 +18,5 @@ runs:
         ignore_runs: true
         check_run_annotations: none
         job_summary: false
-        junit_files: "${{ inputs.path }}"
+        files: "${{ inputs.path }}"
         fail_on: nothing
