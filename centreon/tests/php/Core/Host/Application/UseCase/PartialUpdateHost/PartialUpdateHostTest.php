@@ -62,6 +62,7 @@ use Core\HostGroup\Application\Repository\ReadHostGroupRepositoryInterface;
 use Core\HostGroup\Application\Repository\WriteHostGroupRepositoryInterface;
 use Core\HostGroup\Domain\Model\HostGroup;
 use Core\Infrastructure\Common\Presenter\PresenterFormatterInterface;
+use Core\Macro\Application\HostMacroActionLogWriter;
 use Core\Macro\Application\Repository\ReadHostMacroRepositoryInterface;
 use Core\Macro\Application\Repository\WriteHostMacroRepositoryInterface;
 use Core\Macro\Domain\Model\Macro;
@@ -69,6 +70,7 @@ use Core\MonitoringServer\Application\Repository\WriteMonitoringServerRepository
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 use Core\Security\AccessGroup\Application\Repository\WriteAccessGroupRepositoryInterface;
 use Tests\Core\Host\Infrastructure\API\PartialUpdateHost\PartialUpdateHostPresenterStub;
+use Tests\Core\Macro\Application\Double\SpyWriteActionLogRepository;
 
 beforeEach(function (): void {
     $this->presenter = new PartialUpdateHostPresenterStub($this->createMock(PresenterFormatterInterface::class));
@@ -97,6 +99,7 @@ beforeEach(function (): void {
         writeAccessGroupRepository: $this->writeAccessGroupRepository = $this->createMock(WriteAccessGroupRepositoryInterface::class),
         adminResolver: $this->adminResolver = $this->createMock(AdminResolver::class),
         hostTemplateServicesCleaner: $this->hostTemplateServicesCleaner = $this->createMock(HostTemplateServicesCleaner::class),
+        hostMacroActionLogWriter: new HostMacroActionLogWriter($this->actionLogRepository = new SpyWriteActionLogRepository()),
     );
 
     $this->inheritanceModeOption = new Option();
@@ -1132,6 +1135,8 @@ it('should delete a command macro from an inherited check command when its value
     ($this->useCase)($this->request, $this->presenter, $this->hostId);
 
     expect($this->presenter->response)->toBeInstanceOf(NoContentResponse::class);
+    // The deleted macro is written in the action log: the host has no macro left.
+    expect($this->actionLogRepository->details)->toBe([1 => ['macroInput' => '', 'macroValue' => '']]);
 });
 
 it('should not save a command macro inherited from a parent template when its value is left empty', function (): void {
@@ -1187,6 +1192,8 @@ it('should not save a command macro inherited from a parent template when its va
     ($this->useCase)($this->request, $this->presenter, $this->hostId);
 
     expect($this->presenter->response)->toBeInstanceOf(NoContentResponse::class);
+    // Nothing changed on the macros: no action log.
+    expect($this->actionLogRepository->actionLogs)->toBe([]);
 });
 
 it('should add a command macro inherited from a parent template when its value is filled', function (): void {
