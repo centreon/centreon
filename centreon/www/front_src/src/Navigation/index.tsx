@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { NavigationMenu } from '../components/NavigationMenu';
+import routeMap from '../reactRoutes/routeMap';
 import { adaptNavigation } from './adaptNavigation';
 import { getSelectedRoute } from './getSelectedRoute';
 import Logo from './Logo';
@@ -16,8 +17,6 @@ import {
   labelExpandMenu,
   labelMainNavigation
 } from './translatedLabels';
-
-const homeRoute = '/';
 
 const Navigation = (): JSX.Element => {
   const { t } = useTranslation();
@@ -51,7 +50,7 @@ const Navigation = (): JSX.Element => {
     <NavigationMenu
       header={
         <div className="flex h-12 shrink-0 items-center">
-          <Logo isMiniLogo={!isOpen} onClick={() => navigate(homeRoute)} />
+          <Logo isMiniLogo={!isOpen} onClick={() => navigate(routeMap.about)} />
         </div>
       }
       isOpen={isOpen}
