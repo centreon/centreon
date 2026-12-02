@@ -19,6 +19,7 @@ api_platform:
         App\MonitoringConfiguration\Domain\Exception\VaultPurgeFailedException: 502 # the change is committed, only the vault (an upstream dependency) failed
         App\MonitoringConfiguration\Domain\Exception\VaultWriteFailedException: 502 # nothing was saved, the vault (an upstream dependency) failed first
         App\Security\Domain\Exception\CredentialDisabledException: 401
+        App\Upgrade\Domain\Exception\MigrationSetBusyException: 409
 
     defaults:
         stateless: false # Cannot set it to "true" yet, because of the session login mecanism
