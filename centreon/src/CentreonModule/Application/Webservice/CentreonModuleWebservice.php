@@ -26,6 +26,7 @@ use Centreon\Application\DataRepresenter\Bulk;
 use Centreon\Application\DataRepresenter\Response;
 use Centreon\Infrastructure\Webservice;
 use CentreonLegacy\Core\Cache\CacheClearer;
+use CentreonLegacy\Core\Cache\PendingCacheClearRepository;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\Application\DataRepresenter\ModuleDetailEntity;
 use CentreonModule\Application\DataRepresenter\ModuleEntity;
@@ -82,6 +83,19 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
             $updated = false;
         } elseif ($updated) {
             $updated = null;
+        }
+
+        // A batch left before its final clear: its modules are listed up to date, nothing else would clear.
+        try {
+            if ($this->pendingCacheClear()->isPending()) {
+                $this->clearCache();
+            }
+        } catch (\Throwable $e) {
+            LoggerUpgrade::create()->error(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                'Clearing the cache a batch of module updates left pending failed',
+                $e
+            );
         }
 
         $list = $this->getDi()[ServiceProvider::CENTREON_MODULE]
@@ -174,6 +188,14 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
 
+        if ($type === ModuleSource::TYPE) {
+            // The platform update one: a module upgraded twice at once replays its scripts. Released with the request.
+            $lock = $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_LOCK_FACTORY]->createLock('update-centreon');
+            if (! $lock->acquire()) {
+                return new Response(new UpdateAction(null, 'Another update is running: try again once it ends.'), false);
+            }
+        }
+
         $status = false;
         $result = null;
         $entity = null;
@@ -182,6 +204,7 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $moduleService = $this->getDi()[ServiceProvider::CENTREON_MODULE];
         /** @var CacheClearer $cacheClearer */
         $cacheClearer = $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER];
+        $clearsCache = $type === ModuleSource::TYPE && (($request['clearCache'] ?? '1') !== '0' || ! $this->deferCacheClear($id));
 
         try {
             // One clear for the module and its dependencies.
@@ -195,10 +218,10 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
             $result = new UpdateAction(null, $e->getMessage());
         }
 
-        // Even after a failure: dependencies may be upgraded. A batch defers it to clearCache.
-        if ($type === ModuleSource::TYPE && ($request['clearCache'] ?? '1') !== '0') {
+        // Even after a failure: dependencies may be upgraded.
+        if ($clearsCache) {
             try {
-                $cacheClearer->clear();
+                $this->clearCache();
             } catch (\Throwable $e) {
                 LoggerUpgrade::create()->error(
                     InstalledVersions::getRootPackage()['pretty_version'],
@@ -224,7 +247,7 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     public function postClearCache()
     {
         try {
-            $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER]->clear();
+            $this->clearCache();
         } catch (\Throwable $e) {
             LoggerUpgrade::create()->error(
                 InstalledVersions::getRootPackage()['pretty_version'],
@@ -276,5 +299,58 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     public static function getName(): string
     {
         return 'centreon_module';
+    }
+
+    /**
+     * Recorded before the update: the batch may never send its final clear.
+     *
+     * @return bool false when it cannot be recorded, so the update clears the cache itself
+     */
+    private function deferCacheClear(string $module): bool
+    {
+        try {
+            $this->pendingCacheClear()->markPending();
+
+            return true;
+        } catch (\Throwable $e) {
+            LoggerUpgrade::create()->error(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                sprintf('Deferring the cache clear of the "%s" module update failed', $module),
+                $e
+            );
+
+            return false;
+        }
+    }
+
+    /**
+     * Forgotten first: an update deferring its clear meanwhile keeps it pending.
+     */
+    private function clearCache(): void
+    {
+        $pendingCacheClear = $this->pendingCacheClear();
+        try {
+            $pendingCacheClear->forget();
+        } catch (\Throwable $e) {
+            // Left pending: the next listing clears once more.
+            LoggerUpgrade::create()->warning(InstalledVersions::getRootPackage()['pretty_version'], $e->getMessage(), $e);
+        }
+
+        try {
+            $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER]->clear();
+        } catch (\Throwable $e) {
+            try {
+                $pendingCacheClear->markPending();
+            } catch (\Throwable $markFailure) {
+                LoggerUpgrade::create()->error(InstalledVersions::getRootPackage()['pretty_version'], $markFailure->getMessage(), $markFailure);
+            }
+
+            throw $e;
+        }
+    }
+
+    private function pendingCacheClear(): PendingCacheClearRepository
+    {
+        return $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_PENDING_CACHE_CLEAR];
     }
 }

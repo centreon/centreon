@@ -29,6 +29,8 @@ class Installer extends Module
     public function install()
     {
         $this->assertMigrationsCanRun();
+        // Left behind by a removal that could not forget it.
+        $this->forgetUpgradeHistory();
         $id = $this->installModuleConfiguration();
         $this->installPhpFiles(true);
         $this->installSqlFiles();

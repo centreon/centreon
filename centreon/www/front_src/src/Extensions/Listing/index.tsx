@@ -38,6 +38,7 @@ import usePlatformVersions from '../../Main/usePlatformVersions';
 import useNavigation from '../../Navigation/useNavigation';
 import { appliedFilterCriteriasAtom } from '../Filter/filterAtoms';
 import {
+  labelExtensionFailure,
   labelInstallAll,
   labelUnexpectedResponse,
   labelUpdateAll,
@@ -140,27 +141,38 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
     string
   >({
     decoder: actionResultDecoder,
+    defaultFailureMessage: t(labelUnexpectedResponse),
     getEndpoint: (endpoint) => endpoint,
     // Reported below: its own snackbar only shows the last request of a batch.
     httpCodesBypassErrorSnackbar: range(0, 600),
     method: Method.POST
   });
 
+  // During "Update all", a failure names its extension.
   const isActionSuccessful = (
-    response: ActionResult | ResponseError | null
+    response: ActionResult | ResponseError | null,
+    id?: string
   ): boolean => {
+    const showFailure = (message?: string | null): void => {
+      const reason = message || t(labelUnexpectedResponse);
+
+      showErrorMessage(
+        isNil(id) ? reason : t(labelExtensionFailure, { id, message: reason })
+      );
+    };
+
     if (isNil(response)) {
-      showErrorMessage(t(labelUnexpectedResponse));
+      showFailure();
 
       return false;
     }
     if ((response as ResponseError).isError) {
-      showErrorMessage((response as ResponseError).message);
+      showFailure((response as ResponseError).message);
 
       return false;
     }
     if (!(response as ActionResult).status) {
-      showErrorMessage((response as ActionResult).result?.message ?? '');
+      showFailure((response as ActionResult).result?.message);
 
       return false;
     }
@@ -272,7 +284,7 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
             type
           })
         }).then((response) => {
-          if (isActionSuccessful(response)) {
+          if (isActionSuccessful(response, id)) {
             showSuccessMessage(t(labelUpdateSucceeded));
           }
         })

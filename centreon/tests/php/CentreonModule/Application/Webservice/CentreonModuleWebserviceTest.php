@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace CentreonModule\Application\Webservice;
 
 use CentreonLegacy\Core\Cache\CacheClearer;
+use CentreonLegacy\Core\Cache\PendingCacheClearRepository;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\Infrastructure\Entity\Module;
 use CentreonModule\Infrastructure\Service\CentreonModuleService;
@@ -31,6 +32,9 @@ use CentreonModule\ServiceProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Pimple\Container;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\InMemoryStore;
+use Tests\CentreonLegacy\Core\Module\Double\InMemoryOptionsConnection;
 
 class CentreonModuleWebserviceTest extends TestCase
 {
@@ -42,6 +46,10 @@ class CentreonModuleWebserviceTest extends TestCase
     private CentreonModuleService&MockObject $moduleService;
 
     private CentreonModuleWebservice $webservice;
+
+    private InMemoryOptionsConnection $options;
+
+    private LockFactory $lockFactory;
 
     protected function setUp(): void
     {
@@ -55,10 +63,8 @@ class CentreonModuleWebserviceTest extends TestCase
             }
         };
         $this->moduleService = $this->createMock(CentreonModuleService::class);
-
-        $container = new Container();
-        $container[ServiceProvider::CENTREON_MODULE] = $this->moduleService;
-        $container[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER] = $this->cacheClearer;
+        $this->options = new InMemoryOptionsConnection();
+        $this->lockFactory = new LockFactory(new InMemoryStore());
 
         $this->webservice = new class () extends CentreonModuleWebservice {
             // The parent constructor opens a database connection the actions under test do not use.
@@ -66,7 +72,7 @@ class CentreonModuleWebserviceTest extends TestCase
             {
             }
         };
-        $this->webservice->setDi($container);
+        $this->webservice->setDi($this->container($this->cacheClearer));
     }
 
     protected function tearDown(): void
@@ -102,6 +108,41 @@ class CentreonModuleWebserviceTest extends TestCase
 
         $this->assertTrue($this->webservice->postUpdate()->jsonSerialize()['status']);
         $this->assertSame([], $this->cacheClearer->commands);
+        $this->assertTrue($this->pendingCacheClear()->isPending(), 'Kept until the caller clears: it may never do so');
+    }
+
+    public function testAnUpdateClearsTheCachesItselfWhenItCannotLeaveThemToTheCaller(): void
+    {
+        $_GET = ['id' => 'bam', 'type' => 'module', 'clearCache' => '0'];
+        $this->options->failOn('INSERT', new \RuntimeException('Lock wait timeout exceeded'));
+        $this->moduleService->method('update')->willReturn($this->module('bam'));
+
+        $this->assertTrue($this->webservice->postUpdate()->jsonSerialize()['status']);
+        $this->assertSame(self::BOTH_CLEARS, $this->cacheClearer->commands);
+    }
+
+    public function testRefusesAModuleUpdateWhileAnotherUpdateRuns(): void
+    {
+        $_GET = ['id' => 'bam', 'type' => 'module'];
+        $runningUpdate = $this->lockFactory->createLock('update-centreon');
+        $runningUpdate->acquire();
+        $this->moduleService->expects($this->never())->method('update');
+
+        $response = $this->webservice->postUpdate()->jsonSerialize();
+
+        $this->assertFalse($response['status']);
+        $this->assertSame('Another update is running: try again once it ends.', $response['result']->jsonSerialize()['message']);
+        $this->assertSame([], $this->cacheClearer->commands);
+    }
+
+    public function testAModuleUpdateReleasesTheUpdateLock(): void
+    {
+        $_GET = ['id' => 'bam', 'type' => 'module'];
+        $this->moduleService->method('update')->willReturn($this->module('bam'));
+
+        $this->webservice->postUpdate();
+
+        $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire());
     }
 
     public function testUpdatingAWidgetDoesNotClearTheCaches(): void
@@ -129,15 +170,7 @@ class CentreonModuleWebserviceTest extends TestCase
     {
         $_GET = ['id' => 'bam', 'type' => 'module'];
         $this->moduleService->method('update')->willReturn($this->module('bam'));
-        $container = new Container();
-        $container[ServiceProvider::CENTREON_MODULE] = $this->moduleService;
-        $container[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER] = new class () extends CacheClearer {
-            protected function run(array $command): void
-            {
-                throw new \Symfony\Component\Process\Exception\RuntimeException('cache:clear failed');
-            }
-        };
-        $this->webservice->setDi($container);
+        $this->webservice->setDi($this->container($this->failingCacheClearer()));
 
         $response = $this->webservice->postUpdate()->jsonSerialize();
 
@@ -168,27 +201,52 @@ class CentreonModuleWebserviceTest extends TestCase
 
     public function testClearingTheCachesEndsABatch(): void
     {
+        $this->pendingCacheClear()->markPending();
+
         $response = $this->webservice->postClearCache()->jsonSerialize();
 
         $this->assertTrue($response['status']);
         $this->assertSame(self::BOTH_CLEARS, $this->cacheClearer->commands);
+        $this->assertFalse($this->pendingCacheClear()->isPending());
+    }
+
+    public function testListingClearsTheCachesABatchLeftPending(): void
+    {
+        $this->pendingCacheClear()->markPending();
+        $this->moduleService->method('getList')->willReturn([]);
+
+        $this->assertTrue($this->webservice->getList()->jsonSerialize()['status']);
+        $this->assertSame(self::BOTH_CLEARS, $this->cacheClearer->commands);
+        $this->assertFalse($this->pendingCacheClear()->isPending());
+    }
+
+    public function testListingDoesNotClearTheCachesWhenNothingIsPending(): void
+    {
+        $this->moduleService->method('getList')->willReturn([]);
+
+        $this->assertTrue($this->webservice->getList()->jsonSerialize()['status']);
+        $this->assertSame([], $this->cacheClearer->commands);
+    }
+
+    public function testListingStillListsWhenThePendingClearFails(): void
+    {
+        $this->webservice->setDi($this->container($this->failingCacheClearer()));
+        $this->pendingCacheClear()->markPending();
+        $this->moduleService->method('getList')->willReturn([]);
+
+        $this->assertTrue($this->webservice->getList()->jsonSerialize()['status']);
+        $this->assertTrue($this->pendingCacheClear()->isPending(), 'Kept for the next listing');
     }
 
     public function testACacheClearFailureIsReported(): void
     {
-        $container = new Container();
-        $container[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER] = new class () extends CacheClearer {
-            protected function run(array $command): void
-            {
-                throw new \Symfony\Component\Process\Exception\RuntimeException('cache:clear failed');
-            }
-        };
-        $this->webservice->setDi($container);
+        $this->webservice->setDi($this->container($this->failingCacheClearer()));
 
         $response = $this->webservice->postClearCache()->jsonSerialize();
 
         $this->assertFalse($response['status']);
         $this->assertSame('cache:clear failed', $response['result']->jsonSerialize()['message']);
+        $this->assertTrue($this->pendingCacheClear()->isPending(), 'Kept for the next listing');
     }
 
     private function module(string $id): Module
@@ -198,5 +256,31 @@ class CentreonModuleWebserviceTest extends TestCase
         $module->setName($id);
 
         return $module;
+    }
+
+    private function container(CacheClearer $cacheClearer): Container
+    {
+        $container = new Container();
+        $container[ServiceProvider::CENTREON_MODULE] = $this->moduleService;
+        $container[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER] = $cacheClearer;
+        $container[LegacyServiceProvider::CENTREON_LEGACY_PENDING_CACHE_CLEAR] = new PendingCacheClearRepository($this->options);
+        $container[LegacyServiceProvider::CENTREON_LEGACY_LOCK_FACTORY] = $this->lockFactory;
+
+        return $container;
+    }
+
+    private function pendingCacheClear(): PendingCacheClearRepository
+    {
+        return new PendingCacheClearRepository($this->options);
+    }
+
+    private function failingCacheClearer(): CacheClearer
+    {
+        return new class () extends CacheClearer {
+            protected function run(array $command): void
+            {
+                throw new \Symfony\Component\Process\Exception\RuntimeException('cache:clear failed');
+            }
+        };
     }
 }

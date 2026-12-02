@@ -98,8 +98,8 @@ export default () => {
         'list'
       ]);
       expect(button).toBeEnabled();
-      expect(await screen.findByText('Update failed')).toBeVisible();
-      expect(screen.getAllByText('Update failed')).toHaveLength(1);
+      expect(await screen.findByText(`${bam}: Update failed`)).toBeVisible();
+      expect(screen.getAllByText(`${bam}: Update failed`)).toHaveLength(1);
     });
 
     it('sends the remaining updates and the cache clear once the page is left', async () => {
@@ -132,7 +132,7 @@ export default () => {
       await userEvent.click(button);
       await waitForReloads(store);
 
-      expect(await screen.findByText('Update refused')).toBeVisible();
+      expect(await screen.findByText(`${bam}: Update refused`)).toBeVisible();
       expect(await screen.findByText('Cache clear refused')).toBeVisible();
       expect(screen.getAllByText(labelUpdateSucceeded)).toHaveLength(1);
     });
@@ -145,8 +145,36 @@ export default () => {
       await userEvent.click(button);
       await waitForReloads(store);
 
-      expect(await screen.findByText(labelUnexpectedResponse)).toBeVisible();
+      expect(
+        await screen.findByText(`${bam}: ${labelUnexpectedResponse}`)
+      ).toBeVisible();
       expect(screen.getAllByText(labelUpdateSucceeded)).toHaveLength(1);
+    });
+
+    it('reports a refused update that gives no reason', async () => {
+      const { button, store } = await renderOutdatedModules({
+        resultlessUpdateId: bam
+      });
+
+      await userEvent.click(button);
+      await waitForReloads(store);
+
+      expect(
+        await screen.findByText(`${bam}: ${labelUnexpectedResponse}`)
+      ).toBeVisible();
+    });
+
+    it('reports an HTTP error whose body carries no message', async () => {
+      const { button, store } = await renderOutdatedModules({
+        stringErrorUpdateId: bam
+      });
+
+      await userEvent.click(button);
+      await waitForReloads(store);
+
+      expect(
+        await screen.findByText(`${bam}: ${labelUnexpectedResponse}`)
+      ).toBeVisible();
     });
 
     it('resets the spinners when the list refresh fails', async () => {

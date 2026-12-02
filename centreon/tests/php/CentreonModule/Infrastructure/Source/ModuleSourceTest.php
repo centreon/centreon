@@ -157,14 +157,14 @@ class ModuleSourceTest extends TestCase
         $this->assertTrue($module->isUpdated());
     }
 
-    public function testAModuleWhoseNameCannotHaveMigrationsIsNeverHeldOutdatedByThem(): void
+    public function testAModuleWhoseNameCannotHaveTheMigrationsItShipsIsOutdated(): void
     {
         (new Filesystem())->dumpFile($this->centreonPath . 'www/modules/my-module/migrations/Version20260101000001.php', '<?php');
         $this->repository->method('findExecutedMigrations')->willReturn(null);
 
         $module = $this->source->createEntityFromConfig($this->centreonPath . 'www/modules/my-module/conf.php');
 
-        $this->assertTrue($module->isUpdated(), 'Its migrations cannot run: an update would never bring it up to date');
+        $this->assertFalse($module->isUpdated(), 'Its update reports why its migrations cannot run');
     }
 
     public function testFindsTheModulesWhenTheCentreonPathHasNoTrailingSlash(): void

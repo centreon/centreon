@@ -29,8 +29,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The Extension Manager reads the migrations a module executed to tell whether it is outdated.
+ * Under tests/php/App for its Infrastructure suite, the one with a database.
  */
-final class ExecutedModuleMigrationsTest extends TestCase
+final class ModulesInformationsRepositoryIntegrationTest extends TestCase
 {
     private const string TABLE = 'doctrine_migration_versions_centreon_history_fixture';
 

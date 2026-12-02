@@ -27,7 +27,6 @@ use Centreon\Test\Mock\DependencyInjector\ConfigurationDBProvider;
 use Centreon\Test\Mock\DependencyInjector\FilesystemProvider;
 use Centreon\Test\Mock\DependencyInjector\ServiceContainer;
 use CentreonLegacy\ServiceProvider;
-use Core\Common\Domain\Exception\RepositoryException;
 use Pimple\Psr11\Container;
 use Tests\CentreonLegacy\Core\Module\Double\InMemoryOptionsConnection;
 
@@ -129,43 +128,43 @@ class RemoverTest extends \PHPUnit\Framework\TestCase
         $this->assertCount(1, $options->rows, 'The upgrade progress is kept');
     }
 
-    public function testAModuleWhoseProgressCannotBeClearedStaysInstalled(): void
+    public function testAModuleWhoseProgressCannotBeClearedIsStillRemoved(): void
     {
+        // Its scripts dropped its tables: kept installed, a retry would replay them on nothing.
         $filesystem = $this->createMock(\Symfony\Component\Filesystem\Filesystem::class);
         $filesystem->method('exists')->willReturn(true);
         $this->container->registerProvider(new FilesystemProvider($filesystem));
-        // No DROP TABLE nor DELETE registered: running one would throw another error.
+        $removedRows = new \ArrayObject();
+        $this->db->addResultSet('DELETE FROM modules_informations WHERE id = :id ', [], null, static function () use ($removedRows): void {
+            $removedRows[] = 'my-module';
+        });
         $this->container->registerProvider(new ConfigurationDBProvider($this->db));
         $this->optionsWithAProgress()->failOn('DELETE', new \RuntimeException('Lock wait timeout exceeded'));
 
-        $this->expectException(RepositoryException::class);
-
-        (new Remover(new Container($this->container), $this->information, 'my-module', $this->utils))->remove();
+        $this->assertTrue((new Remover(new Container($this->container), $this->information, 'my-module', $this->utils))->remove());
+        $this->assertCount(1, $removedRows, 'Its row is removed');
     }
 
-    public function testAModuleWhoseHistoryCannotBeForgottenStaysInstalled(): void
+    public function testAModuleWhoseHistoryCannotBeForgottenIsStillRemoved(): void
     {
-        // Reinstalled with its history, it would skip its migrations.
         $filesystem = $this->createMock(\Symfony\Component\Filesystem\Filesystem::class);
         $filesystem->method('exists')->willReturn(true);
         $this->container->registerProvider(new FilesystemProvider($filesystem));
         $this->db = new class () extends CentreonDB {
-            public array $executedQueries = [];
-
             public function executeStatement(string $query, ?QueryParameters $queryParameters = null): int
             {
-                $this->executedQueries[] = $query;
-
                 throw new \RuntimeException('Lock wait timeout exceeded');
             }
         };
-        // No DELETE registered: removing the row would throw another error.
+        $removedRows = new \ArrayObject();
+        $this->db->addResultSet('DELETE FROM modules_informations WHERE id = :id ', [], null, static function () use ($removedRows): void {
+            $removedRows[] = 'my-module';
+        });
         $this->container->registerProvider(new ConfigurationDBProvider($this->db));
         $this->optionsWithAProgress();
 
-        $this->expectExceptionMessage('Lock wait timeout exceeded');
-
-        (new Remover(new Container($this->container), $this->information, 'my-module', $this->utils))->remove();
+        $this->assertTrue((new Remover(new Container($this->container), $this->information, 'my-module', $this->utils))->remove());
+        $this->assertCount(1, $removedRows, 'Its row is removed');
     }
 
     public function testRemoveLeavesTheTablesOfUnsupportedModuleNamesAlone(): void

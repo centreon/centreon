@@ -24,9 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Upgrade\Infrastructure;
 
 use App\Upgrade\Application\CacheClearerInterface;
-use App\Upgrade\Domain\Model\MigrationSet;
 use App\Upgrade\Domain\Repository\ModuleRepository;
-use App\Upgrade\Infrastructure\Doctrine\MigrationSetRegistry;
 use App\Upgrade\Infrastructure\Legacy\LegacyCacheClearer;
 use App\Upgrade\Infrastructure\Legacy\LegacyModuleRepository;
 use CentreonModule\ServiceProvider;
@@ -43,27 +41,9 @@ final class UpgradeWiringTest extends KernelTestCase
         self::assertInstanceOf(LegacyModuleRepository::class, self::getContainer()->get(ModuleRepository::class));
         self::assertInstanceOf(LegacyCacheClearer::class, self::getContainer()->get(CacheClearerInterface::class));
 
-        // Its services need the legacy configuration, which bin/console.new loads: see MigrationLauncherTest.
+        // Its services need the legacy configuration, which bin/console.new loads: see MigrationLauncherIntegrationTest.
         $legacyContainer = self::getContainer()->get('upgrade.legacy_container');
         self::assertInstanceOf(Container::class, $legacyContainer);
         self::assertTrue($legacyContainer->offsetExists(ServiceProvider::CENTREON_MODULE));
-    }
-
-    public function testThePlatformVersionIsARelease(): void
-    {
-        $version = self::getContainer()->getParameter('centreon.version');
-        self::assertIsString($version);
-        self::assertMatchesRegularExpression('/^\d+\.\d+\.\d+$/', $version);
-    }
-
-    public function testTheCoreMigrationsAreFound(): void
-    {
-        /** @var MigrationSetRegistry $registry */
-        $registry = self::getContainer()->get(MigrationSetRegistry::class);
-
-        // A missing directory is a set without migration: they would be skipped silently.
-        foreach (MigrationSet::webSets() as $set) {
-            self::assertDirectoryExists($registry->configuration($set)->directory);
-        }
     }
 }

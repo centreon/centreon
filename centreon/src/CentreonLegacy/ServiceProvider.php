@@ -23,6 +23,7 @@ namespace CentreonLegacy;
 
 use Centreon\Infrastructure\Provider\AutoloadServiceProviderInterface;
 use CentreonLegacy\Core\Cache\CacheClearer;
+use CentreonLegacy\Core\Cache\PendingCacheClearRepository;
 use CentreonLegacy\Core\Migration\MigrationLauncher;
 use CentreonLegacy\Core\Module;
 use CentreonLegacy\Core\Module\License;
@@ -31,6 +32,9 @@ use CentreonLegacy\Core\Widget;
 use Pimple\Container;
 use Pimple\Psr11\ServiceLocator;
 use Symfony\Component\Finder\Finder;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\FlockStore;
+use Symfony\Component\Lock\Store\SemaphoreStore;
 
 class ServiceProvider implements AutoloadServiceProviderInterface
 {
@@ -50,6 +54,8 @@ class ServiceProvider implements AutoloadServiceProviderInterface
     public const CENTREON_LEGACY_WIDGET_REMOVER = 'centreon.legacy.widget.remover';
     public const CENTREON_LEGACY_MIGRATION_LAUNCHER = 'centreon.legacy.migration.launcher';
     public const CENTREON_LEGACY_CACHE_CLEARER = 'centreon.legacy.cache.clearer';
+    public const CENTREON_LEGACY_PENDING_CACHE_CLEAR = 'centreon.legacy.cache.pending_clear';
+    public const CENTREON_LEGACY_LOCK_FACTORY = 'centreon.legacy.lock_factory';
     public const CENTREON_LEGACY_MODULE_UPGRADE_PROGRESS = 'centreon.legacy.module.upgrade_progress';
     public const SYMFONY_FINDER = 'sf.finder';
 
@@ -87,6 +93,15 @@ class ServiceProvider implements AutoloadServiceProviderInterface
         // Shared: a suspension must reach every upgrader of the batch.
         $pimple[static::CENTREON_LEGACY_CACHE_CLEARER] = function (Container $container): CacheClearer {
             return new CacheClearer();
+        };
+
+        $pimple[static::CENTREON_LEGACY_PENDING_CACHE_CLEAR] = function (Container $container): PendingCacheClearRepository {
+            return new PendingCacheClearRepository($container['configuration_db']);
+        };
+
+        // The store the new kernel defaults to: its locks are shared with the platform update.
+        $pimple[static::CENTREON_LEGACY_LOCK_FACTORY] = function (Container $container): LockFactory {
+            return new LockFactory(SemaphoreStore::isSupported() ? new SemaphoreStore() : new FlockStore());
         };
 
         $this->registerConfiguration($pimple);
@@ -159,6 +174,7 @@ class ServiceProvider implements AutoloadServiceProviderInterface
                 ServiceProvider::CENTREON_LEGACY_UTILS,
                 ServiceProvider::CENTREON_LEGACY_MODULE_INFORMATION,
                 ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER,
+                ServiceProvider::CENTREON_LEGACY_MODULE_UPGRADE_PROGRESS,
             ];
 
             $locator = new ServiceLocator($container, $services);

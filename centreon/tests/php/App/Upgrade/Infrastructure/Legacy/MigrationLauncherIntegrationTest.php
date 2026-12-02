@@ -31,8 +31,9 @@ use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Spawns the new kernel console: needs its configuration and the database.
+ * Under tests/php/App for its Infrastructure suite, the one with a database.
  */
-final class MigrationLauncherTest extends TestCase
+final class MigrationLauncherIntegrationTest extends TestCase
 {
     private const string MODULE = 'centreon-launcher-fixture';
 

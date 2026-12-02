@@ -31,8 +31,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The legacy module upgrader keeps its progress in the configuration database.
+ * Under tests/php/App for its Infrastructure suite, the one with a database.
  */
-final class ModuleUpgradeProgressTest extends TestCase
+final class ModuleUpgradeProgressRepositoryIntegrationTest extends TestCase
 {
     private const string MODULE = 'centreon-progress-fixture';
 
