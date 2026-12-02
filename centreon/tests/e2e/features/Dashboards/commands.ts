@@ -422,46 +422,31 @@ Cypress.Commands.add(
     index: number,
     expectedColors: Array<string>,
     expectedValues: Array<string>,
-    alternativeValues: Array<string> = [],
-    secondAlternativeValues: Array<string> = []
+    alternativeValues: Array<string> = []
   ): Cypress.Chainable => {
-    cy.get('[data-testid="Legend"] > *')
+    const possibleValues = [expectedValues, alternativeValues]
+      .filter((values) => values.length > 0)
+      .map((values) => values.join(' | '));
+
+    // A should callback is retried until the widget shows the expected values.
+    return cy
+      .get('[data-testid="Legend"] > *')
       .eq(index)
-      .each((legendItem) => {
-        cy.wrap(legendItem)
-          .find('[class*=legendItem] a')
-          .then((aTags) => {
-            aTags.each((i, aTag) => {
-              cy.wrap(aTag)
-                .find('div')
-                .invoke('attr', 'style')
-                .then((style) => {
-                  expect(style).to.contain(expectedColors[i]);
-                });
+      .should((legend) => {
+        const items = legend.find('[class*=legendItem] a').toArray();
 
-              cy.wrap(aTag)
-                .next('p')
-                .invoke('text')
-                .then((text) => {
-                  const possibleValues = [expectedValues[i]];
+        items.forEach((item, i) => {
+          expect(Cypress.$(item).find('div').attr('style')).to.contain(
+            expectedColors[i]
+          );
+        });
 
-                  if (alternativeValues[i]) {
-                    possibleValues.push(alternativeValues[i]);
-                  }
+        const values = items.map((item) =>
+          Cypress.$(item).next('p').text().trim()
+        );
 
-                  if (secondAlternativeValues[i]) {
-                    possibleValues.push(secondAlternativeValues[i]);
-                  }
-
-                  expect(text.trim()).to.match(
-                    new RegExp(possibleValues.join('|'))
-                  );
-                });
-            });
-          });
+        expect(possibleValues).to.include(values.join(' | '));
       });
-
-    return cy;
   }
 );
 
@@ -674,8 +659,7 @@ declare global {
         index: number,
         expectedColors: Array<string>,
         expectedValue: Array<string>,
-        alternativeValues?: Array<string>,
-        secondAlternativeValues?: Array<string>
+        alternativeValues?: Array<string>
       ) => Cypress.Chainable;
       visitDashboard: (name: string) => Cypress.Chainable;
       visitDashboards: () => Cypress.Chainable;

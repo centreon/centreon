@@ -154,7 +154,7 @@ runs:
         # Get previous and new version tags for components
         # If release: all component tags should be checked and compared
         # If hotfix: only the hotfix components tags should be checked and compared
-        for component in ${COMPONENTS_OSS[@]}; do
+        for component in "${COMPONENTS_OSS[@]}"; do
 
           # get PREVIOUS_MAJOR_VERSION and PREVIOUS_MINOR_VERSION
           PREVIOUS_MAJOR_VERSION=$(git show $PREVIOUS_STABLE_BUNDLE_TAG:.version |grep MAJOR | cut -d '=' -f2)
@@ -253,7 +253,8 @@ runs:
         # Add new component release tags on release branch for each release component
         # Abort if no tags or existing tag
         echo "Creating component release tags on branch $RELEASE_BRANCH."
-        for TAG in ${NEW_STABLE_TAGS[@]}; do
+        read -r -a NEW_STABLE_TAG_LIST <<< "$NEW_STABLE_TAGS"
+        for TAG in "${NEW_STABLE_TAG_LIST[@]}"; do
           if [[ -z "$(git tag --list "$TAG" | head -n 1)" && -n "$TAG" ]]; then
 
             # Push local component tags as centreon_technique to generate a tag event
@@ -290,7 +291,8 @@ runs:
         # Create GITHUB release for each release components
         # Abort if no tags
         echo "Creating GITHUB releases."
-        for TAG in ${NEW_STABLE_TAGS[@]}; do
+        read -r -a NEW_STABLE_TAG_LIST <<< "$NEW_STABLE_TAGS"
+        for TAG in "${NEW_STABLE_TAG_LIST[@]}"; do
           if [ -n "$TAG" ]; then
             echo "Creating GITHUB release with title $TAG for tag $TAG targeting branch $RELEASE_BRANCH."
             gh release create "$TAG" --target "$RELEASE_BRANCH" --title "$TAG" --verify-tag
@@ -344,9 +346,7 @@ runs:
         # Call JIRA to provide new jira versions to create
 
         # Rebuild NEW_STABLE_TAGS as an array
-        for i in ${NEW_STABLE_TAGS[@]}; do
-          NEW_RELEASE_TAGS+=("$i")
-        done
+        read -r -a NEW_RELEASE_TAGS <<< "$NEW_STABLE_TAGS"
 
         # Create new JIRA versions.
         # The version description is prefixed with the release type (hotfix or release) so the
@@ -364,7 +364,7 @@ runs:
 
         # Create JIRA version for each released component
         echo "Creating JIRA releases."
-        for TAG in ${NEW_RELEASE_TAGS[@]}; do
+        for TAG in "${NEW_RELEASE_TAGS[@]}"; do
           if [ -n "$TAG" ]; then
             echo "::notice::Creating JIRA release $TAG based on git release tag $TAG."
             # Build JSON with release information for JIRA API
