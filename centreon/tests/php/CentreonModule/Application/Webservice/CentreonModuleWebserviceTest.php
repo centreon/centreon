@@ -259,6 +259,27 @@ class CentreonModuleWebserviceTest extends TestCase
         $this->assertTrue($this->pendingCacheClear()->isPending(), 'The next listing clears');
     }
 
+    public function testTheClearStaysPendingUntilTheCachesAreCleared(): void
+    {
+        $options = $this->options;
+        $isPendingDuringTheClear = new \ArrayObject();
+        $this->webservice->setDi($this->container(new class ($options, $isPendingDuringTheClear) extends CacheClearer {
+            public function __construct(private InMemoryOptionsConnection $options, private \ArrayObject $isPendingDuringTheClear)
+            {
+            }
+
+            protected function run(array $command): void
+            {
+                $this->isPendingDuringTheClear[] = (new PendingCacheClearRepository($this->options))->isPending();
+            }
+        }));
+        $this->pendingCacheClear()->markPending();
+
+        $this->assertTrue($this->webservice->postClearCache()->jsonSerialize()['status']);
+        $this->assertSame([true, true], $isPendingDuringTheClear->getArrayCopy());
+        $this->assertFalse($this->pendingCacheClear()->isPending());
+    }
+
     public function testClearsTheCachesEvenWhenThePendingClearCannotBeForgotten(): void
     {
         $this->pendingCacheClear()->markPending();

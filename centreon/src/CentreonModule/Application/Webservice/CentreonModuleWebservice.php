@@ -369,13 +369,6 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     {
         $pendingCacheClear = $this->pendingCacheClear();
         try {
-            $pendingCacheClear->forget();
-        } catch (\Throwable $e) {
-            // Left pending: the next listing clears once more.
-            LoggerUpgrade::create()->warning(InstalledVersions::getRootPackage()['pretty_version'], $e->getMessage(), $e);
-        }
-
-        try {
             $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER]->clear();
         } catch (\Throwable $e) {
             try {
@@ -385,6 +378,13 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
             }
 
             throw $e;
+        }
+
+        // After the clear: a killed worker leaves it pending for the next listing.
+        try {
+            $pendingCacheClear->forget();
+        } catch (\Throwable $e) {
+            LoggerUpgrade::create()->warning(InstalledVersions::getRootPackage()['pretty_version'], $e->getMessage(), $e);
         }
     }
 
