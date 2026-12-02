@@ -40,7 +40,7 @@ class Step4 extends AbstractStep
 
     public function getBrokerParameters()
     {
-        $configuration = $this->getBaseConfiguration();
+        $configuration = array_replace($this->getBaseConfiguration(), $this->getBrokerConfiguration());
         $file = __DIR__ . '/../../../../../www/install/var/brokers/centreon-broker';
         $lines = explode("\n", file_get_contents($file));
 
@@ -69,7 +69,6 @@ class Step4 extends AbstractStep
 
     public function setBrokerConfiguration($parameters): void
     {
-        $configurationFile = __DIR__ . '/../../../../../www/install/tmp/broker.json';
-        file_put_contents($configurationFile, json_encode($parameters));
+        $this->savePrivateConfiguration('broker', $parameters);
     }
 }

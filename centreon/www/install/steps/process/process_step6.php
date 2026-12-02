@@ -19,15 +19,17 @@
  *
  */
 
-session_start();
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/../../../../bootstrap.php';
 require_once __DIR__ . '/../functions.php';
 require __DIR__ . '/../../../include/common/common-Func.php';
 
 use App\Shared\Infrastructure\Database\DatabaseTLSResolver;
 use CentreonLegacy\Core\Install\Step\Step6;
-
-define('SQL_ERROR_CODE_ACCESS_DENIED', 1698);
 
 $requiredParameters = [
     'db_configuration',
@@ -45,7 +47,7 @@ $err = [
     'vault_error' => '',
 ];
 
-$parameters = filter_input_array(INPUT_POST);
+$parameters = $input;
 
 foreach ($parameters as $name => $value) {
     if (in_array($name, $requiredParameters) && trim($value) == '') {
@@ -81,21 +83,24 @@ try {
     );
     checkMariaDBPrerequisite($link);
     $link = null;
-} catch (Exception $e) {
-    if ($e instanceof PDOException && (int) $e->getCode() === SQL_ERROR_CODE_ACCESS_DENIED) {
-        $err['connection']
-            = 'Please check the root database username and password. '
-            . 'If the problem persists, check that you have properly '
-            . '<a target="_blank" href="https://docs.centreon.com/docs/installation'
-            . '/installation-of-a-central-server/using-packages/#secure-the-database">secured your DBMS</a>';
+} catch (PDOException $e) {
+    $driverCode = (int) ($e->errorInfo[1] ?? $e->getCode());
+    if (in_array($driverCode, [1045, 1698], true)) {
+        $err['connection_field'] = 'root_user';
+        $err['connection'] = 'Access denied. Check the database administrator username and password.';
+    } elseif (in_array($driverCode, [2002, 2003, 2005], true)) {
+        $err['connection'] = 'Cannot reach the database server. Check the host, port and database service.';
     } else {
-        $err['connection'] = $e->getMessage();
+        $err['connection'] = 'Could not verify the connection to the database server.';
     }
+} catch (DomainException $e) {
+    $err['connection'] = 'This MariaDB version is too old for this Centreon release.';
 }
 
 if ($err['required'] === [] && $err['password'] && trim($err['connection']) == '') {
     $step = new Step6($dependencyInjector);
+    unset($parameters['db_password_confirm']);
     $step->setDatabaseConfiguration($parameters);
 }
 
-echo json_encode($err);
+return $err;

@@ -40,7 +40,6 @@ class Step5 extends AbstractStep
 
     public function setAdminConfiguration($parameters): void
     {
-        $configurationFile = __DIR__ . '/../../../../../www/install/tmp/admin.json';
-        file_put_contents($configurationFile, json_encode($parameters));
+        $this->savePrivateConfiguration('admin', $parameters);
     }
 }

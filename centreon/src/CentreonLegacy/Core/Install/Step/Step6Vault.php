@@ -40,7 +40,6 @@ class Step6Vault extends AbstractStep
 
     public function setVaultConfiguration(array $configuration): void
     {
-        $configurationFile = __DIR__ . '/../../../../../www/install/tmp/vault.json';
-        file_put_contents($configurationFile, json_encode($configuration));
+        $this->savePrivateConfiguration('vault', $configuration);
     }
 }

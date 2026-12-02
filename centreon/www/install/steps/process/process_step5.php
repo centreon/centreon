@@ -19,7 +19,11 @@
  *
  */
 
-session_start();
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/../../../../bootstrap.php';
 require_once __DIR__ . '/../../../class/centreonAuth.class.php';
 
@@ -28,7 +32,7 @@ $err = ['required' => [], 'email' => true, 'password' => true, 'password_securit
 $emailRegexp = "/^[a-zA-Z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
     . "(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/";
 
-$parameters = filter_input_array(INPUT_POST);
+$parameters = $input;
 foreach ($parameters as $name => $value) {
     if (trim($value) == '') {
         $err['required'][] = $name;
@@ -63,7 +67,8 @@ if (
 
 if ($err['required'] === [] && $err['password'] && $err['email'] && $err['password_security_policy']) {
     $step = new CentreonLegacy\Core\Install\Step\Step5($dependencyInjector);
+    unset($parameters['confirm_password']);
     $step->setAdminConfiguration($parameters);
 }
 
-echo json_encode($err);
+return $err;

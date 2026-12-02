@@ -40,13 +40,11 @@ class Step6 extends AbstractStep
 
     public function setDatabaseConfiguration($parameters): void
     {
-        $configurationFile = __DIR__ . '/../../../../../www/install/tmp/database.json';
-        file_put_contents($configurationFile, json_encode($parameters));
+        $this->savePrivateConfiguration('database', $parameters);
     }
 
     public function setVersion($version): void
     {
-        $configurationFile = __DIR__ . '/../../../../../www/install/tmp/version.json';
-        file_put_contents($configurationFile, json_encode($version));
+        $this->savePrivateConfiguration('version', $version);
     }
 }

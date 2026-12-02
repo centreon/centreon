@@ -1244,12 +1244,13 @@ function findKnowledgeBasePasswordFromVault(
 function migrateDatabaseCredentialsToVault(
     WriteVaultRepositoryInterface $writeVaultRepository,
 ): array {
-    $credentials = retrieveDatabaseCredentialsFromConfigFile();
+    $credentials = retrieveDatabaseCredentialsFromConfigFile(true);
     if (str_starts_with($credentials['username'], VaultConfiguration::VAULT_PATH_PATTERN)) {
         return [];
     }
 
     return $writeVaultRepository->upsert(null, [
+        'credential_format' => 'plain',
         VaultConfiguration::DATABASE_USERNAME_KEY => $credentials['username'],
         VaultConfiguration::DATABASE_PASSWORD_KEY => $credentials['password'],
     ]);
@@ -1262,7 +1263,7 @@ function migrateDatabaseCredentialsToVault(
  *
  * @return array{username: string, password: string
  */
-function retrieveDatabaseCredentialsFromConfigFile(): array
+function retrieveDatabaseCredentialsFromConfigFile(bool $logicalValues = false): array
 {
     if (! file_exists(_CENTREON_ETC_ . '/centreon.conf.php')
         || ($content = file_get_contents(_CENTREON_ETC_ . '/centreon.conf.php')) === false
@@ -1270,23 +1271,17 @@ function retrieveDatabaseCredentialsFromConfigFile(): array
         throw new Exception('Unable to retrieve content of file: ' . _CENTREON_ETC_ . '/centreon.conf.php');
     }
 
-    preg_match(
-        '/\$conf_centreon\[[\'\"]user[\'\"]\]\s*=\s*[\'\"](.*)[\'\"]\s*;/',
-        $content,
-        $matches
-    );
+    $credentials = [];
+    foreach (['user' => 'username', 'password' => 'password'] as $key => $name) {
+        $pattern = '/\$conf_centreon\[[\'"]' . $key . '[\'"]\]\s*=\s*([\'"])(.*)\1\s*;/';
+        if (! preg_match($pattern, $content, $matches)) {
+            throw new Exception('Unable to read database credentials from the Centreon configuration.');
+        }
+        // The installer writes single-quoted PHP literals. Vault needs their values, including literal quotes and backslashes.
+        $credentials[$name] = $logicalValues && $matches[1] === "'" ? decodeFromPhpSingleQuoted($matches[2]) : $matches[2];
+    }
 
-    $userContent = $matches[1];
-
-    preg_match(
-        '/\$conf_centreon\[[\'\"]password[\'\"]\]\s*=\s*[\'\"](.*)[\'\"]\s*;/',
-        $content,
-        $matches
-    );
-
-    $passwordContent = $matches[1];
-
-    return ['username' => $userContent, 'password' => $passwordContent];
+    return $credentials;
 }
 
 /**
@@ -1517,7 +1512,7 @@ function revertAndUpdateDatabaseCredentials(
     updateConfigFilesWithDbCredentials([
         'username' => $secrets[VaultConfiguration::DATABASE_USERNAME_KEY],
         'password' => $secrets[VaultConfiguration::DATABASE_PASSWORD_KEY],
-    ]);
+    ], ($secrets['credential_format'] ?? '') !== 'plain');
 
     // Make sure the plaintext was actually written back before deleting the Vault secret: if the
     // config rewrite silently no-oped (format drift), deleting the secret would lose the credentials.
@@ -1538,21 +1533,17 @@ function revertAndUpdateDatabaseCredentials(
  *
  * Reverse of {@see updateConfigFilesWithVaultPath()}.
  *
- * The credentials stored in Vault are the raw bytes {@see retrieveDatabaseCredentialsFromConfigFile()}
- * captured from centreon.conf.php, i.e. still in PHP single-quote escaped form. They are decoded to
- * their logical value once here, then each writer re-encodes them for its own file syntax. This keeps
- * a credential containing `"`, `$`, `@` or `\` from corrupting conf.pm / the YAML files.
+ * Older Vault entries contain PHP single-quoted literal bytes. Decode those entries before writing each file.
  *
  * @param array{username: string, password: string} $credentials
  *
  * @throws Exception
  */
-function updateConfigFilesWithDbCredentials(array $credentials): void
+function updateConfigFilesWithDbCredentials(array $credentials, bool $phpEscaped = true): void
 {
-    $credentials = [
-        'username' => decodeFromPhpSingleQuoted($credentials['username']),
-        'password' => decodeFromPhpSingleQuoted($credentials['password']),
-    ];
+    if ($phpEscaped) {
+        $credentials = array_map('decodeFromPhpSingleQuoted', $credentials);
+    }
 
     $featuresFileContent = file_get_contents(__DIR__ . '/../../../config/features.json');
     $featureFlagManager = new FeatureFlags(false, $featuresFileContent);

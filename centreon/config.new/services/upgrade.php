@@ -71,4 +71,5 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ]);
 
     $services->load('App\\Upgrade\\', __DIR__ . '/../../src/App/Upgrade');
+    $services->set(\App\Upgrade\Infrastructure\Legacy\WebUpgrade::class)->public();
 };

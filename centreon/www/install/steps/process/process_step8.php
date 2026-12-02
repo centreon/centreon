@@ -19,12 +19,16 @@
  *
  */
 
-session_start();
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/../../../../bootstrap.php';
 
 $result = [];
 
-$parameters = filter_input_array(INPUT_POST);
+$parameters = $input;
 
 if (isset($parameters['modules'])) {
     $utilsFactory = new CentreonLegacy\Core\Utils\Factory($dependencyInjector);
@@ -91,4 +95,4 @@ if (isset($parameters['widgets'])) {
     }
 }
 
-echo json_encode($result);
+return $result;

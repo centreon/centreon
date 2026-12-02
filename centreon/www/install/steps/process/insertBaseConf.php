@@ -19,7 +19,11 @@
  *
  */
 
-session_start();
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/../../../../bootstrap.php';
 require_once '../functions.php';
 
@@ -46,10 +50,9 @@ try {
         DatabaseTLSResolver::getTLSOptions()
     );
 } catch (PDOException $e) {
+    $return['precondition'] = 'Database connection failed. Check the service and its credentials.';
     $return['msg'] = $e->getMessage();
-    echo json_encode($return);
-
-    exit;
+    return $return;
 }
 
 /**
@@ -70,10 +73,10 @@ try {
         getGorgoneApiCredentialMacros(_CENTREON_ETC_ . '/../centreon-gorgone'),
     );
 
-    $utils->executeSqlFile(__DIR__ . '/../../insertMacros.sql', $macros);
-    $utils->executeSqlFile(__DIR__ . '/../../insertCommands.sql', $macros);
-    $utils->executeSqlFile(__DIR__ . '/../../insertTimeperiods.sql', $macros);
-    $utils->executeSqlFile(__DIR__ . '/../../var/baseconf/centreon-engine.sql', $macros);
+    $utils->executeSqlFile(__DIR__ . '/../../insertMacros.sql', $macros, quoteLiterals: true);
+    $utils->executeSqlFile(__DIR__ . '/../../insertCommands.sql', $macros, quoteLiterals: true);
+    $utils->executeSqlFile(__DIR__ . '/../../insertTimeperiods.sql', $macros, quoteLiterals: true);
+    $utils->executeSqlFile(__DIR__ . '/../../var/baseconf/centreon-engine.sql', $macros, quoteLiterals: true);
 
     $snowflake = new Snowflake(0, 0);
     $snowflake->setStartTimeStamp(SnowflakePollerUidGenerator::CUSTOM_EPOCH_MS);
@@ -81,9 +84,9 @@ try {
     $stmt->bindValue(':uid', (int) $snowflake->id(), PDO::PARAM_INT);
     $stmt->execute();
 
-    $utils->executeSqlFile(__DIR__ . '/../../var/baseconf/centreon-broker.sql', $macros);
-    $utils->executeSqlFile(__DIR__ . '/../../insertTopology.sql', $macros);
-    $utils->executeSqlFile(__DIR__ . '/../../insertBaseConf.sql', $macros);
+    $utils->executeSqlFile(__DIR__ . '/../../var/baseconf/centreon-broker.sql', $macros, quoteLiterals: true);
+    $utils->executeSqlFile(__DIR__ . '/../../insertTopology.sql', $macros, quoteLiterals: true);
+    $utils->executeSqlFile(__DIR__ . '/../../insertBaseConf.sql', $macros, quoteLiterals: true);
 
     /**
      * @var CentreonModuleService
@@ -97,9 +100,7 @@ try {
     }
 } catch (Exception $e) {
     $return['msg'] = $e->getMessage();
-    echo json_encode($return);
-
-    exit;
+    return $return;
 }
 
 $hostName = gethostname() ?: null;
@@ -127,7 +128,11 @@ if ($row = $centralServerQuery->fetch()) {
             '0'
         )
     ");
-    $stmt->bindValue(':centralAddress', $_SERVER['SERVER_ADDR'], PDO::PARAM_STR);
+    $address = $_SERVER['SERVER_ADDR'] ?? gethostbyname((string) $hostName);
+    if (! filter_var($address, FILTER_VALIDATE_IP)) {
+        throw new RuntimeException('Cannot determine the central server IP address.');
+    }
+    $stmt->bindValue(':centralAddress', $address, PDO::PARAM_STR);
     $stmt->bindValue(':hostname', $hostName, PDO::PARAM_STR);
     $stmt->bindValue(':name', $row['name'], PDO::PARAM_STR);
     $stmt->bindValue(':id', (int) $row['id'], PDO::PARAM_INT);
@@ -186,9 +191,7 @@ $statement = $link->prepare('SELECT timezone_id FROM timezone WHERE timezone_nam
 $statement->bindValue(':timezone_name', $timezone, PDO::PARAM_STR);
 if (! $statement->execute()) {
     $return['msg'] = _('Cannot get timezone information');
-    echo json_encode($return);
-
-    exit;
+    return $return;
 }
 if ($row = $statement->fetch(PDO::FETCH_ASSOC)) {
     $timezoneId = $row['timezone_id'];
@@ -206,20 +209,18 @@ $informationsTableInsert = "INSERT INTO `informations` (`key`,`value`) VALUES
 
 $link->exec($informationsTableInsert);
 
-splitQueries('../../insertACL.sql', ';', $link, '../../tmp/insertACL');
+if (splitQueries('../../insertACL.sql', ';', $link, '../../tmp/insertACL') !== '0') {
+    throw new RuntimeException('Cannot initialize access control lists.');
+}
 
 // Get Centreon version
 $res = $link->query("SELECT `value` FROM informations WHERE `key` = 'version'");
 if (! $res) {
     $return['msg'] = _('Cannot get Centreon version');
-    echo json_encode($return);
-
-    exit;
+    return $return;
 }
 $row = $res->fetch();
 $step->setVersion($row['value']);
 
 $return['result'] = 0;
-echo json_encode($return);
-
-exit;
+return $return;

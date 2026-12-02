@@ -19,6 +19,11 @@
  *
  */
 
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 use App\Kernel;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Input\ArgvInput;
@@ -66,15 +71,14 @@ try {
     $input = new ArgvInput(['', 'cache:clear']);
 
     $code = $application->run($input, $consoleOutput);
-    if (! is_null($message = extractErrorMessage($consoleOutput))) {
+    if ($code !== 0) {
+        $message = extractErrorMessage($consoleOutput) ?? 'Cache generation failed';
         throw new Exception($message);
     }
 } catch (Exception $e) {
     $return['result'] = 1;
     $return['msg'] = $e->getMessage();
-    echo json_encode($return);
-
-    exit;
+    return $return;
 }
 
-echo json_encode($return);
+return $return;

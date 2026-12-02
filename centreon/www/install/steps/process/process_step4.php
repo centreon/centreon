@@ -19,7 +19,11 @@
  *
  */
 
-session_start();
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/../../../../bootstrap.php';
 
 $step = new CentreonLegacy\Core\Install\Step\Step4($dependencyInjector);
@@ -27,8 +31,9 @@ $parametersConfiguration = $step->getBrokerParameters();
 
 $err = ['required' => [], 'directory_not_found' => [], 'file_not_found' => []];
 
-$parameters = filter_input_array(INPUT_POST);
-foreach ($parameters as $name => $value) {
+$parameters = $input;
+foreach ($parametersConfiguration as $name => $definition) {
+    $value = $parameters[$name] ?? '';
     if (trim($value) == '' && $parametersConfiguration[$name]['required'] == 1) {
         $err['required'][] = $name;
     } elseif (trim($value) != '' && $parametersConfiguration[$name]['type'] == 0) { // is directory
@@ -42,8 +47,8 @@ foreach ($parameters as $name => $value) {
     }
 }
 
-if ($err['file_not_found'] === [] && $err['file_not_found'] === [] && $err['file_not_found'] === []) {
+if ($err['file_not_found'] === [] && $err['required'] === [] && $err['directory_not_found'] === []) {
     $step->setBrokerConfiguration($parameters);
 }
 
-echo json_encode($err);
+return $err;

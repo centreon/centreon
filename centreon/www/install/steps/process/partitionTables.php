@@ -19,7 +19,11 @@
  *
  */
 
-session_start();
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/../../../../bootstrap.php';
 require_once '../functions.php';
 require_once '../../../../config/centreon.config.php';
@@ -39,9 +43,7 @@ $partEngine = new PartEngine();
 if (! $partEngine->isCompatible($database)) {
     $return['msg'] = '[' . date(DATE_RFC822) . '] '
         . "CRITICAL: MySQL server is not compatible with partitionning. MySQL version must be greater or equal to 5.1\n";
-    echo json_encode($return);
-
-    exit;
+    return $return;
 }
 
 $tables = ['data_bin', 'logs', 'log_archive_host', 'log_archive_service'];
@@ -61,12 +63,8 @@ try {
     }
 } catch (Exception $e) {
     $return['msg'] = preg_replace('/\n/', '', $e->getMessage());
-    echo json_encode($return);
-
-    exit;
+    return $return;
 }
 
 $return['result'] = 0;
-echo json_encode($return);
-
-exit;
+return $return;

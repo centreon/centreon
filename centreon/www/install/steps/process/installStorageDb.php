@@ -19,9 +19,13 @@
  *
  */
 
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 use App\Shared\Infrastructure\Database\DatabaseTLSResolver;
 
-session_start();
 require_once __DIR__ . '/../../../../bootstrap.php';
 require_once '../functions.php';
 
@@ -40,10 +44,9 @@ try {
         DatabaseTLSResolver::getTLSOptions()
     );
 } catch (PDOException $e) {
+    $return['precondition'] = 'Database connection failed. Check the service and its credentials.';
     $return['msg'] = $e->getMessage();
-    echo json_encode($return);
-
-    exit;
+    return $return;
 }
 
 try {
@@ -89,9 +92,7 @@ try {
     );
     if ($result != '0') {
         $return['msg'] = $result;
-        echo json_encode($return);
-
-        exit;
+        return $return;
     }
     $result = splitQueries(
         '../../installBroker.sql',
@@ -102,20 +103,12 @@ try {
     );
     if ($result != '0') {
         $return['msg'] = $result;
-        echo json_encode($return);
-
-        exit;
+        return $return;
     }
 } catch (Exception $e) {
-    if (! is_file('../../tmp/createTablesCentstorage')) {
-        $return['msg'] = $e->getMessage();
-        echo json_encode($return);
-
-        exit;
-    }
+    $return['msg'] = $e->getMessage();
+    return $return;
 }
 
 $return['result'] = 0;
-echo json_encode($return);
-
-exit;
+return $return;

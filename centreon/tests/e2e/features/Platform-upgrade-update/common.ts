@@ -582,56 +582,21 @@ When('administrator updates packages to current version', () => {
 
 When('administrator runs the update procedure', () => {
   prepareUpdateFileForUpgrade().then(() => {
-    cy.visit('/');
-
-    cy.wait('@getStep1', { timeout: 60000 }).then(() => {
-      cy.get('.btc.bt_info').should('be.visible').click();
+    cy.visit('/centreon/install/upgrade.php');
+    cy.contains('h1', 'Welcome');
+    cy.contains('button', 'Next').click();
+    cy.contains('h1', 'Prerequisites');
+    cy.get('.results .bad').should('not.exist');
+    cy.contains('button', 'Next').click();
+    cy.contains('h1', 'Review configuration');
+    cy.contains('dd', Cypress.env('installed_version'));
+    cy.contains('dt', 'Target version').next('dd').invoke('text').as('wizardTarget');
+    cy.contains('button', 'Start update').click();
+    cy.contains('h1', 'Deployment complete', { timeout: 180000 });
+    cy.get<string>('@wizardTarget').then((target) => {
+      cy.get('.badge').should('be.visible').and('contain.text', target);
     });
-
-    cy.wait('@getStep2').then(() => {
-      cy.get('span[style]').each((span) => {
-        cy.wrap(span).should('have.text', 'Loaded');
-      });
-      cy.get('.btc.bt_info').should('be.visible').click();
-    });
-
-    cy.wait('@getStep3');
-    cy.contains('Release notes');
-    // check correct updated version
-    const installedVersion = Cypress.env('installed_version');
-    cy.log(`installed_version : ${installedVersion}`);
-
-    if (['testing', 'stable'].includes(Cypress.env('STABILITY'))) {
-      cy.getWebVersion().then(({ major_version, minor_version }) => {
-        const targetMinorVersion =
-          Cypress.env('upgrade_target_minor_version') || minor_version;
-        cy.contains(
-          `upgraded from version ${installedVersion} to ${major_version}.${targetMinorVersion}`
-        ).should('be.visible');
-      });
-    }
-
-    // button is disabled during 3s in order to read documentation
-    cy.get('#next', { timeout: 15000 }).should('be.enabled').click();
-
-    cy.wait('@generatingCache')
-      .get('span[style]', { timeout: 15000 })
-      .each((span) => {
-        cy.wrap(span).should('have.text', 'OK');
-      });
-    cy.get('.btc.bt_info', { timeout: 15000 }).should('be.visible').click();
-
-    cy.wait('@getStep5');
-    cy.contains('Congratulations');
-
-    // disable statistics if checkbox is available (only on upgrade to new major version)
-    cy.get('body').then((body) => {
-      if (body.find('#send_statistics').length) {
-        cy.get('#send_statistics').uncheck({ force: true });
-      }
-    });
-
-    cy.get('.btc.bt_success').should('be.visible').click();
+    cy.contains('a', 'Sign in to Centreon').click();
   });
 });
 

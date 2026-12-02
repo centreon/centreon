@@ -94,24 +94,16 @@ function myConnect()
  * @param mixed $macros
  * @return string
  */
-function replaceInstallationMacros($query, $macros = [])
+function replaceInstallationMacros($query, $macros = [], ?PDO $connection = null)
 {
-    while (preg_match('/@([a-zA-Z0-9_]+)@/', $query, $matches)) {
-        $macroValue = '';
-        if ($matches[1] == 'MAILER') {
-            $macroValue = '-MAILER-';
-        } elseif (isset($macros[$matches[1]])) {
-            $macroValue = $macros[$matches[1]];
-        } elseif (isset($_SESSION[$matches[1]])) {
-            $macroValue = $_SESSION[$matches[1]];
+    return preg_replace_callback('/@([a-zA-Z0-9_]+)@/', static function ($match) use ($macros, $connection) {
+        if ($match[1] === 'MAILER') {
+            return $match[0];
         }
+        $value = (string) ($macros[$match[1]] ?? $_SESSION[$match[1]] ?? '');
 
-        $query = preg_replace('/@' . $matches[1] . '@/', $macroValue, $query);
-    }
-
-    $query = str_replace('-MAILER-', '@MAILER@', $query);
-
-    return $query;
+        return $connection === null ? $value : substr($connection->quote($value), 1, -1);
+    }, $query);
 }
 
 /**
@@ -150,7 +142,7 @@ function splitQueries($file, $delimiter = ';', $connector = null, $tmpFile = '',
                 }
                 if (preg_match('~' . preg_quote($delimiter, '~') . '\s*$~iS', end($query)) === 1) {
                     $query = trim(implode('', $query));
-                    $query = replaceInstallationMacros($query, $macros);
+                    $query = replaceInstallationMacros($query, $macros, $connector);
                     $count++;
                     if ($count > $start) {
                         try {
@@ -161,12 +153,11 @@ function splitQueries($file, $delimiter = ';', $connector = null, $tmpFile = '',
                         } catch (Exception $e) {
                             return "{$fileName} Line {$line}:" . $e->getMessage();
                         }
-                        while (ob_get_level() > 0) {
-                            ob_end_flush();
-                        }
-                        flush();
                         if ($tmpFile != '') {
-                            file_put_contents($tmpFile, $count);
+                            $cursor = (string) $count;
+                            if (file_put_contents($tmpFile, $cursor, LOCK_EX) !== strlen($cursor)) {
+                                throw new RuntimeException('Cannot record SQL installation progress.');
+                            }
                         }
                     }
                 }
@@ -358,7 +349,7 @@ function checkMariaDBPrerequisite(PDO $db): void
     if ($currentMariaDBVersion !== null) {
         $currentMariaDBMajorVersion = VersionHelper::regularizeDepthVersion($currentMariaDBVersion, 1);
         if (VersionHelper::compare($currentMariaDBMajorVersion, _CENTREON_MARIA_DB_MIN_VERSION_, VersionHelper::LT)) {
-            throw new Exception(
+            throw new DomainException(
                 sprintf(
                     _('Please install MariaDB version %s instead of %s.'),
                     _CENTREON_MARIA_DB_MIN_VERSION_,

@@ -19,6 +19,11 @@
  *
  */
 
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 use App\Kernel;
 use Core\Engine\Application\Repository\EngineRepositoryInterface;
 use Core\Installation\Infrastructure\InstallationHelper;
@@ -47,6 +52,4 @@ try {
     $return['result'] = 1;
     $return['msg'] = $ex->getMessage();
 }
-echo json_encode($return);
-
-exit;
+return $return;

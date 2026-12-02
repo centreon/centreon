@@ -239,6 +239,11 @@ contents:
       group: "centreon"
       mode: 0755
 
+  - src: "../bin/release-interrupted-update"
+    dst: "/usr/share/centreon/bin/release-interrupted-update"
+    file_info:
+      mode: 0755
+
   - src: "../bin/console.new"
     dst: "/usr/share/centreon/bin/console.new"
     file_info:
@@ -396,6 +401,22 @@ contents:
       owner: "centreon"
       group: "centreon"
       mode: 0775
+
+  - dst: "/var/lib/centreon/deployment"
+    type: dir
+    file_info:
+      owner: "www-data"
+      group: "www-data"
+      mode: 0700
+    packager: deb
+
+  - dst: "/var/lib/centreon/deployment"
+    type: dir
+    file_info:
+      owner: "apache"
+      group: "apache"
+      mode: 0700
+    packager: rpm
 
   - dst: "/var/lib/centreon/installs"
     type: dir

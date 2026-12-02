@@ -28,6 +28,7 @@ use App\Upgrade\Infrastructure\Legacy\LegacyConnectionFactory;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Finder\Finder;
 
 /**
  * Runs the individual upgrade operations. Step sequencing and logging are owned by the
@@ -123,6 +124,9 @@ final readonly class DbalUpdateRepository implements UpdateRepository
 
     public function backupInstallDirectory(string $currentVersion): void
     {
+        if (! preg_match('/^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,79}$/D', $currentVersion)) {
+            throw new \RuntimeException('Cannot use the recorded version for an installation archive.');
+        }
         $installsDir = $this->libDir . '/installs';
         if (! is_dir($installsDir) || ! is_writable($installsDir)) {
             throw new \RuntimeException(
@@ -132,7 +136,9 @@ final readonly class DbalUpdateRepository implements UpdateRepository
         }
 
         $backupDirectory = $installsDir . '/install-' . $currentVersion . '-' . date('Ymd_His');
-        $this->filesystem->mirror($this->installDir, $backupDirectory);
+        $files = (new Finder())->in($this->installDir)->ignoreDotFiles(false)->ignoreVCS(false)
+            ->notPath('#^tmp/(admin|database|vault)\.json$#');
+        $this->filesystem->mirror($this->installDir, $backupDirectory, $files);
     }
 
     public function removeInstallDirectory(): void

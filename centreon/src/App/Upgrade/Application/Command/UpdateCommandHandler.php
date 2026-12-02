@@ -91,37 +91,9 @@ final readonly class UpdateCommandHandler
 
                 // The handler owns step sequencing and logging; the repository only runs each operation.
                 foreach ($availableUpdates as $version) {
-                    $this->runStep($version, 'monitoring_sql', fn () => $this->updateRepository->runMonitoringSql($version));
-                    $this->runStep($version, 'php_script', fn () => $this->updateRepository->runScript($version));
-                    $this->runStep($version, 'configuration_sql', fn () => $this->updateRepository->runConfigurationSql($version));
-                    $this->runStep($version, 'php_post_script', fn () => $this->updateRepository->runPostScript($version));
-                    $this->runStep($version, 'update_version_information', fn () => $this->updateRepository->updateVersionInformation($version));
+                    $this->applyVersion($version);
                 }
-
-                $this->migrationApplier->applyWebSets();
-
-                if ($this->updateRepository->installDirectoryExists()) {
-                    $this->runStep($currentVersion, 'backup_install_directory', fn () => $this->updateRepository->backupInstallDirectory($currentVersion));
-                    $this->runStep($currentVersion, 'remove_install_directory', fn () => $this->updateRepository->removeInstallDirectory());
-                }
-
-                // Every closing step runs: the modules upgraded before a failure still need the cache clear.
-                $failures = [];
-                foreach ([
-                    'modules_update' => fn () => $this->moduleRepository->updateAll(),
-                    'widgets_update' => fn () => $this->widgetRepository->updateAll(),
-                    'engine_context' => fn () => $this->engineContextWriter->writeIfMissing(),
-                    'cache_clear' => fn () => $this->cacheClearer->clear(),
-                ] as $step => $action) {
-                    try {
-                        $this->runStep($currentVersion, $step, $action);
-                    } catch (\Throwable $exception) {
-                        $failures[$step] = $exception;
-                    }
-                }
-                if ($failures !== []) {
-                    throw new ClosingStepsFailedException($failures);
-                }
+                $this->finish($currentVersion);
 
                 $durationMs = (int) ((microtime(true) - $startedAt) * 1000);
                 $this->logger->success($currentVersion, $targetVersion, $durationMs);
@@ -140,6 +112,45 @@ final readonly class UpdateCommandHandler
             }
 
             throw $exception;
+        }
+    }
+
+    /** Run under the platform update lock. */
+    public function applyVersion(string $version): void
+    {
+        $this->runStep($version, 'monitoring_sql', fn () => $this->updateRepository->runMonitoringSql($version));
+        $this->runStep($version, 'php_script', fn () => $this->updateRepository->runScript($version));
+        $this->runStep($version, 'configuration_sql', fn () => $this->updateRepository->runConfigurationSql($version));
+        $this->runStep($version, 'php_post_script', fn () => $this->updateRepository->runPostScript($version));
+        $this->runStep($version, 'update_version_information', fn () => $this->updateRepository->updateVersionInformation($version));
+    }
+
+    /** Apply the web migration sets and every required closing step under the same lock. */
+    public function finish(string $currentVersion): void
+    {
+        $this->migrationApplier->applyWebSets();
+
+        if ($this->updateRepository->installDirectoryExists()) {
+            $this->runStep($currentVersion, 'backup_install_directory', fn () => $this->updateRepository->backupInstallDirectory($currentVersion));
+            $this->runStep($currentVersion, 'remove_install_directory', fn () => $this->updateRepository->removeInstallDirectory());
+        }
+
+        // Every closing step runs: the modules upgraded before a failure still need the cache clear.
+        $failures = [];
+        foreach ([
+            'modules_update' => fn () => $this->moduleRepository->updateAll(),
+            'widgets_update' => fn () => $this->widgetRepository->updateAll(),
+            'engine_context' => fn () => $this->engineContextWriter->writeIfMissing(),
+            'cache_clear' => fn () => $this->cacheClearer->clear(),
+        ] as $step => $action) {
+            try {
+                $this->runStep($currentVersion, $step, $action);
+            } catch (\Throwable $exception) {
+                $failures[$step] = $exception;
+            }
+        }
+        if ($failures !== []) {
+            throw new ClosingStepsFailedException($failures);
         }
     }
 

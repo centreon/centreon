@@ -19,9 +19,13 @@
  *
  */
 
+if (! defined('CENTREON_DEPLOYMENT_DIR')) {
+    http_response_code(404);
+    exit;
+}
+
 use App\Shared\Infrastructure\Database\DatabaseTLSResolver;
 
-session_start();
 require_once __DIR__ . '/../../../../bootstrap.php';
 require_once '../functions.php';
 
@@ -38,20 +42,18 @@ try {
         DatabaseTLSResolver::getTLSOptions()
     );
 } catch (PDOException $e) {
+    $return['precondition'] = 'Database connection failed. Check the service and its credentials.';
     $return['msg'] = $e->getMessage();
-    echo json_encode($return);
-
-    exit;
+    return $return;
 }
 
 // Check if MySQL innodb_file_perf_table is enabled
 $innodb_file_per_table = getDatabaseVariable($db, 'innodb_file_per_table');
 if (is_null($innodb_file_per_table) || strtolower($innodb_file_per_table) == 'off') {
+    $return['precondition'] = 'Enable innodb_file_per_table and restart the database service.';
     $return['msg']
         = _('Add innodb_file_per_table=1 in my.cnf file under the [mysqld] section and restart MySQL Server.');
-    echo json_encode($return);
-
-    exit;
+    return $return;
 }
 
 // Check if MySQL open_files_limit parameter is higher than 32000
@@ -60,13 +62,12 @@ if (is_null($open_files_limit)) {
     $open_files_limit = 0;
 }
 if ($open_files_limit < 32000) {
+    $return['precondition'] = 'Raise the database open_files_limit to at least 32000.';
     $return['msg'] = 'Add LimitNOFILE=32000 value in the service file '
         . '/etc/systemd/system/<database_service_name>.service.d/centreon.conf '
         . '(replace <database_service_name> by mysql, mysqld or mariadb depending on the systemd service name) '
         . 'and reload systemd : systemctl daemon-reload';
-    echo json_encode($return);
-
-    exit;
+    return $return;
 }
 
 try {
@@ -79,15 +80,6 @@ try {
     if ($result = $statementShowDatabase->fetch(PDO::FETCH_ASSOC) === false) {
         $db->exec('CREATE DATABASE `' . $parameters['db_configuration'] . '`');
 
-        // Create table
-        $db->exec('use `' . $parameters['db_configuration'] . '`');
-        $result = splitQueries('../../createTables.sql', ';', $db, '../../tmp/createTables');
-        if ($result != '0') {
-            $return['msg'] = $result;
-            echo json_encode($return);
-
-            exit;
-        }
     } else {
         // If it exist, check if database is empty (no tables)
         $statement = $db->prepare(
@@ -108,20 +100,12 @@ try {
     $result = splitQueries('../../createTables.sql', ';', $db, '../../tmp/createTables');
     if ($result != '0') {
         $return['msg'] = $result;
-        echo json_encode($return);
-
-        exit;
+        return $return;
     }
 } catch (Exception $e) {
-    if (! is_file('../../tmp/createTables')) {
-        $return['msg'] = $e->getMessage();
-        echo json_encode($return);
-
-        exit;
-    }
+    $return['msg'] = $e->getMessage();
+    return $return;
 }
 
 $return['result'] = 0;
-echo json_encode($return);
-
-exit;
+return $return;

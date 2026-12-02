@@ -247,6 +247,7 @@ class Information
             $widgets[$name]['upgradeable'] = false;
             $widgets[$name]['installed_version'] = _('N/A');
             $widgets[$name]['available_version'] = $widgets[$name]['version'];
+            $widgets[$name]['is_internal'] = $widgets[$name]['version'] === null;
 
             unset($widgets[$name]['version']);
 
@@ -254,7 +255,8 @@ class Information
                 $widgets[$name]['id'] = $installedWidgets[$name]['widget_model_id'];
                 $widgets[$name]['is_installed'] = true;
                 $widgets[$name]['installed_version'] = $installedWidgets[$name]['version'];
-                $widgetIsUpgradable = $installedWidgets[$name]['is_internal']
+                $widgets[$name]['is_internal'] = $installedWidgets[$name]['is_internal'];
+                $widgetIsUpgradable = $widgets[$name]['is_internal']
                     ? false
                     : $this->isUpgradeable(
                         $widgets[$name]['available_version'],
@@ -268,6 +270,8 @@ class Information
         foreach ($installedWidgets as $name => $properties) {
             if (! isset($widgets[$name])) {
                 $widgets[$name] = $properties;
+                $widgets[$name]['is_installed'] = true;
+                $widgets[$name]['installed_version'] = $properties['version'];
                 $widgets[$name]['source_available'] = false;
             }
         }
