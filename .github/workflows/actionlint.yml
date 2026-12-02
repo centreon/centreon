@@ -21,77 +21,34 @@ on:
 jobs:
   action-lint:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - name: Checkout sources
         uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
-
-      - name: Download actionlint
-        id: get_actionlint
-        run: bash <(curl https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash)
-        shell: bash
-
-      - name: Check workflow files
-        env:
-          SHELLCHECK_OPTS: "--severity=error"
-          ACTIONLINT_EXECUTABLE: ${{ steps.get_actionlint.outputs.executable }}
-        run: |
-          "$ACTIONLINT_EXECUTABLE" \
-            -ignore 'label "centreon-collect-arm64" is unknown' \
-            -ignore 'label "centreon-ubuntu-26\.04[a-z-]*" is unknown' \
-            -ignore 'label "infrastructure" is unknown' \
-            -ignore '"github.head_ref" is potentially untrusted' \
-            -pyflakes= \
-            -color
-        shell: bash
-
-      - name: Ensure SHA pinned actions
-        uses: centreon/github-actions-ensure-sha-pinned-actions@47d553c67ceb08ad660deaeb3b994e47a3dd8fc3 # v3.0.23.3
         with:
-          allowlist: |
-            centreon/security-tools
-            centreon/github-actions/pulp/
-            centreon/github-actions/packaging/
-            centreon/github-actions/download-site/
+          persist-credentials: false
+
+      - name: Lint workflows and actions
+        uses: centreon/github-actions/lint/workflows@lint/v1
+        with:
+          extra_runner_labels: |
+            infrastructure
 
   yaml-lint:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - name: Checkout sources
         uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
-
-      - uses: actions/setup-python@39cd14951b08e74b54015e9e001cdefcf80e669f # v5.1.1
         with:
-          python-version: '3.12'
-
-      - name: Install Yaml
-        run: pip install yamllint==1.35.1
-
-      - name: Add Yaml Lint Rules
-        run: |
-          cat <<EOF >>./yamllint_rules.yml
-          extends: default
-
-          rules:
-            document-start: disable
-            line-length: disable
-            truthy:
-              check-keys: false
-              level: error
-            indentation:
-              spaces: 2
-              indent-sequences: true
-              check-multi-line-strings: false
-            comments:
-              ignore-shebangs: true
-              min-spaces-from-content: 1
-            comments-indentation: disable
-            new-lines:
-              type: unix
-            new-line-at-end-of-file: enable
-          EOF
+          persist-credentials: false
 
       - name: Lint YAML files
-        run: yamllint -c ./yamllint_rules.yml ./.github/actions/ ./.github/workflows/ ./**/packaging/
+        uses: centreon/github-actions/lint/yaml@lint/v1
+        with:
+          paths: ./.github/actions/ ./.github/workflows/ ./**/packaging/
 
       - name: Check package descriptions
         uses: centreon/github-actions/packaging/check-descriptions@packaging/v1
