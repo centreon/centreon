@@ -62,7 +62,7 @@ final class LegacyModuleRepositoryTest extends KernelTestCase
         $this->connection = $connection;
 
         $this->modulesDir = sys_get_temp_dir() . '/legacy-module-repository-' . bin2hex(random_bytes(4));
-        $this->tag = bin2hex(random_bytes(4));
+        $this->tag = 'm' . bin2hex(random_bytes(4));
     }
 
     protected function tearDown(): void
