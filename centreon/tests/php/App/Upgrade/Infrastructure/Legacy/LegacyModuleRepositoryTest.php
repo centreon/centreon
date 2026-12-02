@@ -54,6 +54,17 @@ final class LegacyModuleRepositoryTest extends KernelTestCase
 
     private string $tag;
 
+    /**
+     * Once DAMA rolled back: the test connection holds a metadata lock on the table until then.
+     */
+    public static function tearDownAfterClass(): void
+    {
+        self::dropMetadataTable(self::FIXTURE_MODULE);
+        self::ensureKernelShutdown();
+
+        parent::tearDownAfterClass();
+    }
+
     protected function setUp(): void
     {
         /** @var Connection $connection */
@@ -223,12 +234,8 @@ final class LegacyModuleRepositoryTest extends KernelTestCase
     {
         $this->recordExecutedMigrations(self::FIXTURE_MODULE, ['CentreonLauncherFixture\Migrations\Version20260101000001']);
 
-        try {
-            self::assertSame(1, $this->repository()->countExecutedMigrations(self::FIXTURE_MODULE));
-            self::assertSame(0, $this->repository()->countExecutedMigrations($this->module('never-run')));
-        } finally {
-            $this->dropMetadataTable(self::FIXTURE_MODULE);
-        }
+        self::assertSame(1, $this->repository()->countExecutedMigrations(self::FIXTURE_MODULE));
+        self::assertSame(0, $this->repository()->countExecutedMigrations($this->module('never-run')));
     }
 
     private function repository(): LegacyModuleRepository
@@ -253,17 +260,17 @@ final class LegacyModuleRepositoryTest extends KernelTestCase
      */
     private function recordExecutedMigrations(string $module, array $versions): void
     {
-        $this->dropMetadataTable($module);
-        $this->withMigrationFactory($module, true, static function (DependencyFactory $factory) use ($versions): void {
+        self::dropMetadataTable($module);
+        self::withMigrationFactory($module, true, static function (DependencyFactory $factory) use ($versions): void {
             foreach ($versions as $version) {
                 $factory->getMetadataStorage()->complete(new ExecutionResult(new Version($version), Direction::UP, new \DateTimeImmutable()));
             }
         });
     }
 
-    private function dropMetadataTable(string $module): void
+    private static function dropMetadataTable(string $module): void
     {
-        $this->withMigrationFactory($module, false, static function (DependencyFactory $factory) use ($module): void {
+        self::withMigrationFactory($module, false, static function (DependencyFactory $factory) use ($module): void {
             $connection = $factory->getConnection();
             $connection->executeStatement('DROP TABLE IF EXISTS ' . $connection->quoteSingleIdentifier(MigrationSetRegistry::table(MigrationSet::module($module))));
         });
@@ -272,7 +279,7 @@ final class LegacyModuleRepositoryTest extends KernelTestCase
     /**
      * @param \Closure(DependencyFactory): void $use
      */
-    private function withMigrationFactory(string $module, bool $initialize, \Closure $use): void
+    private static function withMigrationFactory(string $module, bool $initialize, \Closure $use): void
     {
         $connections = self::getContainer()->get('doctrine');
         self::assertInstanceOf(ConnectionRegistry::class, $connections);
