@@ -271,7 +271,7 @@ jobs:
           WEB_IMAGE_TAG: ${{ steps.image_tag.outputs.tag }}
         with:
           timeout_seconds: 600
-          max_attempts: 5
+          max_attempts: 3
           retry_wait_seconds: 30
           retry_on: any
           command: bash "$GITHUB_WORKSPACE/.github/scripts/pull-test-images.sh" "$GITHUB_WORKSPACE/.github/docker/docker-compose.yml" "$GITHUB_WORKSPACE/$STEP_DEFINITIONS_DIR"

@@ -219,7 +219,7 @@ jobs:
           MYSQL_IMAGE: ${{ inputs.database_image }}
         with:
           timeout_seconds: 600
-          max_attempts: 5
+          max_attempts: 3
           retry_wait_seconds: 30
           retry_on: any
           command: bash "$GITHUB_WORKSPACE/.github/scripts/pull-test-images.sh" "$GITHUB_WORKSPACE/.github/docker/docker-compose.yml"
