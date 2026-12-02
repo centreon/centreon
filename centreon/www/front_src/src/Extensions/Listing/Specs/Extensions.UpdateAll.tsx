@@ -132,7 +132,12 @@ export default () => {
       await userEvent.click(button);
       await waitForReloads(store);
 
-      expect(await screen.findByText(`${bam}: Update refused`)).toBeVisible();
+      // Escaped by i18next, decoded by the snackbar's HTML parser.
+      expect(
+        await screen.findByText(
+          `${bam}: Update refused: check "/var/log/upgrade.log"`
+        )
+      ).toBeVisible();
       expect(await screen.findByText('Cache clear refused')).toBeVisible();
       expect(screen.getAllByText(labelUpdateSucceeded)).toHaveLength(1);
     });

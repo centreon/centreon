@@ -34,18 +34,18 @@ class Remover extends Module
         $this->removePhpFiles(true);
         $this->removeSqlFiles();
         $this->removePhpFiles(false);
-        // After the scripts: a failed uninstall keeps its history.
+        // After the row: a module still installed keeps its history.
+        $this->removeModuleConfiguration();
         try {
             $this->forgetUpgradeHistory();
         } catch (\Throwable $exception) {
-            // The scripts dropped its tables: the row goes too, and the next installation forgets this history.
-            LoggerUpgrade::create()->warning(
+            // Removed anyway: the next installation forgets this history.
+            LoggerUpgrade::create()->error(
                 InstalledVersions::getRootPackage()['pretty_version'],
                 \sprintf('Cannot forget the upgrade history of the removed "%s" module', $this->moduleName),
                 $exception
             );
         }
-        $this->removeModuleConfiguration();
 
         return true;
     }

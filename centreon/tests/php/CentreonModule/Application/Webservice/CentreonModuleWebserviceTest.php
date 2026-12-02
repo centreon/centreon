@@ -32,7 +32,10 @@ use CentreonModule\ServiceProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Pimple\Container;
+use Symfony\Component\Lock\Exception\LockAcquiringException;
+use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\PersistingStoreInterface;
 use Symfony\Component\Lock\Store\InMemoryStore;
 use Tests\CentreonLegacy\Core\Module\Double\InMemoryOptionsConnection;
 
@@ -135,6 +138,37 @@ class CentreonModuleWebserviceTest extends TestCase
         $this->assertSame([], $this->cacheClearer->commands);
     }
 
+    public function testRefusesAModuleUpdateWhenTheUpdateLockCannotBeTaken(): void
+    {
+        $_GET = ['id' => 'bam', 'type' => 'module'];
+        $this->lockFactory = new LockFactory(new class () implements PersistingStoreInterface {
+            public function save(Key $key): void
+            {
+                throw new LockAcquiringException('sem_get failed');
+            }
+
+            public function delete(Key $key): void
+            {
+            }
+
+            public function exists(Key $key): bool
+            {
+                return false;
+            }
+
+            public function putOffExpiration(Key $key, float $ttl): void
+            {
+            }
+        });
+        $this->webservice->setDi($this->container($this->cacheClearer));
+        $this->moduleService->expects($this->never())->method('update');
+
+        $response = $this->webservice->postUpdate()->jsonSerialize();
+
+        $this->assertFalse($response['status']);
+        $this->assertStringStartsWith('Cannot take the update lock: ', $response['result']->jsonSerialize()['message']);
+    }
+
     public function testAModuleUpdateReleasesTheUpdateLock(): void
     {
         $_GET = ['id' => 'bam', 'type' => 'module'];
@@ -218,6 +252,59 @@ class CentreonModuleWebserviceTest extends TestCase
         $this->assertTrue($this->webservice->getList()->jsonSerialize()['status']);
         $this->assertSame(self::BOTH_CLEARS, $this->cacheClearer->commands);
         $this->assertFalse($this->pendingCacheClear()->isPending());
+    }
+
+    public function testListingLeavesThePendingClearToARunningUpdate(): void
+    {
+        // Its batch clears last: clearing meanwhile would race with the update.
+        $this->pendingCacheClear()->markPending();
+        $runningUpdate = $this->lockFactory->createLock('update-centreon');
+        $runningUpdate->acquire();
+        $this->moduleService->method('getList')->willReturn([]);
+
+        $this->assertTrue($this->webservice->getList()->jsonSerialize()['status']);
+        $this->assertSame([], $this->cacheClearer->commands);
+        $this->assertTrue($this->pendingCacheClear()->isPending());
+    }
+
+    public function testEndingABatchDuringAnUpdateLeavesTheClearPending(): void
+    {
+        $this->pendingCacheClear()->markPending();
+        $runningUpdate = $this->lockFactory->createLock('update-centreon');
+        $runningUpdate->acquire();
+
+        $this->assertTrue($this->webservice->postClearCache()->jsonSerialize()['status']);
+        $this->assertSame([], $this->cacheClearer->commands);
+        $this->assertTrue($this->pendingCacheClear()->isPending(), 'The next listing clears');
+    }
+
+    public function testAClearDeferredDuringAClearStaysPending(): void
+    {
+        $options = $this->options;
+        $this->webservice->setDi($this->container(new class ($options) extends CacheClearer {
+            public function __construct(private InMemoryOptionsConnection $options)
+            {
+            }
+
+            protected function run(array $command): void
+            {
+                // A module update of another batch starts meanwhile.
+                (new PendingCacheClearRepository($this->options))->markPending();
+            }
+        }));
+        $this->pendingCacheClear()->markPending();
+
+        $this->assertTrue($this->webservice->postClearCache()->jsonSerialize()['status']);
+        $this->assertTrue($this->pendingCacheClear()->isPending());
+    }
+
+    public function testClearsTheCachesEvenWhenThePendingClearCannotBeForgotten(): void
+    {
+        $this->pendingCacheClear()->markPending();
+        $this->options->failOn('DELETE', new \RuntimeException('Lock wait timeout exceeded'));
+
+        $this->assertTrue($this->webservice->postClearCache()->jsonSerialize()['status']);
+        $this->assertSame(self::BOTH_CLEARS, $this->cacheClearer->commands);
     }
 
     public function testListingDoesNotClearTheCachesWhenNothingIsPending(): void

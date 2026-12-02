@@ -167,6 +167,25 @@ class RemoverTest extends \PHPUnit\Framework\TestCase
         $this->assertCount(1, $removedRows, 'Its row is removed');
     }
 
+    public function testAModuleWhoseRowCannotBeRemovedKeepsItsHistory(): void
+    {
+        // Still installed: without its history, its migrations would run again.
+        $filesystem = $this->createMock(\Symfony\Component\Filesystem\Filesystem::class);
+        $filesystem->method('exists')->willReturn(true);
+        $this->container->registerProvider(new FilesystemProvider($filesystem));
+        // No DELETE registered: removing the row throws.
+        $this->container->registerProvider(new ConfigurationDBProvider($this->db));
+        $options = $this->optionsWithAProgress();
+
+        try {
+            (new Remover(new Container($this->container), $this->information, 'my-module', $this->utils))->remove();
+            $this->fail('The row removal failure must propagate');
+        } catch (\Exception) {
+        }
+
+        $this->assertCount(1, $options->rows, 'The upgrade progress is kept');
+    }
+
     public function testRemoveLeavesTheTablesOfUnsupportedModuleNamesAlone(): void
     {
         $filesystem = $this->createMock(\Symfony\Component\Filesystem\Filesystem::class);

@@ -148,7 +148,7 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
     method: Method.POST
   });
 
-  // During "Update all", a failure names its extension.
+  // With an id, the failure message names the extension.
   const isActionSuccessful = (
     response: ActionResult | ResponseError | null,
     id?: string

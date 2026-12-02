@@ -27,9 +27,11 @@ use App\Upgrade\Application\CacheClearerInterface;
 use App\Upgrade\Domain\Repository\ModuleRepository;
 use App\Upgrade\Infrastructure\Legacy\LegacyCacheClearer;
 use App\Upgrade\Infrastructure\Legacy\LegacyModuleRepository;
+use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\ServiceProvider;
 use Pimple\Container;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Lock\LockFactory;
 
 /**
  * The platform update runs from the new kernel, which reaches the legacy module engine.
@@ -45,5 +47,20 @@ final class UpgradeWiringTest extends KernelTestCase
         $legacyContainer = self::getContainer()->get('upgrade.legacy_container');
         self::assertInstanceOf(Container::class, $legacyContainer);
         self::assertTrue($legacyContainer->offsetExists(ServiceProvider::CENTREON_MODULE));
+    }
+
+    public function testAModuleUpdateWaitsForThePlatformUpdate(): void
+    {
+        /** @var LockFactory $kernelLocks */
+        $kernelLocks = self::getContainer()->get(LockFactory::class);
+        $platformUpdate = $kernelLocks->createLock('update-centreon');
+        self::assertTrue($platformUpdate->acquire());
+
+        /** @var Container $legacyContainer */
+        $legacyContainer = self::getContainer()->get('upgrade.legacy_container');
+        /** @var LockFactory $legacyLocks */
+        $legacyLocks = $legacyContainer[LegacyServiceProvider::CENTREON_LEGACY_LOCK_FACTORY];
+
+        self::assertFalse($legacyLocks->createLock('update-centreon')->acquire());
     }
 }

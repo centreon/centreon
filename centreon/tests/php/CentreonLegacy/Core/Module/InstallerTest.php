@@ -44,6 +44,9 @@ class InstallerTest extends \PHPUnit\Framework\TestCase
 
     private InMemoryOptionsConnection $options;
 
+    /** @var array<string, mixed>|false the modules_informations row of the module */
+    private array|false $installedInformation = false;
+
     public function setUp(): void
     {
         $this->container = new ServiceContainer();
@@ -66,12 +69,13 @@ class InstallerTest extends \PHPUnit\Framework\TestCase
         $configuration = ['name' => 'my-module', 'rname' => 'my-module', 'mod_release' => '1.0.0', 'is_removeable' => 1, 'infos' => 'my module for unit test', 'author' => 'unit test', 'svc_tools' => null, 'host_tools' => null];
         $this->information = $this->getMockBuilder(Information::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['getConfiguration'])
+            ->onlyMethods(['getConfiguration', 'getInstalledInformation'])
             ->getMock();
 
         $this->information->expects($this->any())
             ->method('getConfiguration')
             ->willReturn($configuration);
+        $this->information->method('getInstalledInformation')->willReturnCallback(fn (): array|false => $this->installedInformation);
 
         $this->utils = $this->getMockBuilder(\CentreonLegacy\Core\Utils\Utils::class)
             ->disableOriginalConstructor()
@@ -141,11 +145,31 @@ class InstallerTest extends \PHPUnit\Framework\TestCase
         (new ModuleUpgradeProgressRepository($this->options))->save('my-module', '1.0.1', ['pre' => true, 'sql' => 1, 'checksum' => '']);
         $this->registerAnInstallableModule();
         $this->container[ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER] = $this->createMock(MigrationLauncher::class);
+        // Forgotten after the scripts, it would drop the history of the migrations they are followed by.
+        $statementsBeforeTheScripts = new \ArrayObject();
+        $this->utils->method('executePhpFile')->willReturnCallback(function () use ($statementsBeforeTheScripts): void {
+            $statementsBeforeTheScripts[] = $this->db->executedStatements;
+        });
 
         (new Installer(new Container($this->container), $this->information, 'my-module', $this->utils))->install();
 
         $this->assertSame([], $this->options->rows);
         $this->assertSame(['DROP TABLE IF EXISTS `doctrine_migration_versions_my_module`'], $this->db->executedStatements);
+        $this->assertSame(['DROP TABLE IF EXISTS `doctrine_migration_versions_my_module`'], $statementsBeforeTheScripts[0]);
+    }
+
+    public function testReinstallingAnInstalledModuleKeepsItsHistory(): void
+    {
+        // The installation wizard installs the modules it is sent, installed or not.
+        $this->installedInformation = ['id' => 1, 'name' => 'my-module'];
+        (new ModuleUpgradeProgressRepository($this->options))->save('my-module', '1.0.1', ['pre' => true, 'sql' => 1, 'checksum' => '']);
+        $this->registerAnInstallableModule();
+        $this->container[ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER] = $this->createMock(MigrationLauncher::class);
+
+        (new Installer(new Container($this->container), $this->information, 'my-module', $this->utils))->install();
+
+        $this->assertCount(1, $this->options->rows);
+        $this->assertSame([], $this->db->executedStatements);
     }
 
     public function testAFailingMigrationFailsTheInstallation(): void

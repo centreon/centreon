@@ -136,7 +136,7 @@ const initialize = ({
 
       return HttpResponse.json(
         id === refusedUpdateId
-          ? getRefusedResponse('Update refused')
+          ? getRefusedResponse('Update refused: check "/var/log/upgrade.log"')
           : getUpdatedResponse(id as string)
       );
     },

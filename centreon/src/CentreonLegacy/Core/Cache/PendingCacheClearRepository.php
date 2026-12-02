@@ -29,7 +29,7 @@ use Core\Common\Domain\Exception\RepositoryException;
 use Core\Common\Infrastructure\Repository\DatabaseRepository;
 
 /**
- * A cache clear a batch of module updates deferred, kept in the options table until it runs.
+ * A cache clear deferred by a batch of module updates, kept in the options table until it runs.
  */
 class PendingCacheClearRepository extends DatabaseRepository
 {

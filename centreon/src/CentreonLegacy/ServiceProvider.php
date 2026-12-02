@@ -99,9 +99,13 @@ class ServiceProvider implements AutoloadServiceProviderInterface
             return new PendingCacheClearRepository($container['configuration_db']);
         };
 
-        // The store the new kernel defaults to: its locks are shared with the platform update.
+        // Built as the new kernel builds its default store, so that its locks are the same.
         $pimple[static::CENTREON_LEGACY_LOCK_FACTORY] = function (Container $container): LockFactory {
-            return new LockFactory(SemaphoreStore::isSupported() ? new SemaphoreStore() : new FlockStore());
+            $projectDir = \dirname(__DIR__, 2);
+
+            return new LockFactory(SemaphoreStore::isSupported()
+                ? new SemaphoreStore($projectDir)
+                : new FlockStore(sys_get_temp_dir() . '/symfony-lock/' . hash('xxh64', $projectDir)));
         };
 
         $this->registerConfiguration($pimple);
