@@ -130,7 +130,7 @@ final class LegacyModuleRepositoryTest extends KernelTestCase
         $container[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER] = $cacheClearer;
 
         try {
-            (new LegacyModuleRepository($container, DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]), $this->modulesDir))->updateAll();
+            (new LegacyModuleRepository($container, $this->connection, $this->modulesDir))->updateAll();
             self::fail('The failure must reach the modules_update step');
         } catch (\RuntimeException $exception) {
             self::assertSame('Some updates failed. bam: upgrade.sql failed', $exception->getMessage());
@@ -300,7 +300,7 @@ final class LegacyModuleRepositoryTest extends KernelTestCase
     {
         $this->withMigrationFactory($module, false, static function (DependencyFactory $factory) use ($module): void {
             $connection = $factory->getConnection();
-            $connection->executeStatement('DROP TABLE IF EXISTS ' . $connection->quoteSingleIdentifier(MigrationSetRegistry::table(MigrationSet::module($module))));
+            $connection->executeStatement('DROP TABLE IF EXISTS ' . $connection->quoteSingleIdentifier(MigrationSet::module($module)->metadataTable()));
         });
     }
 
