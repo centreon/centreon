@@ -393,7 +393,7 @@ class UpgraderTest extends \PHPUnit\Framework\TestCase
             $upgrader->upgrade();
             $this->fail('The progress failure must propagate');
         } catch (\RuntimeException $exception) {
-            $this->assertSame('The upgrade of the "my-module" module stopped: its progress could not be saved in the database. Update it again.', $exception->getMessage());
+            $this->assertMatchesRegularExpression('~^The upgrade of the "my-module" module stopped: its progress could not be saved in the database, so \\S+/php/upgrade\\.pre\\.php will run again\\. Make sure it can before updating the module again\\.$~', $exception->getMessage());
             $this->assertInstanceOf(RepositoryException::class, $exception->getPrevious());
         }
 
@@ -423,7 +423,7 @@ class UpgraderTest extends \PHPUnit\Framework\TestCase
             $upgrader->upgrade();
             $this->fail('The progress failure must propagate');
         } catch (\RuntimeException $exception) {
-            $this->assertSame('The upgrade of the "my-module" module stopped: its progress could not be saved in the database. Update it again.', $exception->getMessage());
+            $this->assertMatchesRegularExpression('~^The upgrade of the "my-module" module stopped: its progress could not be saved in the database, so query 2 of \\S+/sql/upgrade\\.sql will run again\\. ~', $exception->getMessage());
         }
 
         $this->assertSame(['script:upgrade.pre.php', 'query:1', 'query:2'], $journal->getArrayCopy());
@@ -808,7 +808,7 @@ class UpgraderTest extends \PHPUnit\Framework\TestCase
             {
             }
 
-            public function migrate(?string $module = null): void
+            public function migrate(string $module): void
             {
                 $this->journal[] = 'migrations';
             }

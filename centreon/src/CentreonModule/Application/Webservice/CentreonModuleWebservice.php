@@ -161,6 +161,15 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
 
+        if ($type === ModuleSource::TYPE) {
+            try {
+                // Released on return.
+                $lock = $this->lockModuleChanges($id);
+            } catch (\RuntimeException $e) {
+                return new Response(new UpdateAction(null, $e->getMessage()), false);
+            }
+        }
+
         $status = false;
         $result = null;
         $entity = null;
@@ -201,20 +210,10 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
 
         if ($type === ModuleSource::TYPE) {
             try {
-                // Concurrent upgrades would replay the scripts. Released on return.
-                $lock = $this->updateLock();
-                $isLocked = $this->waitForUpdateLock($lock);
-            } catch (\Throwable $e) {
-                LoggerUpgrade::create()->error(
-                    InstalledVersions::getRootPackage()['pretty_version'],
-                    sprintf('Cannot take the update lock for the "%s" module', $id),
-                    $e
-                );
-
-                return new Response(new UpdateAction(null, 'Cannot take the update lock: ' . $e->getMessage()), false);
-            }
-            if (! $isLocked) {
-                return new Response(new UpdateAction(null, 'Another update is running: try again once it ends.'), false);
+                // Released on return.
+                $lock = $this->lockModuleChanges($id);
+            } catch (\RuntimeException $e) {
+                return new Response(new UpdateAction(null, $e->getMessage()), false);
             }
         }
 
@@ -320,6 +319,15 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
 
+        if ($type === ModuleSource::TYPE) {
+            try {
+                // Released on return.
+                $lock = $this->lockModuleChanges($id);
+            } catch (\RuntimeException $e) {
+                return new Response($e->getMessage(), false);
+            }
+        }
+
         $status = false;
         $result = null;
 
@@ -404,6 +412,32 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     private function updateLock(): LockInterface
     {
         return $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_LOCK_FACTORY]->createLock('update-centreon');
+    }
+
+    /**
+     * Concurrent changes of a module would replay its scripts or drop its migration history.
+     *
+     * @throws \RuntimeException with the reason the lock is not taken
+     */
+    private function lockModuleChanges(string $module): LockInterface
+    {
+        try {
+            $lock = $this->updateLock();
+            $isLocked = $this->waitForUpdateLock($lock);
+        } catch (\Throwable $e) {
+            LoggerUpgrade::create()->error(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                sprintf('Cannot take the update lock for the "%s" module', $module),
+                $e
+            );
+
+            throw new \RuntimeException('Cannot take the update lock: ' . $e->getMessage(), 0, $e);
+        }
+        if (! $isLocked) {
+            throw new \RuntimeException('Another update is running: try again once it ends.');
+        }
+
+        return $lock;
     }
 
     /**

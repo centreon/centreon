@@ -31,16 +31,11 @@ use Symfony\Component\Process\Exception\ProcessFailedException;
 class MigrationLauncher
 {
     /**
-     * @param string|null $module null for the Centreon Web sets, which also records the platform version
-     *
      * @throws \RuntimeException with the reason of the failure, extracted from the console output
      */
-    public function migrate(?string $module = null): void
+    public function migrate(string $module): void
     {
-        $command = ['bin/console.new', 'centreon:migrations:migrate', '--no-interaction'];
-        if ($module !== null) {
-            $command[] = '--module=' . $module;
-        }
+        $command = ['bin/console.new', 'centreon:migrations:migrate', '--no-interaction', '--module=' . $module];
 
         // A wide terminal keeps the rendered exception message on a single line.
         $process = PhpConsole::process($command, ['COLUMNS' => '1000']);
@@ -50,7 +45,7 @@ class MigrationLauncher
             // The whole output: the message keeps only the reason.
             LoggerUpgrade::create()->error(
                 InstalledVersions::getRootPackage()['pretty_version'],
-                $module !== null ? sprintf('The migrations of the "%s" module failed', $module) : 'The migrations console command failed',
+                sprintf('The migrations of the "%s" module failed', $module),
                 new ProcessFailedException($process)
             );
             $reason = self::extractFailureReason($process->getErrorOutput() . $process->getOutput());

@@ -188,6 +188,69 @@ class CentreonModuleWebserviceTest extends TestCase
         $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire());
     }
 
+    public function testRefusesAModuleInstallationWhileAnotherUpdateRuns(): void
+    {
+        $_GET = ['id' => 'bam', 'type' => 'module'];
+        $runningUpdate = $this->lockFactory->createLock('update-centreon');
+        $runningUpdate->acquire();
+        $this->moduleService->expects($this->never())->method('install');
+
+        $response = $this->webservice->postInstall()->jsonSerialize();
+
+        $this->assertFalse($response['status']);
+        $this->assertSame('Another update is running: try again once it ends.', $response['result']->jsonSerialize()['message']);
+    }
+
+    public function testAModuleInstallationHoldsTheUpdateLockAndReleasesIt(): void
+    {
+        $_GET = ['id' => 'bam', 'type' => 'module'];
+        $this->moduleService->expects($this->once())->method('install')->willReturnCallback(function (): Module {
+            $this->assertFalse($this->lockFactory->createLock('update-centreon')->acquire(), 'Its dependencies may be upgraded');
+
+            return $this->module('bam');
+        });
+
+        $this->assertTrue($this->webservice->postInstall()->jsonSerialize()['status']);
+        $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire());
+    }
+
+    public function testRefusesAModuleRemovalWhileAnotherUpdateRuns(): void
+    {
+        $_GET = ['id' => 'bam', 'type' => 'module'];
+        $runningUpdate = $this->lockFactory->createLock('update-centreon');
+        $runningUpdate->acquire();
+        $this->moduleService->expects($this->never())->method('remove');
+
+        $response = $this->webservice->deleteRemove()->jsonSerialize();
+
+        $this->assertFalse($response['status']);
+        $this->assertSame('Another update is running: try again once it ends.', $response['result']);
+    }
+
+    public function testAModuleRemovalHoldsTheUpdateLockAndReleasesIt(): void
+    {
+        $_GET = ['id' => 'bam', 'type' => 'module'];
+        $this->moduleService->expects($this->once())->method('remove')->willReturnCallback(function (): bool {
+            $this->assertFalse($this->lockFactory->createLock('update-centreon')->acquire(), 'Its migration history is dropped');
+
+            return true;
+        });
+
+        $this->assertTrue($this->webservice->deleteRemove()->jsonSerialize()['status']);
+        $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire());
+    }
+
+    public function testInstallingAWidgetLeavesTheUpdateLockAlone(): void
+    {
+        $_GET = ['id' => 'engine-status', 'type' => 'widget'];
+        $runningUpdate = $this->lockFactory->createLock('update-centreon');
+        $runningUpdate->acquire();
+        $this->moduleService->expects($this->once())->method('install')->willReturn($this->module('engine-status'));
+
+        $this->assertTrue($this->webservice->postInstall()->jsonSerialize()['status']);
+        $this->assertSame(0, $this->pauses);
+    }
+
     public function testUpdatingAWidgetDoesNotClearTheCaches(): void
     {
         $_GET = ['id' => 'engine-status', 'type' => 'widget'];
