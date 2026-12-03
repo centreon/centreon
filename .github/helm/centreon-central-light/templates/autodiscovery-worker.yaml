@@ -1,0 +1,74 @@
+{{- if .Values.autodiscoveryWorker.enabled }}
+# Autodiscovery jobs through cbd /v1/executions (no gorgone). Same image as
+# fpm, per-container install steps only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-autodiscovery-worker
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: autodiscovery-worker
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "ccl.selectorLabels" (dict "ctx" . "component" "autodiscovery-worker") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ccl.selectorLabels" (dict "ctx" . "component" "autodiscovery-worker") | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- include "ccl.podScheduling" . | nindent 6 }}
+      terminationGracePeriodSeconds: {{ .Values.autodiscoveryWorker.terminationGracePeriodSeconds }}
+      initContainers:
+        {{- include "ccl.waitInstall" . | nindent 8 }}
+      containers:
+        - name: worker
+          {{- include "ccl.imageSpec" .Values.images.fpm | nindent 10 }}
+          args: ["su", "-s", "/bin/sh", "www-data", "-c", "exec /usr/share/centreon/bin/console centreon-autodiscovery:worker"]
+          env:
+            {{- include "ccl.webEnv" . | nindent 12 }}
+            - { name: RUN_INSTALL, value: "true" }
+            - { name: INSTALL_DB_STEPS, value: "false" }
+            - { name: RUN_CONFIG_DELIVERY, value: "false" }
+            - { name: RRD_VOLUMES_CHOWN, value: "false" }
+            - { name: CENTREON_API_USERNAME, value: {{ .Values.api.username | quote }} }
+            {{- include "ccl.secretEnv" (dict "ctx" . "name" "CENTREON_API_PASSWORD" "key" "CENTREON_API_PASSWORD") | nindent 12 }}
+            {{- $cron := .Values.autodiscoveryWorker.serviceDiscoveryCron }}
+            {{- if not (kindIs "invalid" $cron) }}
+            - { name: CENTREON_SERVICE_DISCOVERY_CRON, value: {{ $cron | toString | quote }} }
+            {{- end }}
+            {{- with .Values.autodiscoveryWorker.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          startupProbe:
+            exec:
+              command: [test, -f, /tmp/docker.ready]
+            periodSeconds: 5
+            failureThreshold: 120
+          livenessProbe:
+            exec:
+              command: [sh, -c, "find /tmp/autodiscovery-worker.alive -mmin -{{ .Values.autodiscoveryWorker.heartbeatMaxAgeMinutes }} | grep -q ."]
+            initialDelaySeconds: 120
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 8
+          volumeMounts:
+            - { name: centreon-web, mountPath: /etc/centreon/license.d, subPath: license, readOnly: true }
+            {{- with include "ccl.dbTlsMounts" . }}{{ . | nindent 12 }}{{ end }}
+          {{- with .Values.autodiscoveryWorker.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: centreon-web
+          persistentVolumeClaim:
+            claimName: {{ include "ccl.pvcName" (dict "ctx" . "name" "centreon-web") }}
+        {{- with include "ccl.dbTlsVolume" . }}{{ . | nindent 8 }}{{ end }}
+{{- end }}

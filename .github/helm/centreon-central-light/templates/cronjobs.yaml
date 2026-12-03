@@ -1,0 +1,100 @@
+{{- /*
+Centreon's scheduled jobs (/etc/cron.d/centreon and centstorage on a VM), one
+CronJob each, on the cron image: its container.sh writes centreon.conf.php and
+conf.pm, then runs the given command as the cron.d line's user. Output goes to
+the pod's stdout. No gorgone: downtimeManager sends its external commands to
+cbd (POST /v1/commands) when the pollers are on the broker channel.
+*/ -}}
+{{- if .Values.cronJobs.enabled }}
+{{- range $name, $job := .Values.cronJobs.jobs }}
+{{- if $job.enabled }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $.Release.Name }}-cron-{{ $name }}
+  labels:
+    {{- include "ccl.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: cron
+spec:
+  schedule: {{ $job.schedule | quote }}
+  suspend: {{ $job.suspend | default false }}
+  timeZone: {{ $.Values.cronJobs.timeZone | default $.Values.timezone | default "UTC" | quote }}
+  # Never two runs of the same job at once (purge, partitioning and the
+  # report builders can outlast their period on a big database).
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: {{ $.Values.cronJobs.startingDeadlineSeconds }}
+  successfulJobsHistoryLimit: {{ $.Values.cronJobs.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ $.Values.cronJobs.failedJobsHistoryLimit }}
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "ccl.selectorLabels" (dict "ctx" $ "component" "cron") | nindent 8 }}
+        centreon.com/cron-job: {{ $name }}
+    spec:
+      # A failed run is retried at the next schedule, as cron does.
+      backoffLimit: 0
+      # Also bounds wait-install (a stuck run would block later ones).
+      activeDeadlineSeconds: {{ $job.activeDeadlineSeconds | default $.Values.cronJobs.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "ccl.selectorLabels" (dict "ctx" $ "component" "cron") | nindent 12 }}
+            centreon.com/cron-job: {{ $name }}
+        spec:
+          {{- include "ccl.podScheduling" $ | nindent 10 }}
+          restartPolicy: Never
+          initContainers:
+            {{- include "ccl.waitInstallAs" (dict "ctx" $ "user" $.Values.database.user) | nindent 12 }}
+          containers:
+            - name: {{ $name }}
+              {{- include "ccl.imageSpec" $.Values.images.cron | nindent 14 }}
+              command: ["/usr/local/lib/centreon-cron/container.sh"]
+              args: ["su", "-s", "/bin/sh", {{ $job.user | quote }}, "-c", {{ $job.command | quote }}]
+              env:
+                - { name: MYSQL_HOST, value: {{ include "ccl.dbHost" $ | quote }} }
+                - { name: MYSQL_PORT, value: {{ $.Values.database.port | toString | quote }} }
+                - { name: MYSQL_DB_CONFIGURATION, value: {{ $.Values.database.configurationDb | quote }} }
+                - { name: MYSQL_DB_STORAGE, value: {{ $.Values.database.storageDb | quote }} }
+                {{- include "ccl.secretEnv" (dict "ctx" $ "name" "APP_SECRET" "key" "APP_SECRET") | nindent 16 }}
+                {{- include "ccl.secretEnv" (dict "ctx" $ "name" "MYSQL_PASSWORD" "key" "MYSQL_PASSWORD") | nindent 16 }}
+                - { name: TZ, value: {{ $.Values.cronJobs.timeZone | default $.Values.timezone | default "UTC" | quote }} }
+                # PHP's timezone, as fpm: partitioning reads boundaries in it.
+                - { name: PHP_TIMEZONE, value: {{ $.Values.timezone | quote }} }
+                {{- if $job.brokerApi }}
+                - { name: CENTREON_BROKER_API_URL, value: {{ include "ccl.brokerApiUrl" $ | quote }} }
+                {{- include "ccl.secretEnv" (dict "ctx" $ "name" "CENTREON_BROKER_API_TOKEN" "key" "BROKER_API_TOKEN") | nindent 16 }}
+                - { name: CENTREON_BROKER_API_TLS_VERIFY, value: "0" }
+                {{- end }}
+                {{- with include "ccl.dbTlsEnv" $ }}{{ . | nindent 16 }}{{ end }}
+              {{- with ($job.resources | default $.Values.cronJobs.resources) }}
+              resources:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              {{- $tlsMounts := include "ccl.dbTlsMounts" $ }}
+              {{- if or $job.licenses $job.symfonyCache $tlsMounts }}
+              volumeMounts:
+                {{- if $job.licenses }}
+                - { name: centreon-web, mountPath: /etc/centreon/license.d, subPath: license, readOnly: true }
+                {{- end }}
+                {{- if $job.symfonyCache }}
+                # The job boots the Symfony kernel (writable cache).
+                - { name: symfony-cache, mountPath: /var/cache/centreon/symfony }
+                {{- end }}
+                {{- with $tlsMounts }}{{ . | nindent 16 }}{{ end }}
+              {{- end }}
+          volumes:
+            {{- if $job.licenses }}
+            - name: centreon-web
+              persistentVolumeClaim:
+                claimName: {{ include "ccl.pvcName" (dict "ctx" $ "name" "centreon-web") }}
+                readOnly: true
+            {{- end }}
+            {{- if $job.symfonyCache }}
+            - name: symfony-cache
+              emptyDir: {}
+            {{- end }}
+            {{- with include "ccl.dbTlsVolume" $ }}{{ . | nindent 12 }}{{ end }}
+{{- end }}
+{{- end }}
+{{- end }}

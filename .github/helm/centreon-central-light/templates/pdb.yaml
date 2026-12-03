@@ -1,0 +1,21 @@
+{{- /* Keeps one fpm and one httpd during a drain or a node upgrade. Only
+with several replicas: a single replica with minAvailable 1 blocks drains. */ -}}
+{{- if .Values.podDisruptionBudget.enabled }}
+{{- range $c := list "fpm" "httpd" }}
+{{- if gt (int (index $.Values $c).replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $.Release.Name }}-{{ $c }}
+  labels:
+    {{- include "ccl.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $c }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "ccl.selectorLabels" (dict "ctx" $ "component" $c) | nindent 6 }}
+{{- end }}
+{{- end }}
+{{- end }}

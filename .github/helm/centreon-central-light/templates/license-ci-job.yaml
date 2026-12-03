@@ -1,0 +1,36 @@
+{{- if .Values.licenseCi.enabled }}
+# Copies the CI license (not machine-locked) into license.d. Restart fpm and
+# the worker afterwards.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-license-ci
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: license-ci
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        {{- include "ccl.selectorLabels" (dict "ctx" . "component" "license-ci") | nindent 8 }}
+    spec:
+      {{- include "ccl.podScheduling" . | nindent 6 }}
+      restartPolicy: Never
+      containers:
+        - name: license-ci
+          {{- include "ccl.imageSpec" .Values.images.licenseCi | nindent 10 }}
+          securityContext:
+            runAsUser: 0
+          command: ["sh", "-c", "install -m 0640 -o www-data -g www-data /etc/centreon/license.d/epp.license /dst/epp.license && echo license copied"]
+          volumeMounts:
+            - { name: centreon-web, mountPath: /dst, subPath: license }
+      volumes:
+        - name: centreon-web
+          persistentVolumeClaim:
+            claimName: {{ include "ccl.pvcName" (dict "ctx" . "name" "centreon-web") }}
+{{- end }}

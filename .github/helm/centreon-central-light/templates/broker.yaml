@@ -1,0 +1,153 @@
+# Central cbd: generates its CA + server cert at first start (certs PVC),
+# bootstraps a minimal config from env, then receives its real config from
+# the web through the remote API (8099). Singleton.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-broker
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: broker
+spec:
+  serviceName: {{ .Release.Name }}-broker-hl
+  replicas: 1
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "ccl.selectorLabels" (dict "ctx" . "component" "broker") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ccl.selectorLabels" (dict "ctx" . "component" "broker") | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- include "ccl.podScheduling" . | nindent 6 }}
+      # cbd saves its queues on SIGTERM.
+      terminationGracePeriodSeconds: {{ .Values.broker.terminationGracePeriodSeconds }}
+      initContainers:
+        - name: own-volumes
+          {{- include "ccl.imageSpec" .Values.images.broker | nindent 10 }}
+          securityContext:
+            runAsUser: 0
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              {{- include "ccl.seedFn" . | nindent 14 }}
+              seed /etc/centreon-broker /seed/etc 902:902 775
+              seed /nonexistent /seed/certs 902:902 750
+              seed /var/lib/centreon-broker /seed/state 902:902 775
+              seed /nonexistent /seed/rrd/status 902:902 775
+              seed /nonexistent /seed/rrd/metrics 902:902 775
+          volumeMounts:
+            - { name: etc, mountPath: /seed/etc }
+            - { name: certs, mountPath: /seed/certs }
+            - { name: state, mountPath: /seed/state }
+            - { name: centreon-rrd, mountPath: /seed/rrd }
+      containers:
+        - name: centreon-broker
+          {{- include "ccl.imageSpec" .Values.images.broker | nindent 10 }}
+          args: ["cbd", "/etc/centreon-broker/central-broker.json"]
+          env:
+            {{- include "ccl.tzEnv" . | nindent 12 }}
+            {{- include "ccl.secretEnv" (dict "ctx" . "name" "APP_SECRET" "key" "APP_SECRET") | nindent 12 }}
+            {{- include "ccl.secretEnv" (dict "ctx" . "name" "SALT" "key" "SALT") | nindent 12 }}
+            # Names pollers dial; a change renews the server cert, the CA is kept.
+            - { name: BROKER_TLS_SAN, value: {{ include "ccl.brokerTlsSan" . | quote }} }
+            {{- include "ccl.secretEnv" (dict "ctx" . "name" "CENTREON_BROKER_API_TOKEN" "key" "BROKER_API_TOKEN") | nindent 12 }}
+            {{- include "ccl.secretEnv" (dict "ctx" . "name" "CENTRAL_POLLER_UID" "key" "CENTRAL_POLLER_UID") | nindent 12 }}
+          ports:
+            - { name: bbdo, containerPort: 5669 }
+            - { name: api, containerPort: 8099 }
+          # PKI generated and BBDO listening (read from /proc: a TCP probe
+          # makes cbd log a connection closed before the handshake).
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "test -s /etc/centreon-broker/certs/ca.crt && test -s /etc/centreon-broker/certs/central.crt && grep -qE ':1625 [0-9A-F]+:0000 0A' /proc/net/tcp /proc/net/tcp6"]
+            periodSeconds: 10
+          volumeMounts:
+            - { name: etc, mountPath: /etc/centreon-broker }
+            - { name: certs, mountPath: /etc/centreon-broker/certs }
+            - { name: state, mountPath: /var/lib/centreon-broker }
+            - { name: centreon-rrd, mountPath: /var/lib/centreon/status, subPath: status }
+            - { name: centreon-rrd, mountPath: /var/lib/centreon/metrics, subPath: metrics }
+            {{- with include "ccl.dbTlsMounts" . }}{{ . | nindent 12 }}{{ end }}
+          {{- with .Values.broker.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: etc
+          persistentVolumeClaim:
+            claimName: {{ include "ccl.pvcName" (dict "ctx" . "name" "broker-etc") }}
+        - name: certs
+          persistentVolumeClaim:
+            claimName: {{ include "ccl.pvcName" (dict "ctx" . "name" "broker-certs") }}
+        - name: state
+          persistentVolumeClaim:
+            claimName: {{ include "ccl.pvcName" (dict "ctx" . "name" "broker-state") }}
+        - name: centreon-rrd
+          persistentVolumeClaim:
+            claimName: {{ include "ccl.pvcName" (dict "ctx" . "name" "centreon-rrd") }}
+        {{- with include "ccl.dbTlsVolume" . }}{{ . | nindent 8 }}{{ end }}
+---
+# In-cluster cbd: BBDO for the central engine, remote API for the web.
+# Always ClusterIP: 8099 is never exposed.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ccl.brokerHost" . }}
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: broker
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "ccl.selectorLabels" (dict "ctx" . "component" "broker") | nindent 4 }}
+  ports:
+    - { name: bbdo, port: 5669, targetPort: bbdo }
+    - { name: api, port: 8099, targetPort: api }
+{{- if .Values.broker.publicService.enabled }}
+---
+# BBDO gRPC TLS for pollers outside the cluster (raw TCP, no Ingress).
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ccl.brokerHost" . }}-public
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: broker
+  {{- with .Values.broker.publicService.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- include "ccl.serviceSpecType" .Values.broker.publicService | nindent 2 }}
+  selector:
+    {{- include "ccl.selectorLabels" (dict "ctx" . "component" "broker") | nindent 4 }}
+  ports:
+    - name: bbdo
+      port: {{ .Values.broker.publicPort }}
+      targetPort: bbdo
+      {{- if and .Values.broker.publicService.nodePort (ne .Values.broker.publicService.type "ClusterIP") }}
+      nodePort: {{ .Values.broker.publicService.nodePort }}
+      {{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-broker-hl
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: broker
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "ccl.selectorLabels" (dict "ctx" . "component" "broker") | nindent 4 }}
+  ports:
+    - { name: bbdo, port: 5669, targetPort: bbdo }
