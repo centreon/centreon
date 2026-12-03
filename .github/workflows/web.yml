@@ -27,9 +27,11 @@ on:
       - ".github/scripts/centreon-trapd-docker-boot-test.sh"
       - ".github/scripts/centreon-trapd-docker-config-wiring-test.sh"
       - ".github/scripts/lib/centreon-trapd-common.sh"
+      - ".github/scripts/test/ci.sh"
       - ".version"
       - ".version.centreon-web"
       - "centreon/**"
+      - "php-tools/**"
   push:
     branches:
       - develop
@@ -43,6 +45,7 @@ on:
       - ".github/scripts/centreon-trapd-docker-boot-test.sh"
       - ".github/scripts/centreon-trapd-docker-config-wiring-test.sh"
       - ".github/scripts/lib/centreon-trapd-common.sh"
+      - ".github/scripts/test/ci.sh"
       - ".version"
       - ".version.centreon-web"
       - "centreon/**"
@@ -66,7 +69,7 @@ jobs:
       github.run_attempt == 1 &&
       github.event_name == 'schedule' &&
       github.ref_name == 'develop'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: write
@@ -122,6 +125,7 @@ jobs:
         "centreon/libinstall/**"
         "centreon/logrotate/**"
         "centreon/lua/**"
+        "centreon/migrations/**"
         "centreon/packaging/**"
         "centreon/selinux/**"
         "centreon/snmptrapd/**"
@@ -148,13 +152,16 @@ jobs:
         "!centreon/**/__snapshots__/**"
         "!centreon/**/__mocks__/**"
       backend_test_paths: |
+        ".github/scripts/test/ci.sh"
         "centreon/.php-cs-fixer*"
         "centreon/castor.php"
         "centreon/codingstyle.xml"
         "centreon/phpstan.*"
         "centreon/phpunit*.xml"
         "centreon/rector.*"
+        "centreon/tests/acl/**"
         "centreon/tests/php/**"
+        "php-tools/**"
       frontend_test_paths: |
         "centreon/cypress.config.ts"
         "centreon/**/cypress/**"
@@ -171,9 +178,14 @@ jobs:
       e2e_test_paths: |
         "centreon/tests/clapi_export/**"
         "centreon/tests/e2e/**"
+        "centreon/tests/e2e-config/**"
         "centreon/tests/performance/**"
       upgrade_test_paths: |
         "centreon/www/install/**"
+        "centreon/migrations/**"
+        "centreon/src/App/Upgrade/**"
+        "centreon/config.new/packages/centreon.yaml"
+        "centreon/config.new/services/upgrade.php"
         "centreon/packaging/**"
         "centreon/tests/e2e/features/Platform-upgrade-update/**"
       translation_paths: |
@@ -192,7 +204,7 @@ jobs:
       labels: ${{ needs.get-environment.outputs.labels }}
 
   check-version-consistency:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [get-environment]
@@ -206,6 +218,7 @@ jobs:
       version: ${{ needs.get-environment.outputs.major_version }}.${{ needs.get-environment.outputs.minor_version }}
       version_file: .version.centreon-web
       installation_file: centreon/www/install/insertBaseConf.sql
+      migrations_version_file: centreon/config.new/packages/centreon.yaml
       update_file: centreon/www/install/php/Update-${{ needs.get-environment.outputs.major_version }}.${{ needs.get-environment.outputs.minor_version }}.php
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -222,6 +235,12 @@ jobs:
         uses: ./.github/actions/check-version-consistency
         with:
           file: ${{ env.installation_file }}
+          version: ${{ env.version }}
+
+      - name: Check ${{ env.migrations_version_file }}
+        uses: ./.github/actions/check-version-consistency
+        with:
+          file: ${{ env.migrations_version_file }}
           version: ${{ env.version }}
 
       - name: Check ${{ env.update_file }}
@@ -300,7 +319,7 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -332,7 +351,7 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -345,7 +364,7 @@ jobs:
         with:
           php-version: ${{ needs.get-environment.outputs.php_version }}
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Create configuration file
         run: cp config/centreon.config.php.template config/centreon.config.php
@@ -376,7 +395,7 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: read
@@ -398,6 +417,15 @@ jobs:
           STABILITY: ${{ needs.get-environment.outputs.stability }}
           EVENT_NAME: ${{ github.event_name }}
           HAS_UPDATE_TRANSLATIONS_LABEL: ${{ contains(needs.get-environment.outputs.labels, 'update-translations') }}
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_USER_EMAIL: ${{ secrets.XRAY_JIRA_USER_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.XRAY_JIRA_TOKEN }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
         run: bash .github/scripts/translation/build-translations.sh
         shell: bash
 
@@ -422,7 +450,7 @@ jobs:
         shell: bash
 
   frontend-web-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       checks: write
@@ -445,7 +473,7 @@ jobs:
           lint_path: ./www/front_src/
 
   frontend-type-check:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [changes, get-environment]
@@ -464,7 +492,7 @@ jobs:
           dependencies_lock_file: ${{ env.base_directory }}/pnpm-lock.yaml
 
   frontend-unit-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       checks: write
@@ -539,7 +567,7 @@ jobs:
       with_rstest: true
 
   backend-unit-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       checks: write
@@ -560,7 +588,7 @@ jobs:
           php-version: ${{ needs.get-environment.outputs.php_version }}
           coverage: none
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Create configuration file
         run: cp config/centreon.config.php.template config/centreon.config.php
@@ -593,7 +621,7 @@ jobs:
           format: "php-junit"
 
   backend-integration-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [get-environment, changes, backend-unit-test]
@@ -670,6 +698,13 @@ jobs:
         run: composer run test:core
         working-directory: centreon
 
+      - name: Check ACL computation on dataset S
+        # After the PHPUnit suites: their bootstrap created the schema, and they leave no ACL data behind.
+        # See centreon/tests/acl/README.md.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: .github/scripts/test/ci.sh
+
       - name: Display application logs
         if: failure()
         run: |
@@ -681,7 +716,7 @@ jobs:
           echo "::endgroup::"
 
   backend-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [changes, get-environment]
@@ -701,7 +736,7 @@ jobs:
           php-version: ${{ needs.get-environment.outputs.php_version }}
           coverage: none
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Install dependencies for PHP quality tools
         run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress --quiet --no-scripts
@@ -711,12 +746,14 @@ jobs:
       - name: Create configuration file
         run: cp config/centreon.config.php.template config/centreon.config.php
         working-directory: centreon
+        shell: bash
 
       - name: Ensure Symfony cache and log directories exist and are writable (legacy and new)
         # /var/log/centreon is created by the package on prod hosts; mkdir it here for MON-151077 handlers.
         run: |
           sudo mkdir -p /var/cache/centreon/symfony /var/cache/centreon/symfony.new /var/log/centreon
           sudo chown -R "$USER:$USER" /var/cache/centreon/symfony /var/cache/centreon/symfony.new /var/log/centreon
+        shell: bash
 
       - name: Install dependencies for centreon-web
         run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress --quiet --no-scripts
@@ -726,6 +763,7 @@ jobs:
       - name: ⚙️ Check Symfony configuration (legacy and new)
         run: composer symfony:check && composer symfony:new:check
         working-directory: centreon
+        shell: bash
 
       - name: 🔧 Setup Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -756,10 +794,12 @@ jobs:
           git diff --exit-code doc/API/centreon-api.yaml \
             || { echo "::error::doc/API/centreon-api.yaml is out of date — run 'bin/console.new app:open-api:merge --override' and commit the result."; exit 1; }
         working-directory: centreon
+        shell: bash
 
       - name: 🔍 Validate the OpenAPI documentation
         run: pnpm exec redocly lint centreon-api.yaml centreon-cloud-api.yaml
         working-directory: centreon/doc/API
+        shell: bash
 
       - name: Get changed PHP files
         id: changed-php
@@ -769,23 +809,47 @@ jobs:
           files: |
             **/*.php
 
+      - name: Get changed PHP tools files
+        id: changed-php-tools
+        uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
+        with:
+          use_rest_api: ${{ github.event_name == 'pull_request' }}
+          files: |
+            php-tools/**
+
       - name: 🛠️ Rector checks
-        if: steps.changed-php.outputs.any_changed == 'true'
+        if: steps.changed-php.outputs.any_changed == 'true' || steps.changed-php-tools.outputs.any_changed == 'true'
         working-directory: centreon
         env:
           PHP_DIFF_FILES: ${{ steps.changed-php.outputs.all_changed_files }}
+          PHP_TOOLS_CHANGED: ${{ steps.changed-php-tools.outputs.any_changed }}
         run: |
-          echo "Run of these Rector tests: rector:legacy, rector:core, rector:new on diff" && set -e
-          composer rector:diff
+          set -e
+          if [ "$PHP_TOOLS_CHANGED" = "true" ]; then
+            echo "php-tools changed: run Rector on the whole module"
+            composer rector
+          else
+            echo "Run of these Rector tests: rector:legacy, rector:core, rector:new on diff"
+            composer rector:diff
+          fi
+        shell: bash
 
       - name: 🧹 PHP-CS-Fixer checks
-        if: steps.changed-php.outputs.any_changed == 'true'
+        if: steps.changed-php.outputs.any_changed == 'true' || steps.changed-php-tools.outputs.any_changed == 'true'
         working-directory: centreon
         env:
           PHP_DIFF_FILES: ${{ steps.changed-php.outputs.all_changed_files }}
+          PHP_TOOLS_CHANGED: ${{ steps.changed-php-tools.outputs.any_changed }}
         run: |
-          echo "Run of these PHP-CS-Fixer tests: cs:legacy, cs:core, cs:new on diff" && set -e
-          composer cs:diff
+          set -e
+          if [ "$PHP_TOOLS_CHANGED" = "true" ]; then
+            echo "php-tools changed: run PHP-CS-Fixer on the whole module"
+            composer cs
+          else
+            echo "Run of these PHP-CS-Fixer tests: cs:legacy, cs:core, cs:new on diff"
+            composer cs:diff
+          fi
+        shell: bash
 
       - name: Restore PHPStan result cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -836,6 +900,7 @@ jobs:
           run_task new:test
 
           exit $exit_code
+        shell: bash
 
       - name: 📐 Deptrac checks
         working-directory: centreon
@@ -870,9 +935,10 @@ jobs:
           done
 
           exit $exit_code
+        shell: bash
 
   gherkin-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [get-environment, changes]
@@ -944,7 +1010,7 @@ jobs:
         include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
 
     name: package ${{ matrix.distrib }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: read
@@ -1056,7 +1122,6 @@ jobs:
           nfpm_file_pattern: "centreon/packaging/*.yaml"
           module_name: centreon
           distrib: ${{ matrix.distrib }}
-          package_extension: ${{ matrix.package_extension }}
           major_version: ${{ needs.get-environment.outputs.major_version }}
           minor_version: ${{ needs.get-environment.outputs.minor_version }}
           release: ${{ needs.get-environment.outputs.release }}
@@ -1067,12 +1132,10 @@ jobs:
           rpm_gpg_signing_key_id: ${{ github.event.pull_request.head.repo.fork != true && secrets.RPM_GPG_SIGNING_KEY_ID || '' }}
           rpm_gpg_signing_passphrase: ${{ github.event.pull_request.head.repo.fork != true && secrets.RPM_GPG_SIGNING_PASSPHRASE || '' }}
           php_version: ${{ needs.get-environment.outputs.php_version }}
-          stability: ${{ needs.get-environment.outputs.stability }}
-          is_nightly: ${{ needs.get-environment.outputs.is_nightly }}
           upload_artifacts: ${{ needs.get-environment.outputs.is_nightly == 'true' || contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
 
   dockerize:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [get-environment, changes, package]
     permissions:
       contents: read
@@ -1319,7 +1382,7 @@ jobs:
     if: |
       !cancelled() &&
       needs.bruno-api-test.result == 'failure'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     outputs:
@@ -1416,7 +1479,7 @@ jobs:
       needs.get-environment.outputs.is_nightly == 'true' &&
       needs.xray-prepare-test-plan.outputs.jira_test_plan_key != '' &&
       needs.e2e-test.result != 'skipped'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     continue-on-error: true
@@ -1457,7 +1520,7 @@ jobs:
     if: |
       !cancelled() &&
       needs.e2e-test.result == 'failure'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     outputs:
@@ -1513,7 +1576,7 @@ jobs:
       ! cancelled() &&
       ! contains(needs.*.result, 'failure') &&
       ! contains(needs.*.result, 'cancelled')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write
@@ -1548,7 +1611,7 @@ jobs:
 
       - name: Parse distrib name
         id: parse-distrib
-        uses: ./.github/actions/parse-distrib
+        uses: centreon/github-actions/packaging/parse-distrib@packaging/v1
         with:
           distrib: ${{ matrix.operating_system }}
 
@@ -1594,15 +1657,16 @@ jobs:
             echo "additional_tag=" >> "$GITHUB_OUTPUT"
           fi
 
-          # On a release/hotfix branch (stability 'testing'), also tag with the
-          # deterministic target version (e.g. 26.10.5). promote-docker-to-ghcr
+          # On a release/hotfix branch or a testing bundle tag (stability 'testing'), also
+          # tag with the deterministic target version (e.g. 26.10.5). promote-docker-to-ghcr
           # pulls this exact tag on the eventual stable event — computed the same
           # way from the same version file, so no release_type reconstruction is
           # needed to find the candidate to promote. version_tag is only ever
           # applied by promote-docker-tag below, once docker-boot-test/
           # docker-config-wiring-test have validated this exact image — that's
           # the real gate before this candidate can be promoted to ghcr.io stable.
-          if [[ "$RAW_REF" =~ ^(release|hotfix)-[0-9]+\.[0-9]+-next$ ]]; then
+          if [[ "$RAW_REF" =~ ^(release|hotfix)-[0-9]+\.[0-9]+-next$ ||
+                "$RAW_REF" =~ ^testing-(cloud|onprem)-(release|hotfix)-[0-9]{8}-[0-9]{2}\.[0-9]{2}-[1-9][0-9]*$ ]]; then
             echo "version_tag=${MAJOR_VERSION}.${MINOR_VERSION}" >> "$GITHUB_OUTPUT"
           else
             echo "version_tag=" >> "$GITHUB_OUTPUT"
@@ -1677,7 +1741,7 @@ jobs:
       ! cancelled() &&
       needs.dockerize-trapd-image.result == 'success' &&
       needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -1754,7 +1818,7 @@ jobs:
       ! cancelled() &&
       needs.dockerize-trapd-image.result == 'success' &&
       needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -1820,7 +1884,7 @@ jobs:
       always() &&
       needs.get-environment.outputs.skip_workflow == 'false' &&
       (needs.docker-boot-test.result != 'skipped' || needs.docker-config-wiring-test.result != 'skipped')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -1860,7 +1924,7 @@ jobs:
       ! cancelled() &&
       needs.dockerize-trapd-image.result == 'success' &&
       needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -2011,7 +2075,7 @@ jobs:
       ! contains(needs.*.result, 'failure') &&
       ! contains(needs.*.result, 'cancelled') &&
       (needs.dockerize-trapd-image.outputs.additional_tag != '' || needs.dockerize-trapd-image.outputs.version_tag != '')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     strategy:
@@ -2065,7 +2129,7 @@ jobs:
           persist-credentials: false
 
       - name: Deliver sources
-        uses: ./.github/actions/release-sources
+        uses: centreon/github-actions/download-site/sources-delivery@download-site/v1
         with:
           bucket_directory: centreon
           module_directory: centreon
@@ -2082,7 +2146,7 @@ jobs:
           minor_version: ${{ needs.get-environment.outputs.minor_version }}
 
   build-openapi-documentation:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [get-environment]
@@ -2136,7 +2200,7 @@ jobs:
     uses: ./.github/workflows/set-pull-request-skip-label.yml
 
   clear-branch-cache:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: write
@@ -2167,7 +2231,7 @@ jobs:
         shell: bash
 
   create-jira-nightly-ticket:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: read
@@ -2206,13 +2270,16 @@ jobs:
         e2e-test,
         bruno-api-test
       ]
+    # nightly: deliver what was built even if other jobs failed; those jobs keep the run red
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
       ((needs.get-environment.outputs.delivery_type == 'feature' && contains(github.event.pull_request.labels.*.name, 'delivery-feature')) ||
       contains(fromJson('["testing", "unstable"]'), needs.get-environment.outputs.stability)) &&
       ! cancelled() &&
-      ! contains(needs.*.result, 'failure') &&
-      ! contains(needs.*.result, 'cancelled') &&
+      needs.get-environment.result == 'success' &&
+      needs.changes.result == 'success' &&
+      (needs.get-environment.outputs.is_nightly == 'true' ||
+      (! contains(needs.*.result, 'failure') && ! contains(needs.*.result, 'cancelled'))) &&
       needs.changes.outputs.trigger_delivery == 'true' &&
       github.event.pull_request.head.repo.fork != true
     strategy:
@@ -2231,7 +2298,7 @@ jobs:
 
       - name: Deliver packages on Pulp
         id: deliver_pulp
-        uses: ./.github/actions/package-delivery-pulp
+        uses: centreon/github-actions/pulp/package-delivery@pulp/v1
         with:
           module_name: web
           distrib: ${{ matrix.distrib }}
@@ -2272,7 +2339,7 @@ jobs:
 
       - name: Promote ${{ matrix.distrib }} to stable on Pulp
         id: promote_pulp
-        uses: ./.github/actions/promote-to-stable-pulp
+        uses: centreon/github-actions/pulp/promote-to-stable@pulp/v1
         with:
           module_name: web
           distrib: ${{ matrix.distrib }}
@@ -2447,3 +2514,40 @@ jobs:
         run: |
           echo "::warning::Pulp delivery of ${{ matrix.component }}-${{ matrix.operating_system }} failed (promote: ${{ steps.promote-pulp.outcome }}, SBOM attestation: ${{ steps.attest-sbom.outcome }}). ghcr.io delivery is unaffected."
         shell: bash
+
+  # Reports this run's delivery to its testing bundle: runs on testing-* tags only.
+  release-bundle-status:
+    needs: [get-environment, deliver-pulp]
+    if: |
+      always() &&
+      startsWith(github.ref, 'refs/tags/testing-') &&
+      needs.get-environment.outputs.stability == 'testing'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Flag a cancelled run
+        id: run_cancelled
+        if: cancelled()
+        run: echo "value=true" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+      - name: Checkout sources
+        if: always()
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/release-bundle-status
+
+      - name: Report the delivery state to the bundle status
+        if: always()
+        uses: ./.github/actions/release-bundle-status
+        with:
+          role_arn: ${{ secrets.RELEASE_ORCHESTRATOR_BUNDLE_ROLE_ARN }}
+          component: centreon-web
+          bundle: ${{ needs.get-environment.outputs.testing_tag }}
+          bundle_path: ${{ needs.get-environment.outputs.testing_bundle_path }}
+          needs: ${{ toJSON(needs) }}
+          expected_jobs: deliver-pulp
+          run_cancelled: ${{ steps.run_cancelled.outputs.value || 'false' }}

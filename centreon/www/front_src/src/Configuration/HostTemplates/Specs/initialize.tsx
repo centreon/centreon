@@ -1,6 +1,7 @@
 import { Form, SnackbarProvider } from '@centreon/ui';
 import {
   defaultLimitPerPageAtom,
+  isAdditiveInheritanceEnabledAtom,
   type PlatformFeatures,
   platformFeaturesAtom,
   type UserPermissions,
@@ -26,19 +27,44 @@ import HostTemplates from '..';
 import {
   getDuplicateHostTemplateEndpoint,
   getHostTemplateEndpoint,
-  hostTemplatesListEndpoint
+  getHostTemplateMacrosEndpoint,
+  hostTemplateFormCommandsEndpoint,
+  hostTemplateFormContactGroupsEndpoint,
+  hostTemplateFormContactsEndpoint,
+  hostTemplateFormHostCategoriesEndpoint,
+  hostTemplateFormHostSeveritiesEndpoint,
+  hostTemplateFormHostTemplatesEndpoint,
+  hostTemplateFormMediasEndpoint,
+  hostTemplateFormServiceTemplatesEndpoint,
+  hostTemplateFormTimePeriodsEndpoint,
+  hostTemplatesListEndpoint,
+  timezonesEndpoint
 } from '../api/endpoints';
 import { getDefaultValues, useFormInputs } from '../Form';
 import {
   emptyListingResponse,
+  getFormCommandsResponse,
+  getFormContactGroupsResponse,
+  getFormContactsResponse,
+  getFormHostCategoriesResponse,
+  getFormHostSeveritiesResponse,
+  getFormMediasResponse,
+  getFormParentTemplatesResponse,
+  getFormServiceTemplatesResponse,
+  getFormTimePeriodsResponse,
   getHostTemplateResponse,
-  getListingResponse
+  getListingResponse,
+  getTemplateMacrosResponses,
+  getTimezonesResponse
 } from './utils';
 
 interface Props {
   isEmpty?: boolean;
   hasWriteAccess?: boolean;
+  isAdditiveInheritanceEnabled?: boolean;
   isCloudPlatform?: boolean;
+  // The templates the server refuses to update.
+  patchFails?: Array<number>;
   search?: string;
 }
 
@@ -57,7 +83,9 @@ export const getHeaderLabels = (): Array<string | null> =>
 const initialize = ({
   isEmpty = false,
   hasWriteAccess = true,
+  isAdditiveInheritanceEnabled = false,
   isCloudPlatform = false,
+  patchFails = [],
   search = ''
 }: Props = {}): InitializeResult => {
   i18next.use(initReactI18next).init({
@@ -76,6 +104,7 @@ const initialize = ({
   } as UserPermissions);
   store.set(defaultLimitPerPageAtom, 10);
   store.set(platformFeaturesAtom, { isCloudPlatform } as PlatformFeatures);
+  store.set(isAdditiveInheritanceEnabledAtom, isAdditiveInheritanceEnabled);
 
   interceptAPIRequest({
     alias: 'getAllHostTemplates',
@@ -102,8 +131,13 @@ const initialize = ({
       alias: `updateHostTemplate${id}`,
       method: Method.PATCH,
       path: `**${getHostTemplateEndpoint({ id })}`,
-      // No body, as the server answers a partial update.
-      statusCode: 204
+      // No body on success, as the server answers a partial update.
+      ...(patchFails.includes(id)
+        ? {
+            response: { code: 422, message: 'Update refused' },
+            statusCode: 422
+          }
+        : { statusCode: 204 })
     });
   });
 
@@ -114,6 +148,86 @@ const initialize = ({
       method: Method.GET,
       path: `**${getHostTemplateEndpoint({ id })}`,
       response: getHostTemplateResponse(id)
+    });
+  });
+
+  // The form's selectors.
+  [
+    {
+      alias: 'getFormCommands',
+      path: hostTemplateFormCommandsEndpoint,
+      response: getFormCommandsResponse()
+    },
+    {
+      alias: 'getFormContacts',
+      path: hostTemplateFormContactsEndpoint,
+      response: getFormContactsResponse()
+    },
+    {
+      alias: 'getFormContactGroups',
+      path: hostTemplateFormContactGroupsEndpoint,
+      response: getFormContactGroupsResponse()
+    },
+    {
+      alias: 'getFormHostCategories',
+      path: hostTemplateFormHostCategoriesEndpoint,
+      response: getFormHostCategoriesResponse()
+    },
+    {
+      alias: 'getFormHostSeverities',
+      path: hostTemplateFormHostSeveritiesEndpoint,
+      response: getFormHostSeveritiesResponse()
+    },
+    {
+      alias: 'getFormServiceTemplates',
+      path: hostTemplateFormServiceTemplatesEndpoint,
+      response: getFormServiceTemplatesResponse()
+    },
+    {
+      alias: 'getFormMedias',
+      path: hostTemplateFormMediasEndpoint,
+      response: getFormMediasResponse()
+    },
+    {
+      alias: 'getFormTimePeriods',
+      path: hostTemplateFormTimePeriodsEndpoint,
+      response: getFormTimePeriodsResponse()
+    },
+    {
+      alias: 'getFormTimezones',
+      path: timezonesEndpoint,
+      response: getTimezonesResponse()
+    }
+  ].forEach(({ alias, path, response }) => {
+    interceptAPIRequest({
+      alias,
+      method: Method.GET,
+      path: `**${path}?**`,
+      response
+    });
+  });
+
+  interceptAPIRequest({
+    alias: 'getFormParentTemplates',
+    method: Method.GET,
+    path: `**${hostTemplateFormHostTemplatesEndpoint}?**`,
+    response: getFormParentTemplatesResponse()
+  });
+  // Declared after the one above, so it answers first when the query matches.
+  interceptAPIRequest({
+    alias: 'getFormParentTemplatesExcluding1',
+    method: Method.GET,
+    path: `**${hostTemplateFormHostTemplatesEndpoint}?**`,
+    query: { name: 'exclude_template_id', value: '1' },
+    response: getFormParentTemplatesResponse(1)
+  });
+
+  Object.entries(getTemplateMacrosResponses()).forEach(([id, response]) => {
+    interceptAPIRequest({
+      alias: `getTemplateMacros${id}`,
+      method: Method.GET,
+      path: `**${getHostTemplateMacrosEndpoint({ id: Number(id) })}`,
+      response
     });
   });
 
@@ -203,14 +317,16 @@ export const initializeFormLayout = ({
   });
 
   return render(
-    <SnackbarProvider>
-      <QueryClientProvider client={queryClient}>
-        {/* The panel content's own classes (`ConfigurationBase/Panel`). */}
-        <div className={`@container px-5 ${panelWidthClassNames[width]}`}>
-          <FormLayout {...props} />
-        </div>
-      </QueryClientProvider>
-    </SnackbarProvider>
+    <Router>
+      <SnackbarProvider>
+        <QueryClientProvider client={queryClient}>
+          {/* The panel content's own classes (`ConfigurationBase/Panel`). */}
+          <div className={`@container px-5 ${panelWidthClassNames[width]}`}>
+            <FormLayout {...props} />
+          </div>
+        </QueryClientProvider>
+      </SnackbarProvider>
+    </Router>
   );
 };
 

@@ -9,14 +9,23 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ConfigurationBase from '../ConfigurationBase';
+import useMassChangeAction from '../ConfigurationBase/useMassChangeAction';
 import { type Actions, ResourceType } from '../models';
+import type { FormValues } from '../ResourceForm/models';
 import {
   filtersAtom,
   isWelcomePageDisplayedAtom,
   selectedColumnIdsAtom
 } from './atoms';
 import useColumns from './Columns/useColumns';
-import { getDefaultValues, useFormInputs, useValidationSchema } from './Form';
+import {
+  getDefaultValues,
+  getMassChangeAdapter,
+  getMassChangeDefaultValues,
+  getMassChangeWarning,
+  useFormInputs,
+  useValidationSchema
+} from './Form';
 import type { Filters } from './models';
 import {
   labelCreateService,
@@ -24,13 +33,15 @@ import {
   labelServicesDescription,
   labelWelcomeToServices
 } from './translatedLabels';
+import { useHostNameFilterFromUrl } from './useHostNameFilterFromUrl';
 import useServices from './useServices';
 import {
   columnsAtomKey,
   defaultSelectedColumnIds,
   defaultSortField,
   filtersAtomKey,
-  filtersInitialValues
+  filtersInitialValues,
+  getServiceRowId
 } from './utils';
 
 const Services = () => {
@@ -60,6 +71,44 @@ const Services = () => {
     () => getDefaultValues({ isCloudPlatform }),
     [isCloudPlatform]
   );
+  const { groups: massChangeGroups, inputs: massChangeInputs } = useFormInputs({
+    canEdit,
+    isAdditiveInheritanceEnabled,
+    isCloudPlatform,
+    isMassChange: true
+  });
+  const { validationSchema: massChangeValidationSchema } = useValidationSchema({
+    isCloudPlatform,
+    isMassChange: true
+  });
+  const massChangeAction = useMassChangeAction();
+
+  useHostNameFilterFromUrl();
+
+  const massChange = useMemo(() => {
+    const context = {
+      isAdditiveInheritanceEnabled,
+      isCloudPlatform,
+      isMassChange: true
+    };
+
+    return {
+      adapter: getMassChangeAdapter(context),
+      defaultValues: getMassChangeDefaultValues(context),
+      getConfirmationWarning: (values: FormValues): string | null =>
+        getMassChangeWarning({ t, values }),
+      groups: massChangeGroups,
+      inputs: massChangeInputs,
+      validationSchema: massChangeValidationSchema
+    };
+  }, [
+    isAdditiveInheritanceEnabled,
+    isCloudPlatform,
+    massChangeGroups,
+    massChangeInputs,
+    massChangeValidationSchema,
+    t
+  ]);
 
   const actions: Actions = useMemo(
     () => ({
@@ -68,12 +117,13 @@ const Services = () => {
       edit: canEdit,
       enableDisable: () => canEdit,
       massive: canEdit,
+      massiveActions: [massChangeAction],
       // Keeps the status toggle on screen, disabled, for a read-only user.
       rowActionsWithoutWriteAccess: true,
       // A row opens its service, read-only without write access.
       viewDetails: true
     }),
-    [canEdit]
+    [canEdit, massChangeAction]
   );
 
   return (
@@ -91,8 +141,9 @@ const Services = () => {
       // The default width fits neither five filters nor the names the
       // autocomplete holds.
       filtersPanelWidth={60}
-      form={{ defaultValues, groups, inputs, validationSchema }}
+      form={{ defaultValues, groups, inputs, massChange, validationSchema }}
       formVariant="panel"
+      getRowId={getServiceRowId}
       isWelcomePageDisplayedAtom={isWelcomePageDisplayedAtom}
       labels={{
         description: t(labelServicesDescription),

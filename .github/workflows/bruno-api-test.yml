@@ -69,7 +69,7 @@ on:
 
 jobs:
   bruno-test-list-collections-workspace:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
 
@@ -98,7 +98,7 @@ jobs:
   bruno-run-collection:
     needs: bruno-test-list-collections-workspace
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     strategy:
@@ -189,7 +189,7 @@ jobs:
           username: ${{ secrets.registry_username }}
           password: ${{ secrets.registry_password }}
 
-      # Image saved by the dockerize job: avoids a registry pull per collection; on a miss, compose pulls it.
+      # Image saved by the dockerize job: avoids a registry pull per collection; on a miss, "Pull test images" pulls it.
       - name: Restore slim image from cache
         id: cache-docker-slim
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -211,13 +211,25 @@ jobs:
           docker tag "$IMAGE_NAME:$IMAGE_TAG" "$REGISTRY_URL/$IMAGE_NAME:$IMAGE_TAG"
           rm -rf "$GITHUB_WORKSPACE/docker-image"
 
+      # Registry errors must fail here, not inside `compose up`. Same images as the start step.
+      - name: Pull test images
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        env:
+          WEB_IMAGE: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/${{ inputs.image_name }}-${{ inputs.operating_system }}:${{ steps.image_tag.outputs.tag }}
+          MYSQL_IMAGE: ${{ inputs.database_image }}
+        with:
+          timeout_seconds: 600
+          max_attempts: 3
+          retry_wait_seconds: 30
+          retry_on: any
+          command: bash "$GITHUB_WORKSPACE/.github/scripts/pull-test-images.sh" "$GITHUB_WORKSPACE/.github/docker/docker-compose.yml"
+
       # Start Centreon web and database containers and adding custom setup environment if exists
       - name: Start Centreon Web and database containers with specific setup if exists
         env:
           WEB_IMAGE: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/${{ inputs.image_name }}-${{ inputs.operating_system }}:${{ steps.image_tag.outputs.tag }}
           MYSQL_IMAGE: ${{ inputs.database_image }}
           UPLOAD_ARTIFACTS: ${{ inputs.upload_artifacts }}
-          OS_INPUT: ${{ inputs.operating_system }}
         run: |
           COLLECTION_DIRECTORY="collections/$FEATURE"
           echo "COLLECTION_DIRECTORY=${COLLECTION_DIRECTORY}/"
@@ -231,19 +243,17 @@ jobs:
           docker compose --profile web -f ../../../../.github/docker/docker-compose.yml up -d --wait
 
           if [[ "$UPLOAD_ARTIFACTS" == "true" ]]; then
-            if [[ "$OS_INPUT" == "alma9" ]]; then
-              WEB_USER="apache"
-            else
-              WEB_USER="www-data"
-            fi
-
-            # Necessary for collecting deprecation logs
+            # Necessary for collecting deprecation logs (apache on EL images, www-data on Debian)
             docker compose -f ../../../../.github/docker/docker-compose.yml exec web \
-              bash -c "mkdir -p /var/log/centreon && chown ${WEB_USER}:${WEB_USER} /var/log/centreon"
-
-            docker compose -f ../../../../.github/docker/docker-compose.yml exec -e OS_INPUT="$OS_INPUT" web \
               bash -c '
-                if [[ "$OS_INPUT" == "alma9" ]]; then
+                WEB_USER=apache
+                id -u apache > /dev/null 2>&1 || WEB_USER=www-data
+                mkdir -p /var/log/centreon && chown "$WEB_USER:$WEB_USER" /var/log/centreon
+              '
+
+            docker compose -f ../../../../.github/docker/docker-compose.yml exec web \
+              bash -c '
+                if [[ -f /etc/php.ini ]]; then
                   PHP_INI="/etc/php.ini"
                 else
                   PHP_INI=$(find /etc/php -name "php.ini" -path "*/fpm/*" 2>/dev/null | head -1)
@@ -371,7 +381,7 @@ jobs:
   regroup-artifacts:
     needs: [bruno-run-collection]
     if: ${{ ! cancelled() && inputs.upload_artifacts == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:

@@ -50,7 +50,7 @@ jobs:
       version_file: centreon/www/install/insertBaseConf.sql
 
   get-charts:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     outputs:
@@ -72,7 +72,7 @@ jobs:
   lint:
     needs: [get-charts]
     if: needs.get-charts.outputs.charts != '[]'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     strategy:
@@ -135,7 +135,7 @@ jobs:
       ! cancelled() &&
       ! contains(needs.*.result, 'failure') &&
       ! contains(needs.*.result, 'cancelled')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     concurrency:
       group: helm-publish-${{ github.ref }}-${{ matrix.chart }}
       cancel-in-progress: false

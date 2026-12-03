@@ -24,7 +24,6 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service;
 
 use ApiPlatform\Metadata\Operation;
-use ApiPlatform\State\Pagination\Pagination;
 use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
@@ -46,13 +45,14 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Service\Serv
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Media\MediaUrlGenerator;
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Domain\Collection;
+use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
 use App\Shared\Infrastructure\ApiPlatform\State\FilterAwareProviderTrait;
+use App\Shared\Infrastructure\ApiPlatform\State\PaginationResolver;
 use App\Shared\Infrastructure\ApiPlatform\State\SortAwareProviderTrait;
 use App\Shared\Infrastructure\TransformerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Webmozart\Assert\Assert;
 
 /**
@@ -75,7 +75,7 @@ final readonly class ListServicesProvider implements ProviderInterface
         private ServiceTemplateRepository $serviceTemplateRepository,
         private MediaRepository $mediaRepository,
         private MediaUrlGenerator $mediaUrlGenerator,
-        private Pagination $pagination,
+        private PaginationResolver $paginationResolver,
         private Security $security,
     ) {
     }
@@ -92,12 +92,8 @@ final readonly class ListServicesProvider implements ProviderInterface
         $filters = $context['filters'] ?? [];
 
         $criteria = ServiceCriteria::forActor($credentialUser->credential->actingUser());
-        if ($this->pagination->isEnabled($operation, $context)) {
-            $itemsPerPage = $this->pagination->getLimit($operation, $context);
-            if ($itemsPerPage <= 0) {
-                throw new BadRequestHttpException('itemsPerPage must be a positive integer.');
-            }
-            $criteria = $criteria->withPagination($this->pagination->getPage($context), $itemsPerPage);
+        if (($pagination = $this->paginationResolver->resolve($operation, $context)) instanceof Pagination) {
+            $criteria = $criteria->withPagination($pagination);
         }
         $criteria = $this->filter($criteria, $filters);
 
@@ -166,10 +162,10 @@ final readonly class ListServicesProvider implements ProviderInterface
         $templateIds = [];
         foreach ($services as $service) {
             $hostIds[$service->hostId->value] = $service->hostId;
-            if (! $service->iconId instanceof MediaId) {
+            if (! $service->extendedInformations?->iconId instanceof MediaId) {
                 $serviceIdsWithoutIcon[$service->id()->value] = $service->id();
             }
-            if ($service->checkIntervals->normal === null || $service->checkIntervals->retry === null) {
+            if ($service->schedulingOptions->normalCheckInterval === null || $service->schedulingOptions->retryCheckInterval === null) {
                 $serviceIdsMissingAnInterval[$service->id()->value] = $service->id();
             }
             if ($service->templateId instanceof ServiceTemplateId) {
@@ -207,8 +203,9 @@ final readonly class ListServicesProvider implements ProviderInterface
             $mediaIds[$mediaId->value] = $mediaId;
         }
         foreach ($services as $service) {
-            if ($service->iconId instanceof MediaId) {
-                $mediaIds[$service->iconId->value] = $service->iconId;
+            $iconId = $service->extendedInformations?->iconId;
+            if ($iconId instanceof MediaId) {
+                $mediaIds[$iconId->value] = $iconId;
             }
         }
         /** @var array<int, Media> $media indexed by media id */
@@ -229,11 +226,11 @@ final readonly class ListServicesProvider implements ProviderInterface
             }
             $output->host = $host;
 
-            $output->icon = $this->icon($service->iconId ?? $inheritedIconIds[$service->id()->value] ?? null, $media);
+            $output->icon = $this->icon($service->extendedInformations->iconId ?? $inheritedIconIds[$service->id()->value] ?? null, $media);
 
             $inherited = $inheritedIntervals[$service->id()->value] ?? null;
-            $output->normalCheckInterval = $service->checkIntervals->normal ?? $inherited?->normal;
-            $output->retryCheckInterval = $service->checkIntervals->retry ?? $inherited?->retry;
+            $output->normalCheckInterval = $service->schedulingOptions->normalCheckInterval ?? $inherited?->normal;
+            $output->retryCheckInterval = $service->schedulingOptions->retryCheckInterval ?? $inherited?->retry;
 
             // A template that no longer exists (no foreign key on the reference) shows none, as in the host listing.
             if ($service->templateId instanceof ServiceTemplateId && isset($templateNames[$service->templateId->value])) {
