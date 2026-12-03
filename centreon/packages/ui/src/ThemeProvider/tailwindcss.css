@@ -47,6 +47,7 @@
   /* Background colors */
   --color-background-default: #f4f4f4;
   --color-background-listing-header: #d9d9d9;
+  --color-background-navigation: #131d5a;
   --color-background-panel: #ededed;
   --color-background-panel-groups: #f5f5f5;
   --color-background-paper: #ffffff;
@@ -163,6 +164,7 @@
     --color-action-selected-opacity: 0.5;
     --color-background-default: #4a4a4a;
     --color-background-listing-header: #666666;
+    --color-background-navigation: #3e3e3e;
     --color-background-panel: #4a4a4a;
     --color-background-panel-groups: #252525;
     --color-background-paper: #212121;
@@ -218,7 +220,7 @@
     --color-success-main: #88b922;
     --color-success-light: #9fc74e;
     --color-success-dark: #5f8117;
-    --color-tile-background: #2e2e2e;
+    --color-tile-background: #3e3e3e;
     --color-tile-border: #4a4a4a;
     --color-tile-border-hover: #6d6d6d;
     --color-text-disabled: #666666;
