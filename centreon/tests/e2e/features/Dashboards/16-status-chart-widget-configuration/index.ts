@@ -181,8 +181,8 @@ before(() => {
     host: services.serviceCritical.host
   });
   checkHostsAreMonitored([
-    { name: services.serviceOk.host, status: 'up' },
-    { name: services.serviceCritical.host, status: 'up' }
+    { checked: true, name: services.serviceOk.host, status: 'up' },
+    { checked: true, name: services.serviceCritical.host, status: 'up' }
   ]);
   cy.logoutViaAPI();
   cy.applyAcl();
