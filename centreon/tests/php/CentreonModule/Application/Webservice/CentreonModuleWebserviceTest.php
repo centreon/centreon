@@ -204,13 +204,24 @@ class CentreonModuleWebserviceTest extends TestCase
     public function testAModuleInstallationHoldsTheUpdateLockAndReleasesIt(): void
     {
         $_GET = ['id' => 'bam', 'type' => 'module'];
-        $this->moduleService->expects($this->once())->method('install')->willReturnCallback(function (): Module {
-            $this->assertFalse($this->lockFactory->createLock('update-centreon')->acquire(), 'Its dependencies may be upgraded');
+        $isHeld = null;
+        $this->moduleService->expects($this->once())->method('install')->willReturnCallback(function () use (&$isHeld): Module {
+            $isHeld = ! $this->lockFactory->createLock('update-centreon')->acquire();
 
             return $this->module('bam');
         });
 
         $this->assertTrue($this->webservice->postInstall()->jsonSerialize()['status']);
+        $this->assertTrue($isHeld, 'Its dependencies may be upgraded');
+        $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire());
+    }
+
+    public function testAFailedModuleInstallationReleasesTheUpdateLock(): void
+    {
+        $_GET = ['id' => 'bam', 'type' => 'module'];
+        $this->moduleService->method('install')->willThrowException(new \Exception('install.sql failed'));
+
+        $this->assertFalse($this->webservice->postInstall()->jsonSerialize()['status']);
         $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire());
     }
 
@@ -230,13 +241,24 @@ class CentreonModuleWebserviceTest extends TestCase
     public function testAModuleRemovalHoldsTheUpdateLockAndReleasesIt(): void
     {
         $_GET = ['id' => 'bam', 'type' => 'module'];
-        $this->moduleService->expects($this->once())->method('remove')->willReturnCallback(function (): bool {
-            $this->assertFalse($this->lockFactory->createLock('update-centreon')->acquire(), 'Its migration history is dropped');
+        $isHeld = null;
+        $this->moduleService->expects($this->once())->method('remove')->willReturnCallback(function () use (&$isHeld): bool {
+            $isHeld = ! $this->lockFactory->createLock('update-centreon')->acquire();
 
             return true;
         });
 
         $this->assertTrue($this->webservice->deleteRemove()->jsonSerialize()['status']);
+        $this->assertTrue($isHeld, 'Its migration history is dropped');
+        $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire());
+    }
+
+    public function testAFailedModuleRemovalReleasesTheUpdateLock(): void
+    {
+        $_GET = ['id' => 'bam', 'type' => 'module'];
+        $this->moduleService->method('remove')->willThrowException(new \Exception('uninstall.sql failed'));
+
+        $this->assertFalse($this->webservice->deleteRemove()->jsonSerialize()['status']);
         $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire());
     }
 
