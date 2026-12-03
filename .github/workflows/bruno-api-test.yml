@@ -183,10 +183,9 @@ jobs:
       - name: Start Centreon Web and database containers with specific setup if exists
         env:
           MYSQL_IMAGE: ${{ inputs.database_image }}
-          FEATURE: ${{ matrix.feature }}
           UPLOAD_ARTIFACTS: ${{ inputs.upload_artifacts }}
         run: |
-          COLLECTION_DIRECTORY="collections/${{ env.FEATURE }}"
+          COLLECTION_DIRECTORY="collections/$FEATURE"
           echo "COLLECTION_DIRECTORY=${COLLECTION_DIRECTORY}/"
           ls -la ${COLLECTION_DIRECTORY}
 
@@ -260,7 +259,7 @@ jobs:
         run: |
           echo "PWD = $(pwd)"
           echo "Workspace = $GITHUB_WORKSPACE"
-          echo "Collection = ${{ env.FEATURE }}"
+          echo "Collection = $FEATURE"
 
       # Run Bruno CLI Tests
       - name: Run Bruno collection tests on matrix feature
@@ -270,7 +269,7 @@ jobs:
             bash -ex "scripts/refresh-token.sh"
           fi
 
-          node "$BRUNO_GITHUB_SCRIPTS_PATH/bruno-collections-run-workspace.js" "${{ env.FEATURE }}"
+          node "$BRUNO_GITHUB_SCRIPTS_PATH/bruno-collections-run-workspace.js" "$FEATURE"
 
       - name: Upload Bruno reports (JSON + HTML)
         if: always()
@@ -287,7 +286,7 @@ jobs:
       - name: Generate GitHub Summary
         if: always()
         run: |
-          node "$BRUNO_GITHUB_SCRIPTS_PATH/bruno-github-summary.js" "${{ env.FEATURE }}" \
+          node "$BRUNO_GITHUB_SCRIPTS_PATH/bruno-github-summary.js" "$FEATURE" \
             >> "$GITHUB_STEP_SUMMARY"
 
       - name: Display container logs
@@ -310,8 +309,7 @@ jobs:
         id: deprecation-logs
         if: ${{ ! cancelled() && inputs.upload_artifacts == 'true' }}
         run: |
-          feature="${{ matrix.feature }}"
-          deprecation_file_for_archive="$feature-deprecation.log"
+          deprecation_file_for_archive="$FEATURE-deprecation.log"
           found=false
           deprecation_file_container=$(docker compose -f ../../../../.github/docker/docker-compose.yml exec -T web bash -c "find /var/log/centreon/symfony.new/ -maxdepth 1 -regex \".*deprecations.*\" 2>/dev/null | grep -m1 ." | tr -d '\r')
           if [[ -n "$deprecation_file_container" ]]; then
