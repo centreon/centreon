@@ -472,7 +472,6 @@ const updatePlatformPackages = (): Cypress.Chainable => {
 
       switch (Cypress.env('WEB_IMAGE_OS')) {
         case 'alma8':
-        case 'alma9':
           installCommands = [
             ...installCommands,
             `rm -f ${containerPackageDirectory}/centreon{,-central,-mariadb,-mysql}-${major_version}*.rpm`,
@@ -482,8 +481,9 @@ const updatePlatformPackages = (): Cypress.Chainable => {
             `dnf install -y ${containerPackageDirectory}/*.rpm`
           ];
           break;
+        case 'alma9':
         case 'alma10':
-          // el10 ships php 8.4 in the official repositories (no dnf module)
+          // The dependencies image already provides the php version required by centreon-web.
           installCommands = [
             ...installCommands,
             `rm -f ${containerPackageDirectory}/centreon{,-central,-mariadb,-mysql}-${major_version}*.rpm`,
