@@ -20,6 +20,7 @@ parameters:
         - www/include/common/common-Func.php
         - www/include/eventLogs/export/Request.php
         - www/include/eventLogs/xml/LogIterator.php
+        - www/api/class/centreon_realtime_base.class.php
 
     paths:
         - tests/php/Centreon
