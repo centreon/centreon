@@ -572,7 +572,7 @@ class DowntimeRepositoryRDB extends AbstractRepositoryDRB implements DowntimeRep
                         if ($valueToNormalize === null || is_int($valueToNormalize)) {
                             return $valueToNormalize;
                         }
-                        if (! is_scalar($valueToNormalize)) {
+                        if (! is_string($valueToNormalize)) {
                             throw new RequestParametersTranslatorException(
                                 sprintf('Invalid date for "%s"', $this->propertyName),
                                 Response::HTTP_BAD_REQUEST
