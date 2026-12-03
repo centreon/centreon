@@ -559,11 +559,24 @@ class DowntimeRepositoryRDB extends AbstractRepositoryDRB implements DowntimeRep
         foreach (['start_time', 'end_time', 'entry_time', 'deletion_time'] as $dateProperty) {
             $this->sqlRequestTranslator->addNormalizer(
                 $dateProperty,
-                new class () implements NormalizerInterface {
+                new class ($dateProperty) implements NormalizerInterface {
+                    public function __construct(private readonly string $propertyName)
+                    {
+                    }
+
+                    /**
+                     * @param mixed $valueToNormalize Raw search value, which can be non-scalar
+                     */
                     public function normalize($valueToNormalize): ?int
                     {
                         if ($valueToNormalize === null || is_int($valueToNormalize)) {
                             return $valueToNormalize;
+                        }
+                        if (! is_scalar($valueToNormalize)) {
+                            throw new RequestParametersTranslatorException(
+                                sprintf('Invalid date for "%s"', $this->propertyName),
+                                Response::HTTP_BAD_REQUEST
+                            );
                         }
                         if (ctype_digit((string) $valueToNormalize)) {
                             return (int) $valueToNormalize;
@@ -573,7 +586,7 @@ class DowntimeRepositoryRDB extends AbstractRepositoryDRB implements DowntimeRep
                             return (new \DateTimeImmutable((string) $valueToNormalize))->getTimestamp();
                         } catch (\Exception $exception) {
                             throw new RequestParametersTranslatorException(
-                                sprintf('Invalid date "%s"', $valueToNormalize),
+                                sprintf('Invalid date "%s" for "%s"', $valueToNormalize, $this->propertyName),
                                 Response::HTTP_BAD_REQUEST,
                                 $exception
                             );
