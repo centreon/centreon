@@ -97,10 +97,21 @@ final class DowntimeRepositoryRDBTest extends TestCase
         self::assertSame(['value' => 1780704000, 'type' => \PDO::PARAM_INT], $this->bindings[':value_1']);
     }
 
-    public function testTimestampFilterIsKeptAsIs(): void
+    /**
+     * @return iterable<string, array{int|string}>
+     */
+    public static function provideTimestamps(): iterable
+    {
+        yield 'integer' => [1780704000];
+
+        yield 'numeric string' => ['1780704000'];
+    }
+
+    #[DataProvider('provideTimestamps')]
+    public function testTimestampFilterIsKeptAsIs(int|string $timestamp): void
     {
         $this->requestParameters->setSearch(
-            json_encode(['end_time' => ['$gt' => 1780704000]], JSON_THROW_ON_ERROR)
+            json_encode(['end_time' => ['$gt' => $timestamp]], JSON_THROW_ON_ERROR)
         );
 
         $this->repository->findDowntimesForAdminUser();
@@ -108,14 +119,26 @@ final class DowntimeRepositoryRDBTest extends TestCase
         self::assertSame(['value' => 1780704000, 'type' => \PDO::PARAM_INT], $this->bindings[':value_1']);
     }
 
-    public function testInvalidDateIsRejected(): void
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function provideInvalidDates(): iterable
+    {
+        yield 'invalid date' => ['not-a-date'];
+
+        yield 'non-scalar value' => [[1]];
+    }
+
+    #[DataProvider('provideInvalidDates')]
+    public function testInvalidDateIsRejected(mixed $invalidDate): void
     {
         $this->requestParameters->setSearch(
-            json_encode(['end_time' => ['$le' => 'not-a-date']], JSON_THROW_ON_ERROR)
+            json_encode(['end_time' => ['$le' => $invalidDate]], JSON_THROW_ON_ERROR)
         );
 
         $this->expectException(RequestParametersTranslatorException::class);
         $this->expectExceptionCode(Response::HTTP_BAD_REQUEST);
+        $this->expectExceptionMessage('"end_time"');
 
         $this->repository->findDowntimesForAdminUser();
     }
