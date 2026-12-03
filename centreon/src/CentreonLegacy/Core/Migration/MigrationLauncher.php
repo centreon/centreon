@@ -50,7 +50,7 @@ class MigrationLauncher
             // The whole output: the message keeps only the reason.
             LoggerUpgrade::create()->error(
                 InstalledVersions::getRootPackage()['pretty_version'],
-                'The migrations console command failed',
+                $module !== null ? sprintf('The migrations of the "%s" module failed', $module) : 'The migrations console command failed',
                 new ProcessFailedException($process)
             );
             $reason = self::extractFailureReason($process->getErrorOutput() . $process->getOutput());

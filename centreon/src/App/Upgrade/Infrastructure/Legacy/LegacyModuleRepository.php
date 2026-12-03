@@ -77,7 +77,7 @@ final readonly class LegacyModuleRepository implements ModuleRepository
     }
 
     /**
-     * The versions the Upgrader loop runs: a migrate it launches itself, once they ran, is not refused.
+     * Only the versions the Upgrader runs: once they ran, the migrate it launches is not refused.
      *
      * @throws \UnexpectedValueException
      */

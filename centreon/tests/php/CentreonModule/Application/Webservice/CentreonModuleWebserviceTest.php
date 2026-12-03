@@ -54,6 +54,11 @@ class CentreonModuleWebserviceTest extends TestCase
 
     private LockFactory $lockFactory;
 
+    private int $pauses = 0;
+
+    /** @var \Closure(int): void|null run at each pause while waiting for the update lock */
+    private ?\Closure $whilePausing = null;
+
     protected function setUp(): void
     {
         $this->cacheClearer = new class () extends CacheClearer {
@@ -69,10 +74,15 @@ class CentreonModuleWebserviceTest extends TestCase
         $this->options = new InMemoryOptionsConnection();
         $this->lockFactory = new LockFactory(new InMemoryStore());
 
-        $this->webservice = new class () extends CentreonModuleWebservice {
+        $this->webservice = new class ($this->pause(...)) extends CentreonModuleWebservice {
             // The parent constructor opens a database connection the actions under test do not use.
-            public function __construct()
+            public function __construct(private readonly \Closure $onPause)
             {
+            }
+
+            protected function pause(): void
+            {
+                ($this->onPause)();
             }
         };
         $this->webservice->setDi($this->container($this->cacheClearer));
@@ -136,6 +146,23 @@ class CentreonModuleWebserviceTest extends TestCase
         $this->assertFalse($response['status']);
         $this->assertSame('Another update is running: try again once it ends.', $response['result']->jsonSerialize()['message']);
         $this->assertSame([], $this->cacheClearer->commands);
+        $this->assertSame(59, $this->pauses, 'Given up after a minute');
+    }
+
+    public function testAModuleUpdateWaitsForAListingToClearTheCaches(): void
+    {
+        $_GET = ['id' => 'bam', 'type' => 'module'];
+        $runningClear = $this->lockFactory->createLock('update-centreon');
+        $runningClear->acquire();
+        $this->whilePausing = static function (int $pauses) use ($runningClear): void {
+            if ($pauses === 3) {
+                $runningClear->release();
+            }
+        };
+        $this->moduleService->expects($this->once())->method('update')->willReturn($this->module('bam'));
+
+        $this->assertTrue($this->webservice->postUpdate()->jsonSerialize()['status']);
+        $this->assertSame(3, $this->pauses);
     }
 
     public function testRefusesAModuleUpdateWhenTheUpdateLockCannotBeTaken(): void
@@ -259,6 +286,19 @@ class CentreonModuleWebserviceTest extends TestCase
         $this->assertTrue($this->pendingCacheClear()->isPending(), 'The next listing clears');
     }
 
+    public function testEndingABatchWaitsForAListingToClearTheCaches(): void
+    {
+        $this->pendingCacheClear()->markPending();
+        $runningClear = $this->lockFactory->createLock('update-centreon');
+        $runningClear->acquire();
+        $this->whilePausing = static function () use ($runningClear): void {
+            $runningClear->release();
+        };
+
+        $this->assertTrue($this->webservice->postClearCache()->jsonSerialize()['status']);
+        $this->assertSame(self::BOTH_CLEARS, $this->cacheClearer->commands);
+    }
+
     public function testTheClearStaysPendingUntilTheCachesAreCleared(): void
     {
         $options = $this->options;
@@ -356,6 +396,14 @@ class CentreonModuleWebserviceTest extends TestCase
         $this->assertFalse($response['status']);
         $this->assertSame('cache:clear failed', $response['result']->jsonSerialize()['message']);
         $this->assertTrue($this->pendingCacheClear()->isPending(), 'Kept for the next listing');
+    }
+
+    private function pause(): void
+    {
+        ++$this->pauses;
+        if ($this->whilePausing !== null) {
+            ($this->whilePausing)($this->pauses);
+        }
     }
 
     private function module(string $id): Module

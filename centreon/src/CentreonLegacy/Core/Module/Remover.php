@@ -34,8 +34,8 @@ class Remover extends Module
         $this->removePhpFiles(true);
         $this->removeSqlFiles();
         $this->removePhpFiles(false);
-        // After the row: a module still installed keeps its history.
         $this->removeModuleConfiguration();
+        // Only once the row is gone: a module still installed keeps its history.
         try {
             $this->forgetUpgradeHistory();
         } catch (\Throwable $exception) {

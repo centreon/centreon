@@ -400,6 +400,40 @@ class UpgraderTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(['script:upgrade.pre.php'], $journal->getArrayCopy(), 'Nothing runs once the progress cannot be kept');
     }
 
+    public function testAProgressThatCannotBeSavedAfterAQueryStopsTheUpgradeThere(): void
+    {
+        $journal = new \ArrayObject();
+        $options = new InMemoryOptionsConnection();
+        // The saves after upgrade.pre.php and the first query pass.
+        $options->failOn('UPDATE', new \RuntimeException('Lock wait timeout exceeded'), afterCalls: 2);
+        $upgrader = $this->multiVersionUpgrader(['1.0.1'], $journal, $options);
+        $this->utils->method('executeSqlFile')->willReturnCallback(
+            static function (string $file, array $macros, bool $monitoring, ?ExecutedQueries $alreadyExecuted, callable $onQueryExecuted) use ($journal): void {
+                for ($query = 1; $query <= 3; ++$query) {
+                    $journal[] = "query:{$query}";
+                    $onQueryExecuted(new ExecutedQueries($query, "checksum up to {$query}"));
+                }
+            }
+        );
+        $this->utils->method('executePhpFile')->willReturnCallback(static function (string $file) use ($journal): void {
+            $journal[] = 'script:' . basename($file);
+        });
+
+        try {
+            $upgrader->upgrade();
+            $this->fail('The progress failure must propagate');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('The upgrade of the "my-module" module stopped: its progress could not be saved in the database. Update it again.', $exception->getMessage());
+        }
+
+        $this->assertSame(['script:upgrade.pre.php', 'query:1', 'query:2'], $journal->getArrayCopy());
+        $this->assertSame(
+            ['pre' => true, 'sql' => 1, 'checksum' => 'checksum up to 1'],
+            (new ModuleUpgradeProgressRepository($options))->get('my-module', '1.0.1'),
+            'The last saved progress is kept',
+        );
+    }
+
     public function testAnUnreadableProgressStopsTheUpgradeBeforeAnyScript(): void
     {
         $journal = new \ArrayObject();

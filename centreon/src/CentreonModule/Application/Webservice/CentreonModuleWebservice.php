@@ -39,6 +39,8 @@ use Symfony\Component\Lock\LockInterface;
 
 class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements Webservice\WebserviceAutorizeRestApiInterface
 {
+    private const int UPDATE_LOCK_ATTEMPTS = 60;
+
     /**
      * Authorize to access to the action.
      *
@@ -201,7 +203,7 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
             try {
                 // Concurrent upgrades would replay the scripts. Released on return.
                 $lock = $this->updateLock();
-                $isLocked = $lock->acquire();
+                $isLocked = $this->waitForUpdateLock($lock);
             } catch (\Throwable $e) {
                 LoggerUpgrade::create()->error(
                     InstalledVersions::getRootPackage()['pretty_version'],
@@ -248,7 +250,7 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
                     sprintf('Clearing the cache after the update of the "%s" module failed', $id),
                     $e
                 );
-                // The update passed: report the cache failure instead.
+                // When the update passed, report the cache failure instead.
                 $result ??= new UpdateAction(null, $entity !== null ? 'The module was updated, but the cache could not be cleared: ' . $e->getMessage() : $e->getMessage());
             }
         }
@@ -268,7 +270,7 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     {
         try {
             $lock = $this->updateLock();
-            $isLocked = $lock->acquire();
+            $isLocked = $this->waitForUpdateLock($lock);
         } catch (\Throwable $e) {
             LoggerUpgrade::create()->error(
                 InstalledVersions::getRootPackage()['pretty_version'],
@@ -344,6 +346,14 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     }
 
     /**
+     * Between two attempts to take the update lock.
+     */
+    protected function pause(): void
+    {
+        sleep(1);
+    }
+
+    /**
      * Recorded before the update: the batch may never send its final clear.
      *
      * @return bool false when it cannot be recorded, so the update clears the cache itself
@@ -394,6 +404,21 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     private function updateLock(): LockInterface
     {
         return $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_LOCK_FACTORY]->createLock('update-centreon');
+    }
+
+    /**
+     * Waits out a listing clearing the cache, not a platform update.
+     */
+    private function waitForUpdateLock(LockInterface $lock): bool
+    {
+        for ($attempt = 1; ! $lock->acquire(); ++$attempt) {
+            if ($attempt === self::UPDATE_LOCK_ATTEMPTS) {
+                return false;
+            }
+            $this->pause();
+        }
+
+        return true;
     }
 
     private function pendingCacheClear(): PendingCacheClearRepository
