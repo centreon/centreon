@@ -59,7 +59,8 @@ const setBrokerNotificationsOutput = ({
     `sed -i 's/log_level = 0/log_level = 3/' /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`,
     `sed -i 's/refresh_delay = 500/refresh_delay = 5/' /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`,
     `sed -i 's/sender = "admin@centreon.com"/sender = "noreply@mycentreon.com"/' /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`,
-    `sed -i "s@^\\( *mail_command = \\)'.*'@\\1''@" /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`
+    `sed -i "s@^\\( *mail_command = \\)'.*'@\\1''@" /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`,
+    `grep -q "mail_command = ''" /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`
   ];
   modifyLuaFileCommands.forEach((command) => {
     cy.execInContainer({

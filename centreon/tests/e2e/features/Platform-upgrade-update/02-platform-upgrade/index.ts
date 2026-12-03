@@ -254,6 +254,12 @@ Given(
       command: `${getDatabaseClient()} -u root -pcentreon centreon -e "UPDATE cfg_centreonbroker SET daemon = '${daemon}' WHERE config_name = 'central-broker-master'"`,
       name: 'web'
     });
+    cy.execInContainer({
+      command: `${getDatabaseClient()} -u root -pcentreon centreon -N -e "SELECT daemon FROM cfg_centreonbroker WHERE config_name = 'central-broker-master'"`,
+      name: 'web'
+    }).then(({ output }) => {
+      expect(output.trim().split('\n').pop()).to.equal(daemon);
+    });
   }
 );
 

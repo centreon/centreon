@@ -131,7 +131,7 @@ const mariadbRootGrant = `mariadb -e "GRANT ALL ON *.* to 'root'@'localhost' IDE
 const rootGrantCommand = (engine: DatabaseEngine): string =>
   engine.type === 'mysql' ? mysqlRootGrant : mariadbRootGrant;
 
-// Same procedure as unattended.sh: MySQL 8.4 comes from the Oracle community repository on el.
+// MySQL other than 8.0 comes from the Oracle community repository on el.
 const isOracleMysqlOnAlma = (engine: DatabaseEngine): boolean =>
   isAlma() && engine.type === 'mysql' && engine.version !== '8.0';
 
@@ -139,8 +139,8 @@ const oracleMysqlBootstrapPassword = 'Centreon!2021Bootstrap';
 
 // Oracle MySQL starts with an expired temporary root password and the validate_password component.
 const oracleMysqlRootGrant = [
-  'for attempt in $(seq 1 60); do mysqladmin ping --silent && break; sleep 1; done',
-  `temporaryPassword=$(grep 'temporary password is generated for root@localhost' /var/log/mysqld.log | tail -1 | sed -E 's/.*root@localhost: //') && mysql --connect-expired-password -u root -p"$temporaryPassword" -e "ALTER USER 'root'@'localhost' IDENTIFIED BY '${oracleMysqlBootstrapPassword}'"`,
+  'for attempt in $(seq 1 60); do mysqladmin ping --silent && exit 0; sleep 1; done; echo "MySQL did not start within 60 seconds" >&2; exit 1',
+  `temporaryPassword=$(grep 'temporary password is generated for root@localhost' /var/log/mysqld.log | tail -1 | sed -E 's/.*root@localhost: //') && [ -n "$temporaryPassword" ] || { echo "MySQL temporary root password not found" >&2; exit 1; }; mysql --connect-expired-password -u root -p"$temporaryPassword" -e "ALTER USER 'root'@'localhost' IDENTIFIED BY '${oracleMysqlBootstrapPassword}'"`,
   `mysql -u root -p'${oracleMysqlBootstrapPassword}' -e "UNINSTALL COMPONENT 'file://component_validate_password'; ALTER USER 'root'@'localhost' IDENTIFIED BY 'centreon'; GRANT ALL ON *.* TO 'root'@'localhost' WITH GRANT OPTION"`
 ];
 
@@ -159,6 +159,14 @@ const getDebianRepoTarget = (): { osType: string; osVersion: string } => {
       );
   }
 };
+
+// Downloaded first so a failed download cannot fall back to the distribution MariaDB.
+const mariadbRepoSetup = (
+  osType: string,
+  osVersion: string,
+  version: string
+): string =>
+  `curl -fsSL https://r.mariadb.com/downloads/mariadb_repo_setup -o /tmp/mariadb_repo_setup && bash /tmp/mariadb_repo_setup --os-type=${osType} --skip-check-installed --skip-maxscale --os-version=${osVersion} --mariadb-server-version="mariadb-${version}"`;
 
 const installDatabase = (): void => {
   const { type, version } = getDatabaseEngine();
@@ -191,9 +199,7 @@ const installDatabase = (): void => {
   } else if (isAlma() && Number(version.split('.')[0]) >= 11) {
     // Same procedure as unattended.sh: MariaDB 11+ comes from the MariaDB repository on el.
     command = [
-      `bash -e <<EOF
-          curl -LsS https://r.mariadb.com/downloads/mariadb_repo_setup | bash -s -- --os-type=rhel --skip-check-installed --skip-maxscale --os-version=${getAlmaMajorVersion()} --mariadb-server-version="mariadb-${version}"
-EOF`,
+      mariadbRepoSetup('rhel', String(getAlmaMajorVersion()), version),
       'dnf install -y mariadb-server mariadb'
     ];
   } else if (isAlma()) {
@@ -208,9 +214,7 @@ EOF`,
   } else {
     const { osType, osVersion } = getDebianRepoTarget();
     command = [
-      `bash -e <<EOF
-          curl -LsS https://r.mariadb.com/downloads/mariadb_repo_setup | bash -s -- --os-type=${osType} --skip-check-installed --skip-maxscale --os-version=${osVersion} --mariadb-server-version="mariadb-${version}"
-EOF`,
+      mariadbRepoSetup(osType, osVersion, version),
       'apt-get update',
       'apt-get install -y mariadb-server mariadb-client'
     ];
