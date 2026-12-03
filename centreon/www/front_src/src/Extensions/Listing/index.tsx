@@ -324,9 +324,55 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
     if (entities.length <= 0 || !entities) {
       return;
     }
-    entities.forEach((entity) => {
-      installById(entity.id, entity.type);
-    });
+    const ids = entities.map(({ id }) => id);
+    for (const id of ids) {
+      setExtensionsInstallingStatusByIds(id, true);
+    }
+    // One at a time: each module install waits for the update lock.
+    entities
+      .reduce<Promise<unknown>>(
+        (previous, { id, type }) =>
+          previous.then(() =>
+            sendBatchAction({
+              _meta: buildEndPoint({ action: 'install', id, type })
+            })
+              .then((response) => {
+                if (isActionSuccessful(response, id)) {
+                  showSuccessMessage('Successful Installation');
+                }
+              })
+              .catch(() => undefined)
+          ),
+        Promise.resolve()
+      )
+      .then(() =>
+        sendExtensionsRequests({
+          endpoint: buildExtensionEndPoint({
+            action: 'list',
+            criteriaSearch: getFilterCriteria('search'),
+            criteriaStatus: getFilterCriteria('statuses'),
+            criteriaTypes: getFilterCriteria('types')
+          })
+        })
+      )
+      .then(({ status, result }) => {
+        if (status) {
+          const data = result as Extensions;
+          setExtension({
+            module: data.module ?? { entities: [] },
+            widget: data.widget ?? { entities: [] }
+          });
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        for (const id of ids) {
+          setExtensionsInstallingStatusByIds(id, false);
+        }
+        if (isMounted.current) {
+          reloadNavigation();
+        }
+      });
   };
 
   const updateById = (id: string, type: string): void => {

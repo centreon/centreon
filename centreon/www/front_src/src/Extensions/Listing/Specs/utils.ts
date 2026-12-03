@@ -1,6 +1,6 @@
 import type { Entity, Extensions } from '../models';
 
-const getModule = (id: string): Entity => ({
+const getModule = (id: string, isInstalled = true): Entity => ({
   description: `Centreon ${id}`,
   id,
   images: [],
@@ -15,8 +15,8 @@ const getModule = (id: string): Entity => ({
   version: {
     available: '26.10.1',
     current: '26.10.0',
-    installed: true,
-    outdated: true
+    installed: isInstalled,
+    outdated: isInstalled
   }
 });
 
@@ -25,9 +25,13 @@ export const outdatedModuleIds = [
   'centreon-map4-web-client'
 ];
 
-export const getListResponse = (): { result: Extensions; status: boolean } => ({
+export const getListResponse = (
+  isInstalled = true
+): { result: Extensions; status: boolean } => ({
   result: {
-    module: { entities: outdatedModuleIds.map(getModule) },
+    module: {
+      entities: outdatedModuleIds.map((id) => getModule(id, isInstalled))
+    },
     widget: { entities: [] }
   },
   status: true

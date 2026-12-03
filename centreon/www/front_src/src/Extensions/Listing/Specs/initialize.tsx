@@ -26,6 +26,8 @@ interface Props {
   isClearCacheRefused?: boolean;
   // Whether the list refresh answers an HTTP error.
   isRefreshFailing?: boolean;
+  // Whether the listed modules are not installed yet.
+  isUninstalled?: boolean;
   // The module whose update answers a failure status without a result.
   resultlessUpdateId?: string;
   // The module whose update answers an HTTP error with a bare JSON string, as the legacy API does.
@@ -42,6 +44,9 @@ interface InitializeResult extends RenderResult {
 // Every action the module endpoint received: `<action>[:<id>][:noClearCache]`.
 export const sentActions: Array<string> = [];
 
+// The most actions the module endpoint handled at once.
+export const actionsInFlight = { current: 0, max: 0 };
+
 const legacyModuleEndpoint = '**/api/internal.php';
 
 const initialize = ({
@@ -49,6 +54,7 @@ const initialize = ({
   failingUpdateId,
   isClearCacheRefused = false,
   isRefreshFailing = false,
+  isUninstalled = false,
   refusedUpdateId,
   resultlessUpdateId,
   stringErrorUpdateId,
@@ -60,6 +66,8 @@ const initialize = ({
   });
 
   sentActions.length = 0;
+  actionsInFlight.current = 0;
+  actionsInFlight.max = 0;
 
   interceptAPIRequest({
     alias: 'getPlatformVersions',
@@ -82,7 +90,7 @@ const initialize = ({
 
       return isRefresh && isRefreshFailing
         ? HttpResponse.json({ message: 'Refresh failed' }, { status: 500 })
-        : HttpResponse.json(getListResponse());
+        : HttpResponse.json(getListResponse(!isUninstalled));
     },
     'getExtensions'
   );
@@ -117,7 +125,13 @@ const initialize = ({
       sentActions.push(
         `${action}:${id}${searchParams.get('clearCache') === '0' ? ':noClearCache' : ''}`
       );
+      actionsInFlight.current += 1;
+      actionsInFlight.max = Math.max(
+        actionsInFlight.max,
+        actionsInFlight.current
+      );
       await delay(updateDelay);
+      actionsInFlight.current -= 1;
 
       if (id === brokenUpdateId) {
         return new HttpResponse('PHP Warning', {
