@@ -219,9 +219,15 @@ class CentreonModuleWebserviceTest extends TestCase
     public function testAFailedModuleInstallationReleasesTheUpdateLock(): void
     {
         $_GET = ['id' => 'bam', 'type' => 'module'];
-        $this->moduleService->method('install')->willThrowException(new \Exception('install.sql failed'));
+        $isHeld = null;
+        $this->moduleService->expects($this->once())->method('install')->willReturnCallback(function () use (&$isHeld): never {
+            $isHeld = ! $this->lockFactory->createLock('update-centreon')->acquire();
+
+            throw new \Exception('install.sql failed');
+        });
 
         $this->assertFalse($this->webservice->postInstall()->jsonSerialize()['status']);
+        $this->assertTrue($isHeld);
         $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire());
     }
 
@@ -256,9 +262,15 @@ class CentreonModuleWebserviceTest extends TestCase
     public function testAFailedModuleRemovalReleasesTheUpdateLock(): void
     {
         $_GET = ['id' => 'bam', 'type' => 'module'];
-        $this->moduleService->method('remove')->willThrowException(new \Exception('uninstall.sql failed'));
+        $isHeld = null;
+        $this->moduleService->expects($this->once())->method('remove')->willReturnCallback(function () use (&$isHeld): never {
+            $isHeld = ! $this->lockFactory->createLock('update-centreon')->acquire();
+
+            throw new \Exception('uninstall.sql failed');
+        });
 
         $this->assertFalse($this->webservice->deleteRemove()->jsonSerialize()['status']);
+        $this->assertTrue($isHeld);
         $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire());
     }
 
