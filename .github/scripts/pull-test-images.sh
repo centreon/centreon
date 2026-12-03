@@ -28,12 +28,13 @@ if [[ -n "$step_dir" ]]; then
   export WEB_IMAGE="docker.centreon.com/centreon/${module:-centreon-web}${slim}-${WEB_IMAGE_OS}:${WEB_IMAGE_TAG}"
 fi
 
-# authenticated ghcr pulls (keycloak, ldap...), inside the caller's retry; any username works with GITHUB_TOKEN
-if [[ -n "${GHCR_TOKEN:-}" ]]; then
+echo "Compose profiles: ${COMPOSE_PROFILES:-none}"
+images=$(docker compose -f "$compose_file" config --images)
+echo "$images"
+# authenticated ghcr pulls (keycloak, ldap...), only when a selected image is on ghcr.io,
+# inside the caller's retry; any username works with GITHUB_TOKEN
+if [[ -n "${GHCR_TOKEN:-}" ]] && grep -q '^ghcr\.io/' <<<"$images"; then
   echo "$GHCR_TOKEN" | docker login ghcr.io -u github-actions --password-stdin
 fi
-
-echo "Compose profiles: ${COMPOSE_PROFILES:-none}"
-docker compose -f "$compose_file" config --images
 # "missing" skips the web image already loaded from the cache, like `up` does.
 docker compose -f "$compose_file" pull --policy missing
