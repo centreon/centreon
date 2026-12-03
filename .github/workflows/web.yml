@@ -1339,6 +1339,7 @@ jobs:
     runs-on: ubuntu-26.04
     needs: [get-environment, dockerize]
     if: |
+      ! cancelled() &&
       needs.dockerize.result == 'success' &&
       github.event.pull_request.head.repo.fork != true
     permissions:
