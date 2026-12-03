@@ -86,7 +86,7 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
 
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     container:
       image: ghcr.io/centreon/delivery-tooling/packaging:${{ needs.get-environment.outputs.major_version }}-${{ matrix.operating_system }}
