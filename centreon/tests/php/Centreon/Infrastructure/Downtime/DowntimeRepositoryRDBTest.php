@@ -120,17 +120,21 @@ final class DowntimeRepositoryRDBTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{mixed}>
+     * @return iterable<string, array{mixed, string}>
      */
     public static function provideInvalidDates(): iterable
     {
-        yield 'invalid date' => ['not-a-date'];
+        yield 'invalid date' => ['not-a-date', 'Invalid date "not-a-date" for "end_time"'];
 
-        yield 'non-scalar value' => [[1]];
+        yield 'array' => [[1], 'Invalid date for "end_time"'];
+
+        yield 'boolean' => [true, 'Invalid date for "end_time"'];
+
+        yield 'float' => [1780704000.5, 'Invalid date for "end_time"'];
     }
 
     #[DataProvider('provideInvalidDates')]
-    public function testInvalidDateIsRejected(mixed $invalidDate): void
+    public function testInvalidDateIsRejected(mixed $invalidDate, string $expectedMessage): void
     {
         $this->requestParameters->setSearch(
             json_encode(['end_time' => ['$le' => $invalidDate]], JSON_THROW_ON_ERROR)
@@ -138,7 +142,7 @@ final class DowntimeRepositoryRDBTest extends TestCase
 
         $this->expectException(RequestParametersTranslatorException::class);
         $this->expectExceptionCode(Response::HTTP_BAD_REQUEST);
-        $this->expectExceptionMessage('"end_time"');
+        $this->expectExceptionMessage($expectedMessage);
 
         $this->repository->findDowntimesForAdminUser();
     }
