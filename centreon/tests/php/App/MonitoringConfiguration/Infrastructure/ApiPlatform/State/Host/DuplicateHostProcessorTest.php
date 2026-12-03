@@ -25,6 +25,7 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Hos
 
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\InsertsMonitoringConnectorTemplates;
 use Tests\App\Shared\ApiTestCase;
 
@@ -278,21 +279,40 @@ final class DuplicateHostProcessorTest extends ApiTestCase
         );
     }
 
-    public function testItRejectsAHostWhoseTemplatesTheLicenseNoLongerAllows(): void
+    #[DataProvider('unlicensedTemplates')]
+    public function testItRejectsAHostWhoseTemplatesTheLicenseNoLongerAllows(string $templateKind, string $message): void
     {
         $pollerId = $this->insertPoller('Central');
         $name = $this->uniqueName('web');
         $hostId = $this->insertHost($name, $pollerId);
-        $templateId = $this->insertHostTemplate($this->uniqueName('connector'));
-        $this->connection->insert('host_template_relation', ['host_host_id' => $hostId, 'host_tpl_id' => $templateId, '`order`' => 1]);
-        $this->insertMonitoringConnectorTemplates($this->connection, $templateId);
+        if ($templateKind === 'host') {
+            $templateId = $this->insertHostTemplate($this->uniqueName('connector'));
+            $this->connection->insert('host_template_relation', ['host_host_id' => $hostId, 'host_tpl_id' => $templateId, '`order`' => 1]);
+            $this->insertMonitoringConnectorTemplates($this->connection, $templateId);
+        } else {
+            $templateId = $this->insertServiceTemplate();
+            $serviceId = $this->insertService('exclusive');
+            $this->connection->update('service', ['service_template_model_stm_id' => $templateId], ['service_id' => $serviceId]);
+            $this->linkService($hostId, $serviceId);
+            $this->insertMonitoringConnectorServiceTemplates($this->connection, $templateId);
+        }
 
         $this->login();
         $this->request('POST', "/api/configuration/hosts/{$hostId}/_duplicate");
 
         self::assertResponseStatusCodeSame(403);
-        self::assertJsonContains(['message' => 'The license host limit is reached: host templates coming from Monitoring Connectors cannot be used.']);
+        self::assertJsonContains(['message' => $message]);
         self::assertFalse($this->connection->fetchOne('SELECT 1 FROM host WHERE host_name = ?', ["{$name}_1"]));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function unlicensedTemplates(): iterable
+    {
+        yield 'host template' => ['host', 'The license host limit is reached: host templates coming from Monitoring Connectors cannot be used.'];
+
+        yield 'service template of an exclusive service' => ['service', 'The license host limit is reached: service templates coming from Monitoring Connectors cannot be used.'];
     }
 
     public function testItSkipsASuffixAlreadyTakenByAHostTemplate(): void
