@@ -143,7 +143,7 @@ jobs:
         id: aws
         if: steps.prepare.outputs.mode == 'testing'
         continue-on-error: ${{ inputs.dry_run }}
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
           role-to-assume: ${{ secrets.RELEASE_ORCHESTRATOR_TRIGGER_ROLE_ARN }}
           role-session-name: release-trigger-builds-${{ github.run_id }}
@@ -235,7 +235,7 @@ jobs:
 
       - name: Get credentials for the bundle status bucket
         if: inputs.dry_run == false
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
           role-to-assume: ${{ secrets.RELEASE_ORCHESTRATOR_TRIGGER_ROLE_ARN }}
           role-session-name: release-trigger-builds-${{ github.run_id }}-${{ github.run_attempt }}
