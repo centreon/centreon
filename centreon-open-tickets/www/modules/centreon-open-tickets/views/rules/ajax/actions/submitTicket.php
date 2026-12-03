@@ -172,26 +172,50 @@ function getTicketMacroId(string $type, string $macroName, int $objectId): ?int
 }
 
 /**
- * Returns the description of the host's services that are in a problem state, so they can be acknowledged
- * together with the host
+ * Returns the description of the host's services that are in a problem state and that the user can access, so
+ * they can be acknowledged together with the host
  *
  * @param CentreonDB $dbStorage the real-time database
  * @param int $hostId the id of the host
+ * @param list<int>|null $accessGroupIds the user's access groups, null for an admin who sees every service
  * @throws RepositoryException
  * @return list<string>
  */
-function getHostProblemServiceDescriptions(CentreonDB $dbStorage, int $hostId): array
+function getHostProblemServiceDescriptions(CentreonDB $dbStorage, int $hostId, ?array $accessGroupIds): array
 {
+    // A user without any access group cannot see any service
+    if ($accessGroupIds === []) {
+        return [];
+    }
+
     $query = <<<'SQL'
-            SELECT description
+            SELECT services.description
             FROM services
-            WHERE host_id = :host_id AND enabled = 1 AND state <> 0
+            WHERE services.host_id = :host_id AND services.enabled = 1 AND services.state <> 0
         SQL;
+    $queryParameters = [QueryParameter::int('host_id', $hostId)];
+
+    // Access to the host does not grant access to all its services: filter them like the service ticket selection
+    if ($accessGroupIds !== null) {
+        $accessGroupPlaceholders = [];
+        foreach (array_values($accessGroupIds) as $index => $accessGroupId) {
+            $accessGroupPlaceholders[] = ':access_group_' . $index;
+            $queryParameters[] = QueryParameter::int('access_group_' . $index, (int) $accessGroupId);
+        }
+        $accessGroupList = implode(', ', $accessGroupPlaceholders);
+
+        $query .= <<<SQL
+                AND EXISTS (
+                    SELECT 1 FROM centreon_acl
+                    WHERE centreon_acl.group_id IN ({$accessGroupList})
+                    AND centreon_acl.host_id = services.host_id
+                    AND centreon_acl.service_id = services.service_id
+                )
+            SQL;
+    }
 
     try {
-        $descriptions = $dbStorage->fetchFirstColumn($query, QueryParameters::create([
-            QueryParameter::int('host_id', $hostId),
-        ]));
+        $descriptions = $dbStorage->fetchFirstColumn($query, QueryParameters::create($queryParameters));
     } catch (CollectionException|ConnectionException|ValueObjectException $e) {
         CentreonLog::create()->error(
             CentreonLog::TYPE_SQL,
@@ -553,7 +577,21 @@ try {
                 );
             }
             if ($centreon_provider->doAck() && $ackHostServices) {
-                $serviceDescriptions = getHostProblemServiceDescriptions($db_storage, (int) $value['host_id']);
+                $accessGroupIds = $centreon_bg->is_admin
+                    ? null
+                    : $centreon_bg->access->getAccessGroups()->getIds();
+
+                // The ticket already exists: a failed lookup must not cancel what follows, only skip these services
+                try {
+                    $serviceDescriptions = getHostProblemServiceDescriptions(
+                        $db_storage,
+                        (int) $value['host_id'],
+                        $accessGroupIds
+                    );
+                } catch (RepositoryException) {
+                    $serviceDescriptions = [];
+                }
+
                 foreach ($serviceDescriptions as $serviceDescription) {
                     $command = 'ACKNOWLEDGE_SVC_PROBLEM;%s;%s;%s;%s;%s;%s;%s';
                     call_user_func_array(
