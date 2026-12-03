@@ -407,7 +407,7 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     }
 
     /**
-     * Waits out a listing clearing the cache, not a platform update.
+     * Waits up to a minute: enough for a listing's cache clear, not for a platform update.
      */
     private function waitForUpdateLock(LockInterface $lock): bool
     {
