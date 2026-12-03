@@ -4,6 +4,7 @@ import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
 import {
   checkPlatformVersion,
   getCentreonStableMinorVersions,
+  getWebDependenciesImage,
   installCentreon
 } from '../common';
 
@@ -73,9 +74,7 @@ beforeEach(() => {
     return cy
       .startContainer({
         command: 'tail -f /dev/null',
-        image: `docker.centreon.com/centreon/centreon-web-dependencies-${Cypress.env(
-          'WEB_IMAGE_OS'
-        )}:${major_version}`,
+        image: getWebDependenciesImage(major_version),
         name: 'web',
         portBindings: [
           {
@@ -111,11 +110,6 @@ Given(
 
       return getCentreonStableMinorVersions(major_version).then(
         (stableMinorVersions) => {
-          if (stableMinorVersions.length === 0) {
-            cy.log('centreon web is currently not available as stable');
-
-            return cy.stopContainer({ name: 'web' }).wrap('skipped');
-          }
           let minorVersionIndex = 0;
           if (versionFromExpression === 'first minor') {
             // Versions below 24.10.21 aren't installable on MySQL 8.4 (see MON-209081).
@@ -132,7 +126,7 @@ Given(
                 minorVersionIndex = stableMinorVersions.length - 1;
                 if (
                   stableMinorVersions[minorVersionIndex] ===
-                  Cypress.env('lastStableMinorVersion')
+                  Number(minor_version)
                 ) {
                   return cy.stopContainer({ name: 'web' }).wrap('skipped');
                 }
@@ -173,5 +167,5 @@ Given(
 );
 
 afterEach(() => {
-  cy.stopContainers();
+  cy.stopContainers().stopContainer({ name: 'web' });
 });

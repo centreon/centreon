@@ -1,4 +1,4 @@
-import { PatternType } from '@centreon/e2e-config/cypress/e2e/commands';
+import { PatternType } from '@centreon/e2e-config/cypress/e2e/enums';
 
 import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
 import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
