@@ -78,6 +78,11 @@ on:
         required: false
         type: string
         default: ''
+      web_image_ghcr:
+        description: "ghcr.io web image without tag; when set, the web image is pulled from it instead of the Actions cache or the internal registry"
+        required: false
+        type: string
+        default: ''
     secrets:
       registry_username:
         required: true
@@ -239,14 +244,16 @@ jobs:
           username: ${{ secrets.registry_username }}
           password: ${{ secrets.registry_password }}
 
+      # without web_image_ghcr only (fork PRs cannot push to ghcr.io)
       - name: Restore standard slim image from cache
         id: cache-docker-slim
+        if: ${{ inputs.web_image_ghcr == '' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
         timeout-minutes: 6
         with:
           path: ./docker-image
-          key: docker-image-${{ env.SLIM_IMAGE_NAME }}-${{ steps.image_tag.outputs.tag }}
+          key: docker-image-${{ env.SLIM_IMAGE_NAME }}-${{ steps.image_tag.outputs.tag }}-${{ github.run_id }}
         env:
           SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
 
@@ -270,6 +277,7 @@ jobs:
           SAML_IMAGE: ghcr.io/centreon/centreon/keycloak:${{ inputs.major_version }}
           WEB_IMAGE_OS: ${{ inputs.os }}
           WEB_IMAGE_TAG: ${{ steps.image_tag.outputs.tag }}
+          WEB_IMAGE_GHCR: ${{ inputs.web_image_ghcr != '' && format('{0}:{1}', inputs.web_image_ghcr, steps.image_tag.outputs.tag) || '' }}
         with:
           timeout_seconds: 600
           max_attempts: 3

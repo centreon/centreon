@@ -1139,8 +1139,7 @@ jobs:
     needs: [get-environment, changes, package]
     permissions:
       contents: read
-      packages: read
-      actions: write
+      packages: write
     outputs:
       image_tag: ${{ steps.image_tag.outputs.tag }}
     if: |
@@ -1283,7 +1282,42 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
+      # single-platform push (no index, no attestation): one ghcr version per tag; fatal, the tags are mutable
+      - name: Push slim image to ghcr.io
+        if: ${{ github.event.pull_request.head.repo.fork != true }}
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPERATING_SYSTEM: ${{ matrix.operating_system }}
+          IMAGE_TAG: ${{ steps.image_tag.outputs.tag }}
+          ADDITIONAL_TAG: ${{ steps.image_tag.outputs.additional_tag }}
+        run: |
+          set -euo pipefail
+          SRC="docker.centreon.com/centreon/$project-slim-$OPERATING_SYSTEM"
+          DST="ghcr.io/centreon/$project-slim-$OPERATING_SYSTEM-test"
+          for tag in "$IMAGE_TAG" $ADDITIONAL_TAG; do
+            docker tag "$SRC:$IMAGE_TAG" "$DST:$tag"
+            pushed=false
+            for attempt in 1 2 3; do
+              if printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u github-actions --password-stdin && docker push "$DST:$tag"; then
+                pushed=true
+                break
+              fi
+              echo "Push of $DST:$tag failed (attempt $attempt/3)"
+              sleep $((attempt * 10))
+            done
+            [[ "$pushed" == "true" ]] || { echo "::error::Could not push $DST:$tag"; exit 1; }
+            MEDIA_TYPE=$(docker buildx imagetools inspect --raw "$DST:$tag" | jq -r '.mediaType')
+            echo "$DST:$tag: $MEDIA_TYPE"
+            if [[ "$MEDIA_TYPE" == *index* || "$MEDIA_TYPE" == *list* ]]; then
+              echo "::error::$DST:$tag is not a single-platform manifest"
+              exit 1
+            fi
+          done
+        shell: bash
+
+      # fork PRs only: they cannot push to ghcr.io (run_id in the key: never a stale image)
       - name: Store slim image in local archive
+        if: ${{ github.event.pull_request.head.repo.fork == true }}
         env:
           OPERATING_SYSTEM: ${{ matrix.operating_system }}
           IMAGE_VERSION: ${{ steps.meta.outputs.version }}
@@ -1293,28 +1327,74 @@ jobs:
           docker save --output "./docker-image/$project-slim-$OPERATING_SYSTEM.tar" "$project-slim-$OPERATING_SYSTEM:$IMAGE_VERSION"
         shell: bash
 
-      - name: Clear previous docker image from cache
-        if: ${{ github.event.pull_request.head.repo.fork != true }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OPERATING_SYSTEM: ${{ matrix.operating_system }}
-          IMAGE_VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          # Delete by id: the delete-by-key endpoint also removes the keys of the branches whose name starts with this one.
-          CACHE_KEY="docker-image-$project-slim-$OPERATING_SYSTEM-$IMAGE_VERSION"
-          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/caches" -f key="$CACHE_KEY" -f ref="$GITHUB_REF" \
-            --jq ".actions_caches[] | select(.key == \"$CACHE_KEY\") | .id" |
-            while read -r CACHE_ID; do
-              gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$CACHE_ID"
-              echo "Deleted cache $CACHE_ID ($CACHE_KEY on $GITHUB_REF)."
-            done
-        shell: bash
-
       - name: Store slim image in cache
+        if: ${{ github.event.pull_request.head.repo.fork == true }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ./docker-image
-          key: docker-image-${{ env.project }}-slim-${{ matrix.operating_system }}-${{ steps.meta.outputs.version }}
+          key: docker-image-${{ env.project }}-slim-${{ matrix.operating_system }}-${{ steps.meta.outputs.version }}-${{ github.run_id }}
+
+  # safety net: copies the image from the internal registry if its tag is missing on ghcr.io
+  web-image-to-ghcr:
+    runs-on: ubuntu-26.04
+    needs: [get-environment, dockerize]
+    if: |
+      ! cancelled() &&
+      needs.dockerize.result == 'success' &&
+      github.event.pull_request.head.repo.fork != true
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
+    name: web-image-to-ghcr ${{ matrix.operating_system }}
+    steps:
+      - name: Publish image to ghcr.io if missing
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_URL: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
+          REGISTRY_USERNAME: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
+          IMAGE_NAME: centreon-web-slim-${{ matrix.operating_system }}
+          IMAGE_TAG: ${{ needs.dockerize.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          GHCR_REF="ghcr.io/centreon/$IMAGE_NAME-test:$IMAGE_TAG"
+          SRC_REF="$REGISTRY_URL/$IMAGE_NAME:$IMAGE_TAG"
+
+          for attempt in 1 2 3; do
+            printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u github-actions --password-stdin && break
+            [[ $attempt -lt 3 ]] || exit 1
+            echo "Login failed (attempt $attempt/3)"
+            sleep $((attempt * 10))
+          done
+
+          if docker buildx imagetools inspect "$GHCR_REF" > /dev/null 2>&1; then
+            echo "$GHCR_REF already exists, nothing to push"
+            exit 0
+          fi
+
+          printf '%s' "$REGISTRY_PASSWORD" | docker login "$REGISTRY_URL" -u "$REGISTRY_USERNAME" --password-stdin
+
+          # single-platform manifest (no index, no attestation): one ghcr version per tag
+          RAW=$(docker buildx imagetools inspect --raw "$SRC_REF")
+          if echo "$RAW" | jq -e '.manifests' > /dev/null; then
+            DIGEST=$(echo "$RAW" | jq -r '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64")][0].digest // empty')
+            [[ -n "$DIGEST" ]] || { echo "No linux/amd64 manifest in $SRC_REF"; exit 1; }
+            SRC_REF="$REGISTRY_URL/$IMAGE_NAME@$DIGEST"
+          fi
+
+          docker pull "$SRC_REF"
+          docker tag "$SRC_REF" "$GHCR_REF"
+          for attempt in 1 2 3; do
+            docker push "$GHCR_REF" && exit 0
+            echo "Push failed (attempt $attempt/3)"
+            sleep $((attempt * 10))
+          done
+          exit 1
+        shell: bash
 
   xray-prepare-test-plan:
     permissions:
@@ -1341,7 +1421,8 @@ jobs:
   bruno-api-test:
     permissions:
       contents: read
-    needs: [get-environment, changes, xray-prepare-test-plan, dockerize]
+      packages: read
+    needs: [get-environment, changes, xray-prepare-test-plan, dockerize, web-image-to-ghcr]
     if: |
       needs.changes.outputs.trigger_api_testing == 'true' &&
       needs.get-environment.outputs.skip_workflow == 'false' &&
@@ -1369,6 +1450,7 @@ jobs:
       minor_version: ${{ needs.get-environment.outputs.minor_version }}
       database_name: ${{ matrix.database }}
       upload_artifacts: ${{ contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
+      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-slim-{0}-test', matrix.operating_system) || '' }}
     secrets:
       registry_username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
       registry_password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
@@ -1420,6 +1502,7 @@ jobs:
         get-environment,
         changes,
         dockerize,
+        web-image-to-ghcr,
         xray-prepare-test-plan,
         gherkin-lint,
         e2e-lint,
@@ -1459,6 +1542,7 @@ jobs:
       is_cloud: ${{ needs.get-environment.outputs.is_cloud }}
       is_nightly: ${{ needs.get-environment.outputs.is_nightly }}
       labels: ${{ needs.get-environment.outputs.labels }}
+      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-slim-{0}-test', matrix.operating_system) || '' }}
     secrets:
       registry_username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
       registry_password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
