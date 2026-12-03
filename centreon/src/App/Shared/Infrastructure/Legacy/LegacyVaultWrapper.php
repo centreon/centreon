@@ -27,6 +27,7 @@ use App\Shared\Domain\VaultInterface;
 use Core\Common\Application\Repository\ReadVaultRepositoryInterface;
 use Core\Common\Application\Repository\WriteVaultRepositoryInterface;
 use Core\Common\Application\VaultEligibilityService;
+use Psr\Log\LoggerInterface;
 use Webmozart\Assert\Assert;
 
 final readonly class LegacyVaultWrapper implements VaultInterface
@@ -46,6 +47,7 @@ final readonly class LegacyVaultWrapper implements VaultInterface
      */
     public function __construct(
         private LegacyContainer $legacyContainer,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -123,6 +125,23 @@ final readonly class LegacyVaultWrapper implements VaultInterface
         $writeRepository->setCustomPath($customPath);
 
         $writeRepository->delete($uuid);
+    }
+
+    public function deleteBestEffort(string $customPath, string $uuid, array $logContext = []): void
+    {
+        try {
+            $this->delete($customPath, $uuid);
+        } catch (\Throwable $exception) {
+            try {
+                $this->logger->warning('A vault entry could not be deleted.', [
+                    'custom_path' => $customPath,
+                    'vault_uuid' => $uuid,
+                    ...$logContext,
+                    'exception' => $exception,
+                ]);
+            } catch (\Throwable) {
+            }
+        }
     }
 
     private function readRepository(): ReadVaultRepositoryInterface

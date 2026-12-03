@@ -182,17 +182,18 @@ final class Service extends AggregateRoot implements AclScopedInterface, PollerS
     }
 
     /**
-     * Builds a copy of this service attached to $hostId, with no id until it is persisted.
+     * Builds a copy of this service attached to $hostId, named $name (the source's name when omitted), with no id
+     * until it is persisted.
      *
      * Every other field is carried over verbatim, the state of its host included: the host copy has the source
      * host's activation and poller. The check options are supplied by the caller, because re-minting a vaulted
      * secret into the copy's own vault entry needs the vault (infrastructure), which the aggregate must not reach.
      */
-    public function duplicate(HostId $hostId, ServiceCheckOptions $checkOptions): self
+    public function duplicate(HostId $hostId, ServiceCheckOptions $checkOptions, ?ServiceName $name = null): self
     {
         return new self(
             id: null,
-            name: $this->name,
+            name: $name ?? $this->name,
             hostId: $hostId,
             hostActivated: $this->hostActivated,
             hostPollerId: $this->hostPollerId,

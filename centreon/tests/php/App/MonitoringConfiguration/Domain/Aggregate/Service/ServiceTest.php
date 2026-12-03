@@ -284,6 +284,15 @@ final class ServiceTest extends TestCase
         self::assertSame($source->trapIds, $copy->trapIds);
     }
 
+    public function testDuplicateTakesTheGivenNameOrKeepsTheSourceName(): void
+    {
+        $source = $this->persistedService();
+        $copyName = new ServiceName('Ping_1');
+
+        self::assertSame($copyName, $source->duplicate(new HostId(9), new ServiceCheckOptions(null), $copyName)->name);
+        self::assertSame($source->name, $source->duplicate(new HostId(9), new ServiceCheckOptions(null))->name);
+    }
+
     public function testADuplicateHasNoIdUntilItIsPersisted(): void
     {
         $copy = $this->persistedService()->duplicate(new HostId(9), new ServiceCheckOptions(null));

@@ -46,6 +46,9 @@ final class FakeVault implements VaultInterface
     /** @var list<array{customPath: string, uuid: string}> */
     public array $deleteCalls = [];
 
+    /** @var list<array{customPath: string, uuid: string, logContext: array<string, mixed>}> */
+    public array $bestEffortDeleteCalls = [];
+
     /** @var array<string, ?string> value => UUID returned by extractUuid() */
     public array $extractedUuids = [];
 
@@ -148,5 +151,14 @@ final class FakeVault implements VaultInterface
         if ($this->deleteThrows) {
             throw new \RuntimeException('Unable to delete vault entry');
         }
+    }
+
+    public function deleteBestEffort(string $customPath, string $uuid, array $logContext = []): void
+    {
+        $this->bestEffortDeleteCalls[] = [
+            'customPath' => $customPath,
+            'uuid' => $uuid,
+            'logContext' => $logContext,
+        ];
     }
 }
