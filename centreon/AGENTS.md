@@ -28,3 +28,4 @@ On conflict, follow the higher one and flag it. Safety rules (no force push, no 
 - Glossary — the team's definitions; use them when naming code:
   [PHP](doc/php/glossary.md), [frontend](doc/front/glossary.md).
 - API reference: `doc/API/`.
+- [Documentation guide](doc/documentation.md) — read it before changing anything under `doc/` or any `ARCHITECTURE.md`.
