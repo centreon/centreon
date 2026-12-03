@@ -30,11 +30,12 @@ fi
 
 echo "Compose profiles: ${COMPOSE_PROFILES:-none}"
 images=$(docker compose -f "$compose_file" config --images)
-echo "$images"
+printf '%s
+' "$images"
 # authenticated ghcr pulls (keycloak, ldap...), only when a selected image is on ghcr.io,
 # inside the caller's retry; any username works with GITHUB_TOKEN
 if [[ -n "${GHCR_TOKEN:-}" ]] && grep -q '^ghcr\.io/' <<<"$images"; then
-  echo "$GHCR_TOKEN" | docker login ghcr.io -u github-actions --password-stdin
+  printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u github-actions --password-stdin
 fi
 # "missing" skips the web image already loaded from the cache, like `up` does.
 docker compose -f "$compose_file" pull --policy missing
