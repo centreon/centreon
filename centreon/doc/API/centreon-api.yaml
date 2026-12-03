@@ -159,6 +159,9 @@ tags:
   -
     name: HostAddressResolution
     description: "Resource 'HostAddressResolution' operations."
+  -
+    name: ActivityLog
+    description: "Resource 'ActivityLog' operations."
 security:
   -
     Token: []
@@ -7182,6 +7185,200 @@ paths:
             type: string
           style: simple
           explode: false
+  /api/administration/activity-logs:
+    get:
+      operationId: api_administrationactivity-logs_get_collection
+      tags:
+        - ActivityLog
+      responses:
+        '200':
+          description: 'ActivityLog collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'ActivityLog.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/ActivityLog.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActivityLog'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Retrieves the collection of ActivityLog resources.'
+      description: 'Lists the configuration changes, most recent first. Pages are numbered and carry no total: a full page links to the next one.'
+      parameters:
+        -
+          name: 'object_name[lk]'
+          in: query
+          description: 'Logs whose object name contains this text, case-insensitive'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'actor_id[]'
+          in: query
+          description: 'Logs made by any of these contacts'
+          required: false
+          deprecated: false
+          schema:
+            type: array
+            items:
+              type: integer
+              minimum: 1
+          style: form
+          explode: true
+        -
+          name: 'target_type[]'
+          in: query
+          description: 'Logs of objects of any of these types'
+          required: false
+          deprecated: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - Command
+                - TimePeriod
+                - Contact
+                - ContactGroup
+                - Host
+                - HostGroup
+                - Service
+                - ServiceGroup
+                - Trap
+                - TrapGroup
+                - Escalation
+                - HostDependency
+                - HostGroupDependency
+                - ServiceDependency
+                - ServiceGroupDependency
+                - MetaServiceDependency
+                - Poller
+                - Engine
+                - Broker
+                - Resource
+                - MetaService
+                - AccessGroup
+                - MenuAccess
+                - ResourceAccess
+                - ActionAccess
+                - Manufacturer
+                - HostCategory
+                - ServiceCategory
+                - HostSeverity
+                - ServiceSeverity
+          style: form
+          explode: true
+        -
+          name: target_id
+          in: query
+          description: 'Logs of the objects with this id'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: 'action[]'
+          in: query
+          description: 'Logs of any of these actions'
+          required: false
+          deprecated: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - Add
+                - Update
+                - Delete
+                - Enable
+                - Disable
+          style: form
+          explode: true
+        -
+          name: 'date[from]'
+          in: query
+          description: 'Logs recorded at or after this ISO 8601 date-time (server time zone when no offset is given)'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date-time
+          style: form
+          explode: true
+        -
+          name: 'date[to]'
+          in: query
+          description: 'Logs recorded at or before this ISO 8601 date-time (server time zone when no offset is given)'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date-time
+          style: form
+          explode: true
+        -
+          name: sort
+          in: query
+          description: 'Sort by date (e.g. `sort[date]=asc`); most recent first by default'
+          required: false
+          deprecated: false
+          schema:
+            type: object
+            properties:
+              date:
+                type: string
+                enum:
+                  - asc
+                  - desc
+          style: deepObject
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
 components:
   securitySchemes:
     Token:
@@ -16809,3 +17006,189 @@ components:
           type:
             - boolean
             - 'null'
+    ActivityLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+          format: date-time
+        action:
+          type: string
+          enum:
+            - Add
+            - Update
+            - Delete
+            - Enable
+            - Disable
+        target:
+          $ref: '#/components/schemas/ActivityLogTargetOutput'
+        actor:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ActivityLogActorOutput'
+            -
+              type: 'null'
+    ActivityLog.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            date:
+              type: string
+              format: date-time
+            action:
+              type: string
+              enum:
+                - Add
+                - Update
+                - Delete
+                - Enable
+                - Disable
+            target:
+              $ref: '#/components/schemas/ActivityLogTargetOutput.jsonld'
+            actor:
+              anyOf:
+                -
+                  $ref: '#/components/schemas/ActivityLogActorOutput.jsonld'
+                -
+                  type: 'null'
+    ActivityLogActorOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type:
+            - string
+            - 'null'
+    ActivityLogActorOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type:
+            - string
+            - 'null'
+    ActivityLogTargetOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum:
+            - Command
+            - TimePeriod
+            - Contact
+            - ContactGroup
+            - Host
+            - HostGroup
+            - Service
+            - ServiceGroup
+            - Trap
+            - TrapGroup
+            - Escalation
+            - HostDependency
+            - HostGroupDependency
+            - ServiceDependency
+            - ServiceGroupDependency
+            - MetaServiceDependency
+            - Poller
+            - Engine
+            - Broker
+            - Resource
+            - MetaService
+            - AccessGroup
+            - MenuAccess
+            - ResourceAccess
+            - ActionAccess
+            - Manufacturer
+            - HostCategory
+            - ServiceCategory
+            - HostSeverity
+            - ServiceSeverity
+        name:
+          type: string
+        parent:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ActivityLogTargetParentOutput'
+            -
+              type: 'null'
+    ActivityLogTargetOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum:
+            - Command
+            - TimePeriod
+            - Contact
+            - ContactGroup
+            - Host
+            - HostGroup
+            - Service
+            - ServiceGroup
+            - Trap
+            - TrapGroup
+            - Escalation
+            - HostDependency
+            - HostGroupDependency
+            - ServiceDependency
+            - ServiceGroupDependency
+            - MetaServiceDependency
+            - Poller
+            - Engine
+            - Broker
+            - Resource
+            - MetaService
+            - AccessGroup
+            - MenuAccess
+            - ResourceAccess
+            - ActionAccess
+            - Manufacturer
+            - HostCategory
+            - ServiceCategory
+            - HostSeverity
+            - ServiceSeverity
+        name:
+          type: string
+        parent:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ActivityLogTargetParentOutput.jsonld'
+            -
+              type: 'null'
+    ActivityLogTargetParentOutput:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - Host
+            - HostGroup
+        names:
+          type: array
+          items:
+            type: string
+    ActivityLogTargetParentOutput.jsonld:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - Host
+            - HostGroup
+        names:
+          type: array
+          items:
+            type: string

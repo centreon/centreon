@@ -26,11 +26,17 @@ namespace Tests\App\ActivityLogging\Infrastructure\Double;
 use App\ActivityLogging\Domain\Aggregate\ActivityLog;
 use App\ActivityLogging\Domain\Aggregate\ActivityLogId;
 use App\ActivityLogging\Domain\Repository\ActivityLogRepository;
+use App\ActivityLogging\Domain\Repository\Criteria\ActivityLogCriteria;
+use App\Shared\Domain\Collection;
+use App\Shared\Domain\Repository\Pagination;
 
 final class FakeActivityLogRepository implements ActivityLogRepository
 {
     /** @var array<int, ActivityLog> */
     public array $activityLogs = [];
+
+    /** @var list<ActivityLogCriteria> */
+    public array $requestedCriteria = [];
 
     public function add(ActivityLog ...$activityLogs): void
     {
@@ -65,5 +71,21 @@ final class FakeActivityLogRepository implements ActivityLogRepository
     public function find(ActivityLogId $id): ?ActivityLog
     {
         return $this->activityLogs[$id->value] ?? null;
+    }
+
+    /**
+     * The stored logs in the order they were added, unfiltered (the filters are the SQL's, pinned by the
+     * repository's integration test), but cut to the requested page like the real read.
+     */
+    public function findAll(ActivityLogCriteria $criteria): Collection
+    {
+        $this->requestedCriteria[] = $criteria;
+        $logs = array_values($this->activityLogs);
+        $pagination = $criteria->getPagination();
+        if ($pagination instanceof Pagination) {
+            $logs = array_slice($logs, $pagination->getOffset(), $pagination->itemsPerPage);
+        }
+
+        return new Collection($logs, ActivityLog::class);
     }
 }

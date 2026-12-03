@@ -33,15 +33,24 @@ use App\ActivityLogging\Domain\Aggregate\TargetId;
 use App\ActivityLogging\Domain\Aggregate\TargetName;
 use App\ActivityLogging\Domain\Aggregate\TargetTypeEnum;
 use App\ActivityLogging\Domain\Repository\ActivityLogRepository;
+use App\ActivityLogging\Domain\Repository\Criteria\ActivityLogCriteria;
+use App\Shared\Domain\Collection;
+use App\Shared\Domain\Repository\Pagination;
+use App\Shared\Domain\Repository\SortDirectionEnum;
+use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * @phpstan-type RowTypeAlias = array{action_log_id: int, action_log_date: int, object_id: int, object_name: string, object_type: string, action_type: string, log_contact_id: int, field_name: string|null, field_value: string|null}
+ * @phpstan-type LogRowTypeAlias = array{action_log_id: int, action_log_date: int, object_id: int, object_name: string, object_type: string, action_type: string, log_contact_id: int|null}
+ * @phpstan-type RowTypeAlias = array{action_log_id: int, action_log_date: int, object_id: int, object_name: string, object_type: string, action_type: string, log_contact_id: int|null, field_name: string|null, field_value: string|null}
  */
 final readonly class DbalActivityLogRepository extends DbalRepository implements ActivityLogRepository
 {
+    use DbalCriteriaApplierTrait;
     private const TABLE_NAME = 'log_action';
     private const DETAIL_TABLE_NAME = 'log_action_modification';
     private const TARGET_TYPE_VALUE_MAP = [
@@ -52,6 +61,42 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
         TargetTypeEnum::Poller->value => 'poller',
         TargetTypeEnum::Service->value => 'service',
         TargetTypeEnum::ServiceCategory->value => 'servicecategories',
+    ];
+
+    // every token a writer stores, legacy ones included: a type may have several, host and service templates have none of their own
+    private const STORED_TARGET_TYPES = [
+        'command' => TargetTypeEnum::Command,
+        'commands' => TargetTypeEnum::Command,
+        'timeperiod' => TargetTypeEnum::TimePeriod,
+        'contact' => TargetTypeEnum::Contact,
+        'contactgroup' => TargetTypeEnum::ContactGroup,
+        'host' => TargetTypeEnum::Host,
+        'hostgroup' => TargetTypeEnum::HostGroup,
+        'service' => TargetTypeEnum::Service,
+        'servicegroup' => TargetTypeEnum::ServiceGroup,
+        'traps' => TargetTypeEnum::Trap,
+        'traps_group' => TargetTypeEnum::TrapGroup,
+        'escalation' => TargetTypeEnum::Escalation,
+        'host dependency' => TargetTypeEnum::HostDependency,
+        'hostgroup dependency' => TargetTypeEnum::HostGroupDependency,
+        'service dependency' => TargetTypeEnum::ServiceDependency,
+        'servicegroup dependency' => TargetTypeEnum::ServiceGroupDependency,
+        'metaservice dependency' => TargetTypeEnum::MetaServiceDependency,
+        'poller' => TargetTypeEnum::Poller,
+        'engine' => TargetTypeEnum::Engine,
+        'broker' => TargetTypeEnum::Broker,
+        'resources' => TargetTypeEnum::Resource,
+        'resource' => TargetTypeEnum::Resource,
+        'meta' => TargetTypeEnum::MetaService,
+        'access group' => TargetTypeEnum::AccessGroup,
+        'menu access' => TargetTypeEnum::MenuAccess,
+        'resource access' => TargetTypeEnum::ResourceAccess,
+        'action access' => TargetTypeEnum::ActionAccess,
+        'manufacturer' => TargetTypeEnum::Manufacturer,
+        'hostcategories' => TargetTypeEnum::HostCategory,
+        'servicecategories' => TargetTypeEnum::ServiceCategory,
+        'hostseverity' => TargetTypeEnum::HostSeverity,
+        'serviceseverity' => TargetTypeEnum::ServiceSeverity,
     ];
     private const ACTION_VALUE_MAP = [
         ActionEnum::Add->value => 'a',
@@ -65,7 +110,36 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.realtime_connection')]
         private Connection $connection,
+        private StoredNameDecoder $nameDecoder,
     ) {
+    }
+
+    /**
+     * The stored tokens of these target types, every token when no type is given.
+     *
+     * @return list<string>
+     */
+    public static function storedTargetTypes(TargetTypeEnum ...$types): array
+    {
+        return array_keys(array_filter(
+            self::STORED_TARGET_TYPES,
+            static fn (TargetTypeEnum $type): bool => $types === [] || in_array($type, $types, true),
+        ));
+    }
+
+    /**
+     * The stored tokens of these actions, every token when no action is given.
+     *
+     * @return list<string>
+     */
+    public static function storedActions(ActionEnum ...$actions): array
+    {
+        $tokens = [];
+        foreach ($actions === [] ? ActionEnum::cases() : $actions as $action) {
+            $tokens[] = self::ACTION_VALUE_MAP[$action->value];
+        }
+
+        return $tokens;
     }
 
     public function find(ActivityLogId $id): ?ActivityLog
@@ -85,7 +159,40 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
             return null;
         }
 
-        return $this->createActivityLog($rows);
+        $details = [];
+        foreach ($rows as $row) {
+            if ($row['field_name'] !== null && $row['field_value'] !== null) {
+                $details[$row['field_name']] = $row['field_value'];
+            }
+        }
+
+        return $this->createActivityLog($rows[0], $details);
+    }
+
+    public function findAll(ActivityLogCriteria $criteria): Collection
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('l.action_log_id', 'l.action_log_date', 'l.object_id', 'l.object_name', 'l.object_type', 'l.action_type', 'l.log_contact_id')
+            ->from(self::TABLE_NAME, 'l');
+
+        $this->filterByCriteria($qb, $criteria);
+
+        $direction = ($criteria->getSort()['date'] ?? SortDirectionEnum::DESC) === SortDirectionEnum::ASC ? 'ASC' : 'DESC';
+        $qb->orderBy('l.action_log_date', $direction)
+            ->addOrderBy('l.action_log_id', $direction);
+
+        $pagination = $criteria->getPagination();
+        if ($pagination instanceof Pagination) {
+            $this->applyPagination($qb, $pagination);
+        }
+
+        $activityLogs = [];
+        /** @var LogRowTypeAlias $row */
+        foreach ($qb->executeQuery()->iterateAssociative() as $row) {
+            $activityLogs[] = $this->createActivityLog($row);
+        }
+
+        return new Collection($activityLogs, ActivityLog::class);
     }
 
     public function count(): int
@@ -130,7 +237,7 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
                 $activityLog->target->name->value,
                 self::TARGET_TYPE_VALUE_MAP[$activityLog->target->type->value],
                 self::ACTION_VALUE_MAP[$activityLog->action->value],
-                $activityLog->actor->id->value,
+                $activityLog->actor?->id->value,
             ];
         }
 
@@ -206,23 +313,53 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
     }
 
     /**
-     * @param non-empty-array<RowTypeAlias> $rows
+     * The base filters keep the logs of an identified target, with a known type and a known action.
      */
-    private function createActivityLog(array $rows): ActivityLog
+    private function filterByCriteria(QueryBuilder $qb, ActivityLogCriteria $criteria): void
     {
-        $details = [];
-        foreach ($rows as $row) {
-            if ($row['field_name'] !== null && $row['field_value'] !== null) {
-                $details[$row['field_name']] = $row['field_value'];
-            }
+        $qb->where('l.object_id <> 0')
+            ->andWhere($qb->expr()->in(
+                'l.object_type',
+                $qb->createNamedParameter(self::storedTargetTypes(...$criteria->getTargetTypes()), ArrayParameterType::STRING),
+            ))
+            ->andWhere($qb->expr()->in(
+                'l.action_type',
+                $qb->createNamedParameter(self::storedActions(...$criteria->getActions()), ArrayParameterType::STRING),
+            ));
+
+        if (($name = $criteria->getName()) !== null) {
+            $qb->andWhere($qb->expr()->like('l.object_name', $qb->createNamedParameter('%' . addcslashes($name, '%_\\') . '%')));
         }
 
-        $row = $rows[0];
+        if (($actorIds = $criteria->getActorIds()) !== []) {
+            $qb->andWhere($qb->expr()->in(
+                'l.log_contact_id',
+                $qb->createNamedParameter(array_map(static fn (ActorId $id): int => $id->value, $actorIds), ArrayParameterType::INTEGER),
+            ));
+        }
 
-        // a stored 'host' row cannot tell a host from a template: the first match, Host, wins
-        $targetType = array_search($row['object_type'], self::TARGET_TYPE_VALUE_MAP, true);
-        if ($targetType === false) {
-            throw new \RuntimeException(sprintf('There is no "%s" associated to "%s", try to updated %s::TARGET_TYPE_VALUE_MAP.', TargetTypeEnum::class, $row['object_type'], self::class));
+        if (($targetId = $criteria->getTargetId()) instanceof TargetId) {
+            $qb->andWhere($qb->expr()->eq('l.object_id', $qb->createNamedParameter($targetId->value)));
+        }
+
+        if (($dateFrom = $criteria->getDateFrom()) instanceof \DateTimeImmutable) {
+            $qb->andWhere($qb->expr()->gte('l.action_log_date', $qb->createNamedParameter($dateFrom->getTimestamp())));
+        }
+
+        if (($dateTo = $criteria->getDateTo()) instanceof \DateTimeImmutable) {
+            $qb->andWhere($qb->expr()->lte('l.action_log_date', $qb->createNamedParameter($dateTo->getTimestamp())));
+        }
+    }
+
+    /**
+     * @param LogRowTypeAlias $row
+     * @param array<string, string> $details
+     */
+    private function createActivityLog(array $row, array $details = []): ActivityLog
+    {
+        $targetType = self::STORED_TARGET_TYPES[$row['object_type']] ?? null;
+        if ($targetType === null) {
+            throw new \RuntimeException(sprintf('There is no "%s" associated to "%s", try to updated %s::STORED_TARGET_TYPES.', TargetTypeEnum::class, $row['object_type'], self::class));
         }
 
         $action = array_flip(self::ACTION_VALUE_MAP)[$row['action_type']] ?? null;
@@ -230,16 +367,17 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
             throw new \RuntimeException(sprintf('There is no "%s" associated to "%s", try to updated %s::ACTION_VALUE_MAP.', ActionEnum::class, $row['action_type'], self::class));
         }
 
+        // a change made by the system is stored without a contact, as NULL or 0 depending on the writer
+        $contactId = (int) $row['log_contact_id'];
+
         return new ActivityLog(
             id: new ActivityLogId($row['action_log_id']),
             action: ActionEnum::from($action),
-            actor: new Actor(
-                id: new ActorId($row['log_contact_id']),
-            ),
+            actor: $contactId > 0 ? new Actor(id: new ActorId($contactId)) : null,
             target: new Target(
                 id: new TargetId($row['object_id']),
-                name: new TargetName($row['object_name']),
-                type: TargetTypeEnum::from($targetType),
+                name: new TargetName($this->nameDecoder->decode($row['object_name'])),
+                type: $targetType,
             ),
             performedAt: (new \DateTimeImmutable('@' . $row['action_log_date']))->setTimezone(new \DateTimeZone(date_default_timezone_get())),
             details: $details,
