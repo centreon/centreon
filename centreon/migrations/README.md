@@ -67,30 +67,9 @@ Describe the change in `getDescription()`, pass one statement per `addSql()` cal
 which `down()` calls. `$schema` is read only: a migration changing it fails, as Doctrine would run the SQL of the
 change out of reach of these checks.
 
-Rules:
-
-- Never delete or rename a migration once released: a platform where it ran refuses to upgrade until it is restored.
-  A fix shipped on a maintained branch is forward-ported with the **same class name**, in a release published no later
-  than the maintenance one: a platform upgrading to a version without it refuses to upgrade.
-- A fix shipped both as a legacy script (maintained branch) and as a migration runs twice on a platform upgraded
-  through that branch: the migration must be idempotent.
-- Never report a migration in the base SQL (`www/install/createTables.sql`, `insertBaseConf.sql`...): a fresh install
-  creates the schema with it, then runs every migration.
-- Once a module ships migrations, its `install.sql` is frozen the same way: new changes come as migrations, which run
-  after it at install. Its `uninstall.sql` must still drop everything the module owns, migrations included: an
-  uninstallation does not revert them, but forgets them, so that a reinstallation runs them all again.
-- A module version that failed resumes after its last successful `upgrade.sql` query. An `upgrade.sql` whose queries
-  already executed changed is refused until restored, or replayed whole once its `module_upgrade_progress:<name>`
-  option is deleted: a fixed `upgrade.sql` must be idempotent.
-- Never write a secret in a migration: a failing statement can quote its values in the upgrade log. Secrets go through
-  the vault.
-
-Logging (`<APP_ENV>.upgrade.log` in the Centreon log directory, like the legacy scripts):
-
-- The engine logs the start, the outcome and the duration of each set, then each migration with its description and
-  duration, and the failing one with its error: do not log the statements yourself.
-- Trace a decision the migration takes with `$this->write()`, a skipped change included, and a degraded but accepted
-  outcome with `$this->warnIf()`. Never log a secret.
+The rules a migration follows (released migrations, base SQL, module scripts, secrets, logging) are in the
+[upgrade guide](../doc/php/guide/upgrade.md). The engine logs each set and each migration to
+`<APP_ENV>.upgrade.log`, in the Centreon log directory, like the legacy scripts.
 
 ## Operating
 

@@ -19,7 +19,9 @@ Settled in [#12170](https://github.com/centreon/centreon/pull/12170).
 
 ## Decision
 
-Write a schema or data change as a **Doctrine migration of the upgrade engine**:
+Every new schema or data change is a **Doctrine migration of the upgrade engine**. Add no new `Update-*.php` script nor `Update-DB-*.sql` file: they are legacy, and ADR-0041 governs the existing ones.
+
+Write the migration as follows:
 
 - **Generate it** with `centreon:migrations:generate`, in the set it changes: `realtime`, `configuration`, or a module. Keep **one class per file**, named after the file, in the namespace of the set.
 - **Extend `DdlMigration` for a schema change**, with a **single idempotent statement** guarded by reading the table at stake (`introspectTableByUnquotedName()`). **Extend `DmlMigration` for a data change**: it runs in a transaction, and rejects DDL, transaction control, `CALL`, `PREPARE`, `EXECUTE` and `SET STATEMENT`.
@@ -45,3 +47,7 @@ Write a schema or data change as a **Doctrine migration of the upgrade engine**:
 - Doctrine migrations gain native per-statement transaction handling on MySQL and MariaDB, making the DDL/DML split unnecessary.
 - The DoctrineBundle connections declare the actual server version, making the dedicated connection unnecessary.
 - The upgrade log moves to another sink or format, such as structured JSON shipped to a central platform.
+
+## Relates to
+
+- [upgrade.md — Rules](../guide/upgrade.md#rules)
