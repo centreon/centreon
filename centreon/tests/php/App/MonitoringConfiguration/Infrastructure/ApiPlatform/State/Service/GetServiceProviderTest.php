@@ -382,12 +382,12 @@ final class GetServiceProviderTest extends ApiTestCase
         // The not-found body of the other service operations (Delete, Patch).
         $this->request('GET', self::BASE_ENDPOINT . '/' . $serviceId);
         self::assertResponseStatusCodeSame(404);
-        self::assertJsonEquals(['code' => 0, 'message' => 'One or more services do not exist.']);
+        self::assertJsonEquals(['code' => 404, 'message' => 'One or more services do not exist.']);
 
         // Same answer as for an id that does not exist at all.
         $this->request('GET', self::BASE_ENDPOINT . '/' . ($grantedId + 1000000));
         self::assertResponseStatusCodeSame(404);
-        self::assertJsonEquals(['code' => 0, 'message' => 'One or more services do not exist.']);
+        self::assertJsonEquals(['code' => 404, 'message' => 'One or more services do not exist.']);
 
         // The granted one is read by the same user.
         $this->request('GET', self::BASE_ENDPOINT . '/' . $grantedId);
