@@ -41,7 +41,7 @@ jobs:
       php_version: ${{ steps.check_promoted_packages.outputs.php_version }}
       centreon_tag: ${{ steps.resolve_tags.outputs.centreon_tag }}
       centreon_collect_tag: ${{ steps.resolve_tags.outputs.centreon_collect_tag }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       RELEASE_BUNDLE_TAG: ${{ inputs.release_bundle_tag }}
     steps:
@@ -135,7 +135,7 @@ jobs:
 
   dockerize-stable-web:
     needs: [check-inputs]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
       contents: read

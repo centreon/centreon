@@ -69,7 +69,7 @@ jobs:
       github.run_attempt == 1 &&
       github.event_name == 'schedule' &&
       github.ref_name == 'develop'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: write
@@ -204,7 +204,7 @@ jobs:
       labels: ${{ needs.get-environment.outputs.labels }}
 
   check-version-consistency:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [get-environment]
@@ -319,7 +319,7 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -351,7 +351,7 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -364,7 +364,7 @@ jobs:
         with:
           php-version: ${{ needs.get-environment.outputs.php_version }}
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Create configuration file
         run: cp config/centreon.config.php.template config/centreon.config.php
@@ -395,7 +395,7 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: read
@@ -450,7 +450,7 @@ jobs:
         shell: bash
 
   frontend-web-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       checks: write
@@ -473,7 +473,7 @@ jobs:
           lint_path: ./www/front_src/
 
   frontend-type-check:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [changes, get-environment]
@@ -492,7 +492,7 @@ jobs:
           dependencies_lock_file: ${{ env.base_directory }}/pnpm-lock.yaml
 
   frontend-unit-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       checks: write
@@ -567,7 +567,7 @@ jobs:
       with_rstest: true
 
   backend-unit-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       checks: write
@@ -588,7 +588,7 @@ jobs:
           php-version: ${{ needs.get-environment.outputs.php_version }}
           coverage: none
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Create configuration file
         run: cp config/centreon.config.php.template config/centreon.config.php
@@ -621,7 +621,7 @@ jobs:
           format: "php-junit"
 
   backend-integration-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [get-environment, changes, backend-unit-test]
@@ -716,7 +716,7 @@ jobs:
           echo "::endgroup::"
 
   backend-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [changes, get-environment]
@@ -736,7 +736,7 @@ jobs:
           php-version: ${{ needs.get-environment.outputs.php_version }}
           coverage: none
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Install dependencies for PHP quality tools
         run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress --quiet --no-scripts
@@ -938,7 +938,7 @@ jobs:
         shell: bash
 
   gherkin-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [get-environment, changes]
@@ -1010,7 +1010,7 @@ jobs:
         include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
 
     name: package ${{ matrix.distrib }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: read
@@ -1135,7 +1135,7 @@ jobs:
           upload_artifacts: ${{ needs.get-environment.outputs.is_nightly == 'true' || contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
 
   dockerize:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [get-environment, changes, package]
     permissions:
       contents: read
@@ -1382,7 +1382,7 @@ jobs:
     if: |
       !cancelled() &&
       needs.bruno-api-test.result == 'failure'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     outputs:
@@ -1479,7 +1479,7 @@ jobs:
       needs.get-environment.outputs.is_nightly == 'true' &&
       needs.xray-prepare-test-plan.outputs.jira_test_plan_key != '' &&
       needs.e2e-test.result != 'skipped'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     continue-on-error: true
@@ -1520,7 +1520,7 @@ jobs:
     if: |
       !cancelled() &&
       needs.e2e-test.result == 'failure'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     outputs:
@@ -1576,7 +1576,7 @@ jobs:
       ! cancelled() &&
       ! contains(needs.*.result, 'failure') &&
       ! contains(needs.*.result, 'cancelled')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write
@@ -1741,7 +1741,7 @@ jobs:
       ! cancelled() &&
       needs.dockerize-trapd-image.result == 'success' &&
       needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -1818,7 +1818,7 @@ jobs:
       ! cancelled() &&
       needs.dockerize-trapd-image.result == 'success' &&
       needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -1884,7 +1884,7 @@ jobs:
       always() &&
       needs.get-environment.outputs.skip_workflow == 'false' &&
       (needs.docker-boot-test.result != 'skipped' || needs.docker-config-wiring-test.result != 'skipped')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -1924,7 +1924,7 @@ jobs:
       ! cancelled() &&
       needs.dockerize-trapd-image.result == 'success' &&
       needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -2075,7 +2075,7 @@ jobs:
       ! contains(needs.*.result, 'failure') &&
       ! contains(needs.*.result, 'cancelled') &&
       (needs.dockerize-trapd-image.outputs.additional_tag != '' || needs.dockerize-trapd-image.outputs.version_tag != '')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     strategy:
@@ -2146,7 +2146,7 @@ jobs:
           minor_version: ${{ needs.get-environment.outputs.minor_version }}
 
   build-openapi-documentation:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [get-environment]
@@ -2200,7 +2200,7 @@ jobs:
     uses: ./.github/workflows/set-pull-request-skip-label.yml
 
   clear-branch-cache:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: write
@@ -2231,7 +2231,7 @@ jobs:
         shell: bash
 
   create-jira-nightly-ticket:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: read
@@ -2522,7 +2522,7 @@ jobs:
       always() &&
       startsWith(github.ref, 'refs/tags/testing-') &&
       needs.get-environment.outputs.stability == 'testing'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write
