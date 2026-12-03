@@ -16,7 +16,7 @@ on:
 
 jobs:
   check-status:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: read
@@ -224,7 +224,7 @@ jobs:
 
   check-cherry-pick:
     needs: [get-environment, check-status]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       pull-requests: read
@@ -299,7 +299,7 @@ jobs:
 
   check-jira-reference:
     needs: [get-environment]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # automated dependency PRs (dependabot, monthly aggregation by technique-ci) carry no ticket
     if: |
       (github.base_ref == 'develop' || startsWith(github.base_ref, 'dev-') || startsWith(github.base_ref, 'release-') || startsWith(github.base_ref, 'hotfix-')) &&

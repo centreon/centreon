@@ -50,7 +50,7 @@ jobs:
   check-inputs:
     needs: [dependency-scan]
     if: ${{ github.repository == 'centreon/centreon' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     env:
@@ -108,7 +108,7 @@ jobs:
   check-testing-bundle:
     needs: [check-inputs]
     if: ${{ github.repository == 'centreon/centreon' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write
@@ -169,7 +169,7 @@ jobs:
   release:
     needs: [check-inputs, check-testing-bundle]
     if: ${{ github.repository == 'centreon/centreon' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     outputs:

@@ -15,7 +15,7 @@ jobs:
       startsWith(github.head_ref, 'MON-') &&
       github.event.pull_request.base.ref == 'develop' &&
       contains(github.event.pull_request.labels.*.name, 'delivery-feature')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       pull-requests: read
@@ -50,7 +50,7 @@ jobs:
   delete-artifactory-feature-repositories:
     needs: [check-other-feature-prs]
     if: needs.check-other-feature-prs.outputs.feature_prs_found == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     env:
