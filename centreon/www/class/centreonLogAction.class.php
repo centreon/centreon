@@ -337,6 +337,9 @@ class CentreonLogAction
         $list_modifications = [];
         $ref = [];
         $i = 0;
+        // Last stored (unmasked) macroValue and its password positions, to compare logs without the display masks.
+        $previousStoredMacroValue = null;
+        $previousMacroPasswordRef = [];
 
         $objectType = HtmlAnalyzer::sanitizeAndRemoveTags($objectType);
 
@@ -372,29 +375,28 @@ class CentreonLogAction
                 switch ($field['field_name']) {
                     case 'macroValue':
                         /*
-                         * explode the macroValue string to easily change any password to ****** on the "After" part
-                         * of the changeLog
+                         * Passwords are stored hashed: compare the stored values so that a password change is
+                         * still detected, then hide the passwords on the "Before" and "After" parts of the changelog.
                          */
-                        $macroValueArray = explode(',', $field['field_value']);
-                        foreach ($macroPasswordRef as $macroIdPassword) {
-                            if (! empty($macroValueArray[$macroIdPassword])) {
-                                $macroValueArray[$macroIdPassword] = self::PASSWORD_AFTER;
-                            }
+                        $storedMacroValue = $field['field_value'];
+                        $field['field_value'] = self::hideMacroPasswords(
+                            $storedMacroValue,
+                            $macroPasswordRef,
+                            self::PASSWORD_AFTER
+                        );
+                        if ($previousStoredMacroValue === $storedMacroValue) {
+                            // Nothing changed: same value on both sides so that no modification is listed.
+                            $ref[$field['field_name']] = $field['field_value'];
+                        } elseif ($previousStoredMacroValue !== null) {
+                            // "Before" is the previous log's value, with the passwords of both logs hidden.
+                            $ref[$field['field_name']] = self::hideMacroPasswords(
+                                $previousStoredMacroValue,
+                                array_merge($previousMacroPasswordRef, $macroPasswordRef),
+                                self::PASSWORD_BEFORE
+                            );
                         }
-                        $field['field_value'] = implode(',', $macroValueArray);
-                        /*
-                         * change any password to ****** on the "Before" part of the changeLog
-                         * and don't change anything if the 'macroValue' string only contains commas
-                         */
-                        if (
-                            isset($ref[$field['field_name']])
-                            && ! empty(str_replace(',', '', $ref[$field['field_name']]))
-                        ) {
-                            foreach ($macroPasswordRef as $macroIdPassword) {
-                                $macroValueArray[$macroIdPassword] = self::PASSWORD_BEFORE;
-                            }
-                            $ref[$field['field_name']] = implode(',', $macroValueArray);
-                        }
+                        $previousStoredMacroValue = $storedMacroValue;
+                        $previousMacroPasswordRef = $macroPasswordRef;
                         break;
                     case 'contact_passwd':
                     case 'contact_passwd2':
@@ -548,5 +550,27 @@ class CentreonLogAction
         }
 
         return $info;
+    }
+
+    /**
+     * Replaces the password macros of a comma-separated macroValue string with a mask.
+     *
+     * @param string $macroValue
+     * @param list<string> $passwordIds positions of the password macros in $macroValue
+     * @param string $mask
+     *
+     * @return string
+     */
+    private static function hideMacroPasswords(string $macroValue, array $passwordIds, string $mask): string
+    {
+        $macroValues = explode(',', $macroValue);
+        foreach ($passwordIds as $passwordId) {
+            // An empty position has no password to hide.
+            if (! empty($macroValues[$passwordId])) {
+                $macroValues[$passwordId] = $mask;
+            }
+        }
+
+        return implode(',', $macroValues);
     }
 }
