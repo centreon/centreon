@@ -1,8 +1,10 @@
 import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
+import { Box } from '@mui/material';
 
 import type { ReactElement } from 'react';
 import { Trans } from 'react-i18next';
 
+import { linkStyle, resetParagraph } from '../styles';
 import { labelSecurityNotice } from '../translatedLabels';
 
 const securityPolicyUrl =
@@ -10,15 +12,24 @@ const securityPolicyUrl =
 
 const SecurityNotice = (): ReactElement => {
   return (
-    <div className="flex items-center gap-3">
-      <ShieldOutlinedIcon className="shrink-0 text-xl text-success-main" />
-      <p className="text-sm">
+    <Box sx={{ alignItems: 'center', display: 'flex', gap: 1.5 }}>
+      <ShieldOutlinedIcon
+        sx={{ color: 'success.main', flexShrink: 0, fontSize: '1.25rem' }}
+      />
+      <Box
+        component="p"
+        sx={{
+          ...resetParagraph,
+          '& a': linkStyle,
+          fontSize: '0.875rem',
+          lineHeight: '1.25rem'
+        }}
+      >
         <Trans
           components={{
             policy: (
               // biome-ignore lint/a11y/useAnchorContent: Trans fills in the link text
               <a
-                className="text-primary-main hover:underline"
                 href={securityPolicyUrl}
                 rel="noreferrer noopener"
                 target="_blank"
@@ -27,8 +38,8 @@ const SecurityNotice = (): ReactElement => {
           }}
           defaults={labelSecurityNotice}
         />
-      </p>
-    </div>
+      </Box>
+    </Box>
   );
 };
 

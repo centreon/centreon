@@ -1,11 +1,13 @@
 import GitHubIcon from '@mui/icons-material/GitHub';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
+import { Box } from '@mui/material';
 
 import { CentreonLogo } from '@centreon/ui';
 
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { breakpoints, resetParagraph } from './styles';
 import {
   labelCentreon,
   labelPlatformTagline,
@@ -23,35 +25,116 @@ const Hero = ({ version }: Props): ReactElement => {
   const { t } = useTranslation();
 
   return (
-    <div
-      className="relative overflow-hidden bg-primary-dark p-8"
+    <Box
       id="about-hero"
+      sx={{
+        bgcolor: 'primary.dark',
+        overflow: 'hidden',
+        p: 4,
+        position: 'relative'
+      }}
     >
-      <div className="absolute -top-[120px] -right-20 h-[360px] w-[360px] rounded-full bg-[linear-gradient(100deg,#1F8FD6_0%,#6A4FD6_52%,#27A567_100%)] opacity-55 blur-2xl" />
-      <div className="relative flex flex-col items-start gap-6 sm:flex-row sm:justify-between">
-        <div className="w-[168px] brightness-0 invert">
+      <Box
+        sx={{
+          background:
+            'linear-gradient(100deg, #1F8FD6 0%, #6A4FD6 52%, #27A567 100%)',
+          borderRadius: '50%',
+          filter: 'blur(40px)',
+          height: 360,
+          opacity: 0.55,
+          position: 'absolute',
+          right: -80,
+          top: -120,
+          width: 360
+        }}
+      />
+      <Box
+        sx={{
+          alignItems: 'flex-start',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 3,
+          position: 'relative',
+          [breakpoints.sm]: {
+            flexDirection: 'row',
+            justifyContent: 'space-between'
+          }
+        }}
+      >
+        <Box sx={{ filter: 'brightness(0) invert(1)', width: 168 }}>
           <CentreonLogo />
-        </div>
-        <a
+        </Box>
+        <Box
           aria-label={t(labelStarCentreonOnGithub)}
-          className="inline-flex shrink-0 items-center gap-1 rounded bg-white/12 px-3 py-2 text-sm whitespace-nowrap text-white no-underline transition-colors hover:bg-white/22 dark:bg-black/20 dark:hover:bg-black/30"
+          component="a"
           href={githubUrl}
           rel="noreferrer"
+          sx={(theme) => ({
+            '&:hover': {
+              bgcolor:
+                theme.palette.mode === 'dark'
+                  ? 'rgba(0, 0, 0, 0.3)'
+                  : 'rgba(255, 255, 255, 0.22)'
+            },
+            alignItems: 'center',
+            bgcolor:
+              theme.palette.mode === 'dark'
+                ? 'rgba(0, 0, 0, 0.2)'
+                : 'rgba(255, 255, 255, 0.12)',
+            borderRadius: '4px',
+            color: '#fff',
+            display: 'inline-flex',
+            flexShrink: 0,
+            fontSize: '0.875rem',
+            gap: 0.5,
+            lineHeight: '1.25rem',
+            px: 1.5,
+            py: 1,
+            textDecoration: 'none',
+            transition: 'background-color 150ms cubic-bezier(0.4, 0, 0.2, 1)',
+            whiteSpace: 'nowrap'
+          })}
           target="_blank"
           title={t(labelStarCentreonOnGithub)}
         >
-          <GitHubIcon className="text-base" />
-          <StarBorderIcon className="text-base" />
+          <GitHubIcon sx={{ fontSize: '1rem' }} />
+          <StarBorderIcon sx={{ fontSize: '1rem' }} />
           {t(labelStarOnGithub)}
-        </a>
-      </div>
-      <p className="relative mt-6 text-[34px] leading-none font-bold tracking-[-0.01em] text-white">
+        </Box>
+      </Box>
+      <Box
+        component="p"
+        sx={{
+          ...resetParagraph,
+          color: '#fff',
+          fontSize: 34,
+          fontWeight: 700,
+          letterSpacing: '-0.01em',
+          lineHeight: 1,
+          mt: 3,
+          position: 'relative'
+        }}
+      >
         {version || t(labelCentreon)}
-      </p>
-      <p className="relative mt-3 max-w-[560px] text-sm text-white/78 dark:text-white">
+      </Box>
+      <Box
+        component="p"
+        sx={(theme) => ({
+          ...resetParagraph,
+          color:
+            theme.palette.mode === 'dark'
+              ? '#fff'
+              : 'rgba(255, 255, 255, 0.78)',
+          fontSize: '0.875rem',
+          lineHeight: '1.25rem',
+          maxWidth: 560,
+          mt: 1.5,
+          position: 'relative'
+        })}
+      >
         {t(labelPlatformTagline)}
-      </p>
-    </div>
+      </Box>
+    </Box>
   );
 };
 

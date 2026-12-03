@@ -1,3 +1,5 @@
+import { Box } from '@mui/material';
+
 import { platformVersionsAtom } from '@centreon/ui-context';
 
 import { useAtomValue } from 'jotai';
@@ -9,6 +11,7 @@ import Copyright from './Sections/Copyright';
 import Credits from './Sections/Credits';
 import ResourcesGrid from './Sections/ResourcesGrid';
 import SecurityNotice from './Sections/SecurityNotice';
+import { breakpoints } from './styles';
 import { labelProjectAndContributors, labelSecurity } from './translatedLabels';
 
 export const pendoSlotId = 'about-pendo-slot';
@@ -17,12 +20,26 @@ const About = (): ReactElement => {
   const platformVersion = useAtomValue(platformVersionsAtom);
 
   return (
-    <div className="px-4" id="about-page">
-      <div className="rounded border border-divider bg-background-paper">
+    <Box id="about-page" sx={{ px: 2 }}>
+      <Box
+        sx={{
+          bgcolor: 'background.paper',
+          border: 1,
+          borderColor: 'divider',
+          borderRadius: '4px'
+        }}
+      >
         <Hero version={platformVersion?.web.version} />
-        <div className="px-8 pb-1">
-          <div className="flex flex-col gap-2 lg:flex-row lg:gap-6">
-            <div className="min-w-0 flex-1 pt-1">
+        <Box sx={{ pb: 0.5, px: 4 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1,
+              [breakpoints.lg]: { flexDirection: 'row', gap: 3 }
+            }}
+          >
+            <Box sx={{ flex: 1, minWidth: 0, pt: 0.5 }}>
               <Row
                 id="about-project-and-contributors"
                 label={labelProjectAndContributors}
@@ -34,20 +51,23 @@ const About = (): ReactElement => {
                 <SecurityNotice />
               </Row>
               <ResourcesGrid />
-            </div>
+            </Box>
             {/* Filled by Pendo at runtime. It must stay childless: React would
                 wipe any content injected into an element it renders children in.
                 Hidden while empty, so the page is unchanged without Pendo. On
                 wide screens it spans from the hero down to the resources. */}
-            <div
-              className="empty:hidden lg:w-1/2 lg:shrink-0"
+            <Box
               id={pendoSlotId}
+              sx={{
+                '&:empty': { display: 'none' },
+                [breakpoints.lg]: { flexShrink: 0, width: '50%' }
+              }}
             />
-          </div>
+          </Box>
           <Copyright />
-        </div>
-      </div>
-    </div>
+        </Box>
+      </Box>
+    </Box>
   );
 };
 

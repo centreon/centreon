@@ -91,7 +91,6 @@ describe('About page', () => {
     // so the following tests do not render dark text colors on a light page.
     const userData = renderHook(() => useAtomValue(userAtom));
     userData.result.current.themeMode = ThemeMode.light;
-    cy.document().then((doc) => doc.documentElement.classList.remove('dark'));
   });
 
   it('displays the about page', () => {
@@ -138,10 +137,6 @@ describe('About page', () => {
   it('displays the about page in dark mode', () => {
     const userData = renderHook(() => useAtomValue(userAtom));
     userData.result.current.themeMode = ThemeMode.dark;
-
-    // The application mirrors the theme mode onto the root element so that the
-    // Tailwind `dark` variant applies. See Main/useUser.ts.
-    cy.document().then((doc) => doc.documentElement.classList.add('dark'));
 
     mountComponent();
 

@@ -1,6 +1,9 @@
+import { Box } from '@mui/material';
+
 import type { ReactElement } from 'react';
 import { Trans } from 'react-i18next';
 
+import { linkStyle, resetParagraph } from '../styles';
 import { labelContributorsNotice } from '../translatedLabels';
 
 const contributorsGraphUrl =
@@ -9,13 +12,20 @@ const contributorsGraphUrl =
 const Credits = (): ReactElement => {
   return (
     <div>
-      <p className="text-sm">
+      <Box
+        component="p"
+        sx={{
+          ...resetParagraph,
+          '& a': linkStyle,
+          fontSize: '0.875rem',
+          lineHeight: '1.25rem'
+        }}
+      >
         <Trans
           components={{
             contributors: (
               // biome-ignore lint/a11y/useAnchorContent: Trans fills in the link text
               <a
-                className="text-primary-main hover:underline"
                 href={contributorsGraphUrl}
                 rel="noreferrer noopener"
                 target="_blank"
@@ -24,7 +34,7 @@ const Credits = (): ReactElement => {
           }}
           defaults={labelContributorsNotice}
         />
-      </p>
+      </Box>
     </div>
   );
 };
