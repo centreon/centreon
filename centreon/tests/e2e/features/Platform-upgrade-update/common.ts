@@ -118,11 +118,15 @@ const getDatabaseEngine = (): DatabaseEngine => {
 
 const isAlma = (): boolean => Cypress.env('WEB_IMAGE_OS').includes('alma');
 
+// MariaDB 11 no longer ships the mysql client alias.
+const getDatabaseClient = (): string =>
+  getDatabaseEngine().type === 'mysql' ? 'mysql' : 'mariadb';
+
 const getAlmaMajorVersion = (): number =>
   Number(Cypress.env('WEB_IMAGE_OS').replace('alma', ''));
 
 const mysqlRootGrant = `mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'centreon'; GRANT ALL ON *.* TO 'root'@'localhost' WITH GRANT OPTION"`;
-const mariadbRootGrant = `mysql -e "GRANT ALL ON *.* to 'root'@'localhost' IDENTIFIED BY 'centreon' WITH GRANT OPTION"`;
+const mariadbRootGrant = `mariadb -e "GRANT ALL ON *.* to 'root'@'localhost' IDENTIFIED BY 'centreon' WITH GRANT OPTION"`;
 
 const rootGrantCommand = (engine: DatabaseEngine): string =>
   engine.type === 'mysql' ? mysqlRootGrant : mariadbRootGrant;
@@ -791,6 +795,7 @@ export {
   dateBeforeLogin,
   getCentreonPreviousMajorVersion,
   getCentreonStableMinorVersions,
+  getDatabaseClient,
   getWebDependenciesImage,
   insertResources,
   installCentreon,

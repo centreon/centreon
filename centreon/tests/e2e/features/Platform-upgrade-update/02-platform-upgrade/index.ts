@@ -5,6 +5,7 @@ import {
   checkPlatformVersion,
   getCentreonPreviousMajorVersion,
   getCentreonStableMinorVersions,
+  getDatabaseClient,
   getWebDependenciesImage,
   installCentreon,
   localPackageDirectory
@@ -248,9 +249,10 @@ Given(
     }
     const daemon = brokerLink === 'linked' ? '1' : '0';
 
-    cy.requestOnDatabase({
-      database: 'centreon',
-      query: `UPDATE cfg_centreonbroker SET daemon = '${daemon}' WHERE config_name = 'central-broker-master'`
+    // The database runs inside the web container installed by the scenario.
+    cy.execInContainer({
+      command: `${getDatabaseClient()} -u root -pcentreon centreon -e "UPDATE cfg_centreonbroker SET daemon = '${daemon}' WHERE config_name = 'central-broker-master'"`,
+      name: 'web'
     });
   }
 );
