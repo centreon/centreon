@@ -195,10 +195,12 @@ jobs:
             let hasUpgradeTest  = process.env.HAS_UPGRADE_TEST_CHANGES === 'true';
             let hasTranslation  = process.env.HAS_TRANSLATION_CHANGES === 'true';
             let hasTrapd        = process.env.HAS_TRAPD_CHANGES === 'true';
+            let forceApiTest    = false;
             let forceE2eTest    = false;
 
             try {
               const labels = JSON.parse(process.env.LABELS);
+              forceApiTest = labels.includes('force-api-tests') || labels.includes('force-all-tests');
               forceE2eTest = labels.includes('force-e2e-tests') || labels.includes('force-all-tests');
               if (labels.includes('force-backend-tests')) {
                 core.info('Label force-backend-tests found: forcing backend testing trigger to true');
@@ -246,11 +248,16 @@ jobs:
               core.info(`weblate-service-account with translation-only changes — skipping all test triggers${isPR ? ' (PR mode)' : ', but keeping packaging for branch push'}.`);
             }
 
-            // PRs targeting a hotfix branch skip E2E tests unless forced by label;
+            // PRs targeting a hotfix branch skip API and E2E tests unless forced by label;
             // runs on the hotfix branch itself (push, nightly, dispatch) still execute them.
             const baseRef = context.payload.pull_request?.base?.ref ?? '';
-            const skipE2eOnHotfixPR = isPR && baseRef.startsWith('hotfix-') && !forceE2eTest;
+            const isHotfixPR = isPR && baseRef.startsWith('hotfix-');
+            const skipApiOnHotfixPR = isHotfixPR && !forceApiTest;
+            const skipE2eOnHotfixPR = isHotfixPR && !forceE2eTest;
 
+            if (skipApiOnHotfixPR) {
+              core.info(`Pull request targets ${baseRef}: skipping API testing (add label force-api-tests to run it).`);
+            }
             if (skipE2eOnHotfixPR) {
               core.info(`Pull request targets ${baseRef}: skipping E2E testing (add label force-e2e-tests to run it).`);
             }
@@ -259,7 +266,7 @@ jobs:
               trigger_backend_testing:  !isWeblateTranslationOnly && (isNightly || hasBackendTest  || hasBackendProd),
               trigger_frontend_testing: !isWeblateTranslationOnly && (isNightly || hasFrontendTest || hasFrontendProd),
               trigger_packaging:        isNightly || hasFrontendProd || hasBackendProd || hasApiTest || hasE2eTest || nonWeblateTranslation || (isWeblateTranslationOnly && !isPR),
-              trigger_api_testing:      !isWeblateTranslationOnly && (isNightly || hasBackendProd  || hasApiTest || nonWeblateTranslation),
+              trigger_api_testing:      !isWeblateTranslationOnly && !skipApiOnHotfixPR && (isNightly || hasBackendProd  || hasApiTest || nonWeblateTranslation),
               trigger_e2e_testing:      !isWeblateTranslationOnly && !skipE2eOnHotfixPR && (isNightly || hasFrontendProd || hasBackendProd || hasE2eTest || nonWeblateTranslation),
               trigger_upgrade_testing:  !isWeblateTranslationOnly && (isNightly || hasUpgradeTest),
               trigger_delivery:         isNightly || hasFrontendProd || hasBackendProd || nonWeblateTranslation || (isWeblateTranslationOnly && !isPR),
