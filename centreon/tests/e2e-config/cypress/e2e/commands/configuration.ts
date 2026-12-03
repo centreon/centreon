@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-namespace */
 
-import { Action } from 'e2e/features/ACLs/commands';
+import type { Action } from './aclActions';
 
 const apiBase = '/centreon/api';
 const apiActionV1 = `${apiBase}/index.php`;

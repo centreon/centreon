@@ -31,6 +31,20 @@ const checkWebPageIsLoaded = (index = 0): void => {
     });
 };
 
+// The widget form can re-render its URL field just after it opens, which
+// drops an edit made on the previous field: retry on the current one.
+const replaceUrl = (url: string, attemptsLeft = 3): void => {
+  cy.getByLabel({ label: 'URL' }).clear();
+  cy.getByLabel({ label: 'URL' }).type(url);
+  cy.getByLabel({ label: 'URL' })
+    .invoke('val')
+    .then((value) => {
+      if (value !== url && attemptsLeft > 1) {
+        replaceUrl(url, attemptsLeft - 1);
+      }
+    });
+};
+
 before(() => {
   cy.intercept({
     method: 'GET',
@@ -183,8 +197,9 @@ Then('only the contents of the other widget are displayed', () => {
 
 When('the dashboard administrator attempts to add an invalid URL', () => {
   cy.editWidget(1);
-  cy.getByLabel({ label: 'URL' }).clear().type(invalidUrl);
-  cy.getByTestId({ testId: 'confirm' }).click({ force: true });
+  replaceUrl(invalidUrl);
+  cy.getByLabel({ label: 'URL' }).should('have.value', invalidUrl);
+  cy.getByTestId({ testId: 'confirm' }).should('be.enabled').click();
   cy.get('.MuiAlert-message').should('not.exist');
 });
 
