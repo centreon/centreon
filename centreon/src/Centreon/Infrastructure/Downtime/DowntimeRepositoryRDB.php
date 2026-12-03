@@ -28,8 +28,11 @@ use Centreon\Domain\Downtime\Interfaces\DowntimeRepositoryInterface;
 use Centreon\Domain\Entity\EntityCreator;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
+use Centreon\Infrastructure\RequestParameters\Interfaces\NormalizerInterface;
+use Centreon\Infrastructure\RequestParameters\RequestParametersTranslatorException;
 use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
 use Core\Security\AccessGroup\Domain\Model\AccessGroup;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Downtime repository for MySQL
@@ -548,6 +551,37 @@ class DowntimeRepositoryRDB extends AbstractRepositoryDRB implements DowntimeRep
     private function processRequest(string $request): array
     {
         $request = $this->translateDbName($request);
+
+        /**
+         * The search filter provides dates in ISO8601 while they are stored as timestamps.
+         * Therefore we need to normalize them into timestamps, integers being kept as is.
+         */
+        foreach (['start_time', 'end_time', 'entry_time', 'deletion_time'] as $dateProperty) {
+            $this->sqlRequestTranslator->addNormalizer(
+                $dateProperty,
+                new class () implements NormalizerInterface {
+                    public function normalize($valueToNormalize): ?int
+                    {
+                        if ($valueToNormalize === null || is_int($valueToNormalize)) {
+                            return $valueToNormalize;
+                        }
+                        if (ctype_digit((string) $valueToNormalize)) {
+                            return (int) $valueToNormalize;
+                        }
+
+                        try {
+                            return (new \DateTimeImmutable((string) $valueToNormalize))->getTimestamp();
+                        } catch (\Exception $exception) {
+                            throw new RequestParametersTranslatorException(
+                                sprintf('Invalid date "%s"', $valueToNormalize),
+                                Response::HTTP_BAD_REQUEST,
+                                $exception
+                            );
+                        }
+                    }
+                }
+            );
+        }
 
         // Search
         $searchRequest = $this->sqlRequestTranslator->translateSearchParameterToSql();
