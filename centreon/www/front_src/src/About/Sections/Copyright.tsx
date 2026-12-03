@@ -1,18 +1,15 @@
-import { makeStyles } from 'tss-react/mui';
-
-import { Typography } from '@mui/material';
+import { Box } from '@mui/material';
 
 import { useLocaleDateTimeFormat } from '@centreon/ui';
 
-const useStyles = makeStyles()({
-  copyright: {
-    alignItems: 'center',
-    display: 'flex'
-  }
-});
+import type { ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
 
-const Copyright = (): JSX.Element => {
-  const { classes } = useStyles();
+import { resetParagraph } from '../styles';
+import { labelMadeWithCare } from '../translatedLabels';
+
+const Copyright = (): ReactElement => {
+  const { t } = useTranslation();
   const { format } = useLocaleDateTimeFormat();
 
   const year = format({
@@ -21,9 +18,24 @@ const Copyright = (): JSX.Element => {
   });
 
   return (
-    <Typography className={classes.copyright} variant="body2">
-      Copyright © 2005 - {year}
-    </Typography>
+    <Box
+      id="about-footer"
+      sx={{
+        '& p': resetParagraph,
+        alignItems: 'center',
+        color: 'text.secondary',
+        display: 'flex',
+        flexWrap: 'wrap',
+        fontSize: '0.75rem',
+        gap: 1,
+        justifyContent: 'space-between',
+        lineHeight: '1rem',
+        mt: 3
+      }}
+    >
+      <p>Copyright © 2005 - {year} Centreon</p>
+      <p>{t(labelMadeWithCare)}</p>
+    </Box>
   );
 };
 

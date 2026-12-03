@@ -1,76 +1,73 @@
-import { useAtomValue } from 'jotai';
-import { useTranslation } from 'react-i18next';
-import { makeStyles } from 'tss-react/mui';
+import { Box } from '@mui/material';
 
-import { Container, Paper, Typography } from '@mui/material';
-
-import { CentreonLogo } from '@centreon/ui';
 import { platformVersionsAtom } from '@centreon/ui-context';
 
-import SectionTitle from './SectionTitle';
-import Community from './Sections/Community';
-import Contributors from './Sections/Contibutors';
+import { useAtomValue } from 'jotai';
+import type { ReactElement } from 'react';
+
+import Hero from './Hero';
+import Row from './Row';
 import Copyright from './Sections/Copyright';
-import Developers from './Sections/Developers';
-import ProjectLeaders from './Sections/ProjectLeaders';
-import {
-  labelCentreon,
-  labelContributors,
-  labelDevelopers,
-  labelManyThanksToAllContributorsToTheSecurity,
-  labelProjectLeaders,
-  labelSecurityAcknowledgement
-} from './translatedLabels';
+import Credits from './Sections/Credits';
+import ResourcesGrid from './Sections/ResourcesGrid';
+import SecurityNotice from './Sections/SecurityNotice';
+import { breakpoints } from './styles';
+import { labelProjectAndContributors, labelSecurity } from './translatedLabels';
 
-const useStyles = makeStyles()((theme) => ({
-  aboutContainer: {
-    alignItems: 'flex-start',
-    columnGap: theme.spacing(2),
-    display: 'grid',
-    gridTemplateColumns: '0.5fr 1fr',
-    maxHeight: '85vh',
-    overflowY: 'auto',
-    padding: theme.spacing(2),
-    rowGap: theme.spacing(2)
-  },
-  developerSection: {
-    alignItems: 'center',
-    columnGap: theme.spacing(2),
-    display: 'grid',
-    gridTemplateColumns: '0.8fr 1fr'
-  }
-}));
+export const pendoSlotId = 'about-pendo-slot';
 
-const About = (): JSX.Element => {
-  const { classes } = useStyles();
-  const { t } = useTranslation();
-
+const About = (): ReactElement => {
   const platformVersion = useAtomValue(platformVersionsAtom);
 
   return (
-    <Container maxWidth="md">
-      <Paper className={classes.aboutContainer}>
-        <SectionTitle
-          title={`${labelCentreon} ${platformVersion?.web.version}`}
-        />
-        <Community />
-        <SectionTitle title={labelProjectLeaders} />
-        <ProjectLeaders />
-        <SectionTitle title={labelDevelopers} />
-        <div className={classes.developerSection}>
-          <Developers />
-          <CentreonLogo />
-        </div>
-        <SectionTitle title={labelContributors} />
-        <Contributors />
-        <SectionTitle title={labelSecurityAcknowledgement} />
-        <Typography>
-          {t(labelManyThanksToAllContributorsToTheSecurity)}
-        </Typography>
-        <div />
-        <Copyright />
-      </Paper>
-    </Container>
+    <Box id="about-page" sx={{ px: 2 }}>
+      <Box
+        sx={{
+          bgcolor: 'background.paper',
+          border: 1,
+          borderColor: 'divider',
+          borderRadius: '4px'
+        }}
+      >
+        <Hero version={platformVersion?.web.version} />
+        <Box sx={{ pb: 0.5, px: 4 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1,
+              [breakpoints.lg]: { flexDirection: 'row', gap: 3 }
+            }}
+          >
+            <Box sx={{ flex: 1, minWidth: 0, pt: 0.5 }}>
+              <Row
+                id="about-project-and-contributors"
+                label={labelProjectAndContributors}
+                withTopDivider={false}
+              >
+                <Credits />
+              </Row>
+              <Row id="about-security" label={labelSecurity}>
+                <SecurityNotice />
+              </Row>
+              <ResourcesGrid />
+            </Box>
+            {/* Filled by Pendo at runtime. It must stay childless: React would
+                wipe any content injected into an element it renders children in.
+                Hidden while empty, so the page is unchanged without Pendo. On
+                wide screens it spans from the hero down to the resources. */}
+            <Box
+              id={pendoSlotId}
+              sx={{
+                '&:empty': { display: 'none' },
+                [breakpoints.lg]: { flexShrink: 0, width: '50%' }
+              }}
+            />
+          </Box>
+          <Copyright />
+        </Box>
+      </Box>
+    </Box>
   );
 };
 
