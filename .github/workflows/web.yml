@@ -137,7 +137,7 @@ jobs:
       labels: ${{ needs.get-environment.outputs.labels }}
 
   check-version-consistency:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [get-environment]
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
@@ -241,7 +241,7 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
 
@@ -269,7 +269,7 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
 
@@ -278,7 +278,7 @@ jobs:
         with:
           php-version: 8.2
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Create configuration file
         run: cp config/centreon.config.php.template config/centreon.config.php
@@ -311,7 +311,7 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/centreon/delivery-tooling/translation:${{ needs.get-environment.outputs.major_version }}
 
@@ -363,7 +363,7 @@ jobs:
         shell: bash
 
   frontend-web-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [changes, get-environment]
     if: |
       needs.changes.outputs.trigger_frontend_testing == 'true' &&
@@ -381,7 +381,7 @@ jobs:
           lint_path: ./www/front_src/
 
   frontend-unit-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [changes, get-environment]
     if: |
       needs.changes.outputs.trigger_frontend_testing == 'true' &&
@@ -445,7 +445,7 @@ jobs:
       is_nightly: ${{ needs.get-environment.outputs.is_nightly }}
 
   backend-unit-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [changes, get-environment]
     if: |
       needs.changes.outputs.trigger_backend_testing == 'true' &&
@@ -461,7 +461,7 @@ jobs:
           php-version: 8.2
           coverage: none
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Create configuration file
         run: cp config/centreon.config.php.template config/centreon.config.php
@@ -490,7 +490,7 @@ jobs:
           format: "php-junit"
 
   backend-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [changes, get-environment]
     if: |
       needs.changes.outputs.trigger_backend_testing == 'true' &&
@@ -506,7 +506,7 @@ jobs:
           php-version: 8.2
           coverage: none
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Install dependencies for PHP quality tools
         run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress --quiet --no-scripts
@@ -643,7 +643,7 @@ jobs:
           exit $exit_code
 
   gherkin-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [get-environment, changes]
     if: |
       needs.changes.outputs.trigger_e2e_testing == 'true' &&
@@ -704,7 +704,7 @@ jobs:
         include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
 
     name: package ${{ matrix.distrib }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/centreon/delivery-tooling/packaging:${{ needs.get-environment.outputs.major_version }}-${{ matrix.operating_system }}
 
@@ -808,7 +808,7 @@ jobs:
           upload_artifacts: ${{ needs.get-environment.outputs.is_nightly == 'true' || contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
 
   dockerize:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [get-environment, changes, package]
     permissions:
       contents: read
@@ -1313,7 +1313,7 @@ jobs:
     uses: ./.github/workflows/set-pull-request-skip-label.yml
 
   clear-branch-cache:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [get-environment, deliver-pulp]
     env:
       GH_TOKEN: ${{ github.event.pull_request.head.repo.fork == true && github.token || secrets.PERSONAL_ACCESS_TOKEN }}
@@ -1339,7 +1339,7 @@ jobs:
         shell: bash
 
   create-jira-nightly-ticket:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [
       get-environment,
       deliver-pulp

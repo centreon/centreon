@@ -91,7 +91,7 @@ on:
 
 jobs:
   cypress-e2e-test-list:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       features: ${{ steps.list-features.outputs.features }}
       has_features: ${{ steps.list-features.outputs.features != '' && toJson(fromJson(steps.list-features.outputs.features)) != '[]' && 'true' || 'false' }}
@@ -145,7 +145,7 @@ jobs:
   cypress-e2e-test-run:
     if: ${{ needs.cypress-e2e-test-list.outputs.features != '' && toJson(fromJson(needs.cypress-e2e-test-list.outputs.features)) != '[]' }}
     needs: [cypress-e2e-test-list]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: read
@@ -404,7 +404,7 @@ jobs:
       ! cancelled() &&
       ! contains(needs.*.result, 'cancelled') &&
       needs.cypress-e2e-test-list.outputs.has_features == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     steps:
       - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
@@ -477,7 +477,7 @@ jobs:
       ! cancelled() &&
       ! contains(needs.*.result, 'cancelled') &&
       needs.cypress-e2e-test-list.outputs.has_features == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
