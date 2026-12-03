@@ -156,13 +156,16 @@ export default (on: Cypress.PluginEvents): void => {
         user: 'centreon'
       });
 
-      const [rows, fields] = params
-        ? await client.execute(query, params)
-        : await client.execute(query);
+      try {
+        const [rows, fields] = params
+          ? await client.execute(query, params)
+          : await client.query(query);
 
-      await client.end();
-
-      return [rows, fields];
+        return [rows, fields];
+      } finally {
+        // a failing close must not hide the query error
+        await client.end().catch((error) => console.error(error));
+      }
     },
     startContainer: async ({
       command,
