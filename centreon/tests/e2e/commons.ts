@@ -131,7 +131,7 @@ const checkHostsAreMonitored = (hosts: Array<MonitoredHost>): void => {
     }
     if (status !== '') {
       // a pending host also has state 0: require a real check result
-      condition += ` AND h.state = ${getStatusNumberFromString(status)} AND h.has_been_checked = 1`;
+      condition += ` AND h.state = ${getStatusNumberFromString(status)} AND h.checked = 1`;
     }
     if (statusType !== '') {
       condition += ` AND h.state_type = ${getStatusTypeNumberFromString(
