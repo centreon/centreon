@@ -76,6 +76,30 @@ const resultsToSubmit = [
   }
 ];
 
+// The widget reads the resources table, which broker updates apart from
+// hosts: a pending host there has status 4, so status 0 means checked and up.
+const waitForHostsUpInResources = (
+  hostNames: Array<string>,
+  attempt = 1
+): void => {
+  cy.requestOnDatabase({
+    database: 'centreon_storage',
+    params: hostNames,
+    query: `SELECT COUNT(*) AS count FROM resources WHERE enabled = 1 AND type = 1 AND status = 0 AND name IN (${hostNames
+      .map(() => '?')
+      .join(', ')})`
+  }).then(([rows]) => {
+    if (rows[0].count >= hostNames.length) {
+      return;
+    }
+    if (attempt >= 30) {
+      throw new Error(`Hosts ${hostNames.join()} are not up in resources`);
+    }
+    cy.wait(1000);
+    waitForHostsUpInResources(hostNames, attempt + 1);
+  });
+};
+
 before(() => {
   cy.intercept({
     method: 'GET',
@@ -97,7 +121,8 @@ before(() => {
   cy.addHostGroup({ name: hostGroupName });
   cy.requestOnDatabase({
     database: 'centreon',
-    query: `SELECT hg_id FROM hostgroup WHERE hg_name = '${hostGroupName}'`
+    params: [hostGroupName],
+    query: 'SELECT hg_id FROM hostgroup WHERE hg_name = ?'
   }).then(([rows]) => {
     expect(rows).to.have.length(1);
     hostGroupId = rows[0].hg_id;
@@ -184,6 +209,10 @@ before(() => {
   checkHostsAreMonitored([
     { checked: true, name: services.serviceOk.host, status: 'up' },
     { checked: true, name: services.serviceCritical.host, status: 'up' }
+  ]);
+  waitForHostsUpInResources([
+    services.serviceOk.host,
+    services.serviceCritical.host
   ]);
   cy.logoutViaAPI();
   cy.applyAcl();
