@@ -59,6 +59,10 @@ before(() => {
 });
 
 beforeEach(() => {
+  cy.intercept({
+    method: 'GET',
+    url: INTERCEPTORS.api.navigation_list
+  }).as('getNavigationList');
   cy.intercept(
     {
       method: 'GET',
