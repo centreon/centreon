@@ -37,7 +37,7 @@ on:
 
 jobs:
   cypress-component-test-list:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       specs: ${{ steps.list-specs.outputs.specs }}
 
@@ -59,7 +59,7 @@ jobs:
 
   cypress-component-test-run:
     needs: [cypress-component-test-list]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -167,7 +167,7 @@ jobs:
     if: |
       ! cancelled() &&
       ! contains(needs.*.result, 'cancelled')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     steps:
       - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
@@ -239,7 +239,7 @@ jobs:
     if: |
       ! cancelled() &&
       ! contains(needs.*.result, 'cancelled')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
