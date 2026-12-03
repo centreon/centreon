@@ -267,6 +267,25 @@ jobs:
           docker tag "$SLIM_IMAGE_NAME:$IMAGE_TAG" "$REGISTRY_URL/$SLIM_IMAGE_NAME:$IMAGE_TAG"
         shell: bash
 
+      # Registry errors must fail here, not inside cy.startContainers().
+      # matrix.feature ends with .feature here: the step definitions are in the dir of the same name.
+      - name: Pull test images
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        env:
+          STEP_DEFINITIONS_DIR: ${{ inputs.module_name }}/${{ inputs.features_path }}/${{ matrix.feature }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MYSQL_IMAGE: ${{ inputs.database_image }}
+          OPENID_IMAGE: ghcr.io/centreon/centreon/keycloak:${{ inputs.major_version }}
+          SAML_IMAGE: ghcr.io/centreon/centreon/keycloak:${{ inputs.major_version }}
+          WEB_IMAGE_OS: ${{ inputs.os }}
+          WEB_IMAGE_TAG: ${{ steps.image_tag.outputs.tag }}
+        with:
+          timeout_seconds: 600
+          max_attempts: 3
+          retry_wait_seconds: 30
+          retry_on: any
+          command: bash "$GITHUB_WORKSPACE/.github/scripts/pull-test-images.sh" "$GITHUB_WORKSPACE/.github/docker/docker-compose.yml" "$GITHUB_WORKSPACE/${STEP_DEFINITIONS_DIR%.feature}"
+
       - name: Get test execution Key
         id: get-test-execution-key
         env:
