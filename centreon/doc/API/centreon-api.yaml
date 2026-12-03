@@ -7379,6 +7379,60 @@ paths:
             maximum: 100
           style: form
           explode: true
+  '/api/administration/activity-logs/{id}/changes':
+    get:
+      operationId: api_administrationactivity-logs_idchanges_get
+      tags:
+        - ActivityLog
+      responses:
+        '200':
+          description: 'ActivityLog resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ActivityLog.ActivityLogChangesOutput.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityLog.ActivityLogChangesOutput'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '404':
+          description: 'Not found'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Retrieves a ActivityLog resource.'
+      description: 'Lists the fields one configuration change modified, in the order they were recorded, each with its value before and after. Secret values are masked, an empty value is absent. The target links to its configuration page while it still exists.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'ActivityLog identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
 components:
   securitySchemes:
     Token:
@@ -17192,3 +17246,163 @@ components:
           type: array
           items:
             type: string
+    ActivityLog.ActivityLogChangesOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+          format: date-time
+        action:
+          type: string
+          enum:
+            - Add
+            - Update
+            - Delete
+            - Enable
+            - Disable
+        target:
+          $ref: '#/components/schemas/ActivityLogChangesTargetOutput'
+        changes:
+          description: 'in the order the log recorded its fields'
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityLogFieldChangeOutput'
+    ActivityLog.ActivityLogChangesOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            date:
+              type: string
+              format: date-time
+            action:
+              type: string
+              enum:
+                - Add
+                - Update
+                - Delete
+                - Enable
+                - Disable
+            target:
+              $ref: '#/components/schemas/ActivityLogChangesTargetOutput.jsonld'
+            changes:
+              description: 'in the order the log recorded its fields'
+              type: array
+              items:
+                $ref: '#/components/schemas/ActivityLogFieldChangeOutput.jsonld'
+    ActivityLogChangesTargetOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum:
+            - Command
+            - TimePeriod
+            - Contact
+            - ContactGroup
+            - Host
+            - HostGroup
+            - Service
+            - ServiceGroup
+            - Trap
+            - TrapGroup
+            - Escalation
+            - HostDependency
+            - HostGroupDependency
+            - ServiceDependency
+            - ServiceGroupDependency
+            - MetaServiceDependency
+            - Poller
+            - Engine
+            - Broker
+            - Resource
+            - MetaService
+            - AccessGroup
+            - MenuAccess
+            - ResourceAccess
+            - ActionAccess
+            - Manufacturer
+            - HostCategory
+            - ServiceCategory
+            - HostSeverity
+            - ServiceSeverity
+        configuration_url:
+          type:
+            - string
+            - 'null'
+    ActivityLogChangesTargetOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum:
+            - Command
+            - TimePeriod
+            - Contact
+            - ContactGroup
+            - Host
+            - HostGroup
+            - Service
+            - ServiceGroup
+            - Trap
+            - TrapGroup
+            - Escalation
+            - HostDependency
+            - HostGroupDependency
+            - ServiceDependency
+            - ServiceGroupDependency
+            - MetaServiceDependency
+            - Poller
+            - Engine
+            - Broker
+            - Resource
+            - MetaService
+            - AccessGroup
+            - MenuAccess
+            - ResourceAccess
+            - ActionAccess
+            - Manufacturer
+            - HostCategory
+            - ServiceCategory
+            - HostSeverity
+            - ServiceSeverity
+        configuration_url:
+          type:
+            - string
+            - 'null'
+    ActivityLogFieldChangeOutput:
+      type: object
+      properties:
+        field:
+          type: string
+        before:
+          type:
+            - string
+            - 'null'
+        after:
+          type:
+            - string
+            - 'null'
+    ActivityLogFieldChangeOutput.jsonld:
+      type: object
+      properties:
+        field:
+          type: string
+        before:
+          type:
+            - string
+            - 'null'
+        after:
+          type:
+            - string
+            - 'null'

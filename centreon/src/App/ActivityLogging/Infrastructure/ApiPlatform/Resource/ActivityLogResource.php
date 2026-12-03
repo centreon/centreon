@@ -25,11 +25,13 @@ namespace App\ActivityLogging\Infrastructure\ApiPlatform\Resource;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\NotExposed;
 use ApiPlatform\OpenApi\Model;
 use App\ActivityLogging\Domain\Aggregate\ActionEnum;
 use App\ActivityLogging\Domain\Security\ActivityLogPermissionEnum;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\GetActivityLogChangesProvider;
 use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogActorsProvider;
 use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogsProvider;
 
@@ -122,6 +124,17 @@ use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogsProvide
             securityMessage: 'You are not allowed to list activity logs',
             output: ActivityLogActorOutput::class,
             provider: ListActivityLogActorsProvider::class,
+        ),
+        new Get(
+            uriTemplate: '/administration/activity-logs/{id}/changes',
+            requirements: ['id' => '[1-9]\d*'],
+            openapi: new Model\Operation(
+                description: 'Lists the fields one configuration change modified, in the order they were recorded, each with its value before and after. Secret values are masked, an empty value is absent. The target links to its configuration page while it still exists.',
+            ),
+            security: 'is_granted("' . ActivityLogPermissionEnum::CanRead->value . '")',
+            securityMessage: 'You are not allowed to view activity logs',
+            output: ActivityLogChangesOutput::class,
+            provider: GetActivityLogChangesProvider::class,
         ),
         new NotExposed(
             uriTemplate: '/administration/activity-logs/{id}',
