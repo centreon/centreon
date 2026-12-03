@@ -15,4 +15,25 @@
         <input type="checkbox" id="ack_notify" name="ack_notify" value="1" {if $ack_options.notify}checked{/if} />
     </td>
 </tr>
+<tr>
+    <td class="FormRowField" style="padding-left:15px;">{$ack_labels.persistent}</td>
+    <td class="FormRowValue" style="padding-left:15px;">
+        <input type="checkbox" id="ack_persistent" name="ack_persistent" value="1" {if $ack_options.persistent}checked{/if} />
+    </td>
+</tr>
+<tr>
+    <td class="FormRowField" style="padding-left:15px;">{$ack_labels.active_checks}</td>
+    <td class="FormRowValue" style="padding-left:15px;">
+        <input type="checkbox" id="ack_active_checks" name="ack_active_checks" value="1" {if $ack_options.active_checks}checked{/if} />
+    </td>
+</tr>
+{* Only a host ticket acknowledges hosts, so the option is pointless on a service ticket *}
+{if $host_selected|@count gt 0}
+<tr>
+    <td class="FormRowField" style="padding-left:15px;">{$ack_labels.host_services}</td>
+    <td class="FormRowValue" style="padding-left:15px;">
+        <input type="checkbox" id="ack_host_services" name="ack_host_services" value="1" {if $ack_options.host_services}checked{/if} />
+    </td>
+</tr>
+{/if}
 {/if}

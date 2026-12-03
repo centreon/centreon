@@ -1397,6 +1397,9 @@ Output: {$service.output|substr:0:1024}
             'title' => _('Acknowledgement options'),
             'sticky' => _('Sticky'),
             'notify' => _('Notify'),
+            'persistent' => _('Persistent'),
+            'host_services' => _('Acknowledge services attached to hosts'),
+            'active_checks' => _('Force Active Checks'),
         ]);
 
         if (isset($this->rule_data['clones']['groupList'])) {
