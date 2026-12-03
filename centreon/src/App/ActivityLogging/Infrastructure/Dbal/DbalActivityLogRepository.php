@@ -195,6 +195,25 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
         return new Collection($activityLogs, ActivityLog::class);
     }
 
+    public function findActorIds(): Collection
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('DISTINCT l.log_contact_id')
+            ->from(self::TABLE_NAME, 'l');
+
+        $this->filterByCriteria($qb, new ActivityLogCriteria());
+        // a change made by the system is stored without a contact, as NULL or 0 depending on the writer
+        $qb->andWhere('l.log_contact_id > 0');
+
+        $actorIds = [];
+        /** @var int $contactId */
+        foreach ($qb->executeQuery()->iterateColumn() as $contactId) {
+            $actorIds[] = new ActorId((int) $contactId);
+        }
+
+        return new Collection($actorIds, ActorId::class);
+    }
+
     public function count(): int
     {
         $qb = $this->connection->createQueryBuilder();

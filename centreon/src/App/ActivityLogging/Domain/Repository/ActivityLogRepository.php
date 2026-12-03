@@ -25,6 +25,7 @@ namespace App\ActivityLogging\Domain\Repository;
 
 use App\ActivityLogging\Domain\Aggregate\ActivityLog;
 use App\ActivityLogging\Domain\Aggregate\ActivityLogId;
+use App\ActivityLogging\Domain\Aggregate\ActorId;
 use App\ActivityLogging\Domain\Repository\Criteria\ActivityLogCriteria;
 use App\Shared\Domain\Collection;
 
@@ -44,4 +45,12 @@ interface ActivityLogRepository
      * @return Collection<ActivityLog>
      */
     public function findAll(ActivityLogCriteria $criteria): Collection;
+
+    /**
+     * The distinct contacts who made at least one of the logs kept by the same base filters as findAll;
+     * changes made by the system have no contact and are left out.
+     *
+     * @return Collection<ActorId>
+     */
+    public function findActorIds(): Collection;
 }
