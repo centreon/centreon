@@ -5,9 +5,9 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import navigationAtom from '../../../Navigation/navigationAtoms';
-import { labelInstallAll } from '../../translatedLabels';
+import { labelInstallAll, labelInstallSucceeded } from '../../translatedLabels';
 import initialize, { actionsInFlight, sentActions } from './initialize';
-import { outdatedModuleIds } from './utils';
+import { getListResponse, outdatedModuleIds } from './utils';
 
 const [bam, map] = outdatedModuleIds;
 
@@ -38,6 +38,11 @@ const waitForReloads = async (store: Store): Promise<void> => {
 };
 
 const installedAll = ['list', `install:${bam}`, `install:${map}`, 'list'];
+
+const [{ version }] = getListResponse(false).result.module.entities;
+
+const findInstallButtons = (): Promise<Array<HTMLElement>> =>
+  screen.findAllByRole('button', { name: version.available });
 
 export default () => {
   describe('Install all: ', () => {
@@ -76,6 +81,7 @@ export default () => {
       expect(sentActions).toEqual(installedAll);
       expect(button).toBeEnabled();
       expect(await screen.findByText(`${bam}: Update failed`)).toBeVisible();
+      expect(screen.getAllByText(labelInstallSucceeded)).toHaveLength(1);
     });
 
     it('resets the spinners when the list refresh fails', async () => {
@@ -103,6 +109,45 @@ export default () => {
           `install:${map}`
         ])
       );
+    });
+  });
+
+  describe('Install one: ', () => {
+    const installFirstModule = async (
+      props: Parameters<typeof initialize>[0]
+    ): Promise<HTMLElement> => {
+      const { button, store } = await renderUninstalledModules(props);
+
+      const [installButton] = await findInstallButtons();
+      await userEvent.click(installButton);
+      await waitForReloads(store);
+
+      return button;
+    };
+
+    it('disables "Install all" until the install ends', async () => {
+      const { button, store } = await renderUninstalledModules();
+
+      const [installButton] = await findInstallButtons();
+      await userEvent.click(installButton);
+
+      await waitFor(() => expect(button).toBeDisabled());
+      await waitForReloads(store);
+      expect(button).toBeEnabled();
+    });
+
+    it('resets the spinner and enables "Install all" after a failed install', async () => {
+      const button = await installFirstModule({ failingUpdateId: bam });
+
+      expect(sentActions).toEqual(['list', `install:${bam}`, 'list']);
+      expect(button).toBeEnabled();
+    });
+
+    it('resets the spinner and enables "Install all" when the list refresh fails', async () => {
+      const button = await installFirstModule({ isRefreshFailing: true });
+
+      expect(sentActions).toEqual(['list', `install:${bam}`, 'list']);
+      expect(button).toBeEnabled();
     });
   });
 };

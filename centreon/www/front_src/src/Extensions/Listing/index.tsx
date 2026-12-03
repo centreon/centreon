@@ -114,7 +114,6 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
     useState<ExtensionsStatus>({});
 
   const [isUpdatingAll, setIsUpdatingAll] = useState(false);
-  const [isInstallingAll, setIsInstallingAll] = useState(false);
 
   const isMounted = useRef(true);
   useEffect(
@@ -322,15 +321,11 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
   };
 
   const installAllEntities = (): void => {
-    if (isInstallingAll) {
-      return;
-    }
     const entities = getAllEntitiesByVersionParam('installed', false);
     if (entities.length <= 0 || !entities) {
       return;
     }
     const ids = entities.map(({ id }) => id);
-    setIsInstallingAll(true);
     setExtensionsInstallingStatusByIds(ids, true);
     // One at a time: each module install waits for the update lock.
     entities
@@ -370,7 +365,6 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
       })
       .catch(() => undefined)
       .finally(() => {
-        setIsInstallingAll(false);
         setExtensionsInstallingStatusByIds(ids, false);
         if (isMounted.current) {
           reloadNavigation();
@@ -436,16 +430,18 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
         } else {
           showSuccessMessage(t(labelInstallSucceeded));
         }
-
-        return sendExtensionsRequests({
+      })
+      .catch(() => undefined)
+      .then(() =>
+        sendExtensionsRequests({
           endpoint: buildExtensionEndPoint({
             action: 'list',
             criteriaSearch: getFilterCriteria('search'),
             criteriaStatus: getFilterCriteria('statuses'),
             criteriaTypes: getFilterCriteria('types')
           })
-        });
-      })
+        })
+      )
       .then(({ status, result }) => {
         if (status) {
           const data = result as Extensions;
@@ -454,6 +450,9 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
             widget: data.widget ?? { entities: [] }
           });
         }
+      })
+      .catch(() => undefined)
+      .finally(() => {
         setExtensionsInstallingStatusByIds([id], false);
         reloadNavigation();
       });
