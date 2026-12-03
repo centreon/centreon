@@ -28,10 +28,9 @@ if [[ -n "$step_dir" ]]; then
   export WEB_IMAGE="docker.centreon.com/centreon/${module:-centreon-web}${slim}-${WEB_IMAGE_OS}:${WEB_IMAGE_TAG}"
 fi
 
-echo "Compose profiles: ${COMPOSE_PROFILES:-none}"
+printf 'Compose profiles: %s\n' "${COMPOSE_PROFILES:-none}"
 images=$(docker compose -f "$compose_file" config --images)
-printf '%s
-' "$images"
+printf '%s\n' "$images"
 # authenticated ghcr pulls (keycloak, ldap...), only when a selected image is on ghcr.io,
 # inside the caller's retry; any username works with GITHUB_TOKEN
 if [[ -n "${GHCR_TOKEN:-}" ]] && grep -q '^ghcr\.io/' <<<"$images"; then
