@@ -69,7 +69,7 @@ on:
 
 jobs:
   bruno-test-list-collections-workspace:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     outputs:
       collections: ${{ steps.set_collections.outputs.collections }}
@@ -94,7 +94,7 @@ jobs:
   bruno-run-collection:
     needs: bruno-test-list-collections-workspace
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -158,7 +158,7 @@ jobs:
           username: ${{ secrets.registry_username }}
           password: ${{ secrets.registry_password }}
 
-      # Image saved by the dockerize job: avoids a registry pull per collection; on a miss, compose pulls it.
+      # Image saved by the dockerize job: avoids a registry pull per collection; on a miss, "Pull test images" pulls it.
       - name: Restore slim image from cache
         id: cache-docker-slim
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -179,15 +179,26 @@ jobs:
           docker tag "$IMAGE_NAME:$IMAGE_TAG" "$REGISTRY_URL/$IMAGE_NAME:$IMAGE_TAG"
           rm -rf "$GITHUB_WORKSPACE/docker-image"
 
+      # Registry errors must fail here, not inside `compose up`. Same images as the start step.
+      - name: Pull test images
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        # WEB_IMAGE comes from the job env.
+        env:
+          MYSQL_IMAGE: ${{ inputs.database_image }}
+        with:
+          timeout_seconds: 600
+          max_attempts: 3
+          retry_wait_seconds: 30
+          retry_on: any
+          command: bash "$GITHUB_WORKSPACE/.github/scripts/pull-test-images.sh" "$GITHUB_WORKSPACE/.github/docker/docker-compose.yml"
+
       # Start Centreon web and database containers and adding custom setup environment if exists
       - name: Start Centreon Web and database containers with specific setup if exists
         env:
           MYSQL_IMAGE: ${{ inputs.database_image }}
-          FEATURE: ${{ matrix.feature }}
           UPLOAD_ARTIFACTS: ${{ inputs.upload_artifacts }}
-          OS_INPUT: ${{ inputs.operating_system }}
         run: |
-          COLLECTION_DIRECTORY="collections/${{ env.FEATURE }}"
+          COLLECTION_DIRECTORY="collections/$FEATURE"
           echo "COLLECTION_DIRECTORY=${COLLECTION_DIRECTORY}/"
           ls -la ${COLLECTION_DIRECTORY}
 
@@ -199,19 +210,17 @@ jobs:
           docker compose --profile web -f ../../../../.github/docker/docker-compose.yml up -d --wait
 
           if [[ "$UPLOAD_ARTIFACTS" == "true" ]]; then
-            if [[ "$OS_INPUT" == "alma9" ]]; then
-              WEB_USER="apache"
-            else
-              WEB_USER="www-data"
-            fi
-
-            # Necessary for collecting deprecation logs
+            # Necessary for collecting deprecation logs (apache on EL images, www-data on Debian)
             docker compose -f ../../../../.github/docker/docker-compose.yml exec web \
-              bash -c "mkdir -p /var/log/centreon/symfony.new && chown ${WEB_USER}:${WEB_USER} /var/log/centreon/symfony.new"
+              bash -c '
+                WEB_USER=apache
+                id -u apache > /dev/null 2>&1 || WEB_USER=www-data
+                mkdir -p /var/log/centreon/symfony.new && chown "$WEB_USER:$WEB_USER" /var/log/centreon/symfony.new
+              '
 
-            docker compose -f ../../../../.github/docker/docker-compose.yml exec -e OS_INPUT="$OS_INPUT" web \
-              bash -c bash -c '
-                if [[ "$OS_INPUT" == "alma9" ]]; then
+            docker compose -f ../../../../.github/docker/docker-compose.yml exec web \
+              bash -c '
+                if [[ -f /etc/php.ini ]]; then
                   PHP_INI="/etc/php.ini"
                 else
                   PHP_INI=$(find /etc/php -name "php.ini" -path "*/fpm/*" 2>/dev/null | head -1)
@@ -263,7 +272,7 @@ jobs:
         run: |
           echo "PWD = $(pwd)"
           echo "Workspace = $GITHUB_WORKSPACE"
-          echo "Collection = ${{ env.FEATURE }}"
+          echo "Collection = $FEATURE"
 
       # Run Bruno CLI Tests
       - name: Run Bruno collection tests on matrix feature
@@ -273,7 +282,7 @@ jobs:
             bash -ex "scripts/refresh-token.sh"
           fi
 
-          node "$BRUNO_GITHUB_SCRIPTS_PATH/bruno-collections-run-workspace.js" "${{ env.FEATURE }}"
+          node "$BRUNO_GITHUB_SCRIPTS_PATH/bruno-collections-run-workspace.js" "$FEATURE"
 
       - name: Upload Bruno reports (JSON + HTML)
         if: always()
@@ -290,7 +299,7 @@ jobs:
       - name: Generate GitHub Summary
         if: always()
         run: |
-          node "$BRUNO_GITHUB_SCRIPTS_PATH/bruno-github-summary.js" "${{ env.FEATURE }}" \
+          node "$BRUNO_GITHUB_SCRIPTS_PATH/bruno-github-summary.js" "$FEATURE" \
             >> "$GITHUB_STEP_SUMMARY"
 
       - name: Display container logs
@@ -313,8 +322,7 @@ jobs:
         id: deprecation-logs
         if: ${{ ! cancelled() && inputs.upload_artifacts == 'true' }}
         run: |
-          feature="${{ matrix.feature }}"
-          deprecation_file_for_archive="$feature-deprecation.log"
+          deprecation_file_for_archive="$FEATURE-deprecation.log"
           found=false
           deprecation_file_container=$(docker compose -f ../../../../.github/docker/docker-compose.yml exec -T web bash -c "find /var/log/centreon/symfony.new/ -maxdepth 1 -regex \".*deprecations.*\" 2>/dev/null | grep -m1 ." | tr -d '\r')
           if [[ -n "$deprecation_file_container" ]]; then
@@ -340,7 +348,7 @@ jobs:
   regroup-artifacts:
     needs: [bruno-run-collection]
     if: ${{ ! cancelled() && inputs.upload_artifacts == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Merge deprecation logs
         uses: actions/upload-artifact/merge@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
