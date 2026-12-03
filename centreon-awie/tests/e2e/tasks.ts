@@ -163,7 +163,8 @@ export default (on: Cypress.PluginEvents): void => {
 
         return [rows, fields];
       } finally {
-        await client.end();
+        // a failing close must not hide the query error
+        await client.end().catch((error) => console.error(error));
       }
     },
     startContainer: async ({
