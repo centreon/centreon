@@ -1278,7 +1278,7 @@ jobs:
             "PHP_VERSION=${{ needs.get-environment.outputs.php_version }}"
           pull: true
           # zstd layers for the pushed image; load keeps a copy in the local daemon for the archive below.
-          outputs: type=image,push=${{ github.event.pull_request.head.repo.fork != true }},oci-mediatypes=true,compression=zstd,force-compression=true
+          outputs: type=image,push=${{ github.event.pull_request.head.repo.fork != true }},oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true
           load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

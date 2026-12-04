@@ -96,7 +96,7 @@ jobs:
           build-args: |
             "VERSION=${{ needs.get-environment.outputs.major_version }}"
           pull: true
-          outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,force-compression=true,annotation-index.org.opencontainers.image.description=GLPI image for Centreon E2E tests
+          outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true,annotation-index.org.opencontainers.image.description=GLPI image for Centreon E2E tests
           tags: ghcr.io/${{ github.repository }}/glpi:${{ steps.image_tag.outputs.value }}
           labels: ${{ steps.meta.outputs.labels }}
 
