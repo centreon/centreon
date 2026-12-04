@@ -134,7 +134,7 @@ jobs:
             "IS_CLOUD=${{ needs.get-environment.outputs.is_cloud }}"
             "STABILITY=${{ needs.get-environment.outputs.stability }}"
           pull: true
-          outputs: type=image,push=true,annotation-index.org.opencontainers.image.description=Centreon web dependencies image
+          outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true,annotation-index.org.opencontainers.image.description=Centreon web dependencies image
           tags: ${{ steps.docker_tags.outputs.tags_deps }}
           labels: ${{ steps.meta.outputs.labels }}
 
@@ -152,7 +152,7 @@ jobs:
             "IS_CLOUD=${{ needs.get-environment.outputs.is_cloud }}"
             "STABILITY=${{ needs.get-environment.outputs.stability }}"
           pull: false
-          outputs: type=image,push=true,annotation-index.org.opencontainers.image.description=Centreon web dependencies collect image
+          outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true,annotation-index.org.opencontainers.image.description=Centreon web dependencies collect image
           tags: ${{ steps.docker_tags.outputs.tags_deps_collect }}
           labels: ${{ steps.meta.outputs.labels }}
 
