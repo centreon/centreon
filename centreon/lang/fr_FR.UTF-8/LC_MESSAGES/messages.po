@@ -17833,6 +17833,12 @@ msgstr "Indéterminé"
 msgid "Undo"
 msgstr "Annuler"
 
+msgid "Unexpected response from the server"
+msgstr "Réponse inattendue du serveur"
+
+msgid "{{id}}: {{message}}"
+msgstr "{{id}} : {{message}}"
+
 #: centreon/www/install/dashboard_widgets.php
 #: centreon/www/install/front_translate.php
 msgid "Unhandled"
@@ -20102,6 +20108,12 @@ msgstr "à"
 #: centreon/www/include/Administration/configChangelog/viewLogs.php
 msgid "unknown"
 msgstr "inconnu"
+
+msgid "update succeeded"
+msgstr "mise à jour réussie"
+
+msgid "Successful Installation"
+msgstr "Installation réussie"
 
 #: centreon/www/install/front_translate.php
 msgid "updated"
