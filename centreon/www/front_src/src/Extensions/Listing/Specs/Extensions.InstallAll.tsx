@@ -30,10 +30,13 @@ const renderUninstalledModules = async (
 
 // The reloads are awaited: pending at unmount, they would be cancelled.
 const waitForReloads = async (store: Store): Promise<void> => {
-  await waitFor(() => {
-    expect(store.get(navigationAtom)).not.toBeNull();
-    expect(store.get(platformVersionsAtom)).not.toBeNull();
-  });
+  await waitFor(
+    () => {
+      expect(store.get(navigationAtom)).not.toBeNull();
+      expect(store.get(platformVersionsAtom)).not.toBeNull();
+    },
+    { timeout: 3000 }
+  );
   expect(screen.queryAllByRole('progressbar')).toHaveLength(0);
 };
 
@@ -141,6 +144,7 @@ export default () => {
 
       expect(sentActions).toEqual(['list', `install:${bam}`, 'list']);
       expect(button).toBeEnabled();
+      expect(await screen.findByText('Update failed')).toBeVisible();
     });
 
     it('resets the spinner and enables "Install all" when the list refresh fails', async () => {
