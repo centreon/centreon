@@ -23,7 +23,8 @@ Allowed dependencies between contexts: `ruleset` in `deptrac_bc.yaml`.
 
 Allowed dependencies between layers: `ruleset` in `deptrac_hexa.yaml`. Legacy code (`Core\`,
 `Centreon\`, …) is reached only from a `Legacy/` folder under `Infrastructure/`, through the classes listed in its
-`skip_violations`.
+`skip_violations`. `src/Adaptation` is legacy code too; the `AdaptationLog` layer allowed by
+`deptrac_hexa.yaml` and `deptrac_bc.yaml` is a historical exception.
 
 ## Request flow
 

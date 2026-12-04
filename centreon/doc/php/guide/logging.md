@@ -910,7 +910,7 @@ LoggerAuthentication::create()->forbidden(
 
 ### `src/App`
 
-`src/App` logs only from its Infrastructure layer ([ADR-0055](../adr/0055-apip-log-only-from-the-src-app-infrastructure-layer.md)). The `Upgrade` context is known debt: its Application handler logs through the `UpgradeLogger` port, and some of its repositories, such as `DbalModuleRepository`, `DbalWidgetRepository` and `FileSystemUpdateRepository`, log too; the port is implemented by the `Infrastructure/Legacy/` adapter `LegacyUpgradeLoggerWrapper`, which [PR 12170](https://github.com/centreon/centreon/pull/12170) will replace with `App\Upgrade\Infrastructure\Log\UpgradeLogger`, writing to the `upgrade` Monolog channel directly. The few `src/App` classes that call `Adaptation\Log\Logger` elsewhere are the historical exception described under [Adaptation layer](../glossary.md#adaptation-layer), not a pattern to follow.
+`src/App` logs only from its Infrastructure layer ([ADR-0055](../adr/0055-apip-log-only-from-the-src-app-infrastructure-layer.md)). The `Upgrade` context is known debt: its Application handler logs through the `UpgradeLogger` port, and some of its repositories, such as `DbalModuleRepository`, `DbalWidgetRepository` and `FileSystemUpdateRepository`, log too; the port is implemented by the `Infrastructure/Legacy/` adapter `LegacyUpgradeLoggerWrapper`, which [PR 12170](https://github.com/centreon/centreon/pull/12170) will replace with `App\Upgrade\Infrastructure\Log\UpgradeLogger`, writing to the `upgrade` Monolog channel directly. The few `src/App` classes that call `Adaptation\Log\Logger` elsewhere are the historical exception described in the [`src/App` layers](../../../src/App/ARCHITECTURE.md#layers), not a pattern to follow.
 
 ### Sample output
 

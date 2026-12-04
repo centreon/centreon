@@ -6,7 +6,7 @@
 
 ## Context
 
-Legacy tests, outside `tests/php/App` and `tests/php/Core` and their equivalents in a module, replace their dependencies with mocks built by PHPUnit's `createMock()`. Many of the mocked types are interfaces, such as the repository interfaces or `ContactInterface`. A fake can replace any of them. Some are concrete classes that the tested code type-hints directly, even when they implement an interface (`CentreonDB` implements `ConnectionInterface`, `OptionService` implements `OptionServiceInterface`): a fake would have to extend them and rebuild a constructor and dependencies the test does not control.
+Legacy tests, outside `tests/php/App` and `tests/php/Core` and their equivalents in a module, replace their dependencies with [mocks](../glossary.md#test-double) built by PHPUnit's `createMock()`. Many of the mocked types are interfaces, such as the repository interfaces or `ContactInterface`. A fake can replace any of them. Some are concrete classes that the tested code type-hints directly, even when they implement an interface (`CentreonDB` implements `ConnectionInterface`, `OptionService` implements `OptionServiceInterface`): a fake would have to extend them and rebuild a constructor and dependencies the test does not control.
 
 `tests/php/mock` (`Centreon\Test\Mock\`) holds doubles of legacy globals, such as `CentreonDB`, `CentreonDBStatement`, `CentreonLog` and `PEAR`.
 

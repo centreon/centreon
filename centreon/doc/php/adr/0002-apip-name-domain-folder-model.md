@@ -6,7 +6,7 @@
 
 ## Context
 
-`Domain/Aggregate/` holds more than aggregates. In BAM, next to the BA and BA Tree aggregates, it holds the value objects and enums they share, and read-only models such as the Timeline (an ordered collection of status bands, clipped to a time window). The Timeline has no identity, is never written and does not extend `AggregateRoot`, so the folder name no longer describes its contents.
+`Domain/Aggregate/` holds more than aggregates. In BAM, next to the BA and BA Tree aggregates, it holds the [value objects](../glossary.md#value-object) and enums they share, and read-only models such as the Timeline (an ordered collection of status bands, clipped to a time window). The Timeline has no identity, is never written and does not extend `AggregateRoot`, so the folder name no longer describes its contents.
 
 The same split exists in `src/App/`. `MonitoringConfiguration/Domain/` has both an `Aggregate/` folder, for its aggregates and their value objects, and a `Model/` folder, for value objects such as `CentralUrl`, `UrlPath` and `ResolvableAddress`.
 

@@ -33,7 +33,7 @@ An ADR costs its price once, when the team decides. Day to day, readers reach th
 ## What is expected
 
 - **One decision per record.** Two independent decisions make two ADRs.
-- **One scope per record:** `APIP`, `Core` or `Legacy`, as defined in the [glossary](../glossary.md#scope). A decision that holds for several scopes makes one ADR per scope. A record before ADR-0016 may list several scopes.
+- **One scope per record:** `APIP`, `Core` or `Legacy`, as defined in the [glossary](../glossary.md#scope), so a scope's records can be dropped with its code. A decision that holds for several scopes makes one ADR per scope. A record before ADR-0016 may list several scopes.
 - **Title:** the decision, stated as an imperative (`Let the command bus own the transaction`), repeated after `ADR-NNNN:` in the heading.
 - **Context:** the problem, the current practice and why it is not settled. Name the alternatives weighed and why each lost. End with `Settled in`, linking the pull request or review comment where the question was settled, not the Jira ticket; link a Jira ticket only when no pull request exists yet, such as a follow-up. Every link is a clickable Markdown link, never a bare ID. A record before ADR-0016 may lack the `Settled in` line.
 - **Decision:** the rule, in a few imperative sentences. Use bold for the words that carry the rule.
