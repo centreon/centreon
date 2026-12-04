@@ -250,6 +250,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\PutServ
             read: false,
             deserialize: false,
             validate: false,
+            input: false,
             output: false,
             status: 204,
             processor: DuplicateServiceProcessor::class,

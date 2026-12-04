@@ -7238,16 +7238,6 @@ paths:
             type: string
           style: simple
           explode: false
-      requestBody:
-        description: 'The new Service resource'
-        content:
-          application/ld+json:
-            schema:
-              $ref: '#/components/schemas/Service'
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Service'
-        required: true
 components:
   securitySchemes:
     Token:
