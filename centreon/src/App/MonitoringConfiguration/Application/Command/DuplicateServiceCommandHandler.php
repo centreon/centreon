@@ -89,7 +89,7 @@ final readonly class DuplicateServiceCommandHandler
         $name = $this->generateAvailableName($source);
 
         $newReferences = $this->reMintSecrets($source);
-        $mintedVaultUuid = $newReferences === [] ? null : $this->vault->extractUuid(array_values($newReferences)[0]);
+        $mintedVaultUuid = $this->mintedVaultUuid($newReferences);
 
         try {
             $copy = $source->duplicate($source->hostId, new ServiceCheckOptions(
@@ -173,6 +173,22 @@ final readonly class DuplicateServiceCommandHandler
         } catch (\Throwable $exception) {
             throw VaultWriteFailedException::forServiceCopy($source->id(), $exception);
         }
+    }
+
+    /**
+     * A source password that resolves to an empty value is returned as is, with no entry behind it.
+     *
+     * @param array<string, string> $newReferences
+     */
+    private function mintedVaultUuid(array $newReferences): ?string
+    {
+        foreach ($newReferences as $reference) {
+            if ($this->vault->isVaultPath($reference)) {
+                return $this->vault->extractUuid($reference);
+            }
+        }
+
+        return null;
     }
 
     /**
