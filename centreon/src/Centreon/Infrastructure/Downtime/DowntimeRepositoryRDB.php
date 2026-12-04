@@ -566,6 +566,8 @@ class DowntimeRepositoryRDB extends AbstractRepositoryDRB implements DowntimeRep
 
                     /**
                      * @param mixed $valueToNormalize Raw search value, which can be non-scalar
+                     *
+                     * @throws RequestParametersTranslatorException when the value is not a valid date
                      */
                     public function normalize($valueToNormalize): ?int
                     {
@@ -582,15 +584,35 @@ class DowntimeRepositoryRDB extends AbstractRepositoryDRB implements DowntimeRep
                             return (int) $valueToNormalize;
                         }
 
-                        try {
-                            return (new \DateTimeImmutable((string) $valueToNormalize))->getTimestamp();
-                        } catch (\Exception $exception) {
-                            throw new RequestParametersTranslatorException(
-                                sprintf('Invalid date "%s" for "%s"', $valueToNormalize, $this->propertyName),
-                                Response::HTTP_BAD_REQUEST,
-                                $exception
-                            );
+                        // PHP reads an empty or blank string as the current time
+                        if (trim($valueToNormalize) === '') {
+                            throw $this->createInvalidDateException($valueToNormalize);
                         }
+
+                        try {
+                            $date = new \DateTimeImmutable($valueToNormalize);
+                        } catch (\Exception $exception) {
+                            throw $this->createInvalidDateException($valueToNormalize, $exception);
+                        }
+
+                        // PHP rolls a nonexistent date (e.g. February 30) forward with a parser warning
+                        $errors = \DateTimeImmutable::getLastErrors();
+                        if ($errors !== false && $errors['warning_count'] > 0) {
+                            throw $this->createInvalidDateException($valueToNormalize);
+                        }
+
+                        return $date->getTimestamp();
+                    }
+
+                    private function createInvalidDateException(
+                        string $date,
+                        ?\Throwable $previous = null,
+                    ): RequestParametersTranslatorException {
+                        return new RequestParametersTranslatorException(
+                            sprintf('Invalid date "%s" for "%s"', $date, $this->propertyName),
+                            Response::HTTP_BAD_REQUEST,
+                            $previous
+                        );
                     }
                 }
             );

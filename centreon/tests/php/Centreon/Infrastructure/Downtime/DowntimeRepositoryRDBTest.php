@@ -126,6 +126,14 @@ final class DowntimeRepositoryRDBTest extends TestCase
     {
         yield 'invalid date' => ['not-a-date', 'Invalid date "not-a-date" for "end_time"'];
 
+        yield 'empty string' => ['', 'Invalid date "" for "end_time"'];
+
+        yield 'blank string' => ['  ', 'Invalid date "  " for "end_time"'];
+
+        yield 'nonexistent date' => ['2026-02-30T00:00:00+00:00', 'Invalid date "2026-02-30T00:00:00+00:00" for "end_time"'];
+
+        yield 'nonexistent date without time' => ['2026-04-31', 'Invalid date "2026-04-31" for "end_time"'];
+
         yield 'array' => [[1], 'Invalid date for "end_time"'];
 
         yield 'boolean' => [true, 'Invalid date for "end_time"'];
