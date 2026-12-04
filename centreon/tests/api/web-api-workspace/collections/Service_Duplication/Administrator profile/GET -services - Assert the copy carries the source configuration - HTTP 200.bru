@@ -1,0 +1,37 @@
+meta {
+  name: GET /services - Assert the copy carries the source configuration - HTTP 200
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrlWeb}}/configuration/services/{{Service1CopyId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("The copy carries the source configuration beyond its name (host, template, check attempts, macro)", function () {
+    const body = res.getBody();
+    expect(body).to.include({
+      "name": `${bru.getEnvVar("Service1Name")}_1`,
+      "host_id": Number(bru.getEnvVar("Host1Id")),
+      "service_template_id": Number(bru.getEnvVar("ServiceTemplate1Id")),
+      "max_check_attempts": 2
+    });
+
+    const macroValues = body.macros.map((macro) => macro.value);
+    expect(macroValues, "the source macro is carried over as its own fresh row").to.include(
+      bru.getEnvVar("ServiceMacro1Value")
+    );
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

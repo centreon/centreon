@@ -1,0 +1,20 @@
+meta {
+  name: POST /services/{serviceId}/_duplicate - Duplicate a non-existent service - HTTP 404
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUriCentreonApiWeb}}/configuration/services/2147483647/_duplicate
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 404
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

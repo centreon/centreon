@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service;
 
 use Doctrine\DBAL\Connection;
+use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\InsertsMonitoringConnectorTemplates;
 use Tests\App\Shared\ApiTestCase;
 
 /**
@@ -31,7 +32,9 @@ use Tests\App\Shared\ApiTestCase;
  */
 final class DuplicateServiceProcessorTest extends ApiTestCase
 {
+    use InsertsMonitoringConnectorTemplates;
     private const BASE_ENDPOINT = '/api/configuration/services';
+    private const READ_AND_WRITE = 1;
     private const READ_ONLY = 2;
     private const RELATIONS_NOT_COPIED = [
         'escalation_service_relation',
@@ -41,6 +44,8 @@ final class DuplicateServiceProcessorTest extends ApiTestCase
     ];
 
     private Connection $connection;
+
+    private Connection $realTimeConnection;
 
     private string $tag;
 
@@ -52,7 +57,17 @@ final class DuplicateServiceProcessorTest extends ApiTestCase
         $connection = self::getContainer()->get('doctrine.dbal.default_connection');
         $this->connection = $connection;
 
+        /** @var Connection $realTimeConnection */
+        $realTimeConnection = self::getContainer()->get('doctrine.dbal.realtime_connection');
+        $this->realTimeConnection = $realTimeConnection;
+
         $this->tag = 'svcdup' . bin2hex(random_bytes(4));
+    }
+
+    protected function tearDown(): void
+    {
+        $this->dropMonitoringConnectorTables($this->connection);
+        parent::tearDown();
     }
 
     public function testItIsForbiddenWithoutTheServiceWriteRight(): void
@@ -81,6 +96,90 @@ final class DuplicateServiceProcessorTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(404);
         self::assertJsonContains(['message' => 'One or more services do not exist.']);
+    }
+
+    public function testItReturns404WhenTheServiceIsOutsideTheActorAclScope(): void
+    {
+        $hostId = $this->insertHost($this->insertPoller());
+        $serviceId = $this->insertService('ping', $hostId);
+        $username = 'service-writer-' . $this->tag;
+        $this->createApiUser($this->connection, $username, admin: false);
+        $contactId = $this->connection->fetchOne('SELECT contact_id FROM contact WHERE contact_alias = :alias', ['alias' => $username]);
+        \assert(is_numeric($contactId));
+        $this->grantServicesByHostTopologyRole((int) $contactId, self::READ_AND_WRITE);
+
+        $this->login($username);
+        $this->request('POST', self::BASE_ENDPOINT . "/{$serviceId}/_duplicate");
+
+        self::assertResponseStatusCodeSame(404);
+        self::assertSame([], $this->serviceNamesOnHost($hostId, 'ping\_%'));
+    }
+
+    public function testItRejectsAServiceWhoseTemplateTheLicenseNoLongerAllows(): void
+    {
+        $hostId = $this->insertHost($this->insertPoller());
+        $serviceId = $this->insertService('ping', $hostId);
+        $this->connection->insert('service', ['service_description' => 'connector-' . $this->tag, 'service_register' => '0']);
+        $templateId = (int) $this->connection->lastInsertId();
+        $this->connection->update('service', ['service_template_model_stm_id' => $templateId], ['service_id' => $serviceId]);
+        $this->insertMonitoringConnectorServiceTemplates($this->connection, $templateId);
+
+        $this->login();
+        $this->request('POST', self::BASE_ENDPOINT . "/{$serviceId}/_duplicate");
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertJsonContains(['message' => 'The license host limit is reached: service templates coming from Monitoring Connectors cannot be used.']);
+        self::assertSame([], $this->serviceNamesOnHost($hostId, 'ping\_%'));
+    }
+
+    public function testItReturns409WhenEverySuffixedNameIsTaken(): void
+    {
+        $hostId = $this->insertHost($this->insertPoller());
+        $serviceId = $this->insertService('ping', $hostId);
+        foreach (range(1, 999) as $index) {
+            $this->insertService("ping_{$index}", $hostId);
+        }
+
+        $this->login();
+        $this->request('POST', self::BASE_ENDPOINT . "/{$serviceId}/_duplicate");
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertCount(999, $this->serviceNamesOnHost($hostId, 'ping\_%'));
+    }
+
+    public function testItCopiesTheSourceRealtimeAclRowsOntoTheCopy(): void
+    {
+        $hostId = $this->insertHost($this->insertPoller());
+        $serviceId = $this->insertService('ping', $hostId);
+        $this->connection->insert('acl_groups', [
+            'acl_group_name' => 'realtime-' . $this->tag,
+            'acl_group_alias' => 'realtime-' . $this->tag,
+            'acl_group_activate' => '1',
+        ]);
+        $groupId = (int) $this->connection->lastInsertId();
+        $this->realTimeConnection->insert('centreon_acl', ['group_id' => $groupId, 'host_id' => $hostId, 'service_id' => $serviceId]);
+
+        $this->login();
+        $this->request('POST', self::BASE_ENDPOINT . "/{$serviceId}/_duplicate");
+
+        self::assertResponseStatusCodeSame(204);
+        $copyId = $this->connection->fetchOne(
+            "SELECT s.service_id FROM service s
+                INNER JOIN host_service_relation hsr ON hsr.service_service_id = s.service_id
+                WHERE hsr.host_host_id = ? AND s.service_description = 'ping_1'",
+            [$hostId],
+        );
+        \assert(is_numeric($copyId));
+        self::assertSame(
+            [$groupId],
+            array_map(
+                static fn (mixed $id): int => is_numeric($id) ? (int) $id : throw new \UnexpectedValueException(),
+                $this->realTimeConnection->fetchFirstColumn(
+                    'SELECT group_id FROM centreon_acl WHERE host_id = ? AND service_id = ?',
+                    [$hostId, (int) $copyId],
+                ),
+            ),
+        );
     }
 
     public function testItDuplicatesTheServiceWithTheFirstFreeSuffix(): void

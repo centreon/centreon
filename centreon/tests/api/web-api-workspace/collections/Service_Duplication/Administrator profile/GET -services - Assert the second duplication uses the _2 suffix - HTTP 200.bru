@@ -1,0 +1,29 @@
+meta {
+  name: GET /services - Assert the second duplication uses the _2 suffix - HTTP 200
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrlWeb}}/configuration/services?search={"host.id":{{Host1Id}}}&limit=100
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("The second duplication takes the next free suffix _2, the first copy already holding _1", function () {
+    const body = res.getBody();
+    const name = bru.getEnvVar("Service1Name");
+    const names = body.result.map((service) => service.name).filter((n) => n.startsWith(name)).sort();
+    expect(names).to.eql([name, `${name}_1`, `${name}_2`]);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

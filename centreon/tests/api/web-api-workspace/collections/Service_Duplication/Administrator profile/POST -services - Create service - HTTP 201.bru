@@ -1,0 +1,47 @@
+meta {
+  name: POST /services - Create service - HTTP 201
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrlWeb}}/configuration/services
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "name": "{{Service1Name}}",
+    "host_id": {{Host1Id}},
+    "service_template_id": {{ServiceTemplate1Id}},
+    "max_check_attempts": 2,
+    "macros": [
+      {
+        "name": "{{ServiceMacro1Name}}",
+        "value": "{{ServiceMacro1Value}}",
+        "is_password": false,
+        "description": "Carried over to the duplicated copy"
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  test("Service created on the host.", function () {
+    const body = res.getBody();
+    if (body.id) {
+      bru.setEnvVar("Service1Id", body.id);
+    }
+    expect(body).to.have.property("id").that.is.a("number");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

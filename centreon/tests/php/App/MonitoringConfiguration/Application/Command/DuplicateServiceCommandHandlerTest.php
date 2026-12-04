@@ -53,6 +53,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplate
 use App\MonitoringConfiguration\Domain\Aggregate\Trap\TrapId;
 use App\MonitoringConfiguration\Domain\Event\ServiceCreated;
 use App\MonitoringConfiguration\Domain\Event\ServiceDuplicated;
+use App\MonitoringConfiguration\Domain\Exception\DuplicatedServiceNameTooLongException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\UnlicensedServiceTemplatesException;
@@ -149,6 +150,48 @@ final class DuplicateServiceCommandHandlerTest extends TestCase
         } finally {
             self::assertSame([], $this->copies());
             self::assertSame([], $this->vault->writeManyCalls);
+        }
+    }
+
+    public function testASuffixReachingTheMaximumLengthStillFits(): void
+    {
+        $name = str_repeat('a', ServiceName::MAX_LENGTH - 2);
+        $this->seedSource(name: $name);
+
+        $this->duplicate();
+
+        self::assertSame([$name . '_1'], $this->copyNames());
+    }
+
+    public function testATooLongNameFailsBeforeAnyVaultWrite(): void
+    {
+        $this->vault->vaultEnabled = true;
+        $this->seedSource(name: str_repeat('a', ServiceName::MAX_LENGTH - 1), macros: [$this->vaultedMacro('PASSWORD', 'src-uuid')]);
+
+        $this->expectException(DuplicatedServiceNameTooLongException::class);
+
+        try {
+            $this->duplicate();
+        } finally {
+            self::assertSame([], $this->copies());
+            self::assertSame([], $this->vault->writeManyCalls);
+        }
+    }
+
+    public function testAFreeSuffixThatNoLongerFitsIsTooLongRatherThanAConflict(): void
+    {
+        $name = str_repeat('a', ServiceName::MAX_LENGTH - 2);
+        $this->seedSource(name: $name);
+        foreach (range(1, 9) as $index) {
+            $this->seedService(1 + $index, $name . '_' . $index);
+        }
+
+        $this->expectException(DuplicatedServiceNameTooLongException::class);
+
+        try {
+            $this->duplicate();
+        } finally {
+            self::assertSame([], $this->copies());
         }
     }
 
@@ -320,6 +363,19 @@ final class DuplicateServiceCommandHandlerTest extends TestCase
         self::assertSame([], $this->eventBus->getDispatchedEventClasses());
     }
 
+    public function testTheMintedEntryIsPurgedWhenTheFirstVaultedPasswordResolvesEmpty(): void
+    {
+        $this->vault->vaultEnabled = true;
+        $this->seedSource(macros: [$this->vaultedMacro('EMPTY', 'src-uuid'), $this->vaultedMacro('PASSWORD', 'src-uuid')]);
+        $this->vault->resolved[$this->reference('src-uuid', 'EMPTY')] = '';
+        $this->vault->resolved[$this->reference('src-uuid', 'PASSWORD')] = 's3cr3t';
+        $this->repository->addThrows = new \RuntimeException('Unable to write the service');
+
+        $this->duplicateFailing();
+
+        self::assertSame(['new-uuid'], array_column($this->vault->bestEffortDeleteCalls, 'uuid'));
+    }
+
     public function testFiresServiceDuplicatedOnceForTheActor(): void
     {
         $this->seedSource();
@@ -376,11 +432,11 @@ final class DuplicateServiceCommandHandlerTest extends TestCase
     /**
      * @param list<ServiceMacro> $macros
      */
-    private function seedSource(?int $templateId = 7, bool $activated = true, array $macros = []): Service
+    private function seedSource(?int $templateId = 7, bool $activated = true, array $macros = [], string $name = 'Ping'): Service
     {
         $source = new Service(
             id: new ServiceId(self::SOURCE_ID),
-            name: new ServiceName('Ping'),
+            name: new ServiceName($name),
             hostId: new HostId(self::HOST_ID),
             hostActivated: true,
             hostPollerId: new PollerId(3),
