@@ -88,9 +88,10 @@ The guides show how to apply the records; the code examples live there.
 
 ## Upgrade
 
-| ADR                                                                       | Decision                                                             | Scope  | Status   |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------ | -------- |
-| [0041](0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md) | Write upgrade scripts as logged, re-entrant actions that fail loudly | Legacy | Accepted |
+| ADR                                                                                     | Decision                                                                      | Scope  | Status   |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------ | -------- |
+| [0041](0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md)               | Write upgrade scripts as logged, re-entrant actions that fail loudly          | Legacy | Accepted |
+| [0076](0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md) | Write database changes as Doctrine migrations that the engine checks and logs | Legacy | Accepted |
 
 ## API
 
