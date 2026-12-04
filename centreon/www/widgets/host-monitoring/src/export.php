@@ -237,15 +237,13 @@ if (isset($preferences['downtime_filter']) && $preferences['downtime_filter']) {
 }
 
 if (isset($preferences['poller_filter']) && $preferences['poller_filter']) {
-    // The preference stores nagios_server.id, while real-time data is stored under the poller
-    // Snowflake UID since 26.07 (legacy pollers still report their configuration id).
-    $mainQueryParameters[] = QueryParameter::int('instance_id', (int) $preferences['poller_filter']);
-    $mainQueryParameters[] = QueryParameter::int('poller_id', (int) $preferences['poller_filter']);
-    $baseQuery = CentreonUtils::conditionBuilder(
-        $baseQuery,
-        ' h.instance_id IN (:instance_id, (SELECT uid FROM `' . $conf_centreon['db']
-            . '`.nagios_server WHERE id = :poller_id)) '
+    ['parameters' => $instanceParameters, 'placeholderList' => $instanceList] = createMultipleBindParameters(
+        getPollerRealtimeInstanceIds($configurationDatabase, [(int) $preferences['poller_filter']]),
+        'instance_id',
+        QueryParameterTypeEnum::INTEGER,
     );
+    $mainQueryParameters = [...$mainQueryParameters, ...$instanceParameters];
+    $baseQuery = CentreonUtils::conditionBuilder($baseQuery, " h.instance_id IN ({$instanceList}) ");
 }
 
 if (isset($preferences['state_type_filter']) && $preferences['state_type_filter']) {

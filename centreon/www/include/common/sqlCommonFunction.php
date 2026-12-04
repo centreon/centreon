@@ -23,7 +23,10 @@ declare(strict_types=1);
 
 require_once _CENTREON_PATH_ . '/src/Core/Common/Infrastructure/Repository/SqlMultipleBindTrait.php';
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\ConnectionInterface;
 use Adaptation\Database\Connection\Enum\QueryParameterTypeEnum;
+use Adaptation\Database\Connection\Exception\ConnectionException;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use Core\Common\Infrastructure\Repository\SqlMultipleBindTrait;
 
@@ -66,4 +69,33 @@ function createMultipleBindParameters(
             SqlMultipleBindTrait::createMultipleBindParameters as public create;
         }
     })->create($values, $prefix, $paramType);
+}
+
+/**
+ * Real-time data of a poller is stored under its id or its UID.
+ *
+ * @param ConnectionInterface $configurationDatabase
+ * @param list<int> $pollerIds
+ *
+ * @throws ConnectionException
+ * @return list<int> the poller ids and their UIDs
+ */
+function getPollerRealtimeInstanceIds(ConnectionInterface $configurationDatabase, array $pollerIds): array
+{
+    if ($pollerIds === []) {
+        return [];
+    }
+
+    ['parameters' => $parameters, 'placeholderList' => $placeholderList] = createMultipleBindParameters(
+        $pollerIds,
+        'poller_id',
+        QueryParameterTypeEnum::INTEGER,
+    );
+
+    $pollerUids = $configurationDatabase->fetchFirstColumn(
+        "SELECT `uid` FROM `nagios_server` WHERE `id` IN ({$placeholderList}) AND `uid` IS NOT NULL",
+        QueryParameters::create($parameters)
+    );
+
+    return array_values(array_unique([...$pollerIds, ...array_map('intval', $pollerUids)]));
 }
