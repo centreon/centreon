@@ -92,6 +92,20 @@ export default ({
             return null;
           },
         });
+        // --env and cypress.env.json values only land in env: keep them
+        // overriding the known names, unless set explicitly with --expose.
+        const { resolved } = config as unknown as {
+          resolved: Record<string, Record<string, { from: string }>>;
+        };
+        exposedNames.forEach((name) => {
+          const envSource = resolved.env?.[name]?.from;
+          if (
+            (envSource === 'cli' || envSource === 'envFile') &&
+            resolved.expose?.[name]?.from !== 'cli'
+          ) {
+            config.expose[name] = config.env[name];
+          }
+        });
         await esbuildPreprocessor(on, config);
         tasks(on);
 
