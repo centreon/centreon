@@ -24,7 +24,6 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory;
 
 use ApiPlatform\Metadata\Operation;
-use ApiPlatform\State\Pagination\Pagination;
 use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategory;
@@ -32,7 +31,9 @@ use App\MonitoringConfiguration\Domain\Repository\Criteria\HostCategoryCriteria;
 use App\MonitoringConfiguration\Domain\Repository\HostCategoryRepository;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\HostCategory\HostCategoryCollectionOutput;
 use App\Security\Infrastructure\Security\CredentialUser;
+use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
+use App\Shared\Infrastructure\ApiPlatform\State\PaginationResolver;
 use App\Shared\Infrastructure\TransformerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -51,7 +52,7 @@ final readonly class ListHostCategoriesProvider implements ProviderInterface
         #[Autowire(service: HostCategoryCollectionTransformer::class)]
         private TransformerInterface $transformer,
         private HostCategoryRepository $repository,
-        private Pagination $pagination,
+        private PaginationResolver $paginationResolver,
         private Security $security,
     ) {
     }
@@ -63,27 +64,17 @@ final readonly class ListHostCategoriesProvider implements ProviderInterface
     {
         $credentialUser = $this->security->getUser();
         Assert::isInstanceOf($credentialUser, CredentialUser::class);
-        // Super admins and Cloud tenant admins escape ACL scoping, matching legacy
-        // FindHostCategories::isUserAdmin (Contact::isAdmin OR customer_admin_acl on Cloud).
-        $hasUnrestrictedResourceAccess = $credentialUser->credential->hasUnrestrictedResourceAccess();
 
-        $criteria = new HostCategoryCriteria();
-        if ($this->pagination->isEnabled($operation, $context)) {
-            $itemsPerPage = $this->pagination->getLimit($operation, $context);
-            if ($itemsPerPage <= 0) {
-                throw new BadRequestHttpException('itemsPerPage must be a positive integer.');
-            }
-            $criteria = $criteria->withPagination($this->pagination->getPage($context), $itemsPerPage);
+        // Unrestricted users (super admins and Cloud tenant admins, matching legacy
+        // FindHostCategories::isUserAdmin) see every host category; others are scoped to their accessible categories.
+        $criteria = HostCategoryCriteria::forActor($credentialUser->credential->actingUser());
+        if (($pagination = $this->paginationResolver->resolve($operation, $context)) instanceof Pagination) {
+            $criteria = $criteria->withPagination($pagination);
         }
 
         /** @var array{name?: mixed} $filters */
         $filters = $context['filters'] ?? [];
         $criteria = $this->handleNameFilter($filters['name'] ?? null, $criteria);
-
-        // Unrestricted users see every host category; others are scoped to their accessible categories.
-        $criteria = $hasUnrestrictedResourceAccess
-            ? $criteria
-            : $criteria->withViewerId($credentialUser->credential->userId);
 
         $hostCategories = $this->repository->findAll($criteria);
         $resources = [];

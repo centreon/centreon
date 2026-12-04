@@ -42,6 +42,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Host\HostResour
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Host\HostResourceTransformer;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Media\MediaUrlGenerator;
 use App\Security\Domain\Repository\ResourceAccessRepository;
+use App\Security\Domain\Service\AccessScopeResolver;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\SecurityBundle\Security;
 use Tests\App\Shared\ApiTestCase;
@@ -169,7 +170,6 @@ final class GetHostProviderTest extends ApiTestCase
                 'severity_id' => $severityId,
                 'timezone_id' => $timezoneId,
                 'template_ids' => [$templateId],
-                // Leaving it on would boot the legacy deployer; nothing here asserts deployment.
                 'create_services_linked_to_templates' => false,
                 'parent_host_ids' => [$parentId],
                 'child_host_ids' => [$childId],
@@ -258,6 +258,10 @@ final class GetHostProviderTest extends ApiTestCase
             self::assertNull($macro['value'] ?? null, "password macro '{$macro['name']}' value must not be exposed");
         }
 
+        $severity = $getBody['severity'];
+        Assert::isArray($severity);
+        self::assertSame(1, $severity['level'] ?? null);
+
         // The whole contract, field for field, matches what CreateHost returned.
         self::assertEqualsCanonicalizing($createBody, $getBody);
 
@@ -343,7 +347,7 @@ final class GetHostProviderTest extends ApiTestCase
     }
 
     /**
-     * As the legacy host form, a restricted viewer only sees the parent/child hosts, notification
+     * As the legacy host form, a restricted actor only sees the parent/child hosts, notification
      * contacts and contact groups within their ACL scope; the out-of-scope ones are left out rather
      * than surfaced (no existence leak).
      */
@@ -374,8 +378,8 @@ final class GetHostProviderTest extends ApiTestCase
         }
 
         $username = bin2hex(random_bytes(8));
-        $viewerId = $this->createNonAdminContact($username);
-        $aclGroupId = $this->grantHostReadTopologyRole($viewerId);
+        $actorId = $this->createNonAdminContact($username);
+        $aclGroupId = $this->grantHostReadTopologyRole($actorId);
         foreach ([$hostId, $visibleParentId, $visibleChildId] as $accessibleHostId) {
             $this->linkHostToAcl($accessibleHostId, $aclGroupId);
         }
@@ -535,7 +539,7 @@ final class GetHostProviderTest extends ApiTestCase
             $mediaRepository,
             $mediaUrlGenerator,
             $timePeriodRepository,
-            $resourceAccessRepository,
+            new AccessScopeResolver($resourceAccessRepository),
             $macroTransformer,
             $inheritedHostMacrosResolver,
             $isCloudPlatform,

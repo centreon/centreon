@@ -36,6 +36,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerName;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerTypeEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerUid;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\TrapConfiguration;
+use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
 use App\MonitoringConfiguration\Domain\Exception\PollerNotFoundException;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\PollerCriteria;
 use App\MonitoringConfiguration\Domain\Repository\PollerRepository;
@@ -108,14 +109,14 @@ final class FakePollerRepository implements PollerRepository
     }
 
     /**
-     * Note: viewer-based ACL scoping is not modeled here (it has no equivalent data in this fake) —
+     * Note: actor-based ACL scoping is not modeled here (it has no equivalent data in this fake) —
      * it is exercised by DbalPollerRepositoryTest against real ACL tables instead.
      */
-    public function findAll(?PollerCriteria $criteria = null): \IteratorAggregate&\Countable
+    public function findAll(PollerCriteria $criteria): \IteratorAggregate&\Countable
     {
         $pollers = array_values($this->pollers);
 
-        if ($criteria instanceof PollerCriteria && $criteria->getName() !== null) {
+        if ($criteria->getName() !== null) {
             $needle = mb_strtolower($criteria->getName());
             $pollers = array_values(array_filter(
                 $pollers,
@@ -123,11 +124,11 @@ final class FakePollerRepository implements PollerRepository
             ));
         }
 
-        if ($criteria instanceof PollerCriteria && $criteria->excludeUnknownCentral()) {
+        if ($criteria->excludeUnknownCentral()) {
             $pollers = array_values(array_filter($pollers, static fn (Poller $poller): bool => ! $poller->isCentral));
         }
 
-        $pagination = $criteria instanceof PollerCriteria ? $criteria->getPagination() : null;
+        $pagination = $criteria->getPagination();
         if ($pagination instanceof \App\Shared\Domain\Repository\Pagination) {
             $pollers = array_slice($pollers, $pagination->getOffset(), $pagination->itemsPerPage);
         }
@@ -140,8 +141,15 @@ final class FakePollerRepository implements PollerRepository
         return $this->pollers[$pollerId->value] ?? throw new PollerNotFoundException(['id' => $pollerId->value]);
     }
 
+    /**
+     * Records the flagged resource; a service with no poller to flag is skipped, as in the real repository.
+     */
     public function flagAsChanged(AggregateRoot&PollerScopedInterface $resource): void
     {
+        if ($resource instanceof Service && ! $resource->pollerToFlag() instanceof PollerId) {
+            return;
+        }
+
         $this->flaggedResources[] = $resource;
     }
 

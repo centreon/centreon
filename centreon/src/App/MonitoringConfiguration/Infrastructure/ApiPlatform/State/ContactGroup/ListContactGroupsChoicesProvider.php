@@ -24,7 +24,6 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ContactGroup;
 
 use ApiPlatform\Metadata\Operation;
-use ApiPlatform\State\Pagination\Pagination;
 use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
 use App\MonitoringConfiguration\Domain\Aggregate\ContactGroup\ContactGroup;
@@ -32,12 +31,13 @@ use App\MonitoringConfiguration\Domain\Repository\ContactGroupRepository;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ContactGroupCriteria;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\ContactGroup\ContactGroupChoicesOutput;
 use App\Security\Infrastructure\Security\CredentialUser;
+use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
 use App\Shared\Infrastructure\ApiPlatform\State\FilterAwareProviderTrait;
+use App\Shared\Infrastructure\ApiPlatform\State\PaginationResolver;
 use App\Shared\Infrastructure\TransformerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Webmozart\Assert\Assert;
 
 /**
@@ -54,7 +54,7 @@ final readonly class ListContactGroupsChoicesProvider implements ProviderInterfa
         #[Autowire(service: ContactGroupChoicesTransformer::class)]
         private TransformerInterface $transformer,
         private ContactGroupRepository $repository,
-        private Pagination $pagination,
+        private PaginationResolver $paginationResolver,
         private Security $security,
     ) {
     }
@@ -67,13 +67,9 @@ final readonly class ListContactGroupsChoicesProvider implements ProviderInterfa
         $credentialUser = $this->security->getUser();
         Assert::isInstanceOf($credentialUser, CredentialUser::class);
 
-        $criteria = new ContactGroupCriteria();
-        if ($this->pagination->isEnabled($operation, $context)) {
-            $itemsPerPage = $this->pagination->getLimit($operation, $context);
-            if ($itemsPerPage <= 0) {
-                throw new BadRequestHttpException('itemsPerPage must be a positive integer.');
-            }
-            $criteria = $criteria->withPagination($this->pagination->getPage($context), $itemsPerPage);
+        $criteria = ContactGroupCriteria::forActor($credentialUser->credential->actingUser());
+        if (($pagination = $this->paginationResolver->resolve($operation, $context)) instanceof Pagination) {
+            $criteria = $criteria->withPagination($pagination);
         }
 
         /** @var array<string, mixed> $filters */
@@ -84,14 +80,11 @@ final readonly class ListContactGroupsChoicesProvider implements ProviderInterfa
             }
         }
 
-        // Legacy's host-form contact-group select appends LDAP-only groups unfiltered but a
-        // LDAP-only group is refused on save: the host-scoped selector excludes them outright
-        // rather than surfacing an option the save would reject.
-        $criteria = $criteria->withExcludeLdap(true);
-
-        $criteria = $credentialUser->credential->hasUnrestrictedResourceAccess()
-            ? $criteria
-            : $criteria->withViewerId($credentialUser->credential->userId);
+        // Imported LDAP groups have an id and are accepted on save: an operation lists them by
+        // opting in through its list_ldap extra property.
+        if (($operation->getExtraProperties()['list_ldap'] ?? false) !== true) {
+            $criteria = $criteria->withExcludeLdap(true);
+        }
 
         $contactGroups = $this->repository->findAll($criteria);
         $resources = [];

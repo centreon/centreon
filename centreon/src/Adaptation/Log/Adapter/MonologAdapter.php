@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Adaptation\Log\Adapter;
 
 use Adaptation\Log\Channel\LogChannelInterface;
+use Adaptation\Log\Enum\LogChannelEnum;
 use Adaptation\Log\Exception\LoggerException;
 use Adaptation\Log\Logger;
 use App\Shared\Infrastructure\Logging\ExceptionFormatterProcessor;
@@ -60,6 +61,14 @@ final class MonologAdapter implements LoggerInterface
         $logger = new MonologLogger($channel->getChannelName());
 
         return new self($logger, $channel);
+    }
+
+    /**
+     * The uid processor of the process, which the Symfony loggers share too: every line of a run carries one uid.
+     */
+    public static function uidProcessor(): UidProcessor
+    {
+        return self::$uidProcessor ??= new UidProcessor();
     }
 
     /**
@@ -141,7 +150,8 @@ final class MonologAdapter implements LoggerInterface
         try {
             $handler = new StreamHandler(
                 $this->getLogFileFromChannel($this->channel),
-                LogLevel::INFO
+                LogLevel::INFO,
+                filePermission: $this->getFilePermissionFromChannel($this->channel),
             );
 
             $handler->setFormatter(new LineFormatter(null, Logger::DATE_FORMAT));
@@ -162,7 +172,20 @@ final class MonologAdapter implements LoggerInterface
         $this->logger->pushProcessor(new SanitizingProcessor(new PayloadSanitizer()));
         $this->logger->pushProcessor(new ExceptionFormatterProcessor());
         $this->logger->pushProcessor(new WebProcessor());
-        $this->logger->pushProcessor(self::$uidProcessor ??= new UidProcessor());
+        $this->logger->pushProcessor(self::uidProcessor());
+    }
+
+    /**
+     * Group-writable: console commands run by members of the web server group
+     * (e.g. centreon-broker) append to the same files. Audit logs are only
+     * written by the web server, so they keep the mode given by the umask.
+     */
+    private function getFilePermissionFromChannel(LogChannelInterface $channel): ?int
+    {
+        return match ($channel) {
+            LogChannelEnum::AUTHENTICATION, LogChannelEnum::PASSWORD, LogChannelEnum::TOKEN => null,
+            default => 0664,
+        };
     }
 
     private function getLogFileFromChannel(LogChannelInterface $channel): string

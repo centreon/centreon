@@ -1,8 +1,6 @@
 packages:
   - 'packages/*'
-  - 'lighthouse'
   - 'tests/e2e'
-  - 'tests/api'
   - 'tests/performance'
   - 'doc/API'
 

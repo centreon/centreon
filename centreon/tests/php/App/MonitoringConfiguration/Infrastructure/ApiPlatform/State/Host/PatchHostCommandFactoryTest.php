@@ -31,11 +31,11 @@ use App\MonitoringConfiguration\Application\Command\MacroChangeModeEnum;
 use App\MonitoringConfiguration\Application\Command\MacroChanges;
 use App\MonitoringConfiguration\Application\Command\NotificationsChanges;
 use App\MonitoringConfiguration\Application\Command\SchedulingOptionsChanges;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostAlias;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacroId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\NotificationOptionEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\HostAlias;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacroId;
+use App\MonitoringConfiguration\Domain\Aggregate\NotificationOptionEnum;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\CreateHostExtendedInformationsInput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\CreateHostSchedulingOptionsInput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\DataProcessingInput;
@@ -51,6 +51,7 @@ use App\Shared\Infrastructure\ApiPlatform\RequestPayload;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 
 final class PatchHostCommandFactoryTest extends TestCase
 {
@@ -334,8 +335,7 @@ final class PatchHostCommandFactoryTest extends TestCase
     {
         return new PatchHostCommandFactory(new HostMacroTransformer())->create(
             id: new HostId(1),
-            updatedBy: 7,
-            viewerId: null,
+            actor: TestActingUsers::restricted(7),
             input: $input,
             payload: RequestPayload::fromRequest(Request::create('/', Request::METHOD_PATCH, content: $json, server: ['CONTENT_TYPE' => 'application/json'])),
         );
