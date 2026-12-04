@@ -49,6 +49,8 @@ services:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "[ -f /tmp/docker.ready ] && curl -k --fail https://localhost/centreon/api/latest/platform/versions"]
+      # Merged with the base interval/retries; covers a slow mod_ssl fallback install.
+      start_period: 300s
 
   db:
     volumes:
