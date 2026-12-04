@@ -344,8 +344,12 @@ if (isset($preferences['state_type_filter']) && $preferences['state_type_filter'
 }
 
 if (isset($preferences['poller']) && $preferences['poller']) {
-    $mainQueryParameters[] = QueryParameter::int('instance_id', $preferences['poller']);
-    $instanceIdCondition = ' i.instance_id = :instance_id';
+    // The preference stores nagios_server.id, while real-time data is stored under the poller
+    // Snowflake UID since 26.07 (legacy pollers still report their configuration id).
+    $mainQueryParameters[] = QueryParameter::int('instance_id', (int) $preferences['poller']);
+    $mainQueryParameters[] = QueryParameter::int('poller_id', (int) $preferences['poller']);
+    $instanceIdCondition = ' i.instance_id IN (:instance_id, (SELECT uid FROM `' . $conf_centreon['db']
+        . '`.nagios_server WHERE id = :poller_id))';
     $baseQuery = CentreonUtils::conditionBuilder($baseQuery, $instanceIdCondition);
 }
 
