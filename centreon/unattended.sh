@@ -62,7 +62,7 @@ function help_requested() {
 # the variables it keeps, so the options and the ENV_*/proxy variables go through a private file.
 #
 function run_as_root() {
-	local self var handoff
+	local self var
 	local rc=0
 
 	[ "$EUID" -eq 0 ] && return 0
@@ -80,10 +80,15 @@ function run_as_root() {
 	self=$(readlink -f "$0")
 
 	# NUL-separated entries: "E<name>=<value>" for a variable, "A<value>" for an argument, in order.
-	if ! handoff=$(mktemp /tmp/unattended-handoff.XXXXXXXXXXXXXX); then
+	if ! sudo_handoff_file=$(mktemp /tmp/unattended-handoff.XXXXXXXXXXXXXX); then
 		echo "Cannot create the file that hands the options over to the root run" >&2
 		exit 1
 	fi
+	# The file may hold passwords: remove it however this shell ends (error, signal, end of the root run).
+	trap 'rm -f "$sudo_handoff_file"' EXIT
+	trap 'exit 129' HUP
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
 	{
 		for var in $(compgen -e); do
 			case "$var" in
@@ -93,11 +98,10 @@ function run_as_root() {
 		if [ $# -gt 0 ]; then
 			printf 'A%s\0' "$@"
 		fi
-	} >"$handoff"
+	} >"$sudo_handoff_file"
 
 	echo "Not running as root: restarting through sudo" >&2
-	sudo -u root bash "$self" --sudo-handoff "$handoff" || rc=$?
-	rm -f "$handoff"
+	sudo -u root bash "$self" --sudo-handoff "$sudo_handoff_file" || rc=$?
 	exit $rc
 }
 #========= end of function run_as_root()
