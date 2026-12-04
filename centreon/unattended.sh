@@ -32,8 +32,109 @@ function on_error() {
 #========= end of function on_error()
 trap 'on_error "$?" "${LINENO}" "${BASH_COMMAND}"' ERR
 
-### Define all supported constants
+# Option grammar, shared by the help check done before sudo and by parse_subcommand_options.
 OPTIONS="hsDt:v:r:l:p:d:V:-:"
+
+#========= begin of function help_requested()
+# true when the arguments ask for the usage ('-h' first, or as an option of install/update),
+# so that it can be printed without privileges. '-h' given as the value of an option does not count.
+#
+function help_requested() {
+	local opt OPTARG
+	local OPTIND=2
+
+	[ "${1:-}" == "-h" ] && return 0
+	while getopts ":$OPTIONS" opt; do
+		case "$opt" in
+		h) return 0 ;;
+		# "--name value" consumes the next argument, as in parse_subcommand_options
+		-) [[ "$OPTARG" == *=* || "$OPTARG" == "no-logrotate" ]] || OPTIND=$((OPTIND + 1)) ;;
+		\? | :) return 1 ;;
+		esac
+	done
+	return 1
+}
+#========= end of function help_requested()
+
+#========= begin of function run_as_root()
+# Without root, run this script again through sudo so that a sudoer does not have to do it by hand:
+# everything below then runs as root, exactly like a direct root run. sudo logs its command line and
+# the variables it keeps, so the options and the ENV_*/proxy variables go through a private file.
+#
+function run_as_root() {
+	local self var
+	local rc=0
+
+	[ "$EUID" -eq 0 ] && return 0
+	help_requested "$@" && return 0
+
+	if ! command -v sudo >/dev/null 2>&1; then
+		echo "This script must be run as root (sudo is not available to restart it)" >&2
+		exit 1
+	fi
+	# A script read from a pipe (curl ... | bash) or a process substitution cannot be read again.
+	if [ "$0" != "${BASH_SOURCE[0]}" ] || [ ! -f "$0" ]; then
+		echo "This script must be run as root. It cannot restart itself through sudo when it is read from a pipe: use 'curl ... | sudo bash -s -- <options>' or download it first." >&2
+		exit 1
+	fi
+	self=$(readlink -f "$0")
+
+	# NUL-separated entries: "E<name>=<value>" for a variable, "A<value>" for an argument, in order.
+	if ! sudo_handoff_file=$(mktemp /tmp/unattended-handoff.XXXXXXXXXXXXXX); then
+		echo "Cannot create the file that hands the options over to the root run" >&2
+		exit 1
+	fi
+	# The file may hold passwords: remove it however this shell ends (error, signal, end of the root run).
+	trap 'rm -f "$sudo_handoff_file"' EXIT
+	trap 'exit 129' HUP
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+	{
+		for var in $(compgen -e); do
+			case "$var" in
+			ENV_* | http_proxy | https_proxy | no_proxy | HTTP_PROXY | HTTPS_PROXY | NO_PROXY) printf 'E%s=%s\0' "$var" "${!var}" ;;
+			esac
+		done
+		if [ $# -gt 0 ]; then
+			printf 'A%s\0' "$@"
+		fi
+	} >"$sudo_handoff_file"
+
+	echo "Not running as root: restarting through sudo" >&2
+	sudo -u root bash "$self" --sudo-handoff "$sudo_handoff_file" || rc=$?
+	exit $rc
+}
+#========= end of function run_as_root()
+
+#========= begin of function load_sudo_handoff()
+# Root side of run_as_root: read the options (into handoff_args) and the variables written by the
+# calling user, then delete the file. Only a file owned by that user is accepted.
+#
+function load_sudo_handoff() {
+	local file="$1" entry
+
+	handoff_args=()
+	if [ "$EUID" -ne 0 ] || [ -z "${SUDO_UID:-}" ] || [ ! -f "$file" ] || [ -L "$file" ] || [ "$(stat -c %u "$file")" != "$SUDO_UID" ]; then
+		echo "--sudo-handoff is reserved to the restart of this script through sudo" >&2
+		exit 1
+	fi
+	while IFS= read -r -d '' entry; do
+		case "$entry" in
+		A*) handoff_args+=("${entry#A}") ;;
+		EENV_*=* | Ehttp_proxy=* | Ehttps_proxy=* | Eno_proxy=* | EHTTP_PROXY=* | EHTTPS_PROXY=* | ENO_PROXY=*) export "${entry#E}" ;;
+		esac
+	done <"$file"
+	rm -f "$file"
+}
+#========= end of function load_sudo_handoff()
+
+run_as_root "$@"
+if [ "${1:-}" == "--sudo-handoff" ]; then
+	load_sudo_handoff "${2:-}"
+	set -- "${handoff_args[@]}"
+fi
+
+### Define all supported constants
 declare -A SUPPORTED_LOG_LEVEL=([DEBUG]=0 [INFO]=1 [WARN]=2 [ERROR]=3)
 declare -A SUPPORTED_TOPOLOGY=([central]=1 [poller]=1)
 declare -A SUPPORTED_VERSION=([24.10]=1 [25.10]=1 [26.10]=1)
@@ -135,6 +236,8 @@ function usage() {
 	echo " $script_short_name install --no-logrotate == install without logrotate, when the logs are rotated by another tool"
 	echo
 	echo " $script_short_name install -V vault-example.com;8200;my_storage;my-role-id;my-secret-id == configuring a vault to store your application and database credentials"
+	echo
+	echo "Run it as root, or as a sudoer: the script then restarts itself through sudo. The options and the ENV_* and proxy variables are handed over through a private file, so they do not appear in the sudo log."
 	echo
 	echo "Exit codes:"
 	echo
@@ -2108,10 +2211,6 @@ function display_services_recap() {
 
 #####################################################
 ################ MAIN SCRIPT EXECUTION ##############
-
-if [ $EUID -ne 0 ]; then
-	error_and_exit "This script must be run as root"
-fi
 
 ## Process the provided arguments in line
 case "$1" in
