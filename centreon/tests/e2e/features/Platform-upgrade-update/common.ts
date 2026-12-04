@@ -1,4 +1,4 @@
-import { CopyToContainerContentType } from '@centreon/e2e-config/cypress/e2e/commands';
+import { CopyToContainerContentType } from '@centreon/e2e-config/cypress/e2e/enums';
 
 import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
 import { PAGES } from 'fixtures/shared/constants/pages';
@@ -17,18 +17,18 @@ const getCentreonPreviousMajorVersion = (majorVersionFrom: string): string => {
     throw new Error(`Cannot parse major version ${majorVersionFrom}`);
   }
 
-  let year = match[1];
-  let month = match[2];
+  const year = Number(match[1]);
+  const month = Number(match[2]);
 
-  if (Number(month) <= 4 || Number(month) > 10) {
-    year = (Number(year) - 1).toString();
-    month = '10';
-  } else {
-    month = '04';
+  if (month <= 4) {
+    return `${year - 1}.10`;
   }
 
-  return `${year}.${month}`;
+  return month <= 10 ? `${year}.04` : `${year}.10`;
 };
+
+const getWebDependenciesImage = (majorVersion: string): string =>
+  `ghcr.io/centreon/centreon/centreon-web-dependencies-collect:${majorVersion}-${Cypress.env('WEB_IMAGE_OS')}`;
 
 const getCentreonStableMinorVersions = (
   majorVersion: string
@@ -72,6 +72,12 @@ const getCentreonStableMinorVersions = (
       stableVersions.push(Number(result[1]));
     });
 
+    if (stableVersions.length === 0) {
+      throw new Error(
+        `No stable centreon-web ${majorVersion} version found. Output: ${output}`
+      );
+    }
+
     if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
       cy.execInContainer({
         command: "dnf config-manager --set-enabled 'centreon-*'",
@@ -87,11 +93,6 @@ const getCentreonStableMinorVersions = (
         name: 'web'
       });
     }
-    const lastStableMinorVersion = [...new Set(stableVersions)]
-      .sort((a, b) => a - b)
-      .pop();
-    cy.log('lastStableMinorVersion', lastStableMinorVersion);
-    Cypress.env('lastStableMinorVersion', lastStableMinorVersion);
 
     return cy.wrap([...new Set(stableVersions)].sort((a, b) => a - b)); // remove duplicates and order
   });
@@ -117,11 +118,36 @@ const getDatabaseEngine = (): DatabaseEngine => {
 
 const isAlma = (): boolean => Cypress.env('WEB_IMAGE_OS').includes('alma');
 
+// MariaDB 11 no longer ships the mysql client alias.
+const getDatabaseClient = (): string =>
+  getDatabaseEngine().type === 'mysql' ? 'mysql' : 'mariadb';
+
+const getAlmaMajorVersion = (): number =>
+  Number(Cypress.env('WEB_IMAGE_OS').replace('alma', ''));
+
 const mysqlRootGrant = `mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'centreon'; GRANT ALL ON *.* TO 'root'@'localhost' WITH GRANT OPTION"`;
-const mariadbRootGrant = `mysql -e "GRANT ALL ON *.* to 'root'@'localhost' IDENTIFIED BY 'centreon' WITH GRANT OPTION"`;
+const mariadbRootGrant = `mariadb -e "GRANT ALL ON *.* to 'root'@'localhost' IDENTIFIED BY 'centreon' WITH GRANT OPTION"`;
 
 const rootGrantCommand = (engine: DatabaseEngine): string =>
   engine.type === 'mysql' ? mysqlRootGrant : mariadbRootGrant;
+
+// MySQL other than 8.0 comes from the Oracle community repository on el.
+const isOracleMysqlOnAlma = (engine: DatabaseEngine): boolean =>
+  isAlma() && engine.type === 'mysql' && engine.version !== '8.0';
+
+const oracleMysqlBootstrapPassword = 'Centreon!2021Bootstrap';
+
+// Oracle MySQL starts with an expired temporary root password and the validate_password component.
+const oracleMysqlRootGrant = [
+  'for attempt in $(seq 1 60); do mysqladmin ping --silent && exit 0; sleep 1; done; echo "MySQL did not start within 60 seconds" >&2; exit 1',
+  `temporaryPassword=$(grep 'temporary password is generated for root@localhost' /var/log/mysqld.log | tail -1 | sed -E 's/.*root@localhost: //') && [ -n "$temporaryPassword" ] || { echo "MySQL temporary root password not found" >&2; exit 1; }; mysql --connect-expired-password -u root -p"$temporaryPassword" -e "ALTER USER 'root'@'localhost' IDENTIFIED BY '${oracleMysqlBootstrapPassword}'"`,
+  `mysql -u root -p'${oracleMysqlBootstrapPassword}' -e "UNINSTALL COMPONENT 'file://component_validate_password'; ALTER USER 'root'@'localhost' IDENTIFIED BY 'centreon'; GRANT ALL ON *.* TO 'root'@'localhost' WITH GRANT OPTION"`
+];
+
+const rootGrantCommands = (engine: DatabaseEngine): Array<string> =>
+  isOracleMysqlOnAlma(engine)
+    ? oracleMysqlRootGrant
+    : [rootGrantCommand(engine)];
 
 const getDebianRepoTarget = (): { osType: string; osVersion: string } => {
   switch (Cypress.env('WEB_IMAGE_OS')) {
@@ -134,12 +160,31 @@ const getDebianRepoTarget = (): { osType: string; osVersion: string } => {
   }
 };
 
+// Downloaded first so a failed download cannot fall back to the distribution MariaDB.
+const mariadbRepoSetup = (
+  osType: string,
+  osVersion: string,
+  version: string
+): string =>
+  `curl -fsSL https://r.mariadb.com/downloads/mariadb_repo_setup -o /tmp/mariadb_repo_setup && bash /tmp/mariadb_repo_setup --os-type=${osType} --skip-check-installed --skip-maxscale --os-version=${osVersion} --mariadb-server-version="mariadb-${version}"`;
+
 const installDatabase = (): void => {
   const { type, version } = getDatabaseEngine();
   let command: Array<string>;
 
   if (type === 'mysql') {
-    if (isAlma()) {
+    if (isOracleMysqlOnAlma({ type, version })) {
+      const mysqlVersion = version.replace('.', '');
+      command = [
+        `dnf install -y https://dev.mysql.com/get/mysql${mysqlVersion}-community-release-el${getAlmaMajorVersion()}-1.noarch.rpm`,
+        'curl -fsSL https://repo.mysql.com/RPM-GPG-KEY-mysql-2025 -o /etc/pki/rpm-gpg/RPM-GPG-KEY-mysql-2023',
+        'expiredKey=$(rpm -q gpg-pubkey | grep -i a8d3785c || true); [ -z "$expiredKey" ] || rpm -e $expiredKey',
+        'rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-mysql-2023',
+        // The dependencies image ships the distribution MySQL client libraries.
+        'if rpm -q mysql8.4-libs; then dnf swap -y mysql8.4-libs mysql-community-libs; fi',
+        'dnf install -y --setopt=install_weak_deps=False mysql-server'
+      ];
+    } else if (isAlma()) {
       command = ['dnf install -y mysql-server mysql'];
     } else {
       command = [
@@ -151,12 +196,17 @@ const installDatabase = (): void => {
         'apt-get install -y mysql-server mysql-common'
       ];
     }
+  } else if (isAlma() && Number(version.split('.')[0]) >= 11) {
+    // Same procedure as unattended.sh: MariaDB 11+ comes from the MariaDB repository on el.
+    command = [
+      mariadbRepoSetup('rhel', String(getAlmaMajorVersion()), version),
+      'dnf install -y mariadb-server mariadb'
+    ];
   } else if (isAlma()) {
-    // el10+ dropped DNF modules; MariaDB ships as versioned packages instead.
-    const almaMajor = Number(Cypress.env('WEB_IMAGE_OS').replace('alma', ''));
+    // el10+ dropped DNF modules.
     command =
-      almaMajor >= 10
-        ? [`dnf install -y mariadb${version}-server mariadb${version}`]
+      getAlmaMajorVersion() >= 10
+        ? ['dnf install -y mariadb-server mariadb']
         : [
             `dnf module enable -y mariadb:${version}`,
             'dnf install -y mariadb-server mariadb'
@@ -164,9 +214,7 @@ const installDatabase = (): void => {
   } else {
     const { osType, osVersion } = getDebianRepoTarget();
     command = [
-      `bash -e <<EOF
-          curl -LsS https://r.mariadb.com/downloads/mariadb_repo_setup | bash -s -- --os-type=${osType} --skip-check-installed --skip-maxscale --os-version=${osVersion} --mariadb-server-version="mariadb-${version}"
-EOF`,
+      mariadbRepoSetup(osType, osVersion, version),
       'apt-get update',
       'apt-get install -y mariadb-server mariadb-client'
     ];
@@ -205,17 +253,22 @@ const installCentreon = (version: string): Cypress.Chainable => {
   }
 
   if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
+    // Weak dependencies would pull the distribution MariaDB next to Oracle MySQL.
+    const dnfInstall = isOracleMysqlOnAlma(activeEngine)
+      ? 'dnf install -y --setopt=install_weak_deps=False'
+      : 'dnf install -y';
+
     cy.execInContainer({
       command: [
         "dnf config-manager --set-disabled 'centreon-*-unstable*' 'centreon-*-testing*'",
-        `dnf install -y centreon-web-${version}`,
-        'dnf install -y centreon-broker-cbd',
+        `${dnfInstall} centreon-web-${version} centreon-poller-${version}`,
+        `${dnfInstall} centreon-broker-cbd`,
         "echo 'date.timezone = Europe/Paris' > /etc/php.d/centreon.ini",
         `systemctl start ${activeEngine.type === 'mysql' ? 'mysqld' : 'mariadb'}`,
         'mkdir -p /run/php-fpm',
         'systemctl restart php-fpm',
         'systemctl restart httpd',
-        rootGrantCommand(activeEngine),
+        ...rootGrantCommands(activeEngine),
         "dnf config-manager --set-enabled 'centreon-*'"
       ],
       name: 'web'
@@ -423,7 +476,6 @@ const updatePlatformPackages = (): Cypress.Chainable => {
 
       switch (Cypress.env('WEB_IMAGE_OS')) {
         case 'alma8':
-        case 'alma9':
           installCommands = [
             ...installCommands,
             `rm -f ${containerPackageDirectory}/centreon{,-central,-mariadb,-mysql}-${major_version}*.rpm`,
@@ -433,8 +485,9 @@ const updatePlatformPackages = (): Cypress.Chainable => {
             `dnf install -y ${containerPackageDirectory}/*.rpm`
           ];
           break;
+        case 'alma9':
         case 'alma10':
-          // el10 ships php 8.4 in the official repositories (no dnf module)
+          // The dependencies image already provides the php version required by centreon-web.
           installCommands = [
             ...installCommands,
             `rm -f ${containerPackageDirectory}/centreon{,-central,-mariadb,-mysql}-${major_version}*.rpm`,
@@ -746,6 +799,8 @@ export {
   dateBeforeLogin,
   getCentreonPreviousMajorVersion,
   getCentreonStableMinorVersions,
+  getDatabaseClient,
+  getWebDependenciesImage,
   insertResources,
   installCentreon,
   localPackageDirectory,

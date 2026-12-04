@@ -59,7 +59,8 @@ const setBrokerNotificationsOutput = ({
     `sed -i 's/log_level = 0/log_level = 3/' /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`,
     `sed -i 's/refresh_delay = 500/refresh_delay = 5/' /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`,
     `sed -i 's/sender = "admin@centreon.com"/sender = "noreply@mycentreon.com"/' /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`,
-    `sed -i "s@mail_command = 'aws ses send-email --region {{AWS_REGION}} --from \\"{{SENDER}}\\" --bcc {{RECIPIENTS}} --subject \\"{{SUBJECT}}\\" --html \\"{{MESSAGE}}\\"'@mail_command = ''@" /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`
+    `sed -i "s@^\\( *mail_command = \\)'.*'@\\1''@" /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`,
+    `grep -q "mail_command = ''" /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`
   ];
   modifyLuaFileCommands.forEach((command) => {
     cy.execInContainer({
@@ -174,7 +175,7 @@ const notificationSentCount = (count: number): void => {
         .task<ExecInContainerResult>(
           'execInContainer',
           {
-            command: `grep "Sending notification" ${cloudNotificationLogFile} 2> /dev/null | wc -l || echo 0`,
+            command: `grep "Notification sent" ${cloudNotificationLogFile} 2> /dev/null | wc -l || echo 0`,
             name: 'web'
           },
           { timeout: 40000 }

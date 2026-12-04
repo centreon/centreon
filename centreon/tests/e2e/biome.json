@@ -7,10 +7,31 @@
 		"enabled": true,
 		"rules": {
 			"style": {
+				"noRestrictedImports": {
+					"level": "error",
+					"options": {
+						"paths": {
+							"@centreon/e2e-config/cypress/e2e/commands": "Import from @centreon/e2e-config/cypress/e2e/enums instead: loading the commands twice swallows test failures.",
+							"@centreon/js-config/cypress/e2e/commands": "Import from @centreon/e2e-config/cypress/e2e/enums instead: loading the commands twice swallows test failures."
+						}
+					}
+				},
 				"useNamingConvention": {
 					"level": "warn"
 				}
 			}
 		}
-	}
+	},
+	"overrides": [
+		{
+			"includes": ["support/commands.ts"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": "off"
+					}
+				}
+			}
+		}
+	]
 }

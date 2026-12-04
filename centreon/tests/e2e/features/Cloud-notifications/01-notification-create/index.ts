@@ -1,4 +1,4 @@
-import { CopyToContainerContentType } from '@centreon/e2e-config/cypress/e2e/commands';
+import { CopyToContainerContentType } from '@centreon/e2e-config/cypress/e2e/enums';
 
 import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
 import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
@@ -36,11 +36,11 @@ beforeEach(() => {
   cy.loginByTypeOfUser({ jsonName: 'admin' });
   cy.intercept({
     method: 'GET',
-    url: `${INTERCEPTORS.api.notifications_configuration}/?page=1&limit=10*`
+    url: `${INTERCEPTORS.api.notifications_configuration}?page=1&limit=10*`
   }).as('getNotifications');
   cy.intercept({
     method: 'GET',
-    url: `${INTERCEPTORS.api.users_configuration}/?page=1*`
+    url: `${INTERCEPTORS.api.users_configuration}?page=1*`
   }).as('getUsers');
   cy.intercept({
     method: 'GET',
