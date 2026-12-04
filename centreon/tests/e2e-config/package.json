@@ -27,7 +27,7 @@
     "@esbuild-plugins/node-globals-polyfill": "0.2.3",
     "@esbuild-plugins/node-modules-polyfill": "0.2.2",
     "@types/cypress-cucumber-preprocessor": "4.0.5",
-    "cypress": "15.5.0",
+    "cypress": "15.21.2",
     "cypress-multi-reporters": "2.0.5",
     "cypress-on-fix": "1.1.0",
     "cypress-terminal-report": "7.3.3",
