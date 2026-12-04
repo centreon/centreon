@@ -23,6 +23,9 @@ let hostGroupId: number;
 // Hosts: 2 up. Services: 2 ok, 1 warning, 1 critical, 2 pending.
 const hostValues = ['100.0%'];
 const serviceValues = ['33.3%', '16.7%', '16.7%', '33.3%'];
+const serviceCounts = ['2', '1', '1', '2'];
+
+const legendSelector = '[data-testid="Legend"] > *';
 
 const getStatusChartWidget = (): typeof statuschartWidget => ({
   ...statuschartWidget,
@@ -76,6 +79,30 @@ const resultsToSubmit = [
   }
 ];
 
+// The widget reads the resources table, which broker updates apart from
+// hosts: a pending host there has status 4, so status 0 means checked and up.
+const waitForHostsUpInResources = (
+  hostNames: Array<string>,
+  attempt = 1
+): void => {
+  cy.requestOnDatabase({
+    database: 'centreon_storage',
+    params: hostNames,
+    query: `SELECT COUNT(*) AS count FROM resources WHERE enabled = 1 AND type = 1 AND status = 0 AND name IN (${hostNames
+      .map(() => '?')
+      .join(', ')})`
+  }).then(([rows]) => {
+    if (rows[0].count >= hostNames.length) {
+      return;
+    }
+    if (attempt >= 30) {
+      throw new Error(`Hosts ${hostNames.join()} are not up in resources`);
+    }
+    cy.wait(1000);
+    waitForHostsUpInResources(hostNames, attempt + 1);
+  });
+};
+
 before(() => {
   cy.intercept({
     method: 'GET',
@@ -97,8 +124,10 @@ before(() => {
   cy.addHostGroup({ name: hostGroupName });
   cy.requestOnDatabase({
     database: 'centreon',
-    query: `SELECT hg_id FROM hostgroup WHERE hg_name = '${hostGroupName}'`
+    params: [hostGroupName],
+    query: 'SELECT hg_id FROM hostgroup WHERE hg_name = ?'
   }).then(([rows]) => {
+    expect(rows).to.have.length(1);
     hostGroupId = rows[0].hg_id;
   });
   cy.addHost({
@@ -168,8 +197,12 @@ before(() => {
     { name: services.serviceOk.name }
   ]);
   cy.submitResults(resultsToSubmit);
+  // One entry per submitted result: the check counts matching rows, so all
+  // four must be processed before the widgets are read.
   checkServicesAreMonitored([
     { name: services.serviceCritical.name, status: 'critical' },
+    { name: services.serviceWarning.name, status: 'warning' },
+    { name: services.serviceOk.name, status: 'ok' },
     { name: services.serviceOk.name, status: 'ok' }
   ]);
 
@@ -177,8 +210,12 @@ before(() => {
     host: services.serviceCritical.host
   });
   checkHostsAreMonitored([
-    { name: services.serviceOk.host, status: 'up' },
-    { name: services.serviceCritical.host, status: 'up' }
+    { checked: true, name: services.serviceOk.host, status: 'up' },
+    { checked: true, name: services.serviceCritical.host, status: 'up' }
+  ]);
+  waitForHostsUpInResources([
+    services.serviceOk.host,
+    services.serviceCritical.host
   ]);
   cy.logoutViaAPI();
   cy.applyAcl();
@@ -221,9 +258,10 @@ beforeEach(() => {
     method: 'GET',
     url: /\/centreon\/api\/latest\/monitoring\/resources.*$/
   }).as('resourceRequest');
+  // API login fails loudly; the UI one can leave the session unauthenticated.
   cy.loginByTypeOfUser({
     jsonName: 'admin',
-    loginViaApi: false
+    loginViaApi: true
   });
 });
 
@@ -315,8 +353,7 @@ Then("the Status Chart widget is added in the dashboard's layout", () => {
       redCssBackground,
       blueCssBackground
     ],
-    hostValues,
-    serviceValues
+    hostValues
   );
 });
 
@@ -339,15 +376,16 @@ When(
 );
 
 Then('the unit of the resources already displayed should be updated', () => {
+  // Legends 0-1 belong to the dashboard, 2-3 to the widget preview.
   cy.verifyLegendItemStyle(
-    1,
+    3,
     [
       greenCssBackground,
       orangeCssBackground,
       redCssBackground,
       blueCssBackground
     ],
-    serviceValues
+    serviceCounts
   );
 });
 
@@ -370,10 +408,12 @@ When('the dashboard administrator user deletes one of the widgets', () => {
   cy.getByLabel({
     label: 'Delete widget',
     tag: 'li'
-  }).realClick();
+  }).click();
+  cy.getByLabel({ label: 'Delete' }).click();
 });
 
 Then('only the contents of the other widget are displayed', () => {
+  cy.get(legendSelector).should('have.length', 2);
   cy.verifyLegendItemStyle(
     1,
     [
@@ -405,6 +445,7 @@ When(
 );
 
 Then('a second Status Chart widget is displayed on the dashboard', () => {
+  cy.get(legendSelector).should('have.length', 4);
   cy.verifyLegendItemStyle(
     3,
     [
@@ -441,8 +482,10 @@ When(
 Then(
   'the widget is updated to reflect that change of displayed resource type',
   () => {
+    // The preview now only holds the service legend, after the dashboard ones.
+    cy.get(legendSelector).should('have.length', 3);
     cy.verifyLegendItemStyle(
-      1,
+      2,
       [
         greenCssBackground,
         orangeCssBackground,
@@ -465,7 +508,7 @@ Given('a dashboard with a Status Chart widget', () => {
 });
 
 When('the dashboard administrator clicks on a random resource', () => {
-  cy.get('[data-testid="Legend"] > *')
+  cy.get(legendSelector)
     .first()
     .find('a')
     .then((link) => {

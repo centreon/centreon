@@ -112,6 +112,8 @@ const parseCsv = (content: string, delimiter = ';'): Array<Array<string>> => {
 };
 
 interface MonitoredHost {
+  // require a real check result: a pending host also has state 0
+  checked?: boolean;
   name: string;
   output?: string;
   status?: string;
@@ -124,22 +126,33 @@ const checkHostsAreMonitored = (hosts: Array<MonitoredHost>): void => {
   let query =
     'SELECT COUNT(h.host_id) AS count_hosts from hosts as h WHERE h.enabled=1 AND (';
   const conditions: Array<string> = [];
-  hosts.forEach(({ name, output = '', status = '', statusType = '' }) => {
-    let condition = `(h.name = '${name}'`;
-    if (output !== '') {
-      condition += ` AND h.output LIKE '%${output}%'`;
+  hosts.forEach(
+    ({
+      checked = false,
+      name,
+      output = '',
+      status = '',
+      statusType = ''
+    }) => {
+      let condition = `(h.name = '${name}'`;
+      if (output !== '') {
+        condition += ` AND h.output LIKE '%${output}%'`;
+      }
+      if (status !== '') {
+        condition += ` AND h.state = ${getStatusNumberFromString(status)}`;
+      }
+      if (checked) {
+        condition += ' AND h.checked = 1';
+      }
+      if (statusType !== '') {
+        condition += ` AND h.state_type = ${getStatusTypeNumberFromString(
+          statusType
+        )}`;
+      }
+      condition += ')';
+      conditions.push(condition);
     }
-    if (status !== '') {
-      condition += ` AND h.state = ${getStatusNumberFromString(status)}`;
-    }
-    if (statusType !== '') {
-      condition += ` AND h.state_type = ${getStatusTypeNumberFromString(
-        statusType
-      )}`;
-    }
-    condition += ')';
-    conditions.push(condition);
-  });
+  );
   query += conditions.join(' OR ');
   query += ')';
   cy.log(query);
