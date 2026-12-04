@@ -50,7 +50,12 @@ export default ({
 
   // CYPRESS_<NAME> variables (CI, local runs) keep overriding the defaults.
   // Only known names: exposed values are readable from the browser.
-  const exposedNames = [...Object.keys(defaults), 'IS_CLOUD'];
+  const exposedNames = [
+    ...Object.keys(defaults),
+    'IS_CLOUD',
+    'MYSQL_DB_CONFIGURATION',
+    'MYSQL_DB_STORAGE'
+  ];
   const cypressVariables = Object.fromEntries(
     exposedNames
       .filter((name) => process.env[`CYPRESS_${name}`] !== undefined)
