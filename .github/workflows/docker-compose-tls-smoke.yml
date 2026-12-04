@@ -68,7 +68,7 @@ jobs:
       COMPOSE_FILE: .github/docker/docker-compose.yml:.github/docker/docker-compose.tls.yml
       COMPOSE_PROFILES: remote-server
       CENTREON_WEB_OS: ${{ matrix.os }}
-      WEB_IMAGE: docker.centreon.com/centreon/centreon-web-${{ matrix.os }}:MON-217869-ci-harden-the-web-image-dnf-step-drop-the-unused-yq-install
+      WEB_IMAGE: docker.centreon.com/centreon/centreon-web-${{ matrix.os }}:develop
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
