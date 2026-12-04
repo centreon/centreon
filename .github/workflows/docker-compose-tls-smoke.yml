@@ -71,7 +71,7 @@ jobs:
       COMPOSE_FILE: .github/docker/docker-compose.yml:.github/docker/docker-compose.tls.yml
       COMPOSE_PROFILES: ${{ matrix.profiles }}
       CENTREON_WEB_OS: ${{ matrix.os }}
-      WEB_IMAGE: docker.centreon.com/centreon/centreon-web-${{ matrix.os }}:MON-218305-dev-25.10.x-backport
+      WEB_IMAGE: docker.centreon.com/centreon/centreon-web-${{ matrix.os }}:dev-25.10.x
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
