@@ -378,7 +378,13 @@ class CentreonModuleWebserviceTest extends TestCase
         $runningUpdate = $this->lockFactory->createLock('update-centreon');
         $runningUpdate->acquire();
 
-        $this->assertTrue($this->webservice->postClearCache()->jsonSerialize()['status']);
+        $response = $this->webservice->postClearCache()->jsonSerialize();
+
+        $this->assertFalse($response['status']);
+        $this->assertSame(
+            'Another update is running: the cache will be cleared on the next listing of the extensions',
+            $response['result']->jsonSerialize()['message']
+        );
         $this->assertSame([], $this->cacheClearer->commands);
         $this->assertTrue($this->pendingCacheClear()->isPending(), 'The next listing clears');
     }

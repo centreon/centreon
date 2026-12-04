@@ -286,7 +286,13 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
                 'Another update is running: the cache clear is left pending for the next listing'
             );
 
-            return new Response(null);
+            return new Response(
+                new UpdateAction(
+                    null,
+                    'Another update is running: the cache will be cleared on the next listing of the extensions'
+                ),
+                false
+            );
         }
 
         try {
