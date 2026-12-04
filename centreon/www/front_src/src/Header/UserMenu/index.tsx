@@ -2,7 +2,7 @@ import { MouseEvent, RefObject, useEffect, useRef, useState } from 'react';
 
 import { __, equals, gt, isNil, not } from 'ramda';
 import { useTranslation, withTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Link as RouterLink, useNavigate } from 'react-router';
 import { makeStyles } from 'tss-react/mui';
 
 import CheckIcon from '@mui/icons-material/Check';
@@ -39,6 +39,7 @@ import { userEndpoint } from '../api/endpoints';
 
 import SwitchMode from './SwitchThemeMode';
 import {
+  labelAbout,
   labelCopyAutologinLink,
   labelEditProfile,
   labelFullscreen,
@@ -415,6 +416,21 @@ const UserMenu = ({ headerRef }: Props): JSX.Element => {
                       </ListItemButton>
                     </ListItem>
                   )}
+                  <ListItem className={classes.listItem}>
+                    <ListItemButton
+                      className={cx(classes.listItemButton, 'pl-7')}
+                      component={RouterLink}
+                      data-testid="user-menu-about"
+                      onClick={closeUserMenu}
+                      to={routeMap.about}
+                    >
+                      <ListItemText
+                        primaryTypographyProps={primaryTypographyProps}
+                      >
+                        {t(labelAbout)}
+                      </ListItemText>
+                    </ListItemButton>
+                  </ListItem>
                   {data.autologinkey && (
                     <ListItem className={classes.listItem}>
                       <ListItemButton
