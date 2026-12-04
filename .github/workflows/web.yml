@@ -953,7 +953,7 @@ jobs:
             "STABILITY=${{ needs.get-environment.outputs.stability }}"
             "IS_CLOUD=${{ needs.get-environment.outputs.is_cloud }}"
           pull: true
-          push: ${{ github.event.pull_request.head.repo.fork != true }}
+          outputs: type=image,push=${{ github.event.pull_request.head.repo.fork != true }},oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true
           load: true
           tags: ${{ steps.docker_tags.outputs.tags }}
 
