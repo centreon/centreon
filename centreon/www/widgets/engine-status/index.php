@@ -116,9 +116,38 @@ $executionTimeData = [];
 $hostStatusesData = [];
 $serviceStatusesData = [];
 
-['parameters' => $parameters, 'placeholderList' => $pollerList] = createMultipleBindParameters(
-    explode(',', $preferences['poller']),
+$pollerIds = array_map('intval', explode(',', $preferences['poller']));
+
+// The preference stores nagios_server.id, while real-time data is stored under the poller
+// Snowflake UID since 26.07 (legacy pollers still report their configuration id): match both.
+['parameters' => $pollerIdParameters, 'placeholderList' => $pollerIdList] = createMultipleBindParameters(
+    $pollerIds,
     'poller_id',
+    QueryParameterTypeEnum::INTEGER,
+);
+
+try {
+    $pollerUids = $configurationDatabase->fetchFirstColumn(
+        "SELECT uid FROM nagios_server WHERE id IN ({$pollerIdList})",
+        QueryParameters::create($pollerIdParameters)
+    );
+} catch (ConnectionException $exception) {
+    CentreonLog::create()->error(
+        logTypeId: CentreonLog::TYPE_SQL,
+        message: 'Error retrieving poller UIDs for engine-status widget: ' . $exception->getMessage(),
+        customContext: [
+            'widget_id' => $widgetId,
+        ],
+        exception: $exception
+    );
+    showError($exception->getMessage(), $theme);
+
+    exit;
+}
+
+['parameters' => $parameters, 'placeholderList' => $pollerList] = createMultipleBindParameters(
+    array_values(array_unique([...$pollerIds, ...array_map('intval', $pollerUids)])),
+    'instance_id',
     QueryParameterTypeEnum::INTEGER,
 );
 
