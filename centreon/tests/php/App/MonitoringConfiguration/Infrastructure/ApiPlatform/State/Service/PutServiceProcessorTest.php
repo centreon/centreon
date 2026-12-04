@@ -156,11 +156,11 @@ final class PutServiceProcessorTest extends ApiTestCase
         ]);
 
         self::assertResponseStatusCodeSame(404);
-        self::assertJsonEquals(['code' => 0, 'message' => 'One or more services do not exist.']);
+        self::assertJsonEquals(['code' => 404, 'message' => 'One or more services do not exist.']);
     }
 
     /**
-     * The body carries the exception's own code, as every non-422 error (and as host PUT).
+     * The body carries the HTTP status as its code, like every other error.
      */
     public function testItAnswers409OnANameConflict(): void
     {
@@ -175,7 +175,7 @@ final class PutServiceProcessorTest extends ApiTestCase
         ]);
 
         self::assertResponseStatusCodeSame(409);
-        self::assertJsonEquals(['code' => 0, 'message' => 'Resource already exists.']);
+        self::assertJsonEquals(['code' => 409, 'message' => 'Resource already exists.']);
         self::assertSame('web check', $this->connection->fetchOne('SELECT service_description FROM service WHERE service_id = ?', [$serviceId]));
     }
 

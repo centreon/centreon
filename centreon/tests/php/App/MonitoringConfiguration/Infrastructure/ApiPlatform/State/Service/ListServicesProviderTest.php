@@ -246,7 +246,7 @@ final class ListServicesProviderTest extends ApiTestCase
         $this->request('GET', self::BASE_ENDPOINT, ['query' => ['page' => '0']]);
 
         self::assertResponseStatusCodeSame(400);
-        self::assertJsonEquals(['code' => 0, 'message' => 'The "page" parameter must be a positive integer.']);
+        self::assertJsonEquals(['code' => 400, 'message' => 'The "page" parameter must be a positive integer.']);
     }
 
     public function testAMalformedParameterAnswersWithTheErrorBody(): void
@@ -257,7 +257,7 @@ final class ListServicesProviderTest extends ApiTestCase
         $this->request('GET', self::BASE_ENDPOINT, ['query' => ['itemsPerPage' => '0']]);
 
         self::assertResponseStatusCodeSame(400);
-        self::assertJsonEquals(['code' => 0, 'message' => 'The "itemsPerPage" parameter must be a positive integer.']);
+        self::assertJsonEquals(['code' => 400, 'message' => 'The "itemsPerPage" parameter must be a positive integer.']);
     }
 
     /**
