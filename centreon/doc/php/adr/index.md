@@ -1,6 +1,6 @@
 # ADR index
 
-Decisions taken by the PHP team on the backend architecture, by topic. The terms they use are defined in the [glossary](../glossary.md). To write a new record, see the [README](README.md).
+Decisions taken by the PHP team on the backend architecture, by topic. The terms they use are defined in the [glossary](../glossary.md). To write a new record, see [`doc/adr.md`](../../adr.md) and the stack's [README](README.md).
 
 ## Validation
 
