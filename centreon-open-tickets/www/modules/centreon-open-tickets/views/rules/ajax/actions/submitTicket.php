@@ -588,7 +588,16 @@ try {
                         (int) $value['host_id'],
                         $accessGroupIds
                     );
-                } catch (RepositoryException) {
+                } catch (RepositoryException $e) {
+                    CentreonLog::create()->error(
+                        CentreonLog::TYPE_BUSINESS_LOG,
+                        'Services of the host not acknowledged after opening the ticket',
+                        [
+                            'host_id' => (int) $value['host_id'],
+                            'ticket_id' => $resultat['result']['ticket_id'],
+                        ],
+                        $e
+                    );
                     $serviceDescriptions = [];
                 }
 
