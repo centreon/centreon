@@ -22,6 +22,9 @@ let hostGroupId: number;
 // Hosts: 2 up. Services: 2 ok, 1 warning, 1 critical, 2 pending.
 const hostValues = ['100.0%'];
 const serviceValues = ['33.3%', '16.7%', '16.7%', '33.3%'];
+const serviceCounts = ['2', '1', '1', '2'];
+
+const legendSelector = '[data-testid="Legend"] > *';
 
 const getStatusChartWidget = (): typeof statuschartWidget => ({
   ...statuschartWidget,
@@ -254,9 +257,10 @@ beforeEach(() => {
     method: 'GET',
     url: /\/centreon\/api\/latest\/monitoring\/resources.*$/
   }).as('resourceRequest');
+  // API login fails loudly; the UI one can leave the session unauthenticated.
   cy.loginByTypeOfUser({
     jsonName: 'admin',
-    loginViaApi: false
+    loginViaApi: true
   });
 });
 
@@ -371,15 +375,16 @@ When(
 );
 
 Then('the unit of the resources already displayed should be updated', () => {
+  // Legends 0-1 belong to the dashboard, 2-3 to the widget preview.
   cy.verifyLegendItemStyle(
-    1,
+    3,
     [
       greenCssBackground,
       orangeCssBackground,
       redCssBackground,
       blueCssBackground
     ],
-    serviceValues
+    serviceCounts
   );
 });
 
@@ -402,10 +407,12 @@ When('the dashboard administrator user deletes one of the widgets', () => {
   cy.getByLabel({
     label: 'Delete widget',
     tag: 'li'
-  }).realClick();
+  }).click();
+  cy.getByLabel({ label: 'Delete' }).click();
 });
 
 Then('only the contents of the other widget are displayed', () => {
+  cy.get(legendSelector).should('have.length', 2);
   cy.verifyLegendItemStyle(
     1,
     [
@@ -437,6 +444,7 @@ When(
 );
 
 Then('a second Status Chart widget is displayed on the dashboard', () => {
+  cy.get(legendSelector).should('have.length', 4);
   cy.verifyLegendItemStyle(
     3,
     [
@@ -473,8 +481,10 @@ When(
 Then(
   'the widget is updated to reflect that change of displayed resource type',
   () => {
+    // The preview now only holds the service legend, after the dashboard ones.
+    cy.get(legendSelector).should('have.length', 3);
     cy.verifyLegendItemStyle(
-      1,
+      2,
       [
         greenCssBackground,
         orangeCssBackground,
@@ -497,7 +507,7 @@ Given('a dashboard with a Status Chart widget', () => {
 });
 
 When('the dashboard administrator clicks on a random resource', () => {
-  cy.get('[data-testid="Legend"] > *')
+  cy.get(legendSelector)
     .first()
     .find('a')
     .then(($link) => {
