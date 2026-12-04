@@ -292,7 +292,8 @@ msgstr ""
 msgid "Aborted."
 msgstr ""
 
-#: centreon/www/install/menu_translation.php
+#: centreon/www/install/front_translate.php
+#: centreon/www/install/react_translation.php
 msgid "About"
 msgstr ""
 
