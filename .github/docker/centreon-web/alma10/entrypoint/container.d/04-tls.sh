@@ -114,14 +114,14 @@ fi
 case "$PLATFORM" in
   rhel)
     # mod_ssl is baked in the image since MON-217869. Fallback for older images:
-    # OS repos only, bounded so a slow mirror can't outlive the healthcheck.
+    # OS repos only, each attempt capped at 90 s so both fit in the 300 s start_period.
     if ! rpm -q mod_ssl >/dev/null 2>&1; then
       echo "[tls] installing mod_ssl (not present in image)"
       for tls_attempt in 1 2; do
-        dnf install -y --disablerepo='*' --enablerepo=baseos,appstream \
+        timeout 90 dnf install -y --disablerepo='*' --enablerepo=baseos,appstream \
           --setopt=timeout=30 --setopt=retries=3 mod_ssl && break
         echo "[tls] mod_ssl install failed (attempt $tls_attempt/2)" >&2
-        dnf clean metadata >/dev/null 2>&1
+        timeout 30 dnf clean metadata >/dev/null 2>&1
       done
       if ! rpm -q mod_ssl >/dev/null 2>&1; then
         echo "[tls] FATAL: mod_ssl could not be installed" >&2
