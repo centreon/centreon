@@ -28,8 +28,11 @@ use Centreon\Domain\Downtime\Interfaces\DowntimeRepositoryInterface;
 use Centreon\Domain\Entity\EntityCreator;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
+use Centreon\Infrastructure\RequestParameters\Interfaces\NormalizerInterface;
+use Centreon\Infrastructure\RequestParameters\RequestParametersTranslatorException;
 use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
 use Core\Security\AccessGroup\Domain\Model\AccessGroup;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Downtime repository for MySQL
@@ -548,6 +551,72 @@ class DowntimeRepositoryRDB extends AbstractRepositoryDRB implements DowntimeRep
     private function processRequest(string $request): array
     {
         $request = $this->translateDbName($request);
+
+        /**
+         * The search filter provides dates in ISO8601 while they are stored as timestamps.
+         * Therefore we need to normalize them into timestamps, integers being kept as is.
+         */
+        foreach (['start_time', 'end_time', 'entry_time', 'deletion_time'] as $dateProperty) {
+            $this->sqlRequestTranslator->addNormalizer(
+                $dateProperty,
+                new class ($dateProperty) implements NormalizerInterface {
+                    public function __construct(private readonly string $propertyName)
+                    {
+                    }
+
+                    /**
+                     * @param mixed $valueToNormalize Raw search value, which can be non-scalar
+                     *
+                     * @throws RequestParametersTranslatorException when the value is not a valid date
+                     */
+                    public function normalize($valueToNormalize): ?int
+                    {
+                        if ($valueToNormalize === null || is_int($valueToNormalize)) {
+                            return $valueToNormalize;
+                        }
+                        if (! is_string($valueToNormalize)) {
+                            throw new RequestParametersTranslatorException(
+                                sprintf('Invalid date for "%s"', $this->propertyName),
+                                Response::HTTP_BAD_REQUEST
+                            );
+                        }
+                        if (ctype_digit((string) $valueToNormalize)) {
+                            return (int) $valueToNormalize;
+                        }
+
+                        // PHP reads an empty or blank string as the current time
+                        if (trim($valueToNormalize) === '') {
+                            throw $this->createInvalidDateException($valueToNormalize);
+                        }
+
+                        try {
+                            $date = new \DateTimeImmutable($valueToNormalize);
+                        } catch (\Exception $exception) {
+                            throw $this->createInvalidDateException($valueToNormalize, $exception);
+                        }
+
+                        // PHP rolls a nonexistent date (e.g. February 30) forward with a parser warning
+                        $errors = \DateTimeImmutable::getLastErrors();
+                        if ($errors !== false && $errors['warning_count'] > 0) {
+                            throw $this->createInvalidDateException($valueToNormalize);
+                        }
+
+                        return $date->getTimestamp();
+                    }
+
+                    private function createInvalidDateException(
+                        string $date,
+                        ?\Throwable $previous = null,
+                    ): RequestParametersTranslatorException {
+                        return new RequestParametersTranslatorException(
+                            sprintf('Invalid date "%s" for "%s"', $date, $this->propertyName),
+                            Response::HTTP_BAD_REQUEST,
+                            $previous
+                        );
+                    }
+                }
+            );
+        }
 
         // Search
         $searchRequest = $this->sqlRequestTranslator->translateSearchParameterToSql();
