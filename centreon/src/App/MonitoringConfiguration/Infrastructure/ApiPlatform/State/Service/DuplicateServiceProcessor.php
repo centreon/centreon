@@ -32,12 +32,7 @@ use App\Shared\Application\Command\CommandBus;
 use Symfony\Bundle\SecurityBundle\Security;
 use Webmozart\Assert\Assert;
 
-/**
- * Unitary duplication: one service by id, no request body. The response carries no content (204); the client
- * refetches the listing. A multi-selection is duplicated by calling this route per id.
- *
- * @implements ProcessorInterface<null, null>
- */
+/** @implements ProcessorInterface<null, null> */
 final readonly class DuplicateServiceProcessor implements ProcessorInterface
 {
     public function __construct(

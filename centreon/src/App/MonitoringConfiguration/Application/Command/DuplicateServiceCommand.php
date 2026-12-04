@@ -28,11 +28,6 @@ use App\Security\Domain\Aggregate\ActingUser;
 
 final readonly class DuplicateServiceCommand
 {
-    /**
-     * @param ServiceId $serviceId the service to duplicate
-     * @param ActingUser $actor the acting user: the action-log actor, whose ACL scope also bounds the
-     *                          source lookup, so an inaccessible service reads as not found
-     */
     public function __construct(
         public ServiceId $serviceId,
         public ActingUser $actor,
