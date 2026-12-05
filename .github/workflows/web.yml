@@ -1336,6 +1336,7 @@ jobs:
 
   # safety net: copies the image from the internal registry if its tag is missing on ghcr.io
   web-image-to-ghcr:
+    continue-on-error: true # [TO REVERT] e2e: no 29.xx web base image, this job cannot succeed; must not skip delivery
     runs-on: ubuntu-26.04
     needs: [get-environment, dockerize]
     if: |
