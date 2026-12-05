@@ -103,10 +103,10 @@ run_case "2 override" 0 "would have refused (rule 2)" release-29.97-next 2029120
 bundle $L/20291200 1 complete "{\"centreon\": \"$C2\"}"
 tag_at testing-cloud-release-20291200-29.97-2 "$C2" 2029-12-02T10:00:00Z
 bundle $L/20291200 2 incomplete "{\"centreon\": \"$C2\"}" '{"centreon-dsm": {"state": "failed"}, "centreon-web": {"state": "success"}}'
-run_case "3 latest bundle incomplete" 1 "centreon-dsm=failed" release-29.97-next 20291200 release cloud
+run_case "3 latest bundle incomplete" 1 "centreon-dsm=failed. Re-run the failed component runs" release-29.97-next 20291200 release cloud
 run_case "3 override" 0 "would have refused (rule 3)" release-29.97-next 20291200 release cloud true
 bundle $L/20291200 2 incomplete "{\"centreon\": \"$C2\"}" '{"centreon-web": {"state": "success"}}'
-run_case "3 incomplete with no failed component" 1 "has not reported" release-29.97-next 20291200 release cloud
+run_case "3 incomplete with no failed component" 1 "has not reported or a component has no state yet. Wait for the runs" release-29.97-next 20291200 release cloud
 
 # iterations are compared as numbers: 10 is later than 9
 bundle $L/20291200 9 incomplete "{\"centreon\": \"$C2\"}"
