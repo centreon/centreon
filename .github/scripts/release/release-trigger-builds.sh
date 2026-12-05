@@ -21,14 +21,55 @@ soft_fail() {
   if [[ "$DRY_RUN" == "true" ]]; then echo "::warning::[dry-run] $*"; else fail "$*"; fi
 }
 
-# events of the root "on:" of a workflow file, read through yq (YAML 1.1 parsers turn "on" into true)
+# key of a full_extras entry in the manifest and in the changed list: its workflow name without the extension
+JQ_EXTRA_KEY='def extra_key: .workflow | sub("\\.ya?ml$"; "");'
+
+# events, dispatch inputs and push filters of the root "on:" of a workflow file, read through yq
+# (YAML 1.1 parsers turn "on" into true)
 workflow_on() {
   "$YQ" -o=json '.' "$1" | jq -c '(.on // .["true"]) as $o
-    | if ($o | type) == "string" then {events: [$o], inputs: {}}
-      elif ($o | type) == "array" then {events: $o, inputs: {}}
+    | if ($o | type) == "string" then {events: [$o], inputs: {}, push: {}}
+      elif ($o | type) == "array" then {events: $o, inputs: {}, push: {}}
       elif ($o | type) == "object" then {events: ($o | keys),
-             inputs: (($o.workflow_dispatch // {}) | if type == "object" then (.inputs // {}) else {} end)}
-      else {events: [], inputs: {}} end'
+             inputs: (($o.workflow_dispatch // {}) | if type == "object" then (.inputs // {}) else {} end),
+             push: ($o.push | if type == "object" then . else {} end)}
+      else {events: [], inputs: {}, push: {}} end'
+}
+
+# does a workflow_on result run on a push to the branch $branch? GitHub rules: "branches" patterns in order
+# ("!" excludes), else not in "branches-ignore", else every branch unless only tags are filtered.
+# Filter patterns become regexes: "**" any, "*" any but "/", "?" "+" "[]" kept (GitHub reads them the same)
+# shellcheck disable=SC2016 # a jq program, nothing for the shell to expand
+JQ_RUNS_ON_NEXT_PUSH='
+  def glob_re: gsub("(?<c>[.(){}|^$\\\\])"; "\\\(.c)") | gsub("\\*\\*"; "\u0001") | gsub("\\*"; "[^/]*")
+    | gsub("\u0001"; ".*") | "^\(.)$";
+  def patterns($k): [.push[$k]] | flatten | map(tostring);
+  def runs_on($b):
+    if any(.events[]; . == "push") | not then false
+    elif .push | has("branches") then reduce patterns("branches")[] as $p (false;
+      if $p | startswith("!") then (if $b | test($p[1:] | glob_re) then false else . end)
+      elif $b | test($p | glob_re) then true else . end)
+    elif .push | has("branches-ignore") then all(patterns("branches-ignore")[]; . as $p | $b | test($p | glob_re) | not)
+    else (.push | has("tags") or has("tags-ignore")) | not end;
+  runs_on($branch)'
+
+# workflows of the mapping $2 (components and extras, not the pre-tag ones) that run on a push to the
+# branch $3 at commit $1: in testing-tag mode they would build on the push and on the tag.
+# A workflow missing at $1 is skipped; returns 1 when one can't be read (never taken for "does not run")
+next_push_workflows() {
+  local wf listed runs rc=0
+  while read -r wf; do
+    if listed=$(git ls-tree --full-tree --name-only "$1" -- ".github/workflows/$wf") && [[ -z "$listed" ]]; then continue; fi
+    if git show "$1:.github/workflows/$wf" > "$RUNNER_TEMP/next-push-workflow.yml" \
+       && runs=$(workflow_on "$RUNNER_TEMP/next-push-workflow.yml" | jq --arg branch "$3" "$JQ_RUNS_ON_NEXT_PUSH"); then
+      [[ "$runs" != "true" ]] || echo "$wf"
+    else
+      echo "::error::Cannot read the push triggers of $wf at $1" >&2
+      rc=1
+    fi
+  done < <(jq -r '([.components[].workflow] + [.full_extras[]?.workflow] | unique)
+                  - [.pre_tag_workflows[]? | if type == "object" then .workflow else . end] | .[]' "$2")
+  return "$rc"
 }
 
 # in: DISPATCH_TARGET_RELEASE_BRANCH, DRY_RUN, GITHUB_REPOSITORY, BRANCH_TOKEN (PAT, branch creation only)
@@ -90,9 +131,9 @@ prepare() {
   local components_file="$RUNNER_TEMP/release-components.json"
   if ! git show "$head_sha:$MAPPING_PATH" > "$components_file" 2> /dev/null; then
     if [[ "$exists" == "true" ]]; then
-      echo "::error::$branch has no $MAPPING_PATH: add it to the branch (cherry-pick from dev-$major.x or develop) and re-run"
+      echo "::error::$branch has no $MAPPING_PATH: add it from develop or a line that has it, with \"testing_tag_builds\" set to false when the workflows of the branch still build on -next pushes, and re-run"
     else
-      echo "::error::$base ($head_sha) has no $MAPPING_PATH: create $branch from it by hand, add the file (cherry-pick from dev-$major.x or develop), then re-run"
+      echo "::error::$base ($head_sha) has no $MAPPING_PATH: create $branch from it by hand, add the file from develop or a line that has it, with \"testing_tag_builds\" set to false when the workflows of the branch still build on -next pushes, then re-run"
     fi
     exit 1
   fi
@@ -124,7 +165,7 @@ prepare() {
 }
 
 check_mapping() {
-  jq -e '
+  jq -e "$JQ_EXTRA_KEY"'
     .schema_version == 1
     and (.components | type == "object" and length > 0 and all(.[];
           (.workflow | type == "string") and (.bundle_component | type == "string" or . == null)
@@ -132,7 +173,10 @@ check_mapping() {
           and ((.scopes // ["cloud", "onprem"]) | type == "array" and length > 0
                and all(.[]; . == "cloud" or . == "onprem"))))
     and ((.full_extras // []) | type == "array" and all(.[];
-          (.workflow | type == "string") and (.bundle_component | type == "string" or . == null)))
+          (.workflow | type == "string") and (.bundle_component | type == "string" or . == null)
+          and ((has("paths") | not)
+               or (.paths | type == "array" and length > 0 and all(.[]; type == "string" and length > 0)))))
+    and ((.components | keys) as $keys | all(.full_extras[]?; extra_key | IN($keys[]) | not))
     and ((.testing_tag_builds // false) | type == "boolean")
     and ((.pre_tag_workflows // []) | type == "array" and all(.[];
           (type == "string" and length > 0)
@@ -468,6 +512,14 @@ validate() {
     fi
   fi
 
+  # half-switched line: tag mode in the mapping, workflows of the branch still building on every push
+  local on_push
+  if ! on_push=$(next_push_workflows "$HEAD_SHA" "$COMPONENTS_FILE" "$BRANCH"); then
+    errors+=("Cannot tell whether the workflows at $HEAD_SHA run on a push to $BRANCH (see the errors above): fix them on $BRANCH, then dispatch again")
+  elif [[ -n "$on_push" ]]; then
+    errors+=("These workflows run on a push to $BRANCH at $HEAD_SHA: ${on_push//$'\n'/ }. In testing-tag mode they must not: add or adjust their push \"branches\" filter so that pushes to release-*-next / hotfix-*-next are excluded, or keep the line in legacy mode (\"testing_tag_builds\": false) if all its workflows still build on -next pushes; then dispatch again")
+  fi
+
   # every workflow to dispatch exists at the branch head and accepts workflow_dispatch
   local plan
   plan=$(build_manifest testing "$scope" "$DISPATCH_CONTENT" "${CHANGED_FILE:-}")
@@ -592,7 +644,9 @@ mapping() {
   out components_file "$components_file"
 }
 
-# every component and extra of the mapping, with what is done with it
+# every component and extra of the mapping, with what is done with it: components are built when changed
+# (CHANGED_ONLY) or always; extras with FULL, or when changed (CHANGED_ONLY, the ones with paths) in
+# testing-tag mode only: in legacy mode their push to the -next branch already built them
 # usage: build_manifest <legacy|testing> <scope> <REGULAR|CHANGED_ONLY|FULL> <changed components file>
 build_manifest() {
   local mode=$1 scope=$2 content=$3 changed_file=$4 changed='[]' unknown
@@ -603,16 +657,18 @@ build_manifest() {
   if [[ -n "$changed_file" && -s "$changed_file" ]]; then
     changed=$(jq -R -s -c 'split("\n") | map(select(length > 0))' "$changed_file")
   fi
-  unknown=$(jq -r --argjson changed "$changed" '$changed - (.components | keys) | join(" ")' "$COMPONENTS_FILE")
+  unknown=$(jq -r --argjson changed "$changed" "$JQ_EXTRA_KEY"'
+    $changed - ((.components | keys) + [.full_extras[]? | select((.paths // []) | length > 0) | extra_key]) | join(" ")' "$COMPONENTS_FILE")
   [[ -z "$unknown" ]] || fail "Changed components missing from the mapping: $unknown"
   jq -c --arg mode "$mode" --arg scope "$scope" --arg content "$content" --argjson changed "$changed" \
-     --arg dry "$DRY_RUN" '
+     --arg dry "$DRY_RUN" "$JQ_EXTRA_KEY"'
     ([.components | to_entries[] | {key, workflow: .value.workflow, bundle_component: .value.bundle_component,
         scopes: (.value.scopes // ["cloud", "onprem"]),
         selected: (if $content == "CHANGED_ONLY" then (.key | IN($changed[])) else true end)}]
-     + [.full_extras[]? | {key: (.workflow | sub("\\.ya?ml$"; "")), workflow,
+     + [.full_extras[]? | {key: extra_key, workflow,
         bundle_component: (.bundle_component // null), scopes: ["cloud", "onprem"],
-        selected: ($content == "FULL")}])
+        selected: ($content == "FULL"
+                   or ($mode == "testing" and $content == "CHANGED_ONLY" and (extra_key | IN($changed[]))))}])
     | map(. as $c
         | (($mode == "legacy") or any($c.scopes[]; . == $scope)) as $in_scope
         | del(.scopes)
