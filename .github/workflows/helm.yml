@@ -126,13 +126,16 @@ jobs:
 
   publish:
     needs: [get-environment, get-charts, lint]
+    # [TO REVERT] e2e: never runs (no promotion, no publication)
     if: |
+      false && (
       contains(fromJSON('["push", "workflow_dispatch"]'), github.event_name) &&
       needs.get-charts.outputs.charts != '[]' &&
       contains(fromJSON('["unstable", "testing"]'), needs.get-environment.outputs.stability) &&
       ! cancelled() &&
       ! contains(needs.*.result, 'failure') &&
       ! contains(needs.*.result, 'cancelled')
+      )
     runs-on: ubuntu-26.04
     concurrency:
       group: helm-publish-${{ github.ref }}-${{ matrix.chart }}
@@ -245,7 +248,9 @@ jobs:
 
   promote-to-ghcr:
     needs: [get-environment, get-charts, lint]
+    # [TO REVERT] e2e: never runs (no promotion, no publication)
     if: |
+      false && (
       needs.get-environment.outputs.stability == 'stable' &&
       github.event_name == 'push' &&
       needs.get-charts.outputs.charts != '[]' &&
@@ -253,6 +258,7 @@ jobs:
       ! contains(needs.*.result, 'failure') &&
       ! contains(needs.*.result, 'cancelled') &&
       needs.get-environment.outputs.is_cloud == 'false'
+      )
     runs-on: centreon-ubuntu-26.04-small
     permissions:
       contents: read
@@ -347,7 +353,9 @@ jobs:
 
   promote-to-pulp:
     needs: [get-environment, get-charts, lint]
+    # [TO REVERT] e2e: never runs (no promotion, no publication)
     if: |
+      false && (
       needs.get-environment.outputs.stability == 'stable' &&
       github.event_name == 'push' &&
       needs.get-charts.outputs.charts != '[]' &&
@@ -355,6 +363,7 @@ jobs:
       ! contains(needs.*.result, 'failure') &&
       ! contains(needs.*.result, 'cancelled') &&
       needs.get-environment.outputs.is_cloud == 'false'
+      )
     runs-on: centreon-ubuntu-26.04-small
     continue-on-error: true
     permissions:

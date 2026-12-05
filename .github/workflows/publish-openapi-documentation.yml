@@ -81,6 +81,7 @@ jobs:
           openapi_file_reference: ${{ inputs.openapi_file_reference }}
 
   publish-openapi-documentation:
+    if: false # [TO REVERT] e2e: never runs (no promotion, no publication)
     needs: [check-inputs, build-openapi-documentation]
     runs-on: documentation
     permissions:
