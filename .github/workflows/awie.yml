@@ -348,6 +348,7 @@ jobs:
           upload_artifacts: ${{ needs.get-environment.outputs.is_nightly == 'true' || contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
 
   dockerize:
+    continue-on-error: true # [TO REVERT] e2e: no 29.xx web base image, dockerize can't succeed; must not skip delivery
     runs-on: ubuntu-26.04
     permissions:
       contents: read
