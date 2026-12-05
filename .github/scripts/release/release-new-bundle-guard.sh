@@ -163,8 +163,14 @@ check() {
   BUNDLE_STATUS=$(jq -r '.status // "unknown"' <<< "$global")
   BUNDLE_COMMIT=$(jq -r --arg r "$repo" '.repos[$r].commit // empty' <<< "$global")
 
-  [[ "$BUNDLE_STATUS" == "complete" ]] \
-    || refuse 3 "The latest bundle \`$BUNDLE\` is $BUNDLE_STATUS: $(jq -r '[.components // {} | to_entries[] | select(.value.state != "success") | "\(.key)=\(.value.state)"] | if length > 0 then join(", ") else "a declared repository has not reported or a component has no state yet" end' <<< "$global"). Fix it and run a new bundle."
+  if [[ "$BUNDLE_STATUS" != "complete" ]]; then
+    # a recorded non-success state needs an action; no state yet is usually runs still going
+    local not_success
+    not_success=$(jq -r '[.components // {} | to_entries[] | select(.value.state != "success") | "\(.key)=\(.value.state)"] | join(", ")' <<< "$global")
+    [[ -z "$not_success" ]] \
+      || refuse 3 "The latest bundle \`$BUNDLE\` is $BUNDLE_STATUS: $not_success. Re-run the failed component runs, or open a new bundle, then release."
+    refuse 3 "The latest bundle \`$BUNDLE\` is $BUNDLE_STATUS: a declared repository has not reported or a component has no state yet. Wait for the runs of the bundle to finish (re-run any that stopped), then release."
+  fi
 
   [[ -n "$BUNDLE_COMMIT" ]] \
     || refuse 6 "$repo is not part of the latest bundle \`$BUNDLE\` (repositories: $(jq -r '.repos // {} | keys | join(", ")' <<< "$global")). Nothing of this repository was built to promote: check the repository and the release number."
