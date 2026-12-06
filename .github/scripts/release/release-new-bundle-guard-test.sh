@@ -9,6 +9,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/release-new-bundle-guard.sh"
 set +e
 
+# a GIT_DIR (or GIT_WORK_TREE, ...) inherited from a hook or a tool would point every git command of
+# this test at the caller's repository and write the fixture tags there
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 S3="$WORK/s3"
