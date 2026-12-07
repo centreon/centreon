@@ -24,7 +24,6 @@ namespace CentreonModule\Domain\Repository;
 use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use App\Upgrade\Domain\Model\MigrationSet;
-use App\Upgrade\Infrastructure\Doctrine\MigrationSetRegistry;
 use Centreon\Infrastructure\CentreonLegacyDB\ServiceEntityRepository;
 use Core\Common\Domain\Exception\RepositoryException;
 
@@ -62,7 +61,7 @@ class ModulesInformationsRepository extends ServiceEntityRepository
             return null;
         }
 
-        $table = MigrationSetRegistry::table(MigrationSet::module($module));
+        $table = MigrationSet::module($module)->metadataTable();
 
         try {
             // Created by the first migration run. Checked first: a failing query is logged as an SQL error.

@@ -88,7 +88,7 @@ class CacheClearer
     /**
      * @param list<string> $command
      *
-     * @throws RuntimeException when the command fails or times out
+     * @throws RuntimeException when the command fails
      */
     protected function run(array $command): void
     {

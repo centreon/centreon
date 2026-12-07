@@ -393,11 +393,71 @@ class UpgraderTest extends \PHPUnit\Framework\TestCase
             $upgrader->upgrade();
             $this->fail('The progress failure must propagate');
         } catch (\RuntimeException $exception) {
-            $this->assertSame('The upgrade of the "my-module" module stopped: its progress could not be saved in the database. Update it again.', $exception->getMessage());
+            $this->assertMatchesRegularExpression('~^The upgrade of the "my-module" module stopped: its progress could not be saved in the database, so \\S+/php/upgrade\\.pre\\.php will run again\\. Make sure it can before updating the module again\\.$~', $exception->getMessage());
             $this->assertInstanceOf(RepositoryException::class, $exception->getPrevious());
         }
 
         $this->assertSame(['script:upgrade.pre.php'], $journal->getArrayCopy(), 'Nothing runs once the progress cannot be kept');
+    }
+
+    public function testAProgressThatCannotBeSavedAfterAQueryStopsTheUpgradeThere(): void
+    {
+        $journal = new \ArrayObject();
+        $options = new InMemoryOptionsConnection();
+        // The saves after upgrade.pre.php and the first query pass.
+        $options->failOn('UPDATE', new \RuntimeException('Lock wait timeout exceeded'), afterCalls: 2);
+        $upgrader = $this->multiVersionUpgrader(['1.0.1'], $journal, $options);
+        $this->utils->method('executeSqlFile')->willReturnCallback(
+            static function (string $file, array $macros, bool $monitoring, ?ExecutedQueries $alreadyExecuted, callable $onQueryExecuted) use ($journal): void {
+                for ($query = 1; $query <= 3; ++$query) {
+                    $journal[] = "query:{$query}";
+                    $onQueryExecuted(new ExecutedQueries($query, "checksum up to {$query}"));
+                }
+            }
+        );
+        $this->utils->method('executePhpFile')->willReturnCallback(static function (string $file) use ($journal): void {
+            $journal[] = 'script:' . basename($file);
+        });
+
+        try {
+            $upgrader->upgrade();
+            $this->fail('The progress failure must propagate');
+        } catch (\RuntimeException $exception) {
+            $this->assertMatchesRegularExpression('~^The upgrade of the "my-module" module stopped: its progress could not be saved in the database, so query 2 of \\S+/sql/upgrade\\.sql will run again\\. ~', $exception->getMessage());
+        }
+
+        $this->assertSame(['script:upgrade.pre.php', 'query:1', 'query:2'], $journal->getArrayCopy());
+        $this->assertSame(
+            ['pre' => true, 'sql' => 1, 'checksum' => 'checksum up to 1'],
+            (new ModuleUpgradeProgressRepository($options))->get('my-module', '1.0.1'),
+            'The last saved progress is kept',
+        );
+    }
+
+    public function testAnUnreadableProgressStopsTheUpgradeBeforeAnyScript(): void
+    {
+        $journal = new \ArrayObject();
+        $options = new InMemoryOptionsConnection();
+        $options->rows[ModuleUpgradeProgressRepository::KEY_PREFIX . 'my-module'] = '{"version": "1.0.1", "sql": "3"}';
+        $upgrader = $this->multiVersionUpgrader(['1.0.1'], $journal, $options);
+        $this->utils->method('executeSqlFile')->willReturnCallback(static function (string $file) use ($journal): void {
+            $journal[] = 'script:' . basename($file);
+        });
+        $this->utils->method('executePhpFile')->willReturnCallback(static function (string $file) use ($journal): void {
+            $journal[] = 'script:' . basename($file);
+        });
+
+        try {
+            $upgrader->upgrade();
+            $this->fail('The unreadable progress must propagate');
+        } catch (RepositoryException $exception) {
+            $this->assertStringContainsString('The upgrade progress of the "my-module" module is unreadable', $exception->getMessage());
+        }
+
+        $this->assertSame([], array_values(array_filter(
+            $journal->getArrayCopy(),
+            static fn (string $entry): bool => str_starts_with($entry, 'script:'),
+        )), 'Neither upgrade.pre.php nor upgrade.sql runs');
     }
 
     public function testAProgressThatCannotBeClearedDoesNotStopTheUpgrade(): void
@@ -748,7 +808,7 @@ class UpgraderTest extends \PHPUnit\Framework\TestCase
             {
             }
 
-            public function migrate(?string $module = null): void
+            public function migrate(string $module): void
             {
                 $this->journal[] = 'migrations';
             }

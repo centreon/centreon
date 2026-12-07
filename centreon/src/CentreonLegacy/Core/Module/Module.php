@@ -113,6 +113,20 @@ class Module
         $this->services->get(ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER)->migrate($this->moduleName);
     }
 
+    /**
+     * So that a reinstallation starts over: uninstall.sql drops what the migrations created.
+     */
+    protected function forgetUpgradeHistory(): void
+    {
+        $this->services->get(ServiceProvider::CENTREON_LEGACY_MODULE_UPGRADE_PROGRESS)->clear($this->moduleName);
+
+        if (! MigrationSet::isModuleName($this->moduleName)) {
+            return;
+        }
+
+        $this->services->get('configuration_db')->executeStatement('DROP TABLE IF EXISTS `' . MigrationSet::module($this->moduleName)->metadataTable() . '`');
+    }
+
     private function hasMigrations(): bool
     {
         return $this->services->get('filesystem')->exists($this->getModulePath($this->moduleName) . '/migrations');
