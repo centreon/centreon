@@ -234,16 +234,9 @@ export default (on: Cypress.PluginEvents): void => {
           environment.MYSQL_DB_STORAGE = dbStorage;
         }
 
-        // In CI, add the overlay next to the compose file when there is one.
-        const ciOverlay = 'docker-compose.ci.yml';
-        const composeFiles =
-          process.env.CI && existsSync(path.join(composeFileDir, ciOverlay))
-            ? [composeFileName, ciOverlay]
-            : composeFileName;
-
         dockerEnvironment = await new DockerComposeEnvironment(
           composeFileDir,
-          composeFiles,
+          composeFileName,
         )
           .withEnvironment(environment)
           .withProfiles(...profiles)

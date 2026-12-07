@@ -115,14 +115,6 @@ This can be overridden with the `MYSQL_IMAGE` environment variable using one of 
 > [!WARNING]
 > `export` command is not available on windows, You may need to use a tool like `cross-env` or directly configure windows environment variables
 
-### Database in memory (CI)
-
-The `docker-compose.ci.yml` overlay stores the database data directory in a tmpfs, which makes the Centreon installation faster. The data is lost as soon as the `db` container stops, so it is only loaded by the CI (Cypress e2e and API tests). To try it locally:
-
-```bash
-docker compose -f .github/docker/docker-compose.yml -f .github/docker/docker-compose.ci.yml up -d --wait
-```
-
 ## :toolbox: Custom centreon web image
 
 By default, the Centreon web image targets the develop branch and is installed on almalinux 9.

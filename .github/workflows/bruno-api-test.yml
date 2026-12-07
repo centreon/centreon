@@ -241,7 +241,7 @@ jobs:
             cat ${COLLECTION_DIRECTORY}/.env >> ../../../../.github/docker/.env
           fi
 
-          docker compose --profile web -f ../../../../.github/docker/docker-compose.yml -f ../../../../.github/docker/docker-compose.ci.yml up -d --wait
+          docker compose --profile web -f ../../../../.github/docker/docker-compose.yml up -d --wait
 
           if [[ "$UPLOAD_ARTIFACTS" == "true" ]]; then
             # Necessary for collecting deprecation logs (apache on EL images, www-data on Debian)
