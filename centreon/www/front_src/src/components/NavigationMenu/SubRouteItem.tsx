@@ -30,6 +30,7 @@ const SubRouteItem = ({ actions, entry, variant }: Props): ReactElement => {
       {...linkProps}
       aria-current={isSelected ? 'page' : undefined}
       className={`${getRowClassName(variant)} ${isSelected ? selectedRowClassName : ''}`}
+      data-navigation-id={entry.id}
       data-selected={isSelected}
       onClick={(): void => onSelect(entry.route)}
     >

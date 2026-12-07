@@ -68,6 +68,7 @@ const SubRouteContent = ({
       <AccordionSummary
         classes={{ content: 'm-0 flex items-center gap-[inherit]' }}
         className={getRowClassName(variant)}
+        data-navigation-id={entry.id}
       >
         <EntryLabel entry={entry} variant={variant} />
         <Caret isOpen={isExpanded} variant={variant} />

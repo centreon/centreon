@@ -52,6 +52,11 @@ const Navigation = (): JSX.Element => {
 
   return (
     <NavigationMenu
+      footer={
+        // Where Pendo injects its product-led growth buttons. Hidden while
+        // empty, so it takes no space when Pendo is not loaded.
+        <div className="empty:hidden" data-plg-slot="navigation" />
+      }
       header={
         <div className="flex h-12 shrink-0 items-center">
           <Logo isMiniLogo={!isOpen} onClick={() => navigate(routeMap.about)} />

@@ -73,6 +73,7 @@ function adaptPage(page: Page, translate: Translate): RouteHierarchy | null {
   const badge = getBadge(page, translate);
 
   return {
+    ...(isNil(page.page) ? {} : { id: page.page }),
     label: translate(page.label),
     route,
     ...(Icon && { Icon }),

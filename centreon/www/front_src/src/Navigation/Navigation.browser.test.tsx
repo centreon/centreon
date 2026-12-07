@@ -150,4 +150,65 @@ describe('Navigation', () => {
 
     expect(store.get(isNavigationPopoverOpenAtom)).toBe(false);
   });
+
+  it('exposes the topology page number of every entry', async () => {
+    renderNavigation();
+
+    expect(
+      screen.getByRole('button', { name: 'Configuration' })
+    ).toHaveAttribute('data-navigation-id', '6');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Monitoring' }));
+
+    expect(
+      await screen.findByRole('link', { name: 'Resources Status' })
+    ).toHaveAttribute('data-navigation-id', '200');
+  });
+
+  describe('PLG slot', () => {
+    const getSlot = (): HTMLElement =>
+      document.querySelector('[data-plg-slot="navigation"]') as HTMLElement;
+
+    it('takes no space until content is injected into it', () => {
+      renderNavigation();
+
+      expect(getComputedStyle(getSlot()).display).toBe('none');
+
+      getSlot().append(document.createElement('button'));
+
+      expect(getComputedStyle(getSlot()).display).not.toBe('none');
+    });
+
+    it('keeps the injected content when the mode and the page change', async () => {
+      renderNavigation();
+
+      const injected = document.createElement('button');
+      injected.textContent = 'Injected';
+      getSlot().append(injected);
+
+      await userEvent.click(
+        screen.getByRole('button', { name: labelExpandMenu })
+      );
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Configuration' })
+      );
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Hosts' })
+      );
+      await userEvent.click(
+        (await screen.findAllByRole('link', { name: 'Hosts' }))[0]
+      );
+
+      expect(await screen.findByTestId('location')).toHaveTextContent(
+        '/main.php?p=60101'
+      );
+
+      await userEvent.click(
+        screen.getByRole('button', { name: labelCollapseMenu })
+      );
+
+      expect(getSlot()).toContainElement(injected);
+      expect(injected).toBeVisible();
+    });
+  });
 });

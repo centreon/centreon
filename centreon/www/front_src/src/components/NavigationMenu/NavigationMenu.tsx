@@ -50,6 +50,11 @@ const scrollbarClassName =
 const hiddenScrollbarClassName = '[scrollbar-width:none]';
 
 export interface NavigationMenuProps {
+  /**
+   * Displayed under the entries in both modes, and never remounted by a mode
+   * or route change: content injected into it by a third party stays.
+   */
+  footer?: ReactNode;
   /** Displayed above the menu, for instance a logo. */
   header?: ReactNode;
   isOpen: boolean;
@@ -116,6 +121,7 @@ const ToggleButton = ({
   );
 
 const NavigationMenu = ({
+  footer,
   header,
   isOpen,
   labels,
@@ -263,6 +269,7 @@ const NavigationMenu = ({
               );
             })}
           </ul>
+          {footer}
         </div>
         {popover && (
           <section

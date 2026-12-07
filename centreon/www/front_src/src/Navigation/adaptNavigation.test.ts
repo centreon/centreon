@@ -103,26 +103,40 @@ describe('adaptNavigation', () => {
     expect(adaptNavigation(pages)).toEqual([
       {
         Icon: icons.monitoring,
+        id: '2',
         label: 'Monitoring',
         nonDisplayedRoutes: ['/poller-wizard/1'],
         route: '/monitoring/resources',
         subRoutes: [
-          { label: 'Resources Status', route: '/monitoring/resources' },
+          {
+            id: '200',
+            label: 'Resources Status',
+            route: '/monitoring/resources'
+          },
           {
             groups: [
               {
                 label: undefined,
                 subRoutes: [
-                  { label: 'Services', route: '/main.php?p=20201&o=svc' }
+                  {
+                    id: '20201',
+                    label: 'Services',
+                    route: '/main.php?p=20201&o=svc'
+                  }
                 ]
               },
               {
                 label: 'By Status',
                 subRoutes: [
-                  { label: 'Services Grid', route: '/main.php?p=20204' }
+                  {
+                    id: '20204',
+                    label: 'Services Grid',
+                    route: '/main.php?p=20204'
+                  }
                 ]
               }
             ],
+            id: '202',
             label: 'Status Details',
             nonDisplayedRoutes: ['/main.php?p=20299', '/main.php?p=20298'],
             route: '/main.php?p=20201&o=svc'
@@ -131,10 +145,16 @@ describe('adaptNavigation', () => {
       },
       {
         Icon: icons.home,
+        id: '1',
         label: 'Home',
         route: '/home/dashboards',
         subRoutes: [
-          { badge: 'beta', label: 'Dashboards', route: '/home/dashboards' }
+          {
+            badge: 'beta',
+            id: '104',
+            label: 'Dashboards',
+            route: '/home/dashboards'
+          }
         ]
       }
     ]);
@@ -248,7 +268,7 @@ describe('adaptNavigation edge cases', () => {
     ]);
 
     expect(administration.subRoutes).toEqual([
-      { label: 'Parameters', route: '/main.php?p=501' }
+      { id: '501', label: 'Parameters', route: '/main.php?p=501' }
     ]);
     expect(administration.nonDisplayedRoutes).toEqual([
       '/main.php?p=502',

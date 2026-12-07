@@ -11,6 +11,11 @@ export interface RouteHierarchy {
   badge?: string;
   /** Child entries displayed under headed sections (MANAGEMENT, OPTIONS…). */
   groups?: Array<RouteGroup>;
+  /**
+   * Stable identifier, independent of the language, exposed as
+   * `data-navigation-id` for external tools (product tours, tests).
+   */
+  id?: string;
   /** Displayed in the collapsed rail, top-level entries only. */
   Icon?: ComponentType<SvgIconProps>;
   label: string;

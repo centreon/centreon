@@ -78,6 +78,7 @@ const NavigationMenuItem = ({
           aria-expanded={hasChildren ? isPopoverOpen : undefined}
           aria-label={label}
           className={`group size-11 flex-none justify-center rounded-sm p-0 hover:bg-transparent ${focusClassName}`}
+          data-navigation-id={entry.id}
           data-selected={isSelected}
           onClick={(event): void =>
             hasChildren
