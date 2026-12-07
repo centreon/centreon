@@ -282,7 +282,8 @@ msgstr "L'API du Central a renvoyé une exception Server"
 msgid "Aborted."
 msgstr "Avorté."
 
-#: centreon/www/install/menu_translation.php
+#: centreon/www/install/front_translate.php
+#: centreon/www/install/react_translation.php
 msgid "About"
 msgstr "À propos"
 
@@ -3756,12 +3757,6 @@ msgstr "Services critiques"
 #: centreon/www/install/front_translate.php
 msgid "Critical status services"
 msgstr "Services au statut Critique"
-
-msgid "{{status}} — {{unhandled}} unhandled out of {{total}}"
-msgstr "{{status}} — {{unhandled}} non traité(s) sur {{total}}"
-
-msgid "{{status}} — {{total}} in total"
-msgstr "{{status}} — {{total}} au total"
 
 #: centreon/www/install/front_translate.php
 msgid "Critical threshold"
@@ -11608,6 +11603,7 @@ msgstr "Prochain contrôle"
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Next page"
 msgstr "Page suivante"
@@ -13250,6 +13246,7 @@ msgstr "Précédent"
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Previous page"
 msgstr "Page précédente"
@@ -15812,12 +15809,8 @@ msgid "Some examples:"
 msgstr "Quelques exemples :"
 
 #: centreon/www/include/monitoring/recurrentDowntime/downtime.php
-msgid ""
-"Some recurring downtimes were not processed because you don't have access "
-"to all of their resources"
-msgstr ""
-"Certaines plages de maintenance récurrentes n'ont pas été traitées car vous "
-"n'avez pas la permission d'accéder à toutes les ressources liées"
+msgid "Some recurring downtimes were not processed because you don't have access to all of their resources"
+msgstr "Certaines plages de maintenance récurrentes n'ont pas été traitées car vous n'avez pas la permission d'accéder à toutes les ressources liées"
 
 #: centreon/www/install/dashboard_widgets.php
 msgid "Sort by"
@@ -19310,6 +19303,18 @@ msgstr "Vous pouvez créer deux types de jetons : des jetons API pour manipuler 
 msgid "You can use regular expression syntax to retrieve more relevant results"
 msgstr "Vous pouvez utiliser des expressions régulières afin d'afficher des résultats plus pertinents à la recherche"
 
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to disabled resources"
+msgstr "Vous ne pouvez pas appliquer une plage de maintenance à des ressources désactivées"
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to resources you don't have access to"
+msgstr "Vous ne pouvez pas appliquer une plage de maintenance à des ressources auxquelles vous n'avez pas accès"
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply this downtime because this service is not linked to this host"
+msgstr "Vous ne pouvez pas appliquer cette plage de maintenance car ce service n'est pas lié à cet hôte"
+
 #: centreon/www/class/centreonContact.class.php
 msgid "You can't change your password because the delay before changing password is not over."
 msgstr "Vous ne pouvez pas changer votre mot de passe car le délai avant changement de mot de passe n'est pas encore terminé."
@@ -19317,24 +19322,6 @@ msgstr "Vous ne pouvez pas changer votre mot de passe car le délai avant change
 #: centreon/www/install/smarty_translate.php
 msgid "You can't edit this downtime because you don't have access to all of its resources"
 msgstr "Vous ne pouvez pas éditer cette plage de maintenance car vous n'avez pas la permission d'accéder à toutes les ressources liées"
-
-#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
-msgid "You can't apply a downtime to disabled resources"
-msgstr ""
-"Vous ne pouvez pas appliquer une plage de maintenance à des ressources "
-"désactivées"
-
-#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
-msgid "You can't apply a downtime to resources you don't have access to"
-msgstr ""
-"Vous ne pouvez pas appliquer une plage de maintenance à des ressources "
-"auxquelles vous n'avez pas accès"
-
-#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
-msgid "You can't apply this downtime because this service is not linked to this host"
-msgstr ""
-"Vous ne pouvez pas appliquer cette plage de maintenance car ce service "
-"n'est pas lié à cet hôte"
 
 #: centreon/www/install/smarty_translate.php
 msgid "You cannot add more charts. The maximum charts is "
@@ -20168,6 +20155,14 @@ msgstr "{{label}} doit comporter au moins {{min}} caractères"
 #: centreon/www/install/front_translate.php
 msgid "{{name}} ({{level}})"
 msgstr "{{name}} ({{level}})"
+
+#: centreon/www/install/front_translate.php
+msgid "{{status}} — {{total}} in total"
+msgstr "{{status}} — {{total}} au total"
+
+#: centreon/www/install/front_translate.php
+msgid "{{status}} — {{unhandled}} unhandled out of {{total}}"
+msgstr "{{status}} — {{unhandled}} non traité(s) sur {{total}}"
 
 #: centreon/www/install/front_translate.php
 msgid "{{total}} element(s) found"
