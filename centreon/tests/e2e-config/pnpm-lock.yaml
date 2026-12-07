@@ -10,10 +10,10 @@ importers:
     dependencies:
       '@badeball/cypress-cucumber-preprocessor':
         specifier: 23.2.1
-        version: 23.2.1(@babel/core@7.29.16)(cypress@15.21.2)(typescript@5.9.3)
+        version: 23.2.1(@babel/core@7.29.16(supports-color@8.1.1))(cypress@15.21.2)(supports-color@8.1.1)(typescript@5.9.3)
       '@bahmutov/cypress-esbuild-preprocessor':
         specifier: 2.2.7
-        version: 2.2.7(esbuild@0.21.5)
+        version: 2.2.7(esbuild@0.21.5)(supports-color@8.1.1)
       '@esbuild-plugins/node-globals-polyfill':
         specifier: 0.2.3
         version: 0.2.3(esbuild@0.21.5)
@@ -28,10 +28,10 @@ importers:
         version: 15.21.2
       cypress-multi-reporters:
         specifier: 2.0.5
-        version: 2.0.5(mocha@11.8.0)
+        version: 2.0.5(mocha@11.8.0)(supports-color@8.1.1)
       cypress-on-fix:
         specifier: 1.1.0
-        version: 1.1.0
+        version: 1.1.0(supports-color@8.1.1)
       cypress-terminal-report:
         specifier: 7.3.3
         version: 7.3.3(cypress@15.21.2)
@@ -55,7 +55,7 @@ importers:
         version: 3.1.1(bare-buffer@3.7.3)
       testcontainers:
         specifier: 10.28.0
-        version: 10.28.0(bare-buffer@3.7.3)
+        version: 10.28.0(bare-buffer@3.7.3)(supports-color@8.1.1)
 
 packages:
 
@@ -1145,8 +1145,8 @@ packages:
     resolution: {integrity: sha512-piICUB6ei4IlTv1+653yq5+KoqfBYmj9bw6LqXoOneTMDXk5nM1qt12mFW1caG3LlJXEKW1Bp0WggEmIfQB34g==}
     engines: {node: '>= 14'}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   cypress-multi-reporters@2.0.5:
@@ -2965,16 +2965,16 @@ snapshots:
 
   '@babel/compat-data@7.29.7': {}
 
-  '@babel/core@7.29.16':
+  '@babel/core@7.29.16(supports-color@8.1.1)':
     dependencies:
       '@babel/code-frame': 7.29.7
       '@babel/generator': 7.29.16
       '@babel/helper-compilation-targets': 7.29.13
-      '@babel/helper-module-transforms': 7.29.16(@babel/core@7.29.16)
+      '@babel/helper-module-transforms': 7.29.16(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1)
       '@babel/helpers': 7.29.16
       '@babel/parser': 7.29.15
       '@babel/template': 7.29.7
-      '@babel/traverse': 7.29.16
+      '@babel/traverse': 7.29.16(supports-color@8.1.1)
       '@babel/types': 7.29.15
       '@jridgewell/remapping': 2.3.5
       convert-source-map: 2.0.0
@@ -3003,19 +3003,19 @@ snapshots:
 
   '@babel/helper-globals@7.29.7': {}
 
-  '@babel/helper-module-imports@7.29.7':
+  '@babel/helper-module-imports@7.29.7(supports-color@8.1.1)':
     dependencies:
-      '@babel/traverse': 7.29.16
+      '@babel/traverse': 7.29.16(supports-color@8.1.1)
       '@babel/types': 7.29.15
     transitivePeerDependencies:
       - supports-color
 
-  '@babel/helper-module-transforms@7.29.16(@babel/core@7.29.16)':
+  '@babel/helper-module-transforms@7.29.16(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1)':
     dependencies:
-      '@babel/core': 7.29.16
-      '@babel/helper-module-imports': 7.29.7
+      '@babel/core': 7.29.16(supports-color@8.1.1)
+      '@babel/helper-module-imports': 7.29.7(supports-color@8.1.1)
       '@babel/helper-validator-identifier': 7.29.7
-      '@babel/traverse': 7.29.16
+      '@babel/traverse': 7.29.16(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
 
@@ -3036,9 +3036,9 @@ snapshots:
     dependencies:
       '@babel/types': 7.29.15
 
-  '@babel/plugin-syntax-jsx@7.29.7(@babel/core@7.29.16)':
+  '@babel/plugin-syntax-jsx@7.29.7(@babel/core@7.29.16(supports-color@8.1.1))':
     dependencies:
-      '@babel/core': 7.29.16
+      '@babel/core': 7.29.16(supports-color@8.1.1)
       '@babel/helper-plugin-utils': 7.29.7
 
   '@babel/template@7.29.7':
@@ -3047,7 +3047,7 @@ snapshots:
       '@babel/parser': 7.29.15
       '@babel/types': 7.29.15
 
-  '@babel/traverse@7.29.16':
+  '@babel/traverse@7.29.16(supports-color@8.1.1)':
     dependencies:
       '@babel/code-frame': 7.29.7
       '@babel/generator': 7.29.16
@@ -3064,7 +3064,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.15
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@badeball/cypress-cucumber-preprocessor@23.2.1(@babel/core@7.29.16)(cypress@15.21.2)(typescript@5.9.3)':
+  '@badeball/cypress-cucumber-preprocessor@23.2.1(@babel/core@7.29.16(supports-color@8.1.1))(cypress@15.21.2)(supports-color@8.1.1)(typescript@5.9.3)':
     dependencies:
       '@cucumber/ci-environment': 10.0.1
       '@cucumber/cucumber': 12.9.0
@@ -3083,7 +3083,7 @@ snapshots:
       cypress: 15.21.2
       debug: 4.4.3(supports-color@8.1.1)
       error-stack-parser: 2.1.4
-      find-cypress-specs: 1.54.14(@babel/core@7.29.16)
+      find-cypress-specs: 1.54.14(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1)
       glob: 11.1.0
       mocha: 11.8.0
       seedrandom: 3.0.5
@@ -3096,7 +3096,7 @@ snapshots:
       - supports-color
       - typescript
 
-  '@bahmutov/cypress-esbuild-preprocessor@2.2.7(esbuild@0.21.5)':
+  '@bahmutov/cypress-esbuild-preprocessor@2.2.7(esbuild@0.21.5)(supports-color@8.1.1)':
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
       esbuild: 0.21.5
@@ -3125,7 +3125,7 @@ snapshots:
       '@cucumber/ci-environment': 13.0.0
       '@cucumber/cucumber-expressions': 19.0.0
       '@cucumber/gherkin': 38.0.0
-      '@cucumber/gherkin-streams': 6.0.0(@cucumber/gherkin@38.0.0)(@cucumber/message-streams@4.1.1(@cucumber/messages@30.1.0))(@cucumber/messages@32.3.1)
+      '@cucumber/gherkin-streams': 6.0.0(@cucumber/gherkin@38.0.0)(@cucumber/message-streams@4.1.1(@cucumber/messages@32.3.1))(@cucumber/messages@32.3.1)
       '@cucumber/gherkin-utils': 11.0.0
       '@cucumber/html-formatter': 23.1.0(@cucumber/messages@32.3.1)
       '@cucumber/junit-xml-formatter': 0.13.3(@cucumber/messages@32.3.1)
@@ -3162,7 +3162,7 @@ snapshots:
       yaml: 2.9.1
       yup: 1.7.1
 
-  '@cucumber/gherkin-streams@6.0.0(@cucumber/gherkin@38.0.0)(@cucumber/message-streams@4.1.1(@cucumber/messages@30.1.0))(@cucumber/messages@32.3.1)':
+  '@cucumber/gherkin-streams@6.0.0(@cucumber/gherkin@38.0.0)(@cucumber/message-streams@4.1.1(@cucumber/messages@32.3.1))(@cucumber/messages@32.3.1)':
     dependencies:
       '@cucumber/gherkin': 38.0.0
       '@cucumber/message-streams': 4.1.1(@cucumber/messages@32.3.1)
@@ -3580,7 +3580,7 @@ snapshots:
 
   '@types/tmp@0.2.6': {}
 
-  '@typescript-eslint/project-service@8.74.0(typescript@5.9.3)':
+  '@typescript-eslint/project-service@8.74.0(supports-color@8.1.1)(typescript@5.9.3)':
     dependencies:
       '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@5.9.3)
       '@typescript-eslint/types': 8.74.0
@@ -3595,9 +3595,9 @@ snapshots:
 
   '@typescript-eslint/types@8.74.0': {}
 
-  '@typescript-eslint/typescript-estree@8.74.0(typescript@5.9.3)':
+  '@typescript-eslint/typescript-estree@8.74.0(supports-color@8.1.1)(typescript@5.9.3)':
     dependencies:
-      '@typescript-eslint/project-service': 8.74.0(typescript@5.9.3)
+      '@typescript-eslint/project-service': 8.74.0(supports-color@8.1.1)(typescript@5.9.3)
       '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@5.9.3)
       '@typescript-eslint/types': 8.74.0
       '@typescript-eslint/visitor-keys': 8.74.0
@@ -4011,13 +4011,13 @@ snapshots:
       crc-32: 1.2.2
       readable-stream: 4.8.0
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
       which: 2.0.2
 
-  cypress-multi-reporters@2.0.5(mocha@11.8.0):
+  cypress-multi-reporters@2.0.5(mocha@11.8.0)(supports-color@8.1.1):
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
       lodash: 4.18.1
@@ -4026,7 +4026,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  cypress-on-fix@1.1.0:
+  cypress-on-fix@1.1.0(supports-color@8.1.1):
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
     transitivePeerDependencies:
@@ -4150,12 +4150,12 @@ snapshots:
 
   denque@2.1.0: {}
 
-  dependency-tree@11.5.0:
+  dependency-tree@11.5.0(supports-color@8.1.1):
     dependencies:
       '@discoveryjs/json-ext': 1.1.0
       commander: 12.1.0
       filing-cabinet: 5.5.1
-      precinct: 12.3.2
+      precinct: 12.3.2(supports-color@8.1.1)
       typescript: 5.9.3
     transitivePeerDependencies:
       - '@typescript/native'
@@ -4195,9 +4195,9 @@ snapshots:
 
   detective-stylus@5.0.1: {}
 
-  detective-typescript@14.1.2(typescript@5.9.3):
+  detective-typescript@14.1.2(supports-color@8.1.1)(typescript@5.9.3):
     dependencies:
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@5.9.3)
+      '@typescript-eslint/typescript-estree': 8.74.0(supports-color@8.1.1)(typescript@5.9.3)
       ast-module-types: 6.0.2
       node-source-walk: 7.0.2
       typescript: 5.9.3
@@ -4205,7 +4205,7 @@ snapshots:
       - '@typescript/native'
       - supports-color
 
-  detective-vue2@2.3.0(typescript@5.9.3):
+  detective-vue2@2.3.0(supports-color@8.1.1)(typescript@5.9.3):
     dependencies:
       '@dependents/detective-less': 5.0.3
       '@vue/compiler-sfc': 3.5.46
@@ -4213,7 +4213,7 @@ snapshots:
       detective-sass: 6.0.2
       detective-scss: 5.0.2
       detective-stylus: 5.0.1
-      detective-typescript: 14.1.2(typescript@5.9.3)
+      detective-typescript: 14.1.2(supports-color@8.1.1)(typescript@5.9.3)
       typescript: 5.9.3
     transitivePeerDependencies:
       - '@typescript/native'
@@ -4229,7 +4229,7 @@ snapshots:
     dependencies:
       yaml: 2.9.1
 
-  docker-modem@5.0.7:
+  docker-modem@5.0.7(supports-color@8.1.1):
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
       readable-stream: 3.6.2
@@ -4238,12 +4238,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  dockerode@4.0.12:
+  dockerode@4.0.12(supports-color@8.1.1):
     dependencies:
       '@balena/dockerignore': 1.0.2
       '@grpc/grpc-js': 1.14.7
       '@grpc/proto-loader': 0.7.15
-      docker-modem: 5.0.7
+      docker-modem: 5.0.7(supports-color@8.1.1)
       protobufjs: 7.6.6
       tar-fs: 2.1.6
       uuid: 10.0.0
@@ -4426,7 +4426,7 @@ snapshots:
 
   execa@4.1.0:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 5.2.0
       human-signals: 1.1.1
       is-stream: 2.0.1
@@ -4438,7 +4438,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -4496,18 +4496,18 @@ snapshots:
     dependencies:
       to-regex-range: 5.0.1
 
-  find-cypress-specs@1.54.14(@babel/core@7.29.16):
+  find-cypress-specs@1.54.14(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
       '@actions/core': 2.0.3
       arg: 5.0.2
       console.table: 0.10.0
       debug: 4.4.3(supports-color@8.1.1)
-      find-test-names: 1.29.19(@babel/core@7.29.16)
+      find-test-names: 1.29.19(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1)
       minimatch: 11.0.9
       pluralize: 8.0.0
-      require-and-forget: 1.1.0
+      require-and-forget: 1.1.0(supports-color@8.1.1)
       shelljs: 0.10.0
-      spec-change: 1.11.21
+      spec-change: 1.11.21(supports-color@8.1.1)
       tinyglobby: 0.2.17
       tsx: 4.23.15
     transitivePeerDependencies:
@@ -4515,10 +4515,10 @@ snapshots:
       - '@typescript/native'
       - supports-color
 
-  find-test-names@1.29.19(@babel/core@7.29.16):
+  find-test-names@1.29.19(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
       '@babel/parser': 7.29.15
-      '@babel/plugin-syntax-jsx': 7.29.7(@babel/core@7.29.16)
+      '@babel/plugin-syntax-jsx': 7.29.7(@babel/core@7.29.16(supports-color@8.1.1))
       acorn-walk: 8.3.5
       debug: 4.4.3(supports-color@8.1.1)
       simple-bin-help: 1.8.0
@@ -4542,7 +4542,7 @@ snapshots:
 
   foreground-child@3.3.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       signal-exit: 4.1.0
 
   forever-agent@0.6.1: {}
@@ -5256,7 +5256,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.4
 
-  precinct@12.3.2:
+  precinct@12.3.2(supports-color@8.1.1):
     dependencies:
       '@dependents/detective-less': 5.0.3
       commander: 12.1.0
@@ -5267,8 +5267,8 @@ snapshots:
       detective-sass: 6.0.2
       detective-scss: 5.0.2
       detective-stylus: 5.0.1
-      detective-typescript: 14.1.2(typescript@5.9.3)
-      detective-vue2: 2.3.0(typescript@5.9.3)
+      detective-typescript: 14.1.2(supports-color@8.1.1)(typescript@5.9.3)
+      detective-vue2: 2.3.0(supports-color@8.1.1)(typescript@5.9.3)
       module-definition: 6.0.2
       node-source-walk: 7.0.2
       postcss: 8.5.34
@@ -5406,7 +5406,7 @@ snapshots:
     dependencies:
       throttleit: 1.0.1
 
-  require-and-forget@1.1.0:
+  require-and-forget@1.1.0(supports-color@8.1.1):
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
     transitivePeerDependencies:
@@ -5588,12 +5588,12 @@ snapshots:
 
   spdx-license-ids@3.0.24: {}
 
-  spec-change@1.11.21:
+  spec-change@1.11.21(supports-color@8.1.1):
     dependencies:
       arg: 5.0.2
       debug: 4.4.3(supports-color@8.1.1)
       deep-equal: 2.2.3
-      dependency-tree: 11.5.0
+      dependency-tree: 11.5.0(supports-color@8.1.1)
       lazy-ass: 2.0.3
       tinyglobby: 0.2.17
     transitivePeerDependencies:
@@ -5775,7 +5775,7 @@ snapshots:
       - bare-abort-controller
       - react-native-b4a
 
-  testcontainers@10.28.0(bare-buffer@3.7.3):
+  testcontainers@10.28.0(bare-buffer@3.7.3)(supports-color@8.1.1):
     dependencies:
       '@balena/dockerignore': 1.0.2
       '@types/dockerode': 3.3.47
@@ -5784,7 +5784,7 @@ snapshots:
       byline: 5.0.0
       debug: 4.4.3(supports-color@8.1.1)
       docker-compose: 0.24.8
-      dockerode: 4.0.12
+      dockerode: 4.0.12(supports-color@8.1.1)
       get-port: 7.2.0
       proper-lockfile: 4.1.2
       properties-reader: 2.3.0
