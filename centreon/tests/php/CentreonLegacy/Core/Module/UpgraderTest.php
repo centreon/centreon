@@ -808,7 +808,7 @@ class UpgraderTest extends \PHPUnit\Framework\TestCase
             {
             }
 
-            public function migrate(string $module): void
+            public function migrate(?string $module = null): void
             {
                 $this->journal[] = 'migrations';
             }
