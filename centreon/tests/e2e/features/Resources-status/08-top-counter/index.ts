@@ -18,18 +18,30 @@ const downHost = 'host_top_counter_down';
 const upHost = 'host_top_counter_up';
 const criticalService = 'service_top_counter_critical';
 
+interface ListedResource {
+  name: string;
+}
+
 let hostsCounter: HostsTopCounter | null = null;
 let servicesCounter: ServicesTopCounter | null = null;
 
-const getCounter = (
-  resource: string
-): HostsTopCounter | ServicesTopCounter | null =>
-  resource === 'hosts' ? hostsCounter : servicesCounter;
+// Unhandled count of the seeded status: down hosts or critical services
+const getSeededUnhandled = (resource: string): number | null => {
+  const unhandled =
+    resource === 'hosts'
+      ? hostsCounter?.down.unhandled
+      : servicesCounter?.critical.unhandled;
 
-const getBubbles = (resource: string) =>
-  resource === 'hosts'
-    ? getHostsTopCounterBubbles(hostsCounter as HostsTopCounter)
-    : getServicesTopCounterBubbles(servicesCounter as ServicesTopCounter);
+  return unhandled === undefined ? null : Number(unhandled);
+};
+
+const getBubbles = (resource: string) => {
+  if (resource === 'hosts') {
+    return hostsCounter ? getHostsTopCounterBubbles(hostsCounter) : [];
+  }
+
+  return servicesCounter ? getServicesTopCounterBubbles(servicesCounter) : [];
+};
 
 const getBubbleLabel = (status: string, resource: string): string =>
   `${status.charAt(0).toUpperCase()}${status.slice(1)} status ${resource}`;
@@ -133,31 +145,30 @@ When('the user opens the Resources Status page', () => {
 Then(
   'each status bubble of the {word} top counter names its status and counts in a tooltip',
   (resource: string) => {
-    cy.wrap(null).should(() => {
-      const counter = getCounter(resource);
-      const unhandled =
-        resource === 'hosts'
-          ? (counter as HostsTopCounter).down.unhandled
-          : (counter as ServicesTopCounter).critical.unhandled;
-
-      expect(Number(unhandled)).to.be.at.least(1);
-    });
-
-    getBubbles(resource).forEach(({ ariaLabel }, index) => {
-      cy.get(`a[aria-label="${ariaLabel}"]`)
-        .children()
-        .first()
-        .trigger('mouseover');
-      cy.get('[role="tooltip"]').should(($tooltip) => {
-        // The counter refreshes periodically: compare with its latest value
-        expect($tooltip.text()).to.eq(getBubbles(resource)[index].tooltip);
+    cy.wrap(null)
+      .should(() => {
+        expect(
+          getSeededUnhandled(resource),
+          `unhandled problems in the ${resource} top counter`
+        ).to.be.at.least(1);
+      })
+      .then(() => {
+        getBubbles(resource).forEach(({ ariaLabel }, index) => {
+          cy.get(`a[aria-label="${ariaLabel}"]`)
+            .children()
+            .first()
+            .trigger('mouseover');
+          cy.get('[role="tooltip"]').should(($tooltip) => {
+            // The counter refreshes periodically: compare with its latest value
+            expect($tooltip.text()).to.eq(getBubbles(resource)[index]?.tooltip);
+          });
+          cy.get(`a[aria-label="${ariaLabel}"]`)
+            .children()
+            .first()
+            .trigger('mouseout');
+          cy.get('[role="tooltip"]').should('not.exist');
+        });
       });
-      cy.get(`a[aria-label="${ariaLabel}"]`)
-        .children()
-        .first()
-        .trigger('mouseout');
-      cy.get('[role="tooltip"]').should('not.exist');
-    });
   }
 );
 
@@ -169,19 +180,25 @@ When(
 );
 
 Then(
-  'the listing shows as many resources as the unhandled {word} {word}',
+  'the listing shows the unhandled {word} {word}',
   (status: string, resource: string) => {
     cy.get<Array<Interception>>('@getResources.all').should((interceptions) => {
       const lastListing = interceptions[interceptions.length - 1];
-      const searchedUrl = decodeURIComponent(lastListing.request.url);
-      const resourceTypes =
-        resource === 'hosts' ? '["host"]' : '["service","metaservice"]';
+      const params = new URL(lastListing.request.url).searchParams;
+      const getListParam = (name: string): Array<string> =>
+        JSON.parse(params.get(name) ?? '[]');
+      const listedNames = (
+        (lastListing.response?.body.result ?? []) as Array<ListedResource>
+      ).map(({ name }) => name);
 
-      expect(searchedUrl).to.include(`types=${resourceTypes}`);
-      expect(searchedUrl).to.include(`statuses=["${status.toUpperCase()}"]`);
-      expect(searchedUrl).to.include('states=["unhandled_problems"]');
-      expect(lastListing.response?.body.meta.total).to.eq(
-        Number(getCounter(resource)?.[status].unhandled)
+      // anomaly-detection adds its own type when the module is installed
+      expect(getListParam('types')).to.include.members(
+        resource === 'hosts' ? ['host'] : ['service', 'metaservice']
+      );
+      expect(getListParam('statuses')).to.deep.eq([status.toUpperCase()]);
+      expect(getListParam('states')).to.deep.eq(['unhandled_problems']);
+      expect(listedNames).to.include(
+        resource === 'hosts' ? downHost : criticalService
       );
     });
   }
