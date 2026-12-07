@@ -716,7 +716,7 @@ Then(
 Then('every database migration should be executed', () => {
   const webUser = isAlma() ? 'apache' : 'www-data';
 
-  // Exits with an error when a set is refused or a legacy update script is still pending.
+  // Exits non-zero when a set cannot be read, is ignored or is refused.
   cy.execInContainer({
     command: `su ${webUser} -s /bin/bash -c "/usr/share/centreon/bin/console.new centreon:migrations:status"`,
     name: 'web'

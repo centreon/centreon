@@ -55,10 +55,7 @@ final class WizardStepsTest extends TestCase
         if ($db->fetchOne("SHOW TABLES LIKE 'doctrine_migration_versions'") !== false) {
             $db->executeStatement("DELETE FROM `doctrine_migration_versions` WHERE `version` LIKE '%Version19700101000000'");
         }
-        $db->executeStatement(
-            'DELETE FROM `modules_informations` WHERE `name` = :name',
-            QueryParameters::create([QueryParameter::string('name', self::MODULE)]),
-        );
+        $this->removeModule($db);
     }
 
     protected function tearDown(): void
@@ -355,12 +352,18 @@ final class WizardStepsTest extends TestCase
 
             $test($db);
         } finally {
-            $db->executeStatement(
-                'DELETE FROM `modules_informations` WHERE `name` = :name',
-                QueryParameters::create([QueryParameter::string('name', self::MODULE)]),
-            );
-            $filesystem->remove([$root . self::MODULE_PATH, $root . 'var/wizard-traversal']);
+            $this->removeModule($db);
         }
+    }
+
+    private function removeModule(\CentreonDB $db): void
+    {
+        $db->executeStatement(
+            'DELETE FROM `modules_informations` WHERE `name` = :name',
+            QueryParameters::create([QueryParameter::string('name', self::MODULE)]),
+        );
+        $root = dirname(__DIR__, 6) . '/';
+        (new Filesystem())->remove([$root . self::MODULE_PATH, $root . 'var/wizard-traversal']);
     }
 
     /**
