@@ -35,10 +35,14 @@ use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\Notificatio
 use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceDataProcessing;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceExtendedInformations;
+use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceMacro;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceNotificationOptionEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceNotifications;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceSchedulingOptions;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceStalkingOptionEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceCategory\ServiceCategoryId;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
+use App\MonitoringConfiguration\Domain\Aggregate\Trap\TrapId;
 use App\MonitoringConfiguration\Domain\Event\ServiceMassChanged;
 use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Aggregate\TriStateEnum;
@@ -94,8 +98,8 @@ final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInte
 
     /**
      * The form and the host, by legacy column and in legacy storage format, like {@see HostActivityLogFactory}.
-     * Service groups, categories, severity, traps and macros are left out, so no macro password is logged.
-     * The formats copy the Infrastructure write side's: change both together.
+     * The formats copy the Infrastructure write side's: change both together. The relations and the macros are
+     * logged under the keys of the legacy service form.
      *
      * @return array<string, string>
      */
@@ -115,7 +119,77 @@ final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInte
             'geo_coords' => (string) $service->extendedInformations?->geoCoordinates,
             'service_comment' => $service->extendedInformations->comment ?? '',
             'host_id' => (string) $service->hostId->value,
+            ...$this->relationDetails($service),
+            ...$this->macroDetails($service->checkOptions->macros),
         ];
+    }
+
+    /**
+     * Comma-joined ids, under the keys of the legacy service form, sorted: the relations are sets, so the same
+     * relations read back in another order do not show up as a change in Administration > Logs. The severity is
+     * the levelled category the form names `criticality_id`.
+     *
+     * @return array<string, string>
+     */
+    private function relationDetails(Service|ServiceMassChanged $service): array
+    {
+        return [
+            'criticality_id' => (string) $service->severityId?->value,
+            'service_sgs' => $this->joinIds($service->serviceGroupIds->toArray()),
+            'service_categories' => $this->joinIds($service->categoryIds->toArray()),
+            'service_traps' => $this->joinIds($service->trapIds->toArray()),
+        ];
+    }
+
+    /**
+     * @param array<ServiceGroupId|ServiceCategoryId|TrapId> $ids
+     */
+    private function joinIds(array $ids): string
+    {
+        $values = array_map(static fn (ServiceGroupId|ServiceCategoryId|TrapId $id): int => $id->value, $ids);
+        sort($values);
+
+        return implode(',', $values);
+    }
+
+    /**
+     * The macros in the format of the legacy service form (CentreonLogAction::prepareChanges()), which
+     * Administration > Logs knows how to render, like {@see HostActivityLogFactory}: the names and the values
+     * comma-joined, and the 0-based positions of the password macros in `refMacroPassword`, so that their values
+     * are shown masked. A password value is hashed rather than logged, like legacy does: a change of password
+     * still shows up, without the password itself. `refMacroPassword` is left out when there is no password
+     * macro, like legacy does: an empty value would be read as a position.
+     *
+     * Sorted by name, then value: a service's macros are a set, so the same macros read back in another order
+     * are not a change.
+     *
+     * @param list<ServiceMacro> $macros
+     *
+     * @return array<string, string>
+     */
+    private function macroDetails(array $macros): array
+    {
+        usort(
+            $macros,
+            static fn (ServiceMacro $left, ServiceMacro $right): int => [$left->name->value, $left->value]
+                <=> [$right->name->value, $right->value],
+        );
+
+        $passwordPositions = array_keys(array_filter($macros, static fn (ServiceMacro $macro): bool => $macro->isPassword));
+
+        $details = [
+            'macroInput' => implode(',', array_map(static fn (ServiceMacro $macro): string => $macro->name->value, $macros)),
+            'macroValue' => implode(',', array_map(
+                static fn (ServiceMacro $macro): string => $macro->isPassword ? md5($macro->value) : $macro->value,
+                $macros,
+            )),
+        ];
+
+        if ($passwordPositions !== []) {
+            $details['refMacroPassword'] = implode(',', $passwordPositions);
+        }
+
+        return $details;
     }
 
     /**

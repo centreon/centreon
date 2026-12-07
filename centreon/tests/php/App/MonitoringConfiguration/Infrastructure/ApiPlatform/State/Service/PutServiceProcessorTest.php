@@ -291,6 +291,52 @@ final class PutServiceProcessorTest extends ApiTestCase
     }
 
     /**
+     * A change limited to a service group and the macros writes a change line, with their details.
+     */
+    public function testAChangeOfTheRelationsAndMacrosOnlyIsLoggedWithTheirDetails(): void
+    {
+        $hostId = $this->insertHost($this->insertPoller());
+        $checkCommandId = $this->insertCommand('check', type: 2);
+        $serviceId = $this->insertService('web check', $hostId, $checkCommandId);
+        $groupId = $this->insertServiceGroup('web');
+        $this->login();
+        $payload = [
+            'name' => 'web check',
+            'host_id' => $hostId,
+            'activated' => true,
+            'check_options' => ['command_id' => $checkCommandId],
+        ];
+        $this->request('PUT', self::ENDPOINT . $serviceId, ['json' => $payload]);
+        self::assertResponseStatusCodeSame(200);
+        $linesBefore = $this->logActionCount($serviceId);
+
+        $this->request('PUT', self::ENDPOINT . $serviceId, ['json' => [
+            ...$payload,
+            'service_group_ids' => [$groupId],
+            'check_options' => ['command_id' => $checkCommandId, 'macros' => [
+                ['name' => 'port', 'value' => '8080', 'is_password' => false],
+                ['name' => 'token', 'value' => 'plain-secret', 'is_password' => true],
+            ]],
+        ]]);
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame($linesBefore + 1, $this->logActionCount($serviceId));
+        /** @var array<string, string> $details */
+        $details = $this->realTimeConnection->fetchAllKeyValue(
+            "SELECT field_name, field_value FROM log_action_modification
+             WHERE action_log_id = (
+                 SELECT MAX(action_log_id) FROM log_action WHERE object_id = ? AND object_type = 'service'
+             )",
+            [$serviceId],
+        );
+        self::assertSame((string) $groupId, $details['service_sgs'] ?? null);
+        self::assertSame('PORT,TOKEN', $details['macroInput'] ?? null);
+        // The password is never logged as such: Administration > Logs masks the position given in refMacroPassword.
+        self::assertSame('8080,' . md5('plain-secret'), $details['macroValue'] ?? null);
+        self::assertSame('1', $details['refMacroPassword'] ?? null);
+    }
+
+    /**
      * Moving the service to a host on another poller flags both pollers for export.
      */
     public function testAHostMoveFlagsBothPollers(): void

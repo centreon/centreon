@@ -96,8 +96,8 @@ final class ServiceActivityLogFactoryTest extends TestCase
     }
 
     /**
-     * The form and the host, in legacy columns and formats; service groups, categories, severity, traps and
-     * macros are not logged.
+     * The form, the host, the relations and the macros, in legacy columns and formats; a password macro is
+     * logged hashed, with its position in refMacroPassword so that Administration > Logs masks it.
      */
     public function testAddDetails(): void
     {
@@ -155,6 +155,13 @@ final class ServiceActivityLogFactoryTest extends TestCase
                 'geo_coords' => '48.85,2.35',
                 'service_comment' => 'a comment',
                 'host_id' => '7',
+                'criticality_id' => '71',
+                'service_sgs' => '81',
+                'service_categories' => '91',
+                'service_traps' => '101',
+                'macroInput' => 'TOKEN',
+                'macroValue' => md5('secret-value'),
+                'refMacroPassword' => '0',
             ],
             $activityLog->details,
         );
@@ -219,7 +226,7 @@ final class ServiceActivityLogFactoryTest extends TestCase
             $factory->create(ActionEnum::Add, $service, new Actor(id: new ActorId(1)), new \DateTimeImmutable())->details,
             $change->details,
         );
-        self::assertCount(45, $change->details);
+        self::assertCount(52, $change->details);
     }
 
     /**
@@ -233,7 +240,7 @@ final class ServiceActivityLogFactoryTest extends TestCase
     }
 
     /**
-     * The line carries the service's name and id; its own macros are left out.
+     * The line carries the service's name and id, and the same detail as a creation, relations and macros included.
      */
     public function testAMassChangeEventLogsTheWholeForm(): void
     {
@@ -248,6 +255,43 @@ final class ServiceActivityLogFactoryTest extends TestCase
             $factory->create(ActionEnum::Add, $service, new Actor(id: new ActorId(1)), new \DateTimeImmutable())->details,
             $line->details,
         );
+    }
+
+    /**
+     * The relations are sets: sorted, so that the same ones read back in another order are not a change. The macros
+     * are sorted by name, and refMacroPassword is left out when none is a password.
+     */
+    public function testItSortsTheRelationsAndTheMacros(): void
+    {
+        $service = new Service(
+            id: new ServiceId(42),
+            name: new ServiceName('web-check'),
+            hostId: new HostId(7),
+            hostActivated: true,
+            hostPollerId: null,
+            checkOptions: new ServiceCheckOptions(null, [], [
+                new ServiceMacro(new ServiceMacroName('PORT'), '22', isPassword: false),
+                new ServiceMacro(new ServiceMacroName('OS'), 'linux', isPassword: false),
+            ]),
+            serviceGroupIds: new Collection([new ServiceGroupId(83), new ServiceGroupId(81)], ServiceGroupId::class),
+            categoryIds: new Collection([new ServiceCategoryId(92), new ServiceCategoryId(91)], ServiceCategoryId::class),
+            trapIds: new Collection([new TrapId(102), new TrapId(101)], TrapId::class),
+        );
+
+        $details = (new ServiceActivityLogFactory())->create(ActionEnum::Add, $service, new Actor(id: new ActorId(1)), new \DateTimeImmutable())->details;
+
+        self::assertSame(
+            ['', '81,83', '91,92', '101,102', 'OS,PORT', 'linux,22'],
+            [
+                $details['criticality_id'],
+                $details['service_sgs'],
+                $details['service_categories'],
+                $details['service_traps'],
+                $details['macroInput'],
+                $details['macroValue'],
+            ],
+        );
+        self::assertArrayNotHasKey('refMacroPassword', $details);
     }
 
     /**
