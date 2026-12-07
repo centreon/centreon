@@ -1,0 +1,101 @@
+name: db-image-trial
+
+# POC: compare the startup of the Centreon test stack across database images
+# (bitnami legacy, official MariaDB, Docker Hardened Images).
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/db-image-trial.yml"
+      - ".github/scripts/db-image-trial.sh"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions: {}
+
+env:
+  WEB_IMAGE: ghcr.io/centreon/centreon-web-slim-alma9-test:develop-27.01
+
+jobs:
+  list-dhi-tags:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check Docker Hub credentials
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          if [[ -z "$DOCKERHUB_USERNAME" ]]; then
+            echo "::error::DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets are required to pull from dhi.io"
+            exit 1
+          fi
+        shell: bash
+
+      - name: Login to dhi.io
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: List MariaDB tags
+        run: |
+          skopeo list-tags docker://dhi.io/mariadb | jq -r '.Tags[]' | grep -E '^(11\.8|11|latest)' | sort -V | tee tags.txt
+          {
+            echo "### dhi.io/mariadb tags (11.x)"
+            echo '```'
+            cat tags.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+  trial:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - bitnamilegacy/mariadb:11.8
+          - mariadb:11.8
+          - dhi.io/mariadb:11.8-debian13
+          - dhi.io/mariadb:11.8-debian13-dev
+        storage: [disk, tmpfs]
+    name: ${{ matrix.image }} ${{ matrix.storage }}
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Login to dhi.io
+        if: ${{ startsWith(matrix.image, 'dhi.io/') }}
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Login to ghcr.io
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull web image
+        run: docker pull -q "$WEB_IMAGE"
+        shell: bash
+
+      - name: Run the trial
+        env:
+          DB_IMAGE: ${{ matrix.image }}
+          STORAGE: ${{ matrix.storage }}
+          RUNS: "3"
+        run: bash .github/scripts/db-image-trial.sh "$DB_IMAGE" "$STORAGE"
+        shell: bash
