@@ -28,3 +28,7 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 
 - Pest is removed from the project and no Pest file remains.
 - No legacy code remains.
+
+## Relates to
+
+- [testing.md — Rules](../guide/testing.md#rules)

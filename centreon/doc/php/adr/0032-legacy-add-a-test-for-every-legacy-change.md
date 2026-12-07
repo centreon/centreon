@@ -29,3 +29,7 @@ A rename or a move that changes nothing at run time needs no test. When the chan
 ## When to Amend
 
 - No legacy code remains.
+
+## Relates to
+
+- [testing.md — Rules](../guide/testing.md#rules)

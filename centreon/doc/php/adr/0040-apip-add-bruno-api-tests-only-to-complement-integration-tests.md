@@ -26,3 +26,7 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 ## When to Amend
 
 - The integration test harness can no longer cover the HTTP round trip.
+
+## Relates to
+
+- [testing.md — Which test proves what](../guide/testing.md#which-test-proves-what)

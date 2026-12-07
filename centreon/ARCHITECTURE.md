@@ -25,8 +25,7 @@
 
 ### Tests
 
-- PHP tests: `tests/php/`, mirroring `src/`.
-- New PHP test files are PHPUnit `TestCase` classes, never Pest; an existing Pest file may take a new case.
+- PHP tests: `tests/php/`, mirroring `src/`. Run: [`tests/php/README.md`](tests/php/README.md). Write: [testing guide](doc/php/guide/testing.md).
 
 ## Frontend (React / TypeScript)
 
@@ -38,7 +37,7 @@
 
 ## Cross-stack tests
 
-API tests: `tests/api/`. E2E (Cypress): `tests/e2e/`. Performance: `tests/performance/`.
+API tests (Bruno): [`tests/api/`](tests/api/README.md). E2E (Cypress): `tests/e2e/`. Performance: `tests/performance/`.
 
 ## CI
 

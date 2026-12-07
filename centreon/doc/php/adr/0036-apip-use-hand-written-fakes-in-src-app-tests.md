@@ -32,3 +32,7 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 ## When to Amend
 
 - A recurring case appears where a fake cannot replace the dependency.
+
+## Relates to
+
+- [testing.md — Doubles](../guide/testing.md#doubles)
