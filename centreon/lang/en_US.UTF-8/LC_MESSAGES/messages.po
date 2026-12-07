@@ -281,7 +281,8 @@ msgstr "API calling the Central returned a Server exception"
 msgid "Aborted."
 msgstr "Aborted."
 
-#: centreon/www/install/menu_translation.php
+#: centreon/www/install/front_translate.php
+#: centreon/www/install/react_translation.php
 msgid "About"
 msgstr "About"
 
@@ -11602,6 +11603,7 @@ msgstr "Next check"
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Next page"
 msgstr "Next page"
@@ -13244,6 +13246,7 @@ msgstr "Previous"
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Previous page"
 msgstr "Previous page"
@@ -15805,6 +15808,10 @@ msgstr "Some database poller updates are not active; check your configuration"
 msgid "Some examples:"
 msgstr "Some examples:"
 
+#: centreon/www/include/monitoring/recurrentDowntime/downtime.php
+msgid "Some recurring downtimes were not processed because you don't have access to all of their resources"
+msgstr ""
+
 #: centreon/www/install/dashboard_widgets.php
 msgid "Sort by"
 msgstr "Sort by"
@@ -16754,16 +16761,16 @@ msgstr "The host of service (id: %d) is not defined"
 msgid "The host severity icon with id '%d' does not exist"
 msgstr "The host severity icon with id '%d' does not exist"
 
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+#, php-format
+msgid "The hours are applied in the %s timezone."
+msgstr "The hours are applied in the %s timezone."
+
 #: centreon/src/Core/Host/Application/Exception/HostException.php
 #: centreon/src/Core/HostTemplate/Application/Exception/HostTemplateException.php
 #, php-format
 msgid "The license does not allow the host templates with ID(s) '%s': they come from or inherit from licensed Monitoring Connectors, and the license is invalid or its host limit is reached"
 msgstr "The license does not allow the host templates with ID(s) '%s': they come from or inherit from licensed Monitoring Connectors, and the license is invalid or its host limit is reached"
-
-#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
-#, php-format
-msgid "The hours are applied in the %s timezone."
-msgstr "The hours are applied in the %s timezone."
 
 #: centreon/www/install/front_translate.php
 msgid "The message field should not be empty!"
@@ -19302,6 +19309,18 @@ msgstr "You can create two types of tokens: API tokens to manipulate Centreon ob
 msgid "You can use regular expression syntax to retrieve more relevant results"
 msgstr "You can use regular expression syntax to retrieve more relevant results"
 
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to disabled resources"
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to resources you don't have access to"
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply this downtime because this service is not linked to this host"
+msgstr ""
+
 #: centreon/www/class/centreonContact.class.php
 msgid "You can't change your password because the delay before changing password is not over."
 msgstr "You can't change your password because the delay before changing password is not over."
@@ -20141,6 +20160,14 @@ msgstr "{{label}} should be at least {{min}} characters long"
 
 #: centreon/www/install/front_translate.php
 msgid "{{name}} ({{level}})"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{status}} — {{total}} in total"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{status}} — {{unhandled}} unhandled out of {{total}}"
 msgstr ""
 
 #: centreon/www/install/front_translate.php

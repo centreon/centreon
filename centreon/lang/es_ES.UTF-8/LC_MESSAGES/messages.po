@@ -280,7 +280,8 @@ msgstr ""
 msgid "Aborted."
 msgstr "Abortada."
 
-#: centreon/www/install/menu_translation.php
+#: centreon/www/install/front_translate.php
+#: centreon/www/install/react_translation.php
 msgid "About"
 msgstr "A proposito"
 
@@ -13135,6 +13136,7 @@ msgstr ""
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Next page"
 msgstr "Siguiente pagina"
@@ -13332,6 +13334,14 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/timeperiod/renderTimeperiod.php
 msgid "No time period selected"
 msgstr "Ningún período de tiempo seleccionado"
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "No timezone is set for this downtime. The first one found is used by default, in this order: host, poller, Centreon platform, server configuration."
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "No timezone is set in your user settings. The first one found is used by default, in this order: host, poller, Centreon platform, server configuration."
+msgstr ""
 
 #: centreon/src/Centreon/Domain/PlatformTopology/PlatformTopologyService.php
 #: centreon/src/Centreon/Domain/RemoteServer/RemoteServerService.php
@@ -14773,6 +14783,7 @@ msgstr "anterior"
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Previous page"
 msgstr "Pagina anterior"
@@ -17338,6 +17349,10 @@ msgstr ""
 msgid "Some examples:"
 msgstr ""
 
+#: centreon/www/include/monitoring/recurrentDowntime/downtime.php
+msgid "Some recurring downtimes were not processed because you don't have access to all of their resources"
+msgstr ""
+
 #: centreon/www/install/dashboard_widgets.php
 msgid "Sort by"
 msgstr ""
@@ -18351,6 +18366,11 @@ msgstr ""
 #: centreon/src/Core/HostSeverity/Application/Exception/HostSeverityException.php
 #, php-format
 msgid "The host severity icon with id '%d' does not exist"
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+#, php-format
+msgid "The hours are applied in the %s timezone."
 msgstr ""
 
 #: centreon/src/Core/Host/Application/Exception/HostException.php
@@ -20894,6 +20914,18 @@ msgstr ""
 msgid "You can use regular expression syntax to retrieve more relevant results"
 msgstr ""
 
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to disabled resources"
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to resources you don't have access to"
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply this downtime because this service is not linked to this host"
+msgstr ""
+
 #: centreon/www/class/centreonContact.class.php
 msgid "You can't change your password because the delay before changing password is not over."
 msgstr ""
@@ -21733,6 +21765,14 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "{{name}} ({{level}})"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{status}} — {{total}} in total"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{status}} — {{unhandled}} unhandled out of {{total}}"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
