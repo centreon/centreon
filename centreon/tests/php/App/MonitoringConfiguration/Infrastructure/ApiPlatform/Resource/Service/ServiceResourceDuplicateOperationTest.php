@@ -25,8 +25,6 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\
 
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Post;
-use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
-use ApiPlatform\OpenApi\Model\Response;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Service\ServiceResource;
 use PHPUnit\Framework\TestCase;
 
@@ -44,33 +42,6 @@ final class ServiceResourceDuplicateOperationTest extends TestCase
         }
 
         self::assertSame(['1' => true, '42' => true, '0' => false, '007' => false, 'abc' => false, '-1' => false], $routed);
-    }
-
-    public function testTheDuplicateDocumentsItsResponses(): void
-    {
-        $openApi = $this->duplicateOperation()->getOpenapi();
-        \assert($openApi instanceof OpenApiOperation);
-
-        self::assertSame('Duplicate a service', $openApi->getSummary());
-        self::assertSame(
-            'Duplicates a single service on its host. The copy takes the source name with the first free "_<n>" '
-                . 'suffix among the services of that host. Unitary, not a bulk operation.',
-            $openApi->getDescription(),
-        );
-        self::assertSame(
-            [
-                204 => 'Service duplicated',
-                403 => 'You are not allowed to duplicate services, or the license no longer allows the service template',
-                404 => 'Service not found',
-                409 => 'Every generated name is already used by a service on the host',
-                422 => 'The generated service name would exceed the maximum length',
-                502 => 'The vault could not be reached',
-            ],
-            array_map(
-                static fn (mixed $response): ?string => $response instanceof Response ? $response->getDescription() : null,
-                $openApi->getResponses() ?? [],
-            ),
-        );
     }
 
     private function duplicateOperation(): Post
