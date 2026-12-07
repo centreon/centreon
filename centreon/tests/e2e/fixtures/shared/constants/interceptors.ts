@@ -64,6 +64,8 @@ export const INTERCEPTORS = {
     step5_upgrade: '/centreon/install/step_upgrade/step5.php',
     upgrade_modules:
       '/centreon/install/step_upgrade/process/process_modules.php',
+    upgrade_migrations:
+      '/centreon/install/step_upgrade/process/process_migrations.php',
     centreon_configuration_timezone: '/centreon/include/common/webServices/rest/internal.php?object=centreon_configuration_timezone',
     centreon_performance_service: '/centreon/include/common/webServices/rest/internal.php?object=centreon_performance_service',
     centreon_configuration_meta: '/centreon/include/common/webServices/rest/internal.php?object=centreon_configuration_meta',

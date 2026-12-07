@@ -9,6 +9,9 @@ const dateBeforeLogin = new Date();
 const localPackageDirectory = 'fixtures/packages';
 const outdatedModule = 'centreon-e2e-outdated';
 const containerPackageDirectory = '/tmp/packages-update-centreon';
+const failingMigration = 'Version20991231235959';
+const configurationMigrationsDirectory =
+  '/usr/share/centreon/migrations/configuration';
 
 const getCentreonPreviousMajorVersion = (majorVersionFrom: string): string => {
   const match = majorVersionFrom.match(/^(\d+)\.(\d+)$/);
@@ -592,8 +595,8 @@ When('a module is outdated', () => {
   });
 });
 
-When('administrator runs the update procedure', () => {
-  prepareUpdateFileForUpgrade().then(() => {
+const startUpdateProcedure = (): Cypress.Chainable => {
+  return prepareUpdateFileForUpgrade().then(() => {
     cy.visit('/');
 
     cy.wait('@getStep1', { timeout: 60000 }).then(() => {
@@ -625,26 +628,32 @@ When('administrator runs the update procedure', () => {
 
     // button is disabled during 3s in order to read documentation
     cy.get('#next', { timeout: 15000 }).should('be.enabled').click();
-
-    cy.wait('@generatingCache')
-      .get('span[style]', { timeout: 15000 })
-      .each((span) => {
-        cy.wrap(span).should('have.text', 'OK');
-      });
-    cy.get('.btc.bt_info', { timeout: 15000 }).should('be.visible').click();
-
-    cy.wait('@getStep5');
-    cy.contains('Congratulations');
-
-    // disable statistics if checkbox is available (only on upgrade to new major version)
-    cy.get('body').then((body) => {
-      if (body.find('#send_statistics').length) {
-        cy.get('#send_statistics').uncheck({ force: true });
-      }
-    });
-
-    cy.get('.btc.bt_success').should('be.visible').click();
   });
+};
+
+const finishUpdateProcedure = (): void => {
+  cy.wait('@generatingCache')
+    .get('span[style]', { timeout: 15000 })
+    .each((span) => {
+      cy.wrap(span).should('have.text', 'OK');
+    });
+  cy.get('.btc.bt_info', { timeout: 15000 }).should('be.visible').click();
+
+  cy.wait('@getStep5');
+  cy.contains('Congratulations');
+
+  // disable statistics if checkbox is available (only on upgrade to new major version)
+  cy.get('body').then((body) => {
+    if (body.find('#send_statistics').length) {
+      cy.get('#send_statistics').uncheck({ force: true });
+    }
+  });
+
+  cy.get('.btc.bt_success').should('be.visible').click();
+};
+
+When('administrator runs the update procedure', () => {
+  startUpdateProcedure().then(finishUpdateProcedure);
 });
 
 Then(
@@ -743,6 +752,92 @@ Then('every database migration should be executed', () => {
       });
     });
   });
+});
+
+const platformVersionQuery =
+  "SELECT `value` FROM informations WHERE `key` = 'version'";
+
+const failingMigrationWritesQuery =
+  "SELECT COUNT(*) AS written FROM options WHERE `key` = 'e2e_failing_migration'";
+
+const failingMigrationRecordsQuery = `SELECT COUNT(*) AS recorded FROM doctrine_migration_versions WHERE version LIKE '%${failingMigration}'`;
+
+When('a database migration fails', () => {
+  cy.execInContainer({
+    command: `mkdir -p ${configurationMigrationsDirectory}`,
+    name: 'web'
+  });
+  cy.copyToContainer({
+    destination: `${configurationMigrationsDirectory}/${failingMigration}.php`,
+    source: `./fixtures/migrations/${failingMigration}.php`,
+    type: CopyToContainerContentType.File
+  });
+});
+
+When(
+  'administrator runs the update procedure up to the database migrations',
+  () => {
+    startUpdateProcedure();
+  }
+);
+
+Then('the update procedure should stop on the failing migration', () => {
+  cy.wait('@migrateDatabases', { timeout: 120000 });
+  cy.get('td[name="migrations"]')
+    .should('contain', failingMigration)
+    .and('contain', 'failed');
+  cy.get('#troubleshoot').should('be.visible');
+  cy.get('#refresh').should('be.visible');
+  cy.get('#next').should('be.hidden');
+});
+
+Then(
+  'the platform version should stay at the one of the legacy scripts',
+  () => {
+    // Each legacy script adds a "<from> to <to>" row: the last <to> is the version they reached.
+    cy.get('#step_contents td').then((cells) => {
+      const legacyVersions = cells
+        .toArray()
+        .map((cell) => cell.textContent?.match(/^(\S+) to (\S+)$/)?.[2])
+        .filter((version): version is string => version !== undefined);
+      const legacyVersion =
+        legacyVersions.pop() ?? Cypress.env('installed_version');
+
+      cy.requestOnDatabase({
+        database: 'centreon',
+        query: platformVersionQuery
+      }).then(([rows]) => {
+        expect(rows[0].value).to.equal(legacyVersion);
+      });
+    });
+  }
+);
+
+Then('the failing migration should leave no trace in the database', () => {
+  cy.requestOnDatabase({
+    database: 'centreon',
+    query: failingMigrationWritesQuery
+  }).then(([rows]) => {
+    expect(Number(rows[0].written)).to.equal(0);
+  });
+  cy.requestOnDatabase({
+    database: 'centreon',
+    query: failingMigrationRecordsQuery
+  }).then(([rows]) => {
+    expect(Number(rows[0].recorded)).to.equal(0);
+  });
+});
+
+When('the failing migration is removed', () => {
+  cy.execInContainer({
+    command: `rm -f ${configurationMigrationsDirectory}/${failingMigration}.php`,
+    name: 'web'
+  });
+});
+
+When('administrator resumes the update procedure', () => {
+  cy.get('#refresh').click();
+  finishUpdateProcedure();
 });
 
 Then('the outdated module should be upgraded', () => {
