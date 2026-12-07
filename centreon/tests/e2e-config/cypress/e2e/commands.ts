@@ -705,10 +705,28 @@ Cypress.Commands.add(
       });
 });
 
+// Set on the first failed attempt of the spec, retried or not.
+let hasFailedTest = false;
+
+Cypress.on('fail', (error) => {
+  hasFailedTest = true;
+
+  throw error;
+});
+
 Cypress.Commands.add('stopContainers', (): Cypress.Chainable => {
   cy.log('Stopping containers ...');
 
   const name = 'web';
+
+  // Logs are only uploaded when the job fails: skip the copy when nothing failed.
+  if (!hasFailedTest) {
+    return cy.visitEmptyPage().task(
+      'stopContainers',
+      {},
+      { timeout: 600000 }
+    );
+  }
 
   return cy
     .visitEmptyPage()

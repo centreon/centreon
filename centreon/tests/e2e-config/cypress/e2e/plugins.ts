@@ -35,6 +35,21 @@ export default (
     return launchOptions;
   });
 
+  // In CI, drop the video of a spec without any failed attempt: it is not compressed nor uploaded.
+  on('after:spec', (_spec, results) => {
+    if (!process.env.CI || !results?.video) {
+      return;
+    }
+
+    const hasFailedAttempt = results.tests.some((test) =>
+      test.attempts.some((attempt) => attempt.state === 'failed')
+    );
+
+    if (!hasFailedAttempt) {
+      fs.rmSync(results.video, { force: true });
+    }
+  });
+
   on('after:run', (results) => {
     const testRetries: { [key: string]: Number } = {};
     if ('runs' in results) {
