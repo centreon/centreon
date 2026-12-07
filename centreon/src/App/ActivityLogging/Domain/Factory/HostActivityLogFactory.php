@@ -146,7 +146,8 @@ final readonly class HostActivityLogFactory implements ActivityLogFactoryInterfa
      * The macros in the format of the legacy host form (CentreonLogAction::prepareChanges()), sorted by name
      * since they are a set: names and values comma-joined, password values hashed like legacy does, and their
      * 0-based positions in `refMacroPassword` (left out when empty) so that Administration > Logs masks them.
-     * A vaulted password logs its unchanged `secret::` reference: the secret is not fingerprinted on purpose.
+     * A vaulted password logs the hash of its unchanged `secret::` reference: the secret itself is not
+     * fingerprinted, on purpose.
      *
      * @param list<HostMacro> $macros
      *

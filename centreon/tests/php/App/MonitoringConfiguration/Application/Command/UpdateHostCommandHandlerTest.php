@@ -1389,6 +1389,29 @@ final class UpdateHostCommandHandlerTest extends KernelTestCase
         self::assertTrue($events[0]->loggable);
     }
 
+    /**
+     * A disable that comes with a relation change writes both lines: the disable and the change.
+     */
+    public function testADisableWithARelationChangeIsLoggedTwice(): void
+    {
+        $this->addPoller(1);
+        $this->hostGroupRepository->hostGroups[1] = new HostGroup(new HostGroupId(1), new HostGroupName('g1'));
+        $this->hostGroupRepository->hostGroups[2] = new HostGroup(new HostGroupId(2), new HostGroupName('g2'));
+        $this->seedHost(10, activated: true, hostGroupIds: new Collection([new HostGroupId(1)], HostGroupId::class));
+
+        ($this->handler)($this->command(
+            10,
+            activated: false,
+            hostGroupIds: new Collection([new HostGroupId(1), new HostGroupId(2)], HostGroupId::class),
+        ));
+
+        self::assertTrue($this->eventBus->shouldHaveDispatched(HostDisabled::class));
+        /** @var list<HostUpdated> $events */
+        $events = $this->eventBus->getDispatchedEvents(HostUpdated::class);
+        self::assertCount(1, $events);
+        self::assertTrue($events[0]->loggable);
+    }
+
     public function testItFiresALoggableUpdateWhenALoggedFieldChanges(): void
     {
         $this->addPoller(1);

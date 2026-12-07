@@ -297,7 +297,8 @@ final readonly class UpdateHostCommandHandler
         $snmpCommunityRewritten = $this->isRewrittenInVault($command->snmpCommunity);
 
         $activationFlipped = $existingHost->activated !== $host->activated;
-        // Every property but the activation is logged, the relations and the macros included.
+        // Any change but an activation flip, which gets its own line, is logged, the relations and the macros
+        // included.
         $loggedChange = $snmpCommunityRewritten
             || $passwordRewritten
             || ! $host->hasSameConfigurationAs($existingHost)

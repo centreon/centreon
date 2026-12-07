@@ -337,6 +337,26 @@ final class HostActivityLogFactoryTest extends TestCase
         self::assertNotContains('plain-secret', $details);
     }
 
+    /**
+     * A vaulted password is hashed like any other: its `secret::` reference never reaches the log as such.
+     */
+    public function testItHashesTheVaultReferenceOfAPassword(): void
+    {
+        $reference = 'secret::vault::monitoring/hosts/host-uuid::_HOSTTOKEN';
+        $host = $this->host(
+            null,
+            checkOptions: new CheckOptions(null, macros: [
+                new HostMacro(new HostMacroName('TOKEN'), $reference, isPassword: true),
+            ]),
+        );
+
+        $details = $this->create(ActionEnum::Add, $host)->details;
+
+        self::assertSame(md5($reference), $details['macroValue']);
+        self::assertSame('0', $details['refMacroPassword']);
+        self::assertNotContains($reference, $details);
+    }
+
     public function testItLeavesOutThePasswordPositionsWhenNoMacroIsAPassword(): void
     {
         $host = $this->host(
