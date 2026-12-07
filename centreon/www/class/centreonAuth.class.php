@@ -462,6 +462,18 @@ class CentreonAuth
             $authResources[$index] = $row['ar_id'];
         }
 
+        // A contact linked to a directory account is only checked against its own configuration
+        if (! empty($this->userInfos['contact_ldap_dn'])) {
+            $contactArId = (int) ($this->userInfos['ar_id'] ?? 0);
+            $authResources = in_array($contactArId, array_map('intval', $authResources), true) ? [$contactArId] : [];
+            if ($authResources === []) {
+                // Its configuration is disabled or deleted
+                $this->passwdOk = self::PASSWORD_INVALID;
+
+                return;
+            }
+        }
+
         foreach ($authResources as $arId) {
             if ($autoImport && ! isset($this->ldap_auto_import[$arId])) {
                 continue;
