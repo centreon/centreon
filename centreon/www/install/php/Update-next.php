@@ -19,8 +19,10 @@
  *
  */
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ConnectionInterface;
 use Adaptation\Database\Connection\Exception\ConnectionException;
+use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use Adaptation\Log\LoggerUpgrade;
 
 require_once __DIR__ . '/../../../bootstrap.php';
@@ -66,6 +68,90 @@ $removeAboutTopology = function () use ($pearDB, &$errorMessage, $version): void
     );
 };
 
+$enlargeContactPagerAndAddressColumns = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to enlarge the pager and address columns of the contact table';
+    LoggerUpgrade::create()->info($version, 'Enlarging the pager and address columns of the contact table to 1024');
+
+    // Webhook URLs (e.g. Microsoft Teams) used as notification targets are longer than the previous sizes
+    $columnsToEnlarge = [];
+    foreach (
+        [
+            'contact_pager',
+            'contact_address1',
+            'contact_address2',
+            'contact_address3',
+            'contact_address4',
+            'contact_address5',
+            'contact_address6',
+        ] as $column
+    ) {
+        $length = $pearDB->fetchOne(
+            <<<'SQL'
+                SELECT `CHARACTER_MAXIMUM_LENGTH`
+                FROM `INFORMATION_SCHEMA`.`COLUMNS`
+                WHERE `TABLE_SCHEMA` = :dbName
+                    AND `TABLE_NAME` = 'contact'
+                    AND `COLUMN_NAME` = :columnName
+                SQL,
+            QueryParameters::create([
+                QueryParameter::string('dbName', $pearDB->getConnectionConfig()->getDatabaseNameConfiguration()),
+                QueryParameter::string('columnName', $column),
+            ])
+        );
+        // Never shrink a column already enlarged
+        if ($length !== false && (int) $length < 1024) {
+            $columnsToEnlarge[] = $column;
+        }
+    }
+
+    if ($columnsToEnlarge === []) {
+        LoggerUpgrade::create()->info($version, 'Pager and address columns of the contact table already enlarged, skipping');
+
+        return;
+    }
+
+    $pearDB->executeStatement(
+        'ALTER TABLE `contact` ' . implode(
+            ', ',
+            array_map(
+                static fn (string $column): string => "MODIFY COLUMN `{$column}` VARCHAR(1024) DEFAULT NULL",
+                $columnsToEnlarge
+            )
+        )
+    );
+
+    LoggerUpgrade::create()->info($version, 'Enlarged columns of the contact table: ' . implode(', ', $columnsToEnlarge));
+};
+
+$decodeContactPagerAndAddressAmpersands = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to restore the ampersands of the contact pager and address values';
+    LoggerUpgrade::create()->info($version, 'Restoring the ampersands HTML-encoded in the contact pager and address values');
+
+    // The contact form used to store these values HTML-encoded, which broke the URLs passed to the notification commands.
+    // A single pass: a value entered as "&amp;" by the user, stored as "&amp;amp;", is restored as "&amp;".
+    $updatedContacts = $pearDB->update(
+        <<<'SQL'
+            UPDATE `contact`
+            SET `contact_pager` = REPLACE(`contact_pager`, '&amp;', '&'),
+                `contact_address1` = REPLACE(`contact_address1`, '&amp;', '&'),
+                `contact_address2` = REPLACE(`contact_address2`, '&amp;', '&'),
+                `contact_address3` = REPLACE(`contact_address3`, '&amp;', '&'),
+                `contact_address4` = REPLACE(`contact_address4`, '&amp;', '&'),
+                `contact_address5` = REPLACE(`contact_address5`, '&amp;', '&'),
+                `contact_address6` = REPLACE(`contact_address6`, '&amp;', '&')
+            WHERE `contact_pager` LIKE '%&amp;%'
+                OR `contact_address1` LIKE '%&amp;%'
+                OR `contact_address2` LIKE '%&amp;%'
+                OR `contact_address3` LIKE '%&amp;%'
+                OR `contact_address4` LIKE '%&amp;%'
+                OR `contact_address5` LIKE '%&amp;%'
+                OR `contact_address6` LIKE '%&amp;%'
+            SQL
+    );
+
+    LoggerUpgrade::create()->info($version, "Ampersands restored for {$updatedContacts} contact(s)");
+};
+
 try {
     LoggerUpgrade::create()->info($version, "Starting upgrade script for version {$version}");
 
@@ -75,6 +161,7 @@ try {
 
     // DDL statements for configuration database
     // TODO add your function calls to update the configuration database structure here
+    $enlargeContactPagerAndAddressColumns();
 
     // Transactional queries for configuration database
     $errorMessage = 'Unable to start the configuration database transaction';
@@ -84,6 +171,7 @@ try {
 
     // TODO add your function calls to update the configuration database data here
     $removeAboutTopology();
+    $decodeContactPagerAndAddressAmpersands();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();

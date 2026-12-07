@@ -2029,6 +2029,13 @@ function sanitizeFormContactParameters(array $ret): array
             ->getString();
     };
 
+    // Values used as is in the engine configuration: tags removed, HTML escaped at display only
+    $removeTags = static function (?string $value): string {
+        return HtmlSanitizer::createFromString($value ?? '')
+            ->removeTags()
+            ->getString();
+    };
+
     foreach ($ret as $inputName => $inputValue) {
         switch ($inputName) {
             case 'timeperiod_tp_id':
@@ -2146,9 +2153,15 @@ function sanitizeFormContactParameters(array $ret): array
                 break;
             case 'contact_autologin_key':
             case 'contact_email':
-            case 'contact_pager':
             case 'contact_comment':
             case 'contact_ldap_dn':
+                if (
+                    ($inputValue = $sanitize((string) $inputValue)) !== ''
+                ) {
+                    $bindParams[':' . $inputName] = [PDO::PARAM_STR => $inputValue];
+                }
+                break;
+            case 'contact_pager':
             case 'contact_address1':
             case 'contact_address2':
             case 'contact_address3':
@@ -2156,7 +2169,7 @@ function sanitizeFormContactParameters(array $ret): array
             case 'contact_address5':
             case 'contact_address6':
                 if (
-                    ($inputValue = $sanitize((string) $inputValue)) !== ''
+                    ($inputValue = $removeTags((string) $inputValue)) !== ''
                 ) {
                     $bindParams[':' . $inputName] = [PDO::PARAM_STR => $inputValue];
                 }
