@@ -104,6 +104,28 @@ final class WizardStepsTest extends TestCase
         });
     }
 
+    public function testTheUpgradeWizardSkipsAModuleAlreadyUpgraded(): void
+    {
+        $marker = dirname(__DIR__, 6) . '/' . self::MODULE_PATH . '/upgraded';
+        $this->withModule(
+            self::MODULE_PATH,
+            sprintf("<?php\nfile_put_contents(%s, '');\n", var_export($marker, true)),
+            function (\CentreonDB $db) use ($marker): void {
+                // Upgraded meanwhile as the dependency of an earlier module.
+                $db->executeStatement(
+                    "UPDATE `modules_informations` SET `mod_release` = '1.0.1' WHERE `name` = :name",
+                    QueryParameters::create([QueryParameter::string('name', self::MODULE)]),
+                );
+
+                self::assertSame(
+                    ['result' => 0, 'msg' => 'OK'],
+                    $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'update', 'id' => self::MODULE]),
+                );
+                self::assertFileDoesNotExist($marker);
+            },
+        );
+    }
+
     public function testTheUpgradeWizardReportsAnUnknownModule(): void
     {
         self::assertSame(

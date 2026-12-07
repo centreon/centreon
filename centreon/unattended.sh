@@ -1697,7 +1697,7 @@ function play_update_api () {
 			--request POST \
 			--header "centreon-auth-token: ${tokenv1}"
 		status=$(jq '.status' "$api_body") || true
-		status_message=$(jq '.result.message' "$api_body") || true
+		status_message=$(jq -r '.result.message // empty' "$api_body") || true
 		if [[ "${API_HTTP_CODE}" != "200" ]]; then
 			log "WARN" "Error during update of ${module} module: HTTP ${API_HTTP_CODE}"
 		elif [[ "${status}" != "true" ]]; then
