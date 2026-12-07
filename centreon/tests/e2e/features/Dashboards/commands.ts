@@ -435,7 +435,7 @@ Cypress.Commands.add('getCellContent', (rowIndex, columnIndex) => {
 });
 
 Cypress.Commands.add('applyAcl', () => {
-  const apacheUser = Cypress.env('WEB_IMAGE_OS').includes('alma')
+  const apacheUser = Cypress.expose('WEB_IMAGE_OS').includes('alma')
     ? 'apache'
     : 'www-data';
 
