@@ -171,16 +171,15 @@ check() {
     not_success=$(jq -r '[.components // {} | to_entries[] | select(.value.state != "success") | "\(.key)=\(.value.state)"] | join(", ")' <<< "$global")
     [[ -z "$not_success" ]] \
       || refuse 3 "The latest bundle \`$BUNDLE\` is $BUNDLE_STATUS: $not_success. Re-run the failed component runs, or open a new bundle, then release."
-    # every declared repository reported and every expected component has a state, yet the stored
-    # status is not complete: written before the completion rule counted a bundle with nothing to build
+    # every declared repository reported (a record without bundle_repos declares none) and every expected
+    # component has a state, yet the stored status is not complete: written before the completion rule
+    # counted a bundle with nothing to build
     local missing
     missing=$(jq -r '
       ([.repos[]?.expected[]?] | unique) as $expected
       | ([.repos[]?.bundle_repos[]?] | unique) as $bundle_repos
-      | if ($bundle_repos | length) == 0 then "the declared repositories (their list is not recorded)"
-        else [($bundle_repos - (.repos // {} | keys))[] | "\(.) (not reported)"]
-             + [$expected[] as $c | select(.components[$c].state == null) | "\($c) (no state)"] | join(", ")
-        end' <<< "$global")
+      | [($bundle_repos - (.repos // {} | keys))[] | "\(.) (not reported)"]
+        + [$expected[] as $c | select(.components[$c].state == null) | "\($c) (no state)"] | join(", ")' <<< "$global")
     [[ -n "$missing" ]] \
       || refuse 3 "The latest bundle \`$BUNDLE\` is $BUNDLE_STATUS although every run of it has reported: its status was written before a bundle with nothing to build could complete. Open a new bundle, then release."
     refuse 3 "The latest bundle \`$BUNDLE\` is $BUNDLE_STATUS: still waiting for $missing. Wait for the runs of the bundle to finish (re-run any that stopped), then release."

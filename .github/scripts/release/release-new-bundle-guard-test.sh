@@ -111,7 +111,7 @@ bundle $L/20291200 2 incomplete "{\"centreon\": \"$C2\"}" '{"centreon-dsm": {"st
 run_case "3 latest bundle incomplete" 1 "centreon-dsm=failed. Re-run the failed component runs" release-29.97-next 20291200 release cloud
 run_case "3 override" 0 "would have refused (rule 3)" release-29.97-next 20291200 release cloud true
 bundle $L/20291200 2 incomplete "{\"centreon\": \"$C2\"}" '{"centreon-web": {"state": "success"}}'
-run_case "3 incomplete with no failed component" 1 "still waiting for the declared repositories (their list is not recorded). Wait for the runs" release-29.97-next 20291200 release cloud
+run_case "3 old record without bundle_repos, nothing missing" 1 "although every run of it has reported" release-29.97-next 20291200 release cloud
 jq -n --arg c "$C2" '{status: "incomplete", components: {},
   repos: {centreon: {commit: $c, expected: ["centreon-web"], bundle_repos: ["centreon", "centreon-collect"]}}}' \
   > "$S3/bundles/$L/20291200/2/global-build-status.json"
