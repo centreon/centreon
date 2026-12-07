@@ -133,12 +133,18 @@ fixPhpFpmDefaultPoolAclUsers() {
   fi
 }
 
-warnLegacyFcgiTcpProxy() {
-  # Kept (noreplace) Apache confs may still proxy to the old TCP pool.
-  local f
+warnLegacyPhpFpmTcpListener() {
+  # Kept (noreplace) pool or Apache files may still use the former TCP listener.
+  local f pool=/etc/php-fpm.d/centreon.conf
+  if [ "$1" != "rpm" ]; then
+    pool=/etc/php/@PHP_MIN_VERSION@/fpm/pool.d/centreon.conf
+  fi
+  if [ -f "$pool" ] && ! grep -Eq '^[[:space:]]*listen[[:space:]]*=[[:space:]]*/run/php-fpm/centreon\.sock[[:space:]]*$' "$pool"; then
+    echo "WARNING: $pool does not listen on /run/php-fpm/centreon.sock; set listen, listen.owner, listen.group and listen.mode as in the packaged file, then restart php-fpm." >&2
+  fi
   for f in /etc/httpd/conf.d/*.conf /etc/apache2/sites-available/*.conf; do
-    if [ -f "$f" ] && grep -q 'fcgi://127.0.0.1:9042' "$f"; then
-      echo "WARNING: $f still proxies to 127.0.0.1:9042; use unix:/run/php-fpm/centreon.sock|fcgi://localhost (see /usr/share/centreon/examples/centreon-apache.conf)."
+    if [ -f "$f" ] && grep -Eq '^[^#]*fcgi://[^/"]*:9042' "$f"; then
+      echo "WARNING: $f still proxies to the php-fpm TCP port 9042, the web interface will not answer; replace fcgi://127.0.0.1:9042 with unix:/run/php-fpm/centreon.sock|fcgi://localhost (see /usr/share/centreon/examples/centreon-apache.conf), then restart Apache." >&2
     fi
   done
 }
@@ -160,7 +166,7 @@ manageApacheAndPhpFpm() {
     systemctl restart php@PHP_MIN_VERSION@-fpm || :
     systemctl restart apache2 || :
   fi
-  warnLegacyFcgiTcpProxy
+  warnLegacyPhpFpmTcpListener "$1"
 }
 
 rebuildSymfonyCache() {

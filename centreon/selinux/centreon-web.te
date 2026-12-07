@@ -29,7 +29,6 @@ require {
 	type httpd_log_t;
 	type httpd_sys_content_t;
 	type httpd_sys_rw_content_t;
-	type unreserved_port_t;
 	type system_cronjob_t;
 	type unconfined_t;
 }
@@ -93,10 +92,6 @@ allow httpd_t centreon_web_t:dir { add_name remove_name write };
 allow httpd_t centreon_web_t:file { create getattr open read rename setattr write unlink map };
 allow httpd_t centreon_var_lib_t:dir { add_name create read remove_name rename rmdir write };
 allow httpd_t centreon_var_lib_t:file { append create getattr setattr lock open read rename setattr unlink write };
-
-# allowed php-fpm use the port 9042
-allow httpd_t unreserved_port_t:tcp_socket name_bind;
-allow httpd_t unreserved_port_t:tcp_socket name_connect;
 
 #============= systemd_logind_t ==============
 allow systemd_logind_t httpd_t:dbus send_msg;
