@@ -38,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           images=$( { for f in .github/docker/centreon-web/*/Dockerfile; do basename "$(dirname "$f")"; done; printf '%s\n' alma8 bookworm; } \
-            | sort -u | jq -R 'select(. != "") | "centreon-web-slim-\(.)-test"' | jq -sc .)
+            | sort -u | jq -R 'select(. != "") | "centreon-web-\(.)-test"' | jq -sc .)
           echo "Images: $images"
           echo "images=$images" >> "$GITHUB_OUTPUT"
         shell: bash

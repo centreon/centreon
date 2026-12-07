@@ -548,7 +548,6 @@ interface StartContainersProps {
   openidImage?: string;
   profiles?: Array<string>;
   samlImage?: string;
-  useSlim?: boolean;
   webOs?: string;
   webVersion?: string;
 }
@@ -568,7 +567,6 @@ Cypress.Commands.add(
     samlImage = `ghcr.io/centreon/centreon/keycloak:${Cypress.env(
       'SAML_IMAGE_VERSION'
     )}`,
-    useSlim = true,
     webOs = Cypress.env('WEB_IMAGE_OS'),
     webVersion = Cypress.env('WEB_IMAGE_VERSION')
   }: StartContainersProps = {}): Cypress.Chainable => {
@@ -580,9 +578,7 @@ Cypress.Commands.add(
       composeFilePath = `${cypressDir}/../../../.github/docker/docker-compose.yml`;
     }
 
-    const slimSuffix = useSlim ? '-slim' : '';
-
-    const webImage = `docker.centreon.com/centreon/${moduleName}${slimSuffix}-${webOs}:${webVersion}`;
+    const webImage = `docker.centreon.com/centreon/${moduleName}-${webOs}:${webVersion}`;
 
     const timeout = 1200_000; // 20 minutes because docker pull can be very slow (mainly keycloak)
     const cypressTaskTimeout = Cypress.config('taskTimeout') || 600_000;
@@ -1088,7 +1084,6 @@ declare global {
         moduleName,
         openidImage,
         profiles,
-        useSlim,
         webOs,
         webVersion
       }?: StartContainersProps) => Cypress.Chainable;
