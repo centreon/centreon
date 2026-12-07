@@ -87,7 +87,7 @@
     "msw-v2": "npm:msw@2.7.3",
     "nyc": "^17.1.0",
     "playwright": "1.63.0",
-    "postcss": "^8.5.3",
+    "postcss": "^8.5.23",
     "postcss-loader": "^8.1.1",
     "prettier": "^3.5.3",
     "process": "^0.11.10",
