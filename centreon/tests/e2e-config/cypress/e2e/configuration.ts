@@ -47,7 +47,6 @@ export default ({
     WEB_IMAGE_VERSION: webImageVersion
   };
 
-  // CYPRESS_<NAME> variables (CI, local runs) keep overriding the defaults.
   // Only known names: exposed values are readable from the browser.
   const exposedNames = [
     ...Object.keys(defaults),
@@ -55,18 +54,6 @@ export default ({
     'MYSQL_DB_CONFIGURATION',
     'MYSQL_DB_STORAGE'
   ];
-  const cypressVariables = Object.fromEntries(
-    exposedNames
-      .filter((name) => process.env[`CYPRESS_${name}`] !== undefined)
-      .map((name) => {
-        const value = process.env[`CYPRESS_${name}`] as string;
-
-        return [
-          name,
-          ['true', 'false'].includes(value) ? value === 'true' : value
-        ];
-      })
-  );
 
   return defineConfig({
     chromeWebSecurity: false,
@@ -91,22 +78,18 @@ export default ({
             return null;
           },
         });
-        // --env and cypress.env.json values only land in env: keep them
-        // overriding the known names, unless set explicitly with --expose.
+        // CYPRESS_<NAME>, --env and cypress.env.json values land in env, typed
+        // as Cypress.env() returned them: they override the defaults, unless
+        // the name is set explicitly with --expose.
         const { resolved } = config as unknown as {
-          resolved: Record<string, Record<string, { from: string }>>;
+          resolved?: Record<string, Record<string, { from: string }>>;
         };
         exposedNames.forEach((name) => {
-          const envSource = resolved.env?.[name]?.from;
           if (
-            (envSource === 'cli' || envSource === 'envFile') &&
-            resolved.expose?.[name]?.from !== 'cli'
+            config.env[name] !== undefined &&
+            resolved?.expose?.[name]?.from !== 'cli'
           ) {
-            const value = config.env[name];
-            // Cypress turns numeric strings into numbers: keep them as strings,
-            // like CYPRESS_<NAME> values.
-            config.expose[name] =
-              typeof value === 'number' ? String(value) : value;
+            config.expose[name] = config.env[name];
           }
         });
         await esbuildPreprocessor(on, config);
@@ -119,7 +102,7 @@ export default ({
       testIsolation: true,
     },
     env: { ...env },
-    expose: { ...defaults, ...cypressVariables },
+    expose: defaults,
     requestTimeout: 20000,
     retries: {
       openMode: 0,
