@@ -359,6 +359,26 @@ class CentreonAuth
     }
 
     /**
+     * Authentication against the given LDAP configuration
+     *
+     * @param int $arId
+     *
+     * @throws PDOException
+     * @return CentreonAuthLDAP
+     */
+    protected function createLdapAuthentication(int $arId): CentreonAuthLDAP
+    {
+        return new CentreonAuthLDAP(
+            $this->pearDB,
+            $this->CentreonLog,
+            $this->login,
+            $this->password,
+            $this->userInfos,
+            $arId
+        );
+    }
+
+    /**
      * @return mixed
      */
     protected function userExists()
@@ -449,14 +469,7 @@ class CentreonAuth
             if ($this->passwdOk == self::PASSWORD_VALID) {
                 break;
             }
-            $authLDAP = new CentreonAuthLDAP(
-                $this->pearDB,
-                $this->CentreonLog,
-                $this->login,
-                $this->password,
-                $this->userInfos,
-                $arId
-            );
+            $authLDAP = $this->createLdapAuthentication((int) $arId);
             $this->passwdOk = $authLDAP->checkPassword();
 
             if ($this->passwdOk == self::PASSWORD_VALID) {
