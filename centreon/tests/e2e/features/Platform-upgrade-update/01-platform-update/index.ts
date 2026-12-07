@@ -73,7 +73,7 @@ beforeEach(() => {
     return cy
       .startContainer({
         command: 'tail -f /dev/null',
-        image: `docker.centreon.com/centreon/centreon-web-dependencies-${Cypress.env(
+        image: `docker.centreon.com/centreon/centreon-web-dependencies-${Cypress.expose(
           'WEB_IMAGE_OS'
         )}:${major_version}`,
         name: 'web',
@@ -132,7 +132,7 @@ Given(
                 minorVersionIndex = stableMinorVersions.length - 1;
                 if (
                   stableMinorVersions[minorVersionIndex] ===
-                  Cypress.env('lastStableMinorVersion')
+                  Cypress.expose('lastStableMinorVersion')
                 ) {
                   return cy.stopContainer({ name: 'web' }).wrap('skipped');
                 }
@@ -158,7 +158,7 @@ Given(
           );
 
           const installedVersion = `${major_version}.${stableMinorVersions[minorVersionIndex]}`;
-          Cypress.env('installed_version', installedVersion);
+          Cypress.expose('installed_version', installedVersion);
           cy.log('installed_version', installedVersion);
 
           return installCentreon(installedVersion).then(() => {
