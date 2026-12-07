@@ -39,6 +39,7 @@ export default ({
 
   const defaults: Record<string, unknown> = {
     DATABASE_IMAGE: 'bitnamilegacy/mariadb:11.8',
+    IS_CI: isCI,
     OPENID_IMAGE_VERSION: process.env.MAJOR || '24.04',
     SAML_IMAGE_VERSION: process.env.MAJOR || '24.04',
     STABILITY: 'unstable',

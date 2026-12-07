@@ -6,8 +6,8 @@
 import fs from 'fs';
 import path from 'path';
 
-// GitHub Actions sets CI=true: any other value is a local run.
-export const isCI = process.env.CI === 'true';
+// CI=false or an empty value is a local run.
+export const isCI = /^(1|true)$/i.test(process.env.CI ?? '');
 
 export default (
   on: Cypress.PluginEvents,

@@ -712,27 +712,27 @@ Cypress.Commands.add(
 });
 
 // Set as soon as an attempt of the spec did not pass, retried or not.
-let hasFailedTest = false;
-let hasPassedTest = false;
+let rootSuite: Mocha.Suite | undefined;
 
-afterEach(function () {
-  if (this.currentTest?.state === 'passed') {
-    hasPassedTest = true;
-  } else {
-    hasFailedTest = true;
+beforeEach(function () {
+  let suite = this.currentTest?.parent;
+  while (suite?.parent) {
+    suite = suite.parent;
   }
+  rootSuite = suite;
 });
 
-// In an afterEach hook, also reads the current test: the hook above may not have run yet.
-// In an after hook there is no current test: no passed test means a before hook failed.
+const getTestStates = (suite: Mocha.Suite): Array<string | undefined> => [
+  ...suite.tests.map(({ state }) => state),
+  ...suite.suites.flatMap(getTestStates)
+];
+
+// True when at least one test of the spec passed and none failed so far, hooks included.
+// No started test means a before hook failed.
 const hasNothingFailed = (): boolean => {
-  const currentTest = (cy as any).state('runnable')?.ctx?.currentTest;
+  const states = rootSuite ? getTestStates(rootSuite) : [];
 
-  if (hasFailedTest) {
-    return false;
-  }
-
-  return currentTest ? currentTest.state === 'passed' : hasPassedTest;
+  return states.includes('passed') && !states.includes('failed');
 };
 
 Cypress.Commands.add('stopContainers', (): Cypress.Chainable => {
@@ -740,9 +740,9 @@ Cypress.Commands.add('stopContainers', (): Cypress.Chainable => {
 
   const name = 'web';
 
-  // Logs are only uploaded when the job fails: skip the copy when nothing failed.
+  // In CI, logs are only uploaded when the job fails: skip the copy when nothing failed.
   // A failure of the stop itself or of a later hook is not covered.
-  if (hasNothingFailed()) {
+  if (exposedValue('IS_CI') && hasNothingFailed()) {
     return cy.visitEmptyPage().task(
       'stopContainers',
       {},
