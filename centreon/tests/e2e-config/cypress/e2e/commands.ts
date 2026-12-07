@@ -705,14 +705,21 @@ Cypress.Commands.add(
       });
 });
 
-// Set on the first failed attempt of the spec, retried or not.
+// Set as soon as an attempt of the spec did not pass, retried or not.
 let hasFailedTest = false;
 
-Cypress.on('fail', (error) => {
-  hasFailedTest = true;
-
-  throw error;
+afterEach(function () {
+  if (this.currentTest?.state !== 'passed') {
+    hasFailedTest = true;
+  }
 });
+
+// Also reads the current test: stopContainers may run before the hook above, or after a failed before hook.
+const hasNothingFailed = (): boolean => {
+  const currentTest = (cy as any).state('runnable')?.ctx?.currentTest;
+
+  return !hasFailedTest && currentTest?.state === 'passed';
+};
 
 Cypress.Commands.add('stopContainers', (): Cypress.Chainable => {
   cy.log('Stopping containers ...');
@@ -720,7 +727,7 @@ Cypress.Commands.add('stopContainers', (): Cypress.Chainable => {
   const name = 'web';
 
   // Logs are only uploaded when the job fails: skip the copy when nothing failed.
-  if (!hasFailedTest) {
+  if (hasNothingFailed()) {
     return cy.visitEmptyPage().task(
       'stopContainers',
       {},
