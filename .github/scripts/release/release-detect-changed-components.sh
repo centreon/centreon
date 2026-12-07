@@ -11,9 +11,12 @@ COMPONENTS_FILE="$3"
 
 echo "[DEBUG] Using BASE_SHA $BASE_SHA and HEAD_SHA $HEAD_SHA for diff..."
 
-# Paths to identify changes in components, from the mapping read at the target ref
+# Paths to identify changes in components, from the mapping read at the target ref; the extras having
+# paths (libs) count too, under the key release-trigger-builds gives them: workflow name without extension
 declare -A COMPONENT_PATHS
-ENTRIES=$(jq -r '.components | to_entries[] | "\(.key)\t\(.value.paths | join(" "))"' "$COMPONENTS_FILE")
+ENTRIES=$(jq -r '(.components | to_entries[] | "\(.key)\t\(.value.paths | join(" "))"),
+  (.full_extras[]? | select((.paths // []) | length > 0)
+   | "\(.workflow | sub("\\.ya?ml$"; ""))\t\(.paths | join(" "))")' "$COMPONENTS_FILE")
 while IFS=$'\t' read -r component paths; do
   COMPONENT_PATHS[$component]="$paths"
 done <<< "$ENTRIES"
