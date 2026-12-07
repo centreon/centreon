@@ -1,5 +1,5 @@
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 
@@ -26,6 +26,10 @@ const Navigation = (): JSX.Element => {
   const navigation = useAtomValue(navigationAtom);
   const [isOpen, setIsOpen] = useAtom(isSidebarOpenAtom);
   const setIsPopoverOpen = useSetAtom(isNavigationPopoverOpenAtom);
+
+  // The menu unmounts in full screen: a popover open at that time must not
+  // keep blocking the Resource Status search options.
+  useEffect(() => () => setIsPopoverOpen(false), [setIsPopoverOpen]);
 
   const routes = useMemo(
     () => adaptNavigation(navigation?.result ?? [], t),

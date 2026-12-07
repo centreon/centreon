@@ -27,7 +27,7 @@ const Logo = ({ onClick, isMiniLogo }: Props): JSX.Element => {
   return (
     <button
       aria-label={t(labelCentreonLogo)}
-      className="flex cursor-pointer items-center border-0 bg-transparent p-0 pl-[10px] text-background-navigation dark:text-white"
+      className="flex cursor-pointer items-center border-0 bg-transparent p-0 pl-2.5 text-background-navigation dark:text-white"
       onClick={onClick}
       title={t(labelCentreonLogo)}
       type="button"

@@ -7,6 +7,8 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useId,
+  useRef,
   useState
 } from 'react';
 
@@ -17,7 +19,8 @@ import type {
 } from './models';
 import NavigationMenuItem from './NavigationMenuItem';
 import PanelIcon from './PanelIcon';
-import { SubRouteList } from './SubRoutes';
+import SubRouteList from './SubRouteList';
+import { focusClassName } from './styles';
 import { useExpandedEntry } from './useExpandedEntry';
 import { getEntryKey } from './utils';
 
@@ -36,22 +39,11 @@ const popoverOffset = 4;
 const viewportMargin = 8;
 const popoverMinHeight = 240;
 
-// The global scrollbar (grey thumb on a light track) is unreadable on the
-// menu background: a thin translucent thumb on a transparent track instead,
-// with a stable gutter so the content does not jump when it overflows.
-// Chromium draws its native scrollbar, arrows included, as soon as
-// scrollbar-color or scrollbar-width is set: where ::-webkit-scrollbar is
-// supported they are reset so that the arrow-less webkit styles apply.
-const scrollbarClassName = [
-  '[scrollbar-gutter:stable]',
-  '[scrollbar-color:rgb(255_255_255/0.22)_transparent] [scrollbar-width:thin] hover:[scrollbar-color:rgb(255_255_255/0.5)_transparent]',
-  'supports-[selector(::-webkit-scrollbar)]:[scrollbar-color:auto] supports-[selector(::-webkit-scrollbar)]:[scrollbar-width:auto] supports-[selector(::-webkit-scrollbar)]:hover:[scrollbar-color:auto]',
-  '[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar]:bg-transparent',
-  '[&::-webkit-scrollbar-button]:hidden',
-  '[&::-webkit-scrollbar-track]:bg-transparent',
-  '[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/22',
-  'hover:[&::-webkit-scrollbar-thumb]:bg-white/50'
-].join(' ');
+// The global thumb colour is unreadable on the menu background. The global
+// styles already make it thin: only its colour changes, through the standard
+// property and the webkit pseudo-element for browsers without it.
+const scrollbarClassName =
+  '[scrollbar-gutter:stable] [scrollbar-color:rgb(255_255_255/0.22)_transparent] [&::-webkit-scrollbar-thumb]:bg-white/22';
 
 // Even a thin scrollbar would push the icons of the collapsed rail off
 // centre: it scrolls without a visible scrollbar.
@@ -79,6 +71,8 @@ interface Popover {
   entry: RouteHierarchy;
   left: number;
   top: number;
+  /** The rail button that opened it, focused again on Escape. */
+  trigger: HTMLElement;
 }
 
 interface ToggleButtonProps {
@@ -99,7 +93,7 @@ const ToggleButton = ({
   isOpen ? (
     <button
       aria-label={labels.collapse}
-      className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-t-sm border-0 border-b border-white/18 bg-transparent p-2 text-white transition-colors duration-[120ms] hover:bg-white/12 dark:hover:bg-white/8"
+      className={`flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-t-sm border-0 border-b border-white/18 bg-transparent p-2 text-white transition-colors duration-120 hover:bg-white/12 dark:hover:bg-white/8 ${focusClassName}`}
       onClick={onClick}
       type="button"
     >
@@ -111,11 +105,11 @@ const ToggleButton = ({
   ) : (
     <button
       aria-label={labels.expand}
-      className="group flex size-11 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-white"
+      className={`group flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0 text-white ${focusClassName}`}
       onClick={onClick}
       type="button"
     >
-      <span className="flex size-7 items-center justify-center rounded-sm transition-colors duration-[120ms] group-hover:bg-white/16 dark:group-hover:bg-white/8">
+      <span className="flex size-7 items-center justify-center rounded-sm transition-colors duration-120 group-hover:bg-white/16 dark:group-hover:bg-white/8">
         <PanelIcon />
       </span>
     </button>
@@ -133,6 +127,8 @@ const NavigationMenu = ({
   selectedRoute
 }: NavigationMenuProps): ReactElement => {
   const [popover, setPopover] = useState<Popover | null>(null);
+  const popoverId = useId();
+  const popoverRef = useRef<HTMLElement>(null);
   const { expandedKey, toggle: toggleExpanded } = useExpandedEntry(
     routes,
     selectedRoute
@@ -166,7 +162,8 @@ const NavigationMenu = ({
       top: Math.max(
         viewportMargin,
         Math.min(top, window.innerHeight - popoverMinHeight)
-      )
+      ),
+      trigger: element
     });
   };
 
@@ -192,6 +189,19 @@ const NavigationMenu = ({
   };
 
   useEffect(() => {
+    if (isOpen) {
+      closePopover();
+    }
+  }, [isOpen, closePopover]);
+
+  // Keyboard users land on the popover entries, not on the next rail icons.
+  useEffect(() => {
+    popoverRef.current
+      ?.querySelector<HTMLElement>('a, button, [role="button"]')
+      ?.focus();
+  }, [popover?.entry]);
+
+  useEffect(() => {
     if (isNil(popover)) {
       return undefined;
     }
@@ -199,6 +209,7 @@ const NavigationMenu = ({
     const closeOnEscape = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         closePopover();
+        popover.trigger.focus();
       }
     };
 
@@ -247,6 +258,7 @@ const NavigationMenu = ({
                   onNavigate={navigate}
                   onToggleExpanded={(): void => toggleExpanded(key)}
                   onTogglePopover={togglePopover}
+                  popoverId={popoverId}
                 />
               );
             })}
@@ -257,6 +269,8 @@ const NavigationMenu = ({
             aria-label={popover.entry.label}
             className={`fixed z-[1000] flex w-53 flex-col overflow-y-auto rounded-md bg-background-navigation p-2 text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)] ${scrollbarClassName}`}
             data-testid="navigation-menu-popover"
+            id={popoverId}
+            ref={popoverRef}
             style={{
               left: popover.left,
               maxHeight: `calc(100vh - ${popover.top + viewportMargin}px)`,

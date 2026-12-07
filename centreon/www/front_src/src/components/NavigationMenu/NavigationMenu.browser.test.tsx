@@ -2,10 +2,20 @@ import { SvgIcon, type SvgIconProps } from '@mui/material';
 
 import { rs } from '@rstest/core';
 import { render } from '@test-setup/render';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { forwardRef, type MouseEvent, type ReactElement } from 'react';
+import {
+  forwardRef,
+  type MouseEvent,
+  type ReactElement,
+  useState
+} from 'react';
 
+import {
+  labelCollapseMenu,
+  labelExpandMenu,
+  labelMainNavigation
+} from '../../Navigation/translatedLabels';
 import type { RouteHierarchy } from './models';
 import NavigationMenu, { type NavigationMenuProps } from './NavigationMenu';
 
@@ -70,22 +80,26 @@ const routes: Array<RouteHierarchy> = [
 ];
 
 const labels = {
-  collapse: 'Close panel',
-  expand: 'Open panel',
-  navigation: 'Main navigation'
+  collapse: labelCollapseMenu,
+  expand: labelExpandMenu,
+  navigation: labelMainNavigation
 };
 
-const renderMenu = (
-  props: Partial<NavigationMenuProps> = {}
-): Record<
-  'onNavigate' | 'onPopoverOpenChange' | 'onToggle',
-  ReturnType<typeof rs.fn>
-> => {
+interface RenderedMenu {
+  onNavigate: ReturnType<typeof rs.fn>;
+  onPopoverOpenChange: ReturnType<typeof rs.fn>;
+  onToggle: ReturnType<typeof rs.fn>;
+  rerender: (props: Partial<NavigationMenuProps>) => void;
+}
+
+const renderMenu = (props: Partial<NavigationMenuProps> = {}): RenderedMenu => {
   const onNavigate = rs.fn();
   const onPopoverOpenChange = rs.fn();
   const onToggle = rs.fn();
 
-  render(
+  const renderWith = (
+    nextProps: Partial<NavigationMenuProps>
+  ): ReactElement => (
     <NavigationMenu
       isOpen={false}
       labels={labels}
@@ -93,15 +107,51 @@ const renderMenu = (
       onPopoverOpenChange={onPopoverOpenChange}
       onToggle={onToggle}
       routes={routes}
-      {...props}
+      {...nextProps}
     />
   );
 
-  return { onNavigate, onPopoverOpenChange, onToggle };
+  // Keeps the menu mounted across prop changes: `rerender` would replace the
+  // theme wrapper added by `render`.
+  let setNextProps: (nextProps: Partial<NavigationMenuProps>) => void = () =>
+    undefined;
+
+  const Harness = (): ReactElement => {
+    const [nextProps, setProps] = useState<Partial<NavigationMenuProps>>({});
+    setNextProps = setProps;
+
+    return renderWith({ ...props, ...nextProps });
+  };
+
+  render(<Harness />);
+
+  return {
+    onNavigate,
+    onPopoverOpenChange,
+    onToggle,
+    rerender: (nextProps): void => act(() => setNextProps(nextProps))
+  };
 };
 
-const getPopover = (): HTMLElement =>
-  screen.getByRole('region', { name: 'Configuration' });
+const findPopover = (): Promise<HTMLElement> =>
+  screen.findByRole('region', { name: 'Configuration' });
+
+const openConfigurationPopover = async (): Promise<HTMLElement> => {
+  await userEvent.click(screen.getByRole('button', { name: 'Configuration' }));
+
+  return findPopover();
+};
+
+const expectPopoverClosed = async (
+  onPopoverOpenChange: ReturnType<typeof rs.fn>
+): Promise<void> => {
+  await waitFor(() => {
+    expect(
+      screen.queryByRole('region', { name: 'Configuration' })
+    ).not.toBeInTheDocument();
+  });
+  expect(onPopoverOpenChange).toHaveBeenLastCalledWith(false);
+};
 
 describe('NavigationMenu', () => {
   beforeEach(() => {
@@ -116,7 +166,7 @@ describe('NavigationMenu', () => {
         screen.getByRole('button', { name: 'Configuration' })
       );
 
-      const popover = getPopover();
+      const popover = await findPopover();
 
       expect(
         within(popover).getByRole('button', { name: 'Hosts' })
@@ -139,7 +189,9 @@ describe('NavigationMenu', () => {
         screen.getByRole('button', { name: 'Configuration' })
       );
       await userEvent.click(
-        within(getPopover()).getByRole('button', { name: 'Business Activity' })
+        within(await findPopover()).getByRole('button', {
+          name: 'Business Activity'
+        })
       );
       await userEvent.click(
         await screen.findByRole('button', { name: 'Indicators' })
@@ -175,45 +227,107 @@ describe('NavigationMenu', () => {
       expect(onNavigate).toHaveBeenCalledWith('/hosts');
     });
 
-    it('hides the rail scrollbar and gives the popover an arrow-less translucent one', async () => {
+    it('hides the rail scrollbar and gives the popover a translucent one', async () => {
       renderMenu();
 
       expect(getComputedStyle(screen.getByRole('list')).scrollbarWidth).toBe(
         'none'
       );
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Configuration' })
+      const popover = await openConfigurationPopover();
+
+      expect(getComputedStyle(popover).scrollbarColor).toContain(
+        'rgba(255, 255, 255, 0.22)'
       );
-
-      const popover = getPopover();
-      const popoverStyle = getComputedStyle(popover);
-
-      // Chromium: the standard properties are reset so that the webkit
-      // pseudo-elements, without arrow buttons, style the scrollbar.
-      expect(popoverStyle.scrollbarWidth).toBe('auto');
-      expect(popoverStyle.scrollbarColor).toBe('auto');
-      expect(
-        getComputedStyle(popover, '::-webkit-scrollbar-button').display
-      ).toBe('none');
-      expect(
-        getComputedStyle(popover, '::-webkit-scrollbar-thumb').backgroundColor
-      ).toMatch(/^oklab\(0\.99\d* .* \/ 0\.22\)$/);
     });
 
-    it('closes the popover when the Escape key is pressed', async () => {
+    it('closes the popover and focuses its entry again when the Escape key is pressed', async () => {
+      const { onPopoverOpenChange } = renderMenu();
+
+      await openConfigurationPopover();
+      await userEvent.keyboard('{Escape}');
+
+      await expectPopoverClosed(onPopoverOpenChange);
+      expect(
+        screen.getByRole('button', { name: 'Configuration' })
+      ).toHaveFocus();
+    });
+
+    it('moves the focus into the popover when it opens', async () => {
       renderMenu();
 
+      const configuration = screen.getByRole('button', {
+        name: 'Configuration'
+      });
+
+      configuration.focus();
+      await userEvent.keyboard('{Enter}');
+
+      const popover = await findPopover();
+
+      expect(configuration).toHaveAttribute('aria-controls', popover.id);
+      await waitFor(() => {
+        expect(
+          within(popover).getByRole('button', { name: 'Hosts' })
+        ).toHaveFocus();
+      });
+    });
+
+    it('closes the popover when its entry is clicked again', async () => {
+      const { onPopoverOpenChange } = renderMenu();
+
+      await openConfigurationPopover();
       await userEvent.click(
         screen.getByRole('button', { name: 'Configuration' })
       );
-      expect(getPopover()).toBeVisible();
 
-      await userEvent.keyboard('{Escape}');
+      await expectPopoverClosed(onPopoverOpenChange);
+    });
 
+    it('switches to the popover of another entry when it is clicked', async () => {
+      renderMenu();
+
+      await openConfigurationPopover();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Administration' })
+      );
+
+      expect(
+        await screen.findByRole('region', { name: 'Administration' })
+      ).toBeVisible();
       expect(
         screen.queryByRole('region', { name: 'Configuration' })
       ).not.toBeInTheDocument();
+    });
+
+    it('closes the popover on a click outside the menu', async () => {
+      const { onPopoverOpenChange } = renderMenu();
+
+      await openConfigurationPopover();
+      await userEvent.click(document.body);
+
+      await expectPopoverClosed(onPopoverOpenChange);
+    });
+
+    it.each(['blur', 'resize'])(
+      'closes the popover when the window fires %s',
+      async (eventName) => {
+        const { onPopoverOpenChange } = renderMenu();
+
+        await openConfigurationPopover();
+        window.dispatchEvent(new Event(eventName));
+
+        await expectPopoverClosed(onPopoverOpenChange);
+      }
+    );
+
+    it('closes the popover when the menu is expanded', async () => {
+      const { onPopoverOpenChange, rerender } = renderMenu();
+
+      await openConfigurationPopover();
+      rerender({ isOpen: true });
+
+      await expectPopoverClosed(onPopoverOpenChange);
     });
 
     it('highlights the path to a non-displayed route and expands its accordion', async () => {
@@ -231,7 +345,7 @@ describe('NavigationMenu', () => {
 
       await userEvent.click(configuration);
 
-      const popover = getPopover();
+      const popover = await findPopover();
 
       expect(
         within(popover).getByRole('button', { name: 'Business Activity' })
@@ -288,10 +402,9 @@ describe('NavigationMenu', () => {
       const { onNavigate } = renderMenu({ LinkComponent: Link });
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Configuration' })
-      );
-      await userEvent.click(
-        within(getPopover()).getByRole('button', { name: 'Hosts' })
+        within(await openConfigurationPopover()).getByRole('button', {
+          name: 'Hosts'
+        })
       );
 
       const link = await screen.findByText('Hosts list');
@@ -302,6 +415,19 @@ describe('NavigationMenu', () => {
 
       expect(clickedLinks).toEqual(['/hosts']);
       expect(onNavigate).not.toHaveBeenCalled();
+    });
+
+    it('renders a top-level leaf with the given link component', () => {
+      const Link = forwardRef<HTMLAnchorElement, { to: string }>(
+        ({ to, ...props }, ref) => <a {...props} href={to} ref={ref} />
+      );
+
+      renderMenu({ LinkComponent: Link });
+
+      expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute(
+        'href',
+        '/home'
+      );
     });
   });
 
@@ -323,7 +449,7 @@ describe('NavigationMenu', () => {
       ).toHaveAttribute('aria-current', 'page');
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Close panel' })
+        screen.getByRole('button', { name: labelCollapseMenu })
       );
 
       expect(onToggle).toHaveBeenCalledTimes(1);
@@ -390,22 +516,86 @@ describe('NavigationMenu', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Hosts' }));
 
-      expect(screen.getByRole('button', { name: 'Hosts' })).toHaveAttribute(
-        'aria-expanded',
-        'true'
-      );
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Hosts' })).toHaveAttribute(
+          'aria-expanded',
+          'true'
+        );
+      });
       expect(businessActivity).toHaveAttribute('aria-expanded', 'false');
 
       await userEvent.click(
         screen.getByRole('button', { name: 'Administration' })
       );
 
-      expect(
-        screen.getByRole('button', { name: 'Administration' })
-      ).toHaveAttribute('aria-expanded', 'true');
+      await waitFor(() => {
+        expect(
+          screen.getByRole('button', { name: 'Administration' })
+        ).toHaveAttribute('aria-expanded', 'true');
+      });
       expect(
         screen.getByRole('button', { name: 'Configuration' })
       ).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('navigates when a page is clicked without a link component', async () => {
+      const { onNavigate } = renderMenu({
+        isOpen: true,
+        selectedRoute: '/ba/views'
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Indicators' }));
+
+      expect(onNavigate).toHaveBeenCalledWith('/ba/indicators');
+    });
+
+    it('expands the entry holding the new route when the route changes', async () => {
+      const { rerender } = renderMenu({
+        isOpen: true,
+        selectedRoute: '/ba/views'
+      });
+
+      rerender({ selectedRoute: '/users' });
+
+      await waitFor(() => {
+        expect(
+          screen.getByRole('button', { name: 'Administration' })
+        ).toHaveAttribute('aria-expanded', 'true');
+      });
+      expect(
+        screen.getByRole('button', { name: 'Configuration' })
+      ).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('keeps the expanded entries when the route leaves the menu', () => {
+      const { rerender } = renderMenu({
+        isOpen: true,
+        selectedRoute: '/ba/views'
+      });
+
+      rerender({ selectedRoute: undefined });
+
+      expect(
+        screen.getByRole('button', { name: 'Configuration' })
+      ).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('keeps an entry collapsed by the user until the route moves elsewhere', async () => {
+      const { rerender } = renderMenu({
+        isOpen: true,
+        selectedRoute: '/ba/views'
+      });
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Configuration' })
+      );
+      rerender({ selectedRoute: '/ba/indicators' });
+
+      await waitFor(() => {
+        expect(
+          screen.getByRole('button', { name: 'Configuration' })
+        ).toHaveAttribute('aria-expanded', 'false');
+      });
     });
   });
 });

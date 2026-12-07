@@ -4,8 +4,8 @@ import { type ReactElement, useId } from 'react';
 
 import { NavigationIcon } from '../../components/NavigationMenu';
 
-// Pictogram attached to MON-201237. Several instances can be displayed at
-// once (rail and popover): each one gets its own mask ids.
+// Several instances can be displayed at once (rail and popover): each one
+// gets its own mask ids.
 const MonitoringIcon = (props: SvgIconProps): ReactElement => {
   const id = `monitoring-${useId().replace(/[^\w-]/g, '')}`;
 

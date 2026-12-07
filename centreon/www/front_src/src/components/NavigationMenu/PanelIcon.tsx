@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 
 import NavigationIcon from './NavigationIcon';
 
-// Expand pictogram attached to MON-201237, mirrored to collapse.
+// The expand pictogram, mirrored to collapse.
 const PanelIcon = (props: SvgIconProps): ReactElement => (
   <NavigationIcon viewBox="0 0 24 24" {...props}>
     <path

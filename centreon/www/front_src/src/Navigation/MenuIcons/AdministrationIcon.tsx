@@ -4,7 +4,6 @@ import type { ReactElement } from 'react';
 
 import { NavigationIcon } from '../../components/NavigationMenu';
 
-// Pictogram attached to MON-201237.
 const AdministrationIcon = (props: SvgIconProps): ReactElement => (
   <NavigationIcon {...props}>
     <path

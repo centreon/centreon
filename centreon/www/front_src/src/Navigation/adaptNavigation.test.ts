@@ -186,8 +186,81 @@ describe('getSelectedRoute', () => {
     ],
     ['nothing for an unknown legacy page', '/main.php', '?p=99999', undefined],
     ['nothing for a legacy URL without page', '/main.php', '', undefined],
-    ['nothing for an unknown React page', '/unknown', '', undefined]
+    ['nothing for an unknown React page', '/unknown', '', undefined],
+    [
+      'nothing for a path that only shares a prefix with a menu path',
+      '/home/dashboardsX',
+      '',
+      undefined
+    ]
   ])('finds %s', (_, pathname, search, expectedRoute) => {
     expect(getSelectedRoute({ pathname, routes, search })).toBe(expectedRoute);
+  });
+
+  it('prefers the longest menu path prefixing the location', () => {
+    const nestedRoutes = [
+      {
+        label: 'Home',
+        route: '/home',
+        subRoutes: [{ label: 'Dashboards', route: '/home/dashboards' }]
+      }
+    ];
+
+    expect(
+      getSelectedRoute({
+        pathname: '/home/dashboards/1',
+        routes: nestedRoutes,
+        search: ''
+      })
+    ).toBe('/home/dashboards');
+  });
+});
+
+describe('adaptNavigation edge cases', () => {
+  it('drops a hidden top-level page', () => {
+    expect(
+      adaptNavigation([{ ...legacyPage('5', 'Hidden', false), children: [] }])
+    ).toEqual([]);
+  });
+
+  it('keeps the whole subtree of a hidden parent as non-displayed routes', () => {
+    const [administration] = adaptNavigation([
+      {
+        children: [
+          legacyPage('501', 'Parameters'),
+          {
+            ...legacyPage('502', 'Hidden parent', false),
+            groups: [
+              {
+                children: [legacyPage('50201', 'Hidden child')],
+                label: 'Main Menu'
+              } as Page
+            ]
+          }
+        ],
+        is_react: false,
+        label: 'Administration',
+        options: null,
+        page: '5',
+        show: true,
+        url: null
+      } as unknown as Page
+    ]);
+
+    expect(administration.subRoutes).toEqual([
+      { label: 'Parameters', route: '/main.php?p=501' }
+    ]);
+    expect(administration.nonDisplayedRoutes).toEqual([
+      '/main.php?p=502',
+      '/main.php?p=50201'
+    ]);
+  });
+
+  it('omits the icon of an unknown icon key', () => {
+    const [page] = adaptNavigation([
+      { ...legacyPage('7', 'Custom'), icon: 'unknown-icon' } as Page
+    ]);
+
+    expect(page).not.toHaveProperty('Icon');
   });
 });
