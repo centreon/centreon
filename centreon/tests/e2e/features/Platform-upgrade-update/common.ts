@@ -714,9 +714,7 @@ Then(
 );
 
 Then('every database migration should be executed', () => {
-  const webUser = Cypress.env('WEB_IMAGE_OS').includes('alma')
-    ? 'apache'
-    : 'www-data';
+  const webUser = isAlma() ? 'apache' : 'www-data';
 
   // Exits with an error when a set is refused or a legacy update script is still pending.
   cy.execInContainer({

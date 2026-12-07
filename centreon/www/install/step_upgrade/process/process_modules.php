@@ -33,7 +33,7 @@ use CentreonModule\ServiceProvider;
 use Composer\InstalledVersions;
 use Core\Platform\Application\Repository\UpdateLockerRepositoryInterface;
 
-// One request per module, each with its own time budget, then a single cache clear.
+// One request per module, so that no gateway timeout spans them all, then a single cache clear.
 
 set_time_limit(0);
 
