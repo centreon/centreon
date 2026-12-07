@@ -88,11 +88,12 @@ final class WizardStepsTest extends TestCase
     public function testTheUpgradeWizardUpgradesAnOutdatedModule(): void
     {
         $this->withModule(self::MODULE_PATH, "<?php\necho 'noise';\n", function (): void {
-            self::assertSame(
-                ['result' => 0, 'msg' => 'OK'],
-                $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'update', 'id' => self::MODULE]),
-                'The output of the upgrade scripts is not part of the response',
-            );
+            [$response, $log] = $this->withLogDirectory(fn (string $logDirectory): array => [
+                $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'update', 'id' => self::MODULE], $logDirectory),
+                $this->readLogs($logDirectory),
+            ]);
+            self::assertSame(['result' => 0, 'msg' => 'OK'], $response, 'The output of the upgrade scripts is not part of the response');
+            self::assertStringContainsString(\sprintf('The upgrade of the "%s" module printed: noise', self::MODULE), $log);
             self::assertSame('1.0.1', $this->moduleRelease(self::MODULE));
             self::assertNotContains(self::MODULE, $this->listModules());
         });
@@ -247,9 +248,12 @@ final class WizardStepsTest extends TestCase
      *
      * @return array<mixed>
      */
-    private function runStep(string $script, array $post = []): array
+    private function runStep(string $script, array $post = [], ?string $logDirectory = null): array
     {
-        $output = $this->runCode(\sprintf('$_POST = %s; include %s;', var_export($post, true), var_export($script, true)));
+        $output = $this->runCode(
+            ($logDirectory === null ? '' : \sprintf("define('_CENTREON_LOG_', %s); ", var_export($logDirectory, true)))
+            . \sprintf('$_POST = %s; include %s;', var_export($post, true), var_export($script, true))
+        );
 
         try {
             $response = json_decode($output, true, flags: JSON_THROW_ON_ERROR);
@@ -266,26 +270,47 @@ final class WizardStepsTest extends TestCase
      */
     private function targetVersion(string $legacy): array
     {
-        // A log directory of the test's own: the configured one may not be writable.
-        $logDirectory = sys_get_temp_dir() . '/wizard-steps-' . bin2hex(random_bytes(8));
-        $filesystem = new Filesystem();
-        $filesystem->mkdir($logDirectory);
-
-        try {
+        return $this->withLogDirectory(function (string $logDirectory) use ($legacy): array {
             $output = $this->runCode(\sprintf(
                 "define('_CENTREON_LOG_', %s); include 'www/install/steps/functions.php'; echo getUpgradeTargetVersion(%s);",
                 var_export($logDirectory, true),
                 var_export($legacy, true),
             ));
-            $logged = 0;
-            foreach (glob($logDirectory . '/*.upgrade.log') ?: [] as $log) {
-                $logged += (int) filesize($log);
-            }
 
-            return [trim($output), $logged];
+            return [trim($output), mb_strlen($this->readLogs($logDirectory), '8bit')];
+        });
+    }
+
+    /**
+     * A log directory of the test's own: the configured one may not be writable.
+     *
+     * @template T
+     *
+     * @param callable(string): T $test
+     *
+     * @return T
+     */
+    private function withLogDirectory(callable $test): mixed
+    {
+        $logDirectory = sys_get_temp_dir() . '/wizard-steps-' . bin2hex(random_bytes(8));
+        $filesystem = new Filesystem();
+        $filesystem->mkdir($logDirectory);
+
+        try {
+            return $test($logDirectory);
         } finally {
             $filesystem->remove($logDirectory);
         }
+    }
+
+    private function readLogs(string $logDirectory): string
+    {
+        $content = '';
+        foreach (glob($logDirectory . '/*.upgrade.log') ?: [] as $log) {
+            $content .= (string) file_get_contents($log);
+        }
+
+        return $content;
     }
 
     /**

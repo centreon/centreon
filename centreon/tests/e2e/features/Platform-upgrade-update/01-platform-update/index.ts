@@ -56,7 +56,7 @@ beforeEach(() => {
       url: INTERCEPTORS.pages.step5_upgrade
     }).as('getStep5');
 
-    // Its first calls list and upgrade the modules.
+    // Only the clearCache call of process_modules.php generates the cache.
     cy.intercept(
       { method: 'POST', url: INTERCEPTORS.pages.upgrade_modules },
       (request) => {
