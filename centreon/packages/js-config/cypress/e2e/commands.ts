@@ -183,7 +183,12 @@ Cypress.Commands.add(
       .eq(rootItemNumber)
       .find('[role="button"]')
       .first()
-      .click();
+      .then(($rootItem) => {
+        // A second click would close an already open popover.
+        if ($rootItem.attr('aria-expanded') !== 'true') {
+          cy.wrap($rootItem).click();
+        }
+      });
   }
 );
 
@@ -192,7 +197,8 @@ Cypress.Commands.add(
   (page: string): Cypress.Chainable => {
     return cy
       .get(navigationMenuPopover)
-      .contains('a, [role="button"]', page)
+      // Pages only: a submenu can share its name with one of its pages.
+      .contains('a', page)
       .click();
   }
 );
@@ -211,7 +217,8 @@ Cypress.Commands.add(
 
     if (subMenu) {
       cy.get(navigationMenuPopover)
-        .contains('[role="button"]', subMenu)
+        // MUI renders the submenu headers as buttons.
+        .contains('button', subMenu)
         .then(($subMenu) => {
           if ($subMenu.attr('aria-expanded') !== 'true') {
             cy.wrap($subMenu).click();
