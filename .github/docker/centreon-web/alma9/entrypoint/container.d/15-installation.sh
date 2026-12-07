@@ -65,7 +65,7 @@ if [ ! -f /etc/centreon/centreon.conf.php ] && [ -d /usr/share/centreon/www/inst
     fi
 
     echo "Applying database migrations..."
-    # With the checks of a customer platform: a migration leaving orphans or duplicates must fail here.
+    # FK and unique checks on, as on a customer platform: a migration leaving orphans or duplicates must fail here.
     mysql -h"${MYSQL_HOST}" -uroot -e "SET GLOBAL foreign_key_checks=${MYSQL_FK_CHECKS}"
     mysql -h"${MYSQL_HOST}" -uroot -e "SET GLOBAL unique_checks=${MYSQL_UNIQUE_CHECKS}"
     if ! migrations_result=$(su apache -s /bin/bash -c "php migrateDatabases.php") \

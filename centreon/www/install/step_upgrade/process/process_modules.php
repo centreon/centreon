@@ -46,6 +46,15 @@ $cacheClearer = $dependencyInjector[LegacyServiceProvider::CENTREON_LEGACY_CACHE
 $logFailure = static function (string $message, Throwable $exception): void {
     LoggerUpgrade::create()->error(InstalledVersions::getRootPackage()['pretty_version'], $message, $exception);
 };
+$logOutput = static function (string $id): void {
+    $output = trim((string) ob_get_clean());
+    if ($output !== '') {
+        LoggerUpgrade::create()->warning(
+            InstalledVersions::getRootPackage()['pretty_version'],
+            sprintf('The upgrade of the "%s" module printed: %s', $id, $output)
+        );
+    }
+};
 $format = static fn (string $message): string => HtmlSanitizer::createFromString((string) preg_replace('/\s+/', ' ', $message))
     ->sanitize()
     ->getString();
@@ -92,10 +101,10 @@ switch ($_POST['action'] ?? '') {
                     $logFailure('Releasing the update lock failed', $exception);
                 }
             }
-            ob_end_clean();
+            $logOutput($id);
             echo json_encode(['result' => 0, 'msg' => 'OK'], JSON_THROW_ON_ERROR);
         } catch (Throwable $exception) {
-            ob_end_clean();
+            $logOutput($id);
             $logFailure(sprintf('The update of the "%s" module failed', $id), $exception);
             echo json_encode([
                 'result' => 0,

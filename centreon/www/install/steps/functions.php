@@ -27,6 +27,8 @@ use App\Shared\Infrastructure\Database\DatabaseTLSResolver;
 use Centreon\Domain\VersionHelper;
 use CentreonLegacy\Core\Migration\MigrationLauncher;
 use CentreonLegacy\Core\Process\PhpConsole;
+use Composer\InstalledVersions;
+use Symfony\Component\Process\Exception\ExceptionInterface as ProcessExceptionInterface;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Yaml\Yaml;
 
@@ -215,7 +217,16 @@ function runDatabaseMigrations(): ?string
 {
     try {
         (new MigrationLauncher())->migrate();
-    } catch (RuntimeException $exception) {
+    } catch (Throwable $exception) {
+        // MigrationLauncher already logs the failures the console reports.
+        if (! $exception instanceof RuntimeException || $exception instanceof ProcessExceptionInterface) {
+            LoggerUpgrade::create()->error(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                'Running the Centreon Web migrations failed',
+                $exception
+            );
+        }
+
         return $exception->getMessage();
     }
 

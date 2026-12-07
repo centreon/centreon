@@ -299,7 +299,16 @@ $template->display('content.tpl');
         function (response) {
           report(parseModuleResponse(response));
         },
-        function () {
+        function (jqXHR) {
+          // The update may still run behind a gateway timeout: the next one would overlap it.
+          if (jqXHR.status === 502 || jqXHR.status === 504) {
+            jQuery('td[name="module-' + index + '"]').html(
+              "<span style='color:red;'>No answer, the upgrade may still be running: wait, then Refresh</span>"
+            );
+            jQuery('#troubleshoot').show();
+            jQuery('#refresh').show();
+            return;
+          }
           report({'warning': true, 'msg': 'Failed, retry it from the Extension Manager'});
         }
       );
