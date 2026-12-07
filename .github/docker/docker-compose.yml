@@ -42,8 +42,8 @@ services:
       # ${…:-} keeps the .env perf flags, otherwise this value would override env_file:.
       MARIADB_EXTRA_FLAGS: "${MARIADB_EXTRA_FLAGS:-} --skip-ssl"
     healthcheck:
-      # Setup-time servers only listen on loopback: probe the network address.
-      test: ["CMD-SHELL", "bash -c \"</dev/tcp/$$(hostname -i)/3306\""]
+      # Setup-time servers only listen on loopback: probe the first network address.
+      test: ["CMD-SHELL", "bash -c \"</dev/tcp/$$(hostname -i | cut -d' ' -f1)/3306\""]
       interval: 10s
       start_period: 60s
       start_interval: 500ms

@@ -6,6 +6,9 @@
 import fs from 'fs';
 import path from 'path';
 
+// GitHub Actions sets CI=true: any other value is a local run.
+export const isCI = process.env.CI === 'true';
+
 export default (
   on: Cypress.PluginEvents,
   config: Cypress.PluginConfigOptions
@@ -37,15 +40,17 @@ export default (
 
   // In CI, drop the video of a spec without any failed attempt: it is not compressed nor uploaded.
   on('after:spec', (_spec, results) => {
-    if (process.env.CI !== 'true' || !results?.video) {
+    if (!isCI || !results?.video) {
       return;
     }
 
-    const hasFailedAttempt = results.tests.some((test) =>
+    const hasFailedAttempt = (results.tests ?? []).some((test) =>
       test.attempts.some((attempt) => attempt.state === 'failed')
     );
+    const hasFailure =
+      hasFailedAttempt || Boolean(results.error) || results.stats?.failures > 0;
 
-    if (!hasFailedAttempt) {
+    if (!hasFailure) {
       fs.rmSync(results.video, { force: true });
     }
   });

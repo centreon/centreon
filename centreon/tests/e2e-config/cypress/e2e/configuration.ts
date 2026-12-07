@@ -9,7 +9,7 @@ import installLogsPrinter from 'cypress-terminal-report/src/installLogsPrinter';
 import { config as configDotenv } from 'dotenv';
 
 import esbuildPreprocessor from './esbuild-preprocessor';
-import plugins from './plugins';
+import plugins, { isCI } from './plugins';
 import tasks from './tasks';
 
 interface ConfigurationOptions {
@@ -106,14 +106,14 @@ export default ({
     requestTimeout: 20000,
     retries: {
       openMode: 0,
-      runMode: process.env.CI ? 2 : 0
+      runMode: isCI ? 2 : 0
     },
     screenshotsFolder: `${resultsFolder}/screenshots`,
     // Ensure previous run assets are removed to avoid accumulation
     trashAssetsBeforeRuns: true,
     video: true,
     // Keep files small in CI, but fast locally
-    videoCompression: process.env.CI ? 32 : 0,
+    videoCompression: isCI ? 32 : 0,
     videosFolder: `${resultsFolder}/videos`,
     viewportHeight: 1080,
     viewportWidth: 1920
