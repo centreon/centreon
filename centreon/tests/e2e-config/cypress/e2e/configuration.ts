@@ -38,7 +38,6 @@ export default ({
     .replace(/[\n\r\s]+$/, '');
 
   const defaults: Record<string, unknown> = {
-    ...env,
     DATABASE_IMAGE: 'bitnamilegacy/mariadb:11.8',
     OPENID_IMAGE_VERSION: process.env.MAJOR || '24.04',
     SAML_IMAGE_VERSION: process.env.MAJOR || '24.04',
@@ -103,7 +102,11 @@ export default ({
             (envSource === 'cli' || envSource === 'envFile') &&
             resolved.expose?.[name]?.from !== 'cli'
           ) {
-            config.expose[name] = config.env[name];
+            const value = config.env[name];
+            // Cypress turns numeric strings into numbers: keep them as strings,
+            // like CYPRESS_<NAME> values.
+            config.expose[name] =
+              typeof value === 'number' ? String(value) : value;
           }
         });
         await esbuildPreprocessor(on, config);
@@ -115,6 +118,7 @@ export default ({
       supportFile: 'support/e2e.{js,jsx,ts,tsx}',
       testIsolation: true,
     },
+    env: { ...env },
     expose: { ...defaults, ...cypressVariables },
     requestTimeout: 20000,
     retries: {
