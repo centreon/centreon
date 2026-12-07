@@ -42,13 +42,16 @@ Controller (`Infrastructure/API/<UseCase>/`) → use case (`Application/UseCase/
 
 - [Database access](../../doc/php/guide/database.md): applying the database ADRs outside `src/App`.
 - [Logging](../../doc/php/guide/logging.md): which logger, channel and level; authentication events.
+- [Testing](../../doc/php/guide/testing.md): framework, placement, doubles, which test proves what.
 
 ## Tests
 
-| Suite       | Path                                    | Command                            |
-| ----------- | --------------------------------------- | ---------------------------------- |
-| Unit        | `tests/php/Core/`, mirroring `src/Core` | `composer test`                    |
-| Integration | `tests/php/Core/Integration/`           | `composer test:core` (needs MySQL) |
+| Suite       | Path                                    | Command                           |
+| ----------- | --------------------------------------- | --------------------------------- |
+| Unit        | `tests/php/Core/`, mirroring `src/Core` | `composer test`                   |
+| Integration | `tests/php/Core/Integration/`           | `composer test:core` (needs a DB) |
+
+Run: [`tests/php/README.md`](../../tests/php/README.md). Write: [testing guide](../../doc/php/guide/testing.md).
 
 ## Checks
 
