@@ -1727,7 +1727,11 @@ function play_update_api () {
 			--header "centreon-auth-token: ${tokenv1}"
 		status=$(jq '.status' "$api_body") || true
 		if [[ "${API_HTTP_CODE}" != "404" ]] && [[ "${API_HTTP_CODE}" != "200" || "${status}" != "true" ]]; then
-			log "WARN" "The cache could not be cleared (HTTP ${API_HTTP_CODE}): run 'php /usr/share/centreon/bin/console cache:clear' and 'php /usr/share/centreon/bin/console.new cache:clear'"
+			local web_user="apache"
+			if [[ "${detected_os_release}" =~ debian-release-.* ]]; then
+				web_user="www-data"
+			fi
+			log "WARN" "The cache could not be cleared (HTTP ${API_HTTP_CODE}): run su - ${web_user} -s /bin/bash -c '/usr/share/centreon/bin/console cache:clear && /usr/share/centreon/bin/console.new cache:clear'"
 		fi
 	fi
 

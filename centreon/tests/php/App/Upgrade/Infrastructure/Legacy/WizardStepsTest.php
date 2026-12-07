@@ -90,6 +90,22 @@ final class WizardStepsTest extends TestCase
         });
     }
 
+    public function testTheUpgradeWizardListsTheModulesWithACleanResponse(): void
+    {
+        $this->withModule(self::MODULE_PATH, "<?php\n", function (): void {
+            (new Filesystem())->appendToFile(dirname(__DIR__, 6) . '/' . self::MODULE_PATH . '/conf.php', "echo 'noise';\n");
+
+            [$response, $log] = $this->withLogDirectory(fn (string $logDirectory): array => [
+                $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'list'], $logDirectory),
+                $this->readLogs($logDirectory),
+            ]);
+            self::assertSame(0, $response['result']);
+            self::assertIsList($response['modules']);
+            self::assertContains(self::MODULE, $response['modules']);
+            self::assertStringContainsString('Listing the outdated modules printed: noise', $log);
+        });
+    }
+
     public function testTheUpgradeWizardUpgradesAnOutdatedModule(): void
     {
         $this->withModule(self::MODULE_PATH, "<?php\necho 'noise';\n", function (): void {
