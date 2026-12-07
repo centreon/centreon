@@ -58,10 +58,12 @@ use Core\HostTemplate\Application\UseCase\PartialUpdateHostTemplate\PartialUpdat
 use Core\HostTemplate\Domain\Model\HostTemplate;
 use Core\Infrastructure\Common\Api\DefaultPresenter;
 use Core\Infrastructure\Common\Presenter\PresenterFormatterInterface;
+use Core\Macro\Application\HostMacroActionLogWriter;
 use Core\Macro\Application\Repository\ReadHostMacroRepositoryInterface;
 use Core\Macro\Application\Repository\WriteHostMacroRepositoryInterface;
 use Core\Macro\Domain\Model\Macro;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
+use Tests\Core\Macro\Application\Double\SpyWriteActionLogRepository;
 
 beforeEach(function (): void {
     $this->readHostTemplateRepository = $this->createMock(ReadHostTemplateRepositoryInterface::class);
@@ -92,6 +94,7 @@ beforeEach(function (): void {
         $this->readVaultRepository = $this->createMock(ReadVaultRepositoryInterface::class),
         $this->readCommandRepository = $this->createMock(ReadCommandRepositoryInterface::class),
         $this->vaultEligibilityService = $this->createMock(VaultEligibilityService::class),
+        new HostMacroActionLogWriter($this->actionLogRepository = new SpyWriteActionLogRepository()),
     );
 
     $this->inheritanceModeOption = new Option();
@@ -1064,4 +1067,6 @@ it('should delete a command macro from an inherited check command when its value
     ($this->useCase)($this->request, $this->presenter, $this->hostTemplateId);
 
     expect($this->presenter->getResponseStatus())->toBeInstanceOf(NoContentResponse::class);
+    // The deleted macro is written in the action log: the host has no macro left.
+    expect($this->actionLogRepository->details)->toBe([1 => ['macroInput' => '', 'macroValue' => '']]);
 });
