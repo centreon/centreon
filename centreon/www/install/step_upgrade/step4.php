@@ -288,6 +288,12 @@ $template->display('content.tpl');
         jQuery('td[name="module-' + index + '"]').html("<span style='color:" + color + ";'>" + data['msg'] + '</span>');
         updateNextModule(modules, index + 1);
       };
+      // The next update and the cache clear would overlap the running one.
+      const stop = function (message) {
+        jQuery('td[name="module-' + index + '"]').html("<span style='color:red;'>" + message + '</span>');
+        jQuery('#troubleshoot').show();
+        jQuery('#refresh').show();
+      };
       stepContent.append('<tr>');
       stepContent.append(jQuery('<td>').text('Module ' + modules[index] + ' upgrade'));
       stepContent.append(cell);
@@ -297,16 +303,17 @@ $template->display('content.tpl');
         './step_upgrade/process/process_modules.php',
         {'action': 'update', 'id': modules[index]},
         function (response) {
-          report(parseModuleResponse(response));
+          const data = parseModuleResponse(response);
+          if (data['busy']) {
+            stop(data['msg']);
+            return;
+          }
+          report(data);
         },
         function (jqXHR) {
-          // The update may still run behind a gateway timeout: the next one would overlap it.
-          if (jqXHR.status === 502 || jqXHR.status === 504) {
-            jQuery('td[name="module-' + index + '"]').html(
-              "<span style='color:red;'>No answer, the upgrade may still be running: wait, then Refresh</span>"
-            );
-            jQuery('#troubleshoot').show();
-            jQuery('#refresh').show();
+          // No answer: the upgrade may still run behind it.
+          if ([0, 502, 504].includes(jqXHR.status)) {
+            stop('No answer, the upgrade may still be running: wait, then Refresh');
             return;
           }
           report({'warning': true, 'msg': 'Failed, retry it from the Extension Manager'});

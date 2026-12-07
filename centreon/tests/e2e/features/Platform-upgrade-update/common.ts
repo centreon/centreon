@@ -726,7 +726,7 @@ Then('every database migration should be executed', () => {
     const pending = [...output.matchAll(/Pending\s+(\S+)/g)].map(
       ([, value]) => value
     );
-    // The core sets, and those of the modules shipping migrations.
+    // One Pending row per set: the core ones and those of the modules shipping migrations.
     expect(pending).not.to.be.empty;
     for (const value of pending) {
       expect(value).to.equal('-');

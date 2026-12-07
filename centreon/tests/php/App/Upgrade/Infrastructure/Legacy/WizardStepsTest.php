@@ -41,7 +41,7 @@ final class WizardStepsTest extends TestCase
 {
     private const MODULE = 'centreon-wizard-fixture';
     private const MODULE_PATH = 'www/modules/' . self::MODULE;
-    private const MISSING_MIGRATION = 'Centreon\\\\Migrations\\\\Configuration\\\\Version19700101000000';
+    private const MISSING_MIGRATION = 'Centreon\\Migrations\\Configuration\\Version19700101000000';
 
     private mixed $platformVersion;
 
@@ -52,7 +52,7 @@ final class WizardStepsTest extends TestCase
         $this->platformVersion = $db->fetchOne("SELECT `value` FROM `informations` WHERE `key` = 'version'");
         // Left by an interrupted run, it would make every migration fail.
         if ($db->fetchOne("SHOW TABLES LIKE 'doctrine_migration_versions'") !== false) {
-            $db->query("DELETE FROM `doctrine_migration_versions` WHERE `version` LIKE '%Version19700101000000'");
+            $db->executeStatement("DELETE FROM `doctrine_migration_versions` WHERE `version` LIKE '%Version19700101000000'");
         }
     }
 
@@ -80,7 +80,10 @@ final class WizardStepsTest extends TestCase
         $this->withModule(self::MODULE_PATH, "<?php\n", function (\CentreonDB $db): void {
             self::assertContains(self::MODULE, $this->listModules());
 
-            $db->query("UPDATE `modules_informations` SET `mod_release` = '1.0.1' WHERE `name` = '" . self::MODULE . "'");
+            $db->executeStatement(
+                "UPDATE `modules_informations` SET `mod_release` = '1.0.1' WHERE `name` = :name",
+                QueryParameters::create([QueryParameter::string('name', self::MODULE)]),
+            );
             self::assertNotContains(self::MODULE, $this->listModules(), 'An up-to-date module is not listed');
         });
     }
@@ -93,7 +96,7 @@ final class WizardStepsTest extends TestCase
                 $this->readLogs($logDirectory),
             ]);
             self::assertSame(['result' => 0, 'msg' => 'OK'], $response, 'The output of the upgrade scripts is not part of the response');
-            self::assertStringContainsString(\sprintf('The upgrade of the "%s" module printed: noise', self::MODULE), $log);
+            self::assertStringContainsString(sprintf('The upgrade of the "%s" module printed: noise', self::MODULE), $log);
             self::assertSame('1.0.1', $this->moduleRelease(self::MODULE));
             self::assertNotContains(self::MODULE, $this->listModules());
         });
@@ -112,7 +115,7 @@ final class WizardStepsTest extends TestCase
         $marker = 'var/wizard-traversal/upgraded';
         $this->withModule(
             'var/wizard-traversal/' . self::MODULE,
-            \sprintf("<?php\nfile_put_contents(%s, '');\n", var_export(\dirname(__DIR__, 6) . '/' . $marker, true)),
+            sprintf("<?php\nfile_put_contents(%s, '');\n", var_export(dirname(__DIR__, 6) . '/' . $marker, true)),
             function () use ($marker): void {
                 self::assertSame(
                     ['result' => 0, 'warning' => true, 'msg' => 'Module not found'],
@@ -121,7 +124,7 @@ final class WizardStepsTest extends TestCase
                         ['action' => 'update', 'id' => '../../var/wizard-traversal/' . self::MODULE],
                     ),
                 );
-                self::assertFileDoesNotExist(\dirname(__DIR__, 6) . '/' . $marker);
+                self::assertFileDoesNotExist(dirname(__DIR__, 6) . '/' . $marker);
                 self::assertSame('1.0.0', $this->moduleRelease(self::MODULE));
             },
         );
@@ -157,7 +160,10 @@ final class WizardStepsTest extends TestCase
         $migrated = $this->runStep('www/install/steps/process/migrateDatabases.php');
         self::assertSame(0, $migrated['result'], 'The metadata table exists');
         $db = $this->db();
-        $db->query("INSERT INTO `doctrine_migration_versions` (`version`) VALUES ('" . self::MISSING_MIGRATION . "')");
+        $db->executeStatement(
+            'INSERT INTO `doctrine_migration_versions` (`version`) VALUES (:version)',
+            QueryParameters::create([QueryParameter::string('version', self::MISSING_MIGRATION)]),
+        );
 
         try {
             $install = $this->runStep('www/install/steps/process/migrateDatabases.php');
@@ -174,7 +180,7 @@ final class WizardStepsTest extends TestCase
             self::assertSame(1, $upgrade['result']);
             self::assertSame('0.0.1', trim(mb_substr($output, (int) mb_strrpos($output, "\n"))), 'The version shown is the one of the legacy scripts');
         } finally {
-            $db->query("DELETE FROM `doctrine_migration_versions` WHERE `version` LIKE '%Version19700101000000'");
+            $db->executeStatement("DELETE FROM `doctrine_migration_versions` WHERE `version` LIKE '%Version19700101000000'");
         }
     }
 
@@ -182,26 +188,30 @@ final class WizardStepsTest extends TestCase
     {
         // Legacy upgrade scripts may print before failing.
         $this->withModule(self::MODULE_PATH, "<?php\necho 'noise';\nthrow new Exception('the fixture upgrade failed');\n", function (): void {
-            $response = $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'update', 'id' => self::MODULE]);
+            [$response, $log] = $this->withLogDirectory(fn (string $logDirectory): array => [
+                $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'update', 'id' => self::MODULE], $logDirectory),
+                $this->readLogs($logDirectory),
+            ]);
 
             self::assertSame(0, $response['result'], 'A module failure must not block the wizard');
             self::assertTrue($response['warning'] ?? false);
             self::assertIsString($response['msg']);
             self::assertStringContainsString('the fixture upgrade failed', $response['msg']);
+            self::assertStringContainsString(sprintf('The upgrade of the "%s" module printed: noise', self::MODULE), $log);
         });
     }
 
-    public function testTheUpgradeWizardLeavesAModuleAloneWhileAnUpdateIsInProgress(): void
+    public function testTheUpgradeWizardStopsWhileAnUpdateIsInProgress(): void
     {
         // Held by the application itself, whatever its lock store.
         $release = new InputStream();
         $holder = new Process(
-            [(new PhpExecutableFinder())->find(false) ?: 'php', '-r', \sprintf(
+            [(new PhpExecutableFinder())->find(false) ?: 'php', '-r', sprintf(
                 "require_once 'www/install/steps/functions.php'; echo %s::createForWeb()->getContainer()->get(%s::class)->lock() ? 'locked' : 'busy'; fgets(STDIN);",
                 Kernel::class,
                 UpdateLockerRepositoryInterface::class,
             )],
-            \dirname(__DIR__, 6),
+            dirname(__DIR__, 6),
             null,
             $release,
             null,
@@ -215,10 +225,11 @@ final class WizardStepsTest extends TestCase
             $this->withModule(self::MODULE_PATH, "<?php\n", function (): void {
                 $response = $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'update', 'id' => self::MODULE]);
 
-                self::assertSame(0, $response['result']);
-                self::assertTrue($response['warning'] ?? false);
-                self::assertIsString($response['msg']);
-                self::assertStringContainsString('Update already in progress', $response['msg']);
+                self::assertSame(
+                    ['result' => 1, 'busy' => true, 'msg' => 'An update is still running: wait, then Refresh'],
+                    $response,
+                    'Going on would clear the cache under the running update',
+                );
                 self::assertSame('1.0.0', $this->moduleRelease(self::MODULE));
             });
         } finally {
@@ -229,7 +240,7 @@ final class WizardStepsTest extends TestCase
 
     public function testTheUpgradeWizardAnnouncesTheTargetOfTheNewKernel(): void
     {
-        $console = (new Process([\PHP_BINARY, 'bin/console.new', 'centreon:upgrade:target-version', '26.09.1'], \dirname(__DIR__, 6)))->mustRun();
+        $console = (new Process([\PHP_BINARY, 'bin/console.new', 'centreon:upgrade:target-version', '26.09.1'], dirname(__DIR__, 6)))->mustRun();
 
         self::assertSame([trim($console->getOutput()), 0], $this->targetVersion('26.09.1'), 'Asked to the new kernel, without a fallback logged');
         self::assertSame('99.0.0', $this->targetVersion('99.0.0')[0], 'A legacy script recorded a later version');
@@ -251,8 +262,8 @@ final class WizardStepsTest extends TestCase
     private function runStep(string $script, array $post = [], ?string $logDirectory = null): array
     {
         $output = $this->runCode(
-            ($logDirectory === null ? '' : \sprintf("define('_CENTREON_LOG_', %s); ", var_export($logDirectory, true)))
-            . \sprintf('$_POST = %s; include %s;', var_export($post, true), var_export($script, true))
+            ($logDirectory === null ? '' : sprintf("define('_CENTREON_LOG_', %s); ", var_export($logDirectory, true)))
+            . sprintf('$_POST = %s; include %s;', var_export($post, true), var_export($script, true))
         );
 
         try {
@@ -271,7 +282,7 @@ final class WizardStepsTest extends TestCase
     private function targetVersion(string $legacy): array
     {
         return $this->withLogDirectory(function (string $logDirectory) use ($legacy): array {
-            $output = $this->runCode(\sprintf(
+            $output = $this->runCode(sprintf(
                 "define('_CENTREON_LOG_', %s); include 'www/install/steps/functions.php'; echo getUpgradeTargetVersion(%s);",
                 var_export($logDirectory, true),
                 var_export($legacy, true),
@@ -320,7 +331,7 @@ final class WizardStepsTest extends TestCase
      */
     private function withModule(string $modulePath, string $upgradeScript, callable $test): void
     {
-        $root = \dirname(__DIR__, 6) . '/';
+        $root = dirname(__DIR__, 6) . '/';
         $filesystem = new Filesystem();
         $filesystem->dumpFile(
             $root . $modulePath . '/conf.php',
@@ -330,15 +341,19 @@ final class WizardStepsTest extends TestCase
         $filesystem->dumpFile($root . $modulePath . '/upgrade/1.0.1/php/upgrade.php', $upgradeScript);
 
         $db = $this->db();
-        $db->query(
+        $db->executeStatement(
             'INSERT INTO `modules_informations` (`name`, `rname`, `mod_release`, `is_removeable`, `infos`, `author`, `svc_tools`, `host_tools`)'
-            . " VALUES ('" . self::MODULE . "', 'Wizard fixture', '1.0.0', '1', '', 'Centreon', '0', '0')",
+            . " VALUES (:name, 'Wizard fixture', '1.0.0', '1', '', 'Centreon', '0', '0')",
+            QueryParameters::create([QueryParameter::string('name', self::MODULE)]),
         );
 
         try {
             $test($db);
         } finally {
-            $db->query("DELETE FROM `modules_informations` WHERE `name` = '" . self::MODULE . "'");
+            $db->executeStatement(
+                'DELETE FROM `modules_informations` WHERE `name` = :name',
+                QueryParameters::create([QueryParameter::string('name', self::MODULE)]),
+            );
             $filesystem->remove([$root . self::MODULE_PATH, $root . 'var/wizard-traversal']);
         }
     }
@@ -386,7 +401,7 @@ final class WizardStepsTest extends TestCase
     {
         $process = new Process(
             [(new PhpExecutableFinder())->find(false) ?: 'php', '-r', $code],
-            \dirname(__DIR__, 6),
+            dirname(__DIR__, 6),
             null,
             null,
             null,
