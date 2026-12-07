@@ -30,7 +30,8 @@ Allowed dependencies between layers: `ruleset` in `deptrac_hexa.yaml`. Legacy co
 
 Write: `Resource/` → processor (`State/`) → `CommandBus` → handler (`Application/Command/`)
 → aggregate via `Domain/Repository/` → `Infrastructure/Dbal/`. The command bus owns the transaction
-(`DoctrineTransactionMiddleware`).
+(`DoctrineTransactionMiddleware`, [ADR-0020](../../doc/php/adr/0020-apip-let-the-command-bus-own-the-transaction.md)):
+one command, one DBAL transaction; writes through legacy PDO connections are outside it.
 
 Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastructure/Dbal/`. No query, no `QueryBus`.
 
@@ -45,6 +46,8 @@ Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastr
 <!-- Work in progress: the guides are being reworked; this list is incomplete. -->
 
 - [Permissions](../../doc/php/guide/permissions.md): implementing and checking permissions, from Domain to Infrastructure.
+- [Logging](../../doc/php/guide/logging.md): which logger, channel and level; secrets.
+- [Logging pipeline](../../doc/php/guide/logging-pipeline.md): bus middleware, processors, masking.
 
 ## Tests
 

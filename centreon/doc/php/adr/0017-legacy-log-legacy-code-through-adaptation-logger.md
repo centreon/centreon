@@ -8,7 +8,7 @@
 
 [ADR-0005](0005-apip-isolate-legacy-in-infrastructure-legacy.md) and [ADR-0006](0006-legacy-expose-symfony-services-to-legacy-via-service-locator.md) draw the boundary between `src/App` and legacy. Neither says how legacy code itself — the [Legacy scope](../glossary.md#scope) — should log.
 
-Legacy code offers several entry points: `CentreonLog`, `CentreonUserLog`, `error_log()`, the `Centreon\Domain\Log\*` classes (`Logger` and `LoggerTrait`) and `ExceptionLogger`. `CentreonLog` is deprecated and already reroutes through `Adaptation\Log\Logger`, introduced in [#8211](https://github.com/centreon/centreon/pull/8211) (see [logging.md](../guide/logging.md)). Without a rule, code keeps reaching for whichever entry point is nearest, and its lines land in different files with different shapes.
+Legacy code offers several entry points: `CentreonLog`, `CentreonUserLog`, `error_log()`, the `Centreon\Domain\Log\*` classes (`Logger` and `LoggerTrait`) and `ExceptionLogger`. `CentreonLog` is deprecated and already reroutes through `Adaptation\Log\Logger`, introduced in [#8211](https://github.com/centreon/centreon/pull/8211) (see [logging-pipeline.md](../guide/logging-pipeline.md#legacy-bridge)). Without a rule, code keeps reaching for whichever entry point is nearest, and its lines land in different files with different shapes.
 
 `src/App` logs through Monolog, configured in `config.new/packages/monolog.yaml`. `Adaptation\Log` builds its own Monolog logger **aligned with that configuration**, so that the logs are harmonised:
 
@@ -39,7 +39,7 @@ Pass the business data as the log **context** (the second argument): identifiers
 
 - Legacy and `src/App` lines land in the same files, with the same shape and the same masking.
 - The alignment is kept by hand: a channel that code outside `src/App` logs to must also be added to `LogChannelEnum`, with its file name. No test checks that the two match.
-- The alignment is not complete: the handlers and levels differ, on the `web` channel in production and on every channel in dev ([logging.md](../guide/logging.md)).
+- The alignment is not complete: the handlers and levels differ, on the `web` channel in production and on every channel in dev ([logging-pipeline.md](../guide/logging-pipeline.md#legacy-bridge)).
 - `src/App` and `src/Core` are out of scope.
 - `#[Sensitive]` is not read for a direct log call: only the [keyword net](../glossary.md#keyword-net) masks its context. Logging identifiers rather than objects is what keeps a secret out.
 - The rule is blocking on new and touched lines, but does not force a rewrite of existing code.
@@ -52,4 +52,5 @@ Pass the business data as the log **context** (the second argument): identifiers
 
 ## Relates to
 
-- [logging.md — 11. Legacy bridge](../guide/logging.md#11-legacy-bridge--adaptationloglogger)
+- [logging.md — Rules](../guide/logging.md#rules)
+- [logging-pipeline.md — Legacy bridge](../guide/logging-pipeline.md#legacy-bridge)
