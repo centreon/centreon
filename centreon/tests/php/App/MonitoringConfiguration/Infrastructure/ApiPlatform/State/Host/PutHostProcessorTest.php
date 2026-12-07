@@ -311,6 +311,45 @@ final class PutHostProcessorTest extends ApiTestCase
         self::assertSame(['c'], $this->logActionTypes($hostId));
     }
 
+    public function testAChangeOfTheRelationsAndMacrosOnlyIsLoggedWithTheirDetails(): void
+    {
+        $this->login();
+        $pollerId = $this->insertPoller('Central');
+        $groupId = $this->insertHostGroup($this->uniqueName('group'));
+        $name = $this->uniqueName('server');
+        $hostId = $this->insertHost($name, $pollerId);
+        $this->request('PUT', $this->endpoint($hostId), ['json' => $this->payload($name, $pollerId)]);
+        self::assertResponseStatusCodeSame(200);
+
+        // The same host, with only a host group and two macros added.
+        $this->request('PUT', $this->endpoint($hostId), [
+            'json' => [
+                ...$this->payload($name, $pollerId),
+                'host_group_ids' => [$groupId],
+                'check_options' => ['macros' => [
+                    ['name' => 'os', 'value' => 'linux', 'is_password' => false],
+                    ['name' => 'token', 'value' => 'plain-secret', 'is_password' => true],
+                ]],
+            ],
+        ]);
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame(['c', 'c'], $this->logActionTypes($hostId));
+        /** @var array<string, string> $details */
+        $details = $this->realTimeConnection->fetchAllKeyValue(
+            "SELECT field_name, field_value FROM log_action_modification
+             WHERE action_log_id = (
+                 SELECT MAX(action_log_id) FROM log_action WHERE object_id = ? AND object_type = 'host'
+             )",
+            [$hostId],
+        );
+        self::assertSame((string) $groupId, $details['host_hgs'] ?? null);
+        self::assertSame('OS,TOKEN', $details['macroInput'] ?? null);
+        // The password is never logged as such: Administration > Logs masks the position given in refMacroPassword.
+        self::assertSame('linux,' . md5('plain-secret'), $details['macroValue'] ?? null);
+        self::assertSame('1', $details['refMacroPassword'] ?? null);
+    }
+
     public function testItWritesADisableAndAChangeLineWhenActivationAndOtherFieldsChange(): void
     {
         $this->login();

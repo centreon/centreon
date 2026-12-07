@@ -34,6 +34,11 @@ use App\MonitoringConfiguration\Domain\Aggregate\ContactGroup\ContactGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\DataProcessing;
 use App\MonitoringConfiguration\Domain\Aggregate\ExtendedInformations;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\Host;
+use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacro;
+use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactId;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationOptionEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Notifications;
@@ -77,9 +82,9 @@ final readonly class HostActivityLogFactory implements ActivityLogFactoryInterfa
      *
      * The keys and formats of the properties below are those written by the legacy creation path
      * (Core\Host\Infrastructure\Repository\DbWriteHostActionLogRepository): an unset value is an
-     * empty string and a tri-state is 0, 1 or 2. Relations (templates, groups, categories, parents,
-     * children) and macros are not part of that log. The SNMP community is logged as stored, that is
-     * the `secret::` reference once vaulted.
+     * empty string and a tri-state is 0, 1 or 2. The relations and the macros, which that path leaves
+     * out, are logged under the keys of the legacy host form instead. The SNMP community is logged as
+     * stored, that is the `secret::` reference once vaulted.
      *
      * @return array<string, string>
      */
@@ -101,7 +106,76 @@ final readonly class HostActivityLogFactory implements ActivityLogFactoryInterfa
             'command_command_id' => (string) $host->checkOptions->checkCommandId?->value,
             'command_command_id_arg1' => $this->arguments($host->checkOptions->args),
             ...$this->notificationDetails($host->notifications),
+            ...$this->relationDetails($host),
+            ...$this->macroDetails($host->checkOptions->macros),
         ];
+    }
+
+    /**
+     * Comma-joined ids, under the keys of the legacy host form. The templates keep their order, which
+     * sets their precedence; the other relations are sets, sorted so that the same relations read back
+     * in another order do not show up as a change in Administration > Logs.
+     *
+     * @return array<string, string>
+     */
+    private function relationDetails(Host $host): array
+    {
+        return [
+            'tpSelect' => $this->joinIds($host->templateIds->toArray(), sorted: false),
+            'host_hgs' => $this->joinIds($host->hostGroupIds->toArray(), sorted: true),
+            'host_hcs' => $this->joinIds($host->categoryIds->toArray(), sorted: true),
+            'host_parents' => $this->joinIds($host->parentHostIds->toArray(), sorted: true),
+            'host_childs' => $this->joinIds($host->childHostIds->toArray(), sorted: true),
+        ];
+    }
+
+    /**
+     * @param array<HostTemplateId|HostGroupId|HostCategoryId|HostId> $ids
+     */
+    private function joinIds(array $ids, bool $sorted): string
+    {
+        $values = array_map(static fn (HostTemplateId|HostGroupId|HostCategoryId|HostId $id): int => $id->value, $ids);
+        if ($sorted) {
+            sort($values);
+        }
+
+        return implode(',', $values);
+    }
+
+    /**
+     * The macros in the format of the legacy host form (CentreonLogAction::prepareChanges()), which
+     * Administration > Logs knows how to render: the names and the values comma-joined, and the
+     * 0-based positions of the password macros in `refMacroPassword`, so that their values are shown
+     * masked. A password value is hashed rather than logged, like legacy does: a change of password
+     * still shows up, without the password itself. `refMacroPassword` is left out when there is no
+     * password macro, like legacy does: an empty value would be read as a position.
+     *
+     * Sorted by name: a host's macros are a set, so the same macros read back in another order are
+     * not a change.
+     *
+     * @param list<HostMacro> $macros
+     *
+     * @return array<string, string>
+     */
+    private function macroDetails(array $macros): array
+    {
+        usort($macros, static fn (HostMacro $left, HostMacro $right): int => strcmp($left->name->value, $right->name->value));
+
+        $passwordPositions = array_keys(array_filter($macros, static fn (HostMacro $macro): bool => $macro->isPassword));
+
+        $details = [
+            'macroInput' => implode(',', array_map(static fn (HostMacro $macro): string => $macro->name->value, $macros)),
+            'macroValue' => implode(',', array_map(
+                static fn (HostMacro $macro): string => $macro->isPassword ? md5($macro->value) : $macro->value,
+                $macros,
+            )),
+        ];
+
+        if ($passwordPositions !== []) {
+            $details['refMacroPassword'] = implode(',', $passwordPositions);
+        }
+
+        return $details;
     }
 
     /**

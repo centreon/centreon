@@ -40,6 +40,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Host\HostAddress;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
 use App\MonitoringConfiguration\Domain\Aggregate\HostAlias;
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostMacro;
 use App\MonitoringConfiguration\Domain\Aggregate\HostMacroName;
@@ -117,6 +118,13 @@ final class HostActivityLogFactoryTest extends TestCase
             'host_acknowledgement_timeout' => '',
             'command_command_id' => '',
             'command_command_id_arg1' => '',
+            'tpSelect' => '',
+            'host_hgs' => '',
+            'host_hcs' => '',
+            'host_parents' => '',
+            'host_childs' => '',
+            'macroInput' => '',
+            'macroValue' => '',
         ], $activityLog->details);
     }
 
@@ -277,26 +285,71 @@ final class HostActivityLogFactoryTest extends TestCase
             'host_acknowledgement_timeout' => '15',
             'command_command_id' => '10',
             'command_command_id_arg1' => '!-w!80#BR#90',
+            'tpSelect' => '',
+            'host_hgs' => '',
+            'host_hcs' => '',
+            'host_parents' => '',
+            'host_childs' => '',
+            'macroInput' => '',
+            'macroValue' => '',
         ], array_diff_key($details, array_flip(['host_name', 'host_address', 'host_activate'])));
     }
 
-    public function testItDoesNotLogTheMacrosNorTheRelationsOfTheHost(): void
+    public function testItLogsTheRelationsUnderTheKeysOfTheLegacyHostForm(): void
     {
         $host = $this->host(
             null,
-            checkOptions: new CheckOptions(null, macros: [
-                new HostMacro(new HostMacroName('TOKEN'), 'plain-secret', isPassword: true),
-            ]),
-            templateIds: new Collection([new HostTemplateId(3)], HostTemplateId::class),
-            hostGroupIds: new Collection([new HostGroupId(4)], HostGroupId::class),
+            templateIds: new Collection([new HostTemplateId(9), new HostTemplateId(3)], HostTemplateId::class),
+            hostGroupIds: new Collection([new HostGroupId(4), new HostGroupId(2)], HostGroupId::class),
+            categoryIds: new Collection([new HostCategoryId(8), new HostCategoryId(6)], HostCategoryId::class),
+            parentHostIds: new Collection([new HostId(21), new HostId(20)], HostId::class),
+            childHostIds: new Collection([new HostId(31), new HostId(30)], HostId::class),
         );
 
         $details = $this->create(ActionEnum::Add, $host)->details;
 
+        // The templates keep their order, which sets their precedence; the other relations are sets.
+        self::assertSame('9,3', $details['tpSelect']);
+        self::assertSame('2,4', $details['host_hgs']);
+        self::assertSame('6,8', $details['host_hcs']);
+        self::assertSame('20,21', $details['host_parents']);
+        self::assertSame('30,31', $details['host_childs']);
+    }
+
+    public function testItLogsTheMacrosInTheFormatOfTheLegacyHostForm(): void
+    {
+        $host = $this->host(
+            null,
+            checkOptions: new CheckOptions(null, macros: [
+                new HostMacro(new HostMacroName('PORT'), '22', isPassword: false),
+                new HostMacro(new HostMacroName('TOKEN'), 'plain-secret', isPassword: true),
+                new HostMacro(new HostMacroName('OS'), 'linux', isPassword: false),
+            ]),
+        );
+
+        $details = $this->create(ActionEnum::Add, $host)->details;
+
+        // Sorted by name; the password is hashed, and its 0-based position lets Administration > Logs mask it.
+        self::assertSame('OS,PORT,TOKEN', $details['macroInput']);
+        self::assertSame('linux,22,' . md5('plain-secret'), $details['macroValue']);
+        self::assertSame('2', $details['refMacroPassword']);
         self::assertNotContains('plain-secret', $details);
-        self::assertArrayNotHasKey('host_hgs', $details);
-        self::assertArrayNotHasKey('host_templates', $details);
-        self::assertArrayNotHasKey('host_macros', $details);
+    }
+
+    public function testItLeavesOutThePasswordPositionsWhenNoMacroIsAPassword(): void
+    {
+        $host = $this->host(
+            null,
+            checkOptions: new CheckOptions(null, macros: [
+                new HostMacro(new HostMacroName('OS'), 'linux', isPassword: false),
+            ]),
+        );
+
+        $details = $this->create(ActionEnum::Add, $host)->details;
+
+        self::assertSame('OS', $details['macroInput']);
+        self::assertSame('linux', $details['macroValue']);
+        self::assertArrayNotHasKey('refMacroPassword', $details);
     }
 
     /**
@@ -362,6 +415,9 @@ final class HostActivityLogFactoryTest extends TestCase
     /**
      * @param ?Collection<HostTemplateId> $templateIds
      * @param ?Collection<HostGroupId> $hostGroupIds
+     * @param ?Collection<HostCategoryId> $categoryIds
+     * @param ?Collection<HostId> $parentHostIds
+     * @param ?Collection<HostId> $childHostIds
      */
     private function host(
         ?Notifications $notifications,
@@ -376,6 +432,9 @@ final class HostActivityLogFactoryTest extends TestCase
         CheckOptions $checkOptions = new CheckOptions(null),
         ?Collection $templateIds = null,
         ?Collection $hostGroupIds = null,
+        ?Collection $categoryIds = null,
+        ?Collection $parentHostIds = null,
+        ?Collection $childHostIds = null,
     ): Host {
         $host = new Host(
             id: null,
@@ -386,6 +445,9 @@ final class HostActivityLogFactoryTest extends TestCase
             pollerId: new PollerId(1),
             templateIds: $templateIds ?? new Collection([], HostTemplateId::class),
             hostGroupIds: $hostGroupIds ?? new Collection([], HostGroupId::class),
+            categoryIds: $categoryIds ?? new Collection([], HostCategoryId::class),
+            parentHostIds: $parentHostIds ?? new Collection([], HostId::class),
+            childHostIds: $childHostIds ?? new Collection([], HostId::class),
             snmpVersion: $snmpVersion,
             snmpCommunity: $snmpCommunity,
             timezoneId: $timezoneId,

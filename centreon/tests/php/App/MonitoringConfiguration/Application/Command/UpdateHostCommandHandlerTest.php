@@ -856,7 +856,7 @@ final class UpdateHostCommandHandlerTest extends KernelTestCase
         self::assertSame(5, $host->checkOptions->macros[0]->id?->value);
     }
 
-    public function testRewritingOnlyAPasswordSavesTheHostWithoutLoggingIt(): void
+    public function testRewritingOnlyAPasswordSavesTheHostAndLogsAChange(): void
     {
         $this->addPoller(1);
         $this->vault->vaultEnabled = true;
@@ -868,12 +868,12 @@ final class UpdateHostCommandHandlerTest extends KernelTestCase
             new HostMacroChange(new HostMacroName('pwd'), 'new-secret', isPassword: true, id: new HostMacroId(5)),
         ]));
 
-        // Legacy never logs the macros, but the host is saved and its side effects still run.
+        // The reference stays the same, but the macro holds a new secret: like the SNMP community, it is a change.
         self::assertCount(1, $this->hostRepository->updatedHosts);
         /** @var list<HostUpdated> $events */
         $events = $this->eventBus->getDispatchedEvents(HostUpdated::class);
         self::assertCount(1, $events);
-        self::assertFalse($events[0]->loggable);
+        self::assertTrue($events[0]->loggable);
     }
 
     public function testTurningAPasswordIntoAPlainMacroLeavesTheVaultUntouched(): void
@@ -1026,9 +1026,8 @@ final class UpdateHostCommandHandlerTest extends KernelTestCase
         self::assertTrue($this->eventBus->shouldNotHaveDispatched(HostUpdated::class));
     }
 
-    public function testAMacroChangeOnlyFiresANonLoggableUpdate(): void
+    public function testAMacroChangeIsLogged(): void
     {
-        // Macros are not part of the legacy activity log, but the engine must still regenerate.
         $this->addPoller(1);
         $this->seedHost(10, macros: [new HostMacro(new HostMacroName('m'), 'v1', isPassword: false, id: new HostMacroId(5))]);
 
@@ -1039,7 +1038,20 @@ final class UpdateHostCommandHandlerTest extends KernelTestCase
         /** @var list<HostUpdated> $events */
         $events = $this->eventBus->getDispatchedEvents(HostUpdated::class);
         self::assertCount(1, $events);
-        self::assertFalse($events[0]->loggable);
+        self::assertTrue($events[0]->loggable);
+    }
+
+    public function testANotificationContactChangeIsLogged(): void
+    {
+        $this->addPoller(1);
+        $this->seedHost(10, notifications: $this->notifications([NotificationOptionEnum::Down], contactIds: [3]));
+
+        ($this->handler)($this->command(10, notifications: $this->notifications([NotificationOptionEnum::Down], contactIds: [3, 4])));
+
+        /** @var list<HostUpdated> $events */
+        $events = $this->eventBus->getDispatchedEvents(HostUpdated::class);
+        self::assertCount(1, $events);
+        self::assertTrue($events[0]->loggable);
     }
 
     public function testItDeploysServicesWhenTemplatesArePresent(): void
@@ -1232,6 +1244,11 @@ final class UpdateHostCommandHandlerTest extends KernelTestCase
 
         self::assertSame(1, $host->severityId?->value);
         self::assertSame([$host], $this->hostRepository->updatedHosts);
+        // The severity the host keeps is the one already logged: dropping the extra ones is not a change to log.
+        /** @var list<HostUpdated> $events */
+        $events = $this->eventBus->getDispatchedEvents(HostUpdated::class);
+        self::assertCount(1, $events);
+        self::assertFalse($events[0]->loggable);
     }
 
     /**
@@ -1354,14 +1371,13 @@ final class UpdateHostCommandHandlerTest extends KernelTestCase
         ));
     }
 
-    public function testItFiresANonLoggableUpdateWhenOnlyRelationsChange(): void
+    public function testARelationChangeIsLogged(): void
     {
         $this->addPoller(1);
         $this->hostGroupRepository->hostGroups[1] = new HostGroup(new HostGroupId(1), new HostGroupName('g1'));
         $this->hostGroupRepository->hostGroups[2] = new HostGroup(new HostGroupId(2), new HostGroupName('g2'));
         $this->seedHost(10, hostGroupIds: new Collection([new HostGroupId(1)], HostGroupId::class));
 
-        // Adding a group changes nothing legacy logs, but the engine and ACL must still refresh.
         ($this->handler)($this->command(
             10,
             hostGroupIds: new Collection([new HostGroupId(1), new HostGroupId(2)], HostGroupId::class),
@@ -1370,8 +1386,7 @@ final class UpdateHostCommandHandlerTest extends KernelTestCase
         /** @var list<HostUpdated> $events */
         $events = $this->eventBus->getDispatchedEvents(HostUpdated::class);
         self::assertCount(1, $events);
-        // The side effects run (HostUpdated is dispatched) but the activity log stays silent.
-        self::assertFalse($events[0]->loggable);
+        self::assertTrue($events[0]->loggable);
     }
 
     public function testItFiresALoggableUpdateWhenALoggedFieldChanges(): void
