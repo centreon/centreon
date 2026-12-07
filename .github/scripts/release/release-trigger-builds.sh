@@ -725,19 +725,24 @@ record() {
   fi
   local changed='[]'
   [[ -s "$CHANGED_FILE" ]] && changed=$(jq -R -s -c 'split("\n") | map(select(length > 0))' "$CHANGED_FILE")
-  local unmapped='[]'
-  [[ -s "$(unmapped_file)" ]] && unmapped=$(jq -R -s -c 'split("\n") | map(select(length > 0))' "$(unmapped_file)")
+  # jq reads the file and keeps the first UNMAPPED_SHOWN paths: a diff against an older major can list
+  # thousands of files, too long to pass whole as one command-line argument
+  local unmapped='[]' unmapped_count=0
+  if [[ -s "$(unmapped_file)" ]]; then
+    unmapped=$(jq -R -s -c --argjson n "$UNMAPPED_SHOWN" 'split("\n") | map(select(length > 0)) | .[:$n]' "$(unmapped_file)")
+    unmapped_count=$(jq -R -s 'split("\n") | map(select(length > 0)) | length' "$(unmapped_file)")
+  fi
 
   local work
   work=$(mktemp -d)
   jq -n --arg bundle "$TAG" --arg repo "$repo" --arg role "$ROLE" --arg branch "$BRANCH" --arg commit "$HEAD_SHA" \
      --arg run_url "$run_url" --arg previous "$PREVIOUS_STABLE_BUNDLE_TAG" --arg content "$DISPATCH_CONTENT" \
      --argjson changed "$changed" --argjson plan "$plan" --argjson commits "$commits" --arg now "$now" \
-     --arg bundle_repos "${BUNDLE_REPOS:-$repo}" --argjson unmapped "$unmapped" --argjson shown "$UNMAPPED_SHOWN" '
+     --arg bundle_repos "${BUNDLE_REPOS:-$repo}" --argjson unmapped "$unmapped" --argjson unmapped_count "$unmapped_count" '
     {schema_version: 1, bundle: $bundle, repo: $repo, role: $role, branch: $branch, commit: $commit,
      run_url: $run_url, recorded_at: $now, previous_stable_tag: $previous, dispatch_content: $content,
      bundle_repos: ($bundle_repos | split(" ") | map(select(length > 0))),
-     changed: $changed, unmapped: $unmapped[:$shown], unmapped_count: ($unmapped | length),
+     changed: $changed, unmapped: $unmapped, unmapped_count: $unmapped_count,
      expected: [$plan[] | select(.expected) | .bundle_component] | unique,
      carried: [$plan[] | select(.bundle_component != null and .action == "skipped") | .bundle_component] | unique,
      dispatched: [$plan[] | select(.action == "dispatch" or .action == "dry-run") | .workflow],
