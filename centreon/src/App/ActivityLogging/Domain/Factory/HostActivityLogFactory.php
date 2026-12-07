@@ -146,9 +146,12 @@ final readonly class HostActivityLogFactory implements ActivityLogFactoryInterfa
      * The macros in the format of the legacy host form (CentreonLogAction::prepareChanges()), which
      * Administration > Logs knows how to render: the names and the values comma-joined, and the
      * 0-based positions of the password macros in `refMacroPassword`, so that their values are shown
-     * masked. A password value is hashed rather than logged, like legacy does: a change of password
-     * still shows up, without the password itself. `refMacroPassword` is left out when there is no
-     * password macro, like legacy does: an empty value would be read as a position.
+     * masked. A password value is hashed rather than logged, like legacy does: a change of a password
+     * stored in the database shows up as another digest, without the password itself. A vaulted
+     * password keeps the same `secret::` reference, so a new secret shows no difference: the secret
+     * is deliberately not fingerprinted, to keep no trace of it outside the vault. `refMacroPassword`
+     * is left out when there is no password macro, like legacy does: an empty value would be read as a
+     * position.
      *
      * Sorted by name: a host's macros are a set, so the same macros read back in another order are
      * not a change.
