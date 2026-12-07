@@ -177,6 +177,7 @@ check_mapping() {
           and ((has("paths") | not)
                or (.paths | type == "array" and length > 0 and all(.[]; type == "string" and length > 0)))))
     and ((.components | keys) as $keys | all(.full_extras[]?; extra_key | IN($keys[]) | not))
+    and ([.full_extras[]? | extra_key] | length == (unique | length))
     and ((.testing_tag_builds // false) | type == "boolean")
     and ((.pre_tag_workflows // []) | type == "array" and all(.[];
           (type == "string" and length > 0)
