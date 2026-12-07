@@ -38,7 +38,9 @@ import usePlatformVersions from '../../Main/usePlatformVersions';
 import useNavigation from '../../Navigation/useNavigation';
 import { appliedFilterCriteriasAtom } from '../Filter/filterAtoms';
 import {
+  labelExtensionFailure,
   labelInstallAll,
+  labelInstallSucceeded,
   labelUnexpectedResponse,
   labelUpdateAll,
   labelUpdateSucceeded
@@ -140,27 +142,38 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
     string
   >({
     decoder: actionResultDecoder,
+    defaultFailureMessage: t(labelUnexpectedResponse),
     getEndpoint: (endpoint) => endpoint,
     // Reported below: its own snackbar only shows the last request of a batch.
     httpCodesBypassErrorSnackbar: range(0, 600),
     method: Method.POST
   });
 
+  // With an id, the failure message names the extension.
   const isActionSuccessful = (
-    response: ActionResult | ResponseError | null
+    response: ActionResult | ResponseError | null,
+    id?: string
   ): boolean => {
+    const showFailure = (message?: string | null): void => {
+      const reason = message || t(labelUnexpectedResponse);
+
+      showErrorMessage(
+        isNil(id) ? reason : t(labelExtensionFailure, { id, message: reason })
+      );
+    };
+
     if (isNil(response)) {
-      showErrorMessage(t(labelUnexpectedResponse));
+      showFailure();
 
       return false;
     }
     if ((response as ResponseError).isError) {
-      showErrorMessage((response as ResponseError).message);
+      showFailure((response as ResponseError).message);
 
       return false;
     }
     if (!(response as ActionResult).status) {
-      showErrorMessage((response as ActionResult).result?.message ?? '');
+      showFailure((response as ActionResult).result?.message);
 
       return false;
     }
@@ -272,7 +285,7 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
             type
           })
         }).then((response) => {
-          if (isActionSuccessful(response)) {
+          if (isActionSuccessful(response, id)) {
             showSuccessMessage(t(labelUpdateSucceeded));
           }
         })
@@ -312,9 +325,51 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
     if (entities.length <= 0 || !entities) {
       return;
     }
-    entities.forEach((entity) => {
-      installById(entity.id, entity.type);
-    });
+    const ids = entities.map(({ id }) => id);
+    setExtensionsInstallingStatusByIds(ids, true);
+    // One at a time: each module install waits for the update lock.
+    entities
+      .reduce<Promise<unknown>>(
+        (previous, { id, type }) =>
+          previous.then(() =>
+            sendBatchAction({
+              _meta: buildEndPoint({ action: 'install', id, type })
+            })
+              .then((response) => {
+                if (isActionSuccessful(response, id)) {
+                  showSuccessMessage(t(labelInstallSucceeded));
+                }
+              })
+              .catch(() => undefined)
+          ),
+        Promise.resolve()
+      )
+      .then(() =>
+        sendExtensionsRequests({
+          endpoint: buildExtensionEndPoint({
+            action: 'list',
+            criteriaSearch: getFilterCriteria('search'),
+            criteriaStatus: getFilterCriteria('statuses'),
+            criteriaTypes: getFilterCriteria('types')
+          })
+        })
+      )
+      .then(({ status, result }) => {
+        if (status) {
+          const data = result as Extensions;
+          setExtension({
+            module: data.module ?? { entities: [] },
+            widget: data.widget ?? { entities: [] }
+          });
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        setExtensionsInstallingStatusByIds(ids, false);
+        if (isMounted.current) {
+          reloadNavigation();
+        }
+      });
   };
 
   const updateById = (id: string, type: string): void => {
@@ -361,7 +416,7 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
   };
 
   const installById = (id: string, type: string): void => {
-    setExtensionsInstallingStatusByIds(id, true);
+    setExtensionsInstallingStatusByIds([id], true);
     sendUpdateOrInstallExtensionRequests({
       endpoint: buildEndPoint({
         action: 'install',
@@ -373,18 +428,20 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
         if (!status) {
           showErrorMessage(result.message as string);
         } else {
-          showSuccessMessage('Successful Installation');
+          showSuccessMessage(t(labelInstallSucceeded));
         }
-
-        return sendExtensionsRequests({
+      })
+      .catch(() => undefined)
+      .then(() =>
+        sendExtensionsRequests({
           endpoint: buildExtensionEndPoint({
             action: 'list',
             criteriaSearch: getFilterCriteria('search'),
             criteriaStatus: getFilterCriteria('statuses'),
             criteriaTypes: getFilterCriteria('types')
           })
-        });
-      })
+        })
+      )
       .then(({ status, result }) => {
         if (status) {
           const data = result as Extensions;
@@ -393,7 +450,10 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
             widget: data.widget ?? { entities: [] }
           });
         }
-        setExtensionsInstallingStatusByIds(id, false);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        setExtensionsInstallingStatusByIds([id], false);
         reloadNavigation();
       });
   };
@@ -409,15 +469,13 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
   };
 
   const setExtensionsInstallingStatusByIds = (
-    id: string,
+    ids: Array<string>,
     installing: boolean
   ): void => {
-    let statuses = extensionsInstallingStatus;
-    statuses = {
+    setExtensionsInstallingStatus((statuses) => ({
       ...statuses,
-      [id]: installing
-    };
-    setExtensionsInstallingStatus(statuses);
+      ...Object.fromEntries(ids.map((id) => [id, installing]))
+    }));
   };
 
   const activateExtensionsDetails = (id: string, type: string): void => {
@@ -503,6 +561,7 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
   const isUpdating = any(Boolean, values(extensionsUpdatingStatus));
 
   const disableInstall = allModulesInstalled && allWidgetsInstalled;
+  const isInstalling = any(Boolean, values(extensionsInstallingStatus));
 
   return (
     <Responsive margin={scrollMargin}>
@@ -522,7 +581,7 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
           <Button
             color="primary"
             data-testid="install-all"
-            disabled={disableInstall}
+            disabled={disableInstall || isInstalling}
             onClick={installAllEntities}
             size="small"
             startIcon={<InstallIcon />}

@@ -25,6 +25,7 @@ namespace CentreonLegacy\Core\Module;
 
 use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
+use Adaptation\Log\LoggerUpgrade;
 use Core\Common\Domain\Exception\RepositoryException;
 use Core\Common\Infrastructure\Repository\DatabaseRepository;
 
@@ -43,7 +44,7 @@ class ModuleUpgradeProgressRepository extends DatabaseRepository
     /**
      * @throws RepositoryException when the progress cannot be read, or is unreadable
      *
-     * @return _Progress whether upgrade.pre.php passed, how many upgrade.sql queries did, and their chained checksum
+     * @return _Progress whether upgrade.pre.php ran, the number of upgrade.sql queries run, and their chained checksum
      */
     public function get(string $module, string $version): array
     {
@@ -83,6 +84,11 @@ class ModuleUpgradeProgressRepository extends DatabaseRepository
 
         // Only one version of a module is upgraded at a time: the progress of another one is stale.
         if ($progress['version'] !== $version) {
+            LoggerUpgrade::create()->info(
+                $version,
+                sprintf('Ignoring the upgrade progress of the "%s" module recorded for %s', $module, $progress['version'])
+            );
+
             return ['pre' => false, 'sql' => 0, 'checksum' => ''];
         }
 

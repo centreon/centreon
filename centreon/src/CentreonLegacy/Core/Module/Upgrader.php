@@ -271,8 +271,9 @@ class Upgrader extends Module
                 );
 
                 throw new \RuntimeException(sprintf(
-                    'The upgrade of the "%s" module stopped: its progress could not be saved in the database. Update it again.',
-                    $this->moduleName
+                    'The upgrade of the "%s" module stopped: its progress could not be saved in the database, so %s will run again. Make sure it can before updating the module again.',
+                    $this->moduleName,
+                    $isSql ? sprintf('query %d of %s', $state['sql'], $step) : $step
                 ), 0, $exception);
             }
 

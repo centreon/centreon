@@ -45,14 +45,18 @@ final class InMemoryOptionsConnection implements ConnectionInterface
     /** @var array<string, \Throwable> the failure raised by each statement verb (SELECT, UPDATE, INSERT, DELETE) */
     public array $failures = [];
 
+    /** @var array<string, int> the statements of each verb that pass before its failure */
+    private array $passingCalls = [];
+
     public static function createFromConfig(ConnectionConfig $connectionConfig): self
     {
         return new self();
     }
 
-    public function failOn(string $verb, \Throwable $failure): void
+    public function failOn(string $verb, \Throwable $failure, int $afterCalls = 0): void
     {
         $this->failures[$verb] = $failure;
+        $this->passingCalls[$verb] = $afterCalls;
     }
 
     public function fetchOne(string $query, ?QueryParameters $queryParameters = null): mixed
@@ -261,9 +265,16 @@ final class InMemoryOptionsConnection implements ConnectionInterface
 
     private function failIfAsked(string $verb): void
     {
-        if (isset($this->failures[$verb])) {
-            throw $this->failures[$verb];
+        if (! isset($this->failures[$verb])) {
+            return;
         }
+        if (($this->passingCalls[$verb] ?? 0) > 0) {
+            --$this->passingCalls[$verb];
+
+            return;
+        }
+
+        throw $this->failures[$verb];
     }
 
     private function parameter(?QueryParameters $queryParameters, string $name): string

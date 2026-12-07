@@ -31,16 +31,11 @@ use Symfony\Component\Process\Exception\ProcessFailedException;
 class MigrationLauncher
 {
     /**
-     * @param string|null $module null for the Centreon Web sets, which also records the platform version
-     *
      * @throws \RuntimeException with the reason of the failure, extracted from the console output
      */
-    public function migrate(?string $module = null): void
+    public function migrate(string $module): void
     {
-        $command = ['bin/console.new', 'centreon:migrations:migrate', '--no-interaction'];
-        if ($module !== null) {
-            $command[] = '--module=' . $module;
-        }
+        $command = ['bin/console.new', 'centreon:migrations:migrate', '--no-interaction', '--module=' . $module];
 
         // A wide terminal keeps the rendered exception message on a single line.
         $process = PhpConsole::process($command, ['COLUMNS' => '1000']);
@@ -50,7 +45,7 @@ class MigrationLauncher
             // The whole output: the message keeps only the reason.
             LoggerUpgrade::create()->error(
                 InstalledVersions::getRootPackage()['pretty_version'],
-                'The migrations console command failed',
+                sprintf('The migrations of the "%s" module failed', $module),
                 new ProcessFailedException($process)
             );
             $reason = self::extractFailureReason($process->getErrorOutput() . $process->getOutput());
@@ -62,10 +57,20 @@ class MigrationLauncher
                 LoggerUpgrade::logFile()
             ));
         }
+
+        $output = $process->getErrorOutput() . $process->getOutput();
+        if (str_contains($output, '[WARNING]')) {
+            LoggerUpgrade::create()->warning(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                'The migrations passed with warnings: ' . $output
+            );
+        }
     }
 
     /**
      * The error the command reports, or the exception the console renders, without the lines around it.
+     *
+     * @return string empty when neither is found: the raw output is for the log, not the user
      */
     public static function extractFailureReason(string $output): string
     {
@@ -75,7 +80,7 @@ class MigrationLauncher
             '/^\s*In \S+ line \d+:[ \t]*\R(?:[ \t]*\R)*(.+?)\R[ \t]*\R/ms',
         ];
 
-        $reason = $output;
+        $reason = '';
         foreach ($patterns as $pattern) {
             if (preg_match($pattern, $output, $matches) === 1) {
                 $reason = $matches[1];
