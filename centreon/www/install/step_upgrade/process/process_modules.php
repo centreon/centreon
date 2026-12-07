@@ -89,7 +89,15 @@ switch ($_POST['action'] ?? '') {
             }
             $updateLocker = App\Kernel::createForWeb()->getContainer()->get(UpdateLockerRepositoryInterface::class);
             if (! $updateLocker->lock()) {
-                throw new RuntimeException('Update already in progress.');
+                ob_end_clean();
+                // Blocking: going on would clear the cache under the running update.
+                echo json_encode([
+                    'result' => 1,
+                    'busy' => true,
+                    'msg' => 'An update is still running: wait, then Refresh',
+                ], JSON_THROW_ON_ERROR);
+
+                break;
             }
 
             try {
