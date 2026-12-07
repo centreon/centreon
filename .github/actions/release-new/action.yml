@@ -351,6 +351,8 @@ runs:
         JIRA_USER_EMAIL: ${{ inputs.jira_user_email }}
         JIRA_API_TOKEN: ${{ inputs.jira_api_token }}
         RELEASE_TYPE: ${{ inputs.release_type }}
+        RELEASE_BUNDLE_TAG: ${{ inputs.release_bundle_tag }}
+        MAJOR_VERSION: ${{ inputs.major_version }}
       run: |
         set -eu
 
@@ -373,6 +375,36 @@ runs:
         JIRA_RELEASE_RELEASED="false"
         JIRA_RELEASE_ID="$(git log |grep -E "Centreon\ next.*\#[0-9]{5,}\#\)" |grep -o -P "(?<=#)[0-9]{5,}(?=#)" |head -n 1)"
 
+        # Start date of the parent fix version: still named .next at this point, it is renamed
+        # to the bundle after the release. A failed lookup must never fail the release.
+        JIRA_VERSION_GROUP="oss"
+        if [[ "$RELEASE_TYPE" == "hotfix" ]]; then
+          JIRA_PARENT_VERSIONS=("centreon-hotfix-$JIRA_VERSION_GROUP-$MAJOR_VERSION.next")
+        else
+          JIRA_PARENT_VERSIONS=("centreon-$JIRA_VERSION_GROUP-$MAJOR_VERSION.next")
+        fi
+        JIRA_PARENT_VERSIONS+=("$RELEASE_BUNDLE_TAG-$JIRA_VERSION_GROUP")
+
+        # JIRA refuses a start date set after the release date
+        JIRA_START_DATE=""
+        for PARENT_VERSION in "${JIRA_PARENT_VERSIONS[@]}"; do
+          PARENT_START_DATE=$(curl --silent --fail --get \
+            --url "$JIRA_BASE_URL/rest/api/3/project/$JIRA_PROJECT_ID/version" \
+            --data-urlencode "query=$PARENT_VERSION" \
+            --user "$JIRA_USER_EMAIL:$JIRA_API_TOKEN" \
+            --header 'Accept: application/json' \
+            | jq -r --arg name "$PARENT_VERSION" '[.values[]? | select(.name == $name) | .startDate // empty] | first // empty' || true)
+          if [[ "$PARENT_START_DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && ! "$PARENT_START_DATE" > "$JIRA_RELEASE_DATE" ]]; then
+            JIRA_START_DATE="$PARENT_START_DATE"
+            echo "::notice::Using start date $JIRA_START_DATE from JIRA version $PARENT_VERSION."
+            break
+          fi
+        done
+
+        if [[ -z "$JIRA_START_DATE" ]]; then
+          echo "::warning::No usable start date found in JIRA versions ${JIRA_PARENT_VERSIONS[*]}: JIRA versions are created without start date."
+        fi
+
         # Create JIRA version for each released component
         echo "Creating JIRA releases."
         for TAG in "${NEW_RELEASE_TAGS[@]}"; do
@@ -383,10 +415,11 @@ runs:
               --arg archived "$JIRA_RELEASE_ARCHIVED" \
               --arg description "$RELEASE_TYPE $JIRA_RELEASE_ID $TAG" \
               --arg releaseDate "$JIRA_RELEASE_DATE" \
+              --arg startDate "$JIRA_START_DATE" \
               --arg name "$TAG" \
               --arg projectId "$JIRA_PROJECT_ID" \
               --arg released "$JIRA_RELEASE_RELEASED" \
-              '$ARGS.named' )
+              '$ARGS.named | if .startDate == "" then del(.startDate) else . end' )
             # Send to JIRA API release
             echo "Sending to JIRA API release: $JIRA_RELEASE_DATA"
             curl --fail --request POST \
