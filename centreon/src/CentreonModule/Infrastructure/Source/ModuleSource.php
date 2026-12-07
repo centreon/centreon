@@ -345,7 +345,17 @@ class ModuleSource extends SourceAbstract
             return true;
         }
 
-        return $executed !== null && array_diff($available, $executed) !== [];
+        if ($executed === null) {
+            // Outdated, so that its update reports why its migrations cannot run.
+            LoggerUpgrade::create()->warning(
+                $version,
+                \sprintf('The "%s" module ships migrations, but its name is not a supported module name', $moduleId)
+            );
+
+            return true;
+        }
+
+        return array_diff($available, $executed) !== [];
     }
 
     /**

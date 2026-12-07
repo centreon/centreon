@@ -67,6 +67,8 @@ class ServiceProviderTest extends TestCase
             ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER => Core\Migration\MigrationLauncher::class,
             ServiceProvider::CENTREON_LEGACY_CACHE_CLEARER => Core\Cache\CacheClearer::class,
             ServiceProvider::CENTREON_LEGACY_MODULE_UPGRADE_PROGRESS => Core\Module\ModuleUpgradeProgressRepository::class,
+            ServiceProvider::CENTREON_LEGACY_PENDING_CACHE_CLEAR => Core\Cache\PendingCacheClearRepository::class,
+            ServiceProvider::CENTREON_LEGACY_LOCK_FACTORY => \Symfony\Component\Lock\LockFactory::class,
         ];
 
         // check list of services
@@ -93,7 +95,7 @@ class ServiceProviderTest extends TestCase
         $checkList = [
             ServiceProvider::CENTREON_LEGACY_MODULE_INSTALLER => [
                 ['mod-name'],
-                ['filesystem', ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER],
+                ['filesystem', 'configuration_db', ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER, ServiceProvider::CENTREON_LEGACY_MODULE_UPGRADE_PROGRESS],
             ],
             ServiceProvider::CENTREON_LEGACY_MODULE_UPGRADER => [
                 ['mod-name', 1],

@@ -37,6 +37,7 @@ final readonly class MigrationSet
 
     // "doctrine_migration_versions_" (28) + 35 = 63, under every usual identifier limit.
     private const int MODULE_NAME_MAX_LENGTH = 35;
+    private const string WEB_METADATA_TABLE = 'doctrine_migration_versions';
 
     private function __construct(
         public string $name,
@@ -98,6 +99,16 @@ final readonly class MigrationSet
     public function label(): string
     {
         return $this->module === null ? sprintf('"%s" migration set', $this->name) : sprintf('"%s" module migration set', $this->module);
+    }
+
+    /**
+     * Each Centreon Web set has its own table in its database, each module a suffixed one.
+     */
+    public function metadataTable(): string
+    {
+        return $this->module === null
+            ? self::WEB_METADATA_TABLE
+            : self::WEB_METADATA_TABLE . '_' . str_replace('-', '_', $this->module);
     }
 
     public function isModule(): bool

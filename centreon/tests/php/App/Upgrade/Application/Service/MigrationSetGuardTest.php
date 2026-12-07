@@ -79,6 +79,16 @@ final class MigrationSetGuardTest extends TestCase
         self::assertFalse($this->updateLocker->lockCalled);
     }
 
+    public function testRunsAnInstalledModuleWhileTheUpdateLockIsHeld(): void
+    {
+        // The legacy upgrader migrates a module under the update lock of the module update.
+        $this->updateLocker->lockAvailable = false;
+
+        $result = new \stdClass();
+
+        self::assertSame($result, $this->guard->run(MigrationSet::module('centreon-open-tickets'), static fn (): \stdClass => $result));
+    }
+
     public function testRefusesAModuleThatIsNotInstalledBeforeLocking(): void
     {
         try {

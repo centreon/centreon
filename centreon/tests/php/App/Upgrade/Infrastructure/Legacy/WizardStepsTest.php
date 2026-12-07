@@ -27,9 +27,12 @@ use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\Model\ConnectionConfig;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use Adaptation\Log\LoggerUpgrade;
+use App\Kernel;
 use App\Shared\Infrastructure\Logging\UpgradeRunIdProcessor;
+use Core\Platform\Application\Repository\UpdateLockerRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Process\InputStream;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 
@@ -187,6 +190,42 @@ final class WizardStepsTest extends TestCase
             self::assertIsString($response['msg']);
             self::assertStringContainsString('the fixture upgrade failed', $response['msg']);
         });
+    }
+
+    public function testTheUpgradeWizardLeavesAModuleAloneWhileAnUpdateIsInProgress(): void
+    {
+        // Held by the application itself, whatever its lock store.
+        $release = new InputStream();
+        $holder = new Process(
+            [(new PhpExecutableFinder())->find(false) ?: 'php', '-r', \sprintf(
+                "require_once 'www/install/steps/functions.php'; echo %s::createForWeb()->getContainer()->get(%s::class)->lock() ? 'locked' : 'busy'; fgets(STDIN);",
+                Kernel::class,
+                UpdateLockerRepositoryInterface::class,
+            )],
+            \dirname(__DIR__, 6),
+            null,
+            $release,
+            null,
+        );
+        $holder->start();
+
+        try {
+            $holder->waitUntil(static fn (string $type): bool => $type === Process::OUT);
+            self::assertSame('locked', $holder->getOutput(), $holder->getErrorOutput());
+
+            $this->withModule(self::MODULE_PATH, "<?php\n", function (): void {
+                $response = $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'update', 'id' => self::MODULE]);
+
+                self::assertSame(0, $response['result']);
+                self::assertTrue($response['warning'] ?? false);
+                self::assertIsString($response['msg']);
+                self::assertStringContainsString('Update already in progress', $response['msg']);
+                self::assertSame('1.0.0', $this->moduleRelease(self::MODULE));
+            });
+        } finally {
+            $release->close();
+            $holder->wait();
+        }
     }
 
     public function testTheUpgradeWizardAnnouncesTheTargetOfTheNewKernel(): void

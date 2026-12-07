@@ -40,6 +40,12 @@ class ModuleSourceTest extends TestCase
 
     private string $installedVersion = '26.11.0';
 
+    /** @var array<string, string> */
+    private array $installedDependencies = [];
+
+    /** @var list<string> */
+    private array $journal = [];
+
     private ModulesInformationsRepository&MockObject $repository;
 
     private ModuleSource $source;
@@ -53,7 +59,7 @@ class ModuleSourceTest extends TestCase
         );
 
         $this->repository = $this->createMock(ModulesInformationsRepository::class);
-        $this->repository->method('getAllModuleVsVersion')->willReturnCallback(fn (): array => ['my-module' => $this->installedVersion]);
+        $this->repository->method('getAllModuleVsVersion')->willReturnCallback(fn (): array => ['my-module' => $this->installedVersion, ...$this->installedDependencies]);
 
         $this->source = $this->createSource($this->centreonPath);
     }
@@ -157,14 +163,14 @@ class ModuleSourceTest extends TestCase
         $this->assertTrue($module->isUpdated());
     }
 
-    public function testAModuleWhoseNameCannotHaveMigrationsIsNeverHeldOutdatedByThem(): void
+    public function testAModuleWhoseNameCannotHaveTheMigrationsItShipsIsOutdated(): void
     {
         (new Filesystem())->dumpFile($this->centreonPath . 'www/modules/my-module/migrations/Version20260101000001.php', '<?php');
         $this->repository->method('findExecutedMigrations')->willReturn(null);
 
         $module = $this->source->createEntityFromConfig($this->centreonPath . 'www/modules/my-module/conf.php');
 
-        $this->assertTrue($module->isUpdated(), 'Its migrations cannot run: an update would never bring it up to date');
+        $this->assertFalse($module->isUpdated(), 'Its update reports why its migrations cannot run');
     }
 
     public function testFindsTheModulesWhenTheCentreonPathHasNoTrailingSlash(): void
@@ -176,7 +182,32 @@ class ModuleSourceTest extends TestCase
         $this->assertSame(['my-module'], array_map(static fn (\CentreonModule\Infrastructure\Entity\Module $module): string => $module->getId(), $source->getList(null, true, false)));
     }
 
-    private function createSource(string $centreonPath): ModuleSource
+    public function testUpdatingAModuleFirstInstallsOrUpdatesItsDependencies(): void
+    {
+        $this->installedVersion = '26.10.0';
+        $this->installedDependencies = ['outdated-dependency' => '26.10.0'];
+        $this->dumpModule('my-module', ['missing-dependency', 'outdated-dependency']);
+        $this->dumpModule('missing-dependency');
+        $this->dumpModule('outdated-dependency');
+        $this->repository->method('findIdByName')->willReturn(1);
+
+        $this->createSource($this->centreonPath, withScripts: true)->update('my-module');
+
+        $this->assertSame(['install:missing-dependency', 'upgrade:outdated-dependency', 'upgrade:my-module'], $this->journal);
+    }
+
+    /**
+     * @param list<string> $dependencies
+     */
+    private function dumpModule(string $name, array $dependencies = []): void
+    {
+        (new Filesystem())->dumpFile(
+            $this->centreonPath . "www/modules/{$name}/conf.php",
+            "<?php\n\$module_conf['{$name}'] = ['rname' => '{$name}', 'author' => 'Centreon', 'mod_release' => '26.11.0', 'infos' => '', 'dependencies' => " . var_export($dependencies, true) . "];\n",
+        );
+    }
+
+    private function createSource(string $centreonPath, bool $withScripts = false): ModuleSource
     {
         $dbManager = $this->createMock(CentreonDBManagerService::class);
         $dbManager->method('getRepository')->willReturn($this->repository);
@@ -195,7 +226,42 @@ class ModuleSourceTest extends TestCase
         ] as $service) {
             $container[$service] = static fn (): \stdClass => new \stdClass();
         }
+        if ($withScripts) {
+            $container[LegacyServiceProvider::CENTREON_LEGACY_MODULE_INSTALLER] = fn (): \Closure => fn (string $name): object => $this->script('install', $name);
+            $container[LegacyServiceProvider::CENTREON_LEGACY_MODULE_UPGRADER] = fn (): \Closure => fn (string $name): object => $this->script('upgrade', $name);
+        }
 
         return new ModuleSource(new Psr11Container($container));
+    }
+
+    /**
+     * The installer or upgrader of a module: it records its run and the module ends up at its code version.
+     */
+    private function script(string $action, string $name): object
+    {
+        $record = function () use ($action, $name): void {
+            $this->journal[] = "{$action}:{$name}";
+            if ($name === 'my-module') {
+                $this->installedVersion = '26.11.0';
+            } else {
+                $this->installedDependencies[$name] = '26.11.0';
+            }
+        };
+
+        return new class ($record) {
+            public function __construct(private readonly \Closure $record)
+            {
+            }
+
+            public function install(): void
+            {
+                ($this->record)();
+            }
+
+            public function upgrade(): void
+            {
+                ($this->record)();
+            }
+        };
     }
 }

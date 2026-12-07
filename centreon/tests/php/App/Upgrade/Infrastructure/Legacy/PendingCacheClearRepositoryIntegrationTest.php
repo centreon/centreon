@@ -23,18 +23,21 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Infrastructure\Legacy;
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\Model\ConnectionConfig;
-use CentreonModule\Domain\Repository\ModulesInformationsRepository;
+use Adaptation\Database\Connection\ValueObject\QueryParameter;
+use CentreonLegacy\Core\Cache\PendingCacheClearRepository;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The Extension Manager reads the migrations a module executed to tell whether it is outdated.
+ * The Extension Manager keeps the cache clear a batch deferred in the configuration database.
+ * Under tests/php/App for its Infrastructure suite, the one with a database.
  */
-final class ExecutedModuleMigrationsTest extends TestCase
+final class PendingCacheClearRepositoryIntegrationTest extends TestCase
 {
-    private const string TABLE = 'doctrine_migration_versions_centreon_history_fixture';
-
     private \CentreonDB $db;
+
+    private PendingCacheClearRepository $pendingCacheClear;
 
     protected function setUp(): void
     {
@@ -46,25 +49,40 @@ final class ExecutedModuleMigrationsTest extends TestCase
             databaseNameRealTime: $this->env('dbcstg'),
             port: (int) $this->env('port'),
         ));
-        $this->db->executeStatement('DROP TABLE IF EXISTS `' . self::TABLE . '`');
+        $this->pendingCacheClear = new PendingCacheClearRepository($this->db);
+        $this->pendingCacheClear->forget();
     }
 
     protected function tearDown(): void
     {
-        $this->db->executeStatement('DROP TABLE IF EXISTS `' . self::TABLE . '`');
+        $this->pendingCacheClear->forget();
     }
 
-    public function testAModuleWithoutMetadataTableExecutedNoMigration(): void
+    public function testMarksOnceThenForgets(): void
     {
-        self::assertSame([], (new ModulesInformationsRepository($this->db))->findExecutedMigrations('centreon-history-fixture'));
+        self::assertFalse($this->pendingCacheClear->isPending());
+
+        $this->pendingCacheClear->markPending();
+        $this->pendingCacheClear->markPending();
+
+        self::assertTrue($this->pendingCacheClear->isPending());
+        self::assertSame(1, $this->countRows(), 'Marking it again must not add a row');
+
+        $this->pendingCacheClear->forget();
+
+        self::assertFalse($this->pendingCacheClear->isPending());
+        self::assertSame(0, $this->countRows());
     }
 
-    public function testListsTheExecutedMigrationsByClassName(): void
+    private function countRows(): int
     {
-        $this->db->executeStatement('CREATE TABLE `' . self::TABLE . '` (version VARCHAR(191) PRIMARY KEY)');
-        $this->db->executeStatement('INSERT INTO `' . self::TABLE . "` VALUES ('CentreonHistoryFixture\\\\Migrations\\\\Version20260101000001')");
+        $count = $this->db->fetchOne(
+            'SELECT COUNT(*) FROM `options` WHERE `key` = :key',
+            QueryParameters::create([QueryParameter::string('key', PendingCacheClearRepository::KEY)])
+        );
+        self::assertIsNumeric($count);
 
-        self::assertSame(['Version20260101000001'], (new ModulesInformationsRepository($this->db))->findExecutedMigrations('centreon-history-fixture'));
+        return (int) $count;
     }
 
     private function env(string $name): string
