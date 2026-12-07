@@ -106,6 +106,36 @@ final class PatchHostMacrosProcessorTest extends ApiTestCase
     }
 
     /**
+     * The mass change line carries the relations and the macros, a password as its digest only.
+     */
+    public function testTheMassChangeLineLogsTheRelationsAndTheMacros(): void
+    {
+        $this->insertMacro('PORT', '80');
+        $this->connection->insert('hostgroup', ['hg_name' => 'hg-' . bin2hex(random_bytes(6))]);
+        $groupId = (int) $this->connection->lastInsertId();
+
+        $this->patch([
+            'host_group_ids' => [$groupId],
+            'check_options' => ['macros_to_upsert' => [['name' => 'token', 'value' => 'plain-secret', 'is_password' => true]]],
+        ]);
+
+        /** @var Connection $realTimeConnection */
+        $realTimeConnection = self::getContainer()->get('doctrine.dbal.realtime_connection');
+        /** @var array<string, string> $details */
+        $details = $realTimeConnection->fetchAllKeyValue(
+            "SELECT field_name, field_value FROM log_action_modification
+             WHERE action_log_id = (
+                 SELECT MAX(action_log_id) FROM log_action WHERE object_id = ? AND object_type = 'host'
+             )",
+            [$this->hostId],
+        );
+        self::assertSame(
+            [(string) $groupId, 'PORT,TOKEN', '80,' . md5('plain-secret'), '1'],
+            [$details['host_hgs'] ?? null, $details['macroInput'] ?? null, $details['macroValue'] ?? null, $details['refMacroPassword'] ?? null],
+        );
+    }
+
+    /**
      * @param array<string, mixed> $body
      */
     #[DataProvider('refusedBodyProvider')]

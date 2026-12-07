@@ -324,15 +324,16 @@ final class HostActivityLogFactoryTest extends TestCase
                 new HostMacro(new HostMacroName('PORT'), '22', isPassword: false),
                 new HostMacro(new HostMacroName('TOKEN'), 'plain-secret', isPassword: true),
                 new HostMacro(new HostMacroName('OS'), 'linux', isPassword: false),
+                new HostMacro(new HostMacroName('APIKEY'), 'other-secret', isPassword: true),
             ]),
         );
 
         $details = $this->create(ActionEnum::Add, $host)->details;
 
-        // Sorted by name; the password is hashed, and its 0-based position lets Administration > Logs mask it.
-        self::assertSame('OS,PORT,TOKEN', $details['macroInput']);
-        self::assertSame('linux,22,' . md5('plain-secret'), $details['macroValue']);
-        self::assertSame('2', $details['refMacroPassword']);
+        // Sorted by name; the passwords are hashed, and their 0-based positions let Administration > Logs mask them.
+        self::assertSame('APIKEY,OS,PORT,TOKEN', $details['macroInput']);
+        self::assertSame(md5('other-secret') . ',linux,22,' . md5('plain-secret'), $details['macroValue']);
+        self::assertSame('0,3', $details['refMacroPassword']);
         self::assertNotContains('plain-secret', $details);
     }
 
