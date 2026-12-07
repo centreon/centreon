@@ -37,7 +37,7 @@ export default (
 
   // In CI, drop the video of a spec without any failed attempt: it is not compressed nor uploaded.
   on('after:spec', (_spec, results) => {
-    if (!process.env.CI || !results?.video) {
+    if (process.env.CI !== 'true' || !results?.video) {
       return;
     }
 

@@ -1,6 +1,6 @@
 ## :memo: Prerequisites
 
-* docker
+* docker engine >= 25 (the database healthcheck uses `start_interval`)
 * docker compose >= 2.20 (HTTPS mode uses the `!override` YAML tag and `service_completed_successfully`)
 
 ## :rocket: Quick start
