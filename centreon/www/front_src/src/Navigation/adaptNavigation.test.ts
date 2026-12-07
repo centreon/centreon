@@ -100,7 +100,7 @@ const pages: Array<Page> = [
 
 describe('adaptNavigation', () => {
   it('maps the topology tree to the menu hierarchy', () => {
-    expect(adaptNavigation(pages)).toEqual([
+    expect(adaptNavigation({ pages })).toEqual([
       {
         Icon: icons.monitoring,
         id: '2',
@@ -161,10 +161,10 @@ describe('adaptNavigation', () => {
   });
 
   it('translates the labels, the group headers and the badges', () => {
-    const [monitoring, home] = adaptNavigation(
+    const [monitoring, home] = adaptNavigation({
       pages,
-      (label) => `translated ${label}`
-    );
+      translate: (label) => `translated ${label}`
+    });
 
     expect(monitoring.label).toBe('translated Monitoring');
     expect(monitoring.subRoutes?.[1].groups?.[1].label).toBe(
@@ -176,7 +176,7 @@ describe('adaptNavigation', () => {
 });
 
 describe('getSelectedRoute', () => {
-  const routes = adaptNavigation(pages);
+  const routes = adaptNavigation({ pages });
 
   it.each([
     [
@@ -239,33 +239,37 @@ describe('getSelectedRoute', () => {
 describe('adaptNavigation edge cases', () => {
   it('drops a hidden top-level page', () => {
     expect(
-      adaptNavigation([{ ...legacyPage('5', 'Hidden', false), children: [] }])
+      adaptNavigation({
+        pages: [{ ...legacyPage('5', 'Hidden', false), children: [] }]
+      })
     ).toEqual([]);
   });
 
   it('keeps the whole subtree of a hidden parent as non-displayed routes', () => {
-    const [administration] = adaptNavigation([
-      {
-        children: [
-          legacyPage('501', 'Parameters'),
-          {
-            ...legacyPage('502', 'Hidden parent', false),
-            groups: [
-              {
-                children: [legacyPage('50201', 'Hidden child')],
-                label: 'Main Menu'
-              } as Page
-            ]
-          }
-        ],
-        is_react: false,
-        label: 'Administration',
-        options: null,
-        page: '5',
-        show: true,
-        url: null
-      } as unknown as Page
-    ]);
+    const [administration] = adaptNavigation({
+      pages: [
+        {
+          children: [
+            legacyPage('501', 'Parameters'),
+            {
+              ...legacyPage('502', 'Hidden parent', false),
+              groups: [
+                {
+                  children: [legacyPage('50201', 'Hidden child')],
+                  label: 'Main Menu'
+                } as Page
+              ]
+            }
+          ],
+          is_react: false,
+          label: 'Administration',
+          options: null,
+          page: '5',
+          show: true,
+          url: null
+        } as unknown as Page
+      ]
+    });
 
     expect(administration.subRoutes).toEqual([
       { id: '501', label: 'Parameters', route: '/main.php?p=501' }
@@ -277,9 +281,9 @@ describe('adaptNavigation edge cases', () => {
   });
 
   it('omits the icon of an unknown icon key', () => {
-    const [page] = adaptNavigation([
-      { ...legacyPage('7', 'Custom'), icon: 'unknown-icon' } as Page
-    ]);
+    const [page] = adaptNavigation({
+      pages: [{ ...legacyPage('7', 'Custom'), icon: 'unknown-icon' } as Page]
+    });
 
     expect(page).not.toHaveProperty('Icon');
   });

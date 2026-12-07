@@ -289,7 +289,7 @@ const NavigationMenu = ({
             </p>
             <SubRouteList
               actions={actions}
-              childVariant="popover"
+              childVariant="popoverChild"
               entry={popover.entry}
             />
           </section>

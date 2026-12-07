@@ -1,3 +1,4 @@
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { Accordion, AccordionDetails, AccordionSummary } from '@mui/material';
 
 import type { ReactElement } from 'react';
@@ -13,26 +14,6 @@ import {
   getRowClassName
 } from './styles';
 import { hasChildRoutes } from './utils';
-
-interface CaretProps {
-  isOpen: boolean;
-  variant: EntryVariant;
-}
-
-const Caret = ({ isOpen, variant }: CaretProps): ReactElement => (
-  <svg
-    aria-hidden="true"
-    className={`shrink-0 transition-transform duration-120 ${variant === 'root' ? 'size-4' : 'size-3.5'} ${isOpen ? 'rotate-180' : ''}`}
-    fill="none"
-    stroke="currentColor"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    strokeWidth="2"
-    viewBox="0 0 24 24"
-  >
-    <polyline points="6 9 12 15 18 9" />
-  </svg>
-);
 
 interface Props {
   actions: SubRouteActions;
@@ -66,12 +47,19 @@ const SubRouteContent = ({
       slotProps={{ transition: { unmountOnExit: true } }}
     >
       <AccordionSummary
-        classes={{ content: 'm-0 flex items-center gap-[inherit]' }}
+        classes={{
+          content: 'm-0 flex items-center gap-[inherit]',
+          expandIconWrapper: 'text-inherit'
+        }}
         className={getRowClassName(variant)}
         data-navigation-id={entry.id}
+        expandIcon={
+          <ExpandMoreIcon
+            className={variant === 'root' ? 'size-4' : 'size-3.5'}
+          />
+        }
       >
         <EntryLabel entry={entry} variant={variant} />
-        <Caret isOpen={isExpanded} variant={variant} />
       </AccordionSummary>
       <AccordionDetails className={`p-0 ${childListClassNames[variant]}`}>
         <SubRouteList

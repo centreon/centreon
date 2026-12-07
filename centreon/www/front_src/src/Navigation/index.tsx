@@ -32,7 +32,7 @@ const Navigation = (): JSX.Element => {
   useEffect(() => () => setIsPopoverOpen(false), [setIsPopoverOpen]);
 
   const routes = useMemo(
-    () => adaptNavigation(navigation?.result ?? [], t),
+    () => adaptNavigation({ pages: navigation?.result, translate: t }),
     [navigation, t]
   );
 

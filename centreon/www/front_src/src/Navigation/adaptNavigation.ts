@@ -34,30 +34,53 @@ const getBadge = (page: Page, translate: Translate): string | undefined =>
     ? translate(page.options)
     : undefined;
 
-const adaptPages = (
-  pages: Array<Page> | undefined,
-  translate: Translate
-): Array<RouteHierarchy> =>
-  (pages ?? [])
+interface AdaptNavigationProps {
+  pages?: Array<Page>;
+  translate?: Translate;
+}
+
+interface AdaptGroupsProps {
+  groups?: Array<Page>;
+  translate: Translate;
+}
+
+interface AdaptPageProps {
+  page: Page;
+  translate: Translate;
+}
+
+/**
+ * Maps the topology tree returned by the navigation endpoint (level 1
+ * `children`, level 2 `groups`, level 3 `children`) to the menu hierarchy:
+ * - hidden pages (`show: false`) become `nonDisplayedRoutes` of their parent,
+ * - the default "Main Menu" group has no label, so no section header,
+ * - empty groups and pages without any route are dropped,
+ * - a parent leads to its first displayed leaf.
+ */
+export const adaptNavigation = ({
+  pages = [],
+  translate = (label) => label
+}: AdaptNavigationProps): Array<RouteHierarchy> =>
+  pages
     .filter(isShown)
-    .map((page) => adaptPage(page, translate))
+    .map((page) => adaptPage({ page, translate }))
     .filter(isNotNil);
 
-const adaptGroups = (
-  groups: Array<Page> | undefined,
-  translate: Translate
-): Array<RouteGroup> =>
-  (groups ?? [])
+const adaptGroups = ({
+  groups = [],
+  translate
+}: AdaptGroupsProps): Array<RouteGroup> =>
+  groups
     .map((group) => ({
       label:
         group.label === defaultGroupLabel ? undefined : translate(group.label),
-      subRoutes: adaptPages(group.children, translate)
+      subRoutes: adaptNavigation({ pages: group.children, translate })
     }))
     .filter(({ subRoutes }) => !isEmpty(subRoutes));
 
-function adaptPage(page: Page, translate: Translate): RouteHierarchy | null {
-  const subRoutes = adaptPages(page.children, translate);
-  const groups = adaptGroups(page.groups, translate);
+function adaptPage({ page, translate }: AdaptPageProps): RouteHierarchy | null {
+  const subRoutes = adaptNavigation({ pages: page.children, translate });
+  const groups = adaptGroups({ groups: page.groups, translate });
   const firstChild = subRoutes[0] ?? groups[0]?.subRoutes[0];
   const route = firstChild?.route ?? getUrlFromEntry(page);
 
@@ -83,16 +106,3 @@ function adaptPage(page: Page, translate: Translate): RouteHierarchy | null {
     ...(isEmpty(nonDisplayedRoutes) ? {} : { nonDisplayedRoutes })
   };
 }
-
-/**
- * Maps the topology tree returned by the navigation endpoint (level 1
- * `children`, level 2 `groups`, level 3 `children`) to the menu hierarchy:
- * - hidden pages (`show: false`) become `nonDisplayedRoutes` of their parent,
- * - the default "Main Menu" group has no label, so no section header,
- * - empty groups and pages without any route are dropped,
- * - a parent leads to its first displayed leaf.
- */
-export const adaptNavigation = (
-  pages: Array<Page>,
-  translate: Translate = (label) => label
-): Array<RouteHierarchy> => adaptPages(pages, translate);
