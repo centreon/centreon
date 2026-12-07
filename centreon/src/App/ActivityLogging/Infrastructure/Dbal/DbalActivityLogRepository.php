@@ -195,7 +195,7 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
                 $detail['action_log_id'],
                 $detail['field_name'],
                 // A value too long for the column is cut rather than refused: in strict mode the insert would fail,
-                // and with it the change being logged (a host whose macros add up to more than the column holds).
+                // and with it the change being logged (a host or a service whose macros add up to more than the column holds).
                 // Cut on a character boundary, so a multibyte character is never split.
                 mb_strcut($detail['field_value'], 0, self::MAX_FIELD_VALUE_BYTES, 'UTF-8'),
             ];

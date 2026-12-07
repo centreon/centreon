@@ -345,7 +345,8 @@ final readonly class UpdateServiceCommandHandler
                 droppedHostLinks: $droppedHostLinks,
             ));
         } elseif (! $activationFlipped || $droppedHostLinks->hostIds !== []) {
-            // Only the extra severities were dropped: the side effects must still run, without a log line.
+            // Nothing logged changed (extra severities or host links dropped): the side effects must still run,
+            // without a log line.
             // When the activation also flipped, the enable/disable event above runs them, but not for dropped links.
             $this->eventBus->fire(new ServiceUpdated($service, $command->actor->userId->value, loggable: false, droppedHostLinks: $droppedHostLinks));
         }

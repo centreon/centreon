@@ -154,9 +154,8 @@ final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInte
 
     /**
      * The macros in the format of the legacy service form (CentreonLogAction::prepareChanges()), which
-     * Administration > Logs knows how to render, like {@see HostActivityLogFactory}: the names and the values
-     * comma-joined, and the 0-based positions of the password macros in `refMacroPassword`, so that their values
-     * are shown masked. A password value is hashed rather than logged, like legacy does: a change of a password
+     * Administration > Logs knows how to render: the names and the values comma-joined, and the 0-based
+     * positions of the password macros in `refMacroPassword`, so that their values are shown masked. A password value is hashed rather than logged, like legacy does: a change of a password
      * stored in the database shows up as another digest, without the password itself. A vaulted password keeps
      * the same `secret::` reference, so a new secret shows no difference: the secret is deliberately not
      * fingerprinted, to keep no trace of it outside the vault. `refMacroPassword` is left out when there is no

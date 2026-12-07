@@ -295,6 +295,31 @@ final class ServiceActivityLogFactoryTest extends TestCase
     }
 
     /**
+     * The password positions are those of the sorted macros, so that Administration > Logs masks the right value.
+     */
+    public function testThePasswordPositionsFollowTheSortedMacros(): void
+    {
+        $service = new Service(
+            id: new ServiceId(42),
+            name: new ServiceName('web-check'),
+            hostId: new HostId(7),
+            hostActivated: true,
+            hostPollerId: null,
+            checkOptions: new ServiceCheckOptions(null, [], [
+                new ServiceMacro(new ServiceMacroName('ZTOKEN'), 'my-token', isPassword: true),
+                new ServiceMacro(new ServiceMacroName('APORT'), '22', isPassword: false),
+            ]),
+        );
+
+        $details = (new ServiceActivityLogFactory())->create(ActionEnum::Add, $service, new Actor(id: new ActorId(1)), new \DateTimeImmutable())->details;
+
+        self::assertSame(
+            ['APORT,ZTOKEN', '22,' . md5('my-token'), '1'],
+            [$details['macroInput'], $details['macroValue'], $details['refMacroPassword']],
+        );
+    }
+
+    /**
      * Only a creation, an update or a mass change logs the whole form.
      */
     #[DataProvider('otherActionProvider')]
