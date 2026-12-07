@@ -22,7 +22,7 @@ jobs:
       github.event.pull_request.head.repo.fork != true
     needs: [get-environment]
 
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write  # Required for npm OIDC trusted publishing
