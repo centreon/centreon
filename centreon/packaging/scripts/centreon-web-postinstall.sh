@@ -133,24 +133,68 @@ fixPhpFpmDefaultPoolAclUsers() {
   fi
 }
 
+PHP_FPM_SOCKET=/run/php-fpm/centreon.sock
+PHP_FPM_SOCKET_LISTEN_REGEX='^[[:space:]]*listen[[:space:]]*=[[:space:]]*/run/php-fpm/centreon\.sock[[:space:]]*$'
+PHP_FPM_TCP_LISTEN_REGEX='^[[:space:]]*listen[[:space:]]*=[[:space:]]*127\.0\.0\.1:9042[[:space:]]*$'
+PHP_FPM_TCP_PROXY_REGEX='fcgi://(127\.0\.0\.1|localhost):9042'
+
+migratePhpFpmToUnixSocket() {
+  # Kept (noreplace) files still use the former TCP listener: switch them to the socket.
+  local f key value web_user=apache pool=/etc/php-fpm.d/centreon.conf
+  local dropin=/etc/systemd/system/php-fpm.service.d/centreon.conf
+  if [ "$1" != "rpm" ]; then
+    web_user=www-data
+    pool=/etc/php/@PHP_MIN_VERSION@/fpm/pool.d/centreon.conf
+    dropin=/lib/systemd/system/php@PHP_MIN_VERSION@-fpm.service.d/centreon.conf
+  fi
+
+  if [ -f "$pool" ] && grep -Eq "$PHP_FPM_TCP_LISTEN_REGEX" "$pool" && cp -p "$pool" "$pool.tcp-bak"; then
+    echo "Switching $pool to the unix socket $PHP_FPM_SOCKET (backup: $pool.tcp-bak) ..."
+    sed -E -i "s#$PHP_FPM_TCP_LISTEN_REGEX#listen = $PHP_FPM_SOCKET#" "$pool"
+    for key in mode group owner; do
+      value=$web_user
+      [ "$key" = "mode" ] && value=0660
+      grep -Eq "^[[:space:]]*listen\.$key[[:space:]]*=" "$pool" \
+        || sed -i "\#^listen = $PHP_FPM_SOCKET\$#a listen.$key = $value" "$pool"
+    done
+  fi
+
+  # Apache and the systemd unit only follow when the pool is on the socket.
+  if [ ! -f "$pool" ] || ! grep -Eq "$PHP_FPM_SOCKET_LISTEN_REGEX" "$pool"; then
+    return 0
+  fi
+  if [ -f "$dropin" ] && ! grep -Eq '^RuntimeDirectory=(.*[[:space:]])?php-fpm([[:space:]]|$)' "$dropin" \
+    && cp -p "$dropin" "$dropin.tcp-bak"; then
+    echo "Adding RuntimeDirectory=php-fpm to $dropin (backup: $dropin.tcp-bak) ..."
+    sed -i '/^\[Service\]/a RuntimeDirectory=php-fpm' "$dropin"
+  fi
+  for f in /etc/httpd/conf.d/*.conf /etc/apache2/sites-available/*.conf; do
+    if [ -f "$f" ] && grep -Eq "$PHP_FPM_TCP_PROXY_REGEX" "$f" && cp -p "$f" "$f.tcp-bak"; then
+      echo "Switching $f to the unix socket $PHP_FPM_SOCKET (backup: $f.tcp-bak) ..."
+      sed -E -i "s#$PHP_FPM_TCP_PROXY_REGEX#unix:$PHP_FPM_SOCKET|fcgi://localhost#g" "$f"
+    fi
+  done
+}
+
 warnLegacyPhpFpmTcpListener() {
-  # Kept (noreplace) pool or Apache files may still use the former TCP listener.
+  # What the migration above left on TCP (custom listener or proxy target).
   local f pool=/etc/php-fpm.d/centreon.conf
   if [ "$1" != "rpm" ]; then
     pool=/etc/php/@PHP_MIN_VERSION@/fpm/pool.d/centreon.conf
   fi
-  if [ -f "$pool" ] && ! grep -Eq '^[[:space:]]*listen[[:space:]]*=[[:space:]]*/run/php-fpm/centreon\.sock[[:space:]]*$' "$pool"; then
-    echo "WARNING: $pool does not listen on /run/php-fpm/centreon.sock; set listen, listen.owner, listen.group and listen.mode as in the packaged file, then restart php-fpm." >&2
+  if [ -f "$pool" ] && ! grep -Eq "$PHP_FPM_SOCKET_LISTEN_REGEX" "$pool"; then
+    echo "WARNING: $pool does not listen on $PHP_FPM_SOCKET; set listen, listen.owner, listen.group and listen.mode as in the packaged file, then restart php-fpm." >&2
   fi
   for f in /etc/httpd/conf.d/*.conf /etc/apache2/sites-available/*.conf; do
     if [ -f "$f" ] && grep -Eq '^[^#]*fcgi://[^/"]*:9042' "$f"; then
-      echo "WARNING: $f still proxies to the php-fpm TCP port 9042, the web interface will not answer; replace fcgi://127.0.0.1:9042 with unix:/run/php-fpm/centreon.sock|fcgi://localhost (see /usr/share/centreon/examples/centreon-apache.conf), then restart Apache." >&2
+      echo "WARNING: $f still proxies to the php-fpm TCP port 9042, the web interface will not answer; replace fcgi://127.0.0.1:9042 with unix:$PHP_FPM_SOCKET|fcgi://localhost (see /usr/share/centreon/examples/centreon-apache.conf), then restart Apache." >&2
     fi
   done
 }
 
 manageApacheAndPhpFpm() {
   echo "Managing apache and php fpm configuration and services ..."
+  migratePhpFpmToUnixSocket "$1"
   if [ "$1" = "rpm" ]; then
     fixPhpFpmDefaultPoolAclUsers "$1"
     systemctl daemon-reload ||:
