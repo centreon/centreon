@@ -713,6 +713,14 @@ Cypress.Commands.add(
 
 // Set as soon as an attempt of the spec did not pass, retried or not.
 let rootSuite: Mocha.Suite | undefined;
+// A retried test ends as passed: keep track of its failed attempts.
+let hasFailedAttempt = false;
+
+afterEach(function () {
+  if (this.currentTest?.state === 'failed') {
+    hasFailedAttempt = true;
+  }
+});
 
 beforeEach(function () {
   let suite = this.currentTest?.parent;
@@ -732,7 +740,9 @@ const getTestStates = (suite: Mocha.Suite): Array<string | undefined> => [
 const hasNothingFailed = (): boolean => {
   const states = rootSuite ? getTestStates(rootSuite) : [];
 
-  return states.includes('passed') && !states.includes('failed');
+  return (
+    !hasFailedAttempt && states.includes('passed') && !states.includes('failed')
+  );
 };
 
 Cypress.Commands.add('stopContainers', (): Cypress.Chainable => {
