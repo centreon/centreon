@@ -130,7 +130,9 @@ check() {
   LINE_TAG=$(latest_line_tag "$major")
   prefix="bundles/$RELEASE_SCOPE/$major/$RELEASE_TYPE/$RELEASE_NUMBER"
 
-  # rule 10: same comparison as release-trigger-builds, which never opens a bundle for such a number
+  # rule 10: the comparison of release-trigger-builds, on the tags of this repository only (the trigger
+  # reads the three repositories of the chain); a number equal to the latest is also refused by the
+  # release-new action, which stops when the stable tag exists
   local stable
   stable=$(latest_stable_number "$major")
   if [[ -n "$stable" && "$RELEASE_NUMBER" =~ ^[0-9]{8}$ ]] && (( 10#$RELEASE_NUMBER <= 10#$stable )); then
