@@ -12,7 +12,7 @@ The layer files point to the guides that concern them. An ADR points to the guid
 ## What a guide is not
 
 - **Not a layer map.** The inside of a layer is described by that layer's `ARCHITECTURE.md`.
-- **Not a decision.** A choice between alternatives is an ADR. A guide cites it.
+- **Not a decision.** A decision that meets the [ADR criteria](adr.md#when-to-write-an-adr) is an ADR. A guide cites it.
 - **Not a how-to-run.** Running, building or setting up a folder is the job of the `README.md` next to the code.
 - **Not a glossary.** Terms are defined in the stack's glossary. A guide links to them.
 

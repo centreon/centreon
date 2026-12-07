@@ -49,5 +49,5 @@ plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
 
 ## Definition of done
 
-A change is done when `composer legacy:check` and `composer test` pass; for `src/Adaptation/`, the checks above
-replace `composer legacy:check`.
+A change is done when `composer legacy:check` and `composer test` pass; for `src/Adaptation/` and
+`tests/php/Adaptation/`, the checks above replace `composer legacy:check`.

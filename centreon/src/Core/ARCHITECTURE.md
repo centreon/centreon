@@ -19,7 +19,7 @@ One folder per context: `src/Core/<Context>/`. `Common/` holds the shared buildi
 | `Application/`    | `UseCase/<UseCase>/` (use case, request, response, presenter interface), `Repository/` (`Read*`/`Write*RepositoryInterface`), `Exception/` |
 | `Infrastructure/` | `API/<UseCase>/` (or `Api/`; controller, presenter, `*Route.yaml`, JSON schema), `Repository/` (`Db*`), `Configuration/symfony.yaml`       |
 
-No deptrac config covers `src/Core`: layer boundaries are enforced in review only.
+No deptrac config checks the layers inside `src/Core`: their boundaries are enforced in review only.
 
 ## Request flow
 
