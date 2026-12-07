@@ -104,8 +104,8 @@ bin/console.new centreon:migrations:rollback <version|prev|first> (--set=realtim
 - Migrations run behind web requests (wizard, Extension Manager): a long change on a large table can hit the web
   server timeout. Keep them short, or run them with the console.
 - A module set only takes its own lock, as the platform update upgrades the modules while holding the update one: do
-  not migrate a module (console or Extension Manager) while the platform is being updated. The wizard holds the
-  update lock per request only.
+  not migrate a module with the console while the platform is being updated. The Extension Manager takes the update
+  lock, and refuses after a minute. The wizard holds the update lock per request only.
 - After a doctrine/migrations upgrade changing its metadata table, `status` and `rollback` fail until `migrate`
   syncs the table.
 - A migration statement holds no semicolon outside its literals and comments: a trigger, procedure, function or event

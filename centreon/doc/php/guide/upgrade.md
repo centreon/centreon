@@ -56,5 +56,5 @@ the upgrade wizard (`www/install/step_upgrade/`) run, in order:
   nor the code ([README](../../../migrations/README.md#operating)).
 - **Console user.** Run the consoles as the web server user, or the cache and the upgrade log become unwritable for
   the wizard and the API.
-- **Concurrent upgrades.** Do not migrate a module while the platform is being updated: a module set only takes its
-  own lock.
+- **Concurrent upgrades.** Do not migrate a module with the console while the platform is being updated: a module set
+  only takes its own lock. The Extension Manager takes the update lock.
