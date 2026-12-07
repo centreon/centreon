@@ -1215,6 +1215,14 @@ jobs:
           username: ${{ secrets.HARBOR_CENTREON_PUSH_USERNAME }}
           password: ${{ secrets.HARBOR_CENTREON_PUSH_TOKEN }}
 
+      - name: Login to ghcr.io
+        if: ${{ github.event.pull_request.head.repo.fork != true }}
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Get FROM image tag
         id: from_image_version
         uses: ./.github/actions/get-docker-from-image-version
@@ -1253,9 +1261,12 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
+          # fork PRs cannot push: their image is only named for the local archive
           images: |
-            docker.centreon.com/centreon/${{ env.project }}-${{ matrix.operating_system }}
-            docker.centreon.com/centreon/${{ env.project }}-slim-${{ matrix.operating_system }}
+            name=docker.centreon.com/centreon/${{ env.project }}-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork != true }}
+            name=docker.centreon.com/centreon/${{ env.project }}-slim-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork != true }}
+            name=ghcr.io/centreon/${{ env.project }}-slim-${{ matrix.operating_system }}-test,enable=${{ github.event.pull_request.head.repo.fork != true }}
+            name=${{ env.project }}-slim-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork == true }}
           tags: |
             type=raw,value=${{ steps.image_tag.outputs.tag }}
             type=raw,value=${{ steps.image_tag.outputs.additional_tag }},enable=${{ steps.image_tag.outputs.additional_tag != '' }}
@@ -1277,36 +1288,24 @@ jobs:
             "IS_CLOUD=${{ needs.get-environment.outputs.is_cloud }}"
             "PHP_VERSION=${{ needs.get-environment.outputs.php_version }}"
           pull: true
-          # zstd layers for the pushed image; load keeps a copy in the local daemon for the archive below.
-          outputs: type=image,push=${{ github.event.pull_request.head.repo.fork != true }},oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true
-          load: true
+          # one export: zstd layers pushed to both registries, or an archive for fork PRs (they cannot push)
+          outputs: ${{ github.event.pull_request.head.repo.fork == true && format('type=docker,dest=./docker-image/{0}-slim-{1}.tar', env.project, matrix.operating_system) || 'type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true' }}
+          # no attestation: each tag is a single-platform manifest, one ghcr version per tag
+          provenance: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-      # single-platform push (no index, no attestation): one ghcr version per tag; fatal, the tags are mutable
-      - name: Push slim image to ghcr.io
+      # fatal: the ghcr tags are mutable, an index would leave untagged versions behind
+      - name: Check ghcr.io image manifest
         if: ${{ github.event.pull_request.head.repo.fork != true }}
         env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPERATING_SYSTEM: ${{ matrix.operating_system }}
           IMAGE_TAG: ${{ steps.image_tag.outputs.tag }}
           ADDITIONAL_TAG: ${{ steps.image_tag.outputs.additional_tag }}
         run: |
           set -euo pipefail
-          SRC="docker.centreon.com/centreon/$project-slim-$OPERATING_SYSTEM"
           DST="ghcr.io/centreon/$project-slim-$OPERATING_SYSTEM-test"
           for tag in "$IMAGE_TAG" $ADDITIONAL_TAG; do
-            docker tag "$SRC:$IMAGE_TAG" "$DST:$tag"
-            pushed=false
-            for attempt in 1 2 3; do
-              if printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u github-actions --password-stdin && docker push "$DST:$tag"; then
-                pushed=true
-                break
-              fi
-              echo "Push of $DST:$tag failed (attempt $attempt/3)"
-              sleep $((attempt * 10))
-            done
-            [[ "$pushed" == "true" ]] || { echo "::error::Could not push $DST:$tag"; exit 1; }
             MEDIA_TYPE=$(docker buildx imagetools inspect --raw "$DST:$tag" | jq -r '.mediaType')
             echo "$DST:$tag: $MEDIA_TYPE"
             if [[ "$MEDIA_TYPE" == *index* || "$MEDIA_TYPE" == *list* ]]; then
@@ -1317,17 +1316,6 @@ jobs:
         shell: bash
 
       # fork PRs only: they cannot push to ghcr.io (run_id in the key: never a stale image)
-      - name: Store slim image in local archive
-        if: ${{ github.event.pull_request.head.repo.fork == true }}
-        env:
-          OPERATING_SYSTEM: ${{ matrix.operating_system }}
-          IMAGE_VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          docker tag "docker.centreon.com/centreon/$project-slim-$OPERATING_SYSTEM:$IMAGE_VERSION" "$project-slim-$OPERATING_SYSTEM:$IMAGE_VERSION"
-          mkdir -p docker-image
-          docker save --output "./docker-image/$project-slim-$OPERATING_SYSTEM.tar" "$project-slim-$OPERATING_SYSTEM:$IMAGE_VERSION"
-        shell: bash
-
       - name: Store slim image in cache
         if: ${{ github.event.pull_request.head.repo.fork == true }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
