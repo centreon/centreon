@@ -41,6 +41,7 @@ final class WizardStepsTest extends TestCase
 {
     private const MODULE = 'centreon-wizard-fixture';
     private const MODULE_PATH = 'www/modules/' . self::MODULE;
+    private const PROCESS_TIMEOUT = 120;
     private const MISSING_MIGRATION = 'Centreon\\Migrations\\Configuration\\Version19700101000000';
 
     private mixed $platformVersion;
@@ -54,6 +55,10 @@ final class WizardStepsTest extends TestCase
         if ($db->fetchOne("SHOW TABLES LIKE 'doctrine_migration_versions'") !== false) {
             $db->executeStatement("DELETE FROM `doctrine_migration_versions` WHERE `version` LIKE '%Version19700101000000'");
         }
+        $db->executeStatement(
+            'DELETE FROM `modules_informations` WHERE `name` = :name',
+            QueryParameters::create([QueryParameter::string('name', self::MODULE)]),
+        );
     }
 
     protected function tearDown(): void
@@ -214,7 +219,7 @@ final class WizardStepsTest extends TestCase
             dirname(__DIR__, 6),
             null,
             $release,
-            null,
+            self::PROCESS_TIMEOUT,
         );
         $holder->start();
 
@@ -243,7 +248,7 @@ final class WizardStepsTest extends TestCase
         $console = (new Process([\PHP_BINARY, 'bin/console.new', 'centreon:upgrade:target-version', '26.09.1'], dirname(__DIR__, 6)))->mustRun();
 
         self::assertSame([trim($console->getOutput()), 0], $this->targetVersion('26.09.1'), 'Asked to the new kernel, without a fallback logged');
-        self::assertSame('99.0.0', $this->targetVersion('99.0.0')[0], 'A legacy script recorded a later version');
+        self::assertSame(['99.0.0', 0], $this->targetVersion('99.0.0'), 'A legacy script recorded a later version, without a fallback logged');
     }
 
     public function testTheUpgradeWizardAnnouncesTheLegacyVersionWhenTheNewKernelFails(): void
@@ -333,21 +338,21 @@ final class WizardStepsTest extends TestCase
     {
         $root = dirname(__DIR__, 6) . '/';
         $filesystem = new Filesystem();
-        $filesystem->dumpFile(
-            $root . $modulePath . '/conf.php',
-            "<?php\n\$module_conf['" . self::MODULE . "'] = ['name' => '" . self::MODULE . "', 'rname' => 'Wizard fixture', "
-            . "'mod_release' => '1.0.1', 'infos' => '', 'is_removeable' => '1', 'author' => 'Centreon', 'svc_tools' => '0', 'host_tools' => '0'];\n",
-        );
-        $filesystem->dumpFile($root . $modulePath . '/upgrade/1.0.1/php/upgrade.php', $upgradeScript);
-
         $db = $this->db();
-        $db->executeStatement(
-            'INSERT INTO `modules_informations` (`name`, `rname`, `mod_release`, `is_removeable`, `infos`, `author`, `svc_tools`, `host_tools`)'
-            . " VALUES (:name, 'Wizard fixture', '1.0.0', '1', '', 'Centreon', '0', '0')",
-            QueryParameters::create([QueryParameter::string('name', self::MODULE)]),
-        );
 
         try {
+            $filesystem->dumpFile(
+                $root . $modulePath . '/conf.php',
+                "<?php\n\$module_conf['" . self::MODULE . "'] = ['name' => '" . self::MODULE . "', 'rname' => 'Wizard fixture', "
+                . "'mod_release' => '1.0.1', 'infos' => '', 'is_removeable' => '1', 'author' => 'Centreon', 'svc_tools' => '0', 'host_tools' => '0'];\n",
+            );
+            $filesystem->dumpFile($root . $modulePath . '/upgrade/1.0.1/php/upgrade.php', $upgradeScript);
+            $db->executeStatement(
+                'INSERT INTO `modules_informations` (`name`, `rname`, `mod_release`, `is_removeable`, `infos`, `author`, `svc_tools`, `host_tools`)'
+                . " VALUES (:name, 'Wizard fixture', '1.0.0', '1', '', 'Centreon', '0', '0')",
+                QueryParameters::create([QueryParameter::string('name', self::MODULE)]),
+            );
+
             $test($db);
         } finally {
             $db->executeStatement(
@@ -404,7 +409,7 @@ final class WizardStepsTest extends TestCase
             dirname(__DIR__, 6),
             null,
             null,
-            null,
+            self::PROCESS_TIMEOUT,
         );
         $process->mustRun();
 

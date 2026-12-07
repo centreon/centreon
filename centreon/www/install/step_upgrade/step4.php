@@ -270,7 +270,7 @@ $template->display('content.tpl');
     }
 
     /**
-     * Upgrade the next module, a failure being a warning
+     * Upgrade the next module: a failure is a warning, a still-running update stops the wizard
      *
      * @param array modules
      * @param int index
