@@ -98,6 +98,24 @@ trait FilterAwareProviderTrait
         return $this->handleOperatorFilter($value, $filterName, ['lk'])['lk'][0] ?? null;
     }
 
+    /**
+     * Parses a plain "search=<text>" query filter; an empty one is absent.
+     */
+    public function handleSearchFilter(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (! is_scalar($value)) {
+            throw new BadRequestHttpException('The "search" filter must be plain text: "search=<text>".');
+        }
+
+        $search = (string) $value;
+
+        return $search !== '' ? $search : null;
+    }
+
     public function handlePositiveIntFilter(mixed $value, string $filterName): ?int
     {
         if ($value === null) {
