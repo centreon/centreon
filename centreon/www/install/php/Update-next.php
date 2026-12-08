@@ -98,8 +98,11 @@ $enlargeContactPagerAndAddressColumns = function () use ($pearDB, &$errorMessage
                 QueryParameter::string('columnName', $column),
             ])
         );
+        if ($length === false) {
+            throw new RuntimeException("Column {$column} not found in the contact table");
+        }
         // Never shrink a column already enlarged
-        if ($length !== false && (int) $length < 1024) {
+        if ((int) $length < 1024) {
             $columnsToEnlarge[] = $column;
         }
     }
@@ -123,33 +126,48 @@ $enlargeContactPagerAndAddressColumns = function () use ($pearDB, &$errorMessage
     LoggerUpgrade::create()->info($version, 'Enlarged columns of the contact table: ' . implode(', ', $columnsToEnlarge));
 };
 
-$decodeContactPagerAndAddressAmpersands = function () use ($pearDB, &$errorMessage, $version): void {
-    $errorMessage = 'Unable to restore the ampersands of the contact pager and address values';
-    LoggerUpgrade::create()->info($version, 'Restoring the ampersands HTML-encoded in the contact pager and address values');
+$decodeContactPagerAndAddressHtmlEntities = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to decode the HTML entities of the contact pager and address values';
+    LoggerUpgrade::create()->info($version, 'Decoding the HTML entities stored in the contact pager and address values');
 
     // The contact form used to store these values HTML-encoded, which broke the URLs passed to the notification commands.
-    // A single pass: a value entered as "&amp;" by the user, stored as "&amp;amp;", is restored as "&amp;".
-    $updatedContacts = $pearDB->update(
-        <<<'SQL'
-            UPDATE `contact`
-            SET `contact_pager` = REPLACE(`contact_pager`, '&amp;', '&'),
-                `contact_address1` = REPLACE(`contact_address1`, '&amp;', '&'),
-                `contact_address2` = REPLACE(`contact_address2`, '&amp;', '&'),
-                `contact_address3` = REPLACE(`contact_address3`, '&amp;', '&'),
-                `contact_address4` = REPLACE(`contact_address4`, '&amp;', '&'),
-                `contact_address5` = REPLACE(`contact_address5`, '&amp;', '&'),
-                `contact_address6` = REPLACE(`contact_address6`, '&amp;', '&')
-            WHERE `contact_pager` LIKE '%&amp;%'
-                OR `contact_address1` LIKE '%&amp;%'
-                OR `contact_address2` LIKE '%&amp;%'
-                OR `contact_address3` LIKE '%&amp;%'
-                OR `contact_address4` LIKE '%&amp;%'
-                OR `contact_address5` LIKE '%&amp;%'
-                OR `contact_address6` LIKE '%&amp;%'
-            SQL
+    // A single pass, "&amp;" decoded last: a value entered as "&lt;" by the user, stored as "&amp;lt;", is restored as "&lt;".
+    $columns = [
+        'contact_pager',
+        'contact_address1',
+        'contact_address2',
+        'contact_address3',
+        'contact_address4',
+        'contact_address5',
+        'contact_address6',
+    ];
+    $decodedColumns = array_map(
+        static fn (string $column): string => sprintf(
+            <<<'SQL'
+                `%1$s` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `%1$s`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&')
+                SQL,
+            $column
+        ),
+        $columns
+    );
+    $columnsHoldingAnEntity = array_map(
+        static fn (string $column): string => sprintf(
+            <<<'SQL'
+                `%s` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                SQL,
+            $column
+        ),
+        $columns
     );
 
-    LoggerUpgrade::create()->info($version, "Ampersands restored for {$updatedContacts} contact(s)");
+    $updatedContacts = $pearDB->update(
+        'UPDATE `contact` SET ' . implode(', ', $decodedColumns)
+        . ' WHERE ' . implode(' OR ', $columnsHoldingAnEntity)
+    );
+
+    LoggerUpgrade::create()->info($version, "HTML entities decoded for {$updatedContacts} contact(s)");
 };
 
 try {
@@ -171,7 +189,7 @@ try {
 
     // TODO add your function calls to update the configuration database data here
     $removeAboutTopology();
-    $decodeContactPagerAndAddressAmpersands();
+    $decodeContactPagerAndAddressHtmlEntities();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();

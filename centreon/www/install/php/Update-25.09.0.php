@@ -211,12 +211,17 @@ $flagContactsAsServiceAccount = function () use ($pearDB, &$errorMessage): void 
     );
 };
 
-$alterContactPagerSize = function () use ($pearDB, &$errorMessage): void {
+$alterContactPagerSize = function () use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = 'Unable to alter contact_pager column size in contact table';
     if ($pearDB->isColumnExist('contact', 'contact_pager')) {
         // Never shrink a column already enlarged by a later upgrade
         preg_match('/^varchar\((\d+)\)/i', $pearDB->getColumnType('contact', 'contact_pager'), $matches);
         if (isset($matches[1]) && (int) $matches[1] >= 300) {
+            CentreonLog::create()->info(
+                logTypeId: CentreonLog::TYPE_UPGRADE,
+                message: "UPGRADE - {$version}: contact_pager column already at least 300 characters long, skipping"
+            );
+
             return;
         }
 
