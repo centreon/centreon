@@ -108,7 +108,7 @@ final class FakeServiceRepository implements ServiceRepository
     /** @var list<array{hostId: int, serviceId: int}> pairs {@see findVisiblePairs()} hides from an actor whose access is restricted */
     public array $hiddenPairs = [];
 
-    /** @var array<int, string> names indexed by service id, what {@see findNamesByIds()} knows */
+    /** @var array<int, string> names indexed by service id, what {@see findStoredNamesByIds()} knows */
     public array $names = [];
 
     public function add(Service $service): void
@@ -355,15 +355,15 @@ final class FakeServiceRepository implements ServiceRepository
         );
     }
 
-    public function findNamesByIds(Collection $ids): Collection
+    public function findStoredNamesByIds(Collection $ids): array
     {
         $names = [];
         foreach ($ids as $id) {
             if (isset($this->names[$id->value])) {
-                $names[$id->value] = new ServiceName($this->names[$id->value]);
+                $names[$id->value] = $this->names[$id->value];
             }
         }
 
-        return new Collection($names, ServiceName::class);
+        return $names;
     }
 }

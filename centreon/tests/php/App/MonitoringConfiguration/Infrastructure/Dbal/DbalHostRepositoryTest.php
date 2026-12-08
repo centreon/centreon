@@ -1354,6 +1354,23 @@ final class DbalHostRepositoryTest extends KernelTestCase
         self::assertCount(0, $this->repository->findNamesByIds(new Collection([], HostId::class)));
     }
 
+    public function testFindStoredNamesByIdsReturnsTheHostNamesAsStored(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $hostId = $this->createHost('my host', $pollerId);
+        $templateId = $this->createHostTemplate('generic-active-host');
+
+        self::assertSame(
+            [$hostId => 'my host'],
+            $this->repository->findStoredNamesByIds(new Collection([new HostId($hostId), new HostId($templateId)], HostId::class)),
+        );
+    }
+
+    public function testFindStoredNamesByIdsReturnsNothingForAnEmptyInput(): void
+    {
+        self::assertSame([], $this->repository->findStoredNamesByIds(new Collection([], HostId::class)));
+    }
+
     public function testFindIconIdsByIdsReturnsTheHostsOwnIconsOnly(): void
     {
         $pollerId = $this->createPoller('Central');

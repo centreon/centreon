@@ -26,7 +26,6 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
-use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceName;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalServiceRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\ServiceNotificationColumnsTransformer;
 use App\MonitoringConfiguration\Infrastructure\Dbal\ServiceStalkingOptionsColumnTransformer;
@@ -108,24 +107,24 @@ final class DbalServiceRepositoryPairsTest extends KernelTestCase
         self::assertSame([], $this->values($this->repository->findVisiblePairs($this->pairs([920001, 930001]), TestActingUsers::restricted(7))));
     }
 
-    public function testFindNamesByIdsNamesTheRegularServicesOnly(): void
+    public function testFindStoredNamesByIdsNamesTheRegularServicesAsStored(): void
     {
-        $serviceId = $this->insertService('HTTP', '1');
+        $serviceId = $this->insertService('  HTTP ', '1');
         $templateId = $this->insertService('generic-active-service', '0');
         $blankId = $this->insertService('  ', '1');
         $namelessId = $this->insertService(null, '1');
 
-        $names = $this->repository->findNamesByIds(new Collection(
+        $names = $this->repository->findStoredNamesByIds(new Collection(
             array_map(static fn (int $id): ServiceId => new ServiceId($id), [$serviceId, $templateId, $blankId, $namelessId, $namelessId + 1000000]),
             ServiceId::class,
         ));
 
-        self::assertSame([$serviceId => 'HTTP'], array_map(static fn (ServiceName $name): string => $name->value, $names->toArray()));
+        self::assertSame([$serviceId => '  HTTP '], $names);
     }
 
-    public function testFindNamesByIdsWithoutIdsIsEmpty(): void
+    public function testFindStoredNamesByIdsWithoutIdsIsEmpty(): void
     {
-        self::assertCount(0, $this->repository->findNamesByIds(new Collection([], ServiceId::class)));
+        self::assertSame([], $this->repository->findStoredNamesByIds(new Collection([], ServiceId::class)));
     }
 
     /**

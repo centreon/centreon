@@ -50,8 +50,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
 /**
- * Names the group's relations, each ordered by name, leaving out what the actor cannot see and what no longer has a
- * name.
+ * Names the group's relations with their names as stored, each ordered by name, leaving out what the actor cannot see
+ * and what no longer has a name.
  */
 final readonly class ServiceGroupResourceBuilder
 {
@@ -101,8 +101,8 @@ final readonly class ServiceGroupResourceBuilder
             $hostIds[$pair->hostId->value] = $pair->hostId;
             $serviceIds[$pair->serviceId->value] = $pair->serviceId;
         }
-        $hostNames = $this->hostRepository->findNamesByIds(new Collection(array_values($hostIds), HostId::class))->toArray();
-        $serviceNames = $this->serviceRepository->findNamesByIds(new Collection(array_values($serviceIds), ServiceId::class))->toArray();
+        $hostNames = $this->hostRepository->findStoredNamesByIds(new Collection(array_values($hostIds), HostId::class));
+        $serviceNames = $this->serviceRepository->findStoredNamesByIds(new Collection(array_values($serviceIds), ServiceId::class));
 
         $outputs = [];
         foreach ($pairs as $pair) {
@@ -117,8 +117,8 @@ final readonly class ServiceGroupResourceBuilder
 
             $outputs[] = new ServiceGroupServiceOutput(
                 id: $pair->serviceId->value,
-                name: $hostName->value . ' / ' . $serviceName->value,
-                host: new ServiceHostOutput($pair->hostId->value, $hostName->value),
+                name: $hostName . ' / ' . $serviceName,
+                host: new ServiceHostOutput($pair->hostId->value, $hostName),
             );
         }
 
