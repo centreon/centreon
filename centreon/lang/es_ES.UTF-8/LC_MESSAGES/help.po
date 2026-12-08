@@ -8,7 +8,7 @@ msgstr ""
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
 "PO-Revision-Date: 2026-12-08 13:34+0000\n"
-"Last-Translator: Anthropic <noreply-mt-anthropic@weblate.org>\n"
+"Last-Translator: admin <noreply@centreon.com>\n"
 "Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/26-10/web-help-26-10/es/>\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
@@ -18,9 +18,8 @@ msgstr ""
 "X-Generator: Weblate 2026.11.2\n"
 
 #: centreon/www/include/configuration/configObject/host/help.php
-#, fuzzy
 msgid "A host or host template inherits properties from its templates, unless the properties are defined directly on the host or host template itself. A host or host template can inherit from multiple templates. The properties of the first template in the list prevail over the properties of the second one, and so on."
-msgstr "Un host o plantilla de host hereda propiedades de sus plantillas, a menos que las propiedades estén definidas directamente en el host o plantilla de host en sí. Un host o plantilla de host puede heredar de múltiples plantillas. Las propiedades de la primera plantilla en la lista prevalecen sobre las propiedades de la segunda, y así sucesivamente."
+msgstr "Un host o plantilla de host hereda propiedades de sus plantillas, a menos que las propiedades estén definidas directamente en el mismo host o plantilla de host. Un host o plantilla de host puede heredar de múltiples plantillas. Las propiedades de la primera plantilla en la lista prevalecen sobre las propiedades de la segunda, y así sucesivamente."
 
 #: centreon/www/include/configuration/configObject/connector/help.php
 msgid "A short description of the connector."
@@ -51,7 +50,6 @@ msgid "Absolute value for warning level (low threshold)."
 msgstr "Valor absoluto para el nivel de advertencia (umbral bajo)."
 
 #: centreon/www/include/configuration/configServers/help.php
-#, fuzzy
 msgid "Additional Remote Server to which this server will be attached"
 msgstr "Servidor remoto adicional al que se adjuntará este servidor"
 
@@ -75,21 +73,18 @@ msgid "Alias of menu rule."
 msgstr "Alias ​​de la regla en los menús."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
-#, fuzzy
 msgid "Allow this user to access to Centreon Rest API Realtime with its account."
-msgstr "Permitir que este usuario acceda a la API REST en tiempo real de Centreon con su cuenta."
+msgstr "Permitir que este usuario acceda a la API REST tiempo real de Centreon."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Allow this user to access to Centreon Rest API with its account."
 msgstr "Permitir que esta cuenta acceda a la API REST de Centreon."
 
 #: centreon/www/include/Administration/parameters/remote/help.php
-#, fuzzy
 msgid "Allows to skip the SSL certificate check on the Centreon's central server."
 msgstr "Permite omitir la comprobación del certificado SSL en el servidor central de Centreon."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
-#, fuzzy
 msgid "Allows user to delete pollers."
 msgstr "Permite al usuario eliminar compiladores."
 
@@ -882,7 +877,7 @@ msgstr "Directorio de destino."
 
 #: centreon/www/include/Administration/parameters/debug/help.php
 msgid "Directory for the RRDTool and LDAP search debug logs. Web and authentication logs are written to the platform log directory (_CENTREON_LOG_, /var/log/centreon by default) regardless of this setting."
-msgstr ""
+msgstr "Directorio de RRDTool y de los logs de debugueo de la búsqueda LDAP. Los logs de authenticación y de web se guardan en el directorio de logs de la plataforma (_CENTREON_LOG_, /var/log/centreon by default) independientemente de esta configuración."
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "Directory where Centreon will export Monitoring Engine object configuration files to. Monitoring Engine will parse all .cfg files in this directory."
@@ -1237,11 +1232,11 @@ msgstr ""
 
 #: centreon/www/include/configuration/configServers/help.php
 msgid "Gorgone communication protocol (ZMQ, PullWSS, SSH or Pull)"
-msgstr ""
+msgstr "Protocolo de comunicación de Gorgone (ZMQ, PullWSS, SSH o Pull))"
 
 #: centreon/www/include/configuration/configServers/help.php
 msgid "Gorgone port of the remote poller (by default: 5556 in ZMQ, 22 in SSH, 5556 in Pull and 8086 in PullWSS)"
-msgstr ""
+msgstr "Puerto Gorgone del compilador remoto (por defecto: 5556 en ZMQ, 22 en SSH, 5556 en Pull y 8086 en PullWSS)"
 
 #: centreon/www/include/views/graphTemplates/help.php
 #, fuzzy
@@ -1819,35 +1814,38 @@ msgstr "Siempre que el usuario pueda acceder al menú de Tokens de API, esta acc
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
 msgid "Provided that the user can access the commands configuration menu, this action will allow them to list and edit check commands."
-msgstr ""
+msgstr "Siempre y cuando el usuario pueda acceder al menu de configuració de comandos, esta acción le permitirá listar y editar los comandos de control."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
 msgid "Provided that the user can access the commands configuration menu, this action will allow them to list and edit discovery commands."
-msgstr ""
+msgstr "Siempre y cuando el usuario pueda acceder al menu de configuración de comandos, esta acción le permitirá listar y editar los comandos de descubrimiento."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
+#, fuzzy
 msgid "Provided that the user can access the commands configuration menu, this action will allow them to list and edit miscellaneous commands."
-msgstr ""
+msgstr "Siempre y cuando el usuario pueda acceder al menu de configuración de comandos, esta acción le permitirá listar y editar los comandos misceláneo"
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
 msgid "Provided that the user can access the commands configuration menu, this action will allow them to list and edit notification commands."
-msgstr ""
+msgstr "Siempre y cuando el usuario pueda acceder al menu de configuración de los comandos, esta acción le permitirá listar y editar los comandos de notificación."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
 msgid "Provided that the user can access the commands configuration menu, this action will allow them to list check commands."
-msgstr ""
+msgstr "Siempre y cuando el usuario pueda acceder a los comandos de configuración del menu, esta acción le permitirá listar los comandos de control."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
+#, fuzzy
 msgid "Provided that the user can access the commands configuration menu, this action will allow them to list discovery commands."
-msgstr ""
+msgstr "Siempre y cuando el usuario pueda acceder al menu de configuración de comandos, esta acción le permitirá listar y editar los comandos misceláneo."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
+#, fuzzy
 msgid "Provided that the user can access the commands configuration menu, this action will allow them to list miscellaneous commands."
-msgstr ""
+msgstr "Siempre y cuando el usuario pueda acceder al menu de configuración de comandos, esta acción le permitirá listar los comandos misceláneos."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
 msgid "Provided that the user can access the commands configuration menu, this action will allow them to list notification commands."
-msgstr ""
+msgstr "Siempre y cuando el usuario pueda acceder al menu de configuración de comandos, esta acción le permitirá listar los comandos de notificaciones."
 
 #: centreon/www/include/configuration/configCentreonBroker/help.php
 msgid "Public certificate file path when TLS encryption is used."
@@ -2130,7 +2128,7 @@ msgstr "Las criticidades se definen en el nivel de categoría de objeto."
 #: centreon/www/include/configuration/configObject/host_categories/help.php
 #: centreon/www/include/configuration/configObject/service_categories/help.php
 msgid "Severity level, must be an integer between 1 and 127. The items displayed will be sorted in ascending order. Thus the lowest severity is considered than the highest priority."
-msgstr ""
+msgstr "Nivel de severidad, debe ser un valor entero entre 1 y 127. Los elementos mostrados estarán en ordén ascendente. La severidad más baja es considerada como la prioridad más alta."
 
 #: centreon/www/include/Administration/parameters/ldap/help.php
 msgid "Short description of configuration"
