@@ -463,11 +463,11 @@ class CentreonAuth
         }
 
         // A contact linked to a directory account is only checked against its own configuration
-        if (! empty($this->userInfos['contact_ldap_dn'])) {
-            $contactArId = (int) ($this->userInfos['ar_id'] ?? 0);
+        if (! empty($this->userInfos['contact_ldap_dn']) && ! empty($this->userInfos['ar_id'])) {
+            $contactArId = (int) $this->userInfos['ar_id'];
             $authResources = in_array($contactArId, array_map('intval', $authResources), true) ? [$contactArId] : [];
             if ($authResources === []) {
-                // Its configuration is disabled or deleted
+                // Its configuration is disabled
                 $this->passwdOk = self::PASSWORD_INVALID;
 
                 return;
