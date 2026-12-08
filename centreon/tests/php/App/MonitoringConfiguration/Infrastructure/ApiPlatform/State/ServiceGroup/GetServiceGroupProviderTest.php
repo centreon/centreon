@@ -112,6 +112,23 @@ final class GetServiceGroupProviderTest extends ApiTestCase
         ], $body);
     }
 
+    public function testItReturnsTheHostAndServiceNamesAsStored(): void
+    {
+        $id = $this->insertServiceGroup('web-sg');
+        $hostId = $this->insertHost('my host');
+        $serviceId = $this->insertService('  HTTP ');
+        $this->link($id, $hostId, $serviceId);
+        $this->login();
+
+        $body = $this->request('GET', $this->uri($id), self::JSON)->toArray();
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame(
+            [['id' => $serviceId, 'name' => "my host-{$this->tag} /   HTTP ", 'host' => ['id' => $hostId, 'name' => "my host-{$this->tag}"]]],
+            $body['services'],
+        );
+    }
+
     public function testItLeavesOutTheUnsetFields(): void
     {
         $id = $this->insertServiceGroup('bare', activate: '0');

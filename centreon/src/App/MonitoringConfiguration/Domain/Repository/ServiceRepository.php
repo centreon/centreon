@@ -175,12 +175,12 @@ interface ServiceRepository
     public function findVisiblePairs(Collection $pairs, ActingUser $actor): Collection;
 
     /**
-     * Regular services only, whatever the actor's scope. An id absent from the result is not a regular service, or
-     * has no name.
+     * The names exactly as stored, for display, with no {@see ServiceName} normalization. Regular services only,
+     * whatever the actor's scope. An id absent from the result is not a regular service, or has a blank name.
      *
      * @param Collection<ServiceId> $ids
      *
-     * @return Collection<ServiceName> indexed by service id
+     * @return array<int, string> indexed by service id
      */
-    public function findNamesByIds(Collection $ids): Collection;
+    public function findStoredNamesByIds(Collection $ids): array;
 }

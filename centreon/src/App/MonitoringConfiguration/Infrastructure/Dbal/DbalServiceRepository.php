@@ -696,31 +696,29 @@ final readonly class DbalServiceRepository extends DbalRepository implements Ser
         );
     }
 
-    public function findNamesByIds(Collection $ids): Collection
+    public function findStoredNamesByIds(Collection $ids): array
     {
         $idValues = array_values(array_map(static fn (ServiceId $id): int => $id->value, $ids->toArray()));
         if ($idValues === []) {
-            return new Collection([], ServiceName::class);
+            return [];
         }
 
         $qb = $this->connection->createQueryBuilder();
         $qb->select('s.service_id', 's.service_description')
             ->from(self::TABLE_NAME, 's')
             ->where($qb->expr()->in('s.service_id', $qb->createNamedParameter($idValues, ArrayParameterType::INTEGER)))
-            ->andWhere("s.service_register = '1'");
+            ->andWhere("s.service_register = '1'")
+            ->andWhere("s.service_description IS NOT NULL AND TRIM(s.service_description) != ''");
 
-        /** @var list<array{service_id: int|string, service_description: string|null}> $rows */
+        /** @var list<array{service_id: int|string, service_description: string}> $rows */
         $rows = $qb->executeQuery()->fetchAllAssociative();
 
         $names = [];
         foreach ($rows as $row) {
-            // ServiceName trims: a blank description has no name.
-            if (trim((string) $row['service_description']) !== '') {
-                $names[(int) $row['service_id']] = new ServiceName((string) $row['service_description']);
-            }
+            $names[(int) $row['service_id']] = $row['service_description'];
         }
 
-        return new Collection($names, ServiceName::class);
+        return $names;
     }
 
     /**
