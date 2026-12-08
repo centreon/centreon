@@ -78,3 +78,7 @@ The repository resolves it from the acting user, as for any other scope: through
 - Access must be re-evaluated within a request (long-running or asynchronous commands), so a snapshot taken at authentication time is no longer enough.
 - Another resource needs a scope that is not a set of ids, such as a rule evaluated in SQL only. Services are the first such case (see the amendment above).
 - The configuration and real-time databases may live on different servers, which breaks the cross-database condition on `centreon_acl`.
+
+## Relates to
+
+- [permissions.md — Permissions — src/App](../guide/permissions.md)
