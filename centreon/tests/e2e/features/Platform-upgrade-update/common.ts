@@ -43,7 +43,7 @@ const getCloudPreviousMajorVersion = (
     .task<Array<string>>('listFilesInDirectory', updateScriptDirectory)
     .then((files) => {
       const olderMajorVersions = files
-        .map((file) => file.match(/^Update-(\d+)\.(\d+)\.\d+\.php$/))
+        .map((file) => file.match(/^Update-(\d+)\.(\d+)\.\d+.*\.php$/))
         .filter((match): match is RegExpMatchArray => match !== null)
         .map((match) => [Number(match[1]), Number(match[2])])
         .filter(

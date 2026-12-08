@@ -290,7 +290,13 @@ Given(
       command: getCentralBrokerDaemonCommand(),
       name: 'web'
     }).then(({ output }) => {
-      expect(output.trim().split('\n').pop()).to.equal(daemon);
+      // Pick the 0/1 result line: the client's password warning is merged into
+      // the same stream, so matching on value is safer than taking the last line.
+      const daemonValue = output
+        .split('\n')
+        .map((line) => line.trim())
+        .find((line) => /^[01]$/.test(line));
+      expect(daemonValue).to.equal(daemon);
     });
   }
 );
