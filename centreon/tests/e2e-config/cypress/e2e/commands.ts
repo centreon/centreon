@@ -18,6 +18,12 @@ const apiLoginV2 = '/centreon/authentication/providers/configurations/local';
 
 const artifactIllegalCharactersMatcher = /[,\s/|<>*?:"]/g;
 
+// Consumers still on Cypress < 15.10, or keeping these values in env, fall
+// back to Cypress.env(). Remove once every consumer reads them from expose.
+const exposedValue = (name: string) =>
+  (typeof Cypress.expose === 'function' ? Cypress.expose(name) : undefined) ??
+  Cypress.env(name);
+
 export enum PatternType {
   contains = '*',
   endsWith = '$',
@@ -602,20 +608,20 @@ Cypress.Commands.add(
   'startContainers',
   ({
     composeFile,
-    databaseImage = Cypress.env('DATABASE_IMAGE'),
-    dbConfiguration = Cypress.env('MYSQL_DB_CONFIGURATION'),
-    dbStorage = Cypress.env('MYSQL_DB_STORAGE'),
+    databaseImage = exposedValue('DATABASE_IMAGE'),
+    dbConfiguration = exposedValue('MYSQL_DB_CONFIGURATION'),
+    dbStorage = exposedValue('MYSQL_DB_STORAGE'),
     moduleName = 'centreon-web',
-    openidImage = `ghcr.io/centreon/centreon/keycloak:${Cypress.env(
+    openidImage = `ghcr.io/centreon/centreon/keycloak:${exposedValue(
       'OPENID_IMAGE_VERSION'
     )}`,
     profiles = [],
-    samlImage = `ghcr.io/centreon/centreon/keycloak:${Cypress.env(
+    samlImage = `ghcr.io/centreon/centreon/keycloak:${exposedValue(
       'SAML_IMAGE_VERSION'
     )}`,
     useSlim = true,
-    webOs = Cypress.env('WEB_IMAGE_OS'),
-    webVersion = Cypress.env('WEB_IMAGE_VERSION')
+    webOs = exposedValue('WEB_IMAGE_OS'),
+    webVersion = exposedValue('WEB_IMAGE_VERSION')
   }: StartContainersProps = {}): Cypress.Chainable => {
     cy.log('Starting containers ...');
 
@@ -708,7 +714,7 @@ Cypress.Commands.add(
       let targetPhpLogs = `${logDirectory}/prod.web.log`;
       let sourceApacheLogs = '/var/log/apache2';
       let targetApacheLogs = `${logDirectory}/apache2`;
-      if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
+      if (exposedValue('WEB_IMAGE_OS').includes('alma')) {
         sourcePhpLogs = '/var/log/php-fpm';
         targetPhpLogs = `${logDirectory}/php`;
         sourceApacheLogs = '/var/log/httpd';
