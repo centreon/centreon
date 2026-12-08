@@ -206,7 +206,8 @@ const notificationSentCount = (count: number): void => {
           return cy.wrap(currentLineCount >= count);
         });
     },
-    { errorMsg: () => errorMessage, interval: 5000, timeout: 400000 }
+    // The broker sends ~2 notifications/s, so 1000 take ~9 min to all land.
+    { errorMsg: () => errorMessage, interval: 5000, timeout: 720000 }
   );
 };
 
