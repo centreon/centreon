@@ -1276,7 +1276,7 @@ jobs:
             "IS_CLOUD=${{ needs.get-environment.outputs.is_cloud }}"
             "PHP_VERSION=${{ needs.get-environment.outputs.php_version }}"
           pull: true
-          # zstd layers for the pushed image; load keeps a copy in the local daemon for the ghcr.io push below.
+          # zstd layers for the pushed image; load keeps a copy in the local daemon for the ghcr.io push and the fork archive below.
           outputs: type=image,push=${{ github.event.pull_request.head.repo.fork != true }},oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true
           load: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -1314,6 +1314,25 @@ jobs:
             fi
           done
         shell: bash
+
+      # fork PRs only: they cannot push to ghcr.io (run_id in the key: never a stale image)
+      - name: Store web image in local archive
+        if: ${{ github.event.pull_request.head.repo.fork == true }}
+        env:
+          OPERATING_SYSTEM: ${{ matrix.operating_system }}
+          IMAGE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          docker tag "docker.centreon.com/centreon/$project-$OPERATING_SYSTEM:$IMAGE_VERSION" "$project-$OPERATING_SYSTEM:$IMAGE_VERSION"
+          mkdir -p docker-image
+          docker save --output "./docker-image/$project-$OPERATING_SYSTEM.tar" "$project-$OPERATING_SYSTEM:$IMAGE_VERSION"
+        shell: bash
+
+      - name: Store web image in cache
+        if: ${{ github.event.pull_request.head.repo.fork == true }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ./docker-image
+          key: docker-image-${{ env.project }}-${{ matrix.operating_system }}-${{ steps.meta.outputs.version }}-${{ github.run_id }}
 
   # safety net: copies the image from the internal registry if its tag is missing on ghcr.io
   web-image-to-ghcr:

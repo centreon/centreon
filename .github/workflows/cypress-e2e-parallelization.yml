@@ -154,6 +154,7 @@ jobs:
 
     env:
       WORKING_DIRECTORY: ${{ inputs.module_name }}/tests/e2e
+      WEB_IMAGE_NAME: ${{ inputs.image_name }}-${{ inputs.os }}
 
     steps:
       - name: Checkout sources
@@ -242,6 +243,28 @@ jobs:
           registry: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
           username: ${{ secrets.registry_username }}
           password: ${{ secrets.registry_password }}
+
+      # without web_image_ghcr only (fork PRs cannot push to ghcr.io)
+      - name: Restore web image from cache
+        id: cache-docker-web
+        if: ${{ inputs.web_image_ghcr == '' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        timeout-minutes: 6
+        with:
+          path: ./docker-image
+          key: docker-image-${{ env.WEB_IMAGE_NAME }}-${{ steps.image_tag.outputs.tag }}-${{ github.run_id }}
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
+
+      - name: Load web image
+        if: ${{ steps.cache-docker-web.outputs.cache-hit == 'true' }}
+        env:
+          IMAGE_TAG: ${{ steps.image_tag.outputs.tag }}
+        run: |
+          docker load --input "../../../docker-image/$WEB_IMAGE_NAME.tar"
+          docker tag "$WEB_IMAGE_NAME:$IMAGE_TAG" "docker.centreon.com/centreon/$WEB_IMAGE_NAME:$IMAGE_TAG"
+        shell: bash
 
       # Registry errors must fail here, not inside cy.startContainers().
       - name: Pull test images
