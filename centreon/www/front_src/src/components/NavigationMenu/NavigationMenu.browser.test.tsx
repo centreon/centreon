@@ -356,6 +356,52 @@ describe('NavigationMenu', () => {
       await expectPopoverClosed(onPopoverOpenChange);
     });
 
+    it('keeps the popover open on the refetched routes, with their pages', async () => {
+      const { rerender } = renderMenu();
+
+      await openConfigurationPopover();
+      rerender({
+        routes: routes.map((entry) =>
+          entry.label === 'Configuration'
+            ? { ...entry, subRoutes: entry.subRoutes?.slice(0, 1) }
+            : { ...entry }
+        )
+      });
+
+      const popover = await findPopover();
+
+      await waitFor(() => {
+        expect(
+          within(popover).queryByRole('button', { name: 'Business Activity' })
+        ).not.toBeInTheDocument();
+      });
+      expect(
+        screen.getByRole('button', { name: 'Configuration' })
+      ).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('closes the popover when its entry is gone from the refetched routes', async () => {
+      const { onPopoverOpenChange, rerender } = renderMenu();
+
+      await openConfigurationPopover();
+      rerender({
+        routes: routes.filter(({ label }) => label !== 'Configuration')
+      });
+
+      await expectPopoverClosed(onPopoverOpenChange);
+    });
+
+    it('closes the popover when the rail scrolls', async () => {
+      const { onPopoverOpenChange } = renderMenu();
+
+      await openConfigurationPopover();
+      within(screen.getByRole('navigation'))
+        .getAllByRole('list')[0]
+        .dispatchEvent(new Event('scroll'));
+
+      await expectPopoverClosed(onPopoverOpenChange);
+    });
+
     it('highlights the path to a non-displayed route and expands its accordion', async () => {
       renderMenu({ selectedRoute: '/ba/indicators/new' });
 

@@ -65,7 +65,11 @@ export interface NavigationMenuProps {
 }
 
 interface Popover {
-  entry: RouteHierarchy;
+  /**
+   * The key of its entry: the routes are rebuilt when the navigation is
+   * fetched again, so the entry is looked up in the current ones.
+   */
+  entryKey: string;
   left: number;
   top: number;
   /** The rail button that opened it, focused again on Escape. */
@@ -90,6 +94,7 @@ const ToggleButton = ({
   isOpen ? (
     <button
       aria-label={labels.collapse}
+      data-testid="navigation-menu-collapse"
       className={`flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-t-sm border-0 border-b border-white/18 bg-transparent p-2 text-white transition-colors duration-120 hover:bg-white/12 dark:hover:bg-white/8 ${focusClassName}`}
       onClick={onClick}
       type="button"
@@ -102,6 +107,7 @@ const ToggleButton = ({
   ) : (
     <button
       aria-label={labels.expand}
+      data-testid="navigation-menu-expand"
       className={`group flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0 text-white ${focusClassName}`}
       onClick={onClick}
       type="button"
@@ -146,8 +152,14 @@ const NavigationMenu = ({
     [changePopover]
   );
 
+  const popoverEntry = isNil(popover)
+    ? undefined
+    : routes.find((entry) => getEntryKey(entry) === popover.entryKey);
+
   const togglePopover = (entry: RouteHierarchy, element: HTMLElement): void => {
-    if (popover?.entry === entry) {
+    const entryKey = getEntryKey(entry);
+
+    if (popover?.entryKey === entryKey) {
       closePopover();
 
       return;
@@ -156,7 +168,7 @@ const NavigationMenu = ({
     const { right, top } = element.getBoundingClientRect();
 
     changePopover({
-      entry,
+      entryKey,
       left: right + popoverOffset,
       top: Math.max(
         viewportMargin,
@@ -193,12 +205,19 @@ const NavigationMenu = ({
     }
   }, [isOpen, closePopover]);
 
+  // Its entry is gone from the refetched navigation.
+  useEffect(() => {
+    if (!isNil(popover) && isNil(popoverEntry)) {
+      closePopover();
+    }
+  }, [popover, popoverEntry, closePopover]);
+
   // Keyboard users land on the popover entries, not on the next rail icons.
   useEffect(() => {
     popoverRef.current
       ?.querySelector<HTMLElement>('a, button, [role="button"]')
       ?.focus();
-  }, [popover?.entry]);
+  }, [popover?.entryKey]);
 
   useEffect(() => {
     if (isNil(popover)) {
@@ -217,11 +236,16 @@ const NavigationMenu = ({
     window.addEventListener('blur', closePopover);
     window.addEventListener('resize', closePopover);
     window.addEventListener('keydown', closeOnEscape);
+    // It is placed next to its icon once: it would stay behind if the
+    // collapsed rail scrolled.
+    const entries = entriesRef.current;
+    entries?.addEventListener('scroll', closePopover);
 
     return (): void => {
       window.removeEventListener('blur', closePopover);
       window.removeEventListener('resize', closePopover);
       window.removeEventListener('keydown', closeOnEscape);
+      entries?.removeEventListener('scroll', closePopover);
     };
   }, [popover, closePopover]);
 
@@ -267,7 +291,7 @@ const NavigationMenu = ({
                   entry={entry}
                   isExpanded={expandedKey === key}
                   isMenuOpen={isOpen}
-                  isPopoverOpen={popover?.entry === entry}
+                  isPopoverOpen={popover?.entryKey === key}
                   key={key}
                   onNavigate={navigate}
                   onToggleExpanded={(): void => toggleExpanded(key)}
@@ -279,10 +303,12 @@ const NavigationMenu = ({
           </ul>
           {footer}
         </div>
-        {popover && (
+        {popover && popoverEntry && (
           <section
-            aria-label={popover.entry.label}
-            className={`fixed z-[1000] flex w-53 flex-col overflow-y-auto rounded-md bg-background-navigation p-2 text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)] ${scrollbarClassName}`}
+            aria-label={popoverEntry.label}
+            // Above the app header (MUI drawer level), which it can overlap
+            // on short windows.
+            className={`fixed z-[1300] flex w-53 flex-col overflow-y-auto rounded-md bg-background-navigation p-2 text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)] ${scrollbarClassName}`}
             data-testid="navigation-menu-popover"
             id={popoverId}
             ref={popoverRef}
@@ -293,12 +319,12 @@ const NavigationMenu = ({
             }}
           >
             <p className="m-0 p-2 text-sm leading-5 font-medium">
-              {popover.entry.label}
+              {popoverEntry.label}
             </p>
             <SubRouteList
               actions={actions}
               childVariant="popoverChild"
-              entry={popover.entry}
+              entry={popoverEntry}
             />
           </section>
         )}

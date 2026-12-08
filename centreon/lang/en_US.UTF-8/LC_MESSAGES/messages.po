@@ -10803,10 +10803,6 @@ msgid "Min value"
 msgstr "Min value"
 
 #: centreon/www/install/front_translate.php
-msgid "Mini Centreon Logo"
-msgstr "Mini Centreon Logo"
-
-#: centreon/www/install/front_translate.php
 msgid "Minimum"
 msgstr "Minimum"
 

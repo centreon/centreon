@@ -164,7 +164,9 @@ const navigationMenuPopover = '[data-testid="navigation-menu-popover"]';
 // kept across reloads: an expanded menu is collapsed first.
 const collapseNavigationMenu = (): void => {
   cy.get('[data-testid="sidebar"]').then(($sidebar) => {
-    const closePanel = $sidebar.find('button[aria-label="Close panel"]');
+    const closePanel = $sidebar.find(
+      '[data-testid="navigation-menu-collapse"]'
+    );
 
     if (closePanel.length > 0) {
       cy.wrap(closePanel).click();
@@ -181,7 +183,8 @@ Cypress.Commands.add(
     return cy
       .get('[data-testid="sidebar"] > ul > li')
       .eq(rootItemNumber)
-      .find('[role="button"]')
+      // A root item without children is a link.
+      .find('a, [role="button"]')
       .first()
       .then(($rootItem) => {
         // A second click would close an already open popover.
@@ -212,28 +215,34 @@ interface NavigateToProps {
 Cypress.Commands.add(
   'navigateTo',
   ({ rootItemNumber, subMenu, page }: NavigateToProps): void => {
-    cy.hoverRootMenuItem(rootItemNumber);
-    cy.get(navigationMenuPopover).should('be.visible');
+    cy.hoverRootMenuItem(rootItemNumber).then(($rootItem) => {
+      // A root item without children is the page itself: no popover.
+      if ($rootItem.is('a')) {
+        return;
+      }
 
-    if (!subMenu) {
-      cy.clickSubRootMenuItem(page);
+      cy.get(navigationMenuPopover).should('be.visible');
 
-      return;
-    }
+      if (!subMenu) {
+        cy.clickSubRootMenuItem(page);
 
-    cy.get(navigationMenuPopover)
-      // MUI renders the submenu headers as buttons.
-      .contains('button', subMenu)
-      .then(($subMenu) => {
-        if ($subMenu.attr('aria-expanded') !== 'true') {
-          cy.wrap($subMenu).click();
-        }
-      })
-      // Only this submenu: a closing sibling can list a page with the same
-      // name until its animation ends.
-      .closest('.MuiAccordion-root')
-      .contains('a', page)
-      .click();
+        return;
+      }
+
+      cy.get(navigationMenuPopover)
+        // MUI renders the submenu headers as buttons.
+        .contains('button', subMenu)
+        .then(($subMenu) => {
+          if ($subMenu.attr('aria-expanded') !== 'true') {
+            cy.wrap($subMenu).click();
+          }
+        })
+        // Only this submenu: a closing sibling can list a page with the same
+        // name until its animation ends.
+        .closest('.MuiAccordion-root')
+        .contains('a', page)
+        .click();
+    });
   }
 );
 
