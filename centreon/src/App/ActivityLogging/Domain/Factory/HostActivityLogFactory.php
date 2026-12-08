@@ -84,9 +84,9 @@ final readonly class HostActivityLogFactory implements ActivityLogFactoryInterfa
      *
      * The keys and formats of the properties below are those written by the legacy creation path
      * (Core\Host\Infrastructure\Repository\DbWriteHostActionLogRepository): an unset value is an
-     * empty string and a tri-state is 0, 1 or 2. The relations and the macros, which that path leaves
-     * out, are logged under the keys of the legacy host form instead. The SNMP community is logged as
-     * stored, that is the `secret::` reference once vaulted.
+     * empty string and a tri-state is 0, 1 or 2. The relations, which that path leaves out, are logged
+     * under the keys of the legacy host form instead, and the macros as described in macroDetails().
+     * The SNMP community is logged as stored, that is the `secret::` reference once vaulted.
      *
      * @return array<string, string>
      */
@@ -145,9 +145,10 @@ final readonly class HostActivityLogFactory implements ActivityLogFactoryInterfa
     }
 
     /**
-     * The macros in the format of the legacy host form (CentreonLogAction::prepareChanges()), sorted by name
-     * since they are a set: names and values comma-joined. A password value is never logged: a placeholder
-     * stands in for it.
+     * The macro names comma-joined under `macroInput`, the key of the legacy host form, so that adding or removing
+     * one shows up; and each value under its own `macro_<NAME>` key, so that Administration > Logs shows the
+     * before/after of a changed value (it never diffs the comma-joined `macroValue` of the legacy form). A password
+     * value is never logged: a placeholder stands in for it.
      *
      * @param list<HostMacro> $macros
      *
@@ -157,13 +158,12 @@ final readonly class HostActivityLogFactory implements ActivityLogFactoryInterfa
     {
         usort($macros, static fn (HostMacro $left, HostMacro $right): int => strcmp($left->name->value, $right->name->value));
 
-        return [
-            'macroInput' => implode(',', array_map(static fn (HostMacro $macro): string => $macro->name->value, $macros)),
-            'macroValue' => implode(',', array_map(
-                static fn (HostMacro $macro): string => $macro->isPassword ? self::PASSWORD_PLACEHOLDER : $macro->value,
-                $macros,
-            )),
-        ];
+        $details = ['macroInput' => implode(',', array_map(static fn (HostMacro $macro): string => $macro->name->value, $macros))];
+        foreach ($macros as $macro) {
+            $details['macro_' . $macro->name->value] = $macro->isPassword ? self::PASSWORD_PLACEHOLDER : $macro->value;
+        }
+
+        return $details;
     }
 
     /**

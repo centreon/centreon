@@ -130,8 +130,8 @@ final class PatchHostMacrosProcessorTest extends ApiTestCase
             [$this->hostId],
         );
         self::assertSame(
-            [(string) $groupId, 'PORT,TOKEN', '80,******'],
-            [$details['host_hgs'] ?? null, $details['macroInput'] ?? null, $details['macroValue'] ?? null],
+            [(string) $groupId, 'PORT,TOKEN', '80', '******'],
+            [$details['host_hgs'] ?? null, $details['macroInput'] ?? null, $details['macro_PORT'] ?? null, $details['macro_TOKEN'] ?? null],
         );
         self::assertArrayNotHasKey('refMacroPassword', $details);
     }

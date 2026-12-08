@@ -346,8 +346,38 @@ final class PutHostProcessorTest extends ApiTestCase
         self::assertSame((string) $groupId, $details['host_hgs'] ?? null);
         self::assertSame('OS,TOKEN', $details['macroInput'] ?? null);
         // The password is never logged, a placeholder stands in for it.
-        self::assertSame('linux,******', $details['macroValue'] ?? null);
+        self::assertSame(['linux', '******'], [$details['macro_OS'] ?? null, $details['macro_TOKEN'] ?? null]);
         self::assertArrayNotHasKey('refMacroPassword', $details);
+    }
+
+    /**
+     * Each macro value has its own key, so that Administration > Logs shows the before/after of the one changed.
+     */
+    public function testAChangedMacroValueIsLoggedUnderItsOwnKey(): void
+    {
+        $this->login();
+        $pollerId = $this->insertPoller('Central');
+        $name = $this->uniqueName('server');
+        $hostId = $this->insertHost($name, $pollerId);
+        $macros = static fn (string $port): array => ['macros' => [
+            ['name' => 'os', 'value' => 'linux', 'is_password' => false],
+            ['name' => 'port', 'value' => $port, 'is_password' => false],
+        ]];
+        $this->request('PUT', $this->endpoint($hostId), ['json' => [...$this->payload($name, $pollerId), 'check_options' => $macros('22')]]);
+        self::assertResponseStatusCodeSame(200);
+
+        $this->request('PUT', $this->endpoint($hostId), ['json' => [...$this->payload($name, $pollerId), 'check_options' => $macros('2222')]]);
+
+        self::assertResponseStatusCodeSame(200);
+        /** @var array<string, string> $details */
+        $details = $this->realTimeConnection->fetchAllKeyValue(
+            "SELECT field_name, field_value FROM log_action_modification
+             WHERE action_log_id = (
+                 SELECT MAX(action_log_id) FROM log_action WHERE object_id = ? AND object_type = 'host'
+             )",
+            [$hostId],
+        );
+        self::assertSame(['OS,PORT', 'linux', '2222'], [$details['macroInput'] ?? null, $details['macro_OS'] ?? null, $details['macro_PORT'] ?? null]);
     }
 
     public function testItWritesADisableAndAChangeLineWhenActivationAndOtherFieldsChange(): void

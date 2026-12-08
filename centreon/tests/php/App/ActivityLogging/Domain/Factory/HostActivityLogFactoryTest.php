@@ -124,7 +124,6 @@ final class HostActivityLogFactoryTest extends TestCase
             'host_parents' => '',
             'host_childs' => '',
             'macroInput' => '',
-            'macroValue' => '',
         ], $activityLog->details);
     }
 
@@ -291,7 +290,6 @@ final class HostActivityLogFactoryTest extends TestCase
             'host_parents' => '',
             'host_childs' => '',
             'macroInput' => '',
-            'macroValue' => '',
         ], array_diff_key($details, array_flip(['host_name', 'host_address', 'host_activate'])));
     }
 
@@ -316,7 +314,11 @@ final class HostActivityLogFactoryTest extends TestCase
         self::assertSame('30,31', $details['host_childs']);
     }
 
-    public function testItLogsTheMacrosInTheFormatOfTheLegacyHostForm(): void
+    /**
+     * The names under the key of the legacy host form, each value under its own key so that the Logs page shows
+     * its before/after.
+     */
+    public function testItLogsTheMacroNamesTogetherAndEachValueUnderItsOwnKey(): void
     {
         $host = $this->host(
             null,
@@ -330,10 +332,11 @@ final class HostActivityLogFactoryTest extends TestCase
 
         $details = $this->create(ActionEnum::Add, $host)->details;
 
-        // Sorted by name; a placeholder stands in for each password, so nothing is left to mask.
-        self::assertSame('APIKEY,OS,PORT,TOKEN', $details['macroInput']);
-        self::assertSame('******,linux,22,******', $details['macroValue']);
-        self::assertArrayNotHasKey('refMacroPassword', $details);
+        // A placeholder stands in for each password, so nothing is left to mask.
+        self::assertSame(
+            ['macroInput' => 'APIKEY,OS,PORT,TOKEN', 'macro_APIKEY' => '******', 'macro_OS' => 'linux', 'macro_PORT' => '22', 'macro_TOKEN' => '******'],
+            array_filter($details, static fn (string $key): bool => str_starts_with($key, 'macro'), ARRAY_FILTER_USE_KEY),
+        );
     }
 
     /**
@@ -351,7 +354,7 @@ final class HostActivityLogFactoryTest extends TestCase
 
         $details = $this->create(ActionEnum::Add, $host)->details;
 
-        self::assertSame('******', $details['macroValue']);
+        self::assertSame('******', $details['macro_TOKEN']);
     }
 
     /**
