@@ -2,6 +2,13 @@
 
 These rules hold for every operation that creates or changes a host's macros, whatever the entry point.
 
+In `src/App/MonitoringConfiguration`, they apply to hosts and host templates and are enforced by:
+
+- [`HostMacro`](../../../src/App/MonitoringConfiguration/Domain/Aggregate/HostMacro.php) and [`HostMacroName`](../../../src/App/MonitoringConfiguration/Domain/Aggregate/HostMacroName.php): identity, naming and values (§2–§4).
+- [`InheritedHostMacrosResolver`](../../../src/App/MonitoringConfiguration/Domain/Service/InheritedHostMacrosResolver.php): inheritance (§5).
+- [`HostMacroChangesResolver`](../../../src/App/MonitoringConfiguration/Domain/Service/HostMacroChangesResolver.php) and [`HostMacrosUpdater`](../../../src/App/MonitoringConfiguration/Application/Service/HostMacrosUpdater.php): changes (§6).
+- [`HostMacroSecretsSynchronizer`](../../../src/App/MonitoringConfiguration/Application/Service/HostMacroSecretsSynchronizer.php): secrets (§7).
+
 ## 1. Concepts
 
 - A **custom macro** is a name/value pair that a host exposes to the engine as `$_HOST<NAME>$`. It may be flagged as a **password**.
