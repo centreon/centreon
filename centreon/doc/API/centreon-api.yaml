@@ -6678,9 +6678,10 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
-                  - { $ref: '#/components/schemas/ConstraintViolation' }
-                  - { type: object, properties: { code: { type: integer }, message: { type: string } } }
+                type: object
+                properties:
+                  code: { type: integer }
+                  message: { type: string }
           links: {}
         '502':
           description: 'The vault could not be reached'

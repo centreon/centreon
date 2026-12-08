@@ -180,13 +180,10 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostTemplate\Pa
                     422 => new Model\Response(
                         'Invalid name, or the generated name would exceed the maximum length',
                         new \ArrayObject([
-                            'application/json' => ['schema' => ['oneOf' => [
-                                ['$ref' => '#/components/schemas/ConstraintViolation'],
-                                [
-                                    'type' => 'object',
-                                    'properties' => ['code' => ['type' => 'integer'], 'message' => ['type' => 'string']],
-                                ],
-                            ]]],
+                            'application/json' => ['schema' => [
+                                'type' => 'object',
+                                'properties' => ['code' => ['type' => 'integer'], 'message' => ['type' => 'string']],
+                            ]],
                         ]),
                     ),
                     502 => new Model\Response('The vault could not be reached'),
