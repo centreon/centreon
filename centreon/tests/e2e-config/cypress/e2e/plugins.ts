@@ -6,8 +6,8 @@
 import fs from 'fs';
 import path from 'path';
 
-// CI=false or an empty value is a local run.
-export const isCI = /^(1|true)$/i.test(process.env.CI ?? '');
+// An empty value, CI=0 or CI=false is a local run.
+export const isCI = !/^(0|false)?$/i.test(process.env.CI ?? '');
 
 export default (
   on: Cypress.PluginEvents,

@@ -711,7 +711,7 @@ Cypress.Commands.add(
       });
 });
 
-// Set as soon as an attempt of the spec did not pass, retried or not.
+// Root suite of the spec, captured from the first test that starts.
 let rootSuite: Mocha.Suite | undefined;
 // A retried test ends as passed: keep track of its failed attempts.
 let hasFailedAttempt = false;
