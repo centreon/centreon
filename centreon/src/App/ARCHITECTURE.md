@@ -7,8 +7,8 @@ Decisions: ADRs whose scope includes `APIP` (files `NNNN-apip-*.md`);
 
 ## Bounded contexts
 
-One folder per bounded context: `src/App/<BoundedContext>/`. `Shared/` holds the cross-context
-building blocks (buses, kernel, DBAL, legacy bridges).
+One folder per bounded context: `src/App/<BoundedContext>/`. `Shared/` holds technical
+cross-context building blocks only (buses, kernel, DBAL, legacy bridges); never business logic.
 `src/App/Kernel.php` is the legacy kernel: see [`www/ARCHITECTURE.md`](../../www/ARCHITECTURE.md).
 
 Allowed dependencies between contexts: `ruleset` in `deptrac_bc.yaml`.
