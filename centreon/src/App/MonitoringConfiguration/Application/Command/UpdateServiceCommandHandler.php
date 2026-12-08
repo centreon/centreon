@@ -308,7 +308,8 @@ final readonly class UpdateServiceCommandHandler
     ): Service {
         $activationFlipped = $existing->activated !== $service->activated;
         // Every property but the activation is logged, the relations and the macros included; a secret rewritten
-        // in the vault leaves the same reference but is a new macro value.
+        // in the vault leaves the same reference but is a new macro value, logged as a line with no visible
+        // difference since a password is logged as a placeholder.
         $loggedChange = $passwordRewritten
             || ! $service->hasSameConfigurationAs($existing)
             || ! $service->hasSameRelationsAs($existing);
