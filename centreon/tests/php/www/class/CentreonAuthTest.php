@@ -70,18 +70,18 @@ class CentreonAuthTest extends TestCase
         self::assertSame(CentreonAuth::PASSWORD_INVALID, $passwordCheck);
     }
 
-    public function testLinkedContactIsRefusedWhenItHasNoConfiguration(): void
+    public function testContactWithDirectoryAccountButNoConfigurationTriesEveryConfiguration(): void
     {
         $this->ldapResults = [
-            3 => CentreonAuth::PASSWORD_VALID,
+            3 => CentreonAuth::PASSWORD_INVALID,
             5 => CentreonAuth::PASSWORD_VALID,
             7 => CentreonAuth::PASSWORD_VALID,
         ];
 
         $passwordCheck = $this->checkPassword(['contact_ldap_dn' => self::CONTACT_DN, 'ar_id' => null]);
 
-        self::assertSame([], $this->attempts);
-        self::assertSame(CentreonAuth::PASSWORD_INVALID, $passwordCheck);
+        self::assertSame([3, 5], $this->attempts);
+        self::assertSame(CentreonAuth::PASSWORD_VALID, $passwordCheck);
     }
 
     public function testLocalPasswordIsUsedWhenOwnDirectoryIsUnreachable(): void
