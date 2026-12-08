@@ -8,52 +8,15 @@ This page shows how to apply the database records outside `src/App`, with a fict
 
 A new `src/Core` repository extends `DatabaseRepository` ([ADR-0050](../adr/0050-core-extend-database-repository-in-every-new-src-core-repository.md)) and reaches the database through `ConnectionInterface` ([ADR-0027](../adr/0027-core-reach-the-database-from-src-core-through-connection-interface.md)), as `$this->connection`. In an `AbstractRepositoryRDB` or `AbstractRepositoryDRB` repository, the connection is `$this->db`.
 
+Real repositories show the common queries:
+
+- One row by id: [`DbReadContactTemplateRepository`](../../../src/Core/Contact/Infrastructure/Repository/DbReadContactTemplateRepository.php).
+- A write: [`DbWriteAgentConfigurationRepository`](../../../src/Core/AgentConfiguration/Infrastructure/Repository/DbWriteAgentConfigurationRepository.php).
+- An `IN` list, through `SqlMultipleBindTrait::createMultipleBindParameters()`: [`DbReadImageFolderRepository`](../../../src/Core/Media/Infrastructure/Repository/DbReadImageFolderRepository.php).
+
+No repository shows an escaped `LIKE`:
+
 ```php
-// SELECT one row
-$queryBuilder = $this->connection->createQueryBuilder();
-$query = $queryBuilder->select('g.id', 'g.name')
-    ->from('`:db`.`gadget`', 'g')
-    ->where($queryBuilder->expr()->equal('g.id', ':gadgetId'))
-    ->getQuery();
-
-$row = $this->connection->fetchAssociative(
-    $this->translateDbName($query),
-    QueryParameters::create([QueryParameter::int('gadgetId', $gadgetId)]),
-);
-
-// UPDATE
-$queryBuilder = $this->connection->createQueryBuilder();
-$query = $queryBuilder->update('`:db`.`gadget`')
-    ->set('name', ':name')
-    ->set('is_enabled', ':isEnabled') // a TINYINT(1) column
-    ->where($queryBuilder->expr()->equal('id', ':gadgetId'))
-    ->getQuery();
-
-$this->connection->update(
-    $this->translateDbName($query),
-    QueryParameters::create([
-        QueryParameter::string('name', $name),
-        QueryParameter::bool('isEnabled', $isEnabled),
-        QueryParameter::int('gadgetId', $gadgetId),
-    ]),
-);
-
-// IN list (the repository uses SqlMultipleBindTrait)
-if ($gadgetIds === []) {
-    return;
-}
-['parameters' => $parameters, 'placeholderList' => $placeholders] = $this->createMultipleBindParameters(
-    $gadgetIds,
-    'gadgetId',
-    QueryParameterTypeEnum::INTEGER,
-);
-$queryBuilder = $this->connection->createQueryBuilder();
-$query = $queryBuilder->delete('`:db`.`gadget`')
-    ->where($queryBuilder->expr()->in('id', $placeholders))
-    ->getQuery();
-
-$this->connection->delete($this->translateDbName($query), QueryParameters::create($parameters));
-
 // LIKE, escaped as set by ADR-0010
 $queryBuilder = $this->connection->createQueryBuilder();
 $query = $queryBuilder->select('g.id')
@@ -91,39 +54,10 @@ function findGadgetName(ConnectionInterface $connection, int $gadgetId): ?string
 }
 
 $name = findGadgetName($pearDB, $gadgetId);
-
-// IN list
-require_once _CENTREON_PATH_ . 'www/include/common/sqlCommonFunction.php';
-
-if ($gadgetIds === []) {
-    return;
-}
-['parameters' => $parameters, 'placeholderList' => $placeholders] = createMultipleBindParameters(
-    $gadgetIds,
-    'gadgetId',
-    QueryParameterTypeEnum::INTEGER,
-);
-$queryBuilder = $pearDB->createQueryBuilder();
-$query = $queryBuilder->delete('gadget')
-    ->where($queryBuilder->expr()->in('id', $placeholders))
-    ->getQuery();
-
-$pearDB->delete($query, QueryParameters::create($parameters));
-
-// LIKE, escaped as set by ADR-0010
-$queryBuilder = $pearDB->createQueryBuilder();
-$query = $queryBuilder->select('g.id')
-    ->from('gadget', 'g')
-    ->where($queryBuilder->expr()->like('g.name', ':search'))
-    ->getQuery();
-
-$ids = $pearDB->fetchFirstColumn(
-    $query,
-    QueryParameters::create([
-        QueryParameter::string('search', '%' . addcslashes($search, '%_\\') . '%'),
-    ]),
-);
 ```
+
+- An `IN` list uses the `createMultipleBindParameters()` function of `www/include/common/sqlCommonFunction.php`, as in [`centreonACL.class.php`](../../../www/class/centreonACL.class.php).
+- A `LIKE` is escaped as in [§1](#1-core-repository), on `$pearDB`.
 
 ---
 
