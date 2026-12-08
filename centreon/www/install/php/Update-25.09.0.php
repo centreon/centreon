@@ -215,10 +215,15 @@ $flagContactsAsServiceAccount = function () use ($pearDB, &$errorMessage): void 
 $alterContactPagerSize = function () use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = 'Unable to alter contact_pager column size in contact table';
     if ($pearDB->isColumnExist('contact', 'contact_pager')) {
-        // Never shrink a column already enlarged by a later upgrade
-        preg_match('/^varchar\((\d+)\)/i', $pearDB->getColumnType('contact', 'contact_pager'), $matches);
-        if (isset($matches[1]) && (int) $matches[1] >= 300) {
-            LoggerUpgrade::create()->info($version, 'contact_pager column already at least 300 characters long, skipping');
+        $columnType = $pearDB->getColumnType('contact', 'contact_pager');
+        if ($columnType === '') {
+            throw new RuntimeException('Unable to read the type of the contact.contact_pager column');
+        }
+
+        // Only enlarge a varchar shorter than 300 characters, never shrink or retype the column
+        preg_match('/^varchar\((\d+)\)/i', $columnType, $matches);
+        if (! isset($matches[1]) || (int) $matches[1] >= 300) {
+            LoggerUpgrade::create()->info($version, "contact_pager column type is {$columnType}, skipping");
 
             return;
         }
