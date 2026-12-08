@@ -85,60 +85,41 @@ const getCentreonMinorVersions = (
   );
 
   const isAlmaImage = Cypress.expose('WEB_IMAGE_OS').includes('alma');
-  let commandResult: Cypress.Chainable;
+
+  // The unstable/testing channels are disabled, the listing runs, then the
+  // channels are restored. Everything stays in a single shell command with a
+  // `trap` so a failed listing cannot leave the repositories disabled, while
+  // the exit code still surfaces the failure.
+  let listCommand: string;
   if (isAlmaImage) {
-    commandResult = cy.execInContainer({
-      command: [
-        ...(includeUnstable
-          ? []
-          : [
-              `dnf config-manager --set-disabled 'centreon-*-unstable*' 'centreon-*-testing*'`
-            ]),
-        `dnf repoquery --quiet --queryformat '%{version} ' centreon-web`
-      ],
-      name: 'web'
-    });
+    const query = `dnf repoquery --quiet --queryformat '%{version} ' centreon-web`;
+    listCommand = includeUnstable
+      ? query
+      : `trap "dnf config-manager --set-enabled 'centreon-*' >/dev/null 2>&1" EXIT; dnf config-manager --set-disabled 'centreon-*-unstable*' 'centreon-*-testing*' >/dev/null 2>&1; ${query}`;
   } else {
-    commandResult = cy.execInContainer({
-      command: [
-        ...(includeUnstable
-          ? []
-          : [
-              'mv /etc/apt/sources.list.d/centreon-unstable.list /etc/apt/sources.list.d/centreon-unstable.list.bak',
-              'mv /etc/apt/sources.list.d/centreon-testing.list /etc/apt/sources.list.d/centreon-testing.list.bak'
-            ]),
-        'apt-get update',
-        'apt-cache madison centreon-web'
-      ],
-      name: 'web'
-    });
+    const query =
+      'apt-get update >/dev/null 2>&1; apt-cache madison centreon-web';
+    const restore =
+      'mv -f /etc/apt/sources.list.d/centreon-unstable.list.bak /etc/apt/sources.list.d/centreon-unstable.list 2>/dev/null; mv -f /etc/apt/sources.list.d/centreon-testing.list.bak /etc/apt/sources.list.d/centreon-testing.list 2>/dev/null; apt-get update >/dev/null 2>&1';
+    listCommand = includeUnstable
+      ? query
+      : `trap '${restore}' EXIT; mv /etc/apt/sources.list.d/centreon-unstable.list /etc/apt/sources.list.d/centreon-unstable.list.bak; mv /etc/apt/sources.list.d/centreon-testing.list /etc/apt/sources.list.d/centreon-testing.list.bak; ${query}`;
   }
 
-  return commandResult.then(({ output }): Cypress.Chainable<Array<number>> => {
-    const versionsRegex = new RegExp(
-      `(?<![\\d.])${majorVersion.replace('.', '\\.')}\\.(\\d+)(?![\\d.])`,
-      'g'
-    );
-    const minorVersions = [...output.matchAll(versionsRegex)].map((result) =>
-      Number(result[1])
-    );
-    cy.log(`available minor versions: ${minorVersions.join(', ')}`);
+  return cy
+    .execInContainer({ command: [listCommand], name: 'web' })
+    .then(({ output }): Cypress.Chainable<Array<number>> => {
+      const versionsRegex = new RegExp(
+        `(?<![\\d.])${majorVersion.replace('.', '\\.')}\\.(\\d+)(?![\\d.])`,
+        'g'
+      );
+      const minorVersions = [...output.matchAll(versionsRegex)].map((result) =>
+        Number(result[1])
+      );
+      cy.log(`available minor versions: ${minorVersions.join(', ')}`);
 
-    if (!includeUnstable) {
-      cy.execInContainer({
-        command: isAlmaImage
-          ? "dnf config-manager --set-enabled 'centreon-*'"
-          : [
-              'mv /etc/apt/sources.list.d/centreon-unstable.list.bak /etc/apt/sources.list.d/centreon-unstable.list',
-              'mv /etc/apt/sources.list.d/centreon-testing.list.bak /etc/apt/sources.list.d/centreon-testing.list',
-              'apt-get update'
-            ],
-        name: 'web'
-      });
-    }
-
-    return cy.wrap([...new Set(minorVersions)].sort((a, b) => a - b));
-  });
+      return cy.wrap([...new Set(minorVersions)].sort((a, b) => a - b));
+    });
 };
 
 interface DatabaseEngine {
@@ -242,9 +223,12 @@ const installDatabase = (): void => {
         'curl -fsSL https://repo.mysql.com/RPM-GPG-KEY-mysql-2025 -o /etc/pki/rpm-gpg/RPM-GPG-KEY-mysql-2023',
         'expiredKey=$(rpm -q gpg-pubkey | grep -i a8d3785c || true); [ -z "$expiredKey" ] || rpm -e $expiredKey',
         'rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-mysql-2023',
+        // el8 ships a default mysql module that would shadow the Oracle package.
+        ...(getAlmaMajorVersion() === 8 ? ['dnf module disable -y mysql'] : []),
         // The dependencies image ships the distribution MySQL client libraries.
         'if rpm -q mysql8.4-libs; then dnf swap -y mysql8.4-libs mysql-community-libs; fi',
-        'dnf install -y --setopt=install_weak_deps=False mysql-server'
+        // mysql-server resolves to the distribution package, so pull the Oracle one by name.
+        'dnf install -y --setopt=install_weak_deps=False mysql-community-server'
       ];
     } else if (isAlma()) {
       command = ['dnf install -y mysql-server mysql'];
@@ -258,21 +242,23 @@ const installDatabase = (): void => {
         'apt-get install -y mysql-server mysql-common'
       ];
     }
-  } else if (isAlma() && Number(version.split('.')[0]) >= 11) {
-    // Same procedure as unattended.sh: MariaDB 11+ comes from the MariaDB repository on el.
+  } else if (
+    isAlma() &&
+    (Number(version.split('.')[0]) >= 11 || getAlmaMajorVersion() >= 10)
+  ) {
+    // Same procedure as unattended.sh: MariaDB 11+ comes from the MariaDB
+    // repository on el. el10+ dropped DNF modules, so every version there also
+    // goes through the versioned repository instead of the distribution default.
     command = [
       mariadbRepoSetup('rhel', String(getAlmaMajorVersion()), version),
       'dnf install -y mariadb-server mariadb'
     ];
   } else if (isAlma()) {
-    // el10+ dropped DNF modules.
-    command =
-      getAlmaMajorVersion() >= 10
-        ? ['dnf install -y mariadb-server mariadb']
-        : [
-            `dnf module enable -y mariadb:${version}`,
-            'dnf install -y mariadb-server mariadb'
-          ];
+    // el8/el9 with MariaDB < 11: the distribution module provides the version.
+    command = [
+      `dnf module enable -y mariadb:${version}`,
+      'dnf install -y mariadb-server mariadb'
+    ];
   } else {
     const { osType, osVersion } = getDebianRepoTarget();
     command = [
@@ -397,8 +383,14 @@ const installCentreon = (
 
     cy.execInContainer({
       command: [
-        'mv /etc/apt/sources.list.d/centreon-unstable.list /etc/apt/sources.list.d/centreon-unstable.list.bak',
-        'mv /etc/apt/sources.list.d/centreon-testing.list /etc/apt/sources.list.d/centreon-testing.list.bak',
+        // Cloud builds live in the unstable channel, so keep it enabled there.
+        // A cloud Debian image has no testing list to move aside either.
+        ...(includeUnstable
+          ? []
+          : [
+              'mv /etc/apt/sources.list.d/centreon-unstable.list /etc/apt/sources.list.d/centreon-unstable.list.bak',
+              'mv /etc/apt/sources.list.d/centreon-testing.list /etc/apt/sources.list.d/centreon-testing.list.bak'
+            ]),
         'apt-get update',
         `apt-get install -y ${packagesToInstall.join(' ')}`,
         'mkdir -p /usr/lib/centreon-connector',
@@ -409,9 +401,13 @@ const installCentreon = (
         `systemctl restart php${phpVersion}-fpm`,
         'systemctl restart apache2',
         rootGrantCommand(activeEngine),
-        'mv /etc/apt/sources.list.d/centreon-unstable.list.bak /etc/apt/sources.list.d/centreon-unstable.list',
-        'mv /etc/apt/sources.list.d/centreon-testing.list.bak /etc/apt/sources.list.d/centreon-testing.list',
-        'apt-get update',
+        ...(includeUnstable
+          ? []
+          : [
+              'mv /etc/apt/sources.list.d/centreon-unstable.list.bak /etc/apt/sources.list.d/centreon-unstable.list',
+              'mv /etc/apt/sources.list.d/centreon-testing.list.bak /etc/apt/sources.list.d/centreon-testing.list',
+              'apt-get update'
+            ]),
         'usermod -a -G centreon-broker www-data' // temporary fix (MON-20769)
       ],
       name: 'web'

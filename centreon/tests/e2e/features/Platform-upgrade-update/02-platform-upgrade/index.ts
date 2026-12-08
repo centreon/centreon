@@ -138,7 +138,9 @@ Given(
           `Upgrading from major ${majorVersionFrom} to ${major_version}`
         );
 
+        // A failed afterEach can leave the previous web container running.
         return cy
+          .stopContainer({ name: 'web' })
           .startContainer({
             command: 'tail -f /dev/null',
             image: getWebDependenciesImage(majorVersionFrom),

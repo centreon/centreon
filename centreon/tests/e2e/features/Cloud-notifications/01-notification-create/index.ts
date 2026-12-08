@@ -264,12 +264,14 @@ When('the hard state has been reached', () => {
               }
 
               // Checks sent while the engine reloads are lost: send them again.
+              // A 5xx during the reload must not fail the test: keep polling.
               return cy
                 .request({
                   body: payloadCheck,
+                  failOnStatusCode: false,
                   method: 'POST',
                   timeout: 120000,
-                  url: '/centreon/api/latest/monitoring/resources/check'
+                  url: INTERCEPTORS.api.monitor_resources_check
                 })
                 .then(() => false);
             }),
@@ -432,7 +434,7 @@ When(
         body: payloadCheck,
         method: 'POST',
         timeout: 120000,
-        url: '/centreon/api/latest/monitoring/resources/check'
+        url: INTERCEPTORS.api.monitor_resources_check
       }).then((response) => {
         expect(response.status).to.eq(204);
       });
