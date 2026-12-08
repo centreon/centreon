@@ -345,9 +345,9 @@ final class PutHostProcessorTest extends ApiTestCase
         );
         self::assertSame((string) $groupId, $details['host_hgs'] ?? null);
         self::assertSame('OS,TOKEN', $details['macroInput'] ?? null);
-        // The password is never logged, a placeholder stands in for it at the position given in refMacroPassword.
+        // The password is never logged, a placeholder stands in for it.
         self::assertSame('linux,******', $details['macroValue'] ?? null);
-        self::assertSame('1', $details['refMacroPassword'] ?? null);
+        self::assertArrayNotHasKey('refMacroPassword', $details);
     }
 
     public function testItWritesADisableAndAChangeLineWhenActivationAndOtherFieldsChange(): void

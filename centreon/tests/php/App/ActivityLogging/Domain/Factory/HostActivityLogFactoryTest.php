@@ -330,32 +330,10 @@ final class HostActivityLogFactoryTest extends TestCase
 
         $details = $this->create(ActionEnum::Add, $host)->details;
 
-        // Sorted by name; a placeholder stands in for each password, at a position Administration > Logs masks.
+        // Sorted by name; a placeholder stands in for each password, so nothing is left to mask.
         self::assertSame('APIKEY,OS,PORT,TOKEN', $details['macroInput']);
         self::assertSame('******,linux,22,******', $details['macroValue']);
-        self::assertSame('0,3', $details['refMacroPassword']);
-        self::assertStringNotContainsString(md5('plain-secret'), $details['macroValue']);
-    }
-
-    /**
-     * Administration > Logs splits the values on every comma: one inside a value moves the passwords after it.
-     */
-    public function testThePasswordPositionsCountTheCommasInsideTheValues(): void
-    {
-        $host = $this->host(
-            null,
-            checkOptions: new CheckOptions(null, macros: [
-                new HostMacro(new HostMacroName('A_LIST'), 'one,two', isPassword: false),
-                new HostMacro(new HostMacroName('B_TOKEN'), 'plain-secret', isPassword: true),
-                new HostMacro(new HostMacroName('C_PATH'), '/a,/b,/c', isPassword: false),
-                new HostMacro(new HostMacroName('D_KEY'), 'other-secret', isPassword: true),
-            ]),
-        );
-
-        $details = $this->create(ActionEnum::Add, $host)->details;
-
-        self::assertSame('one,two,******,/a,/b,/c,******', $details['macroValue']);
-        self::assertSame('2,6', $details['refMacroPassword']);
+        self::assertArrayNotHasKey('refMacroPassword', $details);
     }
 
     /**
@@ -374,23 +352,6 @@ final class HostActivityLogFactoryTest extends TestCase
         $details = $this->create(ActionEnum::Add, $host)->details;
 
         self::assertSame('******', $details['macroValue']);
-        self::assertSame('0', $details['refMacroPassword']);
-    }
-
-    public function testItLeavesOutThePasswordPositionsWhenNoMacroIsAPassword(): void
-    {
-        $host = $this->host(
-            null,
-            checkOptions: new CheckOptions(null, macros: [
-                new HostMacro(new HostMacroName('OS'), 'linux', isPassword: false),
-            ]),
-        );
-
-        $details = $this->create(ActionEnum::Add, $host)->details;
-
-        self::assertSame('OS', $details['macroInput']);
-        self::assertSame('linux', $details['macroValue']);
-        self::assertArrayNotHasKey('refMacroPassword', $details);
     }
 
     /**
