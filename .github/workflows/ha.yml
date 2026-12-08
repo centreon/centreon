@@ -94,7 +94,7 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
 
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: read
@@ -215,7 +215,7 @@ jobs:
       always() &&
       startsWith(github.ref, 'refs/tags/testing-') &&
       needs.get-environment.outputs.stability == 'testing'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write

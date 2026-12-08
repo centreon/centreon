@@ -54,7 +54,7 @@ jobs:
     # Cloud bundles publish nothing here: web/collect/gorgone skip deliver-sources when is_cloud,
     # and a cloud train is not declared in the site's catalog.
     if: startsWith(inputs.bundle_tag, 'release-onprem-')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: read

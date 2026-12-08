@@ -69,12 +69,12 @@ const getCloudPreviousMajorVersion = (
 const getCentreonPreviousMajorVersion = (
   majorVersion: string
 ): Cypress.Chainable<string> =>
-  Cypress.env('IS_CLOUD')
+  Cypress.expose('IS_CLOUD')
     ? getCloudPreviousMajorVersion(majorVersion)
     : cy.wrap(getOnPremPreviousMajorVersion(majorVersion));
 
 const getWebDependenciesImage = (majorVersion: string): string =>
-  `ghcr.io/centreon/centreon/centreon-web-dependencies-collect:${majorVersion}-${Cypress.env('WEB_IMAGE_OS')}`;
+  `ghcr.io/centreon/centreon/centreon-web-dependencies-collect:${majorVersion}-${Cypress.expose('WEB_IMAGE_OS')}`;
 
 const getCentreonMinorVersions = (
   majorVersion: string,
@@ -84,7 +84,7 @@ const getCentreonMinorVersions = (
     `Getting Centreon ${includeUnstable ? 'published' : 'stable'} versions of ${majorVersion}...`
   );
 
-  const isAlmaImage = Cypress.env('WEB_IMAGE_OS').includes('alma');
+  const isAlmaImage = Cypress.expose('WEB_IMAGE_OS').includes('alma');
   let commandResult: Cypress.Chainable;
   if (isAlmaImage) {
     commandResult = cy.execInContainer({
@@ -147,7 +147,7 @@ interface DatabaseEngine {
 }
 
 const getDatabaseEngine = (): DatabaseEngine => {
-  const image = Cypress.env('DATABASE_IMAGE') || '';
+  const image = Cypress.expose('DATABASE_IMAGE') || '';
   const match = image.match(/(mariadb|mysql):(\d+\.\d+)/);
 
   if (match === null) {
@@ -159,7 +159,7 @@ const getDatabaseEngine = (): DatabaseEngine => {
   return { type: match[1] as DatabaseEngine['type'], version: match[2] };
 };
 
-const isAlma = (): boolean => Cypress.env('WEB_IMAGE_OS').includes('alma');
+const isAlma = (): boolean => Cypress.expose('WEB_IMAGE_OS').includes('alma');
 
 // MariaDB 11 no longer ships the mysql client alias.
 const getDatabaseClient = (): string =>
@@ -180,7 +180,7 @@ const getCentralBrokerDaemonCommand = (): string =>
   );
 
 const getAlmaMajorVersion = (): number =>
-  Number(Cypress.env('WEB_IMAGE_OS').replace('alma', ''));
+  Number(Cypress.expose('WEB_IMAGE_OS').replace('alma', ''));
 
 const mysqlRootGrant = `mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'centreon'; GRANT ALL ON *.* TO 'root'@'localhost' WITH GRANT OPTION"`;
 const mariadbRootGrant = `mariadb -e "GRANT ALL ON *.* to 'root'@'localhost' IDENTIFIED BY 'centreon' WITH GRANT OPTION"`;
@@ -207,7 +207,7 @@ const rootGrantCommands = (engine: DatabaseEngine): Array<string> =>
     : [rootGrantCommand(engine)];
 
 const getDebianRepoTarget = (): { osType: string; osVersion: string } => {
-  switch (Cypress.env('WEB_IMAGE_OS')) {
+  switch (Cypress.expose('WEB_IMAGE_OS')) {
     case 'bookworm':
       return { osType: 'debian', osVersion: '12' };
     case 'jammy':
@@ -216,7 +216,7 @@ const getDebianRepoTarget = (): { osType: string; osVersion: string } => {
       return { osType: 'debian', osVersion: '13' };
     default:
       throw new Error(
-        `Unsupported OS "${Cypress.env('WEB_IMAGE_OS')}" for the database APT repository.`
+        `Unsupported OS "${Cypress.expose('WEB_IMAGE_OS')}" for the database APT repository.`
       );
   }
 };
@@ -289,7 +289,7 @@ const getDebianPackageTarget = (
   year: number,
   month: number
 ): { packageDistribSuffix: string; phpVersion: string } => {
-  const os = Cypress.env('WEB_IMAGE_OS');
+  const os = Cypress.expose('WEB_IMAGE_OS');
 
   if (year < 24) {
     return {
@@ -345,7 +345,7 @@ const installCentreon = (
     installDatabase();
   }
 
-  if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
+  if (Cypress.expose('WEB_IMAGE_OS').includes('alma')) {
     // Weak dependencies would pull the distribution MariaDB next to Oracle MySQL.
     const dnfInstall = isOracleMysqlOnAlma(activeEngine)
       ? 'dnf install -y --setopt=install_weak_deps=False'
@@ -523,17 +523,18 @@ const updatePlatformPackages = (): Cypress.Chainable => {
     .then(({ major_version }) => {
       let installCommands: Array<string> = [];
 
-      if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
+      if (Cypress.expose('WEB_IMAGE_OS').includes('alma')) {
         if (
-          [Cypress.env('STABILITY'), Cypress.env('TARGET_STABILITY')].includes(
-            'testing'
-          )
+          [
+            Cypress.expose('STABILITY'),
+            Cypress.expose('TARGET_STABILITY')
+          ].includes('testing')
         ) {
           installCommands = [
             ...installCommands,
             `dnf config-manager --set-disabled 'centreon*unstable*'`
           ];
-        } else if (Cypress.env('STABILITY') === 'stable') {
+        } else if (Cypress.expose('STABILITY') === 'stable') {
           installCommands = [
             ...installCommands,
             `dnf config-manager --set-disabled 'centreon*unstable*' --set-disabled 'centreon*testing*'`
@@ -541,15 +542,16 @@ const updatePlatformPackages = (): Cypress.Chainable => {
         }
       } else {
         if (
-          [Cypress.env('STABILITY'), Cypress.env('TARGET_STABILITY')].includes(
-            'testing'
-          )
+          [
+            Cypress.expose('STABILITY'),
+            Cypress.expose('TARGET_STABILITY')
+          ].includes('testing')
         ) {
           installCommands = [
             ...installCommands,
             'rm -f /etc/apt/sources.list.d/centreon*unstable*'
           ];
-        } else if (Cypress.env('STABILITY') === 'stable') {
+        } else if (Cypress.expose('STABILITY') === 'stable') {
           installCommands = [
             ...installCommands,
             'rm -f /etc/apt/sources.list.d/centreon*{unstable,testing}*'
@@ -557,7 +559,7 @@ const updatePlatformPackages = (): Cypress.Chainable => {
         }
       }
 
-      switch (Cypress.env('WEB_IMAGE_OS')) {
+      switch (Cypress.expose('WEB_IMAGE_OS')) {
         case 'alma8':
           installCommands = [
             ...installCommands,
@@ -610,7 +612,7 @@ const updatePlatformPackages = (): Cypress.Chainable => {
 
 const checkPlatformVersion = (platformVersion: string): Cypress.Chainable => {
   // stderr is merged into the output, drop the apt CLI stability warning
-  const command = Cypress.env('WEB_IMAGE_OS').includes('alma')
+  const command = Cypress.expose('WEB_IMAGE_OS').includes('alma')
     ? `rpm -qa | grep centreon-web | cut -d '-' -f3 | tr -d '\n'`
     : `apt list --installed centreon-web 2>/dev/null | awk '{ print $2 }' | cut -d '-' -f1 | tr -d '\n'`;
 
@@ -673,7 +675,7 @@ const prepareUpdateFileForUpgrade = (): Cypress.Chainable => {
           targetMinor = (Number.parseInt(minor_version, 10) + 1).toString();
           targetUpdateFile = `/usr/share/centreon/www/install/php/Update-${major_version}.${targetMinor}.php`;
         }
-        Cypress.env('upgrade_target_minor_version', targetMinor);
+        Cypress.expose('upgrade_target_minor_version', targetMinor);
 
         // If version-specific file does not exist => copy content from Update-next.php
         return cy
@@ -741,13 +743,13 @@ When('administrator runs the update procedure', () => {
     cy.wait('@getStep3');
     cy.contains('Release notes');
     // check correct updated version
-    const installedVersion = Cypress.env('installed_version');
+    const installedVersion = Cypress.expose('installed_version');
     cy.log(`installed_version : ${installedVersion}`);
 
-    if (['testing', 'stable'].includes(Cypress.env('STABILITY'))) {
+    if (['testing', 'stable'].includes(Cypress.expose('STABILITY'))) {
       cy.getWebVersion().then(({ major_version, minor_version }) => {
         const targetMinorVersion =
-          Cypress.env('upgrade_target_minor_version') || minor_version;
+          Cypress.expose('upgrade_target_minor_version') || minor_version;
         cy.contains(
           `upgraded from version ${installedVersion} to ${major_version}.${targetMinorVersion}`
         ).should('be.visible');
@@ -806,10 +808,10 @@ Then(
       })
       .applyPollerConfiguration();
     cy.visit('/');
-    if (['testing', 'stable'].includes(Cypress.env('STABILITY'))) {
+    if (['testing', 'stable'].includes(Cypress.expose('STABILITY'))) {
       cy.getWebVersion().then(({ major_version, minor_version }) => {
         const targetMinorVersion =
-          Cypress.env('upgrade_target_minor_version') || minor_version;
+          Cypress.expose('upgrade_target_minor_version') || minor_version;
         cy.contains(`${major_version}.${targetMinorVersion}`).should(
           'be.visible'
         );

@@ -406,7 +406,7 @@ Cypress.Commands.add(
 );
 
 Cypress.Commands.add('applyAcl', () => {
-  const apacheUser = Cypress.env('WEB_IMAGE_OS').includes('alma')
+  const apacheUser = Cypress.expose('WEB_IMAGE_OS').includes('alma')
     ? 'apache'
     : 'www-data';
 
@@ -421,13 +421,8 @@ Cypress.Commands.add(
   (
     index: number,
     expectedColors: Array<string>,
-    expectedValues: Array<string>,
-    alternativeValues: Array<string> = []
+    expectedValues: Array<string>
   ): Cypress.Chainable => {
-    const possibleValues = [expectedValues, alternativeValues]
-      .filter((values) => values.length > 0)
-      .map((values) => values.join(' | '));
-
     // A should callback is retried until the widget shows the expected values.
     return cy
       .get('[data-testid="Legend"] > *')
@@ -445,7 +440,7 @@ Cypress.Commands.add(
           Cypress.$(item).next('p').text().trim()
         );
 
-        expect(possibleValues).to.include(values.join(' | '));
+        expect(values.join(' | ')).to.eq(expectedValues.join(' | '));
       });
   }
 );
@@ -658,8 +653,7 @@ declare global {
       verifyLegendItemStyle: (
         index: number,
         expectedColors: Array<string>,
-        expectedValue: Array<string>,
-        alternativeValues?: Array<string>
+        expectedValue: Array<string>
       ) => Cypress.Chainable;
       visitDashboard: (name: string) => Cypress.Chainable;
       visitDashboards: () => Cypress.Chainable;

@@ -42,7 +42,7 @@ jobs:
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
       github.event.pull_request.head.repo.fork != true
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: write
@@ -94,7 +94,7 @@ jobs:
           file: .github/docker/vault/Dockerfile
           context: .
           pull: true
-          outputs: type=image,push=true,annotation-index.org.opencontainers.image.description=Vault image for Centreon E2E tests
+          outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true,annotation-index.org.opencontainers.image.description=Vault image for Centreon E2E tests
           tags: ghcr.io/${{ github.repository }}/vault:${{ steps.image_tag.outputs.value }}
           labels: ${{ steps.meta.outputs.labels }}
 

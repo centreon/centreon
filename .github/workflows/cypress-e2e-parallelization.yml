@@ -78,6 +78,11 @@ on:
         required: false
         type: string
         default: ''
+      web_image_ghcr:
+        description: "ghcr.io web image without tag; when set, the web image is pulled from it instead of the Actions cache or the internal registry"
+        required: false
+        type: string
+        default: ''
     secrets:
       registry_username:
         required: true
@@ -98,7 +103,7 @@ on:
 
 jobs:
   cypress-e2e-test-list:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     outputs:
@@ -133,7 +138,7 @@ jobs:
   cypress-e2e-test-run:
     if: ${{ needs.cypress-e2e-test-list.outputs.features != '' && toJson(fromJson(needs.cypress-e2e-test-list.outputs.features)) != '[]' }}
     needs: [cypress-e2e-test-list]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: read
@@ -239,14 +244,16 @@ jobs:
           username: ${{ secrets.registry_username }}
           password: ${{ secrets.registry_password }}
 
+      # without web_image_ghcr only (fork PRs cannot push to ghcr.io)
       - name: Restore standard slim image from cache
         id: cache-docker-slim
+        if: ${{ inputs.web_image_ghcr == '' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
         timeout-minutes: 6
         with:
           path: ./docker-image
-          key: docker-image-${{ env.SLIM_IMAGE_NAME }}-${{ steps.image_tag.outputs.tag }}
+          key: docker-image-${{ env.SLIM_IMAGE_NAME }}-${{ steps.image_tag.outputs.tag }}-${{ github.run_id }}
         env:
           SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
 
@@ -258,6 +265,25 @@ jobs:
           docker load --input "../../../docker-image/$SLIM_IMAGE_NAME.tar"
           docker tag "$SLIM_IMAGE_NAME:$IMAGE_TAG" "docker.centreon.com/centreon/$SLIM_IMAGE_NAME:$IMAGE_TAG"
         shell: bash
+
+      # Registry errors must fail here, not inside cy.startContainers().
+      - name: Pull test images
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        env:
+          STEP_DEFINITIONS_DIR: ${{ inputs.module_name }}/${{ inputs.features_path }}/${{ matrix.feature }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MYSQL_IMAGE: ${{ inputs.database_image }}
+          OPENID_IMAGE: ghcr.io/centreon/centreon/keycloak:${{ inputs.major_version }}
+          SAML_IMAGE: ghcr.io/centreon/centreon/keycloak:${{ inputs.major_version }}
+          WEB_IMAGE_OS: ${{ inputs.os }}
+          WEB_IMAGE_TAG: ${{ steps.image_tag.outputs.tag }}
+          WEB_IMAGE_GHCR: ${{ inputs.web_image_ghcr != '' && format('{0}:{1}', inputs.web_image_ghcr, steps.image_tag.outputs.tag) || '' }}
+        with:
+          timeout_seconds: 600
+          max_attempts: 3
+          retry_wait_seconds: 30
+          retry_on: any
+          command: bash "$GITHUB_WORKSPACE/.github/scripts/pull-test-images.sh" "$GITHUB_WORKSPACE/.github/docker/docker-compose.yml" "$GITHUB_WORKSPACE/$STEP_DEFINITIONS_DIR"
 
       - name: Get test execution Key
         id: get-test-execution-key
@@ -397,7 +423,7 @@ jobs:
       ! cancelled() &&
       ! contains(needs.*.result, 'cancelled') &&
       needs.cypress-e2e-test-list.outputs.has_features == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       checks: write
@@ -475,7 +501,7 @@ jobs:
       ! cancelled() &&
       ! contains(needs.*.result, 'cancelled') &&
       needs.cypress-e2e-test-list.outputs.has_features == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: write  # Required by geekyeggo/delete-artifact to delete merged artifacts

@@ -37,6 +37,24 @@ export default ({
     .toString('utf8')
     .replace(/[\n\r\s]+$/, '');
 
+  const defaults: Record<string, unknown> = {
+    DATABASE_IMAGE: 'bitnamilegacy/mariadb:11.8',
+    OPENID_IMAGE_VERSION: process.env.MAJOR || '24.04',
+    SAML_IMAGE_VERSION: process.env.MAJOR || '24.04',
+    STABILITY: 'unstable',
+    TARGET_STABILITY: 'unstable',
+    WEB_IMAGE_OS: 'alma9',
+    WEB_IMAGE_VERSION: webImageVersion
+  };
+
+  // Only known names: exposed values are readable from the browser.
+  const exposedNames = [
+    ...Object.keys(defaults),
+    'IS_CLOUD',
+    'MYSQL_DB_CONFIGURATION',
+    'MYSQL_DB_STORAGE'
+  ];
+
   return defineConfig({
     chromeWebSecurity: false,
     defaultCommandTimeout: 20000,
@@ -60,6 +78,20 @@ export default ({
             return null;
           },
         });
+        // CYPRESS_<NAME>, --env and cypress.env.json values land in env, typed
+        // as Cypress.env() returned them: they override the defaults, unless
+        // the name is set explicitly with --expose.
+        const { resolved } = config as unknown as {
+          resolved?: Record<string, Record<string, { from: string }>>;
+        };
+        exposedNames.forEach((name) => {
+          if (
+            config.env[name] !== undefined &&
+            resolved?.expose?.[name]?.from !== 'cli'
+          ) {
+            config.expose[name] = config.env[name];
+          }
+        });
         await esbuildPreprocessor(on, config);
         tasks(on);
 
@@ -69,17 +101,8 @@ export default ({
       supportFile: 'support/e2e.{js,jsx,ts,tsx}',
       testIsolation: true,
     },
-    env: {
-      ...env,
-      DATABASE_IMAGE: 'bitnamilegacy/mariadb:11.8',
-      OPENID_IMAGE_VERSION: process.env.MAJOR || '24.04',
-      SAML_IMAGE_VERSION: process.env.MAJOR || '24.04',
-      STABILITY: 'unstable',
-      TARGET_STABILITY: 'unstable',
-      WEB_IMAGE_OS: 'alma9',
-      WEB_IMAGE_VERSION: webImageVersion
-    },
-    execTimeout: 60000,
+    env: { ...env },
+    expose: defaults,
     requestTimeout: 20000,
     retries: {
       openMode: 0,

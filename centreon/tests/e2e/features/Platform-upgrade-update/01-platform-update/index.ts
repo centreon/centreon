@@ -163,7 +163,7 @@ Given(
           );
 
           const installedVersion = `${major_version}.${stableMinorVersions[minorVersionIndex]}`;
-          Cypress.env('installed_version', installedVersion);
+          Cypress.expose('installed_version', installedVersion);
           cy.log('installed_version', installedVersion);
 
           return installCentreon(installedVersion).then(() => {
