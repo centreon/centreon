@@ -110,7 +110,8 @@ final readonly class DuplicateServiceCommandHandler
 
             $this->eventBus->fire(new ServiceDuplicated($copy, $command->actor->userId->value));
         } catch (\Throwable $exception) {
-            // The rows roll back with the command's transaction, the vault entry minted for the copy does not.
+            // Configuration rows roll back with the transaction, the vault entry minted for the copy does not.
+            // Real-time ACL rows granted above stay behind, harmless: they point to no service and centAcl drops them.
             if ($mintedVaultUuid !== null) {
                 $this->vault->deleteBestEffort(
                     VaultPathEnum::MonitoringServices->value,
