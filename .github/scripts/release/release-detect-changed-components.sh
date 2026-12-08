@@ -26,16 +26,21 @@ mkdir -p artifacts
 touch artifacts/changed-components.txt
 
 # Map git diff output of BASE_SHA <> HEAD_SHA to array
+# --no-renames: a moved file counts for the component it leaves and for the one it enters
 mapfile -t CHANGED_FILES < <(
-  git diff --name-only "$BASE_SHA" "$HEAD_SHA"
+  git -c core.quotePath=off diff --name-only --no-renames "$BASE_SHA" "$HEAD_SHA"
 )
 
 # Declare COMPONENT_CHANGED array
 declare -A COMPONENTS_CHANGED
 
+# Changed files matching no path of the mapping: nothing is built for them
+UNMAPPED_FILES=()
+
 # Flag component as changed if one of its paths has changed
 for file in "${CHANGED_FILES[@]}"; do
   echo "Checking changes for file $file ..."
+  mapped=false
   for component in "${!COMPONENT_PATHS[@]}"; do
     for path in ${COMPONENT_PATHS[$component]}; do
       #echo "Checking change(s) for file $file of component $component in path $path ..."
@@ -43,9 +48,11 @@ for file in "${CHANGED_FILES[@]}"; do
         echo "Component $component has changes in file $file at component path $path"
         echo "Marked $component as changed."
         COMPONENTS_CHANGED[$component]=1
+        mapped=true
       fi
     done
   done
+  [[ "$mapped" == "true" ]] || UNMAPPED_FILES+=("$file")
 done
 
 # Generate finale list of changed components
@@ -56,5 +63,12 @@ done
 # Sort by name for easier usage
 sort -u artifacts/changed-components.txt -o artifacts/changed-components.txt
 
+# List of the unmapped files, sorted, the ones under .github/ (rarely package content) last
+printf '%s\n' "${UNMAPPED_FILES[@]}" | sort -u | sed '/^$/d' > artifacts/unmapped-files.tmp
+{ grep -v '^\.github/' artifacts/unmapped-files.tmp || true; grep '^\.github/' artifacts/unmapped-files.tmp || true; } \
+  > artifacts/unmapped-files.txt
+rm -f artifacts/unmapped-files.tmp
+
 # Output
 echo -e "Detected changes on components: \r\n$(cat artifacts/changed-components.txt)"
+echo "Changed files matching no path of the mapping: $(grep -c . artifacts/unmapped-files.txt || true)"

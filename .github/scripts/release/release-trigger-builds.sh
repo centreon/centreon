@@ -10,6 +10,7 @@ MAPPING_PATH=.github/scripts/release/release-components.json
 CHAIN=(centreon-collect centreon centreon-modules)
 LABELS_VALUE=system,database
 YQ=${YQ:-yq}
+UNMAPPED_SHOWN=50
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 
 out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
@@ -70,6 +71,27 @@ next_push_workflows() {
   done < <(jq -r '([.components[].workflow] + [.full_extras[]?.workflow] | unique)
                   - [.pre_tag_workflows[]? | if type == "object" then .workflow else . end] | .[]' "$2")
   return "$rc"
+}
+
+# changed files that no path of the mapping covers (written by release-detect-changed-components.sh next
+# to the changed list): nothing is built for them, so they are shown and the release manager decides
+unmapped_file() { echo "${UNMAPPED_FILE:-$(dirname "${CHANGED_FILE:-artifacts/changed-components.txt}")/unmapped-files.txt}"; }
+
+unmapped_summary() {
+  local file count
+  file=$(unmapped_file)
+  [[ -s "$file" ]] || return 0
+  count=$(grep -c . "$file")
+  echo "::warning::$count changed file(s) match no path of the mapping: no workflow of the bundle builds them (list in the job summary)"
+  {
+    echo ""
+    echo "### Changed files outside the mapping ($count)"
+    echo ""
+    echo "No path of \`$MAPPING_PATH\` covers them, so no workflow of the bundle builds them: check that none belongs in a package."
+    echo ""
+    head -n "$UNMAPPED_SHOWN" "$file" | sed "s/.*/- \`&\`/"
+    if (( count > UNMAPPED_SHOWN )); then echo "- and $(( count - UNMAPPED_SHOWN )) more"; fi
+  } | summary
 }
 
 # in: DISPATCH_TARGET_RELEASE_BRANCH, DRY_RUN, GITHUB_REPOSITORY, BRANCH_TOKEN (PAT, branch creation only)
@@ -682,7 +704,8 @@ build_manifest() {
 }
 
 # in (job 2): TAG, BRANCH, HEAD_SHA, ROLE, BUNDLE_REPOS, RELEASE_SCOPE, PREVIOUS_STABLE_BUNDLE_TAG, DISPATCH_CONTENT,
-#   COMPONENTS_FILE, CHANGED_FILE, COMMIT_LISTS_DIR, BUCKET, STATUS_DRY_RUN, DRY_RUN,
+#   COMPONENTS_FILE, CHANGED_FILE, UNMAPPED_FILE (default: unmapped-files.txt next to CHANGED_FILE),
+#   COMMIT_LISTS_DIR, BUCKET, STATUS_DRY_RUN, DRY_RUN,
 #   ABANDONED_BUNDLE (tag of the bundle the opener abandoned, empty otherwise)
 # writes repos/<repo>.json, the repos.<repo> section of the global file and a trigger event;
 # plus an "abandoned" event under the abandoned bundle
@@ -702,17 +725,24 @@ record() {
   fi
   local changed='[]'
   [[ -s "$CHANGED_FILE" ]] && changed=$(jq -R -s -c 'split("\n") | map(select(length > 0))' "$CHANGED_FILE")
+  # jq reads the file and keeps the first UNMAPPED_SHOWN paths: a diff against an older major can list
+  # thousands of files, too long to pass whole as one command-line argument
+  local unmapped='[]' unmapped_count=0
+  if [[ -s "$(unmapped_file)" ]]; then
+    unmapped=$(jq -R -s -c --argjson n "$UNMAPPED_SHOWN" 'split("\n") | map(select(length > 0)) | .[:$n]' "$(unmapped_file)")
+    unmapped_count=$(jq -R -s 'split("\n") | map(select(length > 0)) | length' "$(unmapped_file)")
+  fi
 
   local work
   work=$(mktemp -d)
   jq -n --arg bundle "$TAG" --arg repo "$repo" --arg role "$ROLE" --arg branch "$BRANCH" --arg commit "$HEAD_SHA" \
      --arg run_url "$run_url" --arg previous "$PREVIOUS_STABLE_BUNDLE_TAG" --arg content "$DISPATCH_CONTENT" \
      --argjson changed "$changed" --argjson plan "$plan" --argjson commits "$commits" --arg now "$now" \
-     --arg bundle_repos "${BUNDLE_REPOS:-$repo}" '
+     --arg bundle_repos "${BUNDLE_REPOS:-$repo}" --argjson unmapped "$unmapped" --argjson unmapped_count "$unmapped_count" '
     {schema_version: 1, bundle: $bundle, repo: $repo, role: $role, branch: $branch, commit: $commit,
      run_url: $run_url, recorded_at: $now, previous_stable_tag: $previous, dispatch_content: $content,
      bundle_repos: ($bundle_repos | split(" ") | map(select(length > 0))),
-     changed: $changed,
+     changed: $changed, unmapped: $unmapped, unmapped_count: $unmapped_count,
      expected: [$plan[] | select(.expected) | .bundle_component] | unique,
      carried: [$plan[] | select(.bundle_component != null and .action == "skipped") | .bundle_component] | unique,
      dispatched: [$plan[] | select(.action == "dispatch" or .action == "dry-run") | .workflow],
@@ -807,6 +837,7 @@ dispatch() {
     echo "|---|---|---|"
     jq -r '.[] | "| \(.key) | \(.workflow) | \(.action) |"' "$manifest"
   } | summary
+  unmapped_summary
 
   local workflows selected
   selected=$(jq -r '.[] | select(.action != "skipped" and .action != "out-of-scope") | .workflow' "$manifest")
