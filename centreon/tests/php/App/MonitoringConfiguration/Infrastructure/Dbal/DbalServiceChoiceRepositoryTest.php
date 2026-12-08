@@ -80,7 +80,7 @@ final class DbalServiceChoiceRepositoryTest extends KernelTestCase
         $dbId = $this->insertHost("db-{$this->tag}");
         $this->link($webId, $this->insertService('Ping', activate: '0'));
         $this->link($webId, $this->insertService('HTTP'));
-        $this->link($dbId, $this->insertService('Ping'));
+        $this->link($dbId, $this->insertService('Swap'));
         // neither a host template, a service template, a meta or anomaly-detection service, nor a nameless one
         $this->link($this->insertHost("tpl-{$this->tag}", register: '0'), $this->insertService('Disk'));
         $this->link($dbId, $this->insertService('generic-service', register: '0'));
@@ -90,28 +90,32 @@ final class DbalServiceChoiceRepositoryTest extends KernelTestCase
         $this->link($dbId, $this->insertService('  '));
 
         self::assertSame(
-            ["db-{$this->tag} / Ping", "web-{$this->tag} / HTTP", "web-{$this->tag} / Ping"],
+            ["db-{$this->tag} / Swap", "web-{$this->tag} / HTTP", "web-{$this->tag} / Ping"],
             $this->labels($this->repository->findAll($this->criteria()->withHostOrServiceName($this->tag))),
         );
     }
 
-    public function testAServiceIsOfferedOnEachHostItIsDirectlyLinkedToAndOncePerHost(): void
+    public function testAServiceIsOfferedOnceOnItsLowestHost(): void
     {
         $webId = $this->insertHost("web-{$this->tag}");
         $dbId = $this->insertHost("db-{$this->tag}");
         $pingId = $this->insertService('Ping');
-        $this->link($webId, $pingId);
-        $this->link($webId, $pingId);
         $this->link($dbId, $pingId);
-        // a host group link offers nothing
+        $this->link($webId, $pingId);
+        $this->link($webId, $pingId);
+        // a host group link offers nothing, and does not keep a direct host link from being offered
         $this->connection->insert('hostgroup', ['hg_name' => "hg-{$this->tag}", 'hg_alias' => "hg-{$this->tag}"]);
-        $this->connection->insert('host_service_relation', ['hostgroup_hg_id' => (int) $this->connection->lastInsertId(), 'service_service_id' => $this->insertService("hg-{$this->tag}")]);
+        $hostGroupId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('host_service_relation', ['hostgroup_hg_id' => $hostGroupId, 'service_service_id' => $this->insertService("hg-{$this->tag}")]);
+        $httpId = $this->insertService('HTTP');
+        $this->link($dbId, $httpId);
+        $this->connection->insert('host_service_relation', ['hostgroup_hg_id' => $hostGroupId, 'service_service_id' => $httpId]);
 
         $page = $this->repository->findAll($this->criteria()->withHostOrServiceName($this->tag)->withPagination(new Pagination(1, 10)));
 
         self::assertInstanceOf(InMemoryPaginator::class, $page);
         self::assertSame(2, $page->getTotalItems());
-        self::assertSame(["db-{$this->tag} / Ping", "web-{$this->tag} / Ping"], $this->labels($page));
+        self::assertSame(["db-{$this->tag} / HTTP", "web-{$this->tag} / Ping"], $this->labels($page));
     }
 
     public function testTheSearchMatchesTheHostOrTheServiceNameAndTakesWildcardsLiterally(): void
@@ -122,9 +126,12 @@ final class DbalServiceChoiceRepositoryTest extends KernelTestCase
         $this->link($otherHostId, $this->insertService('Ping'));
         $this->link($otherHostId, $this->insertService("{$this->tag}-a_b"));
         $this->link($otherHostId, $this->insertService("{$this->tag}-axb"));
+        $this->link($otherHostId, $this->insertService("{$this->tag}-c\\d"));
+        $this->link($otherHostId, $this->insertService("{$this->tag}-cd"));
 
         self::assertSame(["{$this->tag}-50% / Ping"], $this->labels($this->repository->findAll($this->criteria()->withHostOrServiceName("{$this->tag}-50%"))));
         self::assertSame(["{$this->tag}-500 / {$this->tag}-a_b"], $this->labels($this->repository->findAll($this->criteria()->withHostOrServiceName("{$this->tag}-a_b"))));
+        self::assertSame(["{$this->tag}-500 / {$this->tag}-c\\d"], $this->labels($this->repository->findAll($this->criteria()->withHostOrServiceName("{$this->tag}-c\\d"))));
     }
 
     public function testARestrictedActorIsOfferedOnlyThePairsGrantedToTheirAccessGroups(): void
@@ -149,6 +156,21 @@ final class DbalServiceChoiceRepositoryTest extends KernelTestCase
         self::assertInstanceOf(InMemoryPaginator::class, $page);
         self::assertSame(1, $page->getTotalItems());
         self::assertSame(["web-{$this->tag} / Ping"], $this->labels($page));
+    }
+
+    public function testARestrictedActorIsOfferedAServiceOnItsLowestHostTheyCanSee(): void
+    {
+        $webId = $this->insertHost("web-{$this->tag}");
+        $dbId = $this->insertHost("db-{$this->tag}");
+        $pingId = $this->insertService('Ping');
+        $this->link($webId, $pingId);
+        $this->link($dbId, $pingId);
+        $this->resourceAccess->activeAccessGroupIds = new Collection([new AccessGroupId(910001)], AccessGroupId::class);
+        $this->grant(910001, $dbId, $pingId);
+
+        $choices = $this->repository->findAll(ServiceChoiceCriteria::forActor(TestActingUsers::restricted(7))->withHostOrServiceName($this->tag));
+
+        self::assertSame(["db-{$this->tag} / Ping"], $this->labels($choices));
     }
 
     public function testARestrictedActorWithoutAccessGroupIsOfferedNothing(): void

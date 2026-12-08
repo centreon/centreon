@@ -29,9 +29,9 @@ use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceChoiceCriteria
 interface ServiceChoiceRepository
 {
     /**
-     * One choice per regular service and regular host it is directly linked to, enabled or not, ordered by host
-     * name, then service name. For an actor whose access is restricted, only the (host, service) pairs the
-     * real-time ACL cache grants to one of their active Access Groups.
+     * One choice per regular service, enabled or not, on the lowest host id the actor can see among its direct links
+     * to regular hosts, ordered by host name, then service name. For an actor whose access is restricted, a host is
+     * seen through the (host, service) pairs the real-time ACL cache grants to one of their active Access Groups.
      *
      * @return \IteratorAggregate<int, ServiceChoice>&\Countable
      */
