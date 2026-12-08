@@ -377,10 +377,25 @@ class Generate
             $bulkCount = 0;
         };
 
+        // Only write the rows that are missing or whose names changed: on a stable configuration,
+        // rewriting every row on each export is the most expensive part of the generation.
+        $metaHostId = $isLocalhost
+            ? MetaHost::getInstance($this->dependencyInjector)->getHostIdByHostName('_Module_Meta')
+            : null;
+        $existingRows = $this->findIndexDataNames(
+            array_merge(array_keys($services), $metaHostId !== null ? [(int) $metaHostId] : [])
+        );
+        $isUpToDate = static fn (int $hostId, int $serviceId, ?string $hostName, ?string $serviceDescription): bool
+            => isset($existingRows[$hostId][$serviceId])
+                && $existingRows[$hostId][$serviceId] === [$hostName, $serviceDescription];
+
         foreach ($services as $hostId => &$values) {
             $hostName = $hostInstance->getString($hostId, 'host_name');
             foreach ($values as $serviceId) {
                 $serviceDescription = $serviceInstance->getString($serviceId, 'service_description');
+                if ($isUpToDate((int) $hostId, (int) $serviceId, $hostName, $serviceDescription)) {
+                    continue;
+                }
                 $bindParams[":host_id_{$hostId}"] = [$hostId, PDO::PARAM_INT];
                 $bindParams[":service_id_{$serviceId}"] = [$serviceId, PDO::PARAM_INT];
                 $bindParams[":host_name_{$hostId}"] = [$hostName, PDO::PARAM_STR];
@@ -401,8 +416,11 @@ class Generate
         // Meta services
         if ($isLocalhost) {
             $metaServices = MetaService::getInstance($this->dependencyInjector)->getMetaServices();
-            $hostId = MetaHost::getInstance($this->dependencyInjector)->getHostIdByHostName('_Module_Meta');
+            $hostId = $metaHostId;
             foreach ($metaServices as $metaId => $metaService) {
+                if ($isUpToDate((int) $hostId, (int) $metaService['service_id'], '_Module_Meta', 'meta_' . $metaId)) {
+                    continue;
+                }
                 $bindParams[":host_id_{$hostId}"] = [$hostId, PDO::PARAM_INT];
                 $bindParams[":meta_service_id_{$metaId}"] = [$metaService['service_id'], PDO::PARAM_INT];
                 $bindParams[":host_name_{$hostId}"] = ['_Module_Meta', PDO::PARAM_STR];
@@ -423,6 +441,38 @@ class Generate
         if ($bulkCount > 0) {
             $bulkInsert();
         }
+    }
+
+    /**
+     * Names currently stored in index_data for the given hosts.
+     *
+     * @param list<int|string> $hostIds
+     *
+     * @throws PDOException
+     * @return array<int, array<int, array{0: string|null, 1: string|null}>> [host id][service id] => [host name, service description]
+     */
+    private function findIndexDataNames(array $hostIds): array
+    {
+        $rows = [];
+        foreach (array_chunk(array_values(array_unique(array_map('intval', $hostIds))), 1000) as $chunk) {
+            $placeholders = [];
+            foreach ($chunk as $index => $hostId) {
+                $placeholders[":host_id_{$index}"] = $hostId;
+            }
+            $stmt = $this->backend_instance->db_cs->prepare(
+                'SELECT host_id, service_id, host_name, service_description FROM index_data WHERE host_id IN ('
+                . implode(', ', array_keys($placeholders)) . ')'
+            );
+            foreach ($placeholders as $placeholder => $hostId) {
+                $stmt->bindValue($placeholder, $hostId, PDO::PARAM_INT);
+            }
+            $stmt->execute();
+            while (($row = $stmt->fetch(PDO::FETCH_ASSOC))) {
+                $rows[(int) $row['host_id']][(int) $row['service_id']] = [$row['host_name'], $row['service_description']];
+            }
+        }
+
+        return $rows;
     }
 
     /**

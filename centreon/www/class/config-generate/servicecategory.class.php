@@ -130,7 +130,7 @@ final class ServiceCategory extends AbstractObject
     {
         $serviceCategoryIds = [];
         foreach ($this->serviceCategories as $id => $value) {
-            if (isset($value['members']) && in_array($serviceId, array_keys($value['members']))) {
+            if (isset($value['members'][$serviceId])) {
                 $serviceCategoryIds[] = (int) $id;
             }
         }

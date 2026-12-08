@@ -161,6 +161,7 @@ class Host extends AbstractHost
     {
         if (is_null($this->hosts)) {
             $this->getHosts($pollerId);
+            $this->preloadHostRelations((int) $pollerId);
         }
 
         Service::getInstance($this->dependencyInjector)->set_poller($pollerId);
@@ -578,6 +579,80 @@ class Host extends AbstractHost
     }
 
     /**
+     * Load once for every host of the poller the relations the generation reads host by host
+     * (templates, contacts, contact groups, categories, host groups, parents, services), instead of
+     * running each query once per host. Each relation is stored under the key its per-host reader
+     * already checks before querying, so the readers skip their query; hosts without any relation
+     * get an empty list.
+     *
+     * @param int $pollerId
+     *
+     * @throws PDOException
+     */
+    private function preloadHostRelations(int $pollerId): void
+    {
+        $relations = [
+            // key in $host => query returning (host_host_id, value) for the hosts of the poller,
+            // with the same filters and order as the per-host query it replaces
+            'htpl' => 'SELECT htr.host_host_id, htr.host_tpl_id
+                FROM host_template_relation htr
+                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = htr.host_host_id
+                WHERE nhr.nagios_server_id = :poller_id
+                ORDER BY htr.host_host_id, htr.`order` ASC',
+            'contacts_cache' => "SELECT chr.host_host_id, chr.contact_id
+                FROM contact_host_relation chr
+                INNER JOIN contact ON contact.contact_id = chr.contact_id AND contact.contact_activate = '1'
+                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = chr.host_host_id
+                WHERE nhr.nagios_server_id = :poller_id",
+            'contact_groups_cache' => "SELECT cghr.host_host_id, cghr.contactgroup_cg_id
+                FROM contactgroup_host_relation cghr
+                INNER JOIN contactgroup cg ON cg.cg_id = cghr.contactgroup_cg_id AND cg.cg_activate = '1'
+                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = cghr.host_host_id
+                WHERE nhr.nagios_server_id = :poller_id",
+            'hostCategories' => 'SELECT hcr.host_host_id, hcr.hostcategories_hc_id
+                FROM hostcategories_relation hcr
+                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hcr.host_host_id
+                WHERE nhr.nagios_server_id = :poller_id',
+            'hg' => "SELECT hgr.host_host_id, hgr.hostgroup_hg_id
+                FROM hostgroup_relation hgr
+                INNER JOIN hostgroup hg ON hg.hg_id = hgr.hostgroup_hg_id AND hg.hg_activate = '1'
+                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hgr.host_host_id
+                WHERE nhr.nagios_server_id = :poller_id",
+            'parents_cache' => 'SELECT hhr.host_host_id, hhr.host_parent_hp_id
+                FROM host_hostparent_relation hhr
+                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hhr.host_host_id
+                WHERE nhr.nagios_server_id = :poller_id',
+            'services_cache' => 'SELECT hsr.host_host_id, hsr.service_service_id
+                FROM host_service_relation hsr
+                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hsr.host_host_id
+                WHERE nhr.nagios_server_id = :poller_id AND hsr.service_service_id IS NOT NULL
+                ORDER BY hsr.host_host_id, hsr.hsr_id',
+            'services_hg_cache' => 'SELECT hgr.host_host_id, hsr.service_service_id
+                FROM host_service_relation hsr
+                INNER JOIN hostgroup_relation hgr ON hgr.hostgroup_hg_id = hsr.hostgroup_hg_id
+                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hgr.host_host_id
+                WHERE nhr.nagios_server_id = :poller_id
+                ORDER BY hgr.host_host_id, hsr.hsr_id',
+        ];
+
+        foreach ($relations as $key => $query) {
+            foreach ($this->hosts as &$host) {
+                $host[$key] = [];
+            }
+            unset($host);
+
+            $stmt = $this->backend_instance->db->prepare($query);
+            $stmt->bindValue(':poller_id', $pollerId, PDO::PARAM_INT);
+            $stmt->execute();
+            while (($row = $stmt->fetch(PDO::FETCH_NUM))) {
+                if (isset($this->hosts[$row[0]])) {
+                    $this->hosts[$row[0]][$key][] = $row[1];
+                }
+            }
+        }
+    }
+
+    /**
      * @param $host
      *
      * @throws PDOException
@@ -615,6 +690,16 @@ class Host extends AbstractHost
      */
     private function getParents(&$host): void
     {
+        if (isset($host['parents_cache'])) {
+            $host['parents'] = [];
+            foreach ($host['parents_cache'] as $parent_id) {
+                if (isset($this->hosts[$parent_id])) {
+                    $host['parents'][] = $this->hosts[$parent_id]['host_name'];
+                }
+            }
+
+            return;
+        }
         if (is_null($this->stmt_parent)) {
             $this->stmt_parent = $this->backend_instance->db->prepare('SELECT
                     host_parent_hp_id
@@ -643,16 +728,18 @@ class Host extends AbstractHost
      */
     private function getServices(&$host, array $serviceMacros, array $serviceTemplateMacros): void
     {
-        if (is_null($this->stmt_service)) {
-            $this->stmt_service = $this->backend_instance->db->prepare('SELECT
-                    service_service_id
-                FROM host_service_relation
-                WHERE host_host_id = :host_id AND service_service_id IS NOT NULL
-                ');
+        if (! isset($host['services_cache'])) {
+            if (is_null($this->stmt_service)) {
+                $this->stmt_service = $this->backend_instance->db->prepare('SELECT
+                        service_service_id
+                    FROM host_service_relation
+                    WHERE host_host_id = :host_id AND service_service_id IS NOT NULL
+                    ');
+            }
+            $this->stmt_service->bindParam(':host_id', $host['host_id'], PDO::PARAM_INT);
+            $this->stmt_service->execute();
+            $host['services_cache'] = $this->stmt_service->fetchAll(PDO::FETCH_COLUMN);
         }
-        $this->stmt_service->bindParam(':host_id', $host['host_id'], PDO::PARAM_INT);
-        $this->stmt_service->execute();
-        $host['services_cache'] = $this->stmt_service->fetchAll(PDO::FETCH_COLUMN);
 
         $service = Service::getInstance($this->dependencyInjector);
         foreach ($host['services_cache'] as $service_id) {
@@ -677,15 +764,17 @@ class Host extends AbstractHost
         if (count($host['hg']) == 0) {
             return 1;
         }
-        if (is_null($this->stmt_service_sg)) {
-            $query = 'SELECT service_service_id FROM host_service_relation '
-                . 'JOIN hostgroup_relation ON (hostgroup_relation.hostgroup_hg_id = '
-                . 'host_service_relation.hostgroup_hg_id) WHERE hostgroup_relation.host_host_id = :host_id';
-            $this->stmt_service_sg = $this->backend_instance->db->prepare($query);
+        if (! isset($host['services_hg_cache'])) {
+            if (is_null($this->stmt_service_sg)) {
+                $query = 'SELECT service_service_id FROM host_service_relation '
+                    . 'JOIN hostgroup_relation ON (hostgroup_relation.hostgroup_hg_id = '
+                    . 'host_service_relation.hostgroup_hg_id) WHERE hostgroup_relation.host_host_id = :host_id';
+                $this->stmt_service_sg = $this->backend_instance->db->prepare($query);
+            }
+            $this->stmt_service_sg->bindParam(':host_id', $host['host_id'], PDO::PARAM_INT);
+            $this->stmt_service_sg->execute();
+            $host['services_hg_cache'] = $this->stmt_service_sg->fetchAll(PDO::FETCH_COLUMN);
         }
-        $this->stmt_service_sg->bindParam(':host_id', $host['host_id'], PDO::PARAM_INT);
-        $this->stmt_service_sg->execute();
-        $host['services_hg_cache'] = $this->stmt_service_sg->fetchAll(PDO::FETCH_COLUMN);
 
         $service = Service::getInstance($this->dependencyInjector);
         foreach ($host['services_hg_cache'] as $service_id) {

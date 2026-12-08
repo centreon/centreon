@@ -852,11 +852,12 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
         $request = $this->translateDbName(
             <<<SQL
                 WITH RECURSIVE parents AS (
-                    SELECT * FROM `:db`.`service`
+                    -- Only the two columns walked: UNION deduplicates on every selected column.
+                    SELECT `service_id`, `service_template_model_stm_id` FROM `:db`.`service`
                     WHERE `service_id` IN ({$serviceIdsQuery})
                         AND `service_register` = '1'
                     UNION
-                    SELECT rel.* FROM `:db`.`service` AS rel, parents AS p
+                    SELECT rel.`service_id`, rel.`service_template_model_stm_id` FROM `:db`.`service` AS rel, parents AS p
                     WHERE rel.`service_id` = p.`service_template_model_stm_id`
                 )
                 SELECT `service_id` AS child_id, `service_template_model_stm_id` AS parent_id
