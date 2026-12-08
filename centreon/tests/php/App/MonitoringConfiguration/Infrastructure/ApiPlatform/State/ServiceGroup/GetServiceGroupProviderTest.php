@@ -112,7 +112,7 @@ final class GetServiceGroupProviderTest extends ApiTestCase
         ], $body);
     }
 
-    public function testItLeavesOutTheUnsetFields(): void
+    public function testItLeavesOutTheUnsetOptionalFields(): void
     {
         $id = $this->insertServiceGroup('bare', activate: '0');
         $this->login();
@@ -120,7 +120,7 @@ final class GetServiceGroupProviderTest extends ApiTestCase
         $body = $this->request('GET', $this->uri($id), self::JSON)->toArray();
 
         self::assertResponseStatusCodeSame(200);
-        $this->assertSameKeysAndValues(['id' => $id, 'name' => "bare-{$this->tag}", 'activated' => false, 'services' => [], 'service_templates' => []], $body);
+        $this->assertSameKeysAndValues(['id' => $id, 'name' => "bare-{$this->tag}", 'alias' => '', 'activated' => false, 'services' => [], 'service_templates' => []], $body);
     }
 
     public function testAReadOnlyUserSeesOnlyTheServicesTheirAccessGroupsGrant(): void

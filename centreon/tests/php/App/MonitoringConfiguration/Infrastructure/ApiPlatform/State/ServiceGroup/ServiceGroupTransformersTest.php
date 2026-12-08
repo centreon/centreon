@@ -47,11 +47,11 @@ final class ServiceGroupTransformersTest extends TestCase
         self::assertNull($resource->resourceAccessRules);
     }
 
-    public function testUnsetOptionalColumnsStayNull(): void
+    public function testAnUnsetAliasIsEmptyAndTheOtherUnsetColumnsStayNull(): void
     {
         $resource = (new ServiceGroupResourceTransformer())->transform(new ServiceGroup(new ServiceGroupId(4), new ServiceGroupName('web-sg')));
 
-        self::assertSame([null, null, null, true], [$resource->alias, $resource->geoCoords, $resource->comment, $resource->activated]);
+        self::assertSame(['', null, null, true], [$resource->alias, $resource->geoCoords, $resource->comment, $resource->activated]);
     }
 
     public function testTheListingItemCarriesTheIdNameAliasAndStatus(): void
@@ -59,6 +59,13 @@ final class ServiceGroupTransformersTest extends TestCase
         $output = (new ServiceGroupCollectionOutputTransformer())->transform($this->serviceGroup());
 
         self::assertSame([4, 'web-sg', 'Web services', false], [$output->id, $output->name, $output->alias, $output->activated]);
+    }
+
+    public function testTheListingItemOfAGroupWithoutAliasHasAnEmptyAlias(): void
+    {
+        $output = (new ServiceGroupCollectionOutputTransformer())->transform(new ServiceGroup(new ServiceGroupId(4), new ServiceGroupName('web-sg')));
+
+        self::assertSame('', $output->alias);
     }
 
     private function serviceGroup(): ServiceGroup

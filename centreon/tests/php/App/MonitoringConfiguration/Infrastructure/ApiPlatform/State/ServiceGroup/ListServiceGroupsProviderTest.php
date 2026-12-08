@@ -85,8 +85,8 @@ final class ListServiceGroupsProviderTest extends ApiTestCase
             [
                 ['@id' => "/api/configuration/service_groups/{$id}", 'id' => $id, 'name' => "a-{$this->tag}", 'alias' => 'Web services', 'activated' => true],
                 ['name' => "b-{$this->tag}", 'alias' => 'Databases', 'activated' => false],
-                // an unset alias is left out
-                ['name' => "c-{$this->tag}", 'activated' => true],
+                // an unset alias is empty
+                ['name' => "c-{$this->tag}", 'alias' => '', 'activated' => true],
             ],
             [
                 array_intersect_key($member[0], array_flip(['@id', 'id', 'name', 'alias', 'activated'])),

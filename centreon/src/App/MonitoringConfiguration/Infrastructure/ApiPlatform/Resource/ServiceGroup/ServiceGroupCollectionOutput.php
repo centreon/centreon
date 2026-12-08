@@ -33,7 +33,7 @@ final class ServiceGroupCollectionOutput
 
         public string $name,
 
-        public ?string $alias,
+        public string $alias,
 
         public bool $activated,
     ) {

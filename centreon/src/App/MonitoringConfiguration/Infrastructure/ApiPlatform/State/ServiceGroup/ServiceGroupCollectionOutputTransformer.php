@@ -37,7 +37,7 @@ final readonly class ServiceGroupCollectionOutputTransformer implements Transfor
         return new ServiceGroupCollectionOutput(
             id: $from->id()->value,
             name: $from->name->value,
-            alias: $from->alias?->value,
+            alias: $from->alias?->value ?? '',
             activated: $from->isActivated,
         );
     }
