@@ -32,6 +32,8 @@ Write: `Resource/` → processor (`State/`) → `CommandBus` → handler (`Appli
 → aggregate via `Domain/Repository/` → `Infrastructure/Dbal/`. The command bus owns the transaction
 (`DoctrineTransactionMiddleware`, [ADR-0020](../../doc/php/adr/0020-apip-let-the-command-bus-own-the-transaction.md)):
 one command, one DBAL transaction, except a `NonTransactionalCommand` (upgrade commands); writes through legacy PDO connections are outside it.
+Known exception to one aggregate per command ([ADR-0014](../../doc/php/adr/0014-apip-one-aggregate-per-command.md)): `POST /configuration/pollers`
+also creates the Engine and Broker configurations, through `CreatePollerConfigurationsEventHandler`, in the same transaction.
 
 Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastructure/Dbal/`. No query, no `QueryBus`.
 
