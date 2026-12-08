@@ -29,8 +29,10 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\NotExposed;
 use App\MonitoringConfiguration\Domain\Security\HostTemplatePermissionEnum;
+use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceTemplate\GetServiceTemplateMacrosProvider;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceTemplate\ListServiceTemplatePairsChoicesProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceTemplate\ListServiceTemplatesChoicesProvider;
 
 #[ApiResource(
@@ -67,6 +69,14 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceTemplate
         ),
         // temporary, to make itemUriTemplate work
         new NotExposed(uriTemplate: '/configuration/service_templates/{id}'),
+        new GetCollection(
+            uriTemplate: '/configuration/service_groups/service_templates',
+            openapi: false,
+            security: 'is_granted("' . ServiceGroupPermissionEnum::CanReadAndWrite->value . '")',
+            securityMessage: 'You are not allowed to access service templates',
+            output: ServiceTemplatePairChoicesOutput::class,
+            provider: ListServiceTemplatePairsChoicesProvider::class,
+        ),
     ],
 )]
 final class ServiceTemplateResource
