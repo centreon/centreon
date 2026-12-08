@@ -160,7 +160,7 @@ final class ServiceActivityLogFactoryTest extends TestCase
                 'service_categories' => '91',
                 'service_traps' => '101',
                 'macroInput' => 'TOKEN',
-                'macroValue' => '******',
+                'macro_TOKEN' => '******',
             ],
             $activityLog->details,
         );
@@ -280,21 +280,22 @@ final class ServiceActivityLogFactoryTest extends TestCase
         $details = (new ServiceActivityLogFactory())->create(ActionEnum::Add, $service, new Actor(id: new ActorId(1)), new \DateTimeImmutable())->details;
 
         self::assertSame(
-            ['', '81,83', '91,92', '101,102', 'OS,PORT', 'linux,22'],
+            ['', '81,83', '91,92', '101,102', 'OS,PORT', 'linux', '22'],
             [
                 $details['criticality_id'],
                 $details['service_sgs'],
                 $details['service_categories'],
                 $details['service_traps'],
                 $details['macroInput'],
-                $details['macroValue'],
+                $details['macro_OS'],
+                $details['macro_PORT'],
             ],
         );
     }
 
     /**
-     * A password value is replaced by a placeholder, in the place of its sorted macro. With the secret gone, nothing
-     * is left for Administration > Logs to mask: no refMacroPassword is written.
+     * A password value is replaced by a placeholder. With the secret gone, nothing is left for Administration > Logs
+     * to mask: no refMacroPassword is written.
      */
     public function testAPasswordMacroIsLoggedAsAPlaceholder(): void
     {
@@ -312,8 +313,33 @@ final class ServiceActivityLogFactoryTest extends TestCase
 
         $details = (new ServiceActivityLogFactory())->create(ActionEnum::Add, $service, new Actor(id: new ActorId(1)), new \DateTimeImmutable())->details;
 
-        self::assertSame(['APORT,ZTOKEN', '22,******'], [$details['macroInput'], $details['macroValue']]);
+        self::assertSame(
+            ['macroInput' => 'APORT,ZTOKEN', 'macro_APORT' => '22', 'macro_ZTOKEN' => '******'],
+            array_filter($details, static fn (string $key): bool => str_starts_with($key, 'macro'), ARRAY_FILTER_USE_KEY),
+        );
         self::assertArrayNotHasKey('refMacroPassword', $details);
+    }
+
+    /**
+     * Two macros of the same name (legacy data) share their key, so that neither value is lost.
+     */
+    public function testTwoMacrosOfTheSameNameShareTheirKey(): void
+    {
+        $service = new Service(
+            id: new ServiceId(42),
+            name: new ServiceName('web-check'),
+            hostId: new HostId(7),
+            hostActivated: true,
+            hostPollerId: null,
+            checkOptions: new ServiceCheckOptions(null, [], [
+                new ServiceMacro(new ServiceMacroName('PORT'), '443', isPassword: false),
+                new ServiceMacro(new ServiceMacroName('PORT'), '22', isPassword: false),
+            ]),
+        );
+
+        $details = (new ServiceActivityLogFactory())->create(ActionEnum::Add, $service, new Actor(id: new ActorId(1)), new \DateTimeImmutable())->details;
+
+        self::assertSame(['PORT,PORT', '22,443'], [$details['macroInput'], $details['macro_PORT']]);
     }
 
     /**

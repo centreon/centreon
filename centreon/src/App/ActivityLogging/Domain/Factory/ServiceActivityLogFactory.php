@@ -100,8 +100,8 @@ final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInte
 
     /**
      * The form and the host, by legacy column and in legacy storage format, like {@see HostActivityLogFactory}.
-     * The formats copy the Infrastructure write side's: change both together. The relations and the macros are
-     * logged under the keys of the legacy service form.
+     * The formats copy the Infrastructure write side's: change both together. The relations are logged under the
+     * keys of the legacy service form, and the macros as described in macroDetails().
      *
      * @return array<string, string>
      */
@@ -155,9 +155,11 @@ final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInte
     }
 
     /**
-     * The macros in the format of the legacy service form (CentreonLogAction::prepareChanges()), sorted by name then
-     * value since they are a set: names and values comma-joined. A password value is never logged: a placeholder
-     * stands in for it.
+     * The macro names comma-joined under `macroInput`, the key of the legacy service form, so that adding or
+     * removing one shows up; and each value under its own `macro_<NAME>` key, so that Administration > Logs shows
+     * the before/after of a changed value (it never diffs the comma-joined `macroValue` of the legacy form). Sorted
+     * by name then value, since they are a set; two macros of the same name (legacy data) share their key, values
+     * comma-joined. A password value is never logged: a placeholder stands in for it.
      *
      * @param list<ServiceMacro> $macros
      *
@@ -171,13 +173,14 @@ final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInte
                 <=> [$right->name->value, $right->value],
         );
 
-        return [
-            'macroInput' => implode(',', array_map(static fn (ServiceMacro $macro): string => $macro->name->value, $macros)),
-            'macroValue' => implode(',', array_map(
-                static fn (ServiceMacro $macro): string => $macro->isPassword ? self::PASSWORD_PLACEHOLDER : $macro->value,
-                $macros,
-            )),
-        ];
+        $details = ['macroInput' => implode(',', array_map(static fn (ServiceMacro $macro): string => $macro->name->value, $macros))];
+        foreach ($macros as $macro) {
+            $key = 'macro_' . $macro->name->value;
+            $value = $macro->isPassword ? self::PASSWORD_PLACEHOLDER : $macro->value;
+            $details[$key] = isset($details[$key]) ? $details[$key] . ',' . $value : $value;
+        }
+
+        return $details;
     }
 
     /**
