@@ -1,0 +1,132 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace App\Security\Infrastructure\Dbal;
+
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
+use App\Security\Domain\Aggregate\AccessGroupId;
+use App\Security\Domain\Aggregate\DatasetFilter;
+use App\Security\Domain\Aggregate\DatasetFilterId;
+use App\Security\Domain\Aggregate\DatasetId;
+use App\Security\Domain\Repository\DatasetRepository;
+use App\Shared\Domain\Collection;
+use App\Shared\Infrastructure\TransformerInterface;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+
+/**
+ * @phpstan-type FilterRowTypeAlias = array{
+ *     id: int|string,
+ *     acl_resource_id: int|string,
+ *     acl_res_name: ?string,
+ *     type: ?string,
+ *     resource_ids: ?string,
+ * }
+ */
+final readonly class DbalDatasetRepository implements DatasetRepository
+{
+    /**
+     * @param TransformerInterface<FilterRowTypeAlias, DatasetFilter> $filterTransformer
+     */
+    public function __construct(
+        #[Autowire(service: 'doctrine.dbal.default_connection')]
+        private Connection $connection,
+        #[Autowire(service: DatasetFilterTransformer::class)]
+        private TransformerInterface $filterTransformer,
+    ) {
+    }
+
+    public function unlinkServiceGroup(ServiceGroupId $serviceGroupId): void
+    {
+        $this->connection->delete('acl_resources_sg_relations', ['sg_id' => $serviceGroupId->value], ['sg_id' => ParameterType::INTEGER]);
+    }
+
+    public function findFiltersByRule(AccessGroupId $ruleId): Collection
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('df.id', 'df.acl_resource_id', 'ar.acl_res_name', 'df.type', 'df.resource_ids')
+            ->from('dataset_filters', 'df')
+            ->innerJoin('df', 'acl_resources', 'ar', 'ar.acl_res_id = df.acl_resource_id')
+            ->where($qb->expr()->eq('df.acl_group_id', $qb->createNamedParameter($ruleId->value, ParameterType::INTEGER)))
+            ->orderBy('df.acl_resource_id', 'DESC')
+            ->addOrderBy('df.id');
+
+        /** @var list<FilterRowTypeAlias> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        return new Collection(array_map($this->filterTransformer->transform(...), $rows), DatasetFilter::class);
+    }
+
+    public function linkServiceGroup(DatasetId $datasetId, ServiceGroupId $serviceGroupId): void
+    {
+        $this->connection->insert(
+            'acl_resources_sg_relations',
+            ['sg_id' => $serviceGroupId->value, 'acl_res_id' => $datasetId->value],
+            ['sg_id' => ParameterType::INTEGER, 'acl_res_id' => ParameterType::INTEGER],
+        );
+    }
+
+    public function updateFilterResourceIds(DatasetFilterId $filterId, string $resourceIds): void
+    {
+        $this->connection->update(
+            'dataset_filters',
+            ['resource_ids' => $resourceIds],
+            ['id' => $filterId->value],
+            ['resource_ids' => ParameterType::STRING, 'id' => ParameterType::INTEGER],
+        );
+    }
+
+    public function addServiceGroupDataset(AccessGroupId $ruleId, string $name, ServiceGroupId $serviceGroupId): DatasetId
+    {
+        $this->connection->insert('acl_resources', [
+            'acl_res_name' => $name,
+            'all_hosts' => '0',
+            'all_hostgroups' => '0',
+            'all_servicegroups' => '0',
+            'acl_res_activate' => '1',
+            'changed' => 1,
+            'cloud_specific' => 1,
+        ]);
+        $datasetId = new DatasetId((int) $this->connection->lastInsertId());
+
+        $this->connection->insert(
+            'acl_res_group_relations',
+            ['acl_res_id' => $datasetId->value, 'acl_group_id' => $ruleId->value],
+            ['acl_res_id' => ParameterType::INTEGER, 'acl_group_id' => ParameterType::INTEGER],
+        );
+        $this->linkServiceGroup($datasetId, $serviceGroupId);
+        $this->connection->insert(
+            'dataset_filters',
+            [
+                'type' => DatasetFilter::SERVICE_GROUP_TYPE,
+                'acl_resource_id' => $datasetId->value,
+                'acl_group_id' => $ruleId->value,
+                'resource_ids' => (string) $serviceGroupId->value,
+            ],
+            ['acl_resource_id' => ParameterType::INTEGER, 'acl_group_id' => ParameterType::INTEGER],
+        );
+
+        return $datasetId;
+    }
+}
