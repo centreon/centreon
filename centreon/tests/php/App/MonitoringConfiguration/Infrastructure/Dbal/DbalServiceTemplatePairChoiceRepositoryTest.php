@@ -71,7 +71,7 @@ final class DbalServiceTemplatePairChoiceRepositoryTest extends KernelTestCase
         $this->link($dbId, $this->insertServiceTemplate(''));
 
         $page = $this->repository->findAll(
-            (new ServiceTemplatePairChoiceCriteria())->withHostTemplateOrServiceTemplateName($this->tag)->withPagination(new Pagination(1, 10)),
+            ServiceTemplatePairChoiceCriteria::unscoped()->withHostTemplateOrServiceTemplateName($this->tag)->withPagination(new Pagination(1, 10)),
         );
 
         self::assertInstanceOf(InMemoryPaginator::class, $page);
@@ -87,14 +87,17 @@ final class DbalServiceTemplatePairChoiceRepositoryTest extends KernelTestCase
         $this->link($otherHostTemplateId, $this->insertServiceTemplate('Ping'));
         $this->link($otherHostTemplateId, $this->insertServiceTemplate("{$this->tag}-a_b"));
         $this->link($otherHostTemplateId, $this->insertServiceTemplate("{$this->tag}-axb"));
+        $this->link($otherHostTemplateId, $this->insertServiceTemplate("{$this->tag}-c\\d"));
+        $this->link($otherHostTemplateId, $this->insertServiceTemplate("{$this->tag}-cd"));
 
         self::assertSame(["{$this->tag}-50% / Ping"], $this->labels($this->repository->findAll($this->search("{$this->tag}-50%"))));
         self::assertSame(["{$this->tag}-500 / {$this->tag}-a_b"], $this->labels($this->repository->findAll($this->search("{$this->tag}-a_b"))));
+        self::assertSame(["{$this->tag}-500 / {$this->tag}-c\\d"], $this->labels($this->repository->findAll($this->search("{$this->tag}-c\\d"))));
     }
 
     private function search(string $value): ServiceTemplatePairChoiceCriteria
     {
-        return (new ServiceTemplatePairChoiceCriteria())->withHostTemplateOrServiceTemplateName($value);
+        return ServiceTemplatePairChoiceCriteria::unscoped()->withHostTemplateOrServiceTemplateName($value);
     }
 
     /**

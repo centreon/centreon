@@ -32,12 +32,12 @@ final class ServiceTemplatePairChoiceCriteriaTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        (new ServiceTemplatePairChoiceCriteria())->withHostTemplateOrServiceTemplateName('');
+        ServiceTemplatePairChoiceCriteria::unscoped()->withHostTemplateOrServiceTemplateName('');
     }
 
     public function testWithHostTemplateOrServiceTemplateNameReturnsACopy(): void
     {
-        $criteria = new ServiceTemplatePairChoiceCriteria();
+        $criteria = ServiceTemplatePairChoiceCriteria::unscoped();
 
         $filtered = $criteria->withHostTemplateOrServiceTemplateName('0');
 

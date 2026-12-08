@@ -30,6 +30,7 @@ use Webmozart\Assert\Assert;
 final class ServiceTemplatePairChoiceCriteria implements PaginableCriteria
 {
     use PaginableCriteriaTrait;
+    use ActorScopedCriteriaTrait;
 
     private ?string $hostTemplateOrServiceTemplateName = null;
 
