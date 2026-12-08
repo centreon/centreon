@@ -9,6 +9,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/release-new-bundle-guard.sh"
 set +e
 
+# a GIT_DIR (or GIT_WORK_TREE, ...) inherited from a hook or a tool would point every git command of
+# this test at the caller's repository and write the fixture tags there
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 S3="$WORK/s3"
@@ -103,10 +108,18 @@ run_case "2 override" 0 "would have refused (rule 2)" release-29.97-next 2029120
 bundle $L/20291200 1 complete "{\"centreon\": \"$C2\"}"
 tag_at testing-cloud-release-20291200-29.97-2 "$C2" 2029-12-02T10:00:00Z
 bundle $L/20291200 2 incomplete "{\"centreon\": \"$C2\"}" '{"centreon-dsm": {"state": "failed"}, "centreon-web": {"state": "success"}}'
-run_case "3 latest bundle incomplete" 1 "centreon-dsm=failed" release-29.97-next 20291200 release cloud
+run_case "3 latest bundle incomplete" 1 "centreon-dsm=failed. Re-run the failed component runs" release-29.97-next 20291200 release cloud
 run_case "3 override" 0 "would have refused (rule 3)" release-29.97-next 20291200 release cloud true
 bundle $L/20291200 2 incomplete "{\"centreon\": \"$C2\"}" '{"centreon-web": {"state": "success"}}'
-run_case "3 incomplete with no failed component" 1 "has not reported" release-29.97-next 20291200 release cloud
+run_case "3 old record without bundle_repos, nothing missing" 1 "although every run of it has reported" release-29.97-next 20291200 release cloud
+jq -n --arg c "$C2" '{status: "incomplete", components: {},
+  repos: {centreon: {commit: $c, expected: ["centreon-web"], bundle_repos: ["centreon", "centreon-collect"]}}}' \
+  > "$S3/bundles/$L/20291200/2/global-build-status.json"
+run_case "3 runs still going, named" 1 "still waiting for centreon-collect (not reported), centreon-web (no state). Wait" release-29.97-next 20291200 release cloud
+jq -n --arg c "$C2" '{status: "incomplete", components: {},
+  repos: {centreon: {commit: $c, expected: [], bundle_repos: ["centreon"]}}}' \
+  > "$S3/bundles/$L/20291200/2/global-build-status.json"
+run_case "3 stored incomplete with nothing left to build" 1 "although every run of it has reported" release-29.97-next 20291200 release cloud
 
 # iterations are compared as numbers: 10 is later than 9
 bundle $L/20291200 9 incomplete "{\"centreon\": \"$C2\"}"
@@ -190,6 +203,33 @@ rm -rf "$S3/bundles/$L/20291201/2"
 # override: reports what would have been refused, never fails
 run_case "override on a refusal" 0 "would have refused (rule 8)" release-29.97-next 20291200 release cloud true
 run_case "override on a passing check" 0 "check passed" release-29.97-next 20291201 release cloud true
+
+# rule 9: a bundle tagged here above the latest recorded one supersedes it (its record job failed)
+tag_at testing-cloud-release-20291201-29.97-2 "$C2" 2029-12-06T10:00:00Z
+run_case "9 tagged bundle never recorded" 1 "29.97-2\` is tagged in centreon but was never recorded (latest recorded bundle: 1)" release-29.97-next 20291201 release cloud
+run_case "9 override" 0 "would have refused (rule 9)" release-29.97-next 20291201 release cloud true
+bundle $L/20291201 2 complete "{\"centreon\": \"$C2\"}"
+run_case "1 the tagged bundle is recorded" 0 "29.97-2 is complete" release-29.97-next 20291201 release cloud
+tag_at testing-cloud-release-20291202-29.97-1 "$C2" 2029-12-07T10:00:00Z
+run_case "9 tagged, nothing recorded for the number" 1 "(latest recorded bundle: none)" release-29.97-next 20291202 release cloud
+git tag -d testing-cloud-release-20291202-29.97-1 > /dev/null
+
+# rule 10: a number release-trigger-builds would refuse, not above the releases already cut on the major
+tag_at release-cloud-20291201-29.97 "$C1" 2029-12-08T10:00:00Z
+run_case "10 release number already cut" 1 "(rule 10)" release-29.97-next 20291201 release cloud
+run_case "10 override" 0 "would have refused (rule 10)" release-29.97-next 20291201 release cloud true
+git tag -d release-cloud-20291201-29.97 > /dev/null
+tag_at release-onprem-20291100-29.10 "$C1" 2029-11-01T10:00:00Z
+tag_at testing-onprem-hotfix-20291001-29.10-1 "$C5" 2029-12-09T10:00:00Z
+bundle onprem/29.10/hotfix/20291001 1 complete "{\"centreon\": \"$C5\"}"
+run_case "10 hotfix number below a release already cut" 1 "20291001 is not above 20291100" hotfix-29.10-next 20291001 hotfix onprem
+git tag -d testing-onprem-hotfix-20291001-29.10-1 > /dev/null
+run_case "1 number above the latest release of the major" 0 "check passed" hotfix-29.10-next 20291200 hotfix onprem
+git tag -d release-onprem-20291100-29.10 > /dev/null
+# releases of another scope or major are never considered
+tag_at release-cloud-20299900-29.10 "$C1" 2029-11-02T10:00:00Z
+tag_at release-onprem-20299900-29.11 "$C1" 2029-11-03T10:00:00Z
+run_case "1 releases of another scope or major do not count" 0 "check passed" hotfix-29.10-next 20291200 hotfix onprem
 
 # mode
 for pair in release-29.97-next:testing release-29.96-next:legacy release-29.95-next:legacy release-29.94-next:invalid release-29.92-next:invalid; do

@@ -140,6 +140,14 @@ function format_popup()
                 'alias' => $centreon->user->alias,
                 'email' => $centreon->user->email,
             ],
+            // Global acknowledgement defaults, pre-filled in the popup so the user can override them
+            'ack_options' => [
+                'sticky' => ! empty($centreon->optGen['monitoring_ack_sticky']),
+                'notify' => ! empty($centreon->optGen['monitoring_ack_notify']),
+                'persistent' => ! empty($centreon->optGen['monitoring_ack_persistent']),
+                'host_services' => ! empty($centreon->optGen['monitoring_ack_svc']),
+                'active_checks' => ! empty($centreon->optGen['monitoring_ack_active_checks']),
+            ],
         ],
         $widgetId,
         $uniq_id,
