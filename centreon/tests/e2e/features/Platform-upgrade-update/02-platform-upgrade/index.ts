@@ -3,12 +3,13 @@ import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
 
 import {
   checkPlatformVersion,
+  getCentralBrokerDaemonCommand,
+  getCentreonMinorVersions,
   getCentreonPreviousMajorVersion,
-  getCentreonStableMinorVersions,
-  getDatabaseClient,
   getWebDependenciesImage,
   installCentreon,
-  localPackageDirectory
+  localPackageDirectory,
+  setCentralBrokerDaemonCommand
 } from '../common';
 
 before(() => {
@@ -96,49 +97,70 @@ Given(
 
     cy.log(`Testing ${Cypress.env('IS_CLOUD') ? 'cloud' : 'onprem'} upgrade`);
 
-    return cy.getWebVersion().then(({ major_version }) => {
-      let majorVersionFrom: string;
-      switch (majorVersionFromExpression) {
-        case 'n - 1':
-          majorVersionFrom = getCentreonPreviousMajorVersion(major_version);
-          break;
-        case 'n - 2':
-          majorVersionFrom = getCentreonPreviousMajorVersion(
-            getCentreonPreviousMajorVersion(major_version)
+    const majorVersionDistance: Record<string, number> = {
+      'n - 1': 1,
+      'n - 2': 2
+    };
+    if (!(majorVersionFromExpression in majorVersionDistance)) {
+      throw new Error(`${majorVersionFromExpression} not managed.`);
+    }
+
+    const getMajorVersionFrom = (
+      majorVersion: string,
+      distance: number
+    ): Cypress.Chainable<string> =>
+      distance === 0
+        ? cy.wrap(majorVersion)
+        : getCentreonPreviousMajorVersion(majorVersion).then(
+            (previousMajorVersion) =>
+              getMajorVersionFrom(previousMajorVersion, distance - 1)
           );
-          break;
-        default:
-          throw new Error(`${majorVersionFromExpression} not managed.`);
-      }
-      cy.task(
-        'logVersion',
-        `Upgrading from major ${majorVersionFrom} to ${major_version}`
-      );
 
-      return cy
-        .startContainer({
-          command: 'tail -f /dev/null',
-          image: getWebDependenciesImage(majorVersionFrom),
-          name: 'web',
-          portBindings: [
-            {
-              destination: 4000,
-              source: 80
-            }
-          ]
-        })
-        .then(() => {
-          Cypress.config('baseUrl', 'http://127.0.0.1:4000');
+    // Cloud builds are only published in the internal unstable repository.
+    const includeUnstable = Boolean(Cypress.env('IS_CLOUD'));
 
-          return cy
-            .intercept('/waiting-page', {
-              headers: { 'content-type': 'text/html' },
-              statusCode: 200
-            })
-            .visit('/waiting-page')
-            .then(() => {
-              return getCentreonStableMinorVersions(majorVersionFrom).then(
-                (stableMinorVersions) => {
+    return cy.getWebVersion().then(({ major_version }) =>
+      getMajorVersionFrom(
+        major_version,
+        majorVersionDistance[majorVersionFromExpression]
+      ).then((majorVersionFrom) => {
+        cy.task(
+          'logVersion',
+          `Upgrading from major ${majorVersionFrom} to ${major_version}`
+        );
+
+        return cy
+          .startContainer({
+            command: 'tail -f /dev/null',
+            image: getWebDependenciesImage(majorVersionFrom),
+            name: 'web',
+            portBindings: [
+              {
+                destination: 4000,
+                source: 80
+              }
+            ]
+          })
+          .then(() => {
+            Cypress.config('baseUrl', 'http://127.0.0.1:4000');
+
+            return cy
+              .intercept('/waiting-page', {
+                headers: { 'content-type': 'text/html' },
+                statusCode: 200
+              })
+              .visit('/waiting-page')
+              .then(() => {
+                return getCentreonMinorVersions(
+                  majorVersionFrom,
+                  includeUnstable
+                ).then((stableMinorVersions) => {
+                  if (stableMinorVersions.length === 0) {
+                    throw new Error(
+                      `No centreon-web ${majorVersionFrom} version is published.`
+                    );
+                  }
+
                   let minorVersionIndex = 0;
                   switch (versionFromExpression) {
                     case 'last stable':
@@ -168,7 +190,7 @@ Given(
                     'logVersion',
                     `Installed version value is ${installedVersion}`
                   );
-                  return installCentreon(installedVersion)
+                  return installCentreon(installedVersion, includeUnstable)
                     .then(() => {
                       if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
                         const distrib = `el${Cypress.env('WEB_IMAGE_OS').replace('alma', '')}`;
@@ -231,11 +253,11 @@ EOF`,
                         `${majorVersionFrom}.${stableMinorVersions[minorVersionIndex]}`
                       ).then(() => cy.visit('/'));
                     });
-                }
-              );
-            });
-        });
-    });
+                });
+              });
+          });
+      })
+    );
   }
 );
 
@@ -249,13 +271,12 @@ Given(
     }
     const daemon = brokerLink === 'linked' ? '1' : '0';
 
-    // The database runs inside the web container installed by the scenario.
     cy.execInContainer({
-      command: `${getDatabaseClient()} -u root -pcentreon centreon -e "UPDATE cfg_centreonbroker SET daemon = '${daemon}' WHERE config_name = 'central-broker-master'"`,
+      command: setCentralBrokerDaemonCommand(daemon),
       name: 'web'
     });
     cy.execInContainer({
-      command: `${getDatabaseClient()} -u root -pcentreon centreon -N -e "SELECT daemon FROM cfg_centreonbroker WHERE config_name = 'central-broker-master'"`,
+      command: getCentralBrokerDaemonCommand(),
       name: 'web'
     }).then(({ output }) => {
       expect(output.trim().split('\n').pop()).to.equal(daemon);

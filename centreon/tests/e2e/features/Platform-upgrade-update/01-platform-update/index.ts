@@ -3,7 +3,7 @@ import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
 
 import {
   checkPlatformVersion,
-  getCentreonStableMinorVersions,
+  getCentreonMinorVersions,
   getWebDependenciesImage,
   installCentreon
 } from '../common';
@@ -71,7 +71,9 @@ beforeEach(() => {
       url: INTERCEPTORS.api.generate_reload_pollers
     }).as('generateAndReloadPollers');
 
+    // A failed afterEach can leave the previous web container running.
     return cy
+      .stopContainer({ name: 'web' })
       .startContainer({
         command: 'tail -f /dev/null',
         image: getWebDependenciesImage(major_version),
@@ -108,8 +110,15 @@ Given(
         return cy.stopContainer({ name: 'web' }).wrap('skipped');
       }
 
-      return getCentreonStableMinorVersions(major_version).then(
+      return getCentreonMinorVersions(major_version).then(
         (stableMinorVersions) => {
+          // Cloud builds and unreleased majors are not in the stable repositories.
+          if (stableMinorVersions.length === 0) {
+            cy.log(`No stable ${major_version} version is published yet.`);
+
+            return cy.stopContainer({ name: 'web' }).wrap('skipped');
+          }
+
           let minorVersionIndex = 0;
           if (versionFromExpression === 'first minor') {
             // Versions below 24.10.21 aren't installable on MySQL 8.4 (see MON-209081).
@@ -124,12 +133,6 @@ Given(
             switch (versionFromExpression) {
               case 'last stable':
                 minorVersionIndex = stableMinorVersions.length - 1;
-                if (
-                  stableMinorVersions[minorVersionIndex] ===
-                  Number(minor_version)
-                ) {
-                  return cy.stopContainer({ name: 'web' }).wrap('skipped');
-                }
                 break;
               case 'penultimate stable':
                 minorVersionIndex = stableMinorVersions.length - 2;
@@ -145,6 +148,14 @@ Given(
 
               return cy.stopContainer({ name: 'web' }).wrap('skipped');
             }
+          }
+
+          if (stableMinorVersions[minorVersionIndex] >= Number(minor_version)) {
+            cy.log(
+              `${versionFromExpression} version is not older than ${major_version}.${minor_version}.`
+            );
+
+            return cy.stopContainer({ name: 'web' }).wrap('skipped');
           }
 
           cy.log(

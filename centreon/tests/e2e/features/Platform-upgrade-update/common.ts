@@ -10,91 +10,134 @@ const dateBeforeLogin = new Date();
 const localPackageDirectory = 'fixtures/packages';
 const containerPackageDirectory = '/tmp/packages-update-centreon';
 
-const getCentreonPreviousMajorVersion = (majorVersionFrom: string): string => {
-  const match = majorVersionFrom.match(/^(\d+)\.(\d+)$/);
+const updateScriptDirectory = '../../www/install/php';
+
+const parseMajorVersion = (majorVersion: string): [number, number] => {
+  const match = majorVersion.match(/^(\d+)\.(\d+)$/);
 
   if (match === null) {
-    throw new Error(`Cannot parse major version ${majorVersionFrom}`);
+    throw new Error(`Cannot parse major version ${majorVersion}`);
   }
 
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-
-  if (month <= 4) {
-    return `${year - 1}.10`;
-  }
-
-  return month <= 10 ? `${year}.04` : `${year}.10`;
+  return [Number(match[1]), Number(match[2])];
 };
+
+// On-prem majors are yearly (.10) since 24.10.
+const getOnPremPreviousMajorVersion = (majorVersion: string): string => {
+  const [year, month] = parseMajorVersion(majorVersion);
+
+  if (month > 10) {
+    return `${year}.10`;
+  }
+
+  return year >= 25 || month <= 4 ? `${year - 1}.10` : `${year}.04`;
+};
+
+// Cloud majors are monthly: the previous one is the closest older update script.
+const getCloudPreviousMajorVersion = (
+  majorVersion: string
+): Cypress.Chainable<string> => {
+  const [year, month] = parseMajorVersion(majorVersion);
+
+  return cy
+    .task<Array<string>>('listFilesInDirectory', updateScriptDirectory)
+    .then((files) => {
+      const olderMajorVersions = files
+        .map((file) => file.match(/^Update-(\d+)\.(\d+)\.\d+\.php$/))
+        .filter((match): match is RegExpMatchArray => match !== null)
+        .map((match) => [Number(match[1]), Number(match[2])])
+        .filter(
+          ([fileYear, fileMonth]) =>
+            fileYear * 100 + fileMonth < year * 100 + month
+        )
+        .sort(
+          ([yearA, monthA], [yearB, monthB]) =>
+            yearA * 100 + monthA - (yearB * 100 + monthB)
+        );
+
+      if (olderMajorVersions.length === 0) {
+        throw new Error(`No update script older than ${majorVersion} found.`);
+      }
+
+      const [previousYear, previousMonth] =
+        olderMajorVersions.pop() as Array<number>;
+
+      return `${previousYear}.${String(previousMonth).padStart(2, '0')}`;
+    });
+};
+
+const getCentreonPreviousMajorVersion = (
+  majorVersion: string
+): Cypress.Chainable<string> =>
+  Cypress.env('IS_CLOUD')
+    ? getCloudPreviousMajorVersion(majorVersion)
+    : cy.wrap(getOnPremPreviousMajorVersion(majorVersion));
 
 const getWebDependenciesImage = (majorVersion: string): string =>
   `ghcr.io/centreon/centreon/centreon-web-dependencies-collect:${majorVersion}-${Cypress.env('WEB_IMAGE_OS')}`;
 
-const getCentreonStableMinorVersions = (
-  majorVersion: string
-): Cypress.Chainable => {
-  cy.log(`Getting Centreon stable versions of ${majorVersion}...`);
+const getCentreonMinorVersions = (
+  majorVersion: string,
+  includeUnstable = false
+): Cypress.Chainable<Array<number>> => {
+  cy.log(
+    `Getting Centreon ${includeUnstable ? 'published' : 'stable'} versions of ${majorVersion}...`
+  );
 
+  const isAlmaImage = Cypress.env('WEB_IMAGE_OS').includes('alma');
   let commandResult: Cypress.Chainable;
-  if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
-    commandResult = cy
-      .execInContainer({
-        command: `dnf config-manager --set-disabled 'centreon-*-unstable*' 'centreon-*-testing*'`,
-        name: 'web'
-      })
-      .execInContainer({
-        command: `dnf --showduplicates list centreon-web | grep centreon-web | grep '${majorVersion}' | awk '{ print $2 }' | tr '\n' ' '`,
-        name: 'web'
-      });
+  if (isAlmaImage) {
+    commandResult = cy.execInContainer({
+      command: [
+        ...(includeUnstable
+          ? []
+          : [
+              `dnf config-manager --set-disabled 'centreon-*-unstable*' 'centreon-*-testing*'`
+            ]),
+        `dnf repoquery --quiet --queryformat '%{version} ' centreon-web`
+      ],
+      name: 'web'
+    });
   } else {
-    commandResult = cy
-      .execInContainer({
-        command: [
-          'mv /etc/apt/sources.list.d/centreon-unstable.list /etc/apt/sources.list.d/centreon-unstable.list.bak',
-          'mv /etc/apt/sources.list.d/centreon-testing.list /etc/apt/sources.list.d/centreon-testing.list.bak',
-          'apt-get update'
-        ],
-        name: 'web'
-      })
-      .execInContainer({
-        command: `apt list -a centreon-web | grep '${majorVersion}' | awk '{ print $2 }'`,
-        name: 'web'
-      });
+    commandResult = cy.execInContainer({
+      command: [
+        ...(includeUnstable
+          ? []
+          : [
+              'mv /etc/apt/sources.list.d/centreon-unstable.list /etc/apt/sources.list.d/centreon-unstable.list.bak',
+              'mv /etc/apt/sources.list.d/centreon-testing.list /etc/apt/sources.list.d/centreon-testing.list.bak'
+            ]),
+        'apt-get update',
+        'apt-cache madison centreon-web'
+      ],
+      name: 'web'
+    });
   }
 
   return commandResult.then(({ output }): Cypress.Chainable<Array<number>> => {
-    const stableVersions: Array<number> = [];
+    const versionsRegex = new RegExp(
+      `(?<![\\d.])${majorVersion.replace('.', '\\.')}\\.(\\d+)(?![\\d.])`,
+      'g'
+    );
+    const minorVersions = [...output.matchAll(versionsRegex)].map((result) =>
+      Number(result[1])
+    );
+    cy.log(`available minor versions: ${minorVersions.join(', ')}`);
 
-    const versionsRegex = /\d+\.\d+\.(\d+)/g;
-
-    [...output.matchAll(versionsRegex)].forEach((result) => {
-      cy.log(`available version found: ${majorVersion}.${result[1]}`);
-      stableVersions.push(Number(result[1]));
-    });
-
-    if (stableVersions.length === 0) {
-      throw new Error(
-        `No stable centreon-web ${majorVersion} version found. Output: ${output}`
-      );
-    }
-
-    if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
+    if (!includeUnstable) {
       cy.execInContainer({
-        command: "dnf config-manager --set-enabled 'centreon-*'",
-        name: 'web'
-      });
-    } else {
-      cy.execInContainer({
-        command: [
-          'mv /etc/apt/sources.list.d/centreon-unstable.list.bak /etc/apt/sources.list.d/centreon-unstable.list',
-          'mv /etc/apt/sources.list.d/centreon-testing.list.bak /etc/apt/sources.list.d/centreon-testing.list',
-          'apt-get update'
-        ],
+        command: isAlmaImage
+          ? "dnf config-manager --set-enabled 'centreon-*'"
+          : [
+              'mv /etc/apt/sources.list.d/centreon-unstable.list.bak /etc/apt/sources.list.d/centreon-unstable.list',
+              'mv /etc/apt/sources.list.d/centreon-testing.list.bak /etc/apt/sources.list.d/centreon-testing.list',
+              'apt-get update'
+            ],
         name: 'web'
       });
     }
 
-    return cy.wrap([...new Set(stableVersions)].sort((a, b) => a - b)); // remove duplicates and order
+    return cy.wrap([...new Set(minorVersions)].sort((a, b) => a - b));
   });
 };
 
@@ -105,7 +148,7 @@ interface DatabaseEngine {
 
 const getDatabaseEngine = (): DatabaseEngine => {
   const image = Cypress.env('DATABASE_IMAGE') || '';
-  const match = image.match(/(mariadb|mysql):([\d.]+)/);
+  const match = image.match(/(mariadb|mysql):(\d+\.\d+)/);
 
   if (match === null) {
     throw new Error(
@@ -121,6 +164,20 @@ const isAlma = (): boolean => Cypress.env('WEB_IMAGE_OS').includes('alma');
 // MariaDB 11 no longer ships the mysql client alias.
 const getDatabaseClient = (): string =>
   getDatabaseEngine().type === 'mysql' ? 'mysql' : 'mariadb';
+
+// The database runs inside the web container installed by the scenario.
+const centreonQueryCommand = (query: string): string =>
+  `${getDatabaseClient()} -u root -pcentreon centreon -N -e "${query}"`;
+
+const setCentralBrokerDaemonCommand = (daemon: string): string =>
+  centreonQueryCommand(
+    `UPDATE cfg_centreonbroker SET daemon = '${daemon}' WHERE config_name = 'central-broker-master'`
+  );
+
+const getCentralBrokerDaemonCommand = (): string =>
+  centreonQueryCommand(
+    `SELECT daemon FROM cfg_centreonbroker WHERE config_name = 'central-broker-master'`
+  );
 
 const getAlmaMajorVersion = (): number =>
   Number(Cypress.env('WEB_IMAGE_OS').replace('alma', ''));
@@ -151,6 +208,10 @@ const rootGrantCommands = (engine: DatabaseEngine): Array<string> =>
 
 const getDebianRepoTarget = (): { osType: string; osVersion: string } => {
   switch (Cypress.env('WEB_IMAGE_OS')) {
+    case 'bookworm':
+      return { osType: 'debian', osVersion: '12' };
+    case 'jammy':
+      return { osType: 'ubuntu', osVersion: '22.04' };
     case 'trixie':
       return { osType: 'debian', osVersion: '13' };
     default:
@@ -177,6 +238,7 @@ const installDatabase = (): void => {
       const mysqlVersion = version.replace('.', '');
       command = [
         `dnf install -y https://dev.mysql.com/get/mysql${mysqlVersion}-community-release-el${getAlmaMajorVersion()}-1.noarch.rpm`,
+        // The repository file still points to the 2023 key path.
         'curl -fsSL https://repo.mysql.com/RPM-GPG-KEY-mysql-2025 -o /etc/pki/rpm-gpg/RPM-GPG-KEY-mysql-2023',
         'expiredKey=$(rpm -q gpg-pubkey | grep -i a8d3785c || true); [ -z "$expiredKey" ] || rpm -e $expiredKey',
         'rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-mysql-2023',
@@ -223,7 +285,38 @@ const installDatabase = (): void => {
   cy.execInContainer({ command, name: 'web' });
 };
 
-const installCentreon = (version: string): Cypress.Chainable => {
+const getDebianPackageTarget = (
+  year: number,
+  month: number
+): { packageDistribSuffix: string; phpVersion: string } => {
+  const os = Cypress.env('WEB_IMAGE_OS');
+
+  if (year < 24) {
+    return {
+      packageDistribSuffix: `-${os}`,
+      phpVersion: month < 10 ? '8.1' : '8.2'
+    };
+  }
+  if (year === 24 && month < 10) {
+    return { packageDistribSuffix: `-1~${os}`, phpVersion: '8.1' };
+  }
+
+  switch (os) {
+    case 'bookworm':
+      return { packageDistribSuffix: '-*+deb12u1', phpVersion: '8.2' };
+    case 'jammy':
+      return { packageDistribSuffix: '-*-0ubuntu.22.04', phpVersion: '8.2' };
+    case 'trixie':
+      return { packageDistribSuffix: '-*+deb13u1', phpVersion: '8.4' };
+    default:
+      throw new Error(`Distrib ${os} not managed in update/upgrade tests.`);
+  }
+};
+
+const installCentreon = (
+  version: string,
+  includeUnstable = false
+): Cypress.Chainable => {
   cy.log(`installing version ${version}...`);
 
   const versionMatches = version.match(/(\d+)\.(\d+)\.(\d+)/);
@@ -260,7 +353,11 @@ const installCentreon = (version: string): Cypress.Chainable => {
 
     cy.execInContainer({
       command: [
-        "dnf config-manager --set-disabled 'centreon-*-unstable*' 'centreon-*-testing*'",
+        ...(includeUnstable
+          ? []
+          : [
+              "dnf config-manager --set-disabled 'centreon-*-unstable*' 'centreon-*-testing*'"
+            ]),
         `${dnfInstall} centreon-web-${version} centreon-poller-${version}`,
         `${dnfInstall} centreon-broker-cbd`,
         "echo 'date.timezone = Europe/Paris' > /etc/php.d/centreon.ini",
@@ -274,31 +371,11 @@ const installCentreon = (version: string): Cypress.Chainable => {
       name: 'web'
     });
   } else {
-    let packageDistribPrefix: string;
-    let packageDistribName: string;
-
-    if (Number(versionMatches[1]) < 24) {
-      packageDistribPrefix = '-';
-      packageDistribName = Cypress.env('WEB_IMAGE_OS');
-    } else if (
-      Number(versionMatches[1]) === 24 &&
-      Number(versionMatches[2]) < 10
-    ) {
-      packageDistribPrefix = '-1~';
-      packageDistribName = Cypress.env('WEB_IMAGE_OS');
-    } else if (Cypress.env('WEB_IMAGE_OS') === 'bookworm') {
-      packageDistribPrefix = '-*+';
-      packageDistribName = 'deb12u1';
-    } else if (Cypress.env('WEB_IMAGE_OS') === 'jammy') {
-      packageDistribPrefix = '-*-';
-      packageDistribName = '0ubuntu.22.04';
-    } else {
-      throw new Error(
-        `Distrib ${Cypress.env('WEB_IMAGE_OS')} not managed in update/upgrade tests.`
-      );
-    }
-
-    const packageVersionSuffix = `${version}${packageDistribPrefix}${packageDistribName}`;
+    const { packageDistribSuffix, phpVersion } = getDebianPackageTarget(
+      Number(versionMatches[1]),
+      Number(versionMatches[2])
+    );
+    const packageVersionSuffix = `${version}${packageDistribSuffix}`;
     // centreon-perl-libs is left to apt: it follows the gorgone release cadence
     const packagesToInstall = [
       `centreon-poller='${packageVersionSuffix}'`,
@@ -317,10 +394,6 @@ const installCentreon = (version: string): Cypress.Chainable => {
     if (Number(versionMatches[1]) < 24) {
       packagesToInstall.push(`centreon-web-apache=${packageVersionSuffix}`);
     }
-    const phpVersion =
-      Number(versionMatches[1]) <= 24 && Number(versionMatches[2]) < 10
-        ? '8.1'
-        : '8.2';
 
     cy.execInContainer({
       command: [
@@ -429,6 +502,16 @@ const installCentreon = (version: string): Cypress.Chainable => {
     });
 };
 
+// An upgrade starts from the previous major image, which may enable an older php stream.
+const switchToRequiredPhpStream = [
+  `requiredPhp=$(rpm -qp --requires ${containerPackageDirectory}/centreon-web-[0-9]*.rpm | sed -n 's/^php-common >= \\([0-9]*\\.[0-9]*\\).*/\\1/p' | head -n 1)`,
+  '[ -n "$requiredPhp" ] || { echo "Cannot read the php version required by centreon-web" >&2; exit 1; }',
+  `[ "$(rpm -q --queryformat '%{VERSION}' php-common | cut -d . -f 1,2)" = "$requiredPhp" ] && exit 0`,
+  'if [ "$requiredPhp" = "8.2" ]; then dnf module reset -y php && dnf module enable -y php:8.2; exit; fi',
+  'rpm -q remi-release || dnf install -y https://rpms.remirepo.net/enterprise/remi-release-9.rpm',
+  'dnf module -y switch-to "php:remi-$requiredPhp/common"'
+].join('; ');
+
 const updatePlatformPackages = (): Cypress.Chainable => {
   return cy
     .copyToContainer({
@@ -486,8 +569,15 @@ const updatePlatformPackages = (): Cypress.Chainable => {
           ];
           break;
         case 'alma9':
+          installCommands = [
+            ...installCommands,
+            `rm -f ${containerPackageDirectory}/centreon{,-central,-mariadb,-mysql}-${major_version}*.rpm`,
+            switchToRequiredPhpStream,
+            `dnf install -y ${containerPackageDirectory}/*.rpm`
+          ];
+          break;
         case 'alma10':
-          // The dependencies image already provides the php version required by centreon-web.
+          // el10 has no dnf modules: the dependencies image provides the php version.
           installCommands = [
             ...installCommands,
             `rm -f ${containerPackageDirectory}/centreon{,-central,-mariadb,-mysql}-${major_version}*.rpm`,
@@ -797,12 +887,13 @@ export {
   checkPlatformVersion,
   containerPackageDirectory,
   dateBeforeLogin,
+  getCentralBrokerDaemonCommand,
+  getCentreonMinorVersions,
   getCentreonPreviousMajorVersion,
-  getCentreonStableMinorVersions,
-  getDatabaseClient,
   getWebDependenciesImage,
   insertResources,
   installCentreon,
   localPackageDirectory,
+  setCentralBrokerDaemonCommand,
   updatePlatformPackages
 };

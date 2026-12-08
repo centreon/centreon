@@ -249,17 +249,33 @@ When('the hard state has been reached', () => {
       }
     ]);
   } else {
-    // One count query: a condition per service made the logged query exhaust the browser memory
-    cy.waitUntil(
-      () =>
-        cy
-          .requestOnDatabase({
-            database: 'centreon_storage',
-            query: `SELECT COUNT(resource_id) AS count_services FROM resources WHERE enabled = 1 AND type = 0 AND name REGEXP '^service_[0-9]+$' AND CAST(SUBSTRING(name, 9) AS UNSIGNED) BETWEEN 13 AND 999 AND status = 0 AND status_confirmed = 1`
-          })
-          .then(([rows]) => rows[0].count_services >= 987),
-      { interval: 5000, timeout: 600000 }
-    );
+    cy.fixture('notifications/payload-check.json').then((payloadCheck) => {
+      // One count query: a condition per service made the logged query exhaust the browser memory
+      cy.waitUntil(
+        () =>
+          cy
+            .requestOnDatabase({
+              database: 'centreon_storage',
+              query: `SELECT COUNT(resource_id) AS count_services FROM resources WHERE enabled = 1 AND type = 0 AND name REGEXP '^service_[0-9]+$' AND CAST(SUBSTRING(name, 9) AS UNSIGNED) BETWEEN 13 AND 999 AND status = 0 AND status_confirmed = 1`
+            })
+            .then(([rows]) => {
+              if (rows[0].count_services >= 987) {
+                return true;
+              }
+
+              // Checks sent while the engine reloads are lost: send them again.
+              return cy
+                .request({
+                  body: payloadCheck,
+                  method: 'POST',
+                  timeout: 120000,
+                  url: '/centreon/api/latest/monitoring/resources/check'
+                })
+                .then(() => false);
+            }),
+        { interval: 20000, timeout: 600000 }
+      );
+    });
   }
 });
 
