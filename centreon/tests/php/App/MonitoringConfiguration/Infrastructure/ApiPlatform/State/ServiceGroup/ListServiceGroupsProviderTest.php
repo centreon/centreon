@@ -109,11 +109,44 @@ final class ListServiceGroupsProviderTest extends ApiTestCase
         self::assertSame(["web-2-{$this->tag}", "web-1-{$this->tag}", "front-{$this->tag}"], $this->names($query));
         self::assertSame(["web-1-{$this->tag}", "front-{$this->tag}"], $this->names([...$query, 'activated' => 'true']));
         self::assertSame(["front-{$this->tag}"], $this->names([...$query, 'alias' => ['lk' => 'services']]));
+        self::assertSame(["web-2-{$this->tag}"], $this->names([...$query, 'activated' => 'false']));
+        self::assertSame(
+            ["web-1-{$this->tag}", "front-{$this->tag}", "web-2-{$this->tag}"],
+            $this->names(['name' => ['lk' => $this->tag], 'search' => 'web', 'sort' => ['activated' => 'desc', 'name' => 'desc']]),
+        );
 
         $page = $this->request('GET', self::URI, ['query' => [...$query, 'page' => '2', 'itemsPerPage' => '2']])->toArray();
         self::assertSame(3, $page['totalItems']);
         Assert::isList($page['member']);
         self::assertSame(["front-{$this->tag}"], array_column($page['member'], 'name'));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function provideEmptyTextFilters(): iterable
+    {
+        yield 'search' => [['search' => '']];
+
+        yield 'name[lk]' => [['name' => ['lk' => '']]];
+
+        yield 'alias[lk]' => [['alias' => ['lk' => '']]];
+    }
+
+    /**
+     * @param array<string, mixed> $emptyFilter
+     */
+    #[DataProvider('provideEmptyTextFilters')]
+    public function testAnEmptyTextFilterIsIgnored(array $emptyFilter): void
+    {
+        $this->insertServiceGroup("a-{$this->tag}", alias: "alias-{$this->tag}");
+        $this->insertServiceGroup("b-{$this->tag}", alias: "alias-{$this->tag}");
+        $this->login();
+
+        // the tag stays filtered on through the other text filter
+        $tagFilter = isset($emptyFilter['name']) ? ['alias' => ['lk' => $this->tag]] : ['name' => ['lk' => $this->tag]];
+
+        self::assertSame(["a-{$this->tag}", "b-{$this->tag}"], $this->names([...$tagFilter, ...$emptyFilter]));
     }
 
     /**
@@ -151,6 +184,8 @@ final class ListServiceGroupsProviderTest extends ApiTestCase
         yield 'name without operator' => [['name' => 'web']];
 
         yield 'sort on an unknown field' => [['sort' => ['alias' => 'asc']]];
+
+        yield 'sort in an unknown direction' => [['sort' => ['name' => 'up']]];
     }
 
     /**

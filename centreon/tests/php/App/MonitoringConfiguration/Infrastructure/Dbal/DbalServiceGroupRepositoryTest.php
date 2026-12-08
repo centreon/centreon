@@ -279,6 +279,10 @@ final class DbalServiceGroupRepositoryTest extends KernelTestCase
 
         self::assertSame(["{$this->tag}-50%"], $this->names($this->repository->findAll($criteria->withNameOrAlias('50%'))));
         self::assertSame(["{$this->tag}-500"], $this->names($this->repository->findAll($criteria->withAlias('a_b'))));
+
+        $this->insertServiceGroup("{$this->tag}-backslash", alias: 'c\\d');
+        $this->insertServiceGroup("{$this->tag}-plain", alias: 'cd');
+        self::assertSame(["{$this->tag}-backslash"], $this->names($this->repository->findAll($criteria->withAlias('c\\d'))));
         self::assertSame(["{$this->tag}-50%"], $this->names($this->repository->findAll(ServiceGroupCriteria::unscoped()->withName("{$this->tag}-50%"))));
     }
 
