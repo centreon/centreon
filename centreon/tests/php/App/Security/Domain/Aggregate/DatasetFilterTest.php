@@ -1,0 +1,76 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace Tests\App\Security\Domain\Aggregate;
+
+use App\Security\Domain\Aggregate\DatasetFilter;
+use App\Security\Domain\Aggregate\DatasetFilterId;
+use App\Security\Domain\Aggregate\DatasetId;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class DatasetFilterTest extends TestCase
+{
+    public function testOnlyAServiceGroupFilterIsOnServiceGroups(): void
+    {
+        self::assertTrue($this->filter(type: 'servicegroup')->isOnServiceGroups());
+        self::assertFalse($this->filter(type: 'hostgroup')->isOnServiceGroups());
+        self::assertFalse($this->filter(type: 'all')->isOnServiceGroups());
+        self::assertFalse($this->filter(type: null)->isOnServiceGroups());
+    }
+
+    /**
+     * @return iterable<string, array{?string, string}>
+     */
+    public static function provideResourceIds(): iterable
+    {
+        yield 'appended last' => ['3,4', '3,4,7'];
+
+        yield 'already listed' => ['3,7,4', '3,7,4'];
+
+        yield 'duplicates dropped, first place kept' => ['4,3,4,3', '4,3,7'];
+
+        yield 'duplicates dropped when already listed' => ['7,3,7', '7,3'];
+
+        yield 'listed with spaces' => [' 7 ,3', ' 7 ,3'];
+
+        yield 'listed with a leading zero' => ['3,07', '3,07'];
+
+        yield 'not a number' => ['7abc', '7abc,7'];
+
+        yield 'empty' => ['', ',7'];
+
+        yield 'unset' => [null, ',7'];
+    }
+
+    #[DataProvider('provideResourceIds')]
+    public function testItAddsTheResourceIdOnceAndDropsDuplicates(?string $stored, string $expected): void
+    {
+        self::assertSame($expected, $this->filter(resourceIds: $stored)->resourceIdsWith(7));
+    }
+
+    private function filter(?string $type = 'servicegroup', ?string $resourceIds = '3'): DatasetFilter
+    {
+        return new DatasetFilter(new DatasetFilterId(1), new DatasetId(2), 'dataset_for_rule_5_1', $type, $resourceIds);
+    }
+}
