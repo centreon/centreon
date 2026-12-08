@@ -69,7 +69,8 @@ change out of reach of these checks.
 
 The rules a migration follows (released migrations, base SQL, module scripts, secrets, logging) are in the
 [upgrade guide](../doc/php/guide/upgrade.md). The engine logs each set and each migration to
-`<APP_ENV>.upgrade.log`, in the Centreon log directory, like the legacy scripts.
+`<APP_ENV>.upgrade.log`, in the Centreon log directory, like the legacy scripts. Every line of a run carries its
+`run_id` (in `extra`): filter on it to read one update, wizard steps and module processes included.
 
 ## Operating
 

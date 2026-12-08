@@ -79,11 +79,30 @@ final class MigrationStepLogger extends AbstractLogger
             $context['migration_version'] = $context['version'];
             unset($context['version']);
         }
+        if ($migration instanceof AbstractMigration) {
+            $context['migration_version'] ??= $migration::class;
+            unset($context['migration']);
+        }
+
+        // Doctrine times a migration in "time", a query and a whole run in "duration", both in milliseconds.
+        foreach (['time', 'duration'] as $durationKey) {
+            if (is_int($context[$durationKey] ?? null) || is_float($context[$durationKey] ?? null)) {
+                $context['duration_ms'] = (int) round($context[$durationKey]);
+                unset($context[$durationKey]);
+            }
+        }
+
+        // Only the line ending a migration names its direction.
+        $status = match (true) {
+            $skipped || in_array($level, self::FAILURE_LEVELS, true) => 'failure',
+            array_key_exists('direction', $context) => 'completed',
+            default => 'running',
+        };
 
         $this->logger->log($level, strtr((string) $message, $replacements), [
             ...$context,
             'event' => 'upgrade.migration',
-            'status' => $skipped || in_array($level, self::FAILURE_LEVELS, true) ? 'failure' : 'running',
+            'status' => $status,
             'version' => $this->platformVersion,
             'step' => $this->step,
         ]);

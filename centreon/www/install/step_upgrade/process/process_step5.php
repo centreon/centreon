@@ -22,6 +22,7 @@
 session_start();
 require_once __DIR__ . '/../../../../bootstrap.php';
 require_once '../../steps/functions.php';
+adoptUpgradeRunId();
 
 use Adaptation\Log\LoggerUpgrade;
 use Core\Platform\Application\Repository\WriteUpdateRepositoryInterface;

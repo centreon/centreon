@@ -37,7 +37,8 @@ Write the migration as follows:
 - The engine runs on its own connection, on which DBAL detects the actual server (MySQL or MariaDB): the DoctrineBundle connections declare `DATABASE_SERVER_VERSION`, a MariaDB server by default.
 - The upgrade log reads as one with the legacy scripts: the lines of a set carry `event`, `status`, `version` and `step`.
   - Each set runs as an upgrade step (`migrations:realtime`, `migrations_rollback:configuration`), logged through `UpgradeLoggerInterface` as `upgrade.step`, `upgrade.step_completed` (with `duration_ms`) or `upgrade.step_failure`.
-  - Each Doctrine log line becomes an `upgrade.migration` line of that step, the description and duration of a migration included.
+  - Each Doctrine log line becomes an `upgrade.migration` line of that step: the one ending a migration is `completed`, with its `duration_ms`.
+  - Every line of a run carries its `run_id`, which the upgrade wizard keeps across its steps and the processes a run starts inherit.
 - A failed write to the upgrade log never fails an upgrade, as with `LoggerUpgrade`. The file is group-writable (`0664`).
 - Idempotency, revert scripts and the relevance of the traced decisions are checked in review only.
 - The usage details live in [`migrations/README.md`](../../../migrations/README.md).

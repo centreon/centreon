@@ -26,7 +26,9 @@ namespace Tests\App\Upgrade\Infrastructure\Legacy;
 use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\Model\ConnectionConfig;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
+use Adaptation\Log\LoggerUpgrade;
 use App\Kernel;
+use App\Shared\Infrastructure\Logging\UpgradeRunIdProcessor;
 use Core\Platform\Application\Repository\UpdateLockerRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
@@ -292,6 +294,32 @@ final class WizardStepsTest extends TestCase
 
         self::assertSame('--not-an-option', $version);
         self::assertGreaterThan(0, $logged, 'The fallback is logged');
+    }
+
+    public function testTheUpgradeWizardLogsUnderTheRunItStarted(): void
+    {
+        $logDirectory = sys_get_temp_dir() . '/wizard-steps-' . bin2hex(random_bytes(8));
+        $filesystem = new Filesystem();
+        $filesystem->mkdir($logDirectory);
+
+        try {
+            $inherited = $this->runCode(\sprintf(
+                "define('_CENTREON_LOG_', %s); \$_SESSION = ['UPGRADE_RUN_ID' => 'run-of-the-wizard']; include 'www/install/steps/functions.php'; "
+                . "adoptUpgradeRunId(); %s::create()->info('26.12.0', 'a wizard step'); echo getenv('%s');",
+                var_export($logDirectory, true),
+                LoggerUpgrade::class,
+                UpgradeRunIdProcessor::ENV,
+            ));
+            $logged = '';
+            foreach (glob($logDirectory . '/*.upgrade.log') ?: [] as $log) {
+                $logged .= (string) file_get_contents($log);
+            }
+
+            self::assertSame('run-of-the-wizard', $inherited, 'The processes a step starts log under the same run');
+            self::assertStringContainsString('"run_id":"run-of-the-wizard"', $logged);
+        } finally {
+            $filesystem->remove($logDirectory);
+        }
     }
 
     /**
