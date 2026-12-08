@@ -51,6 +51,7 @@ it('should return every permission as active when the user is an admin', functio
             'configuration_host_write',
             'configuration_host_template_write',
             'configuration_service_write',
+            'configuration_service_group_write',
             'see_check_commands',
             'manage_check_commands',
             'see_notification_commands',
@@ -97,6 +98,7 @@ it(
     'host write' => [Contact::ROLE_CONFIGURATION_HOSTS_WRITE, 'configuration_host_write'],
     'host template write' => [Contact::ROLE_CONFIGURATION_HOSTS_TEMPLATES_READ_WRITE, 'configuration_host_template_write'],
     'service write' => [Contact::ROLE_CONFIGURATION_SERVICES_WRITE, 'configuration_service_write'],
+    'service group write' => [Contact::ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_READ_WRITE, 'configuration_service_group_write'],
     'see check commands' => [Contact::ROLE_SEE_CHECK_COMMANDS, 'see_check_commands'],
     'manage check commands' => [Contact::ROLE_MANAGE_CHECK_COMMANDS, 'manage_check_commands'],
     'see notification commands' => [Contact::ROLE_SEE_NOTIFICATION_COMMANDS, 'see_notification_commands'],
@@ -118,4 +120,28 @@ it('should return the permission when the user has the corresponding topology ro
     $response = ($this->useCase)($this->user);
 
     expect(($this->getPermissionNames)($response))->toBe(['configuration_host_write']);
+});
+
+it('should not return the service group write permission for the read-only service groups topology role', function (): void {
+    $this->user->method('isAdmin')->willReturn(false);
+    $this->user->method('hasRole')->willReturn(false);
+    $this->user->method('hasTopologyRole')->willReturnCallback(
+        static fn (string $role): bool => $role === Contact::ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_READ
+    );
+
+    $response = ($this->useCase)($this->user);
+
+    expect($response->permissions)->toBe([]);
+});
+
+it('should return the service group write permission for the read-write service groups topology role', function (): void {
+    $this->user->method('isAdmin')->willReturn(false);
+    $this->user->method('hasRole')->willReturn(false);
+    $this->user->method('hasTopologyRole')->willReturnCallback(
+        static fn (string $role): bool => $role === Contact::ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_READ_WRITE
+    );
+
+    $response = ($this->useCase)($this->user);
+
+    expect(($this->getPermissionNames)($response))->toBe(['configuration_service_group_write']);
 });

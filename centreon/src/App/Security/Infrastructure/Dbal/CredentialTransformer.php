@@ -35,7 +35,9 @@ use App\MonitoringConfiguration\Domain\Security\HostSeverityPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostTemplatePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\NotificationContactPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\PollerPermissionEnum;
+use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServiceCategoryPermissionEnum;
+use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\TimePeriodPermissionEnum;
 use App\Security\Domain\Aggregate\Credential;
@@ -63,6 +65,9 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_CONFIGURATION_SERVICES_CATEGORIES_RW' => ServiceCategoryPermissionEnum::CanWrite->value,
         'ROLE_CONFIGURATION_SERVICES_SERVICES_BY_HOST_R' => ServicePermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_SERVICES_SERVICES_BY_HOST_RW' => ServicePermissionEnum::CanReadAndWrite->value,
+        'ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_R' => ServiceGroupPermissionEnum::CanRead->value,
+        'ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_RW' => ServiceGroupPermissionEnum::CanReadAndWrite->value,
+        'ROLE_ADMINISTRATION_ACL_RESOURCE_ACCESS_MANAGEMENT_RW' => ResourceAccessRulePermissionEnum::CanReadAndWrite->value,
         'ROLE_CONFIGURATION_POLLERS_GLOBAL_MACROS_RW' => GlobalMacroPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_COMMANDS_CONNECTORS_R' => ConnectorPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_COMMANDS_CONNECTORS_RW' => ConnectorPermissionEnum::CanReadAndWrite->value,
