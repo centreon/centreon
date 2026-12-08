@@ -428,6 +428,45 @@ class Service extends AbstractService
     }
 
     /**
+     * Load the rows of the services linked to the given hosts of the poller, instead of the rows of
+     * every service of the poller at once: with releaseAfterLastGeneration(), only the rows of the
+     * hosts being generated are then held in memory.
+     * A row already cached is kept as is: it may already be enriched by the generation for an
+     * earlier host, or reduced after its last generation.
+     *
+     * @param list<int> $hostIds
+     *
+     * @throws PDOException
+     */
+    public function loadServicesOfHosts(array $hostIds): void
+    {
+        $this->done_cache = 1;
+        if ($hostIds === []) {
+            return;
+        }
+        $placeholders = [];
+        foreach (array_values($hostIds) as $index => $hostId) {
+            $placeholders[":host_id_{$index}"] = (int) $hostId;
+        }
+        $query = "SELECT {$this->attributes_select} FROM host_service_relation, service "
+            . 'LEFT JOIN extended_service_information ON extended_service_information.service_service_id = '
+            . 'service.service_id WHERE host_service_relation.host_host_id IN ('
+            . implode(', ', array_keys($placeholders)) . ') '
+            . "AND host_service_relation.service_service_id = service.service_id AND service_activate = '1'";
+        $stmt = $this->backend_instance->db->prepare($query);
+        foreach ($placeholders as $placeholder => $hostId) {
+            $stmt->bindValue($placeholder, $hostId, PDO::PARAM_INT);
+        }
+        $stmt->execute();
+
+        while (($value = $stmt->fetch(PDO::FETCH_ASSOC))) {
+            if (! isset($this->service_cache[$value['service_id']])) {
+                $this->service_cache[$value['service_id']] = $value;
+            }
+        }
+    }
+
+    /**
      * @throws PDOException
      * @return void
      */

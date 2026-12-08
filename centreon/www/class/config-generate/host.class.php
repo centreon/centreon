@@ -51,6 +51,9 @@ class Host extends AbstractHost
         'host_name' => true,
     ];
 
+    /** Number of hosts whose service rows are loaded by one query during the generation. */
+    private const SERVICE_LOADING_BATCH_SIZE = 1000;
+
     /** @var array */
     protected $hosts_by_name = [];
 
@@ -263,8 +266,21 @@ class Host extends AbstractHost
             $allServiceAndTemplateIds
         );
 
-        // ---- Per-host loop (uses only pre-loaded data, no additional queries) ----
+        // ---- Per-host loop (uses only pre-loaded data, plus one query per batch of hosts) ----
+        $serviceInstance = Service::getInstance($this->dependencyInjector);
+        $hostIdBatches = array_chunk(array_keys($this->hosts), self::SERVICE_LOADING_BATCH_SIZE);
+        $nextBatch = 0;
+        $hostsLeftInBatch = 0;
         foreach ($this->hosts as $host_id => &$host) {
+            // Load the service rows of the next hosts only when reaching them, so that the rows of
+            // the whole poller are never held in memory at the same time.
+            if ($hostsLeftInBatch === 0) {
+                $serviceInstance->loadServicesOfHosts($hostIdBatches[$nextBatch]);
+                $hostsLeftInBatch = count($hostIdBatches[$nextBatch]);
+                ++$nextBatch;
+            }
+            --$hostsLeftInBatch;
+
             $this->hosts_by_name[$host['host_name']] = $host_id;
             $host['host_id'] = $host_id;
 
