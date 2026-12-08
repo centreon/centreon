@@ -27,34 +27,36 @@ use App\MonitoringConfiguration\Application\Command\CheckOptionsChanges;
 use App\MonitoringConfiguration\Application\Command\DataProcessingChanges;
 use App\MonitoringConfiguration\Application\Command\ExtendedInformationsChanges;
 use App\MonitoringConfiguration\Application\Command\ListChange;
+use App\MonitoringConfiguration\Application\Command\MacroChanges;
 use App\MonitoringConfiguration\Application\Command\NotificationsChanges;
 use App\MonitoringConfiguration\Application\Command\PatchHostCommand;
 use App\MonitoringConfiguration\Application\Command\SchedulingOptionsChanges;
 use App\MonitoringConfiguration\Domain\Aggregate\Command\CommandId;
 use App\MonitoringConfiguration\Domain\Aggregate\ContactGroup\ContactGroupId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\GeoCoordinates;
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostAddress;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostAlias;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\SnmpVersionEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\HostAlias;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacroId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostSeverity\HostSeverityId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactId;
+use App\MonitoringConfiguration\Domain\Aggregate\NotificationOptionEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\MonitoringConfiguration\Domain\Aggregate\SnmpVersionEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\TimePeriod\TimePeriodId;
 use App\MonitoringConfiguration\Domain\Aggregate\Timezone\TimezoneId;
-use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Dto\CreateHostExtendedInformationsInput;
-use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Dto\CreateHostSchedulingOptionsInput;
-use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Dto\DataProcessingInput;
-use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Dto\PatchHostCheckOptionsInput;
-use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Dto\PatchHostInput;
-use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Dto\PatchHostNotificationsInput;
-use App\MonitoringConfiguration\Infrastructure\ApiPlatform\EnumResolver\NotificationOptionEnumResolver;
-use App\Security\Domain\Aggregate\UserId;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\CreateHostExtendedInformationsInput;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\CreateHostSchedulingOptionsInput;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\DataProcessingInput;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\PatchHostCheckOptionsInput;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\PatchHostInput;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\PatchHostNotificationsInput;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\Aggregate\TriStateEnum;
 use App\Shared\Domain\NoValue;
 use App\Shared\Infrastructure\ApiPlatform\RequestPayload;
@@ -67,16 +69,20 @@ use Webmozart\Assert\Assert;
  */
 final readonly class PatchHostCommandFactory
 {
+    public function __construct(
+        private HostMacroTransformer $macroTransformer,
+    ) {
+    }
+
     public function create(
         HostId $id,
-        int $updatedBy,
-        ?UserId $viewerId,
+        ActingUser $actor,
         PatchHostInput $input,
         RequestPayload $payload,
     ): PatchHostCommand {
         return new PatchHostCommand(
             id: $id,
-            updatedBy: $updatedBy,
+            actor: $actor,
             activated: $this->provided($payload, 'activated', fn (): bool => $this->required($input->activated)),
             name: $this->provided($payload, 'name', fn (): HostName => new HostName($this->required($input->name))),
             address: $this->provided($payload, 'address', fn (): HostAddress => new HostAddress($this->required($input->address))),
@@ -121,8 +127,8 @@ final readonly class PatchHostCommandFactory
             contactGroupIds: $input->notifications instanceof PatchHostNotificationsInput
                 ? $this->listChange($payload->section('notifications'), 'contact_groups', $input->notifications->contactGroups, $input->notifications->contactGroupsToAdd, $input->notifications->contactGroupsToRemove, static fn (int $id): ContactGroupId => new ContactGroupId($id))
                 : new NoValue(),
+            macros: $this->macroChanges($payload->section('check_options'), $input->checkOptions),
             deployServicesFromTemplates: $input->createServicesLinkedToTemplates ?? false,
-            viewerId: $viewerId,
         );
     }
 
@@ -174,11 +180,25 @@ final readonly class PatchHostCommandFactory
         );
     }
 
+    private function macroChanges(RequestPayload $sent, ?PatchHostCheckOptionsInput $data): NoValue|MacroChanges
+    {
+        if (! $data instanceof PatchHostCheckOptionsInput) {
+            return new NoValue();
+        }
+
+        return match (true) {
+            $sent->has('macros') => MacroChanges::replace(array_map($this->macroTransformer->toChange(...), array_values($data->macros))),
+            $sent->has('macros_to_upsert') => MacroChanges::upsert(array_map($this->macroTransformer->toChange(...), array_values($data->macrosToUpsert))),
+            $sent->has('macros_to_remove') => MacroChanges::remove(array_map(static fn (int $id): HostMacroId => new HostMacroId($id), array_values($data->macrosToRemove))),
+            default => new NoValue(),
+        };
+    }
+
     private function notifications(PatchHostNotificationsInput $data, RequestPayload $sent): NotificationsChanges
     {
         return new NotificationsChanges(
             enabled: $this->provided($sent, 'enabled', static fn (): TriStateEnum => $data->enabled !== null ? TriStateEnum::from($data->enabled) : TriStateEnum::UseDefault),
-            options: $this->listChange($sent, 'options', $data->options, $data->optionsToAdd, $data->optionsToRemove, NotificationOptionEnumResolver::toDomain(...)),
+            options: $this->listChange($sent, 'options', $data->options, $data->optionsToAdd, $data->optionsToRemove, NotificationOptionEnum::from(...)),
             interval: $this->provided($sent, 'interval', static fn (): ?int => $data->interval),
             periodId: $this->provided($sent, 'timeperiod_id', static fn (): ?TimePeriodId => $data->timeperiodId !== null ? new TimePeriodId($data->timeperiodId) : null),
             firstDelay: $this->provided($sent, 'first_delay', static fn (): ?int => $data->firstDelay),

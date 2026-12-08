@@ -26,14 +26,13 @@ on:
       - ".version"
       - ".version.centreon-open-tickets"
       - "centreon-open-tickets/**"
+      - "php-tools/**"
   push:
     branches:
       - develop
       - dev-[2-9][0-9].[0-9][0-9].x
       - master
       - "[2-9][0-9].[0-9][0-9].x"
-      - "release-[2-9][0-9].[0-9][0-9]-next"
-      - "hotfix-[2-9][0-9].[0-9][0-9]-next"
     paths:
       - ".version"
       - ".version.centreon-open-tickets"
@@ -47,6 +46,9 @@ env:
 
 jobs:
   dependency-scan:
+    permissions:
+      contents: read
+      pull-requests: write
     uses: centreon/security-tools/.github/workflows/dependency-analysis.yml@main
 
   dispatch-to-maintenance-branches:
@@ -55,10 +57,15 @@ jobs:
       github.event_name == 'schedule' &&
       github.ref_name == 'develop' &&
       github.event.pull_request.head.repo.fork != true
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: write
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Select maintenance branch and run nightly workflow on it
         uses: ./.github/actions/dispatch-to-maintenance-branch
@@ -67,6 +74,9 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   get-environment:
+    permissions:
+      contents: read
+      pull-requests: write
     needs: [dependency-scan]
     if: github.event.pull_request.head.repo.fork != true
     uses: ./.github/workflows/get-environment.yml
@@ -76,7 +86,9 @@ jobs:
       labels: ${{ inputs.labels || '' }}
 
   check-version-consistency:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     needs: [get-environment]
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
@@ -89,6 +101,8 @@ jobs:
       widget_file: centreon-open-tickets/widgets/open-tickets/configs.xml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Check ${{ env.version_file }}
         uses: ./.github/actions/check-version-consistency
@@ -109,6 +123,8 @@ jobs:
           version: ${{ env.version }}
 
   changes:
+    permissions:
+      contents: read
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
       needs.get-environment.outputs.stability != 'stable' &&
@@ -138,6 +154,7 @@ jobs:
         "centreon-open-tickets/phpstan.*"
         "centreon-open-tickets/rector.*"
         "centreon-open-tickets/tests/php/**"
+        "php-tools/**"
       e2e_test_paths: |
         "centreon-open-tickets/tests/e2e/**"
       is_nightly: ${{ needs.get-environment.outputs.is_nightly }}
@@ -145,7 +162,9 @@ jobs:
       labels: ${{ needs.get-environment.outputs.labels }}
 
   backend-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     needs: [get-environment, changes]
     if: |
       needs.changes.outputs.trigger_backend_testing == 'true' &&
@@ -155,6 +174,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
@@ -162,7 +183,7 @@ jobs:
           php-version: ${{ needs.get-environment.outputs.php_version }}
           coverage: none
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Install dependencies for PHP quality tools
         run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress --quiet --no-scripts
@@ -182,23 +203,47 @@ jobs:
           files: |
             **/*.php
 
+      - name: Get changed PHP tools files
+        id: changed-php-tools
+        uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
+        with:
+          use_rest_api: ${{ github.event_name == 'pull_request' }}
+          files: |
+            php-tools/**
+
       - name: 🛠️ Rector checks
-        if: steps.changed-php.outputs.any_changed == 'true'
+        if: steps.changed-php.outputs.any_changed == 'true' || steps.changed-php-tools.outputs.any_changed == 'true'
         working-directory: centreon-open-tickets
         env:
           PHP_DIFF_FILES: ${{ steps.changed-php.outputs.all_changed_files }}
+          PHP_TOOLS_CHANGED: ${{ steps.changed-php-tools.outputs.any_changed }}
         run: |
-          echo "Run of these Rector tests: rector:legacy on diff" && set -e
-          composer rector:diff
+          set -e
+          if [ "$PHP_TOOLS_CHANGED" = "true" ]; then
+            echo "php-tools changed: run Rector on the whole module"
+            composer rector
+          else
+            echo "Run of these Rector tests: rector:legacy on diff"
+            composer rector:diff
+          fi
+        shell: bash
 
       - name: 🧹 PHP-CS-Fixer checks
-        if: steps.changed-php.outputs.any_changed == 'true'
+        if: steps.changed-php.outputs.any_changed == 'true' || steps.changed-php-tools.outputs.any_changed == 'true'
         working-directory: centreon-open-tickets
         env:
           PHP_DIFF_FILES: ${{ steps.changed-php.outputs.all_changed_files }}
+          PHP_TOOLS_CHANGED: ${{ steps.changed-php-tools.outputs.any_changed }}
         run: |
-          echo "Run of these PHP-CS-Fixer tests: cs:legacy on diff" && set -e
-          composer cs:diff
+          set -e
+          if [ "$PHP_TOOLS_CHANGED" = "true" ]; then
+            echo "php-tools changed: run PHP-CS-Fixer on the whole module"
+            composer cs
+          else
+            echo "Run of these PHP-CS-Fixer tests: cs:legacy on diff"
+            composer cs:diff
+          fi
+        shell: bash
 
       - name: Restore PHPStan result cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -241,9 +286,13 @@ jobs:
           run_task legacy:test
 
           exit $exit_code
+        shell: bash
 
   backend-unit-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      checks: write
     needs: [get-environment, changes]
     if: |
       needs.changes.outputs.trigger_backend_testing == 'true' &&
@@ -253,6 +302,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
@@ -260,7 +311,7 @@ jobs:
           php-version: ${{ needs.get-environment.outputs.php_version }}
           coverage: none
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Install dependencies
         uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # v4.0.0
@@ -285,9 +336,13 @@ jobs:
       needs.get-environment.outputs.skip_workflow == 'false' &&
       needs.get-environment.outputs.stability != 'stable' &&
       github.event.pull_request.head.repo.fork != true
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/gherkin-lint
         with:
@@ -300,9 +355,14 @@ jobs:
       needs.get-environment.outputs.skip_workflow == 'false' &&
       needs.get-environment.outputs.stability != 'stable' &&
       github.event.pull_request.head.repo.fork != true
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/frontend-lint
         with:
@@ -337,7 +397,10 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
 
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: read
 
     container:
       image: ghcr.io/centreon/delivery-tooling/packaging:${{ needs.get-environment.outputs.major_version }}-${{ matrix.operating_system }}
@@ -347,6 +410,8 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Remove some providers from cloud version
         if: ${{ needs.get-environment.outputs.is_cloud == 'true' }}
@@ -361,7 +426,6 @@ jobs:
           nfpm_file_pattern: "centreon-open-tickets/packaging/*.yaml"
           module_name: centreon-open-tickets
           distrib: ${{ matrix.distrib }}
-          package_extension: ${{ matrix.package_extension }}
           major_version: ${{ needs.get-environment.outputs.major_version }}
           minor_version: ${{ needs.get-environment.outputs.minor_version }}
           release: ${{ needs.get-environment.outputs.release }}
@@ -371,13 +435,13 @@ jobs:
           rpm_gpg_key: ${{ secrets.RPM_GPG_SIGNING_KEY }}
           rpm_gpg_signing_key_id: ${{ secrets.RPM_GPG_SIGNING_KEY_ID }}
           rpm_gpg_signing_passphrase: ${{ secrets.RPM_GPG_SIGNING_PASSPHRASE }}
-          stability: ${{ needs.get-environment.outputs.stability }}
           php_version: ${{ needs.get-environment.outputs.php_version }}
-          is_nightly: ${{ needs.get-environment.outputs.is_nightly }}
           upload_artifacts: ${{ needs.get-environment.outputs.is_nightly == 'true' || contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
 
   dockerize:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     needs: [get-environment, changes, package]
     if: |
       needs.changes.outputs.trigger_packaging == 'true' &&
@@ -400,6 +464,8 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Generate information according to matrix os
         id: matrix_include
@@ -506,11 +572,13 @@ jobs:
             "REGISTRY_URL=${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}"
             "FROM_IMAGE_VERSION=${{ steps.from_image_version.outputs.from_image_version }}"
           pull: true
-          push: true
+          outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true
           tags: ${{ steps.docker_tags.outputs.tags }}
 
   deliver-sources:
     runs-on: centreon-ubuntu-26.04-slim
+    permissions:
+      contents: read
     needs: [get-environment, package]
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
@@ -524,9 +592,11 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Deliver sources
-        uses: ./.github/actions/release-sources
+        uses: centreon/github-actions/download-site/sources-delivery@download-site/v1
         with:
           bucket_directory: centreon-open-tickets
           module_directory: centreon-open-tickets
@@ -535,6 +605,8 @@ jobs:
           minor_version: ${{ needs.get-environment.outputs.minor_version }}
 
   xray-prepare-test-plan:
+    permissions:
+      contents: read
     name: xray-prepare-test-plan
     needs: [get-environment, changes]
     if: |
@@ -555,6 +627,11 @@ jobs:
       XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
 
   e2e-test:
+    permissions:
+      contents: read
+      packages: read
+      checks: write
+      actions: write  # Required by regroup-artifacts in called workflow
     needs:
       [get-environment, changes, xray-prepare-test-plan, dockerize]
     if: |
@@ -602,92 +679,11 @@ jobs:
       jira_api_token: ${{ secrets.XRAY_JIRA_TOKEN }}
       github_models_token: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
 
-  deliver:
-    needs: [get-environment, changes, package, e2e-test]
-    if: |
-      needs.changes.outputs.trigger_delivery == 'true' &&
-      needs.get-environment.outputs.skip_workflow == 'false' &&
-      contains(fromJson('["testing", "unstable"]'), needs.get-environment.outputs.stability) &&
-      ! cancelled() &&
-      ! contains(needs.*.result, 'failure') &&
-      ! contains(needs.*.result, 'cancelled') &&
-      github.event.pull_request.head.repo.fork != true
-    runs-on: ubuntu-24.04
-    strategy:
-      matrix:
-        include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
-
-    name: deliver ${{ matrix.distrib }}
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout sources
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Deliver RPM package on Artifactory
-        if: matrix.package_extension == 'rpm'
-        uses: ./.github/actions/rpm-delivery
-        with:
-          module_name: open-tickets
-          distrib: ${{ matrix.distrib }}
-          version: ${{ needs.get-environment.outputs.major_version }}
-          artifactory_token: ${{ secrets.ARTIFACTORY_ACCESS_TOKEN }}
-          cache_key: ${{ github.sha }}-${{ github.run_id }}-rpm-${{ matrix.distrib }}
-          stability: ${{ needs.get-environment.outputs.stability }}
-          release_type: ${{ needs.get-environment.outputs.release_type }}
-          is_cloud: ${{ needs.get-environment.outputs.is_cloud }}
-          delivery_type: ${{ needs.get-environment.outputs.delivery_type }}
-          centreon_technique_pat: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
-
-      - name: Deliver DEB package on Artifactory
-        if: matrix.package_extension == 'deb'
-        uses: ./.github/actions/deb-delivery
-        with:
-          module_name: open-tickets
-          distrib: ${{ matrix.distrib }}
-          version: ${{ needs.get-environment.outputs.major_version }}
-          artifactory_token: ${{ secrets.ARTIFACTORY_ACCESS_TOKEN }}
-          cache_key: ${{ github.sha }}-${{ github.run_id }}-deb-${{ matrix.distrib }}
-          stability: ${{ needs.get-environment.outputs.stability }}
-          release_type: ${{ needs.get-environment.outputs.release_type }}
-          is_cloud: ${{ needs.get-environment.outputs.is_cloud }}
-
-  promote:
-    needs: [get-environment, deliver]
-    if: |
-      needs.get-environment.outputs.skip_workflow == 'false' &&
-      (contains(fromJson('["stable"]'), needs.get-environment.outputs.stability) && github.event_name != 'workflow_dispatch') &&
-      ! cancelled() &&
-      ! contains(needs.*.result, 'failure') &&
-      ! contains(needs.*.result, 'cancelled') &&
-      github.event.pull_request.head.repo.fork != true
-    runs-on: ubuntu-24.04
-    strategy:
-      matrix:
-        include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
-
-    name: promote ${{ matrix.distrib }}
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout sources
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Promote ${{ matrix.distrib }} to stable on Artifactory
-        uses: ./.github/actions/promote-to-stable
-        with:
-          artifactory_token: ${{ secrets.ARTIFACTORY_ACCESS_TOKEN }}
-          module_name: open-tickets
-          distrib: ${{ matrix.distrib }}
-          major_version: ${{ needs.get-environment.outputs.major_version }}
-          minor_version: ${{ needs.get-environment.outputs.minor_version }}
-          stability: ${{ needs.get-environment.outputs.stability }}
-          github_ref_name: ${{ github.ref_name }}
-          release_type: ${{ needs.get-environment.outputs.release_type }}
-          is_cloud: ${{ needs.get-environment.outputs.is_cloud }}
-
   set-skip-label:
-    needs: [get-environment, deliver, promote]
+    permissions:
+      contents: read
+      pull-requests: write
+    needs: [get-environment, deliver-pulp, promote-pulp]
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
       ! cancelled() &&
@@ -696,8 +692,11 @@ jobs:
     uses: ./.github/workflows/set-pull-request-skip-label.yml
 
   clear-branch-cache:
-    runs-on: ubuntu-24.04
-    needs: [get-environment, deliver]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: write
+    needs: [get-environment, deliver-pulp]
     env:
       GH_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
     if: |
@@ -709,6 +708,8 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: List and delete cache
         env:
@@ -723,12 +724,17 @@ jobs:
         shell: bash
 
   create-jira-nightly-ticket:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: read
     needs: [
       get-environment,
-      deliver
+      deliver-pulp
     ]
+    # Disabled unless the NIGHTLY_JIRA_TICKETS_ENABLED organization variable is set to 'true'
     if: |
+      vars.NIGHTLY_JIRA_TICKETS_ENABLED == 'true' &&
       needs.get-environment.outputs.is_nightly == 'true' && github.run_attempt == 1 &&
       (failure() || cancelled() || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) &&
       startsWith(github.ref_name, 'dev') &&
@@ -736,6 +742,8 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Create Jira ticket based on nightly build failure
         uses: ./.github/actions/create-jira-ticket
@@ -748,16 +756,20 @@ jobs:
 
   deliver-pulp:
     needs: [get-environment, changes, package, e2e-test]
+    # nightly: deliver what was built even if other jobs failed; those jobs keep the run red
     if: |
       needs.changes.outputs.trigger_delivery == 'true' &&
       needs.get-environment.outputs.skip_workflow == 'false' &&
       contains(fromJson('["testing", "unstable"]'), needs.get-environment.outputs.stability) &&
       ! cancelled() &&
-      ! contains(needs.*.result, 'failure') &&
-      ! contains(needs.*.result, 'cancelled') &&
+      needs.get-environment.result == 'success' &&
+      needs.changes.result == 'success' &&
+      (needs.get-environment.outputs.is_nightly == 'true' ||
+      (! contains(needs.*.result, 'failure') && ! contains(needs.*.result, 'cancelled'))) &&
       github.event.pull_request.head.repo.fork != true
     runs-on: centreon-ubuntu-26.04-small
     strategy:
+      fail-fast: false
       matrix:
         include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
 
@@ -768,10 +780,12 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Deliver packages on Pulp
         id: deliver_pulp
-        uses: ./.github/actions/package-delivery-pulp
+        uses: centreon/github-actions/pulp/package-delivery@pulp/v1
         with:
           module_name: open-tickets
           distrib: ${{ matrix.distrib }}
@@ -784,6 +798,7 @@ jobs:
           pulp_url: ${{ vars.PULP_API_URL }}
           pulp_content_url: ${{ vars.PULP_CONTENT_URL }}
           audience: ${{ vars.PULP_OIDC_AUDIENCE }}
+          centreon_technique_pat: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
 
   promote-pulp:
     needs: [get-environment, deliver-pulp]
@@ -796,6 +811,7 @@ jobs:
       github.event.pull_request.head.repo.fork != true
     runs-on: centreon-ubuntu-26.04-small
     strategy:
+      fail-fast: false
       matrix:
         include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
 
@@ -806,10 +822,12 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Promote ${{ matrix.distrib }} to stable on Pulp
         id: promote_pulp
-        uses: ./.github/actions/promote-to-stable-pulp
+        uses: centreon/github-actions/pulp/promote-to-stable@pulp/v1
         with:
           module_name: open-tickets
           distrib: ${{ matrix.distrib }}
@@ -820,3 +838,40 @@ jobs:
           pulp_url: ${{ vars.PULP_API_URL }}
           pulp_content_url: ${{ vars.PULP_CONTENT_URL }}
           audience: ${{ vars.PULP_OIDC_AUDIENCE }}
+
+  # Reports this run's delivery to its testing bundle: runs on testing-* tags only.
+  release-bundle-status:
+    needs: [get-environment, deliver-pulp]
+    if: |
+      always() &&
+      startsWith(github.ref, 'refs/tags/testing-') &&
+      needs.get-environment.outputs.stability == 'testing'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Flag a cancelled run
+        id: run_cancelled
+        if: cancelled()
+        run: echo "value=true" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+      - name: Checkout sources
+        if: always()
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/release-bundle-status
+
+      - name: Report the delivery state to the bundle status
+        if: always()
+        uses: ./.github/actions/release-bundle-status
+        with:
+          role_arn: ${{ secrets.RELEASE_ORCHESTRATOR_BUNDLE_ROLE_ARN }}
+          component: centreon-open-tickets
+          bundle: ${{ needs.get-environment.outputs.testing_tag }}
+          bundle_path: ${{ needs.get-environment.outputs.testing_bundle_path }}
+          needs: ${{ toJSON(needs) }}
+          expected_jobs: deliver-pulp
+          run_cancelled: ${{ steps.run_cancelled.outputs.value || 'false' }}

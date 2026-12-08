@@ -110,15 +110,15 @@ Cypress.Commands.add(
 Cypress.Commands.add(
   'waitForElementInIframe',
   (iframeSelector, elementSelector) => {
+    // Return the visibility: within() yields the body, which passed the wait at once
     cy.waitUntil(
       () =>
         cy
           .get(iframeSelector)
           .its('0.contentDocument.body')
           .should('not.be.empty')
-          .then(cy.wrap)
-          .within(() => {
-            const element = Cypress.$(elementSelector);
+          .then((body) => {
+            const element = Cypress.$(body).find(elementSelector);
 
             return element.length > 0 && element.is(':visible');
           }),
@@ -498,6 +498,16 @@ Cypress.Commands.add(
       );
   }
 );
+
+// The token is set once in the feature's before(), so it is missing when a
+// test is retried: get it again only in that case.
+Cypress.Commands.add('ensureUserTokenApiV1', (): Cypress.Chainable => {
+  if (window.localStorage.getItem('userTokenApiV1')) {
+    return cy.wrap(null);
+  }
+
+  return cy.setUserTokenApiV1();
+});
 
 interface PortBinding {
   destination: number;
@@ -1000,6 +1010,7 @@ declare global {
       ) => Cypress.Chainable;
       copyWebContainerLogs: (props: CopyWebContainerLogsProps) => Cypress.Chainable;
       createDirectory: (directoryPath: string) => Cypress.Chainable;
+      ensureUserTokenApiV1: () => Cypress.Chainable;
       execInContainer: (
         props: ExecInContainerProps,
         options?: ExecInContainerOptions

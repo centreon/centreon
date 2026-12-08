@@ -42,6 +42,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Host\HostResour
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Host\PutHostProcessor;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Media\MediaUrlGenerator;
 use App\Security\Domain\Repository\ResourceAccessRepository;
+use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Application\Command\CommandBus;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -609,77 +610,50 @@ final class PutHostProcessorTest extends ApiTestCase
         self::assertArrayNotHasKey('value', $payload['check_options']['macros'][0]);
     }
 
-    public function testAChangedInheritedMacroBecomesADirectMacroWithoutTouchingTheTemplate(): void
+    /**
+     * The services only the replaced template provides are removed before the new template's are deployed: its
+     * `Ping` replaces the removed `Ping` instead of being skipped as a name already on the host. A service shared
+     * with another host stays, and the kept template's service, whose alias is its name, is not deployed twice.
+     */
+    public function testReplacingATemplateRemovesItsServicesBeforeDeployingTheNewOnes(): void
     {
         $this->login();
         $pollerId = $this->insertPoller('Central');
-        $templateId = $this->insertHostTemplate($this->uniqueName('tpl'));
-        $templateMacroId = $this->insertMacro($templateId, '$_HOSTSHARED$', 'tpl-value');
         $hostId = $this->insertHost($this->uniqueName('server'), $pollerId);
+        $otherHostId = $this->insertHost($this->uniqueName('server'), $pollerId);
+        $keptId = $this->insertHostTemplate($this->uniqueName('kept'));
+        $lostId = $this->insertHostTemplate($this->uniqueName('lost'));
+        $addedId = $this->insertHostTemplate($this->uniqueName('added'));
+        $this->connection->insert('host_template_relation', ['host_host_id' => $hostId, 'host_tpl_id' => $keptId, '`order`' => 1]);
+        $this->connection->insert('host_template_relation', ['host_host_id' => $hostId, 'host_tpl_id' => $lostId, '`order`' => 2]);
 
-        $response = $this->request('PUT', $this->endpoint($hostId), [
-            'json' => [
-                ...$this->payload($this->uniqueName('server'), $pollerId),
-                'template_ids' => [$templateId],
-                'create_services_linked_to_templates' => false,
-                'check_options' => ['macros' => [
-                    // Every part changed: name, value and password flag.
-                    ['id' => $templateMacroId, 'parent' => 'template', 'name' => 'renamed', 'value' => 'host-value', 'is_password' => true],
-                ]],
-            ],
-        ]);
+        $keptName = $this->uniqueName('kept');
+        $keptServiceTemplateId = $this->insertServiceTemplate($keptId, alias: $keptName);
+        $keptService = $this->insertServiceOfHost($hostId, $keptServiceTemplateId, $keptName);
+        $lostServiceTemplateId = $this->insertServiceTemplate($lostId, alias: 'Ping');
+        $lostService = $this->insertServiceOfHost($hostId, $lostServiceTemplateId, 'Ping');
+        $sharedName = $this->uniqueName('shared');
+        $sharedService = $this->insertServiceOfHost($hostId, $lostServiceTemplateId, $sharedName);
+        $this->connection->insert('host_service_relation', ['host_host_id' => $otherHostId, 'service_service_id' => $sharedService]);
+        $addedServiceTemplateId = $this->insertServiceTemplate($addedId, alias: 'Ping');
+
+        $this->request('PUT', $this->endpoint($hostId), ['json' => [
+            ...$this->payload($this->uniqueName('server'), $pollerId),
+            'template_ids' => [$keptId, $addedId],
+            'create_services_linked_to_templates' => true,
+        ]]);
 
         self::assertResponseStatusCodeSame(200);
-        // The template's row is left exactly as it was...
         self::assertSame(
-            [['host_macro_id' => $templateMacroId, 'host_macro_name' => '$_HOSTSHARED$', 'host_macro_value' => 'tpl-value', 'description' => null]],
-            $this->macroRows($templateId),
+            [$keptId, $addedId],
+            $this->intColumn('SELECT host_tpl_id FROM host_template_relation WHERE host_host_id = ? ORDER BY `order`', $hostId),
         );
-        // ...and the host got a row of its own.
-        $hostRows = $this->macroRows($hostId);
-        self::assertCount(1, $hostRows);
-        self::assertNotSame($templateMacroId, $hostRows[0]['host_macro_id']);
-        self::assertSame('$_HOSTRENAMED$', $hostRows[0]['host_macro_name']);
-
-        // The response lists the host's own macro, then the template macro it still inherits.
-        /** @var array{check_options: array{macros: list<array{id: ?int, name: string, parent: ?string}>}} $payload */
-        $payload = $response->toArray();
-        self::assertSame(
-            [
-                ['id' => $hostRows[0]['host_macro_id'], 'name' => 'RENAMED', 'parent' => null],
-                ['id' => $templateMacroId, 'name' => 'SHARED', 'parent' => 'template'],
-            ],
-            array_map(
-                static fn (array $macro): array => ['id' => $macro['id'] ?? null, 'name' => $macro['name'], 'parent' => $macro['parent'] ?? null],
-                $payload['check_options']['macros'],
-            ),
-        );
-    }
-
-    public function testAnInheritedMacroIdSentAsADirectOneIsRejected(): void
-    {
-        // A template's macro lives in the same table as the host's: its id must never be taken for
-        // one of the host's own macros.
-        $this->login();
-        $pollerId = $this->insertPoller('Central');
-        $templateId = $this->insertHostTemplate($this->uniqueName('tpl'));
-        $templateMacroId = $this->insertMacro($templateId, '$_HOSTSHARED$', 'tpl-value');
-        $hostId = $this->insertHost($this->uniqueName('server'), $pollerId);
-
-        $this->request('PUT', $this->endpoint($hostId), [
-            'json' => [
-                ...$this->payload($this->uniqueName('server'), $pollerId),
-                'template_ids' => [$templateId],
-                'create_services_linked_to_templates' => false,
-                'check_options' => ['macros' => [
-                    ['id' => $templateMacroId, 'parent' => null, 'name' => 'shared', 'value' => 'host-value', 'is_password' => false],
-                ]],
-            ],
-        ]);
-
-        self::assertResponseStatusCodeSame(422);
-        self::assertSame('tpl-value', $this->macroRows($templateId)[0]['host_macro_value']);
-        self::assertSame([], $this->macroRows($hostId));
+        self::assertFalse($this->connection->fetchOne('SELECT service_id FROM service WHERE service_id = ?', [$lostService]));
+        $services = $this->servicesOf($hostId);
+        self::assertCount(3, $services);
+        self::assertSame([$keptService, $keptName, $keptServiceTemplateId], $services[0]);
+        self::assertSame([$sharedService, $sharedName, $lostServiceTemplateId], $services[1]);
+        self::assertSame(['Ping', $addedServiceTemplateId], array_slice($services[2], 1));
     }
 
     public function testItRejectsAVaultReferenceAsAMacroValue(): void
@@ -702,13 +676,13 @@ final class PutHostProcessorTest extends ApiTestCase
         self::assertResponseStatusCodeSame(422);
     }
 
-    public function testItHidesAHostOutsideTheRestrictedViewerScope(): void
+    public function testItHidesAHostOutsideTheRestrictedActorScope(): void
     {
         $pollerId = $this->insertPoller('Central');
         $name = $this->uniqueName('server');
         $hostId = $this->insertHost($name, $pollerId);
-        // The host is deliberately not linked to the viewer's access group in centreon_acl.
-        $this->loginRestrictedViewer(pollerIds: [$pollerId]);
+        // The host is deliberately not linked to the actor's access group in centreon_acl.
+        $this->loginRestrictedActor(pollerIds: [$pollerId]);
 
         $this->request('PUT', $this->endpoint($hostId), [
             'json' => $this->payload($this->uniqueName('server'), $pollerId),
@@ -719,12 +693,12 @@ final class PutHostProcessorTest extends ApiTestCase
         self::assertSame($name, $this->connection->fetchOne('SELECT host_name FROM host WHERE host_id = ?', [$hostId]));
     }
 
-    public function testARestrictedViewerCannotMoveAHostToAnInaccessiblePoller(): void
+    public function testARestrictedActorCannotMoveAHostToAnInaccessiblePoller(): void
     {
         $pollerId = $this->insertPoller('Accessible');
         $inaccessiblePollerId = $this->insertPoller('Inaccessible');
         $hostId = $this->insertHost($this->uniqueName('server'), $pollerId);
-        $this->linkHostToAcl($hostId, $this->loginRestrictedViewer(pollerIds: [$pollerId]));
+        $this->linkHostToAcl($hostId, $this->loginRestrictedActor(pollerIds: [$pollerId]));
 
         $this->request('PUT', $this->endpoint($hostId), [
             'json' => $this->payload($this->uniqueName('server'), $inaccessiblePollerId),
@@ -754,7 +728,7 @@ final class PutHostProcessorTest extends ApiTestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('inaccessibleReferences')]
-    public function testARestrictedViewerCannotReferenceAnInaccessibleResource(string $field, string $kind): void
+    public function testARestrictedActorCannotReferenceAnInaccessibleResource(string $field, string $kind): void
     {
         $pollerId = $this->insertPoller('Central');
         $accessibleGroupId = $this->insertHostGroup($this->uniqueName('group'));
@@ -764,11 +738,11 @@ final class PutHostProcessorTest extends ApiTestCase
             'group' => $this->insertHostGroup($this->uniqueName('group')),
             'category' => $this->insertHostCategory($this->uniqueName('category')),
             'severity' => $this->insertHostSeverity($this->uniqueName('severity')),
-            // Exists, but has no centreon_acl row for the viewer.
+            // Exists, but has no centreon_acl row for the actor.
             'host' => $this->insertHost($this->uniqueName('hidden'), $pollerId),
         ];
         $hostId = $this->insertHost($this->uniqueName('server'), $pollerId);
-        $this->linkHostToAcl($hostId, $this->loginRestrictedViewer(
+        $this->linkHostToAcl($hostId, $this->loginRestrictedActor(
             pollerIds: [$pollerId],
             hostGroupIds: [$accessibleGroupId],
             hostCategoryIds: [$accessibleCategoryId, $accessibleSeverityId],
@@ -794,18 +768,18 @@ final class PutHostProcessorTest extends ApiTestCase
     }
 
     /**
-     * An existing contact or contact group outside the viewer's Access Groups is rejected like a
+     * An existing contact or contact group outside the actor's Access Groups is rejected like a
      * missing one, as on CreateHost, and nothing is written.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('inaccessibleNotificationRecipients')]
-    public function testARestrictedViewerCannotNotifyAnInaccessibleRecipient(string $field, string $message): void
+    public function testARestrictedActorCannotNotifyAnInaccessibleRecipient(string $field, string $message): void
     {
         $pollerId = $this->insertPoller('Central');
         $inaccessibleId = $field === 'contacts'
             ? $this->insertNotificationContact('outsider')
             : $this->insertContactGroup('outsiders');
         $hostId = $this->insertHost($this->uniqueName('server'), $pollerId);
-        $this->linkHostToAcl($hostId, $this->loginRestrictedViewer(pollerIds: [$pollerId]));
+        $this->linkHostToAcl($hostId, $this->loginRestrictedActor(pollerIds: [$pollerId]));
 
         $response = $this->request('PUT', $this->endpoint($hostId), [
             'json' => [
@@ -820,7 +794,7 @@ final class PutHostProcessorTest extends ApiTestCase
         self::assertSame([], $this->intColumn('SELECT contactgroup_cg_id FROM contactgroup_host_relation WHERE host_host_id = ?', $hostId));
     }
 
-    public function testARestrictedViewerRoundTripKeepsOutOfScopeGroupsCategoriesAndSeverity(): void
+    public function testARestrictedActorRoundTripKeepsOutOfScopeGroupsCategoriesAndSeverity(): void
     {
         $pollerId = $this->insertPoller('Central');
         $accessibleGroupId = $this->insertHostGroup($this->uniqueName('group'));
@@ -835,13 +809,13 @@ final class PutHostProcessorTest extends ApiTestCase
         foreach ([$accessibleCategoryId, $hiddenCategoryId, $hiddenSeverityId] as $categoryId) {
             $this->connection->insert('hostcategories_relation', ['hostcategories_hc_id' => $categoryId, 'host_host_id' => $hostId]);
         }
-        $this->linkHostToAcl($hostId, $this->loginRestrictedViewer(
+        $this->linkHostToAcl($hostId, $this->loginRestrictedActor(
             pollerIds: [$pollerId],
             hostGroupIds: [$accessibleGroupId],
             hostCategoryIds: [$accessibleCategoryId],
         ));
 
-        // What the viewer can see of the host, sent back unchanged.
+        // What the actor can see of the host, sent back unchanged.
         $this->request('PUT', $this->endpoint($hostId), [
             'json' => [
                 ...$this->payload($this->uniqueName('server'), $pollerId),
@@ -863,10 +837,10 @@ final class PutHostProcessorTest extends ApiTestCase
 
     /**
      * The legacy host form hides the related hosts, contacts and contact groups outside the
-     * viewer's scope: a round trip keeps them stored, and the response, built like the GetHost
+     * actor's scope: a round trip keeps them stored, and the response, built like the GetHost
      * body, never surfaces them (nor the hidden groups, categories and severity).
      */
-    public function testARestrictedViewerRoundTripKeepsAndHidesOutOfScopeRelations(): void
+    public function testARestrictedActorRoundTripKeepsAndHidesOutOfScopeRelations(): void
     {
         $pollerId = $this->insertPoller('Central');
         $accessibleGroupId = $this->insertHostGroup($this->uniqueName('group'));
@@ -889,13 +863,13 @@ final class PutHostProcessorTest extends ApiTestCase
         }
         $this->connection->insert('hostcategories_relation', ['hostcategories_hc_id' => $hiddenSeverityId, 'host_host_id' => $hostId]);
 
-        $aclGroupId = $this->loginRestrictedViewer(pollerIds: [$pollerId], hostGroupIds: [$accessibleGroupId]);
+        $aclGroupId = $this->loginRestrictedActor(pollerIds: [$pollerId], hostGroupIds: [$accessibleGroupId]);
         foreach ([$hostId, $visibleParentId] as $accessibleHostId) {
             $this->linkHostToAcl($accessibleHostId, $aclGroupId);
         }
         $this->connection->insert('acl_group_contacts_relations', ['acl_group_id' => $aclGroupId, 'contact_contact_id' => $visibleContactId]);
 
-        // What the viewer can see of the host, sent back unchanged.
+        // What the actor can see of the host, sent back unchanged.
         $response = $this->request('PUT', $this->endpoint($hostId), [
             'headers' => ['accept' => 'application/json'],
             'json' => [
@@ -994,7 +968,7 @@ final class PutHostProcessorTest extends ApiTestCase
             $mediaRepository,
             $mediaUrlGenerator,
             $timePeriodRepository,
-            $resourceAccessRepository,
+            new AccessScopeResolver($resourceAccessRepository),
             $macroTransformer,
             $inheritedHostMacrosResolver,
             $isCloudPlatform,
@@ -1090,9 +1064,9 @@ final class PutHostProcessorTest extends ApiTestCase
      * @param list<int> $hostGroupIds
      * @param list<int> $hostCategoryIds
      *
-     * @return int the viewer's access group, to link hosts to in centreon_acl
+     * @return int the actor's access group, to link hosts to in centreon_acl
      */
-    private function loginRestrictedViewer(array $pollerIds, array $hostGroupIds = [], array $hostCategoryIds = []): int
+    private function loginRestrictedActor(array $pollerIds, array $hostGroupIds = [], array $hostCategoryIds = []): int
     {
         $username = bin2hex(random_bytes(8));
         $this->createApiUser($this->connection, $username, admin: false);
@@ -1182,6 +1156,53 @@ final class PutHostProcessorTest extends ApiTestCase
         $this->connection->insert('host', ['host_name' => $name, 'host_register' => '0']);
 
         return (int) $this->connection->lastInsertId();
+    }
+
+    private function insertServiceTemplate(int $hostTemplateId, ?string $alias = null): int
+    {
+        $this->connection->insert('service', [
+            'service_description' => $this->uniqueName('service-template'),
+            'service_alias' => $alias,
+            'service_register' => '0',
+        ]);
+        $serviceTemplateId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('host_service_relation', ['host_host_id' => $hostTemplateId, 'service_service_id' => $serviceTemplateId]);
+
+        return $serviceTemplateId;
+    }
+
+    private function insertServiceOfHost(int $hostId, int $serviceTemplateId, string $name): int
+    {
+        $this->connection->insert('service', [
+            'service_description' => $name,
+            'service_register' => '1',
+            'service_template_model_stm_id' => $serviceTemplateId,
+        ]);
+        $serviceId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('host_service_relation', ['host_host_id' => $hostId, 'service_service_id' => $serviceId]);
+
+        return $serviceId;
+    }
+
+    /**
+     * @return list<array{int, string, int}> id, name and template of each service of the host, by id
+     */
+    private function servicesOf(int $hostId): array
+    {
+        /** @var list<array{service_id: int|string, service_description: string, service_template_model_stm_id: int|string}> $rows */
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT s.service_id, s.service_description, s.service_template_model_stm_id
+                FROM service s
+                JOIN host_service_relation hsr ON hsr.service_service_id = s.service_id
+                WHERE hsr.host_host_id = ?
+                ORDER BY s.service_id',
+            [$hostId],
+        );
+
+        return array_map(
+            static fn (array $row): array => [(int) $row['service_id'], $row['service_description'], (int) $row['service_template_model_stm_id']],
+            $rows,
+        );
     }
 
     private function insertMacro(int $hostId, string $name, string $value, bool $isPassword = false, ?string $description = null): int

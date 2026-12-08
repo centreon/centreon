@@ -23,30 +23,27 @@ on:
   pull_request:
     paths:
       - ".github/workflows/web.yml"
-      - ".github/docker/centreon-snmptrapd/**"
-      - ".github/docker/centreon-centreontrapd/**"
       - ".github/docker/centreon-trapd/**"
       - ".github/scripts/centreon-trapd-docker-boot-test.sh"
       - ".github/scripts/centreon-trapd-docker-config-wiring-test.sh"
       - ".github/scripts/lib/centreon-trapd-common.sh"
+      - ".github/scripts/test/ci.sh"
       - ".version"
       - ".version.centreon-web"
       - "centreon/**"
+      - "php-tools/**"
   push:
     branches:
       - develop
       - dev-[2-9][0-9].[0-9][0-9].x
       - master
       - "[2-9][0-9].[0-9][0-9].x"
-      - "release-[2-9][0-9].[0-9][0-9]-next"
-      - "hotfix-[2-9][0-9].[0-9][0-9]-next"
     paths:
-      - ".github/docker/centreon-snmptrapd/**"
-      - ".github/docker/centreon-centreontrapd/**"
       - ".github/docker/centreon-trapd/**"
       - ".github/scripts/centreon-trapd-docker-boot-test.sh"
       - ".github/scripts/centreon-trapd-docker-config-wiring-test.sh"
       - ".github/scripts/lib/centreon-trapd-common.sh"
+      - ".github/scripts/test/ci.sh"
       - ".version"
       - ".version.centreon-web"
       - "centreon/**"
@@ -60,6 +57,9 @@ env:
 
 jobs:
   dependency-scan:
+    permissions:
+      contents: read
+      pull-requests: write
     uses: centreon/security-tools/.github/workflows/dependency-analysis.yml@main
 
   dispatch-to-maintenance-branches:
@@ -67,10 +67,15 @@ jobs:
       github.run_attempt == 1 &&
       github.event_name == 'schedule' &&
       github.ref_name == 'develop'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: write
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Select maintenance branch and run nightly workflow on it
         uses: ./.github/actions/dispatch-to-maintenance-branch
@@ -79,6 +84,9 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   get-environment:
+    permissions:
+      contents: read
+      pull-requests: write
     needs: [dependency-scan]
     uses: ./.github/workflows/get-environment.yml
     with:
@@ -87,6 +95,8 @@ jobs:
       labels: ${{ inputs.labels || '' }}
 
   changes:
+    permissions:
+      contents: read
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
       needs.get-environment.outputs.stability != 'stable'
@@ -113,6 +123,7 @@ jobs:
         "centreon/libinstall/**"
         "centreon/logrotate/**"
         "centreon/lua/**"
+        "centreon/migrations/**"
         "centreon/packaging/**"
         "centreon/selinux/**"
         "centreon/snmptrapd/**"
@@ -135,49 +146,55 @@ jobs:
         "centreon/www/front_src/**"
         "!centreon/**/cypress/**"
         "!centreon/**/*.cypress.*"
+        "!centreon/**/*.browser.test.*"
+        "!centreon/**/__snapshots__/**"
         "!centreon/**/__mocks__/**"
       backend_test_paths: |
+        ".github/scripts/test/ci.sh"
         "centreon/.php-cs-fixer*"
         "centreon/castor.php"
         "centreon/codingstyle.xml"
         "centreon/phpstan.*"
         "centreon/phpunit*.xml"
         "centreon/rector.*"
+        "centreon/tests/acl/**"
         "centreon/tests/php/**"
+        "php-tools/**"
       frontend_test_paths: |
         "centreon/cypress.config.ts"
         "centreon/**/cypress/**"
         "centreon/**/*.cypress.*"
+        "centreon/rstest.config.ts"
+        "centreon/tsconfig.rstest.json"
+        "centreon/test-setup/**"
+        "centreon/public/**"
+        "centreon/**/*.browser.test.*"
+        "centreon/**/__snapshots__/**"
         "centreon/**/__mocks__/**"
-        "centreon/lighthouse/**"
       api_test_paths: |
         "centreon/tests/api/**"
       e2e_test_paths: |
         "centreon/tests/clapi_export/**"
         "centreon/tests/e2e/**"
+        "centreon/tests/e2e-config/**"
         "centreon/tests/performance/**"
       upgrade_test_paths: |
         "centreon/www/install/**"
+        "centreon/migrations/**"
+        "centreon/src/App/Upgrade/**"
+        "centreon/config.new/packages/centreon.yaml"
+        "centreon/config.new/services/upgrade.php"
         "centreon/packaging/**"
         "centreon/tests/e2e/features/Platform-upgrade-update/**"
       translation_paths: |
         "centreon/lang/**"
       trapd_paths: |
-        ".github/docker/centreon-snmptrapd/**"
-        ".github/docker/centreon-centreontrapd/**"
         ".github/docker/centreon-trapd/**"
         ".github/scripts/centreon-trapd-docker-boot-test.sh"
         ".github/scripts/centreon-trapd-docker-config-wiring-test.sh"
         ".github/scripts/lib/centreon-trapd-common.sh"
         "centreon/snmptrapd/**"
         "centreon/bin/centreontrapd*"
-        "centreon/packaging/centreon-trap.yaml"
-        "centreon/packaging/scripts/centreon-trap-postinstall.sh"
-        "centreon/packaging/scripts/centreon-trap-preremove.sh"
-        "centreon/tmpl/install/systemd/centreontrapd.rpm.systemd"
-        "centreon/tmpl/install/systemd/centreontrapd.deb.systemd"
-        "centreon/tmpl/install/systemd/centreontrapd.sysconfig"
-        "centreon/logrotate/centreontrapd"
         ".version"
         ".version.centreon-web"
       is_nightly: ${{ needs.get-environment.outputs.is_nightly }}
@@ -185,7 +202,9 @@ jobs:
       labels: ${{ needs.get-environment.outputs.labels }}
 
   check-version-consistency:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     needs: [get-environment]
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
@@ -197,9 +216,12 @@ jobs:
       version: ${{ needs.get-environment.outputs.major_version }}.${{ needs.get-environment.outputs.minor_version }}
       version_file: .version.centreon-web
       installation_file: centreon/www/install/insertBaseConf.sql
+      migrations_version_file: centreon/config.new/packages/centreon.yaml
       update_file: centreon/www/install/php/Update-${{ needs.get-environment.outputs.major_version }}.${{ needs.get-environment.outputs.minor_version }}.php
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Check ${{ env.version_file }}
         uses: ./.github/actions/check-version-consistency
@@ -211,6 +233,12 @@ jobs:
         uses: ./.github/actions/check-version-consistency
         with:
           file: ${{ env.installation_file }}
+          version: ${{ env.version }}
+
+      - name: Check ${{ env.migrations_version_file }}
+        uses: ./.github/actions/check-version-consistency
+        with:
+          file: ${{ env.migrations_version_file }}
           version: ${{ env.version }}
 
       - name: Check ${{ env.update_file }}
@@ -289,9 +317,13 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/frontend-build
         with:
@@ -317,16 +349,20 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
         with:
           php-version: ${{ needs.get-environment.outputs.php_version }}
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Create configuration file
         run: cp config/centreon.config.php.template config/centreon.config.php
@@ -345,8 +381,6 @@ jobs:
 
   translation-build:
     needs: [get-environment, changes]
-    permissions:
-      contents: read
     if: |
       (
         needs.changes.outputs.trigger_packaging == 'true' &&
@@ -359,7 +393,10 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: read
     container:
       image: ghcr.io/centreon/delivery-tooling/translation:${{ needs.get-environment.outputs.major_version }}
 
@@ -378,6 +415,15 @@ jobs:
           STABILITY: ${{ needs.get-environment.outputs.stability }}
           EVENT_NAME: ${{ github.event_name }}
           HAS_UPDATE_TRANSLATIONS_LABEL: ${{ contains(needs.get-environment.outputs.labels, 'update-translations') }}
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_USER_EMAIL: ${{ secrets.XRAY_JIRA_USER_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.XRAY_JIRA_TOKEN }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
         run: bash .github/scripts/translation/build-translations.sh
         shell: bash
 
@@ -402,7 +448,10 @@ jobs:
         shell: bash
 
   frontend-web-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      checks: write
     needs: [changes, get-environment]
     if: |
       needs.changes.outputs.trigger_frontend_testing == 'true' &&
@@ -410,6 +459,8 @@ jobs:
       needs.get-environment.outputs.stability != 'stable'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/frontend-lint
         with:
@@ -420,7 +471,9 @@ jobs:
           lint_path: ./www/front_src/
 
   frontend-type-check:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     needs: [changes, get-environment]
     if: |
       needs.changes.outputs.trigger_frontend_testing == 'true' &&
@@ -428,6 +481,8 @@ jobs:
       needs.get-environment.outputs.stability != 'stable'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/frontend-type-check
         with:
@@ -435,7 +490,10 @@ jobs:
           dependencies_lock_file: ${{ env.base_directory }}/pnpm-lock.yaml
 
   frontend-unit-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      checks: write
     needs: [changes, get-environment]
     if: |
       needs.changes.outputs.trigger_frontend_testing == 'true' &&
@@ -444,6 +502,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
@@ -479,6 +539,11 @@ jobs:
           path: "centreon/junit.xml"
 
   frontend-component-test:
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+      actions: write  # Required by regroup-artifacts in called workflow
     needs: [changes, get-environment]
     if: |
       needs.changes.outputs.trigger_frontend_testing == 'true' &&
@@ -497,9 +562,13 @@ jobs:
       specs_path: www/**
       dependencies_lock_file: centreon/pnpm-lock.yaml
       is_nightly: ${{ needs.get-environment.outputs.is_nightly }}
+      with_rstest: true
 
   backend-unit-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      checks: write
     needs: [changes, get-environment]
     if: |
       needs.changes.outputs.trigger_backend_testing == 'true' &&
@@ -508,6 +577,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
@@ -515,7 +586,7 @@ jobs:
           php-version: ${{ needs.get-environment.outputs.php_version }}
           coverage: none
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Create configuration file
         run: cp config/centreon.config.php.template config/centreon.config.php
@@ -548,7 +619,9 @@ jobs:
           format: "php-junit"
 
   backend-integration-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     needs: [get-environment, changes, backend-unit-test]
     if: |
       needs.changes.outputs.trigger_backend_testing == 'true' &&
@@ -570,6 +643,8 @@ jobs:
           MYSQL_ROOT_PASSWORD: password
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
@@ -621,6 +696,13 @@ jobs:
         run: composer run test:core
         working-directory: centreon
 
+      - name: Check ACL computation on dataset S
+        # After the PHPUnit suites: their bootstrap created the schema, and they leave no ACL data behind.
+        # See centreon/tests/acl/README.md.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: .github/scripts/test/ci.sh
+
       - name: Display application logs
         if: failure()
         run: |
@@ -632,7 +714,9 @@ jobs:
           echo "::endgroup::"
 
   backend-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     needs: [changes, get-environment]
     if: |
       needs.changes.outputs.trigger_backend_testing == 'true' &&
@@ -641,6 +725,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
@@ -648,7 +734,7 @@ jobs:
           php-version: ${{ needs.get-environment.outputs.php_version }}
           coverage: none
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Install dependencies for PHP quality tools
         run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress --quiet --no-scripts
@@ -658,12 +744,14 @@ jobs:
       - name: Create configuration file
         run: cp config/centreon.config.php.template config/centreon.config.php
         working-directory: centreon
+        shell: bash
 
       - name: Ensure Symfony cache and log directories exist and are writable (legacy and new)
         # /var/log/centreon is created by the package on prod hosts; mkdir it here for MON-151077 handlers.
         run: |
           sudo mkdir -p /var/cache/centreon/symfony /var/cache/centreon/symfony.new /var/log/centreon
           sudo chown -R "$USER:$USER" /var/cache/centreon/symfony /var/cache/centreon/symfony.new /var/log/centreon
+        shell: bash
 
       - name: Install dependencies for centreon-web
         run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress --quiet --no-scripts
@@ -673,6 +761,7 @@ jobs:
       - name: ⚙️ Check Symfony configuration (legacy and new)
         run: composer symfony:check && composer symfony:new:check
         working-directory: centreon
+        shell: bash
 
       - name: 🔧 Setup Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -685,31 +774,30 @@ jobs:
           version: 10
           run_install: false
 
-      # Temporarily disabled: doc/API/centreon-api.yaml already drifts from a clean regeneration
-      # on develop (pre-existing, unrelated to any specific PR) — commented out, not deleted,
-      # pending a fix. Re-enable once the drift is resolved.
-      # - name: Install Redocly CLI
-      #   run: |
-      #     pnpm install \
-      #       --frozen-lockfile \
-      #       --config.trustPolicy=no-downgrade \
-      #       --config.minimumReleaseAge=2880 \
-      #       --config.blockExoticSubdeps=true
-      #   working-directory: centreon/doc/API
-      #   shell: bash
+      - name: Install Redocly CLI
+        run: |
+          pnpm install \
+            --frozen-lockfile \
+            --config.trustPolicy=no-downgrade \
+            --config.minimumReleaseAge=2880 \
+            --config.blockExoticSubdeps=true
+        working-directory: centreon/doc/API
+        shell: bash
 
-      # - name: 📖 Check the OpenAPI documentation is up to date
-      #   # Regenerate the spec from the API Platform resources and fail if the committed file drifted.
-      #   run: |
-      #     set -e
-      #     php bin/console.new app:open-api:merge --override
-      #     git diff --exit-code doc/API/centreon-api.yaml \
-      #       || { echo "::error::doc/API/centreon-api.yaml is out of date — run 'bin/console.new app:open-api:merge --override' and commit the result."; exit 1; }
-      #   working-directory: centreon
+      - name: 📖 Check the OpenAPI documentation is up to date
+        # Regenerate the spec from the API Platform resources and fail if the committed file drifted.
+        run: |
+          set -e
+          php bin/console.new app:open-api:merge --override
+          git diff --exit-code doc/API/centreon-api.yaml \
+            || { echo "::error::doc/API/centreon-api.yaml is out of date — run 'bin/console.new app:open-api:merge --override' and commit the result."; exit 1; }
+        working-directory: centreon
+        shell: bash
 
-      # - name: 🔍 Validate the OpenAPI documentation
-      #   run: pnpm exec redocly lint centreon-api.yaml centreon-cloud-api.yaml
-      #   working-directory: centreon/doc/API
+      - name: 🔍 Validate the OpenAPI documentation
+        run: pnpm exec redocly lint centreon-api.yaml centreon-cloud-api.yaml
+        working-directory: centreon/doc/API
+        shell: bash
 
       - name: Get changed PHP files
         id: changed-php
@@ -719,23 +807,47 @@ jobs:
           files: |
             **/*.php
 
+      - name: Get changed PHP tools files
+        id: changed-php-tools
+        uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
+        with:
+          use_rest_api: ${{ github.event_name == 'pull_request' }}
+          files: |
+            php-tools/**
+
       - name: 🛠️ Rector checks
-        if: steps.changed-php.outputs.any_changed == 'true'
+        if: steps.changed-php.outputs.any_changed == 'true' || steps.changed-php-tools.outputs.any_changed == 'true'
         working-directory: centreon
         env:
           PHP_DIFF_FILES: ${{ steps.changed-php.outputs.all_changed_files }}
+          PHP_TOOLS_CHANGED: ${{ steps.changed-php-tools.outputs.any_changed }}
         run: |
-          echo "Run of these Rector tests: rector:legacy, rector:core, rector:new on diff" && set -e
-          composer rector:diff
+          set -e
+          if [ "$PHP_TOOLS_CHANGED" = "true" ]; then
+            echo "php-tools changed: run Rector on the whole module"
+            composer rector
+          else
+            echo "Run of these Rector tests: rector:legacy, rector:core, rector:new on diff"
+            composer rector:diff
+          fi
+        shell: bash
 
       - name: 🧹 PHP-CS-Fixer checks
-        if: steps.changed-php.outputs.any_changed == 'true'
+        if: steps.changed-php.outputs.any_changed == 'true' || steps.changed-php-tools.outputs.any_changed == 'true'
         working-directory: centreon
         env:
           PHP_DIFF_FILES: ${{ steps.changed-php.outputs.all_changed_files }}
+          PHP_TOOLS_CHANGED: ${{ steps.changed-php-tools.outputs.any_changed }}
         run: |
-          echo "Run of these PHP-CS-Fixer tests: cs:legacy, cs:core, cs:new on diff" && set -e
-          composer cs:diff
+          set -e
+          if [ "$PHP_TOOLS_CHANGED" = "true" ]; then
+            echo "php-tools changed: run PHP-CS-Fixer on the whole module"
+            composer cs
+          else
+            echo "Run of these PHP-CS-Fixer tests: cs:legacy, cs:core, cs:new on diff"
+            composer cs:diff
+          fi
+        shell: bash
 
       - name: Restore PHPStan result cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -786,6 +898,7 @@ jobs:
           run_task new:test
 
           exit $exit_code
+        shell: bash
 
       - name: 📐 Deptrac checks
         working-directory: centreon
@@ -820,9 +933,12 @@ jobs:
           done
 
           exit $exit_code
+        shell: bash
 
   gherkin-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     needs: [get-environment, changes]
     if: |
       needs.changes.outputs.trigger_e2e_testing == 'true' &&
@@ -830,6 +946,8 @@ jobs:
       needs.get-environment.outputs.stability != 'stable'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/gherkin-lint
         with:
@@ -837,6 +955,9 @@ jobs:
 
   e2e-lint:
     runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      checks: write
     needs: [get-environment, changes]
     if: |
       needs.changes.outputs.trigger_e2e_testing == 'true' &&
@@ -844,6 +965,8 @@ jobs:
       needs.get-environment.outputs.stability != 'stable'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/frontend-lint
         with:
@@ -885,13 +1008,18 @@ jobs:
         include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
 
     name: package ${{ matrix.distrib }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: read
     container:
       image: ghcr.io/centreon/delivery-tooling/packaging:${{ needs.get-environment.outputs.major_version }}-${{ matrix.operating_system }}
 
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Restore translation from cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -992,7 +1120,6 @@ jobs:
           nfpm_file_pattern: "centreon/packaging/*.yaml"
           module_name: centreon
           distrib: ${{ matrix.distrib }}
-          package_extension: ${{ matrix.package_extension }}
           major_version: ${{ needs.get-environment.outputs.major_version }}
           minor_version: ${{ needs.get-environment.outputs.minor_version }}
           release: ${{ needs.get-environment.outputs.release }}
@@ -1003,17 +1130,14 @@ jobs:
           rpm_gpg_signing_key_id: ${{ github.event.pull_request.head.repo.fork != true && secrets.RPM_GPG_SIGNING_KEY_ID || '' }}
           rpm_gpg_signing_passphrase: ${{ github.event.pull_request.head.repo.fork != true && secrets.RPM_GPG_SIGNING_PASSPHRASE || '' }}
           php_version: ${{ needs.get-environment.outputs.php_version }}
-          stability: ${{ needs.get-environment.outputs.stability }}
-          is_nightly: ${{ needs.get-environment.outputs.is_nightly }}
           upload_artifacts: ${{ needs.get-environment.outputs.is_nightly == 'true' || contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
 
   dockerize:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [get-environment, changes, package]
     permissions:
       contents: read
-      packages: read
-      actions: write
+      packages: write
     outputs:
       image_tag: ${{ steps.image_tag.outputs.tag }}
     if: |
@@ -1034,6 +1158,8 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Generate information according to matrix os
         id: matrix_include
@@ -1149,12 +1275,48 @@ jobs:
             "IS_CLOUD=${{ needs.get-environment.outputs.is_cloud }}"
             "PHP_VERSION=${{ needs.get-environment.outputs.php_version }}"
           pull: true
-          push: ${{ github.event.pull_request.head.repo.fork != true }}
+          # zstd layers for the pushed image; load keeps a copy in the local daemon for the archive below.
+          outputs: type=image,push=${{ github.event.pull_request.head.repo.fork != true }},oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true
           load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
+      # single-platform push (no index, no attestation): one ghcr version per tag; fatal, the tags are mutable
+      - name: Push slim image to ghcr.io
+        if: ${{ github.event.pull_request.head.repo.fork != true }}
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPERATING_SYSTEM: ${{ matrix.operating_system }}
+          IMAGE_TAG: ${{ steps.image_tag.outputs.tag }}
+          ADDITIONAL_TAG: ${{ steps.image_tag.outputs.additional_tag }}
+        run: |
+          set -euo pipefail
+          SRC="docker.centreon.com/centreon/$project-slim-$OPERATING_SYSTEM"
+          DST="ghcr.io/centreon/$project-slim-$OPERATING_SYSTEM-test"
+          for tag in "$IMAGE_TAG" $ADDITIONAL_TAG; do
+            docker tag "$SRC:$IMAGE_TAG" "$DST:$tag"
+            pushed=false
+            for attempt in 1 2 3; do
+              if printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u github-actions --password-stdin && docker push "$DST:$tag"; then
+                pushed=true
+                break
+              fi
+              echo "Push of $DST:$tag failed (attempt $attempt/3)"
+              sleep $((attempt * 10))
+            done
+            [[ "$pushed" == "true" ]] || { echo "::error::Could not push $DST:$tag"; exit 1; }
+            MEDIA_TYPE=$(docker buildx imagetools inspect --raw "$DST:$tag" | jq -r '.mediaType')
+            echo "$DST:$tag: $MEDIA_TYPE"
+            if [[ "$MEDIA_TYPE" == *index* || "$MEDIA_TYPE" == *list* ]]; then
+              echo "::error::$DST:$tag is not a single-platform manifest"
+              exit 1
+            fi
+          done
+        shell: bash
+
+      # fork PRs only: they cannot push to ghcr.io (run_id in the key: never a stale image)
       - name: Store slim image in local archive
+        if: ${{ github.event.pull_request.head.repo.fork == true }}
         env:
           OPERATING_SYSTEM: ${{ matrix.operating_system }}
           IMAGE_VERSION: ${{ steps.meta.outputs.version }}
@@ -1164,27 +1326,78 @@ jobs:
           docker save --output "./docker-image/$project-slim-$OPERATING_SYSTEM.tar" "$project-slim-$OPERATING_SYSTEM:$IMAGE_VERSION"
         shell: bash
 
-      - name: Clear previous docker image from cache
-        if: ${{ github.event.pull_request.head.repo.fork != true }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OPERATING_SYSTEM: ${{ matrix.operating_system }}
-          IMAGE_VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          curl \
-            -X DELETE \
-            -H "Accept: application/vnd.github.v3+json" \
-            -H "Authorization: token $GH_TOKEN" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/caches?key=docker-image-$project-slim-$OPERATING_SYSTEM-$IMAGE_VERSION"
-        shell: bash
-
       - name: Store slim image in cache
+        if: ${{ github.event.pull_request.head.repo.fork == true }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ./docker-image
-          key: docker-image-${{ env.project }}-slim-${{ matrix.operating_system }}-${{ steps.meta.outputs.version }}
+          key: docker-image-${{ env.project }}-slim-${{ matrix.operating_system }}-${{ steps.meta.outputs.version }}-${{ github.run_id }}
+
+  # safety net: copies the image from the internal registry if its tag is missing on ghcr.io
+  web-image-to-ghcr:
+    runs-on: ubuntu-26.04
+    needs: [get-environment, dockerize]
+    if: |
+      ! cancelled() &&
+      needs.dockerize.result == 'success' &&
+      github.event.pull_request.head.repo.fork != true
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
+    name: web-image-to-ghcr ${{ matrix.operating_system }}
+    steps:
+      - name: Publish image to ghcr.io if missing
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_URL: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
+          REGISTRY_USERNAME: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
+          IMAGE_NAME: centreon-web-slim-${{ matrix.operating_system }}
+          IMAGE_TAG: ${{ needs.dockerize.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          GHCR_REF="ghcr.io/centreon/$IMAGE_NAME-test:$IMAGE_TAG"
+          SRC_REF="$REGISTRY_URL/$IMAGE_NAME:$IMAGE_TAG"
+
+          for attempt in 1 2 3; do
+            printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u github-actions --password-stdin && break
+            [[ $attempt -lt 3 ]] || exit 1
+            echo "Login failed (attempt $attempt/3)"
+            sleep $((attempt * 10))
+          done
+
+          if docker buildx imagetools inspect "$GHCR_REF" > /dev/null 2>&1; then
+            echo "$GHCR_REF already exists, nothing to push"
+            exit 0
+          fi
+
+          printf '%s' "$REGISTRY_PASSWORD" | docker login "$REGISTRY_URL" -u "$REGISTRY_USERNAME" --password-stdin
+
+          # single-platform manifest (no index, no attestation): one ghcr version per tag
+          RAW=$(docker buildx imagetools inspect --raw "$SRC_REF")
+          if echo "$RAW" | jq -e '.manifests' > /dev/null; then
+            DIGEST=$(echo "$RAW" | jq -r '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64")][0].digest // empty')
+            [[ -n "$DIGEST" ]] || { echo "No linux/amd64 manifest in $SRC_REF"; exit 1; }
+            SRC_REF="$REGISTRY_URL/$IMAGE_NAME@$DIGEST"
+          fi
+
+          docker pull "$SRC_REF"
+          docker tag "$SRC_REF" "$GHCR_REF"
+          for attempt in 1 2 3; do
+            docker push "$GHCR_REF" && exit 0
+            echo "Push failed (attempt $attempt/3)"
+            sleep $((attempt * 10))
+          done
+          exit 1
+        shell: bash
 
   xray-prepare-test-plan:
+    permissions:
+      contents: read
     name: xray-prepare-test-plan
     needs: [get-environment, changes]
     if: |
@@ -1205,7 +1418,10 @@ jobs:
       XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
 
   bruno-api-test:
-    needs: [get-environment, changes, xray-prepare-test-plan, dockerize]
+    permissions:
+      contents: read
+      packages: read
+    needs: [get-environment, changes, xray-prepare-test-plan, dockerize, web-image-to-ghcr]
     if: |
       needs.changes.outputs.trigger_api_testing == 'true' &&
       needs.get-environment.outputs.skip_workflow == 'false' &&
@@ -1233,6 +1449,7 @@ jobs:
       minor_version: ${{ needs.get-environment.outputs.minor_version }}
       database_name: ${{ matrix.database }}
       upload_artifacts: ${{ contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
+      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-slim-{0}-test', matrix.operating_system) || '' }}
     secrets:
       registry_username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
       registry_password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
@@ -1241,12 +1458,50 @@ jobs:
       jira_user: ${{ secrets.XRAY_JIRA_USER_EMAIL }}
       jira_token_test: ${{ secrets.XRAY_JIRA_TOKEN }}
 
+  resolve-bruno-debug-analysis-actor:
+    needs: [bruno-api-test]
+    if: |
+      !cancelled() &&
+      needs.bruno-api-test.result == 'failure'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    outputs:
+      secret_actor: ${{ steps.sanitize.outputs.secret_actor }}
+    steps:
+      - name: Sanitize triggering actor login for secret name lookup
+        id: sanitize
+        env:
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: echo "secret_actor=${TRIGGERING_ACTOR//-/_}" >> "$GITHUB_OUTPUT"
+
+  bruno-api-test-debug-analysis:
+    needs: [resolve-bruno-debug-analysis-actor, bruno-api-test]
+    if: |
+      !cancelled() &&
+      needs.bruno-api-test.result == 'failure'
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    uses: ./.github/workflows/bruno-api-debug-analysis.yml
+    with:
+      triggering_actor: ${{ github.triggering_actor }}
+    secrets:
+      claude_code_oauth_token: ${{ secrets[format('CLAUDE_CODE_OAUTH_TOKEN_{0}', needs.resolve-bruno-debug-analysis-actor.outputs.secret_actor)] }}
+
   e2e-test:
+    permissions:
+      contents: read
+      packages: read
+      checks: write
+      actions: write  # Required by regroup-artifacts in called workflow
     needs:
       [
         get-environment,
         changes,
         dockerize,
+        web-image-to-ghcr,
         xray-prepare-test-plan,
         gherkin-lint,
         e2e-lint,
@@ -1286,6 +1541,7 @@ jobs:
       is_cloud: ${{ needs.get-environment.outputs.is_cloud }}
       is_nightly: ${{ needs.get-environment.outputs.is_nightly }}
       labels: ${{ needs.get-environment.outputs.labels }}
+      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-slim-{0}-test', matrix.operating_system) || '' }}
     secrets:
       registry_username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
       registry_password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
@@ -1296,170 +1552,103 @@ jobs:
       jira_api_token: ${{ secrets.XRAY_JIRA_TOKEN }}
       github_models_token: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
 
-  # performances-test:
-  #   runs-on: ubuntu-24.04
-  #   needs: [get-environment, changes, dockerize]
-  #   if: |
-  #     needs.changes.outputs.trigger_e2e_testing == 'true' &&
-  #     needs.get-environment.outputs.skip_workflow == 'false' &&
-  #     ! cancelled() &&
-  #     ! contains(needs.*.result, 'failure') &&
-  #     ! contains(needs.*.result, 'cancelled') &&
-  #     needs.get-environment.outputs.stability != 'stable'
-  #   strategy:
-  #     fail-fast: false
-  #     matrix:
-  #       include: ${{ fromJson(needs.get-environment.outputs.os_and_database_matrix).main }}
-  #   name: performances-test ${{ matrix.operating_system }}
-  #   steps:
-  #     - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-
-  #     - name: Login to registry
-  #       uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
-  #       with:
-  #         registry: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
-  #         username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
-  #         password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
-
-  #     - name: Run Lighthouse
-  #       uses: ./.github/actions/lighthouse-performance-testing
-  #       with:
-  #         path: "centreon/lighthouse"
-  #         image: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/centreon-web-${{ matrix.operating_system }}
-  #         image_version: ${{ github.head_ref || github.ref_name }}
-  #         database_image: bitnamilegacy/mariadb:10.11
-  #         image_lighthouse_version: ${{ needs.get-environment.outputs.major_version }}
-  #         module: centreon
-  #         dependencies_lock_file: centreon/pnpm-lock.yaml
-
-  #     - name: Publish report to S3
-  #       if: ${{ github.event_name == 'push' }}
-  #       uses: ./.github/actions/lighthouse-to-s3
-  #       with:
-  #         report_path: centreon/lighthouse/report/lighthouseci-index.html
-  #         report_target: s3://centreon-lighthouse-report/
-  #         access_key_id: ${{ secrets.LIGHTHOUSE_ID }}
-  #         secret_access_key: ${{ secrets.LIGHTHOUSE_SECRET }}
-
-  #     - name: Publish report
-  #       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-  #       with:
-  #         name: lighthouse-report
-  #         path: centreon/lighthouse/report/lighthouseci-index.html
-  #         retention-days: 1
-
-  # The centreon-snmptrapd / centreon-centreontrapd product images (MON-207531):
-  # folded into this workflow, rather than kept in a standalone docker-trapd.yml,
-  # so they inherit the same trigger paths. Not gated on e2e-test: that suite
-  # only exercises centreon-web, not these images — see dockerize-trapd-image
-  # below for the actual validation gate (docker-boot-test/
-  # docker-config-wiring-test).
-  package-centreon-trap:
-    needs: [get-environment, changes]
+  # Sync the Gherkin of the tagged Xray Tests from the scenarios, once per nightly run
+  # (not per OS/database leg), after the e2e results are imported. Best effort.
+  xray-sync-gherkin:
+    needs: [get-environment, xray-prepare-test-plan, e2e-test]
     if: |
-      needs.changes.outputs.trigger_trapd == 'true' &&
-      needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+      ! cancelled() &&
+      github.ref_name == 'develop' &&
+      needs.get-environment.outputs.is_nightly == 'true' &&
+      needs.xray-prepare-test-plan.outputs.jira_test_plan_key != '' &&
+      needs.e2e-test.result != 'skipped'
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
-      packages: read
-    strategy:
-      fail-fast: false
-      matrix:
-        distrib: [trixie]
-    container:
-      image: ghcr.io/centreon/delivery-tooling/packaging:${{ needs.get-environment.outputs.major_version }}-${{ matrix.distrib }}
-    name: package centreon-trap ${{ matrix.distrib }}
-
+    continue-on-error: true
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            centreon/tests/e2e/features
 
-      - name: Package centreon-trap
-        uses: ./.github/actions/package-nfpm
+      - name: Authenticate with Xray API
+        id: generate-xray-token
+        uses: ./.github/actions/xray-api-auth
         with:
-          nfpm_file_pattern: "centreon/packaging/centreon-trap.yaml"
-          module_name: "centreon"
-          distrib: ${{ matrix.distrib }}
-          package_extension: deb
-          major_version: ${{ needs.get-environment.outputs.major_version }}
-          minor_version: ${{ needs.get-environment.outputs.minor_version }}
-          release: ${{ needs.get-environment.outputs.release }}
-          arch: all
-          commit_hash: ${{ github.sha }}
-          cache_key: ${{ github.sha }}-${{ github.run_id }}-deb-${{ matrix.distrib }}-trap
-          rpm_gpg_key: ${{ secrets.RPM_GPG_SIGNING_KEY }}
-          rpm_gpg_signing_key_id: ${{ secrets.RPM_GPG_SIGNING_KEY_ID }}
-          rpm_gpg_signing_passphrase: ${{ secrets.RPM_GPG_SIGNING_PASSPHRASE }}
-          php_version: ${{ needs.get-environment.outputs.php_version }}
-          stability: ${{ needs.get-environment.outputs.stability }}
+          client_id: ${{ secrets.XRAY_CLIENT_ID }}
+          client_secret: ${{ secrets.XRAY_CLIENT_SECRET }}
 
-  package-perl-libs:
-    needs: [get-environment, changes]
+      - name: Sync Xray Gherkin definitions
+        uses: ./.github/actions/xray-sync-gherkin
+        with:
+          features_dir: centreon/tests/e2e/features
+          xray_token: ${{ steps.generate-xray-token.outputs.xray_token }}
+
+      # Dry run only: the tags it would inject are never committed from CI, so a real
+      # run would create the same Tests again every night.
+      - name: Detect scenarios without Xray Test
+        id: detect-untagged
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/xray-provision-tests
+        with:
+          features_dir: centreon/tests/e2e/features
+          dry_run: "true"
+
+  resolve-e2e-debug-analysis-actor:
+    needs: [e2e-test]
     if: |
-      needs.changes.outputs.trigger_trapd == 'true' &&
-      needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+      !cancelled() &&
+      needs.e2e-test.result == 'failure'
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
-      packages: read
-    strategy:
-      fail-fast: false
-      matrix:
-        distrib: [trixie]
-    container:
-      image: ghcr.io/centreon/delivery-tooling/packaging:${{ needs.get-environment.outputs.major_version }}-${{ matrix.distrib }}
-    name: package centreon-perl-libs ${{ matrix.distrib }}
-
+    outputs:
+      secret_actor: ${{ steps.sanitize.outputs.secret_actor }}
     steps:
-      - name: Checkout sources (centreon/centreon for actions)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: Sanitize triggering actor login for secret name lookup
+        id: sanitize
+        env:
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: echo "secret_actor=${TRIGGERING_ACTOR//-/_}" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout centreon-collect (for perl-libs packaging)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: centreon/centreon-collect
-          ref: ${{ needs.get-environment.outputs.linked_dev_branch || github.ref_name }}
-          path: centreon-collect
-          persist-credentials: false
+  e2e-test-debug-analysis:
+    needs: [get-environment, resolve-e2e-debug-analysis-actor, e2e-test]
+    if: |
+      !cancelled() &&
+      needs.e2e-test.result == 'failure'
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    uses: ./.github/workflows/cypress-e2e-debug-analysis.yml
+    with:
+      name: e2e
+      os_and_database_matrix: ${{ needs.get-environment.outputs.os_and_database_matrix }}
+      triggering_actor: ${{ github.triggering_actor }}
+    secrets:
+      claude_code_oauth_token: ${{ secrets[format('CLAUDE_CODE_OAUTH_TOKEN_{0}', needs.resolve-e2e-debug-analysis-actor.outputs.secret_actor)] }}
 
-      - name: Set PERL_VENDORLIB for deb
-        run: echo "PERL_VENDORLIB=/usr/share/perl5" >> $GITHUB_ENV
-        shell: bash
-
-      - name: Package centreon-perl-libs
-        uses: ./.github/actions/package-nfpm
-        with:
-          nfpm_file_pattern: "centreon-collect/perl-libs/packaging/centreon-perl-libs.yaml centreon-collect/perl-libs/packaging/centreon-perl-libs-common.yaml"
-          module_name: "centreon-collect"
-          distrib: ${{ matrix.distrib }}
-          package_extension: deb
-          major_version: ${{ needs.get-environment.outputs.major_version }}
-          minor_version: ${{ needs.get-environment.outputs.minor_version }}
-          release: ${{ needs.get-environment.outputs.release }}
-          arch: all
-          commit_hash: ${{ github.sha }}
-          cache_key: ${{ github.sha }}-${{ github.run_id }}-deb-${{ matrix.distrib }}-perl
-          rpm_gpg_key: ${{ secrets.RPM_GPG_SIGNING_KEY }}
-          rpm_gpg_signing_key_id: ${{ secrets.RPM_GPG_SIGNING_KEY_ID }}
-          rpm_gpg_signing_passphrase: ${{ secrets.RPM_GPG_SIGNING_PASSPHRASE }}
-          php_version: ${{ needs.get-environment.outputs.php_version }}
-          stability: ${{ needs.get-environment.outputs.stability }}
-
+  # The centreon-trapd product image (MON-207531, merged snmptrapd +
+  # centreontrapd in MON-213783): folded into this workflow, rather than kept
+  # in a standalone docker-trapd.yml, so it inherits the same trigger paths.
+  # Package-less: built straight from this repo (centreon/bin/centreontrapd*)
+  # and centreon-collect's perl-libs, no .deb. Not gated on e2e-test: that
+  # suite only exercises centreon-web, not this image — see docker-boot-test/
+  # docker-config-wiring-test below for the actual validation gate.
   dockerize-trapd-image:
     # Named "dockerize-trapd-image" (not "dockerize") to avoid colliding with the
     # internal centreon-web-testing-* dependency image job above. Not gated on
     # e2e-test: that suite only exercises centreon-web (image_name: centreon-web),
-    # never centreon-snmptrapd/centreon-centreontrapd, so waiting on it here would
+    # never centreon-trapd, so waiting on it here would
     # just serialize this job behind an unrelated test run for no validation
     # value. This job alone doesn't guarantee the resulting image is validated:
     # docker-boot-test/docker-config-wiring-test below are what actually gate
     # version_tag and promote-docker-tag/promote-docker-to-ghcr.
-    needs: [get-environment, changes, package-centreon-trap, package-perl-libs]
+    needs: [get-environment, changes]
     # stability != 'stable' matches the dockerize job's own gate above, so this
     # runs on canary/feature branches the same way centreon-web images do,
     # instead of the narrower testing/unstable-only allowlist this job used to have.
@@ -1470,7 +1659,7 @@ jobs:
       ! cancelled() &&
       ! contains(needs.*.result, 'failure') &&
       ! contains(needs.*.result, 'cancelled')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write
@@ -1478,7 +1667,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [centreon-snmptrapd, centreon-centreontrapd]
+        component: [centreon-trapd]
         operating_system: [trixie]
     name: dockerize ${{ matrix.component }}-${{ matrix.operating_system }}
     # Matrix job outputs come from the last completed matrix leg. Safe here
@@ -1505,30 +1694,21 @@ jobs:
 
       - name: Parse distrib name
         id: parse-distrib
-        uses: ./.github/actions/parse-distrib
+        uses: centreon/github-actions/packaging/parse-distrib@packaging/v1
         with:
           distrib: ${{ matrix.operating_system }}
 
-      - name: Restore centreon-trap package
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Checkout centreon-collect (perl-libs build context)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: ./*.${{ steps.parse-distrib.outputs.package_extension }}
-          key: ${{ github.sha }}-${{ github.run_id }}-${{ steps.parse-distrib.outputs.package_extension }}-${{ matrix.operating_system }}-trap
-          fail-on-cache-miss: true
+          repository: centreon/centreon-collect
+          ref: ${{ needs.get-environment.outputs.linked_dev_branch || github.ref_name }}
+          path: centreon-collect
+          persist-credentials: false
 
-      - name: Restore centreon-perl-libs packages
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ./*.${{ steps.parse-distrib.outputs.package_extension }}
-          key: ${{ github.sha }}-${{ github.run_id }}-${{ steps.parse-distrib.outputs.package_extension }}-${{ matrix.operating_system }}-perl
-          fail-on-cache-miss: true
-
-      - name: Prepare packages-centreon directory
-        env:
-          PACKAGE_EXTENSION: ${{ steps.parse-distrib.outputs.package_extension }}
-        run: |
-          mkdir -p packages-centreon
-          mv *."$PACKAGE_EXTENSION" packages-centreon/
+      - name: Get centreon-collect revision
+        id: collect-revision
+        run: echo "sha=$(git -C centreon-collect rev-parse HEAD)" >> "$GITHUB_OUTPUT"
         shell: bash
 
       - name: Set up QEMU
@@ -1560,15 +1740,16 @@ jobs:
             echo "additional_tag=" >> "$GITHUB_OUTPUT"
           fi
 
-          # On a release/hotfix branch (stability 'testing'), also tag with the
-          # deterministic target version (e.g. 26.10.5). promote-docker-to-ghcr
+          # On a release/hotfix branch or a testing bundle tag (stability 'testing'), also
+          # tag with the deterministic target version (e.g. 26.10.5). promote-docker-to-ghcr
           # pulls this exact tag on the eventual stable event — computed the same
           # way from the same version file, so no release_type reconstruction is
           # needed to find the candidate to promote. version_tag is only ever
           # applied by promote-docker-tag below, once docker-boot-test/
           # docker-config-wiring-test have validated this exact image — that's
           # the real gate before this candidate can be promoted to ghcr.io stable.
-          if [[ "$RAW_REF" =~ ^(release|hotfix)-[0-9]+\.[0-9]+-next$ ]]; then
+          if [[ "$RAW_REF" =~ ^(release|hotfix)-[0-9]+\.[0-9]+-next$ ||
+                "$RAW_REF" =~ ^testing-(cloud|onprem)-(release|hotfix)-[0-9]{8}-[0-9]{2}\.[0-9]{2}-[1-9][0-9]*$ ]]; then
             echo "version_tag=${MAJOR_VERSION}.${MINOR_VERSION}" >> "$GITHUB_OUTPUT"
           else
             echo "version_tag=" >> "$GITHUB_OUTPUT"
@@ -1590,13 +1771,17 @@ jobs:
         with:
           context: .
           file: .github/docker/${{ matrix.component }}/${{ matrix.operating_system }}/Dockerfile
+          # Perl modules (centreon::script, centreon::trapd, centreon::common)
+          # come from the centreon-collect checkout above, same branch.
+          build-contexts: |
+            perl-libs=centreon-collect/perl-libs/lib
           platforms: linux/amd64,linux/arm64
           pull: true
           push: ${{ github.event.pull_request.head.repo.fork != true }}
           build-args: |
             BUILD_DATE=${{ steps.build-date.outputs.date }}
             BUILD_VERSION=${{ needs.get-environment.outputs.major_version }}.${{ needs.get-environment.outputs.minor_version }}-${{ needs.get-environment.outputs.release }}
-            PACKAGE_SOURCES=centreon-trap-${{ needs.get-environment.outputs.major_version }}.${{ needs.get-environment.outputs.minor_version }} + centreon-perl-libs-${{ needs.get-environment.outputs.major_version }}.${{ needs.get-environment.outputs.minor_version }}
+            PACKAGE_SOURCES=centreon@${{ github.event.pull_request.head.sha || github.sha }} + centreon-collect@${{ steps.collect-revision.outputs.sha }}
             GIT_REVISION=${{ github.event.pull_request.head.sha || github.sha }}
           # Disabled: BuildKit's own attestation manifests would make this
           # digest diverge from the ghcr.io one docker-push-to-ghcr.sh
@@ -1639,14 +1824,15 @@ jobs:
       ! cancelled() &&
       needs.dockerize-trapd-image.result == 'success' &&
       needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
-        component: [centreon-snmptrapd, centreon-centreontrapd]
+        component: [centreon-trapd]
+        role: [snmptrapd, centreontrapd]
         operating_system: [trixie]
         platform: [linux/amd64, linux/arm64]
-    name: docker boot test ${{ matrix.component }}-${{ matrix.operating_system }} (${{ matrix.platform }})
+    name: docker boot test ${{ matrix.component }}-${{ matrix.operating_system }} ${{ matrix.role }} (${{ matrix.platform }})
     permissions:
       contents: read
     env:
@@ -1687,7 +1873,7 @@ jobs:
         env:
           IMAGE: ${{ env.TRAPD_IMAGE }}
           PLATFORM: ${{ matrix.platform }}
-          COMPONENT: ${{ matrix.component }}
+          ROLE: ${{ matrix.role }}
           SUMMARY_FRAGMENT_FILE: /tmp/summary-fragment.md
         run: ./.github/scripts/centreon-trapd-docker-boot-test.sh
         shell: bash
@@ -1696,7 +1882,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: test-summary-fragment-${{ matrix.component }}-${{ matrix.operating_system }}-${{ steps.platform-name.outputs.dashed }}
+          name: test-summary-fragment-${{ matrix.component }}-${{ matrix.operating_system }}-${{ matrix.role }}-${{ steps.platform-name.outputs.dashed }}
           path: /tmp/summary-fragment.md
           retention-days: 1
           if-no-files-found: ignore
@@ -1705,7 +1891,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ${{ matrix.component }}-boot-test-${{ matrix.operating_system }}-${{ steps.platform-name.outputs.dashed }}
+          name: ${{ matrix.component }}-boot-test-${{ matrix.operating_system }}-${{ matrix.role }}-${{ steps.platform-name.outputs.dashed }}
           path: /tmp/centreon-trapd-boot-test.log
           retention-days: 1
 
@@ -1715,7 +1901,7 @@ jobs:
       ! cancelled() &&
       needs.dockerize-trapd-image.result == 'success' &&
       needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -1724,8 +1910,7 @@ jobs:
     permissions:
       contents: read
     env:
-      CENTREONTRAPD_IMAGE: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/centreon-centreontrapd-${{ matrix.operating_system }}:${{ needs.dockerize-trapd-image.outputs.image_tag }}
-      SNMPTRAPD_IMAGE: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/centreon-snmptrapd-${{ matrix.operating_system }}:${{ needs.dockerize-trapd-image.outputs.image_tag }}
+      TRAPD_IMAGE: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/centreon-trapd-${{ matrix.operating_system }}:${{ needs.dockerize-trapd-image.outputs.image_tag }}
 
     steps:
       - name: Checkout sources
@@ -1745,10 +1930,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends snmp sqlite3
         shell: bash
 
-      - name: Pull images
-        run: |
-          docker pull --platform linux/amd64 "$CENTREONTRAPD_IMAGE"
-          docker pull --platform linux/amd64 "$SNMPTRAPD_IMAGE"
+      - name: Pull image
+        run: docker pull --platform linux/amd64 "$TRAPD_IMAGE"
         shell: bash
 
       - name: Run config/wiring test scenarios
@@ -1771,7 +1954,7 @@ jobs:
         run: docker compose -f .github/docker/centreon-trapd/docker-compose.config-wiring-test.yml -p centreon-trapd-config-wiring-test logs
 
   docker-test-summary:
-    # Combines the docker-boot-test matrix (4 legs) and docker-config-wiring-test
+    # Combines the docker-boot-test matrix (4 legs: 2 roles x 2 platforms) and docker-config-wiring-test
     # into ONE Step Summary block. GitHub renders one Step Summary block per job
     # unconditionally, so merging what several jobs write is only possible from
     # a downstream job that collects their output - not by changing what each
@@ -1784,7 +1967,7 @@ jobs:
       always() &&
       needs.get-environment.outputs.skip_workflow == 'false' &&
       (needs.docker-boot-test.result != 'skipped' || needs.docker-config-wiring-test.result != 'skipped')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -1824,11 +2007,11 @@ jobs:
       ! cancelled() &&
       needs.dockerize-trapd-image.result == 'success' &&
       needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
-        component: [centreon-snmptrapd, centreon-centreontrapd]
+        component: [centreon-trapd]
         operating_system: [trixie]
     name: docker trivy cves ${{ matrix.component }}-${{ matrix.operating_system }}
     permissions:
@@ -1975,13 +2158,13 @@ jobs:
       ! contains(needs.*.result, 'failure') &&
       ! contains(needs.*.result, 'cancelled') &&
       (needs.dockerize-trapd-image.outputs.additional_tag != '' || needs.dockerize-trapd-image.outputs.version_tag != '')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        component: [centreon-snmptrapd, centreon-centreontrapd]
+        component: [centreon-trapd]
         operating_system: [trixie]
     name: promote ${{ matrix.component }}-${{ matrix.operating_system }} validated tag
     steps:
@@ -2009,6 +2192,8 @@ jobs:
 
   deliver-sources:
     runs-on: centreon-ubuntu-26.04-slim
+    permissions:
+      contents: read
     needs: [get-environment, e2e-test]
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
@@ -2023,9 +2208,11 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Deliver sources
-        uses: ./.github/actions/release-sources
+        uses: centreon/github-actions/download-site/sources-delivery@download-site/v1
         with:
           bucket_directory: centreon
           module_directory: centreon
@@ -2042,7 +2229,9 @@ jobs:
           minor_version: ${{ needs.get-environment.outputs.minor_version }}
 
   build-openapi-documentation:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     needs: [get-environment]
     outputs:
       doc_version: ${{ steps.build-openapi-documentation.outputs.doc_version }}
@@ -2054,6 +2243,8 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/build-openapi-documentation
         id: build-openapi-documentation
@@ -2062,110 +2253,28 @@ jobs:
 
   publish-openapi-documentation:
     runs-on: documentation
+    permissions:
+      contents: read
     needs: [get-environment, build-openapi-documentation]
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/publish-openapi-documentation
         with:
           doc_version: ${{ needs.build-openapi-documentation.outputs.doc_version }}
           module_name: centreon-web
+          set_as_default: auto
           cloudfront_role_doc_production: ${{ secrets.CLOUDFRONT_ROLE_DOC_PRODUCTION }}
           cloudfront_id_doc_api: ${{ secrets.CLOUDFRONT_ID_DOC_API }}
 
-  deliver:
-    runs-on: ubuntu-24.04
-    needs:
-      [
-        changes,
-        get-environment,
-        e2e-test,
-        bruno-api-test
-      ]
-    if: |
-      needs.get-environment.outputs.skip_workflow == 'false' &&
-      ((needs.get-environment.outputs.delivery_type == 'feature' && contains(github.event.pull_request.labels.*.name, 'delivery-feature')) ||
-      contains(fromJson('["testing", "unstable"]'), needs.get-environment.outputs.stability)) &&
-      ! cancelled() &&
-      ! contains(needs.*.result, 'failure') &&
-      ! contains(needs.*.result, 'cancelled') &&
-      needs.changes.outputs.trigger_delivery == 'true' &&
-      github.event.pull_request.head.repo.fork != true
-    strategy:
-      matrix:
-        include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
-    name: deliver ${{ matrix.distrib }}
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout sources
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Deliver RPM package on Artifactory
-        if: matrix.package_extension == 'rpm'
-        uses: ./.github/actions/rpm-delivery
-        with:
-          module_name: web
-          distrib: ${{ matrix.distrib }}
-          version: ${{ needs.get-environment.outputs.major_version }}
-          artifactory_token: ${{ secrets.ARTIFACTORY_ACCESS_TOKEN }}
-          cache_key: ${{ github.sha }}-${{ github.run_id }}-rpm-${{ matrix.distrib }}
-          stability: ${{ needs.get-environment.outputs.stability }}
-          release_type: ${{ needs.get-environment.outputs.release_type }}
-          is_cloud: ${{ needs.get-environment.outputs.is_cloud }}
-          delivery_type: ${{ needs.get-environment.outputs.delivery_type }}
-          centreon_technique_pat: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
-
-      - name: Deliver DEB package on Artifactory
-        if: matrix.package_extension == 'deb'
-        uses: ./.github/actions/deb-delivery
-        with:
-          module_name: web
-          distrib: ${{ matrix.distrib }}
-          version: ${{ needs.get-environment.outputs.major_version }}
-          artifactory_token: ${{ secrets.ARTIFACTORY_ACCESS_TOKEN }}
-          cache_key: ${{ github.sha }}-${{ github.run_id }}-deb-${{ matrix.distrib }}
-          stability: ${{ needs.get-environment.outputs.stability }}
-          delivery_type: ${{ needs.get-environment.outputs.delivery_type }}
-          release_type: ${{ needs.get-environment.outputs.release_type }}
-          is_cloud: ${{ needs.get-environment.outputs.is_cloud }}
-
-  promote:
-    needs: [get-environment, deliver]
-    if: |
-      needs.get-environment.outputs.skip_workflow == 'false' &&
-      (contains(fromJson('["stable"]'), needs.get-environment.outputs.stability) && github.event_name != 'workflow_dispatch') &&
-      ! cancelled() &&
-      ! contains(needs.*.result, 'failure') &&
-      ! contains(needs.*.result, 'cancelled') &&
-      github.event.pull_request.head.repo.fork != true
-    runs-on: ubuntu-24.04
-    strategy:
-      matrix:
-        include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
-    name: promote ${{ matrix.distrib }}
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout sources
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Promote ${{ matrix.distrib }} to stable on Artifactory
-        uses: ./.github/actions/promote-to-stable
-        with:
-          artifactory_token: ${{ secrets.ARTIFACTORY_ACCESS_TOKEN }}
-          module_name: web
-          distrib: ${{ matrix.distrib }}
-          major_version: ${{ needs.get-environment.outputs.major_version }}
-          minor_version: ${{ needs.get-environment.outputs.minor_version }}
-          stability: ${{ needs.get-environment.outputs.stability }}
-          github_ref_name: ${{ github.ref_name }}
-          release_type: ${{ needs.get-environment.outputs.release_type }}
-          is_cloud: ${{ needs.get-environment.outputs.is_cloud }}
-
   set-skip-label:
-    needs: [get-environment, deliver, promote]
+    permissions:
+      contents: read
+      pull-requests: write
+    needs: [get-environment, deliver-pulp, promote-pulp]
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
       ! cancelled() &&
@@ -2174,8 +2283,11 @@ jobs:
     uses: ./.github/workflows/set-pull-request-skip-label.yml
 
   clear-branch-cache:
-    runs-on: ubuntu-24.04
-    needs: [get-environment, deliver]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: write
+    needs: [get-environment, deliver-pulp]
     env:
       GH_TOKEN: ${{ github.event.pull_request.head.repo.fork == true && github.token || secrets.PERSONAL_ACCESS_TOKEN }}
     if: |
@@ -2186,6 +2298,8 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: List and delete cache
         env:
@@ -2200,12 +2314,17 @@ jobs:
         shell: bash
 
   create-jira-nightly-ticket:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: read
     needs: [
       get-environment,
-      deliver
+      deliver-pulp
     ]
+    # Disabled unless the NIGHTLY_JIRA_TICKETS_ENABLED organization variable is set to 'true'
     if: |
+      vars.NIGHTLY_JIRA_TICKETS_ENABLED == 'true' &&
       needs.get-environment.outputs.is_nightly == 'true' && github.run_attempt == 1 &&
       (failure() || cancelled() || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) &&
       startsWith(github.ref_name, 'dev') &&
@@ -2213,6 +2332,8 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Create Jira ticket based on nightly build failure
         uses: ./.github/actions/create-jira-ticket
@@ -2229,18 +2350,23 @@ jobs:
       [
         changes,
         get-environment,
-        e2e-test
+        e2e-test,
+        bruno-api-test
       ]
+    # nightly: deliver what was built even if other jobs failed; those jobs keep the run red
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
       ((needs.get-environment.outputs.delivery_type == 'feature' && contains(github.event.pull_request.labels.*.name, 'delivery-feature')) ||
       contains(fromJson('["testing", "unstable"]'), needs.get-environment.outputs.stability)) &&
       ! cancelled() &&
-      ! contains(needs.*.result, 'failure') &&
-      ! contains(needs.*.result, 'cancelled') &&
+      needs.get-environment.result == 'success' &&
+      needs.changes.result == 'success' &&
+      (needs.get-environment.outputs.is_nightly == 'true' ||
+      (! contains(needs.*.result, 'failure') && ! contains(needs.*.result, 'cancelled'))) &&
       needs.changes.outputs.trigger_delivery == 'true' &&
       github.event.pull_request.head.repo.fork != true
     strategy:
+      fail-fast: false
       matrix:
         include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
     name: deliver ${{ matrix.distrib }} (pulp)
@@ -2250,10 +2376,12 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Deliver packages on Pulp
         id: deliver_pulp
-        uses: ./.github/actions/package-delivery-pulp
+        uses: centreon/github-actions/pulp/package-delivery@pulp/v1
         with:
           module_name: web
           distrib: ${{ matrix.distrib }}
@@ -2266,6 +2394,7 @@ jobs:
           pulp_url: ${{ vars.PULP_API_URL }}
           pulp_content_url: ${{ vars.PULP_CONTENT_URL }}
           audience: ${{ vars.PULP_OIDC_AUDIENCE }}
+          centreon_technique_pat: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
 
   promote-pulp:
     needs: [get-environment, deliver-pulp]
@@ -2278,6 +2407,7 @@ jobs:
       github.event.pull_request.head.repo.fork != true
     runs-on: centreon-ubuntu-26.04-small
     strategy:
+      fail-fast: false
       matrix:
         include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
     name: promote ${{ matrix.distrib }} (pulp)
@@ -2287,10 +2417,12 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Promote ${{ matrix.distrib }} to stable on Pulp
         id: promote_pulp
-        uses: ./.github/actions/promote-to-stable-pulp
+        uses: centreon/github-actions/pulp/promote-to-stable@pulp/v1
         with:
           module_name: web
           distrib: ${{ matrix.distrib }}
@@ -2320,7 +2452,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [centreon-snmptrapd, centreon-centreontrapd]
+        component: [centreon-trapd]
         operating_system: [trixie]
     name: promote ${{ matrix.component }}-${{ matrix.operating_system }} to ghcr.io stable
     steps:
@@ -2353,8 +2485,7 @@ jobs:
         # version_tag from dockerize-trapd-image (only ever applied by
         # promote-docker-tag, once docker-boot-test/docker-config-wiring-test
         # have passed) or if the ghcr.io push itself fails — continue-on-error
-        # swallows that into a warning below, mirroring how
-        # promote-to-stable-pulp is called. Deliberately no fallback to the
+        # swallows that into a warning below. Deliberately no fallback to the
         # legacy release_type-based tag: that tag is written at build time,
         # before container e2e tests run, so it's never a validated candidate.
         continue-on-error: true
@@ -2390,3 +2521,116 @@ jobs:
         run: |
           echo "::error::SBOM attestation failed for ${{ matrix.component }}-${{ matrix.operating_system }}. The image WAS published to ghcr.io but is unattested. To fix: check the 'Attest SBOM on ghcr.io' step logs above for the actual cause (registry auth, Sigstore/Fulcio outage); re-running this job is safe, it only re-attests the already-published digest."
         shell: bash
+
+  promote-docker-to-pulp:
+    needs: [get-environment]
+    if: |
+      needs.get-environment.outputs.stability == 'stable' &&
+      github.event_name != 'workflow_dispatch' &&
+      ! cancelled() &&
+      ! contains(needs.*.result, 'failure') &&
+      ! contains(needs.*.result, 'cancelled') &&
+      needs.get-environment.outputs.is_cloud == 'false'
+    runs-on: centreon-ubuntu-26.04-small
+    continue-on-error: true
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [centreon-trapd]
+        operating_system: [trixie]
+    name: promote ${{ matrix.component }}-${{ matrix.operating_system }} to Pulp
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Login to Harbor registry
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
+          username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
+          password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
+
+      - uses: imjasonh/setup-crane@feee3b6bb0d4c68370f256a4502498c9227e5c6b # v0.7
+        with:
+          version: v0.22.1
+
+      - name: Resolve Pulp registry host
+        id: pulp-registry
+        env:
+          PULP_API_URL: ${{ vars.PULP_API_URL }}
+        run: |
+          host="${PULP_API_URL#*://}"
+          echo "host=${host%%/*}" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+      - name: Promote to Pulp
+        id: promote-pulp
+        continue-on-error: true
+        uses: ./.github/actions/promote-docker-image
+        with:
+          source_image: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/${{ matrix.component }}-${{ matrix.operating_system }}
+          source_tag: ${{ needs.get-environment.outputs.major_version }}.${{ needs.get-environment.outputs.minor_version }}
+          dest_image: ${{ steps.pulp-registry.outputs.host }}/default/centreon/${{ matrix.component }}
+          dest_tags: ${{ needs.get-environment.outputs.major_version }}.${{ needs.get-environment.outputs.minor_version }} ${{ needs.get-environment.outputs.major_version }}
+          pulp_oidc_audience: ${{ vars.PULP_OIDC_AUDIENCE }}
+
+      - name: Attest SBOM
+        id: attest-sbom
+        if: steps.promote-pulp.outcome == 'success'
+        continue-on-error: true
+        uses: ./.github/actions/attest-image-sbom
+        with:
+          subject_name: ghcr.io/centreon/${{ matrix.component }}
+          digest: ${{ steps.promote-pulp.outputs.digest }}
+          scan_image: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/${{ matrix.component }}-${{ matrix.operating_system }}
+          amd64_digest: ${{ steps.promote-pulp.outputs.amd64_digest }}
+          arm64_digest: ${{ steps.promote-pulp.outputs.arm64_digest }}
+
+      - name: Warn if Pulp delivery failed
+        if: steps.promote-pulp.outcome == 'failure' || steps.attest-sbom.outcome == 'failure'
+        run: |
+          echo "::warning::Pulp delivery of ${{ matrix.component }}-${{ matrix.operating_system }} failed (promote: ${{ steps.promote-pulp.outcome }}, SBOM attestation: ${{ steps.attest-sbom.outcome }}). ghcr.io delivery is unaffected."
+        shell: bash
+
+  # Reports this run's delivery to its testing bundle: runs on testing-* tags only.
+  release-bundle-status:
+    needs: [get-environment, deliver-pulp]
+    if: |
+      always() &&
+      startsWith(github.ref, 'refs/tags/testing-') &&
+      needs.get-environment.outputs.stability == 'testing'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Flag a cancelled run
+        id: run_cancelled
+        if: cancelled()
+        run: echo "value=true" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+      - name: Checkout sources
+        if: always()
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/release-bundle-status
+
+      - name: Report the delivery state to the bundle status
+        if: always()
+        uses: ./.github/actions/release-bundle-status
+        with:
+          role_arn: ${{ secrets.RELEASE_ORCHESTRATOR_BUNDLE_ROLE_ARN }}
+          component: centreon-web
+          bundle: ${{ needs.get-environment.outputs.testing_tag }}
+          bundle_path: ${{ needs.get-environment.outputs.testing_bundle_path }}
+          needs: ${{ toJSON(needs) }}
+          expected_jobs: deliver-pulp
+          run_cancelled: ${{ steps.run_cancelled.outputs.value || 'false' }}

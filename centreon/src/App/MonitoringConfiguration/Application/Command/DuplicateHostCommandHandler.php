@@ -23,17 +23,23 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Application\Command;
 
-use App\MonitoringConfiguration\Domain\Aggregate\Host\CheckOptions;
+use App\MonitoringConfiguration\Application\Service\HostTemplateLicenseGuard;
+use App\MonitoringConfiguration\Application\Service\UnlicensedServiceTemplates;
+use App\MonitoringConfiguration\Domain\Aggregate\CheckOptions;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\Host;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacro;
+use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\SnmpCommunity;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacro;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplateId;
+use App\MonitoringConfiguration\Domain\Aggregate\SnmpCommunity;
 use App\MonitoringConfiguration\Domain\Event\HostDuplicated;
 use App\MonitoringConfiguration\Domain\Event\HostServicesDuplicationRequested;
 use App\MonitoringConfiguration\Domain\Exception\DuplicatedHostNameTooLongException;
 use App\MonitoringConfiguration\Domain\Exception\HostAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\HostNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\UnlicensedServiceTemplatesException;
 use App\MonitoringConfiguration\Domain\Repository\HostRepository;
+use App\MonitoringConfiguration\Domain\Repository\ServiceRepository;
 use App\Security\Domain\Repository\ResourceAccessRepository;
 use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Application\Vault\VaultCredentialReader;
@@ -62,17 +68,26 @@ final readonly class DuplicateHostCommandHandler
         private VaultCredentialWriter $vaultWriter,
         private EventBus $eventBus,
         private LoggerInterface $logger,
+        private HostTemplateLicenseGuard $templateLicenseGuard,
+        private UnlicensedServiceTemplates $unlicensedServiceTemplates,
+        private ServiceRepository $serviceRepository,
     ) {
     }
 
     public function __invoke(DuplicateHostCommand $command): void
     {
-        // ACL-scoped read: a host outside a restricted viewer's scope reads as not found, the same as
+        // ACL-scoped read: a host outside a restricted actor's scope reads as not found, the same as
         // one that does not exist, so as not to leak existence (see HostRepository::findOne()).
-        $source = $this->repository->findOne($command->hostId, $command->viewerId);
+        $source = $this->repository->findOne($command->hostId, $command->actor);
         if (! $source instanceof Host) {
             throw new HostNotFoundException([$command->hostId->value], 'id');
         }
+
+        // The copy is a new host: it can only be given the source's templates while the license allows
+        // them. Checked before the vault is touched, like the name below.
+        $this->templateLicenseGuard->assertLicensed($source->templateIds);
+        // The exclusive services are cloned after the commit, where a refusal can no longer reach the caller.
+        $this->assertServiceTemplatesLicensed($command->hostId);
 
         // Resolve the free name before touching the vault: a 409 (every suffix taken, or too long) must
         // not leave a freshly-minted vault entry behind.
@@ -104,7 +119,7 @@ final readonly class DuplicateHostCommandHandler
             // The shared handlers reacting to AggregateDuplicated do the rest: the action log (with field
             // detail), the poller's `nagios_server.updated` flag, and the centAcl reload flag
             // (ReloadAclEventHandler flags only here — the copy's scope was already seeded above).
-            $this->eventBus->fire(new HostDuplicated($copy, $command->duplicatedBy->value));
+            $this->eventBus->fire(new HostDuplicated($copy, $command->actor->userId->value));
         } catch (\Throwable $exception) {
             // The DB writes roll back with the command-bus transaction, but the vault entry minted for
             // the copy does not: purge it so a failed duplication leaves nothing dangling. The purge
@@ -129,13 +144,35 @@ final readonly class DuplicateHostCommandHandler
             throw $exception;
         }
 
-        // The aggregate does not model services; they are duplicated by a legacy step delivered after
-        // the commit (the copy must be visible to the legacy connection), like host creation deploys them.
+        // The aggregate does not model services; they are copied after the commit, in their own
+        // transaction, so a failure to copy them never rolls the host copy back.
         $this->eventBus->fire(new HostServicesDuplicationRequested(
             sourceHostId: $command->hostId,
             newHostId: $copy->id(),
-            duplicatedBy: $command->duplicatedBy,
+            duplicatedBy: $command->actor->userId,
         ));
+    }
+
+    /**
+     * The clones of the source's exclusive services are new services: their templates must still be licensed.
+     *
+     * @throws UnlicensedServiceTemplatesException
+     */
+    private function assertServiceTemplatesLicensed(HostId $sourceHostId): void
+    {
+        $unlicensedIds = array_map(
+            static fn (ServiceTemplateId $id): int => $id->value,
+            $this->unlicensedServiceTemplates->findIds()->toArray(),
+        );
+        if ($unlicensedIds === []) {
+            return;
+        }
+
+        foreach ($this->serviceRepository->findExclusivelyLinkedToHostId($sourceHostId)->toArray() as $service) {
+            if ($service->templateId instanceof ServiceTemplateId && in_array($service->templateId->value, $unlicensedIds, true)) {
+                throw new UnlicensedServiceTemplatesException($service->templateId->value);
+            }
+        }
     }
 
     /**

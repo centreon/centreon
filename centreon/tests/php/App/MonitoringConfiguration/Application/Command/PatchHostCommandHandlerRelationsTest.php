@@ -28,19 +28,20 @@ use App\MonitoringConfiguration\Application\Command\NotificationsChanges;
 use App\MonitoringConfiguration\Application\Command\PatchHostCommand;
 use App\MonitoringConfiguration\Application\Command\PatchHostCommandHandler;
 use App\MonitoringConfiguration\Application\Service\AdditiveInheritanceModeApplier;
+use App\MonitoringConfiguration\Application\Service\HostLicenseLimit;
+use App\MonitoringConfiguration\Application\Service\HostMacroSecretsSynchronizer;
+use App\MonitoringConfiguration\Application\Service\HostMacrosUpdater;
 use App\MonitoringConfiguration\Application\Service\HostReferencesChecker;
 use App\MonitoringConfiguration\Application\Service\HostRelationsUpdater;
-use App\MonitoringConfiguration\Application\Service\HostTemplateServicesCleaner;
+use App\MonitoringConfiguration\Application\Service\HostTemplateLicenseGuard;
+use App\MonitoringConfiguration\Application\Service\UnlicensedHostTemplates;
 use App\MonitoringConfiguration\Domain\Aggregate\ContactGroup\ContactGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ContactGroup\ContactGroupName;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\Host;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostAddress;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostAlias;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacro;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\NotificationOptionEnum;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\Notifications;
+use App\MonitoringConfiguration\Domain\Aggregate\HostAlias;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategory;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryName;
@@ -52,11 +53,14 @@ use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateName;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactId;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactName;
+use App\MonitoringConfiguration\Domain\Aggregate\NotificationOptionEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\Notifications;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceName;
 use App\MonitoringConfiguration\Domain\Event\HostMassChanged;
 use App\MonitoringConfiguration\Domain\Event\HostServicesDeploymentRequested;
+use App\MonitoringConfiguration\Domain\Event\HostTemplateServicesCleanupRequested;
 use App\MonitoringConfiguration\Domain\Event\ServiceDeleted;
 use App\MonitoringConfiguration\Domain\Event\ServiceVaultPurgeRequested;
 use App\MonitoringConfiguration\Domain\Exception\CircularHostRelationException;
@@ -67,12 +71,19 @@ use App\MonitoringConfiguration\Domain\Exception\HostGroupNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\HostNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\HostTemplateNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\NotificationContactNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\UnlicensedHostTemplatesException;
+use App\MonitoringConfiguration\Domain\Service\HostMacroChangesResolver;
+use App\MonitoringConfiguration\Domain\Service\InheritedHostMacrosResolver;
+use App\Security\Domain\Aggregate\AccessScope;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Application\Vault\VaultCredentialWriter;
 use App\Shared\Domain\Aggregate\AggregateRootId;
 use App\Shared\Domain\Aggregate\TriStateEnum;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\NoValue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeCommandRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeContactGroupRepository;
@@ -82,20 +93,24 @@ use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeHostRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeHostSeverityRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeHostTemplateRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaRepository;
+use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeModuleRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeNotificationContactRepository;
-use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeOptionRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakePollerRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeServiceRepository;
+use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeStandardMacroRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeTimePeriodRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeTimezoneRepository;
 use Tests\App\Security\Infrastructure\Double\FakeResourceAccessRepository;
+use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 use Tests\App\Shared\Double\EventBusSpy;
+use Tests\App\Shared\Double\FakeOptionRepository;
 use Tests\App\Shared\Double\FakeVault;
+use Tests\App\Shared\Infrastructure\Messenger\Double\LoggerSpy;
 
 final class PatchHostCommandHandlerRelationsTest extends TestCase
 {
     private const HOST_ID = 5;
-    private const VIEWER_ID = 7;
+    private const ACTOR_ID = 7;
 
     private FakeHostRepository $repository;
 
@@ -126,10 +141,14 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         $this->contactRepository = new FakeNotificationContactRepository();
         $this->serviceRepository = new FakeServiceRepository();
         $this->contactGroupRepository = new FakeContactGroupRepository();
-        $this->resourceAccessRepository = new FakeResourceAccessRepository();
+        $this->resourceAccessRepository = $this->repository->resourceAccess;
+        // A restricted actor sees the host under test, as they must to edit it.
+        $this->resourceAccessRepository->accessibleHostIds = new Collection([new HostId(self::HOST_ID)], HostId::class);
+
         $this->eventBus = new EventBusSpy();
         $vault = new FakeVault();
         $commandRepository = new FakeCommandRepository();
+        $logger = new LoggerSpy();
 
         $this->handler = new PatchHostCommandHandler(
             $this->repository,
@@ -141,7 +160,7 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
                 new FakeTimePeriodRepository(),
                 new FakeMediaRepository(),
                 $commandRepository,
-                $this->resourceAccessRepository,
+                new AccessScopeResolver($this->resourceAccessRepository),
             ),
             new HostRelationsUpdater(
                 $this->hostGroupRepository,
@@ -150,18 +169,30 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
                 $this->repository,
                 $this->contactRepository,
                 $this->contactGroupRepository,
-                $this->resourceAccessRepository,
+                new AccessScopeResolver($this->resourceAccessRepository),
+                new HostTemplateLicenseGuard(new UnlicensedHostTemplates(
+                    new HostLicenseLimit(new FakeModuleRepository(), new FakeHostRepository()),
+                    $this->hostTemplateRepository,
+                )),
             ),
-            new HostTemplateServicesCleaner($this->hostTemplateRepository, $this->serviceRepository, $this->eventBus),
+            new HostMacrosUpdater(
+                new InheritedHostMacrosResolver($this->hostTemplateRepository, $commandRepository),
+                new HostMacroChangesResolver(),
+                new FakeStandardMacroRepository(),
+                $vault,
+            ),
+            new HostMacroSecretsSynchronizer($vault, new VaultCredentialWriter($vault)),
             $vault,
             new VaultCredentialWriter($vault),
             new AdditiveInheritanceModeApplier(new FakeOptionRepository()),
             $this->eventBus,
+            $logger,
+            new AccessScopeResolver($this->resourceAccessRepository),
         );
 
         foreach ([1, 2, 3] as $id) {
             $this->hostGroupRepository->hostGroups[$id] = new HostGroup(new HostGroupId($id), new HostGroupName('group-' . $id));
-            $this->hostTemplateRepository->hostTemplates[$id] = new HostTemplate(new HostTemplateId($id), new HostTemplateName('template-' . $id), new Collection([], HostMacro::class));
+            $this->hostTemplateRepository->hostTemplates[$id] = new HostTemplate(new HostTemplateId($id), new HostTemplateName('template-' . $id));
             $this->hostCategoryRepository->hostCategories[$id] = new HostCategory(new HostCategoryId($id), new HostCategoryName('category-' . $id));
             $this->contactRepository->names[$id] = new NotificationContactName('contact-' . $id);
             $this->contactGroupRepository->names[$id] = new ContactGroupName('contact-group-' . $id);
@@ -220,34 +251,34 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         self::assertSame([], $this->repository->relationsReplacedHosts);
     }
 
-    public function testAReplacementKeepsTheHostGroupsTheViewerCannotSee(): void
+    public function testAReplacementKeepsTheHostGroupsTheActorCannotSee(): void
     {
         $this->seedHost(hostGroupIds: [1, 2]);
-        $this->resourceAccessRepository->accessibleHostGroupIds = new Collection([new HostGroupId(2), new HostGroupId(3)], HostGroupId::class);
+        $this->resourceAccessRepository->hostGroupScope = AccessScope::restrictedTo(HostGroupId::class, [new HostGroupId(2), new HostGroupId(3)]);
 
-        $result = ($this->handler)($this->command(hostGroupIds: ListChange::replace([new HostGroupId(3)]), viewerId: new UserId(self::VIEWER_ID)));
+        $result = ($this->handler)($this->command(hostGroupIds: ListChange::replace([new HostGroupId(3)]), actor: TestActingUsers::restricted(self::ACTOR_ID)));
 
         self::assertSame([3, 1], $this->ids($result->hostGroupIds));
     }
 
-    public function testARemovalLeavesTheHostGroupsTheViewerCannotSee(): void
+    public function testARemovalLeavesTheHostGroupsTheActorCannotSee(): void
     {
         $this->seedHost(hostGroupIds: [1, 2]);
-        $this->resourceAccessRepository->accessibleHostGroupIds = new Collection([new HostGroupId(2)], HostGroupId::class);
+        $this->resourceAccessRepository->hostGroupScope = AccessScope::restrictedTo(HostGroupId::class, [new HostGroupId(2)]);
 
-        $result = ($this->handler)($this->command(hostGroupIds: ListChange::remove([new HostGroupId(1), new HostGroupId(2)]), viewerId: new UserId(self::VIEWER_ID)));
+        $result = ($this->handler)($this->command(hostGroupIds: ListChange::remove([new HostGroupId(1), new HostGroupId(2)]), actor: TestActingUsers::restricted(self::ACTOR_ID)));
 
         self::assertSame([1], $this->ids($result->hostGroupIds));
     }
 
-    public function testAHostGroupTheViewerCannotSeeCannotBeAdded(): void
+    public function testAHostGroupTheActorCannotSeeCannotBeAdded(): void
     {
         $this->seedHost();
-        $this->resourceAccessRepository->accessibleHostGroupIds = new Collection([new HostGroupId(2)], HostGroupId::class);
+        $this->resourceAccessRepository->hostGroupScope = AccessScope::restrictedTo(HostGroupId::class, [new HostGroupId(2)]);
 
         $this->expectException(HostGroupNotFoundException::class);
 
-        ($this->handler)($this->command(hostGroupIds: ListChange::add([new HostGroupId(1)]), viewerId: new UserId(self::VIEWER_ID)));
+        ($this->handler)($this->command(hostGroupIds: ListChange::add([new HostGroupId(1)]), actor: TestActingUsers::restricted(self::ACTOR_ID)));
     }
 
     public function testAnUnknownHostGroupIsRejected(): void
@@ -281,19 +312,20 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
     {
         $this->seedHost();
 
-        ($this->handler)($this->command(viewerId: new UserId(self::VIEWER_ID)));
+        ($this->handler)($this->command(actor: TestActingUsers::restricted(self::ACTOR_ID)));
 
-        self::assertSame(0, $this->resourceAccessRepository->accessListLoads);
+        // Only the host itself is looked up: no relation changes, so no relation scope is loaded.
+        self::assertSame(['findHostAccessScope' => 1], $this->resourceAccessRepository->lookups);
     }
 
     public function testAnAccessListIsLoadedOnceForTheRelationThatChanges(): void
     {
         $this->seedHost();
-        $this->resourceAccessRepository->accessibleHostGroupIds = new Collection([new HostGroupId(2), new HostGroupId(3)], HostGroupId::class);
+        $this->resourceAccessRepository->hostGroupScope = AccessScope::restrictedTo(HostGroupId::class, [new HostGroupId(2), new HostGroupId(3)]);
 
-        ($this->handler)($this->command(hostGroupIds: ListChange::replace([new HostGroupId(3)]), viewerId: new UserId(self::VIEWER_ID)));
+        ($this->handler)($this->command(hostGroupIds: ListChange::replace([new HostGroupId(3)]), actor: TestActingUsers::restricted(self::ACTOR_ID)));
 
-        self::assertSame(1, $this->resourceAccessRepository->accessListLoads);
+        self::assertSame(['findHostAccessScope' => 1, 'findHostGroupAccessScope' => 1], $this->resourceAccessRepository->lookups);
     }
 
     public function testCategoriesAreReplacedAndAnInaccessibleOneIsRejected(): void
@@ -303,10 +335,10 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         $result = ($this->handler)($this->command(categoryIds: ListChange::replace([new HostCategoryId(2)])));
         self::assertSame([2], $this->ids($result->categoryIds));
 
-        $this->resourceAccessRepository->accessibleHostCategoryIds = new Collection([new HostCategoryId(3)], HostCategoryId::class);
+        $this->resourceAccessRepository->hostCategoryScope = AccessScope::restrictedTo(HostCategoryId::class, [new HostCategoryId(3)]);
         $this->expectException(HostCategoryNotFoundException::class);
 
-        ($this->handler)($this->command(categoryIds: ListChange::add([new HostCategoryId(1)]), viewerId: new UserId(self::VIEWER_ID)));
+        ($this->handler)($this->command(categoryIds: ListChange::add([new HostCategoryId(1)]), actor: TestActingUsers::restricted(self::ACTOR_ID)));
     }
 
     public function testParentsAndChildrenAreChanged(): void
@@ -324,29 +356,29 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         self::assertSame([7], $this->ids($result->childHostIds));
     }
 
-    public function testAHostTheViewerCannotSeeCannotBeLinked(): void
+    public function testAHostTheActorCannotSeeCannotBeLinked(): void
     {
         $this->seedHost();
         $this->seedOtherHost(6);
-        $this->repository->accessibleHostIds = [self::HOST_ID];
+        $this->repository->resourceAccess->accessibleHostIds = new Collection([new HostId(self::HOST_ID)], HostId::class);
 
         $this->expectException(HostNotFoundException::class);
 
-        ($this->handler)($this->command(parentHostIds: ListChange::add([new HostId(6)]), viewerId: new UserId(self::VIEWER_ID)));
+        ($this->handler)($this->command(parentHostIds: ListChange::add([new HostId(6)]), actor: TestActingUsers::restricted(self::ACTOR_ID)));
     }
 
-    public function testAReplacementKeepsTheLinksToHostsTheViewerCannotSee(): void
+    public function testAReplacementKeepsTheLinksToHostsTheActorCannotSee(): void
     {
         $this->seedHost(parentIds: [6], childIds: [8]);
         $this->seedOtherHost(6);
         $this->seedOtherHost(7);
         $this->seedOtherHost(8);
-        $this->repository->accessibleHostIds = [self::HOST_ID, 7];
+        $this->repository->resourceAccess->accessibleHostIds = new Collection([new HostId(self::HOST_ID), new HostId(7)], HostId::class);
 
         $result = ($this->handler)($this->command(
             parentHostIds: ListChange::replace([new HostId(7)]),
             childHostIds: ListChange::remove([new HostId(8)]),
-            viewerId: new UserId(self::VIEWER_ID),
+            actor: TestActingUsers::restricted(self::ACTOR_ID),
         ));
 
         self::assertSame([7, 6], $this->ids($result->parentHostIds));
@@ -360,6 +392,32 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         $this->expectException(HostNotFoundException::class);
 
         ($this->handler)($this->command(parentHostIds: ListChange::add([new HostId(99)])));
+    }
+
+    public function testAnUnrestrictedReplacementDropsAParentThatIsNotAHost(): void
+    {
+        // 99 is not a host (a host template, say): an unrestricted actor sees it, and so replaces it.
+        $this->seedHost(parentIds: [99]);
+        $this->seedOtherHost(6);
+
+        $result = ($this->handler)($this->command(parentHostIds: ListChange::replace([new HostId(6)])));
+
+        self::assertSame([6], $this->ids($result->parentHostIds));
+    }
+
+    public function testARestrictedReplacementKeepsAParentThatIsNotAHost(): void
+    {
+        // 99 is not a host the restricted actor can reach, so it is out of their sight and left in place.
+        $this->seedHost(parentIds: [99]);
+        $this->seedOtherHost(6);
+        $this->resourceAccessRepository->accessibleHostIds = new Collection([new HostId(self::HOST_ID), new HostId(6)], HostId::class);
+
+        $result = ($this->handler)($this->command(
+            parentHostIds: ListChange::replace([new HostId(6)]),
+            actor: TestActingUsers::restricted(self::ACTOR_ID),
+        ));
+
+        self::assertSame([6, 99], $this->ids($result->parentHostIds));
     }
 
     public function testAHostCannotBeItsOwnParent(): void
@@ -413,12 +471,12 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         self::assertCount(1, $this->repository->relationsReplacedHosts);
     }
 
-    public function testAReplacementKeepsTheContactsTheViewerCannotSee(): void
+    public function testAReplacementKeepsTheContactsTheActorCannotSee(): void
     {
         $this->seedHost(contactIds: [1, 2]);
         $this->resourceAccessRepository->accessibleContactIds = new Collection([new NotificationContactId(2), new NotificationContactId(3)], NotificationContactId::class);
 
-        $result = ($this->handler)($this->command(contactIds: ListChange::replace([new NotificationContactId(3)]), viewerId: new UserId(self::VIEWER_ID)));
+        $result = ($this->handler)($this->command(contactIds: ListChange::replace([new NotificationContactId(3)]), actor: TestActingUsers::restricted(self::ACTOR_ID)));
 
         self::assertSame([3, 1], $this->contactIdsOf($result));
     }
@@ -436,6 +494,120 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         $this->expectException(ContactGroupNotFoundException::class);
 
         ($this->handler)($this->command(contactGroupIds: ListChange::add([new ContactGroupId(99)])));
+    }
+
+    /**
+     * @param list<int> $seed what the host links to before
+     * @param list<int> $given what the update gives
+     * @param list<int> $expected what the host links to after
+     */
+    #[DataProvider('listChanges')]
+    public function testEveryListIsReplacedAddedToRemovedFromAndCleared(string $list, string $mode, array $seed, array $given, array $expected, bool $changes): void
+    {
+        $descriptors = $this->listDescriptors();
+        $descriptor = $descriptors[$list];
+        foreach ([1, 2, 3] as $hostId) {
+            $this->seedOtherHost($hostId);
+        }
+        $this->seedHost(...[$descriptor['seed'] => $seed]);
+        $untouchedBefore = [];
+        $host = $this->repository->hosts[self::HOST_ID];
+        foreach ($descriptors as $name => $other) {
+            $untouchedBefore[$name] = $other['read']($host);
+        }
+
+        $ids = array_map(static fn (int $id): object => new ($descriptor['id'])($id), $given);
+        $change = match ($mode) {
+            'replace' => ListChange::replace($ids),
+            'add' => ListChange::add($ids),
+            'remove' => ListChange::remove($ids),
+            default => throw new \InvalidArgumentException('Unknown mode ' . $mode),
+        };
+
+        /** @var PatchHostCommand $command */
+        $command = (new \ReflectionClass(PatchHostCommand::class))->newInstanceArgs(['id' => new HostId(self::HOST_ID), 'actor' => TestActingUsers::unrestricted(), $descriptor['command'] => $change]);
+        $result = ($this->handler)($command);
+
+        self::assertSame($expected, $descriptor['read']($result), $list);
+        foreach ($descriptors as $name => $other) {
+            if ($name !== $list) {
+                self::assertSame($untouchedBefore[$name], $other['read']($result), $name . ' is left alone');
+            }
+        }
+        self::assertCount($changes ? 1 : 0, $this->repository->relationsReplacedHosts, 'the relations are rewritten only when they change');
+        self::assertSame($changes, $this->eventBus->getDispatchedEvents(HostMassChanged::class) !== [], 'the change is notified only when there is one');
+    }
+
+    /**
+     * @return iterable<string, array{string, string, list<int>, list<int>, list<int>, bool}>
+     */
+    public static function listChanges(): iterable
+    {
+        foreach (['host groups', 'templates', 'categories', 'parents', 'children', 'contacts', 'contact groups'] as $list) {
+            yield $list . ': replaced' => [$list, 'replace', [1, 2], [3], [3], true];
+
+            yield $list . ': replaced by the same' => [$list, 'replace', [1, 2], [1, 2], [1, 2], false];
+
+            yield $list . ': cleared' => [$list, 'replace', [1, 2], [], [], true];
+
+            yield $list . ': added to' => [$list, 'add', [1, 2], [3], [1, 2, 3], true];
+
+            yield $list . ': added what is there' => [$list, 'add', [1, 2], [2], [1, 2], false];
+
+            yield $list . ': removed from' => [$list, 'remove', [1, 2], [1], [2], true];
+
+            yield $list . ': removed what is not there' => [$list, 'remove', [1, 2], [3], [1, 2], false];
+        }
+
+        // The templates are in the order of their precedence: the order is part of the list.
+        yield 'templates: reordered' => ['templates', 'replace', [1, 2], [2, 1], [2, 1], true];
+    }
+
+    /**
+     * @param list<NotificationOptionEnum> $seed
+     * @param list<NotificationOptionEnum> $given
+     * @param list<NotificationOptionEnum> $expected
+     */
+    #[DataProvider('optionChanges')]
+    public function testTheNotificationOptionsAreReplacedAddedToRemovedFromAndCleared(string $mode, array $seed, array $given, array $expected): void
+    {
+        $this->seedHost(options: $seed);
+        $change = match ($mode) {
+            'replace' => ListChange::replace($given),
+            'add' => ListChange::add($given),
+            'remove' => ListChange::remove($given),
+            default => throw new \InvalidArgumentException('Unknown mode ' . $mode),
+        };
+
+        $result = ($this->handler)($this->command(notifications: new NotificationsChanges(options: $change)));
+
+        self::assertSame($expected, $this->optionsOf($result));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<NotificationOptionEnum>, list<NotificationOptionEnum>, list<NotificationOptionEnum>}>
+     */
+    public static function optionChanges(): iterable
+    {
+        $down = NotificationOptionEnum::Down;
+        $recovery = NotificationOptionEnum::Recovery;
+        $flapping = NotificationOptionEnum::Flapping;
+
+        yield 'replaced' => ['replace', [$down, $recovery], [NotificationOptionEnum::Unreachable], [NotificationOptionEnum::Unreachable]];
+
+        yield 'cleared' => ['replace', [$down, $recovery], [], []];
+
+        yield 'replaced by none' => ['replace', [$down, $recovery], [NotificationOptionEnum::None], [NotificationOptionEnum::None]];
+
+        yield 'added to' => ['add', [$down, $recovery], [$flapping], [$down, $recovery, $flapping]];
+
+        yield 'added what is there' => ['add', [$down, $recovery], [$down], [$down, $recovery]];
+
+        yield 'removed from' => ['remove', [$down, $recovery], [$down], [$recovery]];
+
+        yield 'removed all' => ['remove', [$down, $recovery], [$down, $recovery], []];
+
+        yield 'removed what is not there' => ['remove', [$down], [$flapping], [$down]];
     }
 
     public function testNoneCannotJoinTheOptionsTheHostAlreadyHas(): void
@@ -464,53 +636,56 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         self::assertSame([NotificationOptionEnum::Flapping], $this->optionsOf($removed));
     }
 
-    public function testRemovingATemplateDeletesTheServicesOnlyItProvides(): void
+    public function testRemovingATemplateRequestsTheCleanup(): void
+    {
+        $this->seedHost(templateIds: [1, 2]);
+
+        ($this->handler)($this->command(templateIds: ListChange::remove([new HostTemplateId(1)]), actor: TestActingUsers::unrestricted(self::ACTOR_ID)));
+
+        $requests = $this->eventBus->getDispatchedEvents(HostTemplateServicesCleanupRequested::class);
+        self::assertCount(1, $requests);
+        self::assertSame(self::HOST_ID, $requests[0]->hostId->value);
+        self::assertSame([1, 2], $this->templateIdValues($requests[0]->previousTemplateIds));
+        self::assertSame([2], $this->templateIdValues($requests[0]->templateIds));
+        self::assertSame(self::ACTOR_ID, $requests[0]->requestedBy->value);
+    }
+
+    public function testAddingATemplateRequestsNoCleanup(): void
+    {
+        $this->seedHost(templateIds: [1]);
+
+        ($this->handler)($this->command(templateIds: ListChange::add([new HostTemplateId(2)])));
+
+        self::assertTrue($this->eventBus->shouldNotHaveDispatched(HostTemplateServicesCleanupRequested::class));
+    }
+
+    public function testTheCleanupIsRequestedBeforeTheDeployment(): void
+    {
+        $this->seedHost(templateIds: [1, 2]);
+
+        ($this->handler)($this->command(templateIds: ListChange::remove([new HostTemplateId(1)]), deployServicesFromTemplates: true));
+
+        $requests = array_values(array_filter(
+            $this->eventBus->getDispatchedEventClasses(),
+            static fn (string $class): bool => in_array($class, [HostTemplateServicesCleanupRequested::class, HostServicesDeploymentRequested::class], true),
+        ));
+        self::assertSame([HostTemplateServicesCleanupRequested::class, HostServicesDeploymentRequested::class], $requests);
+    }
+
+    /**
+     * The services go after the commit, each on its own, so that no failing service can roll the PATCH back.
+     */
+    public function testThePatchDeletesNoServiceItself(): void
     {
         $this->seedHost(templateIds: [1, 2]);
         $this->hostTemplateRepository->serviceTemplateIdsByTemplate = [1 => [10], 2 => [20]];
-        $fromFirst = $this->seedService('ping', serviceTemplateId: 10);
-        $fromSecond = $this->seedService('disk', serviceTemplateId: 20);
-
-        ($this->handler)($this->command(templateIds: ListChange::remove([new HostTemplateId(1)])));
-
-        self::assertArrayNotHasKey($fromFirst->id()->value, $this->serviceRepository->services);
-        self::assertArrayHasKey($fromSecond->id()->value, $this->serviceRepository->services);
-        self::assertTrue($this->eventBus->shouldHaveDispatched(ServiceDeleted::class, 1));
-        self::assertTrue($this->eventBus->shouldHaveDispatched(ServiceVaultPurgeRequested::class, 1));
-    }
-
-    public function testAServiceAKeptTemplateAlsoProvidesIsKept(): void
-    {
-        $this->seedHost(templateIds: [1, 2]);
-        $this->hostTemplateRepository->serviceTemplateIdsByTemplate = [1 => [10], 2 => [10]];
         $service = $this->seedService('ping', serviceTemplateId: 10);
 
         ($this->handler)($this->command(templateIds: ListChange::remove([new HostTemplateId(1)])));
 
         self::assertArrayHasKey($service->id()->value, $this->serviceRepository->services);
         self::assertTrue($this->eventBus->shouldNotHaveDispatched(ServiceDeleted::class));
-    }
-
-    public function testReplacingTheTemplatesCleansTheServicesOfTheOnesLeft(): void
-    {
-        $this->seedHost(templateIds: [1]);
-        $this->hostTemplateRepository->serviceTemplateIdsByTemplate = [1 => [10], 2 => [20]];
-        $service = $this->seedService('ping', serviceTemplateId: 10);
-
-        ($this->handler)($this->command(templateIds: ListChange::replace([new HostTemplateId(2)])));
-
-        self::assertArrayNotHasKey($service->id()->value, $this->serviceRepository->services);
-    }
-
-    public function testAddingATemplateDeletesNothing(): void
-    {
-        $this->seedHost(templateIds: [1]);
-        $this->hostTemplateRepository->serviceTemplateIdsByTemplate = [1 => [10], 2 => [20]];
-        $service = $this->seedService('ping', serviceTemplateId: 10);
-
-        ($this->handler)($this->command(templateIds: ListChange::add([new HostTemplateId(2)])));
-
-        self::assertArrayHasKey($service->id()->value, $this->serviceRepository->services);
+        self::assertTrue($this->eventBus->shouldNotHaveDispatched(ServiceVaultPurgeRequested::class));
     }
 
     public function testTheServicesOfTheTemplatesCanBeCreatedOnceTheUpdateIsCommitted(): void
@@ -522,6 +697,20 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         self::assertTrue($this->eventBus->shouldHaveDispatched(HostServicesDeploymentRequested::class, 1));
     }
 
+    public function testTheServicesDeploymentIsRequestedForTheActingUser(): void
+    {
+        $this->seedHost(templateIds: [1]);
+        $actor = TestActingUsers::unrestricted(9);
+
+        ($this->handler)($this->command(alias: new HostAlias('front'), deployServicesFromTemplates: true, actor: $actor));
+
+        /** @var list<HostServicesDeploymentRequested> $requests */
+        $requests = $this->eventBus->getDispatchedEvents(HostServicesDeploymentRequested::class);
+        self::assertCount(1, $requests);
+        self::assertSame(self::HOST_ID, $requests[0]->hostId->value);
+        self::assertSame($actor, $requests[0]->actor);
+    }
+
     public function testNothingIsDeployedUnlessAskedOrWithoutTemplates(): void
     {
         $this->seedHost(templateIds: [1]);
@@ -531,6 +720,69 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         ($this->handler)($this->command(alias: new HostAlias('back'), deployServicesFromTemplates: true));
 
         self::assertTrue($this->eventBus->shouldNotHaveDispatched(HostServicesDeploymentRequested::class));
+    }
+
+    public function testItKeepsTemplatesTheLicenseNoLongerAllows(): void
+    {
+        $this->seedHost(templateIds: [1, 2]);
+        $this->hostTemplateRepository->monitoringConnectorTemplateIds = [1, 2];
+
+        $replaced = ($this->handler)($this->command(templateIds: ListChange::replace([new HostTemplateId(2), new HostTemplateId(1)])));
+        self::assertSame([2, 1], $this->ids($replaced->templateIds));
+
+        $removed = ($this->handler)($this->command(templateIds: ListChange::remove([new HostTemplateId(1)])));
+        self::assertSame([2], $this->ids($removed->templateIds));
+    }
+
+    /**
+     * @return iterable<string, array{ListChange<HostTemplateId>}>
+     */
+    public static function unlicensedTemplateAdditions(): iterable
+    {
+        yield 'replace' => [ListChange::replace([new HostTemplateId(1), new HostTemplateId(3)])];
+
+        yield 'add' => [ListChange::add([new HostTemplateId(3)])];
+    }
+
+    /**
+     * @param ListChange<HostTemplateId> $change
+     */
+    #[DataProvider('unlicensedTemplateAdditions')]
+    public function testItRejectsAddingATemplateTheLicenseNoLongerAllows(ListChange $change): void
+    {
+        $this->seedHost(templateIds: [1]);
+        $this->hostTemplateRepository->monitoringConnectorTemplateIds = [1, 3];
+
+        try {
+            ($this->handler)($this->command(templateIds: $change));
+            self::fail('A template the license no longer allows must not be added.');
+        } catch (UnlicensedHostTemplatesException $exception) {
+            self::assertSame(['templateIds' => [3]], $exception->criteria);
+        }
+
+        self::assertSame([], $this->repository->relationsReplacedHosts);
+    }
+
+    /**
+     * What each list of the host holds, and how to put it in the command and in the seeded host.
+     *
+     * @return array<string, array{seed: string, command: string, id: class-string, read: \Closure(Host): list<int>}>
+     */
+    private function listDescriptors(): array
+    {
+        return [
+            'host groups' => ['seed' => 'hostGroupIds', 'command' => 'hostGroupIds', 'id' => HostGroupId::class, 'read' => fn (Host $host): array => $this->ids($host->hostGroupIds)],
+            'templates' => ['seed' => 'templateIds', 'command' => 'templateIds', 'id' => HostTemplateId::class, 'read' => fn (Host $host): array => $this->ids($host->templateIds)],
+            'categories' => ['seed' => 'categoryIds', 'command' => 'categoryIds', 'id' => HostCategoryId::class, 'read' => fn (Host $host): array => $this->ids($host->categoryIds)],
+            'parents' => ['seed' => 'parentIds', 'command' => 'parentHostIds', 'id' => HostId::class, 'read' => fn (Host $host): array => $this->ids($host->parentHostIds)],
+            'children' => ['seed' => 'childIds', 'command' => 'childHostIds', 'id' => HostId::class, 'read' => fn (Host $host): array => $this->ids($host->childHostIds)],
+            'contacts' => ['seed' => 'contactIds', 'command' => 'contactIds', 'id' => NotificationContactId::class, 'read' => fn (Host $host): array => $this->contactIdsOf($host)],
+            'contact groups' => ['seed' => 'contactGroupIds', 'command' => 'contactGroupIds', 'id' => ContactGroupId::class, 'read' => function (Host $host): array {
+                \assert($host->notifications instanceof Notifications);
+
+                return $this->ids($host->notifications->contactGroupIds);
+            }],
+        ];
     }
 
     /**
@@ -565,11 +817,11 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         NoValue|NotificationsChanges $notifications = new NoValue(),
         NoValue|HostAlias $alias = new NoValue(),
         bool $deployServicesFromTemplates = false,
-        ?UserId $viewerId = null,
+        ActingUser $actor = new ActingUser(new UserId(1), unrestrictedResourceAccess: true),
     ): PatchHostCommand {
         return new PatchHostCommand(
             id: new HostId(self::HOST_ID),
-            updatedBy: 1,
+            actor: $actor,
             alias: $alias,
             notifications: $notifications,
             templateIds: $templateIds,
@@ -580,7 +832,6 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
             contactIds: $contactIds,
             contactGroupIds: $contactGroupIds,
             deployServicesFromTemplates: $deployServicesFromTemplates,
-            viewerId: $viewerId,
         );
     }
 
@@ -655,9 +906,19 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         ), self::HOST_ID);
     }
 
+    /**
+     * @param Collection<HostTemplateId> $ids
+     *
+     * @return list<int>
+     */
+    private function templateIdValues(Collection $ids): array
+    {
+        return array_values(array_map(static fn (HostTemplateId $id): int => $id->value, $ids->toArray()));
+    }
+
     private function seedService(string $name, int $serviceTemplateId): Service
     {
-        $service = new Service(null, new ServiceName($name), new HostId(self::HOST_ID));
+        $service = new Service(null, new ServiceName($name), new HostId(self::HOST_ID), hostActivated: true, hostPollerId: new PollerId(1));
         $this->serviceRepository->add($service);
         $this->serviceRepository->serviceTemplateIdOf[$service->id()->value] = $serviceTemplateId;
 

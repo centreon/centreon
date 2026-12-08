@@ -1,6 +1,10 @@
 name: release-new
 description: "Create git release tags, github releases, jira version and push release communication."
 inputs:
+  expected_head_sha:
+    description: "Commit the testing bundle check validated (empty on legacy lines). The release branch must still be at this commit when it is tagged."
+    required: false
+    default: ""
   github_ref_name:
     description: "Github ref name"
     required: true
@@ -57,25 +61,45 @@ runs:
 
         # Check and set release scope
         if [[ "$RELEASE_SCOPE" == "cloud" ]]; then
-          RELEASE_CLOUD=1
+          TAG_PREFIX="release-cloud"
         else
-          RELEASE_CLOUD=0
+          TAG_PREFIX="release-onprem"
         fi
 
         # Define new stable bundle tag
         NEW_STABLE_BUNDLE_TAG="$RELEASE_BUNDLE_TAG"
 
-        # Define major_version for tag pattern
-        # We need it to be the same as the previous stable bundle tag
-        RELEASE_BRANCH_MAJOR_VERSION="$MAJOR_VERSION"
+        if [[ -z "$MAJOR_VERSION" ]]; then
+          echo "::error::major_version is empty, cannot look for the previous release bundle tag"
+          exit 1
+        fi
 
-        # Get previous and new release bundle tags
-        PREVIOUS_STABLE_BUNDLE_TAG=""
-        # Previous release bundle tag
-        if [[ $RELEASE_CLOUD -eq 1 ]]; then
-          PREVIOUS_STABLE_BUNDLE_TAG=$(git tag -l --sort=-version:refname "release-cloud-*-${RELEASE_BRANCH_MAJOR_VERSION}" | head -n 1)
-        else
-          PREVIOUS_STABLE_BUNDLE_TAG=$(git tag -l --sort=-version:refname "release-onprem-*-${RELEASE_BRANCH_MAJOR_VERSION}" | head -n 1)
+        if git rev-parse -q --verify "refs/tags/$NEW_STABLE_BUNDLE_TAG" > /dev/null; then
+          echo "::error::Release bundle tag $NEW_STABLE_BUNDLE_TAG already exists"
+          exit 1
+        fi
+
+        # Existing major: previous bundle of the same major and scope
+        PREVIOUS_STABLE_BUNDLE_TAG=$(git tag -l --sort=-version:refname "${TAG_PREFIX}-*-${MAJOR_VERSION}" | head -n 1)
+
+        # Brand new major: latest bundle of the highest lower major, same scope
+        if [[ -z "$PREVIOUS_STABLE_BUNDLE_TAG" ]]; then
+          CANDIDATES=""
+          while read -r tag; do
+            [[ "$tag" =~ ^${TAG_PREFIX}-[0-9]{8}-([0-9]+\.[0-9]+)$ ]] || continue
+            tag_major="${BASH_REMATCH[1]}"
+            if [[ "$(printf '%s\n%s\n' "$tag_major" "$MAJOR_VERSION" | sort -V | head -n 1)" != "$tag_major" ]]; then
+              echo "::error::No $TAG_PREFIX bundle tag for $MAJOR_VERSION, but a higher major exists ($tag): refusing to guess the previous release"
+              exit 1
+            fi
+            CANDIDATES+="$tag_major $tag"$'\n'
+          done < <(git tag -l "${TAG_PREFIX}-*")
+          PREVIOUS_STABLE_BUNDLE_TAG=$(printf '%s' "$CANDIDATES" | sort -k1,1V -k2,2V | tail -n 1 | cut -d ' ' -f2)
+        fi
+
+        if [[ -z "$PREVIOUS_STABLE_BUNDLE_TAG" ]]; then
+          echo "::error::No previous $TAG_PREFIX bundle tag found, cannot compute the new component tags"
+          exit 1
         fi
 
         echo "#====#"
@@ -111,6 +135,11 @@ runs:
         PREVIOUS_STABLE_BUNDLE_TAG="$PREVIOUS_STABLE_BUNDLE_TAG_OUTPUT"
         PREVIOUS_STABLE_COMPONENT_TAG=""
 
+        if [[ -z "$PREVIOUS_STABLE_BUNDLE_TAG" ]]; then
+          echo "::error::Previous release bundle tag is empty"
+          exit 1
+        fi
+
         # Check and set release scope
         if [[ "$RELEASE_SCOPE" == "cloud" ]]; then
           RELEASE_CLOUD=1
@@ -129,7 +158,7 @@ runs:
         # Get previous and new version tags for components
         # If release: all component tags should be checked and compared
         # If hotfix: only the hotfix components tags should be checked and compared
-        for component in ${COMPONENTS_OSS[@]}; do
+        for component in "${COMPONENTS_OSS[@]}"; do
 
           # get PREVIOUS_MAJOR_VERSION and PREVIOUS_MINOR_VERSION
           PREVIOUS_MAJOR_VERSION=$(git show $PREVIOUS_STABLE_BUNDLE_TAG:.version |grep MAJOR | cut -d '=' -f2)
@@ -189,6 +218,7 @@ runs:
 
     - name: Add new stable tags to release branch
       env:
+        EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
         RELEASE_BRANCH: ${{ inputs.release_branch }}
         RELEASE_BUNDLE_TAG: ${{ inputs.release_bundle_tag }}
         RELEASE_TYPE: ${{ inputs.release_type }}
@@ -199,6 +229,12 @@ runs:
         # Checkout to release branch
         git fetch -a -p
         git checkout "$RELEASE_BRANCH"
+
+        # The testing bundle check validated one commit: refuse to tag another one
+        if [[ -n "$EXPECTED_HEAD_SHA" && "$(git rev-parse HEAD)" != "$EXPECTED_HEAD_SHA" ]]; then
+          echo "::error::$RELEASE_BRANCH moved from $EXPECTED_HEAD_SHA to $(git rev-parse HEAD) since the testing bundle check: nothing was tagged. Run a new bundle, then release-new again."
+          exit 1
+        fi
 
         # Set git local configuration
         echo "Configuring git."
@@ -228,7 +264,8 @@ runs:
         # Add new component release tags on release branch for each release component
         # Abort if no tags or existing tag
         echo "Creating component release tags on branch $RELEASE_BRANCH."
-        for TAG in ${NEW_STABLE_TAGS[@]}; do
+        read -r -a NEW_STABLE_TAG_LIST <<< "$NEW_STABLE_TAGS"
+        for TAG in "${NEW_STABLE_TAG_LIST[@]}"; do
           if [[ -z "$(git tag --list "$TAG" | head -n 1)" && -n "$TAG" ]]; then
 
             # Push local component tags as centreon_technique to generate a tag event
@@ -265,7 +302,8 @@ runs:
         # Create GITHUB release for each release components
         # Abort if no tags
         echo "Creating GITHUB releases."
-        for TAG in ${NEW_STABLE_TAGS[@]}; do
+        read -r -a NEW_STABLE_TAG_LIST <<< "$NEW_STABLE_TAGS"
+        for TAG in "${NEW_STABLE_TAG_LIST[@]}"; do
           if [ -n "$TAG" ]; then
             echo "Creating GITHUB release with title $TAG for tag $TAG targeting branch $RELEASE_BRANCH."
             gh release create "$TAG" --target "$RELEASE_BRANCH" --title "$TAG" --verify-tag
@@ -319,9 +357,7 @@ runs:
         # Call JIRA to provide new jira versions to create
 
         # Rebuild NEW_STABLE_TAGS as an array
-        for i in ${NEW_STABLE_TAGS[@]}; do
-          NEW_RELEASE_TAGS+=("$i")
-        done
+        read -r -a NEW_RELEASE_TAGS <<< "$NEW_STABLE_TAGS"
 
         # Create new JIRA versions.
         # The version description is prefixed with the release type (hotfix or release) so the
@@ -339,7 +375,7 @@ runs:
 
         # Create JIRA version for each released component
         echo "Creating JIRA releases."
-        for TAG in ${NEW_RELEASE_TAGS[@]}; do
+        for TAG in "${NEW_RELEASE_TAGS[@]}"; do
           if [ -n "$TAG" ]; then
             echo "::notice::Creating JIRA release $TAG based on git release tag $TAG."
             # Build JSON with release information for JIRA API

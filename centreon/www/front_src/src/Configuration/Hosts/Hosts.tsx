@@ -14,7 +14,9 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ConfigurationBase from '../ConfigurationBase';
+import useMassChangeAction from '../ConfigurationBase/useMassChangeAction';
 import { type Actions, ResourceType } from '../models';
+import type { FormValues } from '../ResourceForm/models';
 import { useDefaultPoller, useDeployServices } from './api';
 import {
   filtersAtom,
@@ -22,22 +24,30 @@ import {
   selectedColumnIdsAtom
 } from './atoms';
 import useColumns from './Columns/useColumns';
-import { getDefaultValues, useFormInputs, useValidationSchema } from './Form';
+import {
+  getDefaultValues,
+  getMassChangeAdapter,
+  getMassChangeDefaultValues,
+  getMassChangeWarning,
+  useFormInputs,
+  useValidationSchema
+} from './Form';
 import type { Filters } from './models';
 import {
   labelCreateHost,
   labelDeployServices,
   labelGoToServices,
   labelHosts,
+  labelHostsDescription,
   labelWelcomeToHosts
 } from './translatedLabels';
+import { useGoToServices } from './useGoToServices';
 import useHosts from './useHosts';
 import {
   columnsAtomKey,
   defaultSelectedColumnIds,
   filtersAtomKey,
-  filtersInitialValues,
-  getHostServicesUrl
+  filtersInitialValues
 } from './utils';
 
 const Hosts = () => {
@@ -59,6 +69,41 @@ const Hosts = () => {
     isCloudPlatform
   });
   const { validationSchema } = useValidationSchema({ isCloudPlatform });
+  const { groups: massChangeGroups, inputs: massChangeInputs } = useFormInputs({
+    canEdit,
+    isAdditiveInheritanceEnabled,
+    isCloudPlatform,
+    isMassChange: true
+  });
+  const { validationSchema: massChangeValidationSchema } = useValidationSchema({
+    isCloudPlatform,
+    isMassChange: true
+  });
+  const massChange = useMemo(() => {
+    const context = {
+      isAdditiveInheritanceEnabled,
+      isCloudPlatform,
+      isMassChange: true
+    };
+
+    return {
+      adapter: getMassChangeAdapter(context),
+      defaultValues: getMassChangeDefaultValues(context),
+      getConfirmationWarning: (values: FormValues) =>
+        getMassChangeWarning({ t, values }),
+      groups: massChangeGroups,
+      inputs: massChangeInputs,
+      validationSchema: massChangeValidationSchema
+    };
+  }, [
+    isAdditiveInheritanceEnabled,
+    isCloudPlatform,
+    massChangeGroups,
+    massChangeInputs,
+    massChangeValidationSchema,
+    t
+  ]);
+  const massChangeAction = useMassChangeAction();
 
   const { api, filtersConfiguration } = useHosts({
     isAdditiveInheritanceEnabled,
@@ -75,6 +120,7 @@ const Hosts = () => {
     [isCloudPlatform, defaultPoller]
   );
   const { deployServices } = useDeployServices();
+  const goToServices = useGoToServices();
 
   const actions: Actions = useMemo(
     () => ({
@@ -84,6 +130,7 @@ const Hosts = () => {
       enableDisable: () => canEdit,
       massive: canEdit,
       massiveActions: [
+        massChangeAction,
         {
           dataTestId: 'deploy-services',
           Icon: DeployIcon,
@@ -97,15 +144,13 @@ const Hosts = () => {
           dataTestId: ({ id }) => `go-to-services_${id}`,
           Icon: ServiceIcon,
           label: labelGoToServices,
-          onClick: ({ name }) => {
-            window.open(getHostServicesUrl(name as string), '_self');
-          }
+          onClick: ({ name }) => goToServices(name as string)
         }
       ],
       rowActionsWithoutWriteAccess: true,
       viewDetails: true
     }),
-    [canEdit, deployServices]
+    [canEdit, deployServices, goToServices, massChangeAction]
   );
 
   return (
@@ -122,10 +167,11 @@ const Hosts = () => {
       // The default width fits neither five filters nor the names the
       // autocompletes hold.
       filtersPanelWidth={60}
-      form={{ defaultValues, groups, inputs, validationSchema }}
+      form={{ defaultValues, groups, inputs, massChange, validationSchema }}
       formVariant="panel"
       isWelcomePageDisplayedAtom={isWelcomePageDisplayedAtom}
       labels={{
+        description: t(labelHostsDescription),
         title: t(labelHosts),
         welcomePage: {
           actions: {

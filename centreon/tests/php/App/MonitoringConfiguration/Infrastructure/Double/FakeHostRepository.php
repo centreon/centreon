@@ -25,16 +25,24 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Double;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Host\Host;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacro;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
+use App\MonitoringConfiguration\Domain\Aggregate\Host\HostState;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacro;
+use App\MonitoringConfiguration\Domain\Aggregate\HostSeverity\HostSeverityId;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostCriteria;
 use App\MonitoringConfiguration\Domain\Repository\HostRepository;
-use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Aggregate\ActingUser;
+use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Collection;
+use Tests\App\Security\Infrastructure\Double\FakeResourceAccessRepository;
 
 final class FakeHostRepository implements HostRepository
 {
+    /** @var array<int, HostState> by host id, hosts only {@see findState()} knows: their aggregate cannot load */
+    public array $states = [];
+
     /** @var array<int, Host> */
     public array $hosts = [];
 
@@ -43,14 +51,6 @@ final class FakeHostRepository implements HostRepository
      * exercise the exhausted-suffix path without seeding hundreds of hosts.
      */
     public bool $forceNameUsed = false;
-
-    /**
-     * When set, {@see findOne()} with a non-null viewer only returns ids listed here; any other
-     * reads as not found. Null means the viewer sees everything — used to simulate ACL scoping.
-     *
-     * @var list<int>|null
-     */
-    public ?array $accessibleHostIds = null;
 
     /** @var list<array{id: int, activated: bool}> */
     public array $activationUpdates = [];
@@ -64,6 +64,20 @@ final class FakeHostRepository implements HostRepository
     /** @var list<Host> */
     public array $relationsReplacedHosts = [];
 
+    /** @var list<Host> */
+    public array $macrosReplacedHosts = [];
+
+    /** @var list<list<int>> the host ids asked to {@see findNamesByIds()}, one list per call */
+    public array $receivedNameHostIds = [];
+
+    /** @var list<list<int>> the host ids asked to {@see findIconIdsByIds()}, one list per call */
+    public array $receivedIconHostIds = [];
+
+    /** @var array<int, list<int>> host id => every levelled category it is linked to, in read order; unset, the stored host's severity */
+    public array $storedSeverityIds = [];
+
+    private readonly AccessScopeResolver $accessScopes;
+
     /**
      * Host id to its parents, mirroring `host_hostparent_relation`, which the real repository
      * writes from both sides: a host created with children becomes their parent in the graph.
@@ -71,6 +85,16 @@ final class FakeHostRepository implements HostRepository
      * @var array<int, list<int>>
      */
     private array $parentIds = [];
+
+    /**
+     * The ACL of {@see findOne()}, as for the real repository: a restricted actor only reaches the hosts
+     * listed in its `accessibleHostIds`.
+     */
+    public function __construct(
+        public readonly FakeResourceAccessRepository $resourceAccess = new FakeResourceAccessRepository(),
+    ) {
+        $this->accessScopes = new AccessScopeResolver($resourceAccess);
+    }
 
     /**
      * Store a host under a fixed id, so a test can target it by a known id.
@@ -102,31 +126,53 @@ final class FakeHostRepository implements HostRepository
     }
 
     /**
-     * Honors {@see $accessibleHostIds} when a viewer is given, returning null (like the real
-     * repository) for a host outside the viewer's scope, so the ACL not-found path is exercised
+     * Returns null (like the real repository) for a host outside a restricted actor's scope, so the ACL not-found path is exercised
      * at the handler layer.
      */
-    public function findOne(HostId $id, ?UserId $viewerId = null): ?Host
+    public function findOne(HostId $id, ActingUser $actor): ?Host
     {
         $host = $this->hosts[$id->value] ?? null;
         if ($host === null) {
             return null;
         }
 
-        if (
-            $viewerId instanceof UserId
-            && $this->accessibleHostIds !== null
-            && ! in_array($id->value, $this->accessibleHostIds, true)
-        ) {
+        if (! $this->accessScopes->hosts($actor, new Collection([$id], HostId::class))->allows($id)) {
             return null;
         }
 
-        return $host;
+        if (! isset($this->storedSeverityIds[$id->value])) {
+            return $host;
+        }
+
+        $stored = $this->storedSeverityIds[$id->value];
+        $severityId = $stored === [] ? null : new HostSeverityId($stored[0]);
+
+        return $severityId?->value === $host->severityId?->value ? $host : $host->with(severityId: $severityId);
+    }
+
+    public function findState(HostId $id, ActingUser $actor): ?HostState
+    {
+        if (! $this->accessScopes->hosts($actor, new Collection([$id], HostId::class))->allows($id)) {
+            return null;
+        }
+
+        if (isset($this->states[$id->value])) {
+            return $this->states[$id->value];
+        }
+
+        $host = $this->hosts[$id->value] ?? null;
+
+        return $host instanceof Host ? new HostState($host->activated, $host->pollerId) : null;
     }
 
     public function findMacros(HostId $id): Collection
     {
         return new Collection($this->hosts[$id->value]->checkOptions->macros ?? [], HostMacro::class);
+    }
+
+    public function hasExtraSeverities(HostId $id, ?HostSeverityId $kept): bool
+    {
+        return array_diff($this->storedSeverityIds[$id->value] ?? [], [$kept?->value]) !== [];
     }
 
     public function remove(Host $host): void
@@ -155,6 +201,8 @@ final class FakeHostRepository implements HostRepository
 
         $this->updatedHosts[] = $host;
         $this->hosts[$host->id()->value] = $host;
+        // The write leaves the single severity of the host.
+        unset($this->storedSeverityIds[$host->id()->value]);
     }
 
     public function replaceRelations(Host $host): void
@@ -185,6 +233,17 @@ final class FakeHostRepository implements HostRepository
         }
     }
 
+    public function replaceMacros(Host $host): void
+    {
+        $id = $host->id()->value;
+        if (! isset($this->hosts[$id])) {
+            return;
+        }
+
+        $this->macrosReplacedHosts[] = $host;
+        $this->hosts[$id] = $host;
+    }
+
     public function isNameUsedByHostOrTemplate(HostName $name, ?HostId $excludingHostId = null): bool
     {
         if ($this->forceNameUsed) {
@@ -200,25 +259,36 @@ final class FakeHostRepository implements HostRepository
         return false;
     }
 
-    public function findAll(?HostCriteria $criteria = null): \IteratorAggregate&\Countable
+    public function findAll(HostCriteria $criteria): \IteratorAggregate&\Countable
     {
         return new Collection(array_values($this->hosts), Host::class);
     }
 
-    public function findNamesByIds(Collection $ids, ?UserId $viewerId = null): Collection
+    public function findNamesByIds(Collection $ids): Collection
     {
+        $this->receivedNameHostIds[] = array_values(array_map(static fn (HostId $id): int => $id->value, $ids->toArray()));
         $names = [];
         foreach ($ids as $id) {
-            if ($viewerId instanceof UserId && $this->accessibleHostIds !== null && ! in_array($id->value, $this->accessibleHostIds, true)) {
-                continue;
-            }
-
             if (isset($this->hosts[$id->value])) {
                 $names[$id->value] = $this->hosts[$id->value]->name;
             }
         }
 
         return new Collection($names, HostName::class);
+    }
+
+    public function findIconIdsByIds(Collection $ids): Collection
+    {
+        $this->receivedIconHostIds[] = array_values(array_map(static fn (HostId $id): int => $id->value, $ids->toArray()));
+        $iconIds = [];
+        foreach ($ids as $id) {
+            $iconId = ($this->hosts[$id->value] ?? null)?->extendedInformations?->iconId;
+            if ($iconId !== null) {
+                $iconIds[$id->value] = $iconId;
+            }
+        }
+
+        return new Collection($iconIds, MediaId::class);
     }
 
     public function findAncestorIds(Collection $ids, ?HostId $excludingHostId = null): Collection
@@ -252,6 +322,11 @@ final class FakeHostRepository implements HostRepository
             array_map(static fn (int $id): HostId => new HostId($id), array_keys($seen)),
             HostId::class,
         );
+    }
+
+    public function countAll(): int
+    {
+        return \count($this->hosts);
     }
 
     private function indexParentEdges(int $id, Host $host): void

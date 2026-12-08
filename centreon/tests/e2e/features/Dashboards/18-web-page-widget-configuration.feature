@@ -30,4 +30,4 @@ Feature: Configuring web page widget
   Scenario: Handling invalid URL input in the web page widget
     Given a dashboard having a configured web page widget
     When the dashboard administrator attempts to add an invalid URL
-    Then an error message should be displayed, indicating that the URL is invalid
+    Then the web page widget points to the invalid URL without any error

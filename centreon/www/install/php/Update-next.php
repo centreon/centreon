@@ -36,11 +36,42 @@ $errorMessage = '';
 
 // TODO add your functions here
 
+$createAclFingerprintTable = function () use ($pearDBO, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to create the centreon_acl_checksum table';
+    LoggerUpgrade::create()->info($version, 'Creating the centreon_acl_checksum table');
+
+    // Fingerprint of the centreon_acl rows of each access group: centAcl.php skips the groups whose rows did not change.
+    $pearDBO->executeStatement(
+        <<<'SQL'
+            CREATE TABLE IF NOT EXISTS `centreon_acl_checksum` (
+                `group_id` int(11) NOT NULL,
+                `checksum` char(32) NOT NULL,
+                PRIMARY KEY (`group_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8
+            SQL
+    );
+};
+
+$removeAboutTopology = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to remove the About page from the menu';
+    LoggerUpgrade::create()->info($version, 'Removing the About page from the menu');
+
+    // The About page is now reachable by every user from the user menu, so it no longer needs a menu entry
+    // nor an ACL; its access group relations are removed by the ON DELETE CASCADE constraint.
+    $pearDB->delete(
+        <<<'SQL'
+            DELETE FROM `topology`
+            WHERE `topology_page` = 506
+            SQL
+    );
+};
+
 try {
     LoggerUpgrade::create()->info($version, "Starting upgrade script for version {$version}");
 
     // DDL statements for real time database
     // TODO add your function calls to update the real time database structure here
+    $createAclFingerprintTable();
 
     // DDL statements for configuration database
     // TODO add your function calls to update the configuration database structure here
@@ -52,6 +83,7 @@ try {
     }
 
     // TODO add your function calls to update the configuration database data here
+    $removeAboutTopology();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();

@@ -25,11 +25,9 @@ namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostTempl
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacro;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplate;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Exception\HostTemplateNotFoundException;
-use App\MonitoringConfiguration\Domain\Repository\Criteria\HostTemplateCriteria;
 use App\MonitoringConfiguration\Domain\Repository\HostTemplateRepository;
 use App\MonitoringConfiguration\Domain\Service\InheritedHostMacrosResolver;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\HostTemplate\HostTemplateMacrosOutput;
@@ -38,12 +36,7 @@ use App\Shared\Domain\Collection;
 use Webmozart\Assert\Assert;
 
 /**
- * Returns a host template's macros to prefill a host before it is created: the template's own
- * macros (direct, parent null), then those it inherits from its ancestor templates and check
- * commands that it does not override (parent "template" or "command"), resolved like GetHost.
- *
- * Scoped like the host template choices list (ListHostTemplatesChoicesProvider): no viewer scoping,
- * and locked (paid plugin-pack) templates are not found. An inactive template is not found either.
+ * A host template's own macros, then the inherited ones it does not override; not ACL- or license-scoped.
  *
  * @implements ProviderInterface<HostTemplateMacrosOutput>
  */
@@ -61,11 +54,6 @@ final readonly class GetHostTemplateMacrosProvider implements ProviderInterface
         Assert::integer($uriVariables['id']);
         $templateId = new HostTemplateId($uriVariables['id']);
 
-        $criteria = (new HostTemplateCriteria())->withId($templateId)->withExcludeLocked(true);
-        if (count($this->repository->findAll($criteria)) === 0) {
-            throw new HostTemplateNotFoundException([$templateId->value], 'id');
-        }
-
         // The line starts with the template itself (when active), followed by its ancestors.
         /** @var list<HostTemplate> $inheritanceLine */
         $inheritanceLine = array_values(
@@ -76,8 +64,7 @@ final readonly class GetHostTemplateMacrosProvider implements ProviderInterface
             throw new HostTemplateNotFoundException([$templateId->value], 'id');
         }
 
-        /** @var list<HostMacro> $ownMacros */
-        $ownMacros = array_values($template->macros->toArray());
+        $ownMacros = $template->checkOptions->macros;
         // The template's own check command falls back to the first ancestor's, as for a host.
         $inherited = $this->inheritedHostMacrosResolver->resolveLine($inheritanceLine, null);
 

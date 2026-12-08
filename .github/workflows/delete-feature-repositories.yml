@@ -15,7 +15,10 @@ jobs:
       startsWith(github.head_ref, 'MON-') &&
       github.event.pull_request.base.ref == 'develop' &&
       contains(github.event.pull_request.labels.*.name, 'delivery-feature')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: read
     env:
       GH_TOKEN: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
       HEAD_REF: ${{ github.head_ref }}
@@ -47,7 +50,9 @@ jobs:
   delete-artifactory-feature-repositories:
     needs: [check-other-feature-prs]
     if: needs.check-other-feature-prs.outputs.feature_prs_found == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     env:
       HEAD_REF: ${{ github.head_ref }}
     steps:
@@ -96,9 +101,11 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup pulp-cli
-        uses: ./.github/actions/setup-pulp-cli
+        uses: centreon/github-actions/pulp/setup-cli@pulp/v1
         with:
           pulp_url: ${{ vars.PULP_API_URL }}
           audience: ${{ vars.PULP_OIDC_AUDIENCE }}

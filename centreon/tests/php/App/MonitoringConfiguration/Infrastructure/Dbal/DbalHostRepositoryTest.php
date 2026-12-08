@@ -23,47 +23,51 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 
+use App\MonitoringConfiguration\Domain\Aggregate\CheckOptions;
 use App\MonitoringConfiguration\Domain\Aggregate\Command\CommandId;
 use App\MonitoringConfiguration\Domain\Aggregate\ContactGroup\ContactGroupId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\CheckOptions;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\DataProcessing;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\ExtendedInformations;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\GeoCoordinates;
+use App\MonitoringConfiguration\Domain\Aggregate\DataProcessing;
+use App\MonitoringConfiguration\Domain\Aggregate\ExtendedInformations;
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\Host;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostAddress;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostAlias;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacro;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacroId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacroName;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\NotificationOptionEnum;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\Notifications;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\SchedulingOptions;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\SnmpCommunity;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\SnmpVersionEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\Host\HostState;
+use App\MonitoringConfiguration\Domain\Aggregate\HostAlias;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacro;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacroId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacroName;
 use App\MonitoringConfiguration\Domain\Aggregate\HostSeverity\HostSeverityId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactId;
+use App\MonitoringConfiguration\Domain\Aggregate\NotificationOptionEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\Notifications;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\MonitoringConfiguration\Domain\Aggregate\SchedulingOptions;
+use App\MonitoringConfiguration\Domain\Aggregate\SnmpCommunity;
+use App\MonitoringConfiguration\Domain\Aggregate\SnmpVersionEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\TimePeriod\TimePeriodId;
 use App\MonitoringConfiguration\Domain\Aggregate\Timezone\TimezoneId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalHostRepository;
-use App\MonitoringConfiguration\Infrastructure\Dbal\DbalHostTransformer;
-use App\MonitoringConfiguration\Infrastructure\Dbal\DbalNotificationsTransformer;
+use App\MonitoringConfiguration\Infrastructure\Dbal\HostTransformer;
+use App\MonitoringConfiguration\Infrastructure\Dbal\NotificationsTransformer;
 use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Service\AccessScopeResolver;
 use App\Security\Infrastructure\Dbal\DbalResourceAccessRepository;
 use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Aggregate\TriStateEnum;
 use App\Shared\Domain\Collection;
+use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Tests\App\Security\Infrastructure\Double\FakeAccessGroupRepository;
+use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 
 final class DbalHostRepositoryTest extends KernelTestCase
 {
@@ -89,9 +93,9 @@ final class DbalHostRepositoryTest extends KernelTestCase
 
         $this->repository = new DbalHostRepository(
             $this->connection,
-            new DbalHostTransformer(),
-            new DbalNotificationsTransformer(),
-            new DbalResourceAccessRepository($this->connection, $this->realTimeConnection, $this->accessGroupRepository),
+            new HostTransformer(),
+            new NotificationsTransformer(),
+            new AccessScopeResolver(new DbalResourceAccessRepository($this->connection, $this->realTimeConnection, $this->accessGroupRepository)),
         );
     }
 
@@ -104,7 +108,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $this->linkHostToTemplate($hostId, $templateOneId);
         $this->linkHostToTemplate($hostId, $templateTwoId);
 
-        $hosts = iterator_to_array($this->repository->findAll());
+        $hosts = iterator_to_array($this->repository->findAll(HostCriteria::unscoped()));
 
         self::assertCount(1, $hosts);
         $host = $hosts[0];
@@ -129,7 +133,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $this->linkHostToTemplate($hostId, $templateOneId);
         $this->linkHostToTemplate($hostId, $templateTwoId);
 
-        self::assertCount(1, iterator_to_array($this->repository->findAll()));
+        self::assertCount(1, iterator_to_array($this->repository->findAll(HostCriteria::unscoped())));
     }
 
     public function testItTreatsAnEmptyAliasAsNull(): void
@@ -137,7 +141,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $pollerId = $this->createPoller('Central');
         $this->createHost('server-03', $pollerId, alias: '');
 
-        $host = iterator_to_array($this->repository->findAll())[0];
+        $host = iterator_to_array($this->repository->findAll(HostCriteria::unscoped()))[0];
 
         self::assertNull($host->alias);
     }
@@ -148,10 +152,21 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $this->createHostTemplate('a-template');
         $this->createHost('a-real-host', $pollerId);
 
-        $hosts = iterator_to_array($this->repository->findAll());
+        $hosts = iterator_to_array($this->repository->findAll(HostCriteria::unscoped()));
 
         self::assertCount(1, $hosts);
         self::assertSame('a-real-host', $hosts[0]->name->value);
+    }
+
+    public function testItCountsEveryHostButNotTheTemplates(): void
+    {
+        $before = $this->repository->countAll();
+        $pollerId = $this->createPoller('Central');
+        $this->createHostTemplate('a-template');
+        $this->createHost('an-enabled-host', $pollerId);
+        $this->createHost('a-disabled-host', $pollerId, activated: false);
+
+        self::assertSame($before + 2, $this->repository->countAll());
     }
 
     public function testItFiltersByNameUsingLike(): void
@@ -160,7 +175,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $matchingId = $this->createHost('web-frontend', $pollerId);
         $this->createHost('database-backend', $pollerId);
 
-        $hosts = iterator_to_array($this->repository->findAll((new HostCriteria())->withName('front')));
+        $hosts = iterator_to_array($this->repository->findAll(HostCriteria::unscoped()->withName('front')));
 
         self::assertCount(1, $hosts);
         self::assertSame($matchingId, $hosts[0]->id()->value);
@@ -174,7 +189,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $this->linkHostToTemplate($matchingId, $templateId);
         $this->createHost('host-without-template', $pollerId);
 
-        $hosts = iterator_to_array($this->repository->findAll((new HostCriteria())->withTemplateId($templateId)));
+        $hosts = iterator_to_array($this->repository->findAll(HostCriteria::unscoped()->withTemplateId($templateId)));
 
         self::assertCount(1, $hosts);
         self::assertSame($matchingId, $hosts[0]->id()->value);
@@ -188,7 +203,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $this->linkHostToGroup($matchingId, $groupId);
         $this->createHost('ungrouped-host', $pollerId);
 
-        $hosts = iterator_to_array($this->repository->findAll((new HostCriteria())->withGroupId($groupId)));
+        $hosts = iterator_to_array($this->repository->findAll(HostCriteria::unscoped()->withGroupId($groupId)));
 
         self::assertCount(1, $hosts);
         self::assertSame($matchingId, $hosts[0]->id()->value);
@@ -201,7 +216,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $matchingId = $this->createHost('on-poller-one', $pollerOneId);
         $this->createHost('on-poller-two', $pollerTwoId);
 
-        $hosts = iterator_to_array($this->repository->findAll((new HostCriteria())->withPollerId($pollerOneId)));
+        $hosts = iterator_to_array($this->repository->findAll(HostCriteria::unscoped()->withPollerId($pollerOneId)));
 
         self::assertCount(1, $hosts);
         self::assertSame($matchingId, $hosts[0]->id()->value);
@@ -213,7 +228,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $this->createHost('active-host', $pollerId, activated: true);
         $inactiveId = $this->createHost('inactive-host', $pollerId, activated: false);
 
-        $hosts = iterator_to_array($this->repository->findAll((new HostCriteria())->withActivated(false)));
+        $hosts = iterator_to_array($this->repository->findAll(HostCriteria::unscoped()->withActivated(false)));
 
         self::assertCount(1, $hosts);
         self::assertSame($inactiveId, $hosts[0]->id()->value);
@@ -226,51 +241,65 @@ final class DbalHostRepositoryTest extends KernelTestCase
             $this->createHost('host-' . $hostNumber, $pollerId);
         }
 
-        $result = $this->repository->findAll((new HostCriteria())->withPagination(1, 2));
+        $result = $this->repository->findAll(HostCriteria::unscoped()->withPagination(new Pagination(1, 2)));
 
         self::assertInstanceOf(InMemoryPaginator::class, $result);
         self::assertSame(3, $result->getTotalItems());
         self::assertCount(2, iterator_to_array($result));
     }
 
-    public function testViewerWithNoAccessibleGroupSeesNoHosts(): void
+    public function testActorWithNoAccessibleGroupSeesNoHosts(): void
     {
         $pollerId = $this->createPoller('Central');
         $this->createHost('any-host', $pollerId);
 
-        $viewerId = new UserId(42);
-        // No entry in $this->accessGroupRepository->groupIdsByUserId: the viewer belongs to no group.
+        $actorId = new UserId(42);
+        // No entry in $this->accessGroupRepository->groupIdsByUserId: the actor belongs to no group.
 
-        $hosts = iterator_to_array($this->repository->findAll((new HostCriteria())->withViewerId($viewerId)));
+        $criteria = HostCriteria::forActor(TestActingUsers::restricted($actorId->value));
 
-        self::assertCount(0, $hosts);
+        self::assertCount(0, iterator_to_array($this->repository->findAll($criteria)));
+
+        $paginated = $this->repository->findAll($criteria->withPagination(new Pagination(1, 10)));
+        self::assertInstanceOf(InMemoryPaginator::class, $paginated, 'Pagination metadata must survive an empty ACL result.');
+        self::assertSame(0, $paginated->getTotalItems());
+        self::assertCount(0, iterator_to_array($paginated));
     }
 
-    public function testViewerSeesOnlyHostsAccessibleThroughItsGroups(): void
+    public function testActorSeesOnlyHostsAccessibleThroughItsGroups(): void
     {
         $pollerId = $this->createPoller('Central');
         $accessibleId = $this->createHost('accessible-host', $pollerId);
         $this->createHost('restricted-host', $pollerId);
 
-        $viewerId = new UserId(43);
+        $actorId = new UserId(43);
         $groupId = 501;
-        $this->accessGroupRepository->groupIdsByUserId[$viewerId->value] = [$groupId];
+        $this->accessGroupRepository->groupIdsByUserId[$actorId->value] = [$groupId];
         $this->linkHostToAcl($accessibleId, $groupId);
         // The restricted host is deliberately not linked to any centreon_acl row for this group.
 
-        $hosts = iterator_to_array($this->repository->findAll((new HostCriteria())->withViewerId($viewerId)));
+        $hosts = iterator_to_array($this->repository->findAll(HostCriteria::forActor(TestActingUsers::restricted($actorId->value))));
 
         self::assertCount(1, $hosts);
         self::assertSame($accessibleId, $hosts[0]->id()->value);
     }
 
-    public function testNoViewerIdSeesEveryHostRegardlessOfAcl(): void
+    public function testAnUnrestrictedActorSeesEveryHostRegardlessOfAcl(): void
     {
-        // No withViewerId() call: mirrors how the Provider skips ACL scoping entirely for an admin.
         $pollerId = $this->createPoller('Central');
         $this->createHost('unrestricted-host', $pollerId);
 
-        self::assertCount(1, iterator_to_array($this->repository->findAll()));
+        // No entry in $this->accessGroupRepository->groupIdsByUserId: scoped, this user would see nothing.
+        self::assertCount(1, iterator_to_array($this->repository->findAll(HostCriteria::forActor(TestActingUsers::unrestricted(42)))));
+    }
+
+    public function testAnUnscopedCriteriaSeesEveryHostRegardlessOfAcl(): void
+    {
+        // An unscoped criteria carries no ACL scoping at all.
+        $pollerId = $this->createPoller('Central');
+        $this->createHost('unrestricted-host', $pollerId);
+
+        self::assertCount(1, iterator_to_array($this->repository->findAll(HostCriteria::unscoped())));
     }
 
     public function testUpdateActivationStatusPersistsTheFlag(): void
@@ -364,6 +393,63 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $this->repository->update($this->findHost($hostId)->with(severityId: new HostSeverityId($severityId)));
 
         self::assertSame($severityId, $this->findHost($hostId)->severityId?->value);
+    }
+
+    public function testAHostHoldingSeveralSeveritiesIsReadWithTheLowestLevelAndHasExtraOnes(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $hostId = $this->createHost('server-01', $pollerId);
+        $categoryId = $this->createHostCategory('Production');
+        $minorSeverityId = $this->createHostSeverity('Minor', level: 4);
+        $criticalSeverityId = $this->createHostSeverity('Critical', level: 1);
+        foreach ([$categoryId, $minorSeverityId, $criticalSeverityId] as $linkedId) {
+            $this->linkHostToCategory($hostId, $linkedId);
+        }
+
+        self::assertSame($criticalSeverityId, $this->findHost($hostId)->severityId?->value);
+        self::assertTrue($this->repository->hasExtraSeverities(new HostId($hostId), new HostSeverityId($criticalSeverityId)));
+        self::assertTrue($this->repository->hasExtraSeverities(new HostId($hostId), null));
+    }
+
+    public function testAHostHoldingSeveralSeveritiesOfTheSameLevelIsReadWithTheLowestId(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $hostId = $this->createHost('server-01', $pollerId);
+        $firstSeverityId = $this->createHostSeverity('Critical', level: 1);
+        $secondSeverityId = $this->createHostSeverity('Urgent', level: 1);
+        $this->linkHostToCategory($hostId, $secondSeverityId);
+        $this->linkHostToCategory($hostId, $firstSeverityId);
+
+        self::assertSame($firstSeverityId, $this->findHost($hostId)->severityId?->value);
+    }
+
+    public function testAHostHoldingOneSeverityHasNoExtraOnes(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $hostId = $this->createHost('server-01', $pollerId);
+        $categoryId = $this->createHostCategory('Production');
+        $severityId = $this->createHostSeverity('Critical', level: 1);
+        $this->linkHostToCategory($hostId, $categoryId);
+        $this->linkHostToCategory($hostId, $severityId);
+
+        self::assertFalse($this->repository->hasExtraSeverities(new HostId($hostId), new HostSeverityId($severityId)));
+        self::assertTrue($this->repository->hasExtraSeverities(new HostId($hostId), null));
+        self::assertFalse($this->repository->hasExtraSeverities(new HostId($this->createHost('server-02', $pollerId)), null));
+    }
+
+    public function testUpdateLeavesASingleSeverityOnAHostHoldingSeveral(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $hostId = $this->createHost('server-01', $pollerId);
+        $firstSeverityId = $this->createHostSeverity('Critical', level: 1);
+        $secondSeverityId = $this->createHostSeverity('Minor', level: 4);
+        $this->linkHostToCategory($hostId, $firstSeverityId);
+        $this->linkHostToCategory($hostId, $secondSeverityId);
+
+        $this->repository->update($this->findHost($hostId)->with(severityId: new HostSeverityId($secondSeverityId)));
+
+        self::assertSame($secondSeverityId, $this->findHost($hostId)->severityId?->value);
+        self::assertFalse($this->repository->hasExtraSeverities(new HostId($hostId), new HostSeverityId($secondSeverityId)));
     }
 
     public function testUpdateClearsTheSeverityWithNull(): void
@@ -679,7 +765,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
 
         self::assertGreaterThan(0, $host->id()->value);
 
-        $hosts = iterator_to_array($this->repository->findAll());
+        $hosts = iterator_to_array($this->repository->findAll(HostCriteria::unscoped()));
         self::assertCount(1, $hosts);
         $persisted = array_values($hosts)[0];
         self::assertSame('server-01', $persisted->name->value);
@@ -1021,7 +1107,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $pollerId = $this->createPoller('Central');
         $this->createHost('no-icon-host', $pollerId);
 
-        $host = iterator_to_array($this->repository->findAll())[0];
+        $host = iterator_to_array($this->repository->findAll(HostCriteria::unscoped()))[0];
 
         self::assertNull($host->extendedInformations?->iconId);
     }
@@ -1032,7 +1118,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $imgId = $this->createImage('server.png');
         $this->createHost('iconed-host', $pollerId, iconId: $imgId);
 
-        $host = iterator_to_array($this->repository->findAll())[0];
+        $host = iterator_to_array($this->repository->findAll(HostCriteria::unscoped()))[0];
 
         self::assertNotNull($host->extendedInformations?->iconId);
         self::assertSame($imgId, $host->extendedInformations->iconId->value);
@@ -1057,7 +1143,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
             'nagios_server_id' => $pollerId,
         ]);
 
-        $hosts = iterator_to_array($this->repository->findAll());
+        $hosts = iterator_to_array($this->repository->findAll(HostCriteria::unscoped()));
 
         self::assertCount(1, $hosts);
         self::assertSame($hostId, $hosts[0]->id()->value);
@@ -1249,20 +1335,6 @@ final class DbalHostRepositoryTest extends KernelTestCase
         ));
     }
 
-    public function testFindNamesByIdsLeavesOutTheHostsOutsideTheViewersScope(): void
-    {
-        $pollerId = $this->createPoller('Central');
-        $visibleId = $this->createHost('visible-host', $pollerId);
-        $hiddenId = $this->createHost('hidden-host', $pollerId);
-        $viewerId = new UserId(45);
-        $this->accessGroupRepository->groupIdsByUserId[$viewerId->value] = [503];
-        $this->linkHostToAcl($visibleId, 503);
-        $ids = new Collection([new HostId($visibleId), new HostId($hiddenId)], HostId::class);
-
-        self::assertSame([$visibleId], array_keys($this->repository->findNamesByIds($ids, $viewerId)->toArray()));
-        self::assertCount(2, $this->repository->findNamesByIds($ids));
-    }
-
     public function testFindNamesByIdsIgnoresHostTemplates(): void
     {
         $pollerId = $this->createPoller('Central');
@@ -1280,6 +1352,30 @@ final class DbalHostRepositoryTest extends KernelTestCase
     public function testFindNamesByIdsReturnsNothingForAnEmptyInput(): void
     {
         self::assertCount(0, $this->repository->findNamesByIds(new Collection([], HostId::class)));
+    }
+
+    public function testFindIconIdsByIdsReturnsTheHostsOwnIconsOnly(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $iconId = $this->createImage('server.png');
+        $templateIconId = $this->createImage('template.png');
+        $withIcon = $this->createHost('server-01', $pollerId, iconId: $iconId);
+        $withoutIcon = $this->createHost('server-02', $pollerId);
+        // An icon inherited from a template is not the host's own.
+        $templateId = $this->createHostTemplate('generic-active-host');
+        $this->connection->insert('extended_host_information', ['host_host_id' => $templateId, 'ehi_icon_image' => $templateIconId]);
+        $this->linkHostToTemplate($withoutIcon, $templateId);
+
+        $iconIds = $this->repository->findIconIdsByIds(
+            new Collection([new HostId($withIcon), new HostId($withoutIcon), new HostId($templateId)], HostId::class),
+        )->toArray();
+
+        self::assertSame([$withIcon => $iconId], array_map(static fn (MediaId $id): int => $id->value, $iconIds));
+    }
+
+    public function testFindIconIdsByIdsReturnsNothingForAnEmptyInput(): void
+    {
+        self::assertCount(0, $this->repository->findIconIdsByIds(new Collection([], HostId::class)));
     }
 
     public function testFindAncestorIdsWalksTheWholeParentChain(): void
@@ -1456,7 +1552,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $this->linkHostToTemplate($hostId, $secondTemplateId, order: 0);
         $this->linkHostToTemplate($hostId, $firstTemplateId, order: 1);
 
-        $hosts = iterator_to_array($this->repository->findAll());
+        $hosts = iterator_to_array($this->repository->findAll(HostCriteria::unscoped()));
 
         self::assertSame(
             [$secondTemplateId, $firstTemplateId],
@@ -1466,14 +1562,14 @@ final class DbalHostRepositoryTest extends KernelTestCase
 
     public function testFindOneReturnsNullForANonExistentId(): void
     {
-        self::assertNull($this->repository->findOne(new HostId(999999)));
+        self::assertNull($this->repository->findOne(new HostId(999999), TestActingUsers::unrestricted()));
     }
 
     public function testFindOneReturnsNullForAHostTemplate(): void
     {
         $templateId = $this->createHostTemplate('a-template');
 
-        self::assertNull($this->repository->findOne(new HostId($templateId)));
+        self::assertNull($this->repository->findOne(new HostId($templateId), TestActingUsers::unrestricted()));
     }
 
     public function testFindOneReturnsTheHostWithItsBaseFields(): void
@@ -1481,7 +1577,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $pollerId = $this->createPoller('Central');
         $hostId = $this->createHost('server-01', $pollerId, alias: 'srv01', address: '10.0.0.1');
 
-        $host = $this->repository->findOne(new HostId($hostId));
+        $host = $this->repository->findOne(new HostId($hostId), TestActingUsers::unrestricted());
 
         self::assertNotNull($host);
         self::assertSame($hostId, $host->id()->value);
@@ -1496,7 +1592,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $hostId = $this->createHost('server-snmp', $pollerId);
         $this->connection->update('host', ['host_snmp_community' => 'public'], ['host_id' => $hostId]);
 
-        $host = $this->repository->findOne(new HostId($hostId));
+        $host = $this->repository->findOne(new HostId($hostId), TestActingUsers::unrestricted());
 
         self::assertNotNull($host);
         self::assertSame('public', $host->snmpCommunity?->value);
@@ -1516,7 +1612,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
             ['host_id' => $hostId],
         );
 
-        $host = $this->repository->findOne(new HostId($hostId));
+        $host = $this->repository->findOne(new HostId($hostId), TestActingUsers::unrestricted());
 
         self::assertNotNull($host);
         self::assertNull($host->snmpCommunity);
@@ -1542,7 +1638,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
             ['host_host_id' => $hostId],
         );
 
-        $host = $this->repository->findOne(new HostId($hostId));
+        $host = $this->repository->findOne(new HostId($hostId), TestActingUsers::unrestricted());
 
         self::assertNotNull($host);
         self::assertNull($host->extendedInformations?->noteUrl);
@@ -1560,7 +1656,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $this->insertHostMacro($hostId, '$_HOSTCOMMUNITY$', 'public', isPassword: false, order: 0);
         $this->insertHostMacro($hostId, '$_HOSTTOKEN$', 's3cr3t', isPassword: true, order: 1);
 
-        $host = $this->repository->findOne(new HostId($hostId));
+        $host = $this->repository->findOne(new HostId($hostId), TestActingUsers::unrestricted());
 
         self::assertNotNull($host);
         self::assertCount(2, $host->checkOptions->macros);
@@ -1580,37 +1676,91 @@ final class DbalHostRepositoryTest extends KernelTestCase
         self::assertTrue($host->checkOptions->macros[0]->isDirect());
     }
 
-    public function testFindOneReturnsNullWhenTheViewerHasNoAccess(): void
+    public function testFindOneReturnsNullWhenTheActorHasNoAccess(): void
     {
         $pollerId = $this->createPoller('Central');
         $hostId = $this->createHost('restricted-host', $pollerId);
-        $viewerId = new UserId(43);
-        $this->accessGroupRepository->groupIdsByUserId[$viewerId->value] = [501];
+        $actorId = new UserId(43);
+        $this->accessGroupRepository->groupIdsByUserId[$actorId->value] = [501];
         // Deliberately not linked to any centreon_acl row for this group.
 
-        self::assertNull($this->repository->findOne(new HostId($hostId), $viewerId));
+        self::assertNull($this->repository->findOne(new HostId($hostId), TestActingUsers::restricted($actorId->value)));
     }
 
-    public function testFindOneReturnsTheHostWhenTheViewerHasAccess(): void
+    public function testFindOneReturnsTheHostWhenTheActorHasAccess(): void
     {
         $pollerId = $this->createPoller('Central');
         $hostId = $this->createHost('accessible-host', $pollerId);
-        $viewerId = new UserId(44);
+        $actorId = new UserId(44);
         $groupId = 502;
-        $this->accessGroupRepository->groupIdsByUserId[$viewerId->value] = [$groupId];
+        $this->accessGroupRepository->groupIdsByUserId[$actorId->value] = [$groupId];
         $this->linkHostToAcl($hostId, $groupId);
 
-        $host = $this->repository->findOne(new HostId($hostId), $viewerId);
+        $host = $this->repository->findOne(new HostId($hostId), TestActingUsers::restricted($actorId->value));
 
         self::assertNotNull($host);
         self::assertSame($hostId, $host->id()->value);
+    }
+
+    public function testFindStateGivesTheActivationAndThePollerOfAHost(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $enabledHostId = $this->createHost('enabled-host', $pollerId);
+        $disabledHostId = $this->createHost('disabled-host', $pollerId, activated: false);
+
+        self::assertEquals(new HostState(true, new PollerId($pollerId)), $this->repository->findState(new HostId($enabledHostId), TestActingUsers::unrestricted()));
+        self::assertEquals(new HostState(false, new PollerId($pollerId)), $this->repository->findState(new HostId($disabledHostId), TestActingUsers::unrestricted()));
+    }
+
+    public function testFindStateGivesNoPollerToAHostWithoutOne(): void
+    {
+        $this->connection->insert('host', ['host_name' => 'no-poller', 'host_address' => '127.0.0.1', 'host_activate' => '1', 'host_register' => '1']);
+        $hostId = (int) $this->connection->lastInsertId();
+
+        self::assertEquals(new HostState(true, null), $this->repository->findState(new HostId($hostId), TestActingUsers::unrestricted()));
+    }
+
+    /**
+     * Stored data the host form refuses (a too-long legacy note, invalid coordinates) breaks findOne(), not this.
+     */
+    public function testFindStateReadsAHostWhoseOtherDataTheHostFormWouldRefuse(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $hostId = $this->createHost('legacy-host', $pollerId);
+        $this->connection->update('host', ['geo_coords' => 'not-coordinates'], ['host_id' => $hostId]);
+        $this->connection->update('extended_host_information', ['ehi_notes' => str_repeat('n', 600)], ['host_host_id' => $hostId]);
+
+        self::assertEquals(new HostState(true, new PollerId($pollerId)), $this->repository->findState(new HostId($hostId), TestActingUsers::unrestricted()));
+        $this->expectException(\InvalidArgumentException::class);
+        $this->repository->findOne(new HostId($hostId), TestActingUsers::unrestricted());
+    }
+
+    public function testFindStateFindsNeitherAHostTemplateNorAnUnknownHost(): void
+    {
+        $templateId = $this->createHostTemplate('a-template');
+
+        self::assertNull($this->repository->findState(new HostId($templateId), TestActingUsers::unrestricted()));
+        self::assertNull($this->repository->findState(new HostId(999999), TestActingUsers::unrestricted()));
+    }
+
+    public function testFindStateFindsOnlyAHostInTheScopeOfARestrictedActor(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $accessibleHostId = $this->createHost('accessible-host', $pollerId);
+        $hiddenHostId = $this->createHost('hidden-host', $pollerId);
+        $actorId = 45;
+        $this->accessGroupRepository->groupIdsByUserId[$actorId] = [503];
+        $this->linkHostToAcl($accessibleHostId, 503);
+
+        self::assertEquals(new HostState(true, new PollerId($pollerId)), $this->repository->findState(new HostId($accessibleHostId), TestActingUsers::restricted($actorId)));
+        self::assertNull($this->repository->findState(new HostId($hiddenHostId), TestActingUsers::restricted($actorId)));
     }
 
     public function testRemoveDeletesTheHostRow(): void
     {
         $pollerId = $this->createPoller('Central');
         $hostId = $this->createHost('to-be-deleted', $pollerId);
-        $host = $this->repository->findOne(new HostId($hostId));
+        $host = $this->repository->findOne(new HostId($hostId), TestActingUsers::unrestricted());
         self::assertNotNull($host);
 
         $this->repository->remove($host);
@@ -1706,7 +1856,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         );
         $this->repository->add($host);
 
-        $found = $this->repository->findOne(new HostId($host->id()->value));
+        $found = $this->repository->findOne(new HostId($host->id()->value), TestActingUsers::unrestricted());
 
         self::assertNotNull($found);
         self::assertNotNull($found->extendedInformations);
@@ -1761,7 +1911,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         );
         $this->repository->add($host);
 
-        $found = $this->repository->findOne(new HostId($host->id()->value));
+        $found = $this->repository->findOne(new HostId($host->id()->value), TestActingUsers::unrestricted());
 
         self::assertNotNull($found);
         self::assertSame($timePeriodId, $found->schedulingOptions->checkTimeperiodId?->value);
@@ -1786,7 +1936,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $pollerId = $this->createPoller('Central');
         $hostId = $this->createHost('server-defaults', $pollerId);
 
-        $found = $this->repository->findOne(new HostId($hostId));
+        $found = $this->repository->findOne(new HostId($hostId), TestActingUsers::unrestricted());
 
         self::assertNotNull($found);
         self::assertSame(TriStateEnum::UseDefault, $found->schedulingOptions->activeCheckEnabled);
@@ -1815,7 +1965,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         );
         $this->repository->add($host);
 
-        $found = $this->repository->findOne(new HostId($host->id()->value));
+        $found = $this->repository->findOne(new HostId($host->id()->value), TestActingUsers::unrestricted());
 
         self::assertNotNull($found);
         self::assertSame($commandId, $found->checkOptions->checkCommandId?->value);
@@ -1842,7 +1992,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         );
         $this->repository->add($host);
 
-        $found = $this->repository->findOne(new HostId($host->id()->value));
+        $found = $this->repository->findOne(new HostId($host->id()->value), TestActingUsers::unrestricted());
 
         self::assertNotNull($found);
         self::assertSame(
@@ -1872,7 +2022,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         );
         $this->repository->add($host);
 
-        $found = $this->repository->findOne(new HostId($host->id()->value));
+        $found = $this->repository->findOne(new HostId($host->id()->value), TestActingUsers::unrestricted());
 
         self::assertNotNull($found);
         self::assertSame(
@@ -2097,7 +2247,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         ));
         $this->repository->add($host);
 
-        $found = $this->repository->findOne(new HostId($host->id()->value));
+        $found = $this->repository->findOne(new HostId($host->id()->value), TestActingUsers::unrestricted());
 
         self::assertNotNull($found);
         self::assertNotNull($found->notifications);
@@ -2133,7 +2283,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
         $host = $this->hostWithNotifications($pollerId, null);
         $this->repository->add($host);
 
-        $found = $this->repository->findOne(new HostId($host->id()->value));
+        $found = $this->repository->findOne(new HostId($host->id()->value), TestActingUsers::unrestricted());
 
         self::assertNotNull($found);
         self::assertNotNull($found->notifications);
@@ -2264,6 +2414,63 @@ final class DbalHostRepositoryTest extends KernelTestCase
         // A macro without id is inserted; the one no longer listed is deleted.
         self::assertSame('$_HOSTADDED$', $rows[1]['host_macro_name']);
         self::assertNull($rows[1]['is_password']);
+    }
+
+    public function testReplaceMacrosWritesMacrosInPlaceAndLeavesTheRelationsAlone(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $hostId = $this->createHost('server-01', $pollerId);
+        $groupId = $this->createHostGroup('linux');
+        $this->connection->insert('hostgroup_relation', ['hostgroup_hg_id' => $groupId, 'host_host_id' => $hostId]);
+        $this->connection->insert('on_demand_macro_host', [
+            'host_macro_name' => '$_HOSTKEPT$',
+            'host_macro_value' => 'old-value',
+            'description' => 'set by legacy',
+            'host_host_id' => $hostId,
+        ]);
+        $keptId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('on_demand_macro_host', [
+            'host_macro_name' => '$_HOSTDROPPED$',
+            'host_macro_value' => 'x',
+            'host_host_id' => $hostId,
+        ]);
+
+        $this->repository->replaceMacros($this->host(
+            id: $hostId,
+            name: 'server-01',
+            pollerId: $pollerId,
+            macros: [
+                new HostMacro(new HostMacroName('kept'), 'new-value', isPassword: false, id: new HostMacroId($keptId)),
+                new HostMacro(new HostMacroName('added'), 'added-value', isPassword: false),
+            ],
+        ));
+
+        $rows = $this->macroRows($hostId);
+        self::assertCount(2, $rows);
+        self::assertSame('new-value', $rows[0]['host_macro_value']);
+        self::assertSame('set by legacy', $rows[0]['description']);
+        self::assertSame('$_HOSTADDED$', $rows[1]['host_macro_name']);
+        // The host keeps its group although the host given carries none: only the macros are written.
+        self::assertCount(1, $this->connection->fetchAllAssociative('SELECT hostgroup_hg_id FROM hostgroup_relation WHERE host_host_id = :id', ['id' => $hostId]));
+    }
+
+    public function testReplaceMacrosNeverTouchesAHostTemplate(): void
+    {
+        $templateId = $this->createHostTemplate('generic-host');
+        $this->connection->insert('on_demand_macro_host', [
+            'host_macro_name' => '$_HOSTSHARED$',
+            'host_macro_value' => 'tpl-value',
+            'host_host_id' => $templateId,
+        ]);
+
+        $this->repository->replaceMacros($this->host(
+            id: $templateId,
+            name: 'generic-host',
+            pollerId: $this->createPoller('Central'),
+            macros: [],
+        ));
+
+        self::assertCount(1, $this->macroRows($templateId));
     }
 
     public function testReplaceRelationsAndMacrosNeverWritesToAMacroRowTheHostDoesNotOwn(): void
@@ -2545,7 +2752,7 @@ final class DbalHostRepositoryTest extends KernelTestCase
 
     private function findHost(int $hostId): Host
     {
-        $host = $this->repository->findOne(new HostId($hostId));
+        $host = $this->repository->findOne(new HostId($hostId), TestActingUsers::unrestricted());
         self::assertNotNull($host);
 
         return $host;

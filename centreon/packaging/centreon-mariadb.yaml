@@ -9,7 +9,7 @@ priority: "optional"
 maintainer: "Centreon <contact@centreon.com>"
 description: |
   Install a MariaDB server optimized for use with Centreon.
-  Commit: @COMMIT_HASH@
+  Commit: ${COMMIT_HASH}
 vendor: "Centreon"
 homepage: "https://www.centreon.com"
 license: "Apache-2.0"
@@ -56,7 +56,7 @@ overrides:
       - centreon-mysql
 
 rpm:
-  summary: Centreon Databases
+  summary: MariaDB server configured for Centreon
   compression: zstd
   signature:
     key_file: ${RPM_SIGNING_KEY_FILE}

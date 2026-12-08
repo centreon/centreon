@@ -25,10 +25,13 @@ namespace App\MonitoringConfiguration\Domain\Repository;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Host\Host;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacro;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
+use App\MonitoringConfiguration\Domain\Aggregate\Host\HostState;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacro;
+use App\MonitoringConfiguration\Domain\Aggregate\HostSeverity\HostSeverityId;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostCriteria;
-use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\Collection;
 
 interface HostRepository
@@ -41,13 +44,16 @@ interface HostRepository
      * `Host::$checkOptions` docblock): a listing never needs the full object, this is the one read
      * path that does (a future single-host consumer, e.g. an update handler, plugs straight into it).
      *
-     * @param ?UserId $viewerId null means the caller is unrestricted (admin); a non-null value
-     *                          scopes the lookup to what that user can access via ACL — a host
-     *                          that exists but is outside the viewer's scope returns null, the
-     *                          same as a host that does not exist at all, so as not to leak
-     *                          existence (mirrors `CreateHostCommandHandler`'s poller/host-group checks)
+     * Scoped to what the actor can access via ACL: a host that exists but is outside their scope
+     * returns null, the same as a host that does not exist at all, so as not to leak existence.
      */
-    public function findOne(HostId $id, ?UserId $viewerId = null): ?Host;
+    public function findOne(HostId $id, ActingUser $actor): ?Host;
+
+    /**
+     * Never a host template; null outside the actor's ACL scope, as for a missing host. Nothing else of the host
+     * is read, so its other stored data cannot make it fail.
+     */
+    public function findState(HostId $id, ActingUser $actor): ?HostState;
 
     /**
      * The host's own (direct) macros as stored, with their ids, in storage order — the narrow read
@@ -57,6 +63,11 @@ interface HostRepository
      * @return Collection<HostMacro>
      */
     public function findMacros(HostId $id): Collection;
+
+    /**
+     * Whether the host is linked to a severity other than the one it keeps, whatever the actor may see.
+     */
+    public function hasExtraSeverities(HostId $id, ?HostSeverityId $kept): bool;
 
     /**
      * Also removes the dependencies left without a parent or child host by this deletion.
@@ -99,6 +110,14 @@ interface HostRepository
     public function replaceRelationsAndMacros(Host $host): void;
 
     /**
+     * Writes the host's direct macros in place, leaving everything else as it is: a macro the host
+     * already stores keeps its id and is updated, any other is inserted as a new macro of the host,
+     * and a stored macro no longer listed is deleted. A silent no-op on an unknown id or a host
+     * template.
+     */
+    public function replaceMacros(Host $host): void;
+
+    /**
      * Looked up across hosts AND host templates (both share the same `host` table and the
      * same name uniqueness constraint in legacy) — never scope this to real hosts only.
      *
@@ -114,20 +133,26 @@ interface HostRepository
     /**
      * @return \IteratorAggregate<int, Host>&\Countable
      */
-    public function findAll(?HostCriteria $criteria = null): \IteratorAggregate&\Countable;
+    public function findAll(HostCriteria $criteria): \IteratorAggregate&\Countable;
 
     /**
-     * Never returns a host template, though both share the `host` table.
-     *
-     * With a viewer, a host outside their ACL scope is left out of the result, like an unknown one,
-     * as {@see findOne()} does.
+     * Never returns a host template, though both share the `host` table. Not scoped by ACL.
      *
      * @param Collection<HostId> $ids
-     * @param ?UserId $viewerId null means the requester is unrestricted
      *
      * @return Collection<HostName> indexed by id
      */
-    public function findNamesByIds(Collection $ids, ?UserId $viewerId = null): Collection;
+    public function findNamesByIds(Collection $ids): Collection;
+
+    /**
+     * The hosts' own icons, not the ones inherited from their templates. Never a host template; not scoped by
+     * ACL. A host without its own icon is absent from the result.
+     *
+     * @param Collection<HostId> $ids
+     *
+     * @return Collection<MediaId> indexed by host id
+     */
+    public function findIconIdsByIds(Collection $ids): Collection;
 
     /**
      * Includes $ids themselves, minus any that is not a host.
@@ -141,4 +166,9 @@ interface HostRepository
      * @return Collection<HostId>
      */
     public function findAncestorIds(Collection $ids, ?HostId $excludingHostId = null): Collection;
+
+    /**
+     * Every host of the platform, enabled or not, host templates left out. Not ACL-scoped.
+     */
+    public function countAll(): int;
 }

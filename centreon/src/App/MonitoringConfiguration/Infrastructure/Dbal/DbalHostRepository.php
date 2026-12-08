@@ -23,19 +23,22 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
-use App\MonitoringConfiguration\Domain\Aggregate\Host\GeoCoordinates;
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\Host;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacro;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacroId;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\Notifications;
+use App\MonitoringConfiguration\Domain\Aggregate\Host\HostState;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacro;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacroId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostSeverity\HostSeverityId;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
+use App\MonitoringConfiguration\Domain\Aggregate\Notifications;
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostCriteria;
 use App\MonitoringConfiguration\Domain\Repository\HostRepository;
 use App\MonitoringConfiguration\Infrastructure\Service\CommandArgumentsFormatter;
-use App\Security\Domain\Aggregate\UserId;
-use App\Security\Domain\Repository\ResourceAccessRepository;
+use App\Security\Domain\Aggregate\ActingUser;
+use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Domain\Collection;
 use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
@@ -113,7 +116,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *   macros: list<array{id: int|string, name: string, value: string, is_password: string|int|null}>,
  * }
  *
- * @phpstan-import-type NotificationColumnsTypeAlias from DbalNotificationsTransformer
+ * @phpstan-import-type NotificationColumnsTypeAlias from NotificationsTransformer
  */
 final readonly class DbalHostRepository extends DbalRepository implements HostRepository
 {
@@ -169,16 +172,19 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.default_connection')]
         private Connection $connection,
-        #[Autowire(service: DbalHostTransformer::class)]
+        #[Autowire(service: HostTransformer::class)]
         private TransformerInterface $transformer,
-        #[Autowire(service: DbalNotificationsTransformer::class)]
+        #[Autowire(service: NotificationsTransformer::class)]
         private TransformerInterface $notificationsTransformer,
-        private ResourceAccessRepository $resourceAccessRepository,
+        private AccessScopeResolver $accessScopes,
     ) {
     }
 
     public function add(Host $host): void
     {
+        // Before any row of the host is written, see lockPoller().
+        $this->lockPoller($host->pollerId->value);
+
         $extendedInformations = $host->extendedInformations;
 
         $qb = $this->connection->createQueryBuilder();
@@ -229,13 +235,10 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
         }
     }
 
-    public function findOne(HostId $id, ?UserId $viewerId = null): ?Host
+    public function findOne(HostId $id, ActingUser $actor): ?Host
     {
-        if (
-            $viewerId instanceof UserId
-            && ! in_array($id->value, $this->findAccessibleHostIdValues($viewerId, [$id->value]), true)
-        ) {
-            // Exists but outside the viewer's ACL scope, or does not exist at all — both read as
+        if (! $this->accessScopes->hosts($actor, new Collection([$id], HostId::class))->allows($id)) {
+            // Exists but outside the actor's ACL scope, or does not exist at all — both read as
             // "not found" to the caller, so as not to leak existence (see HostRepository::findOne()).
             return null;
         }
@@ -288,10 +291,13 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
                 FROM hostcategories_relation hcr
                 INNER JOIN hostcategories hc ON hc.hc_id = hcr.hostcategories_hc_id
                 WHERE hcr.host_host_id = h.host_id AND hc.level IS NULL) AS category_ids',
+            // A host holds a single severity; legacy may have left several, of which the lowest level
+            // (then the lowest id) is read, as the legacy form and the host templates do.
             '(SELECT hcr.hostcategories_hc_id
                 FROM hostcategories_relation hcr
                 INNER JOIN hostcategories hc ON hc.hc_id = hcr.hostcategories_hc_id
                 WHERE hcr.host_host_id = h.host_id AND hc.level IS NOT NULL
+                ORDER BY hc.level ASC, hc.hc_id ASC
                 LIMIT 1) AS severity_id',
             '(SELECT GROUP_CONCAT(hhr.host_parent_hp_id)
                 FROM host_hostparent_relation hhr
@@ -323,12 +329,56 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
         return $this->transformer->transform($row);
     }
 
+    public function findState(HostId $id, ActingUser $actor): ?HostState
+    {
+        if (! $this->accessScopes->hosts($actor, new Collection([$id], HostId::class))->allows($id)) {
+            return null;
+        }
+
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select(
+            'h.host_activate',
+            // A host has one poller; the lowest id is read should legacy data link it to several.
+            '(SELECT MIN(nsr.nagios_server_id) FROM ns_host_relation nsr WHERE nsr.host_host_id = h.host_id) AS poller_id',
+        )
+            ->from(self::TABLE_NAME, 'h')
+            ->where($qb->expr()->eq('h.host_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)))
+            ->andWhere("h.host_register = '1'");
+
+        /** @var array{host_activate: string|null, poller_id: int|string|null}|false $row */
+        $row = $qb->executeQuery()->fetchAssociative();
+        if ($row === false) {
+            return null;
+        }
+
+        return new HostState(
+            activated: $row['host_activate'] === '1',
+            pollerId: $row['poller_id'] !== null ? new PollerId((int) $row['poller_id']) : null,
+        );
+    }
+
     public function findMacros(HostId $id): Collection
     {
         return new Collection(
-            array_map(DbalHostTransformer::createMacro(...), $this->findMacroRows($id->value)),
+            array_map(HostTransformer::createMacro(...), $this->findMacroRows($id->value)),
             HostMacro::class,
         );
+    }
+
+    public function hasExtraSeverities(HostId $id, ?HostSeverityId $kept): bool
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('1')
+            ->from('hostcategories_relation', 'hcr')
+            ->innerJoin('hcr', 'hostcategories', 'hc', 'hc.hc_id = hcr.hostcategories_hc_id')
+            ->where($qb->expr()->eq('hcr.host_host_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)))
+            ->andWhere('hc.level IS NOT NULL')
+            ->setMaxResults(1);
+        if ($kept instanceof HostSeverityId) {
+            $qb->andWhere($qb->expr()->neq('hcr.hostcategories_hc_id', $qb->createNamedParameter($kept->value, ParameterType::INTEGER)));
+        }
+
+        return $qb->executeQuery()->fetchOne() !== false;
     }
 
     public function remove(Host $host): void
@@ -366,6 +416,12 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
             return;
         }
 
+        // Concurrent updates of hosts also deadlock on the relation tables: each one clears then rewrites its
+        // relations (a DELETE then an INSERT, which take gap locks that the other insert then waits for).
+        // Locking the poller row first (see lockPoller()) makes the updates of the hosts of one poller run one
+        // after the other. A move to another poller still flags the previous poller without having locked it.
+        $this->lockPoller($host->pollerId->value);
+
         $qb = $this->connection->createQueryBuilder();
         $qb->update(self::TABLE_NAME);
         foreach (self::HOST_COLUMN_PARAMETERS as $column => $parameter) {
@@ -397,11 +453,24 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
             return;
         }
 
+        // See lockPoller(): the poller lock comes before any row of this host is touched.
+        $this->lockPoller($host->pollerId->value);
+
         // Every relation is replaced wholesale: clear this host's rows, then re-insert them from
         // $host, exactly as add() writes them for a new host. Macros are written in place instead
         // (see saveMacros()).
         $this->clearRelations($hostId);
         $this->insertRelations($hostId, $host);
+        $this->saveMacros($hostId, $host->checkOptions->macros);
+    }
+
+    public function replaceMacros(Host $host): void
+    {
+        $hostId = $host->id()->value;
+        if (! $this->isRegisteredHost($hostId)) {
+            return;
+        }
+
         $this->saveMacros($hostId, $host->checkOptions->macros);
     }
 
@@ -425,14 +494,11 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
         return (bool) $qb->executeQuery()->fetchOne();
     }
 
-    public function findAll(?HostCriteria $criteria = null): \IteratorAggregate&\Countable
+    public function findAll(HostCriteria $criteria): \IteratorAggregate&\Countable
     {
-        $accessibleHostIds = null;
-        if (($viewerId = $criteria?->getViewerId()) instanceof UserId) {
-            $accessibleHostIds = $this->findAccessibleHostIdValues($viewerId);
-            if ($accessibleHostIds === []) {
-                return new Collection([], Host::class);
-            }
+        $scope = $criteria->accessScope($this->accessScopes->hosts(...), HostId::class);
+        if ($scope->allowsNothing()) {
+            return $this->emptyResult($criteria, Host::class);
         }
 
         $qb = $this->connection->createQueryBuilder();
@@ -443,21 +509,21 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
             ->leftJoin('h', 'hostgroup_relation', 'hgr', 'hgr.host_host_id = h.host_id')
             ->leftJoin('h', 'extended_host_information', 'ehi', 'ehi.host_host_id = h.host_id')
             ->andWhere("h.host_register = '1'")
-            ->groupBy('h.host_id', 'nsr.nagios_server_id', 'ehi.ehi_icon_image')
-            ->orderBy('h.host_id'); // required for deterministic pagination
+            ->groupBy('h.host_id', 'nsr.nagios_server_id', 'ehi.ehi_icon_image');
 
-        if ($accessibleHostIds !== null) {
+        if (! $scope->isUnrestricted()) {
             $qb->andWhere($qb->expr()->in(
                 'h.host_id',
-                $qb->createNamedParameter($accessibleHostIds, ArrayParameterType::INTEGER)
+                $qb->createNamedParameter($scope->allowedIdValues(), ArrayParameterType::INTEGER)
             ));
         }
 
-        if ($criteria instanceof HostCriteria) {
-            $this->filterByHostCriteria($qb, $criteria);
-        }
+        $this->filterByHostCriteria($qb, $criteria);
+        $this->applySort($qb, 'h', $criteria);
+        // last sort key: alias and address are not unique, and pagination must stay deterministic
+        $qb->addOrderBy('h.host_id');
 
-        $pagination = $criteria?->getPagination();
+        $pagination = $criteria->getPagination();
         if (! $pagination instanceof \App\Shared\Domain\Repository\Pagination) {
             /** @var array<RowTypeAlias> $rows */
             $rows = $qb->executeQuery()->fetchAllAssociative();
@@ -505,12 +571,9 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
         ];
     }
 
-    public function findNamesByIds(Collection $ids, ?UserId $viewerId = null): Collection
+    public function findNamesByIds(Collection $ids): Collection
     {
         $idValues = array_map(static fn (HostId $id): int => $id->value, $ids->toArray());
-        if ($viewerId instanceof UserId) {
-            $idValues = array_values(array_intersect($idValues, $this->findAccessibleHostIdValues($viewerId, array_values($idValues))));
-        }
 
         if ($idValues === []) {
             return new Collection([], HostName::class);
@@ -534,6 +597,31 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
         }
 
         return new Collection($names, HostName::class);
+    }
+
+    public function findIconIdsByIds(Collection $ids): Collection
+    {
+        $idValues = array_values(array_map(static fn (HostId $id): int => $id->value, $ids->toArray()));
+        if ($idValues === []) {
+            return new Collection([], MediaId::class);
+        }
+
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('ehi.host_host_id', 'ehi.ehi_icon_image')
+            ->from('extended_host_information', 'ehi')
+            ->innerJoin('ehi', self::TABLE_NAME, 'h', "h.host_id = ehi.host_host_id AND h.host_register = '1'")
+            ->where($qb->expr()->in('ehi.host_host_id', $qb->createNamedParameter($idValues, ArrayParameterType::INTEGER)))
+            ->andWhere('ehi.ehi_icon_image IS NOT NULL');
+
+        /** @var list<array{host_host_id: int|string, ehi_icon_image: int|string}> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        $iconIds = [];
+        foreach ($rows as $row) {
+            $iconIds[(int) $row['host_host_id']] = new MediaId((int) $row['ehi_icon_image']);
+        }
+
+        return new Collection($iconIds, MediaId::class);
     }
 
     public function findAncestorIds(Collection $ids, ?HostId $excludingHostId = null): Collection
@@ -585,6 +673,19 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
         );
     }
 
+    public function countAll(): int
+    {
+        /** @var int|string $count */
+        $count = $this->connection->createQueryBuilder()
+            ->select('COUNT(*)')
+            ->from(self::TABLE_NAME)
+            ->where("host_register = '1'")
+            ->executeQuery()
+            ->fetchOne();
+
+        return (int) $count;
+    }
+
     /**
      * Full replace of a host's relations, complementing {@see update()}, which writes its own fields and
      * its poller. Every relation table (host groups, categories and severity, templates, parents and
@@ -598,8 +699,29 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
             return;
         }
 
+        // See lockPoller(): the poller lock comes before any row of this host is touched.
+        $this->lockPoller($host->pollerId->value);
+
         $this->clearRelations($hostId);
         $this->insertRelations($hostId, $host);
+    }
+
+    /**
+     * Takes the exclusive lock of a poller row, before any row of a host of that poller is written.
+     *
+     * Writing a host takes a shared lock on its poller row, through the foreign key of `ns_host_relation`
+     * (the `host` table has none). The poller is flagged for a configuration reload later in the same
+     * transaction, which needs that row exclusively. Two concurrent writes on one poller would each hold the
+     * shared lock while waiting for the exclusive one: a deadlock. Locking first makes the second write wait
+     * for the first instead. Hosts of different pollers are not serialized with each other.
+     */
+    private function lockPoller(int $pollerId): void
+    {
+        $this->connection->executeQuery(
+            'SELECT id FROM nagios_server WHERE id = :poller_id FOR UPDATE',
+            ['poller_id' => $pollerId],
+            ['poller_id' => ParameterType::INTEGER],
+        );
     }
 
     /**
@@ -875,23 +997,6 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
             ->andWhere("host_register = '1'")
             ->executeQuery()
             ->fetchOne() !== false;
-    }
-
-    /**
-     * @param ?list<int> $among when given, only these hosts are looked up, instead of every host the user can see
-     *
-     * @return list<int>
-     */
-    private function findAccessibleHostIdValues(UserId $userId, ?array $among = null): array
-    {
-        $amongIds = $among === null
-            ? null
-            : new Collection(array_map(static fn (int $id): HostId => new HostId($id), $among), HostId::class);
-
-        return array_values(array_map(
-            static fn (HostId $id): int => $id->value,
-            iterator_to_array($this->resourceAccessRepository->findAccessibleHostIds($userId, $amongIds)),
-        ));
     }
 
     /**

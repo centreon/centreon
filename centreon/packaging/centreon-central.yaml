@@ -12,7 +12,7 @@ description: |
   It provides one default monitoring engine running with Centreon Engine and
   two Centreon Broker instances to store real-time information in database and
   performance data in RRD files.
-  Commit: @COMMIT_HASH@
+  Commit: ${COMMIT_HASH}
 vendor: "Centreon"
 homepage: "https://www.centreon.com"
 license: "Apache-2.0"

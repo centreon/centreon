@@ -27,8 +27,9 @@ use App\MonitoringConfiguration\Domain\Aggregate\TimePeriod\TimePeriod;
 use App\MonitoringConfiguration\Domain\Aggregate\TimePeriod\TimePeriodId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\TimePeriodCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalTimePeriodRepository;
-use App\MonitoringConfiguration\Infrastructure\Dbal\DbalTimePeriodTransformer;
+use App\MonitoringConfiguration\Infrastructure\Dbal\TimePeriodTransformer;
 use App\Shared\Domain\Collection;
+use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -50,7 +51,7 @@ final class DbalTimePeriodRepositoryTest extends KernelTestCase
 
         // The repository is a private service; construct it directly from the always-public
         // DBAL connection rather than relying on the container exposing it.
-        $this->repository = new DbalTimePeriodRepository($this->connection, new DbalTimePeriodTransformer());
+        $this->repository = new DbalTimePeriodRepository($this->connection, new TimePeriodTransformer());
 
         // unique per test run so assertions are isolated from the pre-seeded time periods
         $this->tag = Uuid::v4()->toRfc4122();
@@ -155,7 +156,7 @@ final class DbalTimePeriodRepositoryTest extends KernelTestCase
         $result = $this->repository->findAll(
             (new TimePeriodCriteria())
                 ->withName("pg-{$this->tag}-", TimePeriodCriteria::OPERATOR_LIKE)
-                ->withPagination(2, 1)
+                ->withPagination(new Pagination(2, 1))
         );
 
         self::assertInstanceOf(Paginator::class, $result);

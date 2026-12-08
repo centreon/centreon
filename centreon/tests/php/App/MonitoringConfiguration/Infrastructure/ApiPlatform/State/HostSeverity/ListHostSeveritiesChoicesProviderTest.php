@@ -34,7 +34,7 @@ final class ListHostSeveritiesChoicesProviderTest extends ApiTestCase
 
     // topology pages whose hierarchy builds ROLE_CONFIGURATION_HOSTS_HOSTS_R[W]
     // (Configuration > Hosts > Hosts), bridged to HostPermissionEnum via
-    // DbalCredentialTransformer::LEGACY_PERMISSION_MAP.
+    // CredentialTransformer::LEGACY_PERMISSION_MAP.
     private const HOST_TOPOLOGY_PAGES = [6, 601, 60101];
 
     // CentreonACL access rights, see Centreon\Domain\Repository\TopologyRepository
@@ -89,7 +89,7 @@ final class ListHostSeveritiesChoicesProviderTest extends ApiTestCase
     public function testItListsHostSeveritiesForAUserGrantedTheHostReadWriteTopologyRole(): void
     {
         $name = "hostsev-{$this->tag}";
-        $this->insertHostSeverity($name);
+        $this->insertHostSeverity($name, level: 3);
 
         $username = bin2hex(random_bytes(8));
         $contactId = $this->createNonAdminContact($username);
@@ -106,7 +106,8 @@ final class ListHostSeveritiesChoicesProviderTest extends ApiTestCase
         $member = $response->toArray()['member'];
         self::assertSame([$name], array_column($member, 'name'));
         $keys = array_keys($member[0]);
-        self::assertSame([], array_diff($keys, ['@id', '@type', 'id', 'name']));
+        self::assertEqualsCanonicalizing(['@id', '@type', 'id', 'name', 'level'], $keys);
+        self::assertSame(3, $member[0]['level']);
     }
 
     public function testItExcludesCategoriesFromListing(): void
@@ -123,7 +124,7 @@ final class ListHostSeveritiesChoicesProviderTest extends ApiTestCase
 
     /**
      * Legacy's severity picker on the host form (CentreonCriticality::getList()) ignores ACL
-     * visibility: unlike the generic /configuration/host_severities endpoint, a viewer restricted
+     * visibility: unlike the generic /configuration/host_severities endpoint, an actor restricted
      * to some categories must still see every severity through this host-scoped selector.
      */
     public function testItIgnoresHostCategoryAclRestrictionsForARestrictedUser(): void

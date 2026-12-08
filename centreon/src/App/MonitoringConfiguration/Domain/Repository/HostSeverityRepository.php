@@ -33,10 +33,15 @@ interface HostSeverityRepository
     /**
      * @return \IteratorAggregate<int, HostSeverity>&\Countable
      */
-    public function findAll(?HostSeverityCriteria $criteria = null): \IteratorAggregate&\Countable;
+    public function findAll(HostSeverityCriteria $criteria): \IteratorAggregate&\Countable;
 
     /**
      * Never returns a category, though both share the `hostcategories` table.
      */
     public function findNameById(HostSeverityId $id): ?HostSeverityName;
+
+    /**
+     * Null in the same cases as findNameById().
+     */
+    public function findById(HostSeverityId $id): ?HostSeverity;
 }

@@ -1,0 +1,42 @@
+{
+  "name": "@centreon/e2e-config",
+  "description": "Centreon shared Cypress e2e configuration, commands and tasks (QA-owned)",
+  "version": "1.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/centreon/centreon.git",
+    "directory": "centreon/tests/e2e-config"
+  },
+  "keywords": [
+    "centreon",
+    "cypress",
+    "e2e"
+  ],
+  "author": "centreon@centreon.com",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/centreon/centreon/issues"
+  },
+  "homepage": "https://github.com/centreon/centreon#readme",
+  "files": [
+    "cypress/e2e"
+  ],
+  "dependencies": {
+    "@badeball/cypress-cucumber-preprocessor": "23.2.1",
+    "@bahmutov/cypress-esbuild-preprocessor": "2.2.7",
+    "@esbuild-plugins/node-globals-polyfill": "0.2.3",
+    "@esbuild-plugins/node-modules-polyfill": "0.2.2",
+    "@types/cypress-cucumber-preprocessor": "4.0.5",
+    "cypress": "15.21.2",
+    "cypress-multi-reporters": "2.0.5",
+    "cypress-on-fix": "1.1.0",
+    "cypress-terminal-report": "7.3.3",
+    "cypress-wait-until": "3.0.2",
+    "dotenv": "16.6.1",
+    "esbuild": "0.21.5",
+    "mochawesome": "7.1.4",
+    "mysql2": "3.22.0",
+    "tar-fs": "3.1.1",
+    "testcontainers": "10.28.0"
+  }
+}

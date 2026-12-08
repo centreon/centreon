@@ -23,15 +23,19 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Domain\Repository\Criteria;
 
+use App\MonitoringConfiguration\Domain\Aggregate\ContactGroup\ContactGroupId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ContactGroupCriteria;
-use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Aggregate\AccessScope;
+use App\Security\Domain\Aggregate\ActingUser;
+use App\Shared\Domain\Repository\Pagination;
 use PHPUnit\Framework\TestCase;
+use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 
 final class ContactGroupCriteriaTest extends TestCase
 {
     public function testWithNameLeavesTheOriginalUnchanged(): void
     {
-        $criteria = new ContactGroupCriteria();
+        $criteria = ContactGroupCriteria::unscoped();
 
         $new = $criteria->withName('Supervisors');
 
@@ -41,9 +45,9 @@ final class ContactGroupCriteriaTest extends TestCase
 
     public function testWithPaginationLeavesTheOriginalUnchanged(): void
     {
-        $criteria = new ContactGroupCriteria();
+        $criteria = ContactGroupCriteria::unscoped();
 
-        $new = $criteria->withPagination(2, 10);
+        $new = $criteria->withPagination(new Pagination(2, 10));
 
         self::assertNull($criteria->getPagination());
         $pagination = $new->getPagination();
@@ -52,19 +56,39 @@ final class ContactGroupCriteriaTest extends TestCase
         self::assertSame(10, $pagination->itemsPerPage);
     }
 
-    public function testWithViewerIdLeavesTheOriginalUnchanged(): void
+    public function testForActorScopesToWhatTheActorMayAccess(): void
     {
-        $criteria = new ContactGroupCriteria();
+        $scope = ContactGroupCriteria::forActor(TestActingUsers::restricted(7))->accessScope($this->scopeOf(...), ContactGroupId::class);
 
-        $new = $criteria->withViewerId(new UserId(7));
+        self::assertSame([7], $scope->allowedIdValues());
+    }
 
-        self::assertNull($criteria->getViewerId());
-        self::assertSame(7, $new->getViewerId()?->value);
+    public function testWithersKeepTheActor(): void
+    {
+        $criteria = ContactGroupCriteria::forActor(TestActingUsers::restricted(7))->withName('Supervisors')->withPagination(new Pagination(1, 10));
+
+        self::assertSame([7], $criteria->accessScope($this->scopeOf(...), ContactGroupId::class)->allowedIdValues());
+    }
+
+    public function testAnUnscopedCriteriaIsUnrestricted(): void
+    {
+        $scope = ContactGroupCriteria::unscoped()->accessScope(
+            static fn (ActingUser $actor): never => self::fail('An unscoped criteria must not resolve any scope.'),
+            ContactGroupId::class,
+        );
+
+        self::assertTrue($scope->isUnrestricted());
+    }
+
+    public function testACriteriaCannotBeBuiltWithoutChoosingItsScope(): void
+    {
+        // Fail closed by construction: only forActor() and unscoped() build a criteria.
+        self::assertTrue((new \ReflectionMethod(ContactGroupCriteria::class, '__construct'))->isPrivate());
     }
 
     public function testWithNameDeduplicates(): void
     {
-        $criteria = (new ContactGroupCriteria())
+        $criteria = ContactGroupCriteria::unscoped()
             ->withName('Supervisors')
             ->withName('Supervisors');
 
@@ -74,27 +98,21 @@ final class ContactGroupCriteriaTest extends TestCase
     public function testWithNameAcceptsAZeroName(): void
     {
         // "0" is a legitimate name: the guard must be stringNotEmpty, not notEmpty (which uses empty()).
-        self::assertSame(['0'], (new ContactGroupCriteria())->withName('0')->getNames());
+        self::assertSame(['0'], ContactGroupCriteria::unscoped()->withName('0')->getNames());
     }
 
     public function testWithNameRejectsAnEmptyName(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        (new ContactGroupCriteria())->withName('');
+        ContactGroupCriteria::unscoped()->withName('');
     }
 
-    public function testWithPaginationRejectsANonPositivePage(): void
+    /**
+     * @return AccessScope<ContactGroupId>
+     */
+    private function scopeOf(ActingUser $actor): AccessScope
     {
-        $this->expectException(\InvalidArgumentException::class);
-
-        (new ContactGroupCriteria())->withPagination(0, 10);
-    }
-
-    public function testWithPaginationRejectsANonPositiveItemsPerPage(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-
-        (new ContactGroupCriteria())->withPagination(1, 0);
+        return AccessScope::restrictedTo(ContactGroupId::class, [new ContactGroupId($actor->userId->value)]);
     }
 }

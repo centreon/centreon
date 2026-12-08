@@ -1,6 +1,7 @@
 import {
   type BuildListingEndpointParameters,
   buildListingEndpoint,
+  type QueryParameter,
   type SearchParameter
 } from '@centreon/ui';
 
@@ -32,11 +33,13 @@ export const hostFormMediasEndpoint = '/configuration/hosts/medias';
 export const hostFormHostTemplatesEndpoint =
   '/configuration/hosts/host_templates';
 
+// One template's macros, its own and those it inherits.
+export const getHostTemplateMacrosEndpoint = ({ id }: { id: number }): string =>
+  `${hostFormHostTemplatesEndpoint}/${id}/macros`;
+
 export const timezonesEndpoint = '/configuration/timezones';
 
-// No host-scoped command selector exists: this one is granted by the command
-// ACLs rather than by host write access.
-export const commandsEndpoint = '/configuration/commands';
+export const hostFormCommandsEndpoint = '/configuration/hosts/commands';
 
 export const getHostEndpoint = ({ id }: { id: number | string }): string =>
   `/configuration/hosts/${id}`;
@@ -65,7 +68,7 @@ export const getDuplicateHostEndpoint = ({
 
 // Selectors take `name[lk]`, not the `search` payload the autocomplete builds.
 const getSelectorEndpoint =
-  (baseEndpoint: string) =>
+  (baseEndpoint: string, fixedQueryParameters: Array<QueryParameter> = []) =>
   ({ search, page }: { search?: SearchParameter; page?: number }): string => {
     // Once a value is selected the autocomplete prepends a `$ni` condition
     // excluding it, so the typed text is not necessarily the first one.
@@ -73,7 +76,7 @@ const getSelectorEndpoint =
       ?.map((condition) => condition?.values?.$lk)
       .find((value): value is string => typeof value === 'string');
 
-    const customQueryParameters = search
+    const searchQueryParameters: Array<QueryParameter> = search
       ? [
           {
             name: 'name[lk]',
@@ -82,6 +85,10 @@ const getSelectorEndpoint =
           }
         ]
       : [];
+    const customQueryParameters = [
+      ...searchQueryParameters,
+      ...fixedQueryParameters
+    ];
 
     return buildListingEndpoint({
       apiFormat: 'JSON-LD',
@@ -94,8 +101,10 @@ const getSelectorEndpoint =
     });
   };
 
+// Include locked templates: hosts commonly use Monitoring Connector ones.
 export const getHostTemplatesEndpoint = getSelectorEndpoint(
-  hostTemplatesEndpoint
+  hostTemplatesEndpoint,
+  [{ name: 'include_locked', value: 'true' }]
 );
 export const getHostGroupsEndpoint = getSelectorEndpoint(hostGroupsEndpoint);
 export const getPollersEndpoint = getSelectorEndpoint(pollersEndpoint);

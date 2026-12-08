@@ -33,6 +33,23 @@ export default ({
     .toString('utf8')
     .replace(/[\n\r\s]+$/, '');
 
+  const defaults: Record<string, unknown> = {
+    ...env,
+    DATABASE_IMAGE: 'bitnamilegacy/mariadb:10.5',
+    OPENID_IMAGE_VERSION: process.env.MAJOR || '24.04',
+    SAML_IMAGE_VERSION: process.env.MAJOR || '24.04',
+    WEB_IMAGE_OS: 'alma9',
+    WEB_IMAGE_VERSION: webImageVersion
+  };
+
+  // Exposed values are readable from the browser: the env option and the
+  // defaults above, plus the MySQL overrides.
+  const exposedNames = [
+    ...Object.keys(defaults),
+    'MYSQL_DB_CONFIGURATION',
+    'MYSQL_DB_STORAGE'
+  ];
+
   return defineConfig({
     chromeWebSecurity: false,
     defaultCommandTimeout: 15000,
@@ -47,6 +64,17 @@ export default ({
       setupNodeEvents: async (cypressOn, config) => {
         const on = require('cypress-on-fix')(cypressOn)
         installLogsPrinter(on);
+        // CYPRESS_<NAME>, --env and cypress.env.json values land in env, typed
+        // as Cypress.env() returned them: they override the defaults, but not
+        // a value passed with --expose.
+        exposedNames.forEach((name) => {
+          if (
+            config.env[name] !== undefined &&
+            config.expose[name] === defaults[name]
+          ) {
+            config.expose[name] = config.env[name];
+          }
+        });
         await esbuildPreprocessor(on, config);
         tasks(on);
 
@@ -55,15 +83,7 @@ export default ({
       specPattern,
       supportFile: 'support/e2e.{js,jsx,ts,tsx}'
     },
-    env: {
-      ...env,
-      DATABASE_IMAGE: 'bitnamilegacy/mariadb:10.5',
-      OPENID_IMAGE_VERSION: process.env.MAJOR || '24.04',
-      SAML_IMAGE_VERSION: process.env.MAJOR || '24.04',
-      WEB_IMAGE_OS: 'alma9',
-      WEB_IMAGE_VERSION: webImageVersion
-    },
-    execTimeout: 60000,
+    expose: defaults,
     taskTimeout: 120000,
     requestTimeout: 10000,
     retries: {
