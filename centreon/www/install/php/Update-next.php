@@ -73,18 +73,31 @@ $enlargeContactPagerAndAddressColumns = function () use ($pearDB, &$errorMessage
     LoggerUpgrade::create()->info($version, 'Enlarging the pager and address columns of the contact table to 1024');
 
     // Webhook URLs (e.g. Microsoft Teams) used as notification targets are longer than the previous sizes
+    $alterQueries = [
+        'contact_pager' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_pager` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address1' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address1` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address2' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address2` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address3' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address3` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address4' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address4` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address5' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address5` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address6' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address6` VARCHAR(1024) DEFAULT NULL
+            SQL,
+    ];
     $columnsToEnlarge = [];
-    foreach (
-        [
-            'contact_pager',
-            'contact_address1',
-            'contact_address2',
-            'contact_address3',
-            'contact_address4',
-            'contact_address5',
-            'contact_address6',
-        ] as $column
-    ) {
+    foreach (array_keys($alterQueries) as $column) {
         $length = $pearDB->fetchOne(
             <<<'SQL'
                 SELECT `CHARACTER_MAXIMUM_LENGTH`
@@ -113,15 +126,9 @@ $enlargeContactPagerAndAddressColumns = function () use ($pearDB, &$errorMessage
         return;
     }
 
-    $pearDB->executeStatement(
-        'ALTER TABLE `contact` ' . implode(
-            ', ',
-            array_map(
-                static fn (string $column): string => "MODIFY COLUMN `{$column}` VARCHAR(1024) DEFAULT NULL",
-                $columnsToEnlarge
-            )
-        )
-    );
+    foreach ($columnsToEnlarge as $column) {
+        $pearDB->executeStatement($alterQueries[$column]);
+    }
 
     LoggerUpgrade::create()->info($version, 'Enlarged columns of the contact table: ' . implode(', ', $columnsToEnlarge));
 };
@@ -132,39 +139,39 @@ $decodeContactPagerAndAddressHtmlEntities = function () use ($pearDB, &$errorMes
 
     // The contact form used to store these values HTML-encoded, which broke the URLs passed to the notification commands.
     // A single pass, "&amp;" decoded last: a value entered as "&lt;" by the user, stored as "&amp;lt;", is restored as "&lt;".
-    $columns = [
-        'contact_pager',
-        'contact_address1',
-        'contact_address2',
-        'contact_address3',
-        'contact_address4',
-        'contact_address5',
-        'contact_address6',
-    ];
-    $decodedColumns = array_map(
-        static fn (string $column): string => sprintf(
-            <<<'SQL'
-                `%1$s` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
-                    `%1$s`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
-                    '&amp;', '&')
-                SQL,
-            $column
-        ),
-        $columns
-    );
-    $columnsHoldingAnEntity = array_map(
-        static fn (string $column): string => sprintf(
-            <<<'SQL'
-                `%s` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
-                SQL,
-            $column
-        ),
-        $columns
-    );
-
     $updatedContacts = $pearDB->update(
-        'UPDATE `contact` SET ' . implode(', ', $decodedColumns)
-        . ' WHERE ' . implode(' OR ', $columnsHoldingAnEntity)
+        <<<'SQL'
+            UPDATE `contact`
+            SET
+                `contact_pager` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_pager`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address1` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address1`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address2` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address2`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address3` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address3`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address4` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address4`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address5` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address5`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address6` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address6`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&')
+            WHERE `contact_pager` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address1` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address2` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address3` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address4` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address5` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address6` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+            SQL
     );
 
     LoggerUpgrade::create()->info($version, "HTML entities decoded for {$updatedContacts} contact(s)");
