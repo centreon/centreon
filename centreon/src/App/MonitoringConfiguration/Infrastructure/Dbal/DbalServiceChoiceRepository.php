@@ -78,9 +78,27 @@ final readonly class DbalServiceChoiceRepository extends DbalRepository implemen
         }
 
         $qb = $this->connection->createQueryBuilder();
-        $qb->from('host_service_relation', 'hsr')
-            ->innerJoin('hsr', 'host', 'h', "h.host_id = hsr.host_host_id AND h.host_register = '1'")
-            ->innerJoin('hsr', 'service', 's', "s.service_id = hsr.service_service_id AND s.service_register = '1'")
+
+        // Each service is offered on the lowest host id the actor can see among its direct links to regular hosts.
+        $hosts = $this->connection->createQueryBuilder();
+        $hosts->select('hsr.service_service_id AS service_id', 'MIN(hsr.host_host_id) AS host_id')
+            ->from('host_service_relation', 'hsr')
+            ->innerJoin('hsr', 'host', 'lh', "lh.host_id = hsr.host_host_id AND lh.host_register = '1'")
+            ->groupBy('hsr.service_service_id');
+        if (! $scope->isUnrestricted()) {
+            $hosts->where(sprintf(
+                'EXISTS (
+                    SELECT 1 FROM %s.centreon_acl acl
+                    WHERE acl.group_id IN (%s) AND acl.host_id = hsr.host_host_id AND acl.service_id = hsr.service_service_id
+                )',
+                $this->connection->quoteSingleIdentifier($this->realTimeDatabaseName),
+                $qb->createNamedParameter($scope->allowedIdValues(), ArrayParameterType::INTEGER),
+            ));
+        }
+
+        $qb->from('(' . $hosts->getSQL() . ')', 'offered')
+            ->innerJoin('offered', 'host', 'h', 'h.host_id = offered.host_id')
+            ->innerJoin('offered', 'service', 's', "s.service_id = offered.service_id AND s.service_register = '1'")
             // Both names are nullable columns: a nameless row is left out rather than failing the whole listing.
             ->where("h.host_name IS NOT NULL AND h.host_name != ''")
             ->andWhere("s.service_description IS NOT NULL AND TRIM(s.service_description) != ''");
@@ -93,24 +111,12 @@ final readonly class DbalServiceChoiceRepository extends DbalRepository implemen
             ));
         }
 
-        if (! $scope->isUnrestricted()) {
-            $qb->andWhere(sprintf(
-                'EXISTS (
-                    SELECT 1 FROM %s.centreon_acl acl
-                    WHERE acl.group_id IN (%s) AND acl.host_id = h.host_id AND acl.service_id = s.service_id
-                )',
-                $this->connection->quoteSingleIdentifier($this->realTimeDatabaseName),
-                $qb->createNamedParameter($scope->allowedIdValues(), ArrayParameterType::INTEGER),
-            ));
-        }
-
         $pagination = $criteria->getPagination();
         if (! $pagination instanceof Pagination) {
             return $this->createServiceChoices($this->selectAndSort($qb));
         }
 
-        // A link row may be duplicated: a pair counts once.
-        $count = $this->countMatching($qb, 'COUNT(DISTINCT h.host_id, s.service_id)');
+        $count = $this->countMatching($qb, 'COUNT(*)');
         $this->selectAndSort($qb);
         $this->applyPagination($qb, $pagination);
 
@@ -125,11 +131,9 @@ final readonly class DbalServiceChoiceRepository extends DbalRepository implemen
     private function selectAndSort(QueryBuilder $qb): QueryBuilder
     {
         return $qb->select('h.host_id', 'h.host_name', 's.service_id', 's.service_description')
-            ->groupBy('h.host_id', 's.service_id')
             // The ids make the page order deterministic between two equal names.
             ->orderBy('h.host_name')
             ->addOrderBy('s.service_description')
-            ->addOrderBy('h.host_id')
             ->addOrderBy('s.service_id');
     }
 

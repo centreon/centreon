@@ -78,15 +78,17 @@ final class ListServicesChoicesProviderTest extends ApiTestCase
         self::assertSame('You are not allowed to access services', $response->toArray(false)['message']);
     }
 
-    public function testItListsEachServiceOnEachOfItsHostsByHostThenServiceName(): void
+    public function testItListsEachServiceOnceOnItsLowestHostByHostThenServiceName(): void
     {
         $webId = $this->insertHost("web-{$this->tag}");
         $dbId = $this->insertHost("db-{$this->tag}");
         $httpId = $this->insertService('HTTP');
         $pingId = $this->insertService('Ping');
+        $diskId = $this->insertService('Disk');
+        $this->link($dbId, $pingId);
         $this->link($webId, $pingId);
         $this->link($webId, $httpId);
-        $this->link($dbId, $pingId);
+        $this->link($dbId, $diskId);
         $this->login();
 
         $body = $this->request('GET', self::URI, ['query' => ['search' => $this->tag]])->toArray();
@@ -98,26 +100,40 @@ final class ListServicesChoicesProviderTest extends ApiTestCase
         Assert::allIsArray($member);
         self::assertSame(
             [
-                ['id' => $pingId, 'name' => "db-{$this->tag} / Ping", 'host' => ['id' => $dbId, 'name' => "db-{$this->tag}"]],
+                ['id' => $diskId, 'name' => "db-{$this->tag} / Disk", 'host' => ['id' => $dbId, 'name' => "db-{$this->tag}"]],
                 ['id' => $httpId, 'name' => "web-{$this->tag} / HTTP", 'host' => ['id' => $webId, 'name' => "web-{$this->tag}"]],
                 ['id' => $pingId, 'name' => "web-{$this->tag} / Ping", 'host' => ['id' => $webId, 'name' => "web-{$this->tag}"]],
             ],
             $this->withoutJsonLdKeys($member),
         );
-        self::assertSame("/api/configuration/services/{$pingId}", $member[0]['@id']);
+        self::assertSame("/api/configuration/services/{$diskId}", $member[0]['@id']);
     }
 
-    public function testARestrictedUserListsOnlyThePairsTheirAccessGroupsAreGranted(): void
+    public function testARestrictedUserGetsEachServiceOnTheLowestHostTheirAccessGroupsGrant(): void
     {
         $webId = $this->insertHost("web-{$this->tag}");
         $dbId = $this->insertHost("db-{$this->tag}");
         $pingId = $this->insertService('Ping');
         $this->link($webId, $pingId);
         $this->link($dbId, $pingId);
+        $this->link($webId, $this->insertService('HTTP'));
         $user = $this->loginAsServiceGroupUser($this->connection, self::ACL_ACCESS_READ_WRITE, $this->tag);
-        $this->grantPair($user['accessGroupId'], $webId, $pingId);
+        $this->grantPair($user['accessGroupId'], $dbId, $pingId);
 
-        self::assertSame(["web-{$this->tag} / Ping"], $this->names(['search' => $this->tag]));
+        self::assertSame(["db-{$this->tag} / Ping"], $this->names(['search' => $this->tag]));
+    }
+
+    public function testAnEmptySearchIsIgnored(): void
+    {
+        $this->link($this->insertHost("web-{$this->tag}"), $this->insertService('HTTP'));
+        $this->login();
+
+        $all = $this->request('GET', self::URI)->toArray();
+        $emptySearch = $this->request('GET', self::URI, ['query' => ['search' => '']])->toArray();
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertGreaterThanOrEqual(1, $all['totalItems']);
+        self::assertSame($all['totalItems'], $emptySearch['totalItems']);
     }
 
     public function testTheSearchMatchesTheHostOrTheServiceAndPaginates(): void
