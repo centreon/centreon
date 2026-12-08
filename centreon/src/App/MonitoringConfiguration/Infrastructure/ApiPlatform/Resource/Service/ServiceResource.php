@@ -264,7 +264,15 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\PutServ
                         . 'allows the service template'),
                     404 => new Model\Response('Service not found'),
                     409 => new Model\Response('Every generated name is already used by a service on the host'),
-                    422 => new Model\Response('The generated service name would exceed the maximum length'),
+                    422 => new Model\Response(
+                        'The generated service name would exceed the maximum length',
+                        new \ArrayObject([
+                            'application/json' => ['schema' => [
+                                'type' => 'object',
+                                'properties' => ['code' => ['type' => 'integer'], 'message' => ['type' => 'string']],
+                            ]],
+                        ]),
+                    ),
                     502 => new Model\Response('The vault could not be reached'),
                 ],
             ),

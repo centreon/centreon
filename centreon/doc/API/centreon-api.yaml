@@ -6466,7 +6466,7 @@ paths:
           description: 'Host duplicated'
           links: {}
         '403':
-          description: 'You are not allowed to duplicate hosts'
+          description: 'You are not allowed to duplicate hosts, or the license no longer allows one of its templates or the service template of one of its services'
         '404':
           description: 'Host not found'
         '409':
@@ -6474,15 +6474,12 @@ paths:
         '422':
           description: 'The generated host name would exceed the maximum length'
           content:
-            application/ld+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation.jsonld'
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation'
             application/json:
               schema:
-                $ref: '#/components/schemas/ConstraintViolation'
+                type: object
+                properties:
+                  code: { type: integer }
+                  message: { type: string }
           links: {}
         '400':
           description: 'Invalid input'
@@ -6679,15 +6676,11 @@ paths:
         '422':
           description: 'Invalid name, or the generated name would exceed the maximum length'
           content:
-            application/ld+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation.jsonld'
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation'
             application/json:
               schema:
-                $ref: '#/components/schemas/ConstraintViolation'
+                oneOf:
+                  - { $ref: '#/components/schemas/ConstraintViolation' }
+                  - { type: object, properties: { code: { type: integer }, message: { type: string } } }
           links: {}
         '502':
           description: 'The vault could not be reached'
@@ -7200,15 +7193,12 @@ paths:
         '422':
           description: 'The generated service name would exceed the maximum length'
           content:
-            application/ld+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation.jsonld'
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation'
             application/json:
               schema:
-                $ref: '#/components/schemas/ConstraintViolation'
+                type: object
+                properties:
+                  code: { type: integer }
+                  message: { type: string }
           links: {}
         '502':
           description: 'The vault could not be reached'
