@@ -34,6 +34,9 @@ trait GrantsServiceGroupTopologyRole
     // topology pages whose hierarchy builds ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_R[W] (www/install/insertTopology.sql)
     private const SERVICE_GROUPS_TOPOLOGY_PAGES = [6, 602, 60203];
 
+    // topology pages whose hierarchy builds ROLE_ADMINISTRATION_ACL_RESOURCE_ACCESS_MANAGEMENT_RW (www/install/insertTopology.sql)
+    private const RESOURCE_ACCESS_MANAGEMENT_TOPOLOGY_PAGES = [5, 502, 50206];
+
     // CentreonACL access rights, see Centreon\Domain\Repository\TopologyRepository
     private const ACL_ACCESS_READ_WRITE = 1;
     private const ACL_ACCESS_READ_ONLY = 2;
@@ -85,6 +88,31 @@ trait GrantsServiceGroupTopologyRole
         $this->login($username);
 
         return ['contactId' => $contactId, 'accessGroupId' => $accessGroupId];
+    }
+
+    /**
+     * Grants the Administration > ACL > Resource Access Management page read-write to the Access Group.
+     */
+    private function grantResourceAccessManagementPage(Connection $connection, int $accessGroupId, string $tag): void
+    {
+        $connection->insert('acl_topology', [
+            'acl_topo_name' => "resource-access-management-{$tag}",
+            'acl_topo_alias' => "resource-access-management-{$tag}",
+            'acl_topo_activate' => '1',
+        ]);
+        $aclTopologyId = (int) $connection->lastInsertId();
+        $connection->insert('acl_group_topology_relations', ['acl_group_id' => $accessGroupId, 'acl_topology_id' => $aclTopologyId]);
+
+        foreach (self::RESOURCE_ACCESS_MANAGEMENT_TOPOLOGY_PAGES as $topologyPage) {
+            $topologyId = $connection->fetchOne('SELECT topology_id FROM topology WHERE topology_page = :page', ['page' => $topologyPage]);
+            Assert::integerish($topologyId, "topology_page {$topologyPage} not found in fixtures");
+
+            $connection->insert('acl_topology_relations', [
+                'topology_topology_id' => (int) $topologyId,
+                'acl_topo_id' => $aclTopologyId,
+                'access_right' => self::ACL_ACCESS_READ_WRITE,
+            ]);
+        }
     }
 
     /**

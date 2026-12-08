@@ -194,6 +194,28 @@ final class GetServiceGroupProviderTest extends ApiTestCase
         self::assertSame([['id' => $memberRuleId, 'name' => "web-team-{$this->tag}"]], $body['resource_access_rules']);
     }
 
+    public function testOnCloudAUserAllowedToManageTheRulesSeesEveryRule(): void
+    {
+        $id = $this->insertServiceGroup('web-sg');
+        $webRuleId = $this->insertRule('web-team');
+        $appRuleId = $this->insertRule('app-team');
+        $this->linkRule($webRuleId, $id);
+        $this->linkRule($appRuleId, $id);
+        // a member of no rule
+        $user = $this->loginAsServiceGroupUser($this->connection, self::ACL_ACCESS_READ_ONLY, $this->tag);
+        $this->grantServiceGroups($this->connection, $user['accessGroupId'], [$id], $this->tag);
+        $this->grantResourceAccessManagementPage($this->connection, $user['accessGroupId'], $this->tag);
+        $this->forceCloudPlatform();
+
+        $body = $this->request('GET', $this->uri($id), self::JSON)->toArray();
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame(
+            [['id' => $appRuleId, 'name' => "app-team-{$this->tag}"], ['id' => $webRuleId, 'name' => "web-team-{$this->tag}"]],
+            $body['resource_access_rules'],
+        );
+    }
+
     public function testOnPremiseTheResourceAccessRulesAreLeftOut(): void
     {
         $id = $this->insertServiceGroup('web-sg');
