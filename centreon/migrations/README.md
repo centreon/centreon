@@ -7,10 +7,10 @@ classes. The legacy `www/install/php/Update-*.php` scripts keep running first an
 
 Each set is versioned on its own, with its own metadata table:
 
-| Set                                     | Database           | Directory                            | Namespace                                                                            | Metadata table                       |
-| --------------------------------------- | ------------------ | ------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------ |
-| `realtime` (`--set=realtime`)           | `centreon_storage` | `centreon/migrations/realtime/`      | `Centreon\Migrations\Realtime`                                                       | `doctrine_migration_versions`        |
-| `configuration` (`--set=configuration`) | `centreon`         | `centreon/migrations/configuration/` | `Centreon\Migrations\Configuration`                                                  | `doctrine_migration_versions`        |
+| Set                                     | Database           | Directory                            | Namespace                                                                            | Metadata table                                              |
+| --------------------------------------- | ------------------ | ------------------------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| `realtime` (`--set=realtime`)           | `centreon_storage` | `centreon/migrations/realtime/`      | `Centreon\Migrations\Realtime`                                                       | `doctrine_migration_versions`                               |
+| `configuration` (`--set=configuration`) | `centreon`         | `centreon/migrations/configuration/` | `Centreon\Migrations\Configuration`                                                  | `doctrine_migration_versions`                               |
 | a module (`--module=<name>`)            | `centreon`         | `www/modules/<name>/migrations/`     | `<Name>\Migrations` (`centreon-open-tickets` gives `CentreonOpenTickets\Migrations`) | `doctrine_migration_versions_<name>`, dashes as underscores |
 
 A module ships migrations only if its name is made of lowercase letters and digits, starting with a letter, in words
@@ -27,6 +27,10 @@ The recorded version never moves backwards, and is left to the legacy scripts wh
 (development builds): recording the coming release would skip that script once it is renamed after that release. It
 is also left to them once the update wizard has removed `www/install`, since a pending `Update-next.php` can no longer
 be detected.
+
+A platform update (upgrade wizard or `POST /api/latest/platform/updates`) runs the legacy scripts, `realtime`,
+`configuration`, records `centreon.version`, then upgrades the modules (their legacy scripts, then their set) and
+clears the cache once. A module upgrade from the Extension Manager runs its legacy scripts, then its set.
 
 ## Writing a migration
 
@@ -63,24 +67,9 @@ Describe the change in `getDescription()`, pass one statement per `addSql()` cal
 which `down()` calls. `$schema` is read only: a migration changing it fails, as Doctrine would run the SQL of the
 change out of reach of these checks.
 
-Rules:
-
-- Never delete or rename a migration once released: a platform where it ran refuses to upgrade until it is restored.
-  A fix shipped on a maintained branch is forward-ported with the **same class name**, in a release published no later
-  than the maintenance one: a platform upgrading to a version without it refuses to upgrade.
-- A fix shipped both as a legacy script (maintained branch) and as a migration runs twice on a platform upgraded
-  through that branch: the migration must be idempotent.
-- Never report a migration in the base SQL (`www/install/createTables.sql`, `insertBaseConf.sql`...): a fresh install
-  runs every migration over it.
-- Never write a secret in a migration: a failing statement can quote its values in the upgrade log. Secrets go through
-  the vault.
-
-Logging (`/var/log/centreon/prod.upgrade.log`, like the legacy scripts):
-
-- The engine logs the start, the outcome and the duration of each set, then each migration with its description and
-  duration, and the failing one with its error: do not log the statements yourself.
-- Trace a decision the migration takes with `$this->write()`, a skipped change included, and a degraded but accepted
-  outcome with `$this->warnIf()`. Never log a secret.
+The rules a migration follows (released migrations, base SQL, module scripts, secrets, logging) are in the
+[upgrade guide](../doc/php/guide/upgrade.md). The engine logs each set and each migration to
+`<APP_ENV>.upgrade.log`, in the Centreon log directory, like the legacy scripts.
 
 ## Operating
 
@@ -98,7 +87,11 @@ bin/console.new centreon:migrations:rollback <version|prev|first> (--set=realtim
   the upgrade wizard or the API.
 - A module set only runs once its module is installed, and `status` only lists installed modules.
 - A failing migration stops the run: a `DmlMigration` leaves nothing behind, the migrations executed before it stay
-  applied, and the next run resumes there.
+  applied, and the next run resumes there. A module left with pending migrations is reported as outdated, even at its
+  installed version.
+- Each run opens its own connection, with the parameters of the DoctrineBundle one without its `server_version`: DBAL
+  detects the actual server (MySQL or MariaDB), which the schema introspection of Doctrine and of the migrations
+  relies on. The DoctrineBundle connections declare `DATABASE_SERVER_VERSION`, a MariaDB server by default.
 - A rollback is explicit and per set: it reverts the executed migrations versioned after the given one (as `status -v`
   lists it, or its timestamp), whatever order they ran in, after listing them for confirmation (skipped with
   `--no-interaction`). It changes neither `informations.version`, nor `mod_release`, nor the code. The legacy scripts
@@ -108,9 +101,11 @@ bin/console.new centreon:migrations:rollback <version|prev|first> (--set=realtim
 
 - A module set targets the `centreon` database only: a module owning tables in `centreon_storage` cannot change
   them through migrations yet.
-- A module set only takes its own lock: do not migrate a module while the platform is being updated.
-- Uninstalling a module keeps its `doctrine_migration_versions_<name>` table: once reinstalled, the migrations it
-  already executed do not run again.
+- Migrations run behind web requests (wizard, Extension Manager): a long change on a large table can hit the web
+  server timeout. Keep them short, or run them with the console.
+- A module set only takes its own lock, as the platform update upgrades the modules while holding the update one: do
+  not migrate a module with the console while the platform is being updated. The Extension Manager takes the update
+  lock, and refuses after a minute. The wizard holds the update lock per request only.
 - After a doctrine/migrations upgrade changing its metadata table, `status` and `rollback` fail until `migrate`
   syncs the table.
 - A migration statement holds no semicolon outside its literals and comments: a trigger, procedure, function or event

@@ -197,7 +197,7 @@ final readonly class MigrationFactoryProvider
             throw new MigrationSetRefusedException(sprintf('Cannot list the migrations of "%s": check its permissions.', $configuration->directory));
         }
 
-        // Doctrine only finds Version*.php files at the root of the directory: any other one would never run.
+        // Doctrine only finds Version*.php files at the root of the directory, and the Extension Manager reads their version in the file name.
         foreach ($files as $file) {
             if (! is_file($file) || preg_match('/^Version\d+\.php$/D', basename($file)) !== 1) {
                 throw new MigrationSetRefusedException(sprintf('"%s" is not a migration file: name it Version<timestamp>.php, at the root of "%s".', $file, $configuration->directory));
