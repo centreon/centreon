@@ -458,7 +458,7 @@ export const darkPalette: PaletteOptions = {
     secondary: '#CCCCCC'
   },
   tile: {
-    background: '#3E3E3E',
+    background: '#2E2E2E',
     border: '#4A4A4A',
     borderHover: '#6D6D6D'
   },
