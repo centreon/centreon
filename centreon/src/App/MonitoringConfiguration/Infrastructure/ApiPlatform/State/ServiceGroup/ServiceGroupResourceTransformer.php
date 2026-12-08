@@ -39,7 +39,7 @@ final readonly class ServiceGroupResourceTransformer implements TransformerInter
         return new ServiceGroupResource(
             id: $from->id()->value,
             name: $from->name->value,
-            alias: $from->alias?->value ?? '',
+            alias: $from->alias?->value,
             geoCoords: $from->geoCoordinates,
             comment: $from->comment?->value,
             activated: $from->isActivated,

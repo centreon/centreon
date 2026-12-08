@@ -16987,7 +16987,9 @@ components:
         name:
           type: string
         alias:
-          type: string
+          type:
+            - string
+            - 'null'
         geo_coords:
           type:
             - string
@@ -17006,7 +17008,9 @@ components:
         name:
           type: string
         alias:
-          type: string
+          type:
+            - string
+            - 'null'
         activated:
           type: boolean
     ServiceGroup.ServiceGroupCollectionOutput.jsonld:
@@ -17021,7 +17025,9 @@ components:
             name:
               type: string
             alias:
-              type: string
+              type:
+                - string
+                - 'null'
             activated:
               type: boolean
     ServiceGroup.jsonld:
@@ -17049,7 +17055,9 @@ components:
             name:
               type: string
             alias:
-              type: string
+              type:
+                - string
+                - 'null'
             geo_coords:
               type:
                 - string

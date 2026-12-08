@@ -145,7 +145,7 @@ final class ServiceGroupResource
 
         public string $name,
 
-        public string $alias = '',
+        public ?string $alias = null,
 
         public ?string $geoCoords = null,
 
