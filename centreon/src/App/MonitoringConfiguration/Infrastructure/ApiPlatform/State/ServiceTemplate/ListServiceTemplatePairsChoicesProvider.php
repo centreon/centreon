@@ -63,7 +63,7 @@ final readonly class ListServiceTemplatePairsChoicesProvider implements Provider
      */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): iterable
     {
-        $criteria = new ServiceTemplatePairChoiceCriteria();
+        $criteria = ServiceTemplatePairChoiceCriteria::unscoped();
         if (($pagination = $this->paginationResolver->resolve($operation, $context)) instanceof Pagination) {
             $criteria = $criteria->withPagination($pagination);
         }

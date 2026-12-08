@@ -138,6 +138,20 @@ final class ListServiceTemplatePairsChoicesProviderTest extends ApiTestCase
         self::assertSame(["web-{$this->tag} / ping-{$this->tag}"], array_column($page['member'], 'name'));
     }
 
+    public function testAnEmptySearchIsIgnored(): void
+    {
+        $hostTemplateId = $this->insertHostTemplate("web-{$this->tag}");
+        $this->link($hostTemplateId, $this->insertServiceTemplate('HTTP'));
+        $this->login();
+
+        $all = $this->request('GET', self::URI)->toArray();
+        $emptySearch = $this->request('GET', self::URI, ['query' => ['search' => '']])->toArray();
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertGreaterThanOrEqual(1, $all['totalItems']);
+        self::assertSame($all['totalItems'], $emptySearch['totalItems']);
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>}>
      */
