@@ -1,0 +1,39 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace App\MonitoringConfiguration\Domain\Repository;
+
+use App\MonitoringConfiguration\Domain\Model\ServiceChoice;
+use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceChoiceCriteria;
+
+interface ServiceChoiceRepository
+{
+    /**
+     * One choice per regular service and regular host it is directly linked to, enabled or not, ordered by host
+     * name, then service name. For an actor whose access is restricted, only the (host, service) pairs the
+     * real-time ACL cache grants to one of their active Access Groups.
+     *
+     * @return \IteratorAggregate<int, ServiceChoice>&\Countable
+     */
+    public function findAll(ServiceChoiceCriteria $criteria): \IteratorAggregate&\Countable;
+}

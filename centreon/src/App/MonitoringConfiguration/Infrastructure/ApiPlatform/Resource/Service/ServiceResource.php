@@ -33,11 +33,13 @@ use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
 use ApiPlatform\OpenApi\Model;
 use App\MonitoringConfiguration\Domain\Security\HostPermissionEnum;
+use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\CreateServiceProcessor;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\DeleteServiceProcessor;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\DeployHostServicesProcessor;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\GetServiceProvider;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\ListServicesChoicesProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\ListServicesProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\PatchServiceProcessor;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\PutServiceProcessor;
@@ -278,6 +280,15 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\PutServ
             ),
             security: "is_granted('" . ServicePermissionEnum::CanReadAndWrite->value . "')",
             securityMessage: 'You are not allowed to update services',
+        ),
+        new GetCollection(
+            uriTemplate: '/configuration/service_groups/services',
+            openapi: false,
+            security: 'is_granted("' . ServiceGroupPermissionEnum::CanReadAndWrite->value . '")',
+            securityMessage: 'You are not allowed to access services',
+            itemUriTemplate: '/configuration/services/{id}',
+            output: ServiceChoicesOutput::class,
+            provider: ListServicesChoicesProvider::class,
         ),
     ],
 )]
