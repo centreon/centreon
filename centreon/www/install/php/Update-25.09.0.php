@@ -21,6 +21,7 @@
 
 use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
+use Adaptation\Log\LoggerUpgrade;
 use Core\Common\Domain\TrimmedString;
 use Core\Security\Token\Domain\Model\NewJwtToken;
 
@@ -217,10 +218,7 @@ $alterContactPagerSize = function () use ($pearDB, &$errorMessage, $version): vo
         // Never shrink a column already enlarged by a later upgrade
         preg_match('/^varchar\((\d+)\)/i', $pearDB->getColumnType('contact', 'contact_pager'), $matches);
         if (isset($matches[1]) && (int) $matches[1] >= 300) {
-            CentreonLog::create()->info(
-                logTypeId: CentreonLog::TYPE_UPGRADE,
-                message: "UPGRADE - {$version}: contact_pager column already at least 300 characters long, skipping"
-            );
+            LoggerUpgrade::create()->info($version, 'contact_pager column already at least 300 characters long, skipping');
 
             return;
         }
