@@ -43,6 +43,7 @@ if (isset($_SESSION['step'])) {
          * @param string url
          * @param array data
          * @param function callbackOnSuccess
+         * @param function callbackOnError
          * @return void
          */
         function doProcess(async, url, data, callbackOnSuccess, callbackOnError) {

@@ -36,7 +36,7 @@ set_time_limit(0);
 $error = runDatabaseMigrations();
 
 if ($error === null) {
-    // Shown by the last step: the migrations may record a later version than the legacy scripts.
+    // Used by the last step: the migrations may record a later version than the legacy scripts.
     try {
         $db = new CentreonDB();
         $queryBuilder = $db->createQueryBuilder();
