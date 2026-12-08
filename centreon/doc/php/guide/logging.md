@@ -102,7 +102,7 @@ flowchart LR
 
 `query.bus` carries the same chain **without** the `DoctrineTransactionMiddleware` — reads must not open a transaction.
 
-Domain events are dispatched by the handler **after** `persist()` returns but **before** the middleware commit. The `EventBus` is synchronous in-process, so a subscriber that reads the repository sees the persisted state, and a subscriber that throws causes the middleware transaction to be rolled back. If a subscriber must wait for the parent bus commit (async dispatch, external call), make its event implement `App\Shared\Domain\Event\DeliveredAfterCommitInterface` ([ADR-0020](adr/0020-apip-let-the-command-bus-own-the-transaction.md)) rather than reintroducing a custom transactional runner.
+Domain events are dispatched by the handler **after** `persist()` returns but **before** the middleware commit. The `EventBus` is synchronous in-process, so a subscriber that reads the repository sees the persisted state, and a subscriber that throws causes the middleware transaction to be rolled back. If a subscriber must wait for the parent bus commit (async dispatch, external call), make its event implement `App\Shared\Domain\Event\DeliveredAfterCommitInterface` ([ADR-0020](../adr/0020-apip-let-the-command-bus-own-the-transaction.md)) rather than reintroducing a custom transactional runner.
 
 ---
 
@@ -539,7 +539,7 @@ Practical consequence for downstream consumers (log shippers, fail2ban filters, 
 
 ## 10. Masking sensitive fields with `#[Sensitive]`
 
-The keyword heuristic of [§4](#4-loggingmiddleware) is permissive but **name-based**: it masks any key _containing_ `password`, `token`, … and therefore misses a secret carried by an unlisted name. The `#[Sensitive]` attribute is the **explicit, type-safe** complement — it masks a field by _declaration_, regardless of its name. Which fields must carry it is set by [ADR-0026](adr/0026-apip-mark-every-secret-sensitive.md).
+The keyword heuristic of [§4](#4-loggingmiddleware) is permissive but **name-based**: it masks any key _containing_ `password`, `token`, … and therefore misses a secret carried by an unlisted name. The `#[Sensitive]` attribute is the **explicit, type-safe** complement — it masks a field by _declaration_, regardless of its name. Which fields must carry it is set by [ADR-0026](../adr/0026-apip-mark-every-secret-sensitive.md).
 
 ### Attribute
 
@@ -760,7 +760,7 @@ Both classes (`www/class/centreonLog.class.php`) keep their public surface but r
 
 `CentreonLog::pushLogFileHandler()` and `setPathLogFile()` are kept as deprecated no-ops for backward compatibility with extension modules — file routing is now driven exclusively by `LogChannelEnum`.
 
-Both classes are tagged `@deprecated`. The DI/Application code that still autowires them keeps working, but **new and touched legacy and `src/Core` code logs through the `Adaptation\Log` factories**, as set by [ADR-0016](adr/0016-core-log-src-core-through-adaptation-logger.md) and [ADR-0017](adr/0017-legacy-log-legacy-code-through-adaptation-logger.md) (see [§14](#14-logging-from-core)).
+Both classes are tagged `@deprecated`. The DI/Application code that still autowires them keeps working, but **new and touched legacy and `src/Core` code logs through the `Adaptation\Log` factories**, as set by [ADR-0016](../adr/0016-core-log-src-core-through-adaptation-logger.md) and [ADR-0017](../adr/0017-legacy-log-legacy-code-through-adaptation-logger.md) (see [§14](#14-logging-from-core)).
 
 ### `Centreon\Domain\Log\LoggerTrait`
 
@@ -833,7 +833,7 @@ This shape is the contract — downstream filters and dashboards pin on `event`,
 
 ### Recommended pattern in a provider
 
-Inside the auth providers (`src/Core/Security/Authentication/...`), new and touched code calls both loggers through their factories, as set by [ADR-0016](adr/0016-core-log-src-core-through-adaptation-logger.md), and the rule is:
+Inside the auth providers (`src/Core/Security/Authentication/...`), new and touched code calls both loggers through their factories, as set by [ADR-0016](../adr/0016-core-log-src-core-through-adaptation-logger.md), and the rule is:
 
 - **Login failures** → `LoggerAuthentication::create()->loginFailure(...)` at the exact point the decision is taken (just before throwing the SSO exception), where the user is usually not yet resolved (so `user_id` is `null`).
 - **Login success** → emitted once by the `Login` use case after `findUserOrFail()` resolves the contact, so the event carries the real `user_id`. It is emitted only for the external providers (OpenID / SAML / WebSSO); local and LDAP success is already logged through the legacy `centreonAuth` path, which is excluded there to avoid a duplicate access-log entry.
@@ -910,7 +910,7 @@ LoggerAuthentication::create()->forbidden(
 
 ### `src/App`
 
-`src/App` logs only from its Infrastructure layer ([ADR-0055](adr/0055-apip-log-only-from-the-src-app-infrastructure-layer.md)). The `Upgrade` context is known debt: its Application handler logs through the `UpgradeLogger` port, and some of its repositories, such as `DbalModuleRepository`, `DbalWidgetRepository` and `FileSystemUpdateRepository`, log too; the port is implemented by the `Infrastructure/Legacy/` adapter `LegacyUpgradeLoggerWrapper`, which [PR 12170](https://github.com/centreon/centreon/pull/12170) will replace with `App\Upgrade\Infrastructure\Log\UpgradeLogger`, writing to the `upgrade` Monolog channel directly. The few `src/App` classes that call `Adaptation\Log\Logger` elsewhere are the historical exception described under [Adaptation layer](glossary.md#adaptation-layer), not a pattern to follow.
+`src/App` logs only from its Infrastructure layer ([ADR-0055](../adr/0055-apip-log-only-from-the-src-app-infrastructure-layer.md)). The `Upgrade` context is known debt: its Application handler logs through the `UpgradeLogger` port, and some of its repositories, such as `DbalModuleRepository`, `DbalWidgetRepository` and `FileSystemUpdateRepository`, log too; the port is implemented by the `Infrastructure/Legacy/` adapter `LegacyUpgradeLoggerWrapper`, which [PR 12170](https://github.com/centreon/centreon/pull/12170) will replace with `App\Upgrade\Infrastructure\Log\UpgradeLogger`, writing to the `upgrade` Monolog channel directly. The few `src/App` classes that call `Adaptation\Log\Logger` elsewhere are the historical exception described in the [`src/App` layers](../../../src/App/ARCHITECTURE.md#layers), not a pattern to follow.
 
 ### Sample output
 
@@ -985,7 +985,7 @@ LoggerUpgrade::create()->step($version, $stepName, $message);
 | `stepCompleted($version, $stepName, $durationMs, $message)` | `INFO`        | Sub-step **completion**. `status: completed`, carries `duration_ms` in the context (not just the message), so completed steps are queryable without parsing text.                                                                                                                                                                                                                                                                                             |
 | `stepFailure($version, $stepName, $message, $e)`            | `ERROR`       | A bracketed step threw. Emitted by the step bracket itself (e.g. `UpdateCommandHandler::runStep`, `DbWriteUpdateRepository::executeStep`, or `process_step5.php` for `post_update`). An upgrade script must **not** re-emit it for `php_script` (the bracket already logs the re-thrown exception); a script only emits it for `php_script_rollback`, when the rollback itself fails.                                                                         |
 | **`info($version, $message)`**                              | `INFO`        | **Trace a meaningful action** (entering a function, finished an `ALTER TABLE`, skipped because already migrated, …). This is the workhorse inside upgrade scripts.                                                                                                                                                                                                                                                                                            |
-| **`warning($version, $message, $e)`**                       | `WARNING`     | **Signal a degraded but non-fatal outcome** (a value could not be resolved and a fallback was used, an optional step was skipped). The upgrade carries on and the operator gets a line to check afterwards. Pass the throwable when the fallback was decided inside a `catch`, otherwise the cause of the degradation is lost. Pass none when the action writes a secret ([ADR-0041](adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md)). |
+| **`warning($version, $message, $e)`**                       | `WARNING`     | **Signal a degraded but non-fatal outcome** (a value could not be resolved and a fallback was used, an optional step was skipped). The upgrade carries on and the operator gets a line to check afterwards. Pass the throwable when the fallback was decided inside a `catch`, otherwise the cause of the degradation is lost. Pass none when the action writes a secret ([ADR-0041](../adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md)). |
 | **`error($version, $message, $e)`**                         | `ERROR`       | Free-form error inside a script that you choose not to re-throw (rare — usually you re-throw and let the surrounding `try/catch` call `stepFailure`).                                                                                                                                                                                                                                                                                                         |
 
 ### Recommended pattern
@@ -995,7 +995,7 @@ Start from `www/install/php/Update-next.php.tpl` — the canonical skeleton, kep
 - **Wrap each business action in its own callable** and set `$errorMessage` to a human description **before** running it — including immediately before `startTransaction()` and `commitTransaction()`, which are themselves distinct actions — so the final failure message reports which action actually failed.
 - **Trace intent and outcome** with `info($version, …)`; log skip branches too — they prove the script is safely re-entrant.
 - **Run DML inside a transaction** guarded by `isTransactionActive()`, and log "Rolling back…" only inside the `if` that actually rolls back.
-- **On failure, just re-throw**, chaining the root cause as `previous` — except when the action writes a [secret](glossary.md#secret): it wraps its own database calls in a local `try/catch` that throws a generic message with no `previous`, before the template's global `catch` adds one ([ADR-0041](adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md)). The surrounding step bracket (`UpdateCommandHandler::runStep` / `DbWriteUpdateRepository::executeStep`) already logs the `php_script` `stepFailure` from the re-thrown exception, and the global flow (`UpdateCommandHandler` / `process_step4.php`) then writes the final `failure`. Do **not** emit a `php_script` `stepFailure` from the script — that double-logs the step. The only `stepFailure` a script emits itself is `php_script_rollback`, when the rollback fails. A silent return breaks the chain.
+- **On failure, just re-throw**, chaining the root cause as `previous` — except when the action writes a [secret](../glossary.md#secret): it wraps its own database calls in a local `try/catch` that throws a generic message with no `previous`, before the template's global `catch` adds one ([ADR-0041](../adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md)). The surrounding step bracket (`UpdateCommandHandler::runStep` / `DbWriteUpdateRepository::executeStep`) already logs the `php_script` `stepFailure` from the re-thrown exception, and the global flow (`UpdateCommandHandler` / `process_step4.php`) then writes the final `failure`. Do **not** emit a `php_script` `stepFailure` from the script — that double-logs the step. The only `stepFailure` a script emits itself is `php_script_rollback`, when the rollback fails. A silent return breaks the chain.
 
 ### Sample output (`prod.upgrade.log`)
 
@@ -1027,7 +1027,7 @@ On failure, the step bracket writes `upgrade.step_failure` (ERROR) and the globa
 
 ## 14. Logging from Core
 
-A `src/Core` use case logs nothing: it hands the failure to its presenter in an `ErrorResponse`, and the presenter, in the Infrastructure layer, calls the `Adaptation\Log` factories, as set by [ADR-0016](adr/0016-core-log-src-core-through-adaptation-logger.md) and [ADR-0057](adr/0057-core-log-only-from-the-src-core-infrastructure-layer.md):
+A `src/Core` use case logs nothing: it hands the failure to its presenter in an `ErrorResponse`, and the presenter, in the Infrastructure layer, calls the `Adaptation\Log` factories, as set by [ADR-0016](../adr/0016-core-log-src-core-through-adaptation-logger.md) and [ADR-0057](../adr/0057-core-log-only-from-the-src-core-infrastructure-layer.md):
 
 ```php
 // Use case
