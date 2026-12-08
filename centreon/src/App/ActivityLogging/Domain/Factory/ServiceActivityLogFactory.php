@@ -156,9 +156,8 @@ final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInte
 
     /**
      * The macros in the format of the legacy service form (CentreonLogAction::prepareChanges()), sorted by name then
-     * value since they are a set: names and values comma-joined, and the positions of the password values in
-     * `refMacroPassword` (left out when empty) so that Administration > Logs masks them. A password value is never
-     * logged, not even hashed: a placeholder stands in for it.
+     * value since they are a set: names and values comma-joined. A password value is never logged: a placeholder
+     * stands in for it.
      *
      * @param list<ServiceMacro> $macros
      *
@@ -172,31 +171,13 @@ final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInte
                 <=> [$right->name->value, $right->value],
         );
 
-        $names = [];
-        $values = [];
-        $passwordPositions = [];
-        $position = 0;
-        foreach ($macros as $macro) {
-            $value = $macro->isPassword ? self::PASSWORD_PLACEHOLDER : $macro->value;
-            if ($macro->isPassword) {
-                $passwordPositions[] = $position;
-            }
-            $names[] = $macro->name->value;
-            $values[] = $value;
-            // The page splits macroValue on every comma, those inside a value included: count them all.
-            $position += 1 + mb_substr_count($value, ',');
-        }
-
-        $details = [
-            'macroInput' => implode(',', $names),
-            'macroValue' => implode(',', $values),
+        return [
+            'macroInput' => implode(',', array_map(static fn (ServiceMacro $macro): string => $macro->name->value, $macros)),
+            'macroValue' => implode(',', array_map(
+                static fn (ServiceMacro $macro): string => $macro->isPassword ? self::PASSWORD_PLACEHOLDER : $macro->value,
+                $macros,
+            )),
         ];
-
-        if ($passwordPositions !== []) {
-            $details['refMacroPassword'] = implode(',', $passwordPositions);
-        }
-
-        return $details;
     }
 
     /**

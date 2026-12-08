@@ -98,9 +98,10 @@ final class PatchServiceMacrosProcessorTest extends PatchServiceProcessorTestCas
         $logs = $this->activityLogs($this->serviceId);
         $details = end($logs)['details'] ?? [];
         self::assertSame(
-            [(string) $groupId, 'PORT,TOKEN,USER', '80,******,admin', '1'],
-            [$details['service_sgs'] ?? null, $details['macroInput'] ?? null, $details['macroValue'] ?? null, $details['refMacroPassword'] ?? null],
+            [(string) $groupId, 'PORT,TOKEN,USER', '80,******,admin'],
+            [$details['service_sgs'] ?? null, $details['macroInput'] ?? null, $details['macroValue'] ?? null],
         );
+        self::assertArrayNotHasKey('refMacroPassword', $details);
     }
 
     public function testItAcceptsAMacroValueOfTheLengthLimit(): void

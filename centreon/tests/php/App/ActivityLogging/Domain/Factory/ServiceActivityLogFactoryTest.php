@@ -97,7 +97,7 @@ final class ServiceActivityLogFactoryTest extends TestCase
 
     /**
      * The form, the host, the relations and the macros, in legacy columns and formats; a password macro is
-     * logged hashed, with its position in refMacroPassword so that Administration > Logs masks it.
+     * logged as a placeholder.
      */
     public function testAddDetails(): void
     {
@@ -161,7 +161,6 @@ final class ServiceActivityLogFactoryTest extends TestCase
                 'service_traps' => '101',
                 'macroInput' => 'TOKEN',
                 'macroValue' => '******',
-                'refMacroPassword' => '0',
             ],
             $activityLog->details,
         );
@@ -226,7 +225,7 @@ final class ServiceActivityLogFactoryTest extends TestCase
             $factory->create(ActionEnum::Add, $service, new Actor(id: new ActorId(1)), new \DateTimeImmutable())->details,
             $change->details,
         );
-        self::assertCount(52, $change->details);
+        self::assertCount(51, $change->details);
     }
 
     /**
@@ -259,7 +258,7 @@ final class ServiceActivityLogFactoryTest extends TestCase
 
     /**
      * The relations are sets: sorted, so that the same ones read back in another order are not a change. The macros
-     * are sorted by name, and refMacroPassword is left out when none is a password.
+     * are sorted by name.
      */
     public function testItSortsTheRelationsAndTheMacros(): void
     {
@@ -291,13 +290,13 @@ final class ServiceActivityLogFactoryTest extends TestCase
                 $details['macroValue'],
             ],
         );
-        self::assertArrayNotHasKey('refMacroPassword', $details);
     }
 
     /**
-     * The password positions are those of the sorted macros, so that Administration > Logs masks the right value.
+     * A password value is replaced by a placeholder, in the place of its sorted macro. With the secret gone, nothing
+     * is left for Administration > Logs to mask: no refMacroPassword is written.
      */
-    public function testThePasswordPositionsFollowTheSortedMacros(): void
+    public function testAPasswordMacroIsLoggedAsAPlaceholder(): void
     {
         $service = new Service(
             id: new ServiceId(42),
@@ -313,37 +312,8 @@ final class ServiceActivityLogFactoryTest extends TestCase
 
         $details = (new ServiceActivityLogFactory())->create(ActionEnum::Add, $service, new Actor(id: new ActorId(1)), new \DateTimeImmutable())->details;
 
-        self::assertSame(
-            ['APORT,ZTOKEN', '22,******', '1'],
-            [$details['macroInput'], $details['macroValue'], $details['refMacroPassword']],
-        );
-    }
-
-    /**
-     * Administration > Logs splits the values on every comma: one inside a value moves the passwords after it.
-     */
-    public function testThePasswordPositionsCountTheCommasInsideTheValues(): void
-    {
-        $service = new Service(
-            id: new ServiceId(42),
-            name: new ServiceName('web-check'),
-            hostId: new HostId(7),
-            hostActivated: true,
-            hostPollerId: null,
-            checkOptions: new ServiceCheckOptions(null, [], [
-                new ServiceMacro(new ServiceMacroName('A_LIST'), 'one,two', isPassword: false),
-                new ServiceMacro(new ServiceMacroName('B_TOKEN'), 'my-token', isPassword: true),
-                new ServiceMacro(new ServiceMacroName('C_PATH'), '/a,/b,/c', isPassword: false),
-                new ServiceMacro(new ServiceMacroName('D_KEY'), 'my-key', isPassword: true),
-            ]),
-        );
-
-        $details = (new ServiceActivityLogFactory())->create(ActionEnum::Add, $service, new Actor(id: new ActorId(1)), new \DateTimeImmutable())->details;
-
-        self::assertSame(
-            ['one,two,******,/a,/b,/c,******', '2,6'],
-            [$details['macroValue'], $details['refMacroPassword']],
-        );
+        self::assertSame(['APORT,ZTOKEN', '22,******'], [$details['macroInput'], $details['macroValue']]);
+        self::assertArrayNotHasKey('refMacroPassword', $details);
     }
 
     /**
