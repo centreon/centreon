@@ -272,6 +272,12 @@ final class WizardStepsTest extends TestCase
                 );
                 self::assertSame('1.0.0', $this->moduleRelease(self::MODULE));
             });
+
+            self::assertSame(
+                ['result' => 1, 'busy' => true, 'msg' => 'An update is still running: wait, then Refresh'],
+                $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'clearCache']),
+                'Clearing the cache under the running update',
+            );
         } finally {
             $release->close();
             $holder->wait();

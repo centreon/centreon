@@ -240,6 +240,7 @@ function getUpgradeTargetVersion(string $lastLegacyVersion): string
 {
     try {
         $process = PhpConsole::process(['bin/console.new', 'centreon:upgrade:target-version', $lastLegacyVersion]);
+        $process->setTimeout(30);
         $process->run();
         $version = trim($process->getOutput());
         if ($process->isSuccessful() && preg_match('/^\d+\.\d+\.\d+$/D', $version) === 1) {

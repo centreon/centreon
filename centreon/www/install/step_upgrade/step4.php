@@ -169,10 +169,7 @@ $template->display('content.tpl');
     }
 
     /**
-     * Run the doctrine migrations
-     *
      * @param function onSuccess
-     * @return void
      */
     function migrateDatabases(onSuccess) {
         stepContent.append('<tr>');
@@ -194,8 +191,11 @@ $template->display('content.tpl');
                     jQuery('#refresh').show();
                 }
             },
-            function () {
-                jQuery('td[name="migrations"]').html("<span style='color:red;'>Request failed</span>");
+            function (jqXHR) {
+                const message = [0, 502, 504].includes(jqXHR.status)
+                    ? 'No answer, the migrations may still be running: wait, then Refresh'
+                    : 'Request failed';
+                jQuery('td[name="migrations"]').html("<span style='color:red;'>" + message + '</span>');
                 jQuery('#troubleshoot').show();
                 jQuery('#refresh').show();
             }

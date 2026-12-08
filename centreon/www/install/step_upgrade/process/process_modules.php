@@ -130,7 +130,26 @@ switch ($_POST['action'] ?? '') {
         break;
     case 'clearCache':
         try {
-            $cacheClearer->clear();
+            $updateLocker = App\Kernel::createForWeb()->getContainer()->get(UpdateLockerRepositoryInterface::class);
+            if (! $updateLocker->lock()) {
+                echo json_encode([
+                    'result' => 1,
+                    'busy' => true,
+                    'msg' => 'An update is still running: wait, then Refresh',
+                ], JSON_THROW_ON_ERROR);
+
+                break;
+            }
+
+            try {
+                $cacheClearer->clear();
+            } finally {
+                try {
+                    $updateLocker->unlock();
+                } catch (Throwable $exception) {
+                    $logFailure('Releasing the update lock failed', $exception);
+                }
+            }
             echo json_encode(['result' => 0, 'msg' => 'OK'], JSON_THROW_ON_ERROR);
         } catch (Throwable $exception) {
             $logFailure('Clearing the cache after updating the modules failed', $exception);
