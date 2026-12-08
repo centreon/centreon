@@ -345,8 +345,8 @@ final class PutHostProcessorTest extends ApiTestCase
         );
         self::assertSame((string) $groupId, $details['host_hgs'] ?? null);
         self::assertSame('OS,TOKEN', $details['macroInput'] ?? null);
-        // The password is never logged as such: Administration > Logs masks the position given in refMacroPassword.
-        self::assertSame('linux,' . md5('plain-secret'), $details['macroValue'] ?? null);
+        // The password is never logged, a placeholder stands in for it at the position given in refMacroPassword.
+        self::assertSame('linux,******', $details['macroValue'] ?? null);
         self::assertSame('1', $details['refMacroPassword'] ?? null);
     }
 

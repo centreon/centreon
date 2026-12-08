@@ -53,6 +53,8 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 #[AsTaggedItem(index: Host::class)]
 final readonly class HostActivityLogFactory implements ActivityLogFactoryInterface
 {
+    private const PASSWORD_PLACEHOLDER = '******';
+
     public function create(ActionEnum $action, AggregateRoot $aggregate, Actor $firedBy, \DateTimeImmutable $firedAt): ActivityLog
     {
         $target = new Target(
@@ -144,10 +146,9 @@ final readonly class HostActivityLogFactory implements ActivityLogFactoryInterfa
 
     /**
      * The macros in the format of the legacy host form (CentreonLogAction::prepareChanges()), sorted by name
-     * since they are a set: names and values comma-joined, password values hashed like legacy does, and their
-     * 0-based positions in `refMacroPassword` (left out when empty) so that Administration > Logs masks them.
-     * A vaulted password logs the hash of its unchanged `secret::` reference: the secret itself is not
-     * fingerprinted, on purpose.
+     * since they are a set: names and values comma-joined, and the positions of the password values in
+     * `refMacroPassword` (left out when empty) so that Administration > Logs masks them. A password value is
+     * never logged, not even hashed: a placeholder stands in for it.
      *
      * @param list<HostMacro> $macros
      *
@@ -157,14 +158,24 @@ final readonly class HostActivityLogFactory implements ActivityLogFactoryInterfa
     {
         usort($macros, static fn (HostMacro $left, HostMacro $right): int => strcmp($left->name->value, $right->name->value));
 
-        $passwordPositions = array_keys(array_filter($macros, static fn (HostMacro $macro): bool => $macro->isPassword));
+        $names = [];
+        $values = [];
+        $passwordPositions = [];
+        $position = 0;
+        foreach ($macros as $macro) {
+            $value = $macro->isPassword ? self::PASSWORD_PLACEHOLDER : $macro->value;
+            if ($macro->isPassword) {
+                $passwordPositions[] = $position;
+            }
+            $names[] = $macro->name->value;
+            $values[] = $value;
+            // The page splits macroValue on every comma, those inside a value included: count them all.
+            $position += 1 + mb_substr_count($value, ',');
+        }
 
         $details = [
-            'macroInput' => implode(',', array_map(static fn (HostMacro $macro): string => $macro->name->value, $macros)),
-            'macroValue' => implode(',', array_map(
-                static fn (HostMacro $macro): string => $macro->isPassword ? md5($macro->value) : $macro->value,
-                $macros,
-            )),
+            'macroInput' => implode(',', $names),
+            'macroValue' => implode(',', $values),
         ];
 
         if ($passwordPositions !== []) {

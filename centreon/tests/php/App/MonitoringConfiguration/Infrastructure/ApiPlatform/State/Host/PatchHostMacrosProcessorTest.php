@@ -106,7 +106,7 @@ final class PatchHostMacrosProcessorTest extends ApiTestCase
     }
 
     /**
-     * The mass change line carries the relations and the macros, a password as its digest only.
+     * The mass change line carries the relations and the macros, a password as a placeholder only.
      */
     public function testTheMassChangeLineLogsTheRelationsAndTheMacros(): void
     {
@@ -130,7 +130,7 @@ final class PatchHostMacrosProcessorTest extends ApiTestCase
             [$this->hostId],
         );
         self::assertSame(
-            [(string) $groupId, 'PORT,TOKEN', '80,' . md5('plain-secret'), '1'],
+            [(string) $groupId, 'PORT,TOKEN', '80,******', '1'],
             [$details['host_hgs'] ?? null, $details['macroInput'] ?? null, $details['macroValue'] ?? null, $details['refMacroPassword'] ?? null],
         );
     }

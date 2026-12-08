@@ -330,17 +330,38 @@ final class HostActivityLogFactoryTest extends TestCase
 
         $details = $this->create(ActionEnum::Add, $host)->details;
 
-        // Sorted by name; the passwords are hashed, and their 0-based positions let Administration > Logs mask them.
+        // Sorted by name; a placeholder stands in for each password, at a position Administration > Logs masks.
         self::assertSame('APIKEY,OS,PORT,TOKEN', $details['macroInput']);
-        self::assertSame(md5('other-secret') . ',linux,22,' . md5('plain-secret'), $details['macroValue']);
+        self::assertSame('******,linux,22,******', $details['macroValue']);
         self::assertSame('0,3', $details['refMacroPassword']);
-        self::assertNotContains('plain-secret', $details);
+        self::assertStringNotContainsString(md5('plain-secret'), $details['macroValue']);
     }
 
     /**
-     * A vaulted password is hashed like any other: its `secret::` reference never reaches the log as such.
+     * Administration > Logs splits the values on every comma: one inside a value moves the passwords after it.
      */
-    public function testItHashesTheVaultReferenceOfAPassword(): void
+    public function testThePasswordPositionsCountTheCommasInsideTheValues(): void
+    {
+        $host = $this->host(
+            null,
+            checkOptions: new CheckOptions(null, macros: [
+                new HostMacro(new HostMacroName('A_LIST'), 'one,two', isPassword: false),
+                new HostMacro(new HostMacroName('B_TOKEN'), 'plain-secret', isPassword: true),
+                new HostMacro(new HostMacroName('C_PATH'), '/a,/b,/c', isPassword: false),
+                new HostMacro(new HostMacroName('D_KEY'), 'other-secret', isPassword: true),
+            ]),
+        );
+
+        $details = $this->create(ActionEnum::Add, $host)->details;
+
+        self::assertSame('one,two,******,/a,/b,/c,******', $details['macroValue']);
+        self::assertSame('2,6', $details['refMacroPassword']);
+    }
+
+    /**
+     * A vaulted password is replaced like any other: neither its `secret::` reference nor a hash of it is logged.
+     */
+    public function testItLogsNothingOfTheVaultReferenceOfAPassword(): void
     {
         $reference = 'secret::vault::monitoring/hosts/host-uuid::_HOSTTOKEN';
         $host = $this->host(
@@ -352,9 +373,8 @@ final class HostActivityLogFactoryTest extends TestCase
 
         $details = $this->create(ActionEnum::Add, $host)->details;
 
-        self::assertSame(md5($reference), $details['macroValue']);
+        self::assertSame('******', $details['macroValue']);
         self::assertSame('0', $details['refMacroPassword']);
-        self::assertNotContains($reference, $details);
     }
 
     public function testItLeavesOutThePasswordPositionsWhenNoMacroIsAPassword(): void
