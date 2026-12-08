@@ -43,12 +43,12 @@ Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastr
 
 ## Guides
 
-<!-- Work in progress: the guides are being reworked; this list is incomplete. -->
-
 - [Permissions](../../doc/php/guide/permissions.md): implementing and checking permissions, from Domain to Infrastructure.
 - [Logging](../../doc/php/guide/logging.md): which logger, channel and level; secrets.
 - [Logging pipeline](../../doc/php/guide/logging-pipeline.md): bus middleware, processors, masking.
 - [Testing](../../doc/php/guide/testing.md): framework, placement, doubles, which test proves what.
+- [Vault](../../doc/php/guide/vault.md): ordering vault writes around the command-bus transaction.
+- [Host custom macros](../../doc/php/guide/host-macros-domain-rules.md): identity, inheritance, overrides and secrets of host macros.
 
 ## Tests
 
