@@ -33,7 +33,7 @@ use CentreonModule\ServiceProvider;
 use Composer\InstalledVersions;
 use Core\Platform\Application\Repository\UpdateLockerRepositoryInterface;
 
-// One request per module, each with its own time budget, then a single cache clear.
+// One request per module, so that no gateway timeout spans them all, then a single cache clear.
 
 set_time_limit(0);
 
@@ -46,18 +46,33 @@ $cacheClearer = $dependencyInjector[LegacyServiceProvider::CENTREON_LEGACY_CACHE
 $logFailure = static function (string $message, Throwable $exception): void {
     LoggerUpgrade::create()->error(InstalledVersions::getRootPackage()['pretty_version'], $message, $exception);
 };
+$logOutput = static function (string $context): void {
+    $output = trim((string) ob_get_clean());
+    if ($output !== '') {
+        LoggerUpgrade::create()->warning(
+            InstalledVersions::getRootPackage()['pretty_version'],
+            sprintf('%s printed: %s', $context, $output)
+        );
+    }
+};
 $format = static fn (string $message): string => HtmlSanitizer::createFromString((string) preg_replace('/\s+/', ' ', $message))
     ->sanitize()
     ->getString();
 
 switch ($_POST['action'] ?? '') {
     case 'list':
+        // Module configuration files may print: keep the JSON response clean.
+        ob_start();
+
         try {
-            echo json_encode(['result' => 0, 'modules' => array_map(
+            $modules = array_map(
                 static fn (Module $module): string => $module->getId(),
                 $moduleService->getOutdated(ModuleSource::TYPE),
-            )], JSON_THROW_ON_ERROR);
+            );
+            $logOutput('Listing the outdated modules');
+            echo json_encode(['result' => 0, 'modules' => $modules], JSON_THROW_ON_ERROR);
         } catch (Throwable $exception) {
+            $logOutput('Listing the outdated modules');
             $logFailure('Listing the outdated modules failed', $exception);
             // Not blocking: the modules can be upgraded later from the Extension Manager.
             echo json_encode(['result' => 0, 'modules' => [], 'warning' => true, 'msg' => $format($exception->getMessage())], JSON_THROW_ON_ERROR);
@@ -80,7 +95,15 @@ switch ($_POST['action'] ?? '') {
             }
             $updateLocker = App\Kernel::createForWeb()->getContainer()->get(UpdateLockerRepositoryInterface::class);
             if (! $updateLocker->lock()) {
-                throw new RuntimeException('Update already in progress.');
+                ob_end_clean();
+                // Blocking: going on would clear the cache under the running update.
+                echo json_encode([
+                    'result' => 1,
+                    'busy' => true,
+                    'msg' => 'An update is still running: wait, then Refresh',
+                ], JSON_THROW_ON_ERROR);
+
+                break;
             }
 
             try {
@@ -92,10 +115,10 @@ switch ($_POST['action'] ?? '') {
                     $logFailure('Releasing the update lock failed', $exception);
                 }
             }
-            ob_end_clean();
+            $logOutput(sprintf('The upgrade of the "%s" module', $id));
             echo json_encode(['result' => 0, 'msg' => 'OK'], JSON_THROW_ON_ERROR);
         } catch (Throwable $exception) {
-            ob_end_clean();
+            $logOutput(sprintf('The upgrade of the "%s" module', $id));
             $logFailure(sprintf('The update of the "%s" module failed', $id), $exception);
             echo json_encode([
                 'result' => 0,

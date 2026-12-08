@@ -709,11 +709,9 @@ Then(
 );
 
 Then('every database migration should be executed', () => {
-  const webUser = Cypress.env('WEB_IMAGE_OS').includes('alma')
-    ? 'apache'
-    : 'www-data';
+  const webUser = isAlma() ? 'apache' : 'www-data';
 
-  // Exits with an error when a set is refused or a legacy update script is still pending.
+  // Exits non-zero when a set cannot be read, is ignored or is refused.
   cy.execInContainer({
     command: `su ${webUser} -s /bin/bash -c "/usr/share/centreon/bin/console.new centreon:migrations:status"`,
     name: 'web'
@@ -721,7 +719,7 @@ Then('every database migration should be executed', () => {
     const pending = [...output.matchAll(/Pending\s+(\S+)/g)].map(
       ([, value]) => value
     );
-    // The core sets, and those of the modules shipping migrations.
+    // One Pending row per set: the core ones and those of the modules shipping migrations.
     expect(pending).not.to.be.empty;
     for (const value of pending) {
       expect(value).to.equal('-');
