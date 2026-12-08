@@ -20083,10 +20083,10 @@ msgstr "à"
 msgid "unknown"
 msgstr "inconnu"
 
-msgid "update succeeded"
-msgstr "mise à jour réussie"
+msgid "Update successful"
+msgstr "Mise à jour réussie"
 
-msgid "Successful Installation"
+msgid "Installation successful"
 msgstr "Installation réussie"
 
 #: centreon/www/install/front_translate.php
