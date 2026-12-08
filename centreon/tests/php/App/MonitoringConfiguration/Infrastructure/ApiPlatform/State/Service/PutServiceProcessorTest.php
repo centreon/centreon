@@ -331,8 +331,8 @@ final class PutServiceProcessorTest extends ApiTestCase
         );
         self::assertSame((string) $groupId, $details['service_sgs'] ?? null);
         self::assertSame('PORT,TOKEN', $details['macroInput'] ?? null);
-        // The password is never logged as such: Administration > Logs masks the position given in refMacroPassword.
-        self::assertSame('8080,' . md5('plain-secret'), $details['macroValue'] ?? null);
+        // The password is never logged, a placeholder stands in for it at the position given in refMacroPassword.
+        self::assertSame('8080,******', $details['macroValue'] ?? null);
         self::assertSame('1', $details['refMacroPassword'] ?? null);
     }
 

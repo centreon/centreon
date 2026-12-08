@@ -160,7 +160,7 @@ final class ServiceActivityLogFactoryTest extends TestCase
                 'service_categories' => '91',
                 'service_traps' => '101',
                 'macroInput' => 'TOKEN',
-                'macroValue' => md5('secret-value'),
+                'macroValue' => '******',
                 'refMacroPassword' => '0',
             ],
             $activityLog->details,
@@ -314,8 +314,35 @@ final class ServiceActivityLogFactoryTest extends TestCase
         $details = (new ServiceActivityLogFactory())->create(ActionEnum::Add, $service, new Actor(id: new ActorId(1)), new \DateTimeImmutable())->details;
 
         self::assertSame(
-            ['APORT,ZTOKEN', '22,' . md5('my-token'), '1'],
+            ['APORT,ZTOKEN', '22,******', '1'],
             [$details['macroInput'], $details['macroValue'], $details['refMacroPassword']],
+        );
+    }
+
+    /**
+     * Administration > Logs splits the values on every comma: one inside a value moves the passwords after it.
+     */
+    public function testThePasswordPositionsCountTheCommasInsideTheValues(): void
+    {
+        $service = new Service(
+            id: new ServiceId(42),
+            name: new ServiceName('web-check'),
+            hostId: new HostId(7),
+            hostActivated: true,
+            hostPollerId: null,
+            checkOptions: new ServiceCheckOptions(null, [], [
+                new ServiceMacro(new ServiceMacroName('A_LIST'), 'one,two', isPassword: false),
+                new ServiceMacro(new ServiceMacroName('B_TOKEN'), 'my-token', isPassword: true),
+                new ServiceMacro(new ServiceMacroName('C_PATH'), '/a,/b,/c', isPassword: false),
+                new ServiceMacro(new ServiceMacroName('D_KEY'), 'my-key', isPassword: true),
+            ]),
+        );
+
+        $details = (new ServiceActivityLogFactory())->create(ActionEnum::Add, $service, new Actor(id: new ActorId(1)), new \DateTimeImmutable())->details;
+
+        self::assertSame(
+            ['one,two,******,/a,/b,/c,******', '2,6'],
+            [$details['macroValue'], $details['refMacroPassword']],
         );
     }
 

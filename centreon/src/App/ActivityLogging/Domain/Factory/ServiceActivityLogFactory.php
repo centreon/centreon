@@ -54,6 +54,8 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 #[AsTaggedItem(index: Service::class)]
 final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInterface
 {
+    private const PASSWORD_PLACEHOLDER = '******';
+
     public function create(ActionEnum $action, AggregateRoot $aggregate, Actor $firedBy, \DateTimeImmutable $firedAt): ActivityLog
     {
         $target = new Target(
@@ -153,16 +155,10 @@ final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInte
     }
 
     /**
-     * The macros in the format of the legacy service form (CentreonLogAction::prepareChanges()), which Administration >
-     * Logs knows how to render: the names and the values comma-joined, and the 0-based positions of the password macros
-     * in `refMacroPassword`, so that their values are shown masked. A password value is hashed rather than logged, like
-     * legacy does: a change of a password stored in the database shows up as another digest, without the password
-     * itself. A vaulted password keeps the same `secret::` reference, so a new secret shows no difference: the secret
-     * is deliberately not fingerprinted, to keep no trace of it outside the vault. `refMacroPassword` is left out when
-     * there is no password macro, like legacy does: an empty value would be read as a position.
-     *
-     * Sorted by name, then value: a service's macros are a set, so the same macros read back in another order
-     * are not a change.
+     * The macros in the format of the legacy service form (CentreonLogAction::prepareChanges()), sorted by name then
+     * value since they are a set: names and values comma-joined, and the positions of the password values in
+     * `refMacroPassword` (left out when empty) so that Administration > Logs masks them. A password value is never
+     * logged, not even hashed: a placeholder stands in for it.
      *
      * @param list<ServiceMacro> $macros
      *
@@ -176,14 +172,24 @@ final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInte
                 <=> [$right->name->value, $right->value],
         );
 
-        $passwordPositions = array_keys(array_filter($macros, static fn (ServiceMacro $macro): bool => $macro->isPassword));
+        $names = [];
+        $values = [];
+        $passwordPositions = [];
+        $position = 0;
+        foreach ($macros as $macro) {
+            $value = $macro->isPassword ? self::PASSWORD_PLACEHOLDER : $macro->value;
+            if ($macro->isPassword) {
+                $passwordPositions[] = $position;
+            }
+            $names[] = $macro->name->value;
+            $values[] = $value;
+            // The page splits macroValue on every comma, those inside a value included: count them all.
+            $position += 1 + mb_substr_count($value, ',');
+        }
 
         $details = [
-            'macroInput' => implode(',', array_map(static fn (ServiceMacro $macro): string => $macro->name->value, $macros)),
-            'macroValue' => implode(',', array_map(
-                static fn (ServiceMacro $macro): string => $macro->isPassword ? md5($macro->value) : $macro->value,
-                $macros,
-            )),
+            'macroInput' => implode(',', $names),
+            'macroValue' => implode(',', $values),
         ];
 
         if ($passwordPositions !== []) {

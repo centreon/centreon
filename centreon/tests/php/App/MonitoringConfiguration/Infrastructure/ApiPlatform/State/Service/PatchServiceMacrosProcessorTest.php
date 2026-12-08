@@ -83,7 +83,7 @@ final class PatchServiceMacrosProcessorTest extends PatchServiceProcessorTestCas
     }
 
     /**
-     * The mass change line carries the relations and the macros, a password as its digest only.
+     * The mass change line carries the relations and the macros, a password as a placeholder only.
      */
     public function testTheMassChangeLineLogsTheRelationsAndTheMacros(): void
     {
@@ -98,7 +98,7 @@ final class PatchServiceMacrosProcessorTest extends PatchServiceProcessorTestCas
         $logs = $this->activityLogs($this->serviceId);
         $details = end($logs)['details'] ?? [];
         self::assertSame(
-            [(string) $groupId, 'PORT,TOKEN,USER', '80,' . md5('plain-secret') . ',admin', '1'],
+            [(string) $groupId, 'PORT,TOKEN,USER', '80,******,admin', '1'],
             [$details['service_sgs'] ?? null, $details['macroInput'] ?? null, $details['macroValue'] ?? null, $details['refMacroPassword'] ?? null],
         );
     }
