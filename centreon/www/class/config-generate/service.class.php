@@ -32,8 +32,21 @@ class Service extends AbstractService
     public const CLOSE_NOTIFICATION = 2;
     public const CUMULATIVE_NOTIFICATION = 3;
 
+    /**
+     * Fields of a cached service still read once the service is written for all its hosts:
+     * the export then only needs its description (dependencies, escalations, index_data).
+     */
+    private const FIELDS_READ_AFTER_LAST_GENERATION = [
+        'service_id' => true,
+        'service_description' => true,
+        'register' => true,
+    ];
+
     /** @var null */
     public $poller_id = null; // for by poller cache
+
+    /** @var array<int, int> number of generations left for each service, by service ID */
+    private array $remainingGenerations = [];
 
     /** @var array|null */
     protected $service_cache = null;
@@ -91,6 +104,20 @@ class Service extends AbstractService
     public function getGeneratedServices(): array
     {
         return $this->generated_services;
+    }
+
+    /**
+     * Declare how many times each service will be generated for the poller (once per host it is
+     * linked to, directly or through a host group), so that the cached row of a service can be
+     * reduced to the few fields still read once its last generation is written.
+     * A service missing from the list keeps its whole row, so an underestimated count is the only
+     * risk: count every link, even one that may not lead to a generation.
+     *
+     * @param array<int, int> $generationsByServiceId
+     */
+    public function setExpectedGenerations(array $generationsByServiceId): void
+    {
+        $this->remainingGenerations = $generationsByServiceId;
     }
 
     /**
@@ -174,6 +201,7 @@ class Service extends AbstractService
         );
         $this->addGeneratedServices($hostId, $serviceId);
         $this->clean($this->service_cache[$serviceId]);
+        $this->releaseAfterLastGeneration($serviceId);
 
         return $this->service_cache[$serviceId]['service_description'];
     }
@@ -232,6 +260,7 @@ class Service extends AbstractService
             $this->done_cache = 0;
         }
         $this->generated_services = [];
+        $this->remainingGenerations = [];
         parent::reset();
     }
 
@@ -376,6 +405,26 @@ class Service extends AbstractService
             unset($service['macros']['_CRITICALITY_LEVEL'], $service['macros']['_CRITICALITY_ID'], $service['macros']['severity']);
 
         }
+    }
+
+    /**
+     * Once a service is written for the last host expecting it, keep only the fields the rest of
+     * the export reads, to free the memory held by the whole row (about 3 KiB per service).
+     */
+    private function releaseAfterLastGeneration(int $serviceId): void
+    {
+        if (! isset($this->remainingGenerations[$serviceId])) {
+            return;
+        }
+        --$this->remainingGenerations[$serviceId];
+        if ($this->remainingGenerations[$serviceId] > 0) {
+            return;
+        }
+        unset($this->remainingGenerations[$serviceId]);
+        $this->service_cache[$serviceId] = array_intersect_key(
+            $this->service_cache[$serviceId],
+            self::FIELDS_READ_AFTER_LAST_GENERATION
+        );
     }
 
     /**

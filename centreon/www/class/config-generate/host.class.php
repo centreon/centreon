@@ -42,6 +42,15 @@ class Host extends AbstractHost
     public const CLOSE_NOTIFICATION = 2;
     public const CUMULATIVE_NOTIFICATION = 3;
 
+    /**
+     * Fields of a cached host still read once the host and its services are written: the export
+     * then only needs its name (parents of the next hosts, dependencies, escalations, index_data).
+     */
+    private const FIELDS_READ_AFTER_GENERATION = [
+        'host_id' => true,
+        'host_name' => true,
+    ];
+
     /** @var array */
     protected $hosts_by_name = [];
 
@@ -165,6 +174,7 @@ class Host extends AbstractHost
         }
 
         Service::getInstance($this->dependencyInjector)->set_poller($pollerId);
+        Service::getInstance($this->dependencyInjector)->setExpectedGenerations($this->countServiceGenerations());
 
         /** @var ReadMonitoringServerRepositoryInterface $readMonitoringServerRepository */
         $readMonitoringServerRepository = $this->kernel->getContainer()->get(ReadMonitoringServerRepositoryInterface::class);
@@ -241,6 +251,18 @@ class Host extends AbstractHost
             ? $this->indexMacrosByOwnerId($readServiceMacroRepository->findByServiceIds(...$allServiceAndTemplateIds))
             : [];
 
+        // The per-host loop only reads the inheritance lines, the macros and the service IDs by host:
+        // free the intermediate results now rather than at the end of the generation.
+        unset(
+            $allHostParents,
+            $allHostAndTemplateIds,
+            $serviceIdsByHostDirect,
+            $serviceIdsByHostHg,
+            $allUniqueServiceIds,
+            $allServiceParents,
+            $allServiceAndTemplateIds
+        );
+
         // ---- Per-host loop (uses only pre-loaded data, no additional queries) ----
         foreach ($this->hosts as $host_id => &$host) {
             $this->hosts_by_name[$host['host_name']] = $host_id;
@@ -261,7 +283,11 @@ class Host extends AbstractHost
             );
 
             $this->generateFromHostId($host, $hostMacros, $hostTemplateMacros, $serviceMacros, $serviceTemplateMacros);
+
+            // The host and its services are written: free the memory held by the rest of its row.
+            $host = array_intersect_key($host, self::FIELDS_READ_AFTER_GENERATION);
         }
+        unset($host);
 
         if ($localhost == 1) {
             MetaService::getInstance($this->dependencyInjector)->generateObjects();
@@ -650,6 +676,25 @@ class Host extends AbstractHost
                 }
             }
         }
+    }
+
+    /**
+     * Number of times each service may be generated for the poller: once per host link, direct or
+     * through a host group, as preloaded by preloadHostRelations(). A link that ends up not generating
+     * the service only delays the release of its row; a missing link would release it too early.
+     *
+     * @return array<int, int> number of generations by service ID
+     */
+    private function countServiceGenerations(): array
+    {
+        $generations = [];
+        foreach ($this->hosts as $host) {
+            foreach (array_merge($host['services_cache'] ?? [], $host['services_hg_cache'] ?? []) as $serviceId) {
+                $generations[(int) $serviceId] = ($generations[(int) $serviceId] ?? 0) + 1;
+            }
+        }
+
+        return $generations;
     }
 
     /**
