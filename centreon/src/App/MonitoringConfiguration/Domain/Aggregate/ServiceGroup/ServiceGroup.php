@@ -23,16 +23,29 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup;
 
+use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\Shared\Domain\Aggregate\AggregateRoot;
+use App\Shared\Domain\Collection;
 
 /**
  * @extends AggregateRoot<ServiceGroupId>
  */
 final class ServiceGroup extends AggregateRoot
 {
+    /**
+     * @param ?string $geoCoordinates as stored: a stored value may predate the coordinates rules
+     * @param Collection<HostServicePair> $services the regular services on regular hosts
+     * @param Collection<ServiceTemplatePair> $serviceTemplates
+     */
     public function __construct(
         ?ServiceGroupId $id,
         public readonly ServiceGroupName $name,
+        public readonly ?ServiceGroupAlias $alias = null,
+        public readonly ?string $geoCoordinates = null,
+        public readonly ?ServiceGroupComment $comment = null,
+        public readonly bool $isActivated = true,
+        public readonly Collection $services = new Collection([], HostServicePair::class),
+        public readonly Collection $serviceTemplates = new Collection([], ServiceTemplatePair::class),
     ) {
         parent::__construct($id);
     }

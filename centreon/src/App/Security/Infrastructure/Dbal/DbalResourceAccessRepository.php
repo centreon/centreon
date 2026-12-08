@@ -40,6 +40,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceSeverity\ServiceSeverityId;
 use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\AccessScope;
+use App\Security\Domain\Aggregate\ResourceAccessRule;
 use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Repository\AccessGroupRepository;
 use App\Security\Domain\Repository\ResourceAccessRepository;
@@ -643,6 +644,62 @@ final readonly class DbalResourceAccessRepository implements ResourceAccessRepos
     public function findServiceAccessGroupScope(UserId $userId): AccessScope
     {
         return AccessScope::restrictedTo(AccessGroupId::class, $this->accessGroupRepository->findActiveGroupIdsForUser($userId));
+    }
+
+    public function findRulesByServiceGroup(ServiceGroupId $serviceGroupId): Collection
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('DISTINCT ag.acl_group_id', 'ag.acl_group_name')
+            ->from('acl_resources_sg_relations', 'arsr')
+            ->innerJoin('arsr', 'acl_res_group_relations', 'argr', 'argr.acl_res_id = arsr.acl_res_id')
+            ->innerJoin('argr', 'acl_groups', 'ag', 'ag.acl_group_id = argr.acl_group_id AND ag.cloud_specific = 1')
+            ->where($qb->expr()->eq('arsr.sg_id', $qb->createNamedParameter($serviceGroupId->value, ParameterType::INTEGER)))
+            ->andWhere("ag.acl_group_name IS NOT NULL AND ag.acl_group_name != ''")
+            ->orderBy('ag.acl_group_name')
+            ->addOrderBy('ag.acl_group_id');
+
+        /** @var list<array{acl_group_id: int|string, acl_group_name: string}> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        return new Collection(
+            array_map(
+                static fn (array $row): ResourceAccessRule => new ResourceAccessRule(new AccessGroupId((int) $row['acl_group_id']), $row['acl_group_name']),
+                $rows,
+            ),
+            ResourceAccessRule::class,
+        );
+    }
+
+    public function findResourceAccessRuleScope(UserId $userId): AccessScope
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $userIdParameter = $qb->createNamedParameter($userId->value, ParameterType::INTEGER);
+        $qb->select('ag.acl_group_id')
+            ->from('acl_groups', 'ag')
+            ->where('ag.cloud_specific = 1')
+            ->andWhere($qb->expr()->or(
+                'ag.all_contacts = 1',
+                "ag.all_contact_groups = 1 AND EXISTS (
+                    SELECT 1 FROM contactgroup_contact_relation cgcr_all WHERE cgcr_all.contact_contact_id = {$userIdParameter}
+                )",
+                "EXISTS (
+                    SELECT 1 FROM acl_group_contacts_relations agcr
+                    WHERE agcr.acl_group_id = ag.acl_group_id AND agcr.contact_contact_id = {$userIdParameter}
+                )",
+                "EXISTS (
+                    SELECT 1 FROM acl_group_contactgroups_relations agcgr
+                    INNER JOIN contactgroup_contact_relation cgcr ON cgcr.contactgroup_cg_id = agcgr.cg_cg_id
+                    WHERE agcgr.acl_group_id = ag.acl_group_id AND cgcr.contact_contact_id = {$userIdParameter}
+                )",
+            ));
+
+        /** @var list<int|string> $ids */
+        $ids = $qb->executeQuery()->fetchFirstColumn();
+
+        return AccessScope::restrictedTo(AccessGroupId::class, new Collection(
+            array_map(static fn (int|string $id): AccessGroupId => new AccessGroupId((int) $id), $ids),
+            AccessGroupId::class,
+        ));
     }
 
     /**

@@ -26,6 +26,7 @@ namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostState;
+use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
@@ -651,6 +652,75 @@ final readonly class DbalServiceRepository extends DbalRepository implements Ser
             array_map(ServiceTransformer::createMacro(...), $this->findMacroRowsByServiceIds([$id->value])[$id->value] ?? []),
             ServiceMacro::class,
         );
+    }
+
+    public function findVisiblePairs(Collection $pairs, ActingUser $actor): Collection
+    {
+        $scope = $this->accessScopes->serviceAccessGroups($actor);
+        if ($scope->isUnrestricted() || count($pairs) === 0) {
+            return $pairs;
+        }
+
+        if ($scope->allowsNothing()) {
+            return new Collection([], HostServicePair::class);
+        }
+
+        $hostIds = [];
+        $serviceIds = [];
+        foreach ($pairs as $pair) {
+            $hostIds[$pair->hostId->value] = $pair->hostId->value;
+            $serviceIds[$pair->serviceId->value] = $pair->serviceId->value;
+        }
+
+        // Narrowed on both columns, then matched pair by pair below.
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('DISTINCT acl.host_id', 'acl.service_id')
+            ->from($this->connection->quoteSingleIdentifier($this->realTimeDatabaseName) . '.centreon_acl', 'acl')
+            ->where($qb->expr()->in('acl.group_id', $qb->createNamedParameter($scope->allowedIdValues(), ArrayParameterType::INTEGER)))
+            ->andWhere($qb->expr()->in('acl.host_id', $qb->createNamedParameter(array_values($hostIds), ArrayParameterType::INTEGER)))
+            ->andWhere($qb->expr()->in('acl.service_id', $qb->createNamedParameter(array_values($serviceIds), ArrayParameterType::INTEGER)));
+
+        /** @var list<array{host_id: int|string, service_id: int|string}> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+        $granted = [];
+        foreach ($rows as $row) {
+            $granted[(int) $row['host_id']][(int) $row['service_id']] = true;
+        }
+
+        return new Collection(
+            array_values(array_filter(
+                $pairs->toArray(),
+                static fn (HostServicePair $pair): bool => isset($granted[$pair->hostId->value][$pair->serviceId->value]),
+            )),
+            HostServicePair::class,
+        );
+    }
+
+    public function findNamesByIds(Collection $ids): Collection
+    {
+        $idValues = array_values(array_map(static fn (ServiceId $id): int => $id->value, $ids->toArray()));
+        if ($idValues === []) {
+            return new Collection([], ServiceName::class);
+        }
+
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('s.service_id', 's.service_description')
+            ->from(self::TABLE_NAME, 's')
+            ->where($qb->expr()->in('s.service_id', $qb->createNamedParameter($idValues, ArrayParameterType::INTEGER)))
+            ->andWhere("s.service_register = '1'");
+
+        /** @var list<array{service_id: int|string, service_description: string|null}> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        $names = [];
+        foreach ($rows as $row) {
+            // ServiceName trims: a blank description has no name.
+            if (trim((string) $row['service_description']) !== '') {
+                $names[(int) $row['service_id']] = new ServiceName((string) $row['service_description']);
+            }
+        }
+
+        return new Collection($names, ServiceName::class);
     }
 
     /**

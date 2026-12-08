@@ -37,6 +37,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceSeverity\ServiceSeverityId;
 use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\AccessScope;
+use App\Security\Domain\Aggregate\ResourceAccessRule;
 use App\Security\Domain\Aggregate\UserId;
 use App\Shared\Domain\Aggregate\AclScopedInterface;
 use App\Shared\Domain\Aggregate\AggregateRoot;
@@ -218,4 +219,21 @@ interface ResourceAccessRepository
      * @return AccessScope<AccessGroupId>
      */
     public function findServiceAccessGroupScope(UserId $userId): AccessScope;
+
+    /**
+     * The resource access rules giving access to a service group: the Cloud Access Groups linked to an ACL resource
+     * that holds the group, active or not, ordered by name. A rule without a name is left out.
+     *
+     * @return Collection<ResourceAccessRule>
+     */
+    public function findRulesByServiceGroup(ServiceGroupId $serviceGroupId): Collection;
+
+    /**
+     * The resource access rules the user is a member of: those applying to all contacts, those applying to all
+     * contact groups when the user belongs to one, and those listing the user or one of their contact groups,
+     * active or not.
+     *
+     * @return AccessScope<AccessGroupId>
+     */
+    public function findResourceAccessRuleScope(UserId $userId): AccessScope;
 }

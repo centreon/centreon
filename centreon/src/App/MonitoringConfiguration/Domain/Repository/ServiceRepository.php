@@ -25,6 +25,7 @@ namespace App\MonitoringConfiguration\Domain\Repository;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostState;
+use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceMacro;
@@ -162,4 +163,24 @@ interface ServiceRepository
      * — it does not assert a matched row, so it is a silent no-op on an unknown or template id.
      */
     public function updateActivationStatus(ServiceId $id, bool $activated): void;
+
+    /**
+     * The given pairs the actor can see, in the given order: every one for an actor whose access is unrestricted,
+     * otherwise those the real-time ACL cache grants to one of their active Access Groups.
+     *
+     * @param Collection<HostServicePair> $pairs
+     *
+     * @return Collection<HostServicePair>
+     */
+    public function findVisiblePairs(Collection $pairs, ActingUser $actor): Collection;
+
+    /**
+     * Regular services only, whatever the actor's scope. An id absent from the result is not a regular service, or
+     * has no name.
+     *
+     * @param Collection<ServiceId> $ids
+     *
+     * @return Collection<ServiceName> indexed by service id
+     */
+    public function findNamesByIds(Collection $ids): Collection;
 }
