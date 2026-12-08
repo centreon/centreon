@@ -105,7 +105,7 @@ describe('adaptNavigation', () => {
         Icon: icons.monitoring,
         id: '2',
         label: 'Monitoring',
-        nonDisplayedRoutes: ['/poller-wizard/1'],
+        nonDisplayedRoutes: ['/main.php?p=2', '/poller-wizard/1'],
         route: '/monitoring/resources',
         subRoutes: [
           {
@@ -138,7 +138,11 @@ describe('adaptNavigation', () => {
             ],
             id: '202',
             label: 'Status Details',
-            nonDisplayedRoutes: ['/main.php?p=20299', '/main.php?p=20298'],
+            nonDisplayedRoutes: [
+              '/main.php?p=202',
+              '/main.php?p=20299',
+              '/main.php?p=20298'
+            ],
             route: '/main.php?p=20201&o=svc'
           }
         ]
@@ -147,6 +151,7 @@ describe('adaptNavigation', () => {
         Icon: icons.home,
         id: '1',
         label: 'Home',
+        nonDisplayedRoutes: ['/main.php?p=1'],
         route: '/home/dashboards',
         subRoutes: [
           {
@@ -204,6 +209,8 @@ describe('getSelectedRoute', () => {
       '?p=20299',
       '/main.php?p=20299'
     ],
+    ['a legacy top-level parent', '/main.php', '?p=2', '/main.php?p=2'],
+    ['a legacy parent', '/main.php', '?p=202', '/main.php?p=202'],
     ['nothing for an unknown legacy page', '/main.php', '?p=99999', undefined],
     ['nothing for a legacy URL without page', '/main.php', '', undefined],
     ['nothing for an unknown React page', '/unknown', '', undefined],
@@ -275,6 +282,7 @@ describe('adaptNavigation edge cases', () => {
       { id: '501', label: 'Parameters', route: '/main.php?p=501' }
     ]);
     expect(administration.nonDisplayedRoutes).toEqual([
+      '/main.php?p=5',
       '/main.php?p=502',
       '/main.php?p=50201'
     ]);

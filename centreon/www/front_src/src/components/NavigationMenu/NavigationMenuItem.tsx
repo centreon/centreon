@@ -44,6 +44,7 @@ const NavigationMenuItem = ({
           actions={actions}
           entry={entry}
           isExpanded={isExpanded}
+          onDoubleClick={(): void => onNavigate(entry.route)}
           onToggle={onToggleExpanded}
           variant="root"
         />

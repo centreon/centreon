@@ -53,6 +53,8 @@ interface AdaptPageProps {
  * Maps the topology tree returned by the navigation endpoint (level 1
  * `children`, level 2 `groups`, level 3 `children`) to the menu hierarchy:
  * - hidden pages (`show: false`) become `nonDisplayedRoutes` of their parent,
+ * - a parent's own URL stays a non-displayed route, as legacy pages such as
+ *   `main.php?p=601` render its first page without changing the URL,
  * - the default "Main Menu" group has no label, so no section header,
  * - empty groups and pages without any route are dropped,
  * - a parent leads to its first displayed leaf.
@@ -82,16 +84,20 @@ function adaptPage({ page, translate }: AdaptPageProps): RouteHierarchy | null {
   const subRoutes = adaptNavigation({ pages: page.children, translate });
   const groups = adaptGroups({ groups: page.groups, translate });
   const firstChild = subRoutes[0] ?? groups[0]?.subRoutes[0];
-  const route = firstChild?.route ?? getUrlFromEntry(page);
+  const ownRoute = getUrlFromEntry(page);
+  const route = firstChild?.route ?? ownRoute;
 
   if (isNil(route)) {
     return null;
   }
 
-  const nonDisplayedRoutes = chain(
-    getPageRoutes,
-    getChildPages(page).filter((childPage) => !isShown(childPage))
-  );
+  const nonDisplayedRoutes = [
+    ...(isNil(ownRoute) || ownRoute === route ? [] : [ownRoute]),
+    ...chain(
+      getPageRoutes,
+      getChildPages(page).filter((childPage) => !isShown(childPage))
+    )
+  ];
   const Icon = getIcon(page);
   const badge = getBadge(page, translate);
 

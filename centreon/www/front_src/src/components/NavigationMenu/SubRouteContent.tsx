@@ -19,6 +19,7 @@ interface Props {
   actions: SubRouteActions;
   entry: RouteHierarchy;
   isExpanded: boolean;
+  onDoubleClick?: () => void;
   onToggle: () => void;
   variant: EntryVariant;
 }
@@ -31,6 +32,7 @@ const SubRouteContent = ({
   actions,
   entry,
   isExpanded,
+  onDoubleClick,
   onToggle,
   variant
 }: Props): ReactElement => {
@@ -58,6 +60,7 @@ const SubRouteContent = ({
             className={variant === 'root' ? 'size-4' : 'size-3.5'}
           />
         }
+        onDoubleClick={onDoubleClick}
       >
         <EntryLabel entry={entry} variant={variant} />
       </AccordionSummary>

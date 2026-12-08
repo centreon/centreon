@@ -309,6 +309,32 @@ describe('NavigationMenu', () => {
       await expectPopoverClosed(onPopoverOpenChange);
     });
 
+    it.each(['header', 'footer'])(
+      'closes the popover on a click in the menu %s',
+      async (slot) => {
+        const { onPopoverOpenChange } = renderMenu({
+          footer: <button type="button">footer</button>,
+          header: <button type="button">header</button>
+        });
+
+        await openConfigurationPopover();
+        await userEvent.click(screen.getByRole('button', { name: slot }));
+
+        await expectPopoverClosed(onPopoverOpenChange);
+      }
+    );
+
+    it('keeps the popover open on a click inside it', async () => {
+      renderMenu();
+
+      const popover = await openConfigurationPopover();
+      await userEvent.click(within(popover).getByText('Configuration'));
+
+      expect(
+        screen.getByRole('region', { name: 'Configuration' })
+      ).toBeVisible();
+    });
+
     it.each(['blur', 'resize'])(
       'closes the popover when the window fires %s',
       async (eventName) => {
@@ -432,6 +458,16 @@ describe('NavigationMenu', () => {
   });
 
   describe('expanded', () => {
+    it('navigates to the route of a root entry when it is double-clicked', async () => {
+      const { onNavigate } = renderMenu({ isOpen: true });
+
+      await userEvent.dblClick(
+        screen.getByRole('button', { name: 'Configuration' })
+      );
+
+      expect(onNavigate).toHaveBeenCalledWith('/hosts');
+    });
+
     it('displays the entries inline and toggles the menu', async () => {
       const { onToggle } = renderMenu({
         isOpen: true,

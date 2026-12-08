@@ -1,3 +1,4 @@
+import { useAtomValue } from 'jotai';
 import { lazy, Suspense } from 'react';
 import 'intl-pluralrules';
 
@@ -5,7 +6,10 @@ import { LoadingSkeleton, useFullscreenListener } from '@centreon/ui';
 
 import { makeStyles } from 'tss-react/mui';
 
+// Not the barrel: it would pull the lazy menu into this chunk.
+import { navigationMenuWidth } from '../components/NavigationMenu/constants';
 import PageLoader from '../components/PageLoader';
+import { isSidebarOpenAtom } from '../Navigation/navigationAtoms';
 import useApp from './useApp';
 
 const useStyles = makeStyles()({
@@ -52,12 +56,24 @@ const App = (): JSX.Element => {
   useApp();
 
   const isFullscreenActivated = useFullscreenListener();
+  const isSidebarOpen = useAtomValue(isSidebarOpenAtom);
 
   return (
     <Suspense fallback={<PageLoader />}>
       <div className={classes.wrapper}>
         {!isFullscreenActivated && (
-          <Suspense fallback={<LoadingSkeleton height="100%" width={45} />}>
+          <Suspense
+            fallback={
+              <LoadingSkeleton
+                height="100%"
+                width={
+                  isSidebarOpen
+                    ? navigationMenuWidth.open
+                    : navigationMenuWidth.closed
+                }
+              />
+            }
+          >
             <Navigation />
           </Suspense>
         )}

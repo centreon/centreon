@@ -87,6 +87,14 @@ describe('Navigation', () => {
     );
   });
 
+  it('highlights the section of a legacy parent page', () => {
+    renderNavigation('/main.php?p=601');
+
+    expect(
+      screen.getByRole('button', { name: 'Configuration' })
+    ).toHaveAttribute('data-selected', 'true');
+  });
+
   it('renders the pages as links', async () => {
     renderNavigation();
 

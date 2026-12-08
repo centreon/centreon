@@ -215,18 +215,25 @@ Cypress.Commands.add(
     cy.hoverRootMenuItem(rootItemNumber);
     cy.get(navigationMenuPopover).should('be.visible');
 
-    if (subMenu) {
-      cy.get(navigationMenuPopover)
-        // MUI renders the submenu headers as buttons.
-        .contains('button', subMenu)
-        .then(($subMenu) => {
-          if ($subMenu.attr('aria-expanded') !== 'true') {
-            cy.wrap($subMenu).click();
-          }
-        });
+    if (!subMenu) {
+      cy.clickSubRootMenuItem(page);
+
+      return;
     }
 
-    cy.clickSubRootMenuItem(page);
+    cy.get(navigationMenuPopover)
+      // MUI renders the submenu headers as buttons.
+      .contains('button', subMenu)
+      .then(($subMenu) => {
+        if ($subMenu.attr('aria-expanded') !== 'true') {
+          cy.wrap($subMenu).click();
+        }
+      })
+      // Only this submenu: a closing sibling can list a page with the same
+      // name until its animation ends.
+      .closest('.MuiAccordion-root')
+      .contains('a', page)
+      .click();
   }
 );
 

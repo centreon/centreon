@@ -1,3 +1,4 @@
+export { navigationMenuWidth } from './constants';
 export type {
   NavigationMenuLabels,
   RouteGroup,
@@ -6,8 +7,7 @@ export type {
 export { default as NavigationIcon } from './NavigationIcon';
 export {
   default as NavigationMenu,
-  type NavigationMenuProps,
-  navigationMenuWidth
+  type NavigationMenuProps
 } from './NavigationMenu';
 export {
   containsRoute,

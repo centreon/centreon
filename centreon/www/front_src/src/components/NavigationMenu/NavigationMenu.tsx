@@ -3,6 +3,7 @@ import { ClickAwayListener } from '@mui/material';
 import { isNil } from 'ramda';
 import {
   type ElementType,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
   useCallback,
@@ -12,6 +13,7 @@ import {
   useState
 } from 'react';
 
+import { navigationMenuWidth } from './constants';
 import type {
   NavigationMenuLabels,
   RouteHierarchy,
@@ -23,16 +25,6 @@ import SubRouteList from './SubRouteList';
 import { focusClassName } from './styles';
 import { useExpandedEntry } from './useExpandedEntry';
 import { getEntryKey } from './utils';
-
-const panelWidth = { closed: 44, open: 212 };
-// Matches the px-2 of the menu.
-const menuPadding = 8;
-
-/** Width of the menu in pixels, for layouts that must offset their content. */
-export const navigationMenuWidth = {
-  closed: panelWidth.closed + 2 * menuPadding,
-  open: panelWidth.open + 2 * menuPadding
-};
 
 // The popover opens 4px from the menu and stays 8px from the viewport edges.
 const popoverOffset = 4;
@@ -135,6 +127,7 @@ const NavigationMenu = ({
   const [popover, setPopover] = useState<Popover | null>(null);
   const popoverId = useId();
   const popoverRef = useRef<HTMLElement>(null);
+  const entriesRef = useRef<HTMLUListElement>(null);
   const { expandedKey, toggle: toggleExpanded } = useExpandedEntry(
     routes,
     selectedRoute
@@ -232,11 +225,25 @@ const NavigationMenu = ({
     };
   }, [popover, closePopover]);
 
+  // The header and the footer are inside the listener, so their clicks are
+  // not click-aways: only the entries and the popover keep it open.
+  const closePopoverOutsideEntries = (event: MouseEvent): void => {
+    const target = event.target as Node;
+
+    if (
+      !entriesRef.current?.contains(target) &&
+      !popoverRef.current?.contains(target)
+    ) {
+      closePopover();
+    }
+  };
+
   return (
     <ClickAwayListener onClickAway={closePopover}>
       <nav
         aria-label={labels.navigation}
         className="flex h-full shrink-0 flex-col overflow-hidden bg-background-paper px-2 pb-2 transition-[width] duration-200"
+        onClickCapture={closePopoverOutsideEntries}
         style={{
           width: isOpen ? navigationMenuWidth.open : navigationMenuWidth.closed
         }}
@@ -249,6 +256,7 @@ const NavigationMenu = ({
           <ToggleButton isOpen={isOpen} labels={labels} onClick={toggleMenu} />
           <ul
             className={`m-0 flex flex-1 list-none flex-col gap-2 overflow-x-hidden overflow-y-auto p-0 ${isOpen ? scrollbarClassName : `items-center ${hiddenScrollbarClassName}`}`}
+            ref={entriesRef}
           >
             {routes.map((entry) => {
               const key = getEntryKey(entry);
