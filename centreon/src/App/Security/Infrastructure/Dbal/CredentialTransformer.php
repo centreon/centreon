@@ -204,13 +204,13 @@ final readonly class CredentialTransformer implements TransformerInterface
 
         $roles = [];
         foreach ($legacyRoles as $legacyRole) {
-            if (! $roleString = (self::LEGACY_ROLE_MAP[$legacyRole] ?? null)) { // @phpstan-ignore-line (while LEGACY_ROLE_MAP is empty)
+            if (! $roleString = (self::LEGACY_ROLE_MAP[$legacyRole] ?? null)) { // @phpstan-ignore-line (LEGACY_ROLE_MAP is keyed by action rule, never by ROLE_* name)
                 @trigger_error(\sprintf('"%s" role is not mapped to any "%s", add it to "%s::LEGACY_ROLE_MAP".', $actionRule, Role::class, self::class), \E_USER_DEPRECATED);
 
                 continue;
             }
 
-            $roles[] = new Role($roleString); // @phpstan-ignore-line (while LEGACY_ROLE_MAP is empty)
+            $roles[] = new Role($roleString); // @phpstan-ignore-line (unreachable: no ROLE_* name is a LEGACY_ROLE_MAP key)
         }
 
         return $roles;
