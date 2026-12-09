@@ -332,6 +332,30 @@ final class CreateServiceGroupProcessorTest extends ApiTestCase
         self::assertFalse($this->connection->fetchOne('SELECT 1 FROM acl_resources_sg_relations WHERE sg_id = ?', [$this->idOf($body)]));
     }
 
+    /**
+     * @return iterable<string, array{list<mixed>}>
+     */
+    public static function provideMalformedRuleIds(): iterable
+    {
+        yield 'not an integer' => [['x']];
+
+        yield 'not positive' => [[0]];
+    }
+
+    /**
+     * @param list<mixed> $ruleIds
+     */
+    #[DataProvider('provideMalformedRuleIds')]
+    public function testOnPremiseMalformedRuleIdsAreIgnored(array $ruleIds): void
+    {
+        $this->login();
+
+        $body = $this->create(['name' => "sg-{$this->tag}", 'alias' => 'sg', 'resource_access_rule_ids' => $ruleIds]);
+
+        self::assertArrayNotHasKey('resource_access_rules', $body);
+        self::assertFalse($this->connection->fetchOne('SELECT 1 FROM acl_resources_sg_relations WHERE sg_id = ?', [$this->idOf($body)]));
+    }
+
     public function testOnPremiseAnAdminCreationFlagsThePollersEveryAclResourceAndIsLogged(): void
     {
         $pollerId = $this->insertPoller();

@@ -43,6 +43,7 @@ use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Application\Command\CommandBus;
 use App\Shared\Domain\Collection;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
 /**
@@ -57,6 +58,8 @@ final readonly class CreateServiceGroupProcessor implements ProcessorInterface
         private CommandBus $commandBus,
         private Security $security,
         private ServiceGroupResourceBuilder $resourceBuilder,
+        #[Autowire(env: 'bool:default::IS_CLOUD_PLATFORM')]
+        private bool $isCloudPlatform = false,
     ) {
     }
 
@@ -83,8 +86,11 @@ final readonly class CreateServiceGroupProcessor implements ProcessorInterface
                 array_map($this->toServiceTemplatePair(...), $data->serviceTemplates),
                 ServiceTemplatePair::class,
             ),
+            // Validated on a Cloud platform only: elsewhere the rules are ignored, whatever their shape.
             resourceAccessRuleIds: new Collection(
-                array_map(static fn (int $id): AccessGroupId => new AccessGroupId($id), array_values(array_unique($data->resourceAccessRuleIds))),
+                $this->isCloudPlatform
+                    ? array_map(static fn (int $id): AccessGroupId => new AccessGroupId($id), array_values(array_unique($data->resourceAccessRuleIds)))
+                    : [],
                 AccessGroupId::class,
             ),
         );
