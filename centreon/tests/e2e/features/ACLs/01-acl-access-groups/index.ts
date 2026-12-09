@@ -22,9 +22,7 @@ const duplicatedAclGroup = {
 // The menu state is kept across logins: it is only opened when collapsed.
 const openNavigationPanel = (): void => {
   cy.get('[data-testid="sidebar"]').then(($sidebar) => {
-    const openPanel = $sidebar.find(
-      '[data-testid="navigation-menu-expand"]'
-    );
+    const openPanel = $sidebar.find('[data-testid="navigation-menu-expand"]');
 
     if (openPanel.length > 0) {
       cy.wrap(openPanel).click();
