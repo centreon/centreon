@@ -35,6 +35,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupCommen
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplateId;
+use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\ServiceGroup\CreateServiceGroupInput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\ServiceGroup\ServiceGroupResource;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\ServiceGroup\ServiceGroupServiceTemplateInput;
@@ -93,6 +94,8 @@ final readonly class CreateServiceGroupProcessor implements ProcessorInterface
                     : [],
                 AccessGroupId::class,
             ),
+            mayGiveEveryResourceAccessRule: $this->isCloudPlatform
+                && $this->security->isGranted(ResourceAccessRulePermissionEnum::CanReadAndWrite->value),
         );
 
         $serviceGroup = $this->commandBus->execute($command);
