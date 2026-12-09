@@ -155,6 +155,51 @@ final class DuplicateServiceGroupProcessorTest extends ApiTestCase
         self::assertSame($sourceResources, $this->aclResourcesOf($this->copyId("web-{$this->tag}_1")));
     }
 
+    public function testOnCloudACopyJoinsTheDatasetOfARuleGrantingEveryServiceGroupAndLeavesItsFilterAsStored(): void
+    {
+        $this->forceCloudPlatform();
+        $id = $this->insertServiceGroupRow('web');
+        [, $datasetId, $filterId] = $this->insertLinkedRule('everything', $id);
+        $this->connection->update('dataset_filters', ['resource_ids' => ''], ['id' => $filterId]);
+        $this->login();
+
+        $this->duplicateOk($id);
+
+        self::assertSame([$datasetId], $this->aclResourcesOf($this->copyId("web-{$this->tag}_1")));
+        self::assertSame('', $this->connection->fetchOne('SELECT resource_ids FROM dataset_filters WHERE id = ?', [$filterId]));
+    }
+
+    public function testTheCopyHoldsTheRowsTheDetailLeavesOutForLackOfAName(): void
+    {
+        $id = $this->insertServiceGroupRow('web');
+        $namelessHostId = $this->insertRow('host', ['host_name' => '', 'host_register' => '1', 'host_activate' => '1']);
+        $namelessHostTemplateId = $this->insertRow('host', ['host_name' => '', 'host_register' => '0', 'host_activate' => '1']);
+        $serviceId = $this->insertService('HTTP');
+        $serviceTemplateId = $this->insertService('generic', register: '0');
+        $this->linkServiceGroup($id, $namelessHostId, $serviceId);
+        $this->linkServiceGroup($id, $namelessHostTemplateId, $serviceTemplateId);
+        $this->login();
+
+        $this->duplicateOk($id);
+
+        self::assertSame(
+            [[$namelessHostId, $serviceId, null], [$namelessHostTemplateId, $serviceTemplateId, null]],
+            $this->relationRows($this->copyId("web-{$this->tag}_1")),
+        );
+    }
+
+    public function testASuffixedNameTakenInAnotherCaseIsSkipped(): void
+    {
+        $id = $this->insertServiceGroupRow('web');
+        $this->insertRow('servicegroup', ['sg_name' => "WEB-{$this->tag}_1", 'sg_activate' => '1']);
+        $this->login();
+
+        $this->duplicateOk($id);
+
+        $this->copyId("web-{$this->tag}_2");
+        self::assertSame(1, $this->intValue('SELECT COUNT(*) FROM servicegroup WHERE sg_name = ?', ["web-{$this->tag}_1"]));
+    }
+
     public function testTheCopyOfADisabledGroupIsDisabledAndFlagsNoPoller(): void
     {
         $pollerId = $this->insertPoller();
