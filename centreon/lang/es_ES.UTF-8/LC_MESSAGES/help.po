@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Centreon web\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2026-12-08 13:34+0000\n"
+"PO-Revision-Date: 2026-12-09 13:42+0000\n"
 "Last-Translator: admin <noreply@centreon.com>\n"
 "Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/26-10/web-help-26-10/es/>\n"
 "Language: es_ES\n"
@@ -89,19 +89,16 @@ msgid "Allows user to delete pollers."
 msgstr "Permite al usuario eliminar compiladores."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
-#, fuzzy
 msgid "Allows user to deploy configuration."
-msgstr "Permite al usuario implementar la configuración."
+msgstr "Permite al usuario exportar la configuración."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
-#, fuzzy
 msgid "Allows user to generate and export configuration, and restart centreontrapd process."
-msgstr "Permite al usuario generar y exportar configuración, y reiniciar el proceso centreontrapd."
+msgstr "Le permite al usuario generar y exportar la configuración, y reiniciar el proceso centreontrapd."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
-#, fuzzy
 msgid "Allows user to perform “Add”, “Add (advanced)” and “Duplicate” actions on pollers."
-msgstr "Permite al usuario realizar acciones de \"Agregar\", \"Agregar (avanzado)\" y \"Duplicar\" en compiladores."
+msgstr "Le permite al usuario realizar acciones de \"Agregar\", \"Agregar (avanzado)\" y \"Duplicar\" en compiladores."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
 msgid "Allows users to acknowledge a host."
@@ -276,9 +273,8 @@ msgid "Backup configuration files (MySQL, Apache, PHP, SNMP, centreon, centreon-
 msgstr "Habilitar la copia de seguridad de los archivos de configuración (MySQL, Apache, PHP, SNMP, Centreon, Centreon-Engine, Centreon-Broker)"
 
 #: centreon/www/include/Administration/parameters/centstorage/help.php
-#, fuzzy
 msgid "Backup directory to store partition, by default /var/cache/centreon/backup."
-msgstr "Directorio de copia de seguridad para almacenar partición, por defecto /var/cache/centreon/backup."
+msgstr "Directorio de respaldo para almacenar la partición, por defecto /var/cache/centreon/backup."
 
 #: centreon/www/include/Administration/parameters/backup/help.php
 msgid "Backup retention (in days)"
@@ -303,9 +299,8 @@ msgstr ""
 "Puede anular el estado inicial de un host utilizando esta directiva."
 
 #: centreon/www/include/configuration/configObject/service/help.php
-#, fuzzy
 msgid "By default monitoring engine will assume that all services are in OK states when it starts.You can override the initial state for a service by using this directive."
-msgstr "Por defecto, el motor de supervisión asumirá que todos los servicios están en estado OK cuando se inicia. Puede anular el estado inicial de un servicio utilizando esta directiva."
+msgstr "Por defecto, el motor de supervisión asumirá que todos los servicios están en estado OK cuando inicia. Puede anular el estado este comportamiento utilizando esta directiva."
 
 # msgid "A host or host template inherits properties from its templates, unless the properties are defined directly on the host or host template itself. A host or host template can inherit from multiple templates. The properties of the first template in the list prevail over the properties of the second one, and so on."
 # msgstr ""
@@ -328,7 +323,6 @@ msgid "Category filter for flux in output"
 msgstr "Filtra los datos recibidos por categoría de flujo entrante."
 
 #: centreon/www/include/configuration/configObject/host/help.php
-#, fuzzy
 msgid "Central, remote server or poller that will monitor the host."
 msgstr "Central, servidor remoto o recopilador que supervisará el host."
 
@@ -376,9 +370,8 @@ msgid "Choose the Monitoring Engine server instance this configuration is define
 msgstr "Elija la instancia del motor de monitoreo que se define para esta configuración."
 
 #: centreon/www/include/configuration/configObject/traps/help.php
-#, fuzzy
 msgid "Choose the matching mode."
-msgstr "Elija el modo de coincidencia."
+msgstr "Elija el modo de correspondencia."
 
 #: centreon/www/include/configuration/configObject/traps/help.php
 msgid "Choose the service state to be submitted to monitoring engine together with the status message. This simple mode can be used if each trap can be mapped to exactly 1 monitoring engine status."
@@ -403,9 +396,8 @@ msgstr "Define si es necesario o no controlar activamente el servicio después d
 
 #: centreon/www/include/configuration/configObject/host/help.php
 #: centreon/www/include/configuration/configObject/service/help.php
-#, fuzzy
 msgid "Clickable URL displayed in the Notes column of the Resources Status page."
-msgstr "URL en la que se puede hacer clic que se muestra en la columna Notas de la página Estado de recursos."
+msgstr "URL que se puede clicar, se muestra en la columna Notas de la página Estado de recursos."
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "Combined with the aggregate_status_updates option, this option determines the frequency (in seconds!) that Nagios will periodically dump program, host, and service status data.  If you are not using aggregated status data updates, this option has no effect. The minimum update interval is 2 seconds."
@@ -415,27 +407,22 @@ msgstr ""
 "El intervalo mínimo es de 2 segundos."
 
 #: centreon/www/include/configuration/configServers/help.php
-#, fuzzy
 msgid "Command to reload Centreon Broker process"
 msgstr "Comando para recargar el proceso Centreon Broker"
 
 #: centreon/www/include/configuration/configServers/help.php
-#, fuzzy
 msgid "Command to reload Centreon Engine process"
 msgstr "Comando para recargar el proceso Centreon Engine"
 
 #: centreon/www/include/configuration/configServers/help.php
-#, fuzzy
 msgid "Command to restart Centreon Engine process"
 msgstr "Comando para reiniciar el proceso Centreon Engine"
 
 #: centreon/www/include/configuration/configServers/help.php
-#, fuzzy
 msgid "Command to start Centreon Engine process"
 msgstr "Comando para iniciar el proceso Centreon Engine"
 
 #: centreon/www/include/configuration/configServers/help.php
-#, fuzzy
 msgid "Command to stop Centreon Engine process"
 msgstr "Comando para detener el proceso Centreon Engine"
 
@@ -473,7 +460,6 @@ msgid "Compatible with Centreon Broker only."
 msgstr "Compatible solo con Centreon Broker."
 
 #: centreon/www/include/Administration/parameters/ldap/help.php
-#, fuzzy
 msgid "Connection timeout"
 msgstr "Tiempo de espera de conexión"
 
@@ -494,7 +480,6 @@ msgid "Curve thickness."
 msgstr "Espesor de la curva."
 
 #: centreon/www/include/views/componentTemplates/help.php
-#, fuzzy
 msgid "Curve transparency. Used to export the chart."
 msgstr "Transparencia de la curva. Se utiliza para exportar el gráfico."
 
@@ -522,9 +507,8 @@ msgid "Database user."
 msgstr "Usuario de la base de datos."
 
 #: centreon/www/include/Administration/parameters/ldap/help.php
-#, fuzzy
 msgid "Default contact group applied to new users.<br/>All imported users will join this contactgroup."
-msgstr "Grupo de contactos predeterminado aplicado a nuevos usuarios.<br/>Todos los usuarios importados se unirán a este grupo de contactos."
+msgstr "Grupo de contactos por defecto.<br/>Todos los usuarios importados serán agregados a este grupo de contactos."
 
 #: centreon/www/include/Administration/parameters/engine/help.php
 msgid "Default duration of scheduled downtimes."
@@ -611,14 +595,12 @@ msgid "Define an optional string that is used in the alternative description of 
 msgstr "Define una cadena opcional que se utilizará en la descripción alternativa de la imagen."
 
 #: centreon/www/include/Administration/parameters/gorgone/help.php
-#, fuzzy
 msgid "Define if SSL/TLS must be used to connect to API. It must match Gorgone httpserver module definition (Default: no)."
-msgstr "Defina si se debe usar SSL/TLS para conectarse a la API. Debe coincidir con la definición del módulo httpserver de Gorgone (Predeterminado: no)."
+msgstr "Defina si se debe usar SSL/TLS para conectarse a la API. Debe coincidir con la definición del módulo Gorgone httpserver (por defecto: no)."
 
 #: centreon/www/include/Administration/parameters/gorgone/help.php
-#, fuzzy
 msgid "Define if connection to Gorgone API can be done even if a self signed certificat is used (Default: yes)."
-msgstr "Defina si la conexión a la API de Gorgone puede realizarse incluso si se utiliza un certificado autofirmado (Predeterminado: sí)."
+msgstr "Defina si la conexión a la API Gorgone puede realizarse incluso si se utiliza un certificado autofirmado (por defecto: sí)."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Define one or more commands used to notify the contact of a host problem or recovery. All notification commands are executed when the contact needs to be notified."
@@ -684,9 +666,8 @@ msgid "Define the default language for the user for the centreon front-end here.
 msgstr "Establezca el idioma predeterminado para el usuario para la interfaz de Centeron."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
-#, fuzzy
 msgid "Define the default page for this user (displayed when they log in). ACLs must be defined so the user can access the page"
-msgstr "Defina la página predeterminada para este usuario (mostrada cuando inicia sesión). Las ACL deben estar definidas para que el usuario pueda acceder a la página"
+msgstr "Definir la página predeterminada para este usuario (mostrada cuando inicia sesión). Las ACL deben estar permitir que el usuario acceda a la página"
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Define the host states for which notifications can be sent out to this contact. If you specify None as an option, the contact will not receive any type of host notifications."
@@ -770,9 +751,8 @@ msgstr ""
 "Si el valor especificado es 0, la notificación se enviará inmediatamente."
 
 #: centreon/www/include/configuration/configObject/service/help.php
-#, fuzzy
 msgid "Define the number of \"time units\" to wait before sending out the recovery notification when this service enters an OK state. With the default time unit of 60s, this number will mean multiples of 1 minute. If you set this value to 0, monitoring engine will start sending out notifications immediately."
-msgstr "Defina el número de \"unidades de tiempo\" a esperar antes de enviar la notificación de recuperación cuando este servicio entre en estado OK. Con la unidad de tiempo predeterminada de 60 s, este número significará múltiplos de 1 minuto. Si establece este valor en 0, el motor de supervisión comenzará a enviar notificaciones inmediatamente."
+msgstr "Defina el número de \"unidades de tiempo\" a esperar antes de enviar la notificación de recuperación cuando este servicio entra en estado OK. La unidad de tiempo predeterminada es de 60 s, este número significará múltiplos de 1 minuto. Si establece este valor en 0, el motor de supervisión comenzará a enviar notificaciones inmediatamente."
 
 #: centreon/www/include/configuration/configObject/meta_service/help.php
 msgid "Define the number of minutes between regularly scheduled checks of the meta service. \"Regular\" checks are those that occur when the service is in an OK state or when the service is in a non-OK state, but has already been rechecked max check attempts number of times."
@@ -817,9 +797,8 @@ msgid "Define the password for the centreon login here."
 msgstr "Establezca aquí la contraseña para conectarse a Centreon."
 
 #: centreon/www/include/configuration/configNagios/help.php
-#, fuzzy
 msgid "Define the poller timezone. If not set, default Centreon timezone is used (parameters). This timezone is used for hosts which have not configured timezone."
-msgstr "Defina la zona horaria del recopilador. Si no se establece, se utiliza la zona horaria predeterminada de Centreon (parámetros). Esta zona horaria se utiliza para hosts que no tienen zona horaria configurada."
+msgstr "Defina la zona horaria del compilador. Si no se establece, se utiliza la zona horaria por defecto de Centreon (parámetros). Esta zona horaria se utiliza para hosts que no tienen zona horaria configurada."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Define the service states for which notifications can be sent out to this contact. If you specify None as an option, the contact will not receive any type of service notifications."
@@ -939,7 +918,6 @@ msgstr ""
 "Si la opción está deshabilitada, los datos estadísticos no serán visibles en el menú dedicado."
 
 #: centreon/www/include/Administration/parameters/gorgone/help.php
-#, fuzzy
 msgid "Enable Centreon Broker statistics collection into the central server. Be careful: if disabled, Broker statistics will not be available into Home > Broker statistics."
 msgstr "Habilitar la recopilación de estadísticas de Centreon Broker en el servidor central. Tenga cuidado: si se desactiva, las estadísticas de Broker no estarán disponibles en Inicio > Estadísticas de Broker."
 
@@ -1043,9 +1021,8 @@ msgstr ""
 "Esta opción solo funciona para el motor de Centreon."
 
 #: centreon/www/include/Administration/parameters/rrdtool/help.php
-#, fuzzy
 msgid "Enable the rrdcached for Centreon. This option is valid only with Centreon Broker"
-msgstr "Habilite el rrdcached para Centreon. Esta opción es válida solo con Centreon Broker"
+msgstr "Habilitar rrdcached para Centreon. Esta opción se aplica únicamente a Centreon Broker"
 
 #: centreon/www/include/Administration/parameters/centstorage/help.php
 msgid "Enable/Disable logging of all modifications in Centreon"
@@ -1135,7 +1112,6 @@ msgid "Enter the LDAP Distinguished Name (DN) which identifies this user."
 msgstr "Ingrese el Nombre distinguido (DN) de LDAP que identifica al usuario."
 
 #: centreon/www/include/Administration/parameters/remote/help.php
-#, fuzzy
 msgid "Enter the current password of this account."
 msgstr "Introduzca la contraseña actual de esta cuenta."
 
@@ -1144,9 +1120,8 @@ msgid "Enter the full numeric object identifier (OID) starting with .1.3.6 (.iso
 msgstr "Introduzca el identificador numérico completo del objeto (OID) comenzando con .1.3.6 (.iso.org.dod)."
 
 #: centreon/www/include/Administration/parameters/remote/help.php
-#, fuzzy
 msgid "Enter the name of an active contact who have the right to 'reach API configuration' on the Central.This user will be used to call the API from the Remote to the Central."
-msgstr "Introduzca el nombre de un contacto activo que tenga derecho a 'alcanzar la configuración de la API' en Central. Este usuario se utilizará para llamar a la API desde Remote a Central."
+msgstr "Introduzca el nombre de un contacto activo que tenga derecho a 'acceder a la configuración de la API' en el Central. Este usuario se utilizará para llamar a la API desde el Remote al Central."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Enter the password again."
@@ -1193,12 +1168,10 @@ msgid "For a file logger this is the path to the file. For a standard logger, on
 msgstr "Para un registrador de archivos, esta es la ruta al archivo. Para un registrador estándar, uno de 'stdout' o 'stderr'."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
-#, fuzzy
 msgid "For security reasons, to be able to change this user's password, you (the currently logged-in user) must verify your identity by entering your own password."
 msgstr "Por razones de seguridad, para poder cambiar la contraseña de este usuario, usted (el usuario que ha iniciado sesión actualmente) debe verificar su identidad introduciendo su propia contraseña."
 
 #: centreon/www/include/Administration/parameters/remote/help.php
-#, fuzzy
 msgid "Full URL allowing access to the API of the Centreon's central server."
 msgstr "URL completa que permite acceder a la API del servidor central de Centreon."
 
@@ -1220,7 +1193,6 @@ msgstr "Genere los archivos de configuración y guárdelos en la carpeta cache."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 #: centreon/www/include/configuration/configObject/service/help.php
-#, fuzzy
 msgid "Geographic coordinates to allow Centreon MAP to plot the resource on a geographic view. Format: Latitude,Longitude. For example, Paris' coordinates are 48.51,2.20"
 msgstr "Coordenadas geográficas para permitir que Centreon MAP represente el recurso en una vista geográfica. Formato: Latitud,Longitud. Por ejemplo, las coordenadas de París son 48.51,2.20"
 
@@ -1239,7 +1211,6 @@ msgid "Gorgone port of the remote poller (by default: 5556 in ZMQ, 22 in SSH, 55
 msgstr "Puerto Gorgone del compilador remoto (por defecto: 5556 en ZMQ, 22 en SSH, 5556 en Pull y 8086 en PullWSS)"
 
 #: centreon/www/include/views/graphTemplates/help.php
-#, fuzzy
 msgid "Height of grid. Used to export the chart."
 msgstr "Altura de la cuadrícula. Se utiliza para exportar el gráfico."
 
@@ -1252,17 +1223,14 @@ msgid "Host / Service Data Source."
 msgstr "Fuente de datos de host / servicio."
 
 #: centreon/www/include/configuration/configObject/host/help.php
-#, fuzzy
 msgid "Host categories linked to the host."
 msgstr "Categorías de host vinculadas al host."
 
 #: centreon/www/include/configuration/configObject/service/help.php
-#, fuzzy
 msgid "Host categories linked to the service."
 msgstr "Categorías de host vinculadas al servicio."
 
 #: centreon/www/include/configuration/configObject/host/help.php
-#, fuzzy
 msgid "Host groups linked to the host."
 msgstr "Grupos de host vinculados al host."
 
@@ -1273,12 +1241,10 @@ msgstr ""
 "Los invitados que pertenecen a estos grupos de anfitriones también serán visibles."
 
 #: centreon/www/include/configuration/configObject/host/help.php
-#, fuzzy
 msgid "Host severity level. Can be used to sort alerts in the monitoring menus, including the Resources Status page."
-msgstr "Nivel de gravedad del host. Se puede utilizar para ordenar alertas en los menús de monitoreo, incluida la página Estado de recursos."
+msgstr "Nivel de severidad del host. Se puede utilizar para ordenar alertas en los menús de monitoreo, incluida la página Estado de recursos."
 
 #: centreon/www/include/configuration/configObject/service/help.php
-#, fuzzy
 msgid "Host(s) to which the service is attached"
 msgstr "Host(s) a los que está asociado el servicio"
 
@@ -1293,14 +1259,12 @@ msgid "How much messages must be logged."
 msgstr "Cuántos mensajes se deben registrar en el registro de eventos."
 
 #: centreon/www/include/Administration/parameters/general/help.php
-#, fuzzy
 msgid "I agree to participate to the Centreon Customer Experience Improvement Program whereby anonymous information about the usage of this server may be sent to Centreon. This information will solely be used to improve the software user experience. I will be able to opt-out at anytime. Refer to <a style=\"text-decoration: underline\" href=\"http://ceip.centreon.com/\">ceip.centreon.com</a>  for further details."
-msgstr "Acepto participar en el Programa de mejora de la experiencia del cliente de Centreon mediante el cual se puede enviar información anónima sobre el uso de este servidor a Centreon. Esta información se utilizará únicamente para mejorar la experiencia del usuario del software. Podré dejarme de alta en cualquier momento. Consulte <a style=\"text-decoration: underline\" href=\"http://ceip.centreon.com/\">ceip.centreon.com</a>  para obtener más detalles."
+msgstr "Acepto participar en el Programa de mejora de la experiencia del cliente de Centreon mediante el cual se puede enviar información anónima sobre el uso de este servidor a Centreon. Esta información se utilizará únicamente para mejorar la experiencia de los usuarios del software. Podré retractarme en cualquier momento. Consulte <a style=\"text-decoration: underline\" href=\"http://ceip.centreon.com/\">ceip.centreon.com</a>  para más detalles."
 
 #: centreon/www/include/Administration/parameters/gorgone/help.php
-#, fuzzy
 msgid "IP Address or hostname to communicate with Gorgone API. Should remain default value (Default: \"127.0.0.1\")."
-msgstr "Dirección IP o nombre de host para comunicarse con la API de Gorgone. Debería mantener el valor predeterminado (Predeterminado: \"127.0.0.1\")."
+msgstr "Dirección IP o nombre de host para comunicarse con la API Gorgone. Debería mantener el valor predeterminado (Predeterminado: \"127.0.0.1\")."
 
 #: centreon/www/include/configuration/configCentreonBroker/help.php
 msgid "IP address or hostname of the database server."
@@ -1324,27 +1288,22 @@ msgid "Icon for this severity."
 msgstr "Icono de severidad."
 
 #: centreon/www/include/Administration/myAccount/help.php
-#, fuzzy
 msgid "If checked this option will restore the use of the deprecated pages.This includes display of the deprecated pages and internal redirection between pagesIf not checked this option will enable the full use of the new Monitoring page Resource Status"
 msgstr "Si se marca esta opción, se restaurará el uso de las páginas obsoletas. Esto incluye la visualización de las páginas obsoletas y la redirección interna entre páginas. Si no se marca esta opción, se habilitará el uso completo de la nueva página de monitoreo Estado de recursos."
 
 #: centreon/www/include/configuration/configServers/help.php
-#, fuzzy
 msgid "If checked, it won't check the validity of the SSL certificate of the Remote Server."
-msgstr "Si se marca, no verificará la validez del certificado SSL del servidor remoto."
+msgstr "Si se marca, no se verificará la validez del certificado SSL del servidor remoto."
 
 #: centreon/www/include/configuration/configServers/help.php
-#, fuzzy
 msgid "If checked, it won't use the proxy configured in 'Administration > Parameters > Centreon UI' to connect to the Remote Server."
 msgstr "Si se marca, no utilizará el proxy configurado en 'Administración > Parámetros > Centreon UI' para conectarse al servidor remoto."
 
 #: centreon/www/include/configuration/configServers/help.php
-#, fuzzy
 msgid "If disabled, the Central server will send configuration and external commands directly to the poller and will not use the Remote Server as a proxy."
 msgstr "Si está deshabilitado, el servidor Central enviará la configuración y los comandos externos directamente al compilador y no utilizará el servidor remoto como proxy."
 
 #: centreon/www/include/Administration/parameters/ldap/help.php
-#, fuzzy
 msgid "If enabled, a user LDAP synchronization will be performed on login to update contact's data and calculate new Centreon ACLs."
 msgstr "Si está habilitada, se realizará una sincronización de usuarios LDAP al iniciar sesión para actualizar los datos de contacto y calcular nuevas ACL de Centreon."
 
@@ -1353,7 +1312,6 @@ msgid "If this option is enable, the downtimes and acknowledgments will be displ
 msgstr "Si esta opción está habilitada, los períodos de parada y reconocimiento serán visibles en los gráficos. <br> <b> Advertencia </ b>: Esta opción puede demorar la carga de gráficos."
 
 #: centreon/www/include/Administration/parameters/general/help.php
-#, fuzzy
 msgid "If this option is enabled, the comments will be displayed on the status chart.<br><b>Warning</b> : This option can slow down the display of the chart."
 msgstr "Si esta opción está habilitada, los comentarios se mostrarán en el gráfico de estado.<br><b>Advertencia</b> : Esta opción puede ralentizar la visualización del gráfico."
 
@@ -1377,7 +1335,6 @@ msgstr ""
 "Si esta opción está deshabilitada (predeterminada), los parámetros se tratarán como expresiones regulares solo si contienen un *,?, O \\. Si esta opción está habilitada, todos los parámetros se tratarán como expresiones regulares."
 
 #: centreon/www/include/Administration/parameters/knowledgeBase/help.php
-#, fuzzy
 msgid "Ignore ssl certificate."
 msgstr "Ignorar certificado ssl."
 
@@ -1387,12 +1344,10 @@ msgid "Ignored by Centreon Engine."
 msgstr "Ignorado por el motor de Centreon."
 
 #: centreon/www/include/Administration/parameters/gorgone/help.php
-#, fuzzy
 msgid "Illegal characters in external commands. Those characters will be removed before being processed by Centreon Gorgone."
 msgstr "Caracteres ilegales en comandos externos. Estos caracteres se eliminarán antes de ser procesados por Centreon Gorgone."
 
 #: centreon/www/include/options/accessLists/resourcesACL/help.php
-#, fuzzy
 msgid "Image folders that will be displayed to users. Images that belong to these folders will be visible."
 msgstr "Carpetas de imágenes que se mostrarán a los usuarios. Las imágenes que pertenecen a estas carpetas serán visibles."
 
@@ -1416,9 +1371,8 @@ msgstr "Usuarios relacionados."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 #: centreon/www/include/configuration/configObject/service/help.php
-#, fuzzy
 msgid "Information note displayed as a tooltip in the Notes column of the Resources Status page."
-msgstr "Nota informativa mostrada como una información sobre herramientas en la columna Notas de la página Estado de recursos."
+msgstr "Nota informativa mostrada como una información de ayuda en la columna Notas de la página Estado de recursos."
 
 #: centreon/www/include/Administration/parameters/engine/help.php
 msgid "Init script for broker daemon."
@@ -1523,7 +1477,6 @@ msgid "Main poller"
 msgstr "Colector principal"
 
 #: centreon/www/include/configuration/configServers/help.php
-#, fuzzy
 msgid "Master Remote Server to which this server will be attached"
 msgstr "Servidor remoto principal al que se adjuntará este servidor"
 
@@ -1564,7 +1517,6 @@ msgstr ""
 "Consulte la sonda para más información."
 
 #: centreon/www/include/Administration/parameters/backup/help.php
-#, fuzzy
 msgid "MySQL configuration file path (e.g. /etc/my.cnf.d/centreon.cnf); leave empty to use the default value."
 msgstr "Ruta del archivo de configuración de MySQL (p. ej. /etc/my.cnf.d/centreon.cnf); deje vacío para usar el valor predeterminado."
 
@@ -1597,18 +1549,16 @@ msgid "Name of resource rule."
 msgstr "Nombre de la regla de recursos."
 
 #: centreon/www/include/configuration/configObject/host/help.php
-#, fuzzy
 msgid "Name of the host or template. The name defined here is used in host group and service definitions to reference this particular host. It must be unique and cannot contain white spaces, or special characters like ~!$%^&*\"|'<>?,()="
-msgstr "Nombre del host o plantilla. El nombre definido aquí se utiliza en las definiciones de grupo de hosts y servicios para hacer referencia a este host en particular. Debe ser único y no puede contener espacios en blanco ni caracteres especiales como ~!$%^&*\"|'<>?,()="
+msgstr "Nombre del host o plantilla. El nombre definido aquí se utiliza en las definiciones de grupo de hosts y servicios para hacer referencia a este host específico. Debe ser único y no puede contener espacios ni caracteres especiales como ~!$%^&*\"|'<>?,()="
 
 #: centreon/www/include/configuration/configCentreonBroker/help.php
 msgid "Name of the input or output object that will act as failover."
 msgstr "El nombre del objeto que se utilizará para el flip-flop cuando se interrumpa la conexión remota establecida aquí."
 
 #: centreon/www/include/configuration/configObject/service/help.php
-#, fuzzy
 msgid "Name of the service or template. It cannot contain white spaces, or special characters like ~!$%^&*\"|'<>?,()=. Each service of an host must have a unique name. The name of a service template must be unique."
-msgstr "Nombre del servicio o plantilla. No puede contener espacios en blanco ni caracteres especiales como ~!$%^&*\"|'<>?,()=. Cada servicio de un host debe tener un nombre único. El nombre de una plantilla de servicio debe ser único."
+msgstr "Nombre del servicio o plantilla. No puede contener espacios ni caracteres especiales como ~!$%^&*\"|'<>?,()=. Cada servicio de un host debe tener un nombre único. El nombre de una plantilla de servicio debe ser único."
 
 #: centreon/www/include/views/virtualMetrics/help.php
 msgid "Name of virtual metric."
@@ -1627,19 +1577,16 @@ msgid "Name which will be used for identifying the connector."
 msgstr "Nombre que se utilizará para identificar el conector."
 
 #: centreon/www/include/configuration/configObject/host/help.php
-#, fuzzy
 msgid "Network address. Can be either IP or FQDN. If no DNS service is available, using a FQDN could raise false alarms."
-msgstr "Dirección de red. Puede ser una dirección IP o un FQDN. Si no hay un servicio DNS disponible, el uso de un FQDN podría generar falsas alarmas."
+msgstr "Dirección de red. Puede ser una dirección IP o un FQDN. Si el servicio DNS está indisponible, el uso de un FQDN puede generar falsas alarmas."
 
 #: centreon/www/include/Administration/myAccount/help.php
-#, fuzzy
 msgid "No: You don't consent to share your platform data. Contact Details: You consent to share your platform data including your alias and email. Anonymized: You consent to share your platform data, but your alias and email will be anonymized."
-msgstr "No: No consiente compartir los datos de su plataforma. Detalles de contacto: Consiente compartir los datos de su plataforma incluido su alias y correo electrónico. Anónimo: Consiente compartir los datos de su plataforma, pero su alias y correo electrónico serán anonimizados."
+msgstr "No: No consiente a compartir los datos de su plataforma. Detalles de contacto: Consiente a compartir los datos de su plataforma incluido su alias y correo electrónico. Anónimo: Consiente a compartir los datos de su plataforma, pero su alias y correo electrónico serán anonimizados."
 
 #: centreon/www/include/Administration/parameters/general/help.php
-#, fuzzy
 msgid "Notification inheritance for hosts and services. Vertical for the legacy mode, Close for the first valid object and Cumulative for all valid object."
-msgstr "Herencia de notificaciones para hosts y servicios. Vertical para el modo heredado, Cercano para el primer objeto válido y Acumulativo para todos los objetos válidos."
+msgstr "Herencia de notificaciones para hosts y servicios. \"Vertical\" para el antiguo modo, \"Cercano\" para el primer objeto válido y \"Acumulativo\" para todos los objetos válidos."
 
 #: centreon/www/include/views/componentTemplates/help.php
 msgid "Number of line breaks after the legend."
@@ -1650,7 +1597,6 @@ msgid "Number of performance graphs displayed per page."
 msgstr "Número de gráficos de rendimiento a mostrar por página."
 
 #: centreon/www/include/configuration/configServers/help.php
-#, fuzzy
 msgid "On which TCP port is listening the Remote Server?"
 msgstr "¿En qué puerto TCP está escuchando el servidor remoto?"
 
@@ -1694,14 +1640,12 @@ msgid "Password of database user."
 msgstr "Contraseña asociada a la cuenta de acceso a la base de datos."
 
 #: centreon/www/include/Administration/parameters/general/help.php
-#, fuzzy
 msgid "Password of the proxy (Only if you use basic authentication)."
 msgstr "Contraseña del proxy (Solo si utiliza autenticación básica)."
 
 #: centreon/www/include/Administration/parameters/gorgone/help.php
-#, fuzzy
 msgid "Password used to connect to Gorgone API. It must match Gorgone httpserver module definition (Default: none)."
-msgstr "Contraseña utilizada para conectarse a la API de Gorgone. Debe coincidir con la definición del módulo httpserver de Gorgone (Predeterminado: ninguno)."
+msgstr "Contraseña utilizada para conectarse a la API Gorgone. Debe coincidir con la definición del módulo httpserver de Gorgone (Predeterminado: ninguno)."
 
 #: centreon/www/include/configuration/configServers/help.php
 msgid "Path of binary of the scheduler"
@@ -1762,7 +1706,6 @@ msgid "Poller to interact with."
 msgstr "Colector remoto en el que realizar las operaciones."
 
 #: centreon/www/include/Administration/parameters/rrdtool/help.php
-#, fuzzy
 msgid "Port for communicating with rrdcached"
 msgstr "Puerto para comunicarse con rrdcached"
 
@@ -1771,9 +1714,8 @@ msgid "Port of the proxy."
 msgstr "Puerto de conexión proxy."
 
 #: centreon/www/include/Administration/parameters/gorgone/help.php
-#, fuzzy
 msgid "Port on which Gorgone API is listening. It must match Gorgone httpserver module definition. Should remain default value (Default: \"8085\")."
-msgstr "Puerto en el que la API de Gorgone está escuchando. Debe coincidir con la definición del módulo httpserver de Gorgone. Debe mantener el valor predeterminado (Predeterminado: \"8085\")."
+msgstr "Puerto en el que la API Gorgone está escuchando. Debe coincidir con la definición del módulo httpserver de Gorgone. Debe mantener el valor predeterminado (8085)."
 
 #: centreon/www/include/configuration/configCentreonBroker/help.php
 msgid "Port on which the DB server listens"
@@ -1808,9 +1750,8 @@ msgid "Private key file path when TLS encryption is used."
 msgstr "Ruta del archivo de clave privada cuando se utiliza el cifrado TLS."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
-#, fuzzy
 msgid "Provided that the user can access the API Tokens menu, this action will allow them to not only list, create and delete tokens for themselves, but also manage tokens for other users."
-msgstr "Siempre que el usuario pueda acceder al menú de Tokens de API, esta acción le permitirá no solo listar, crear y eliminar tokens para sí mismo, sino también administrar tokens para otros usuarios."
+msgstr "Siempre y cuando el usuario pueda acceder al menú de Tokens de API, esta acción le permitirá no solo listar, crear y eliminar tokens para sí mismo, sino también administrar tokens para otros usuarios."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
 msgid "Provided that the user can access the commands configuration menu, this action will allow them to list and edit check commands."
@@ -1821,9 +1762,8 @@ msgid "Provided that the user can access the commands configuration menu, this a
 msgstr "Siempre y cuando el usuario pueda acceder al menu de configuración de comandos, esta acción le permitirá listar y editar los comandos de descubrimiento."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
-#, fuzzy
 msgid "Provided that the user can access the commands configuration menu, this action will allow them to list and edit miscellaneous commands."
-msgstr "Siempre y cuando el usuario pueda acceder al menu de configuración de comandos, esta acción le permitirá listar y editar los comandos misceláneo"
+msgstr "Siempre y cuando el usuario pueda acceder al menu de configuración de comandos, esta acción le permitirá listar y editar los comandos misceláneos."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
 msgid "Provided that the user can access the commands configuration menu, this action will allow them to list and edit notification commands."
@@ -1834,12 +1774,10 @@ msgid "Provided that the user can access the commands configuration menu, this a
 msgstr "Siempre y cuando el usuario pueda acceder a los comandos de configuración del menu, esta acción le permitirá listar los comandos de control."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
-#, fuzzy
 msgid "Provided that the user can access the commands configuration menu, this action will allow them to list discovery commands."
 msgstr "Siempre y cuando el usuario pueda acceder al menu de configuración de comandos, esta acción le permitirá listar y editar los comandos misceláneo."
 
 #: centreon/www/include/options/accessLists/actionsACL/help.php
-#, fuzzy
 msgid "Provided that the user can access the commands configuration menu, this action will allow them to list miscellaneous commands."
 msgstr "Siempre y cuando el usuario pueda acceder al menu de configuración de comandos, esta acción le permitirá listar los comandos misceláneos."
 
@@ -1896,14 +1834,12 @@ msgstr ""
 "Este parámetro es obligatorio si no es un administrador."
 
 #: centreon/www/include/Administration/parameters/general/help.php
-#, fuzzy
 msgid "Refresh interval used for statistics (top counters). Minimum value: 10"
-msgstr "Intervalo de actualización utilizado para estadísticas (contadores principales). Valor mínimo: 10"
+msgstr "Intervalo de actualización utilizado para estadísticas de los estados de hosts y servicios (contadores en la parte superior). Valor mínimo: 10"
 
 #: centreon/www/include/Administration/parameters/general/help.php
-#, fuzzy
 msgid "Refresh interval used in monitoring consoles. Minimum value: 10"
-msgstr "Intervalo de actualización utilizado en consolas de monitoreo. Valor mínimo: 10"
+msgstr "Intervalo de actualización utilizado en las páginas de monitoreo. Valor mínimo: 10"
 
 #: centreon/www/include/Administration/parameters/engine/help.php
 msgid "Refresh interval used in the Tactical Overview page."
@@ -1932,7 +1868,6 @@ msgid "Remote user used by SCP"
 msgstr "Usuario para acceder al almacenamiento remoto para copiar copias de seguridad"
 
 #: centreon/www/include/configuration/configObject/servicegroup/help.php
-#, fuzzy
 msgid "Resource access rule to which the service group should be linked"
 msgstr "Regla de acceso a recursos a la que debe estar vinculado el grupo de servicios"
 
@@ -1953,9 +1888,8 @@ msgstr ""
 "0 significa que no se ha aplicado retención."
 
 #: centreon/www/include/Administration/parameters/centstorage/help.php
-#, fuzzy
 msgid "Retention time for partitioned tables (data_bin, logs, log_archive_host, log_archive_service), by default 365 days."
-msgstr "Tiempo de retención para tablas particionadas (data_bin, logs, log_archive_host, log_archive_service), por defecto 365 días."
+msgstr "Tiempo de retención para tablas particionadas (data_bin, logs, log_archive_host, log_archive_service). Por defecto 365 días."
 
 #: centreon/www/include/views/componentTemplates/help.php
 msgid "Rounds the value."
@@ -1974,7 +1908,6 @@ msgid "Runs the scheduler debug mode."
 msgstr "Inicia el modo de depuración del programador."
 
 #: centreon/www/include/configuration/configServers/help.php
-#, fuzzy
 msgid "SSH legacy port used by Centreon extensions or tools (see Gorgone Information for communication port between monitoring servers)"
 msgstr "Puerto SSH heredado utilizado por extensiones o herramientas de Centreon (consulte la información de Gorgone para el puerto de comunicación entre servidores de monitoreo)"
 
@@ -2098,7 +2031,6 @@ msgid "Serialization protocol."
 msgstr "Protocolo de serialización de datos"
 
 #: centreon/www/include/configuration/configObject/service/help.php
-#, fuzzy
 msgid "Service groups linked to the service."
 msgstr "Grupos de servicios vinculados al servicio."
 
@@ -2109,9 +2041,8 @@ msgstr ""
 "Los servicios que pertenecen a estos grupos de servicios también serán visibles."
 
 #: centreon/www/include/configuration/configObject/service/help.php
-#, fuzzy
 msgid "Service severity level. Can be used to sort alerts in the monitoring menus, including the Resources Status page."
-msgstr "Nivel de gravedad del servicio. Se puede utilizar para ordenar alertas en los menús de monitoreo, incluida la página Estado de recursos."
+msgstr "Nivel de severidad del servicio. Se puede utilizar para ordenar alertas en los menús de monitoreo como la página Estado de recursos."
 
 #: centreon/www/include/views/graphTemplates/help.php
 msgid "Set as default graph template."
@@ -2326,9 +2257,8 @@ msgid "Switch the submission of trap results to monitoring engine on or off."
 msgstr "Activa o desactiva el envío de capturas al motor supervisor."
 
 #: centreon/www/include/Administration/parameters/general/help.php
-#, fuzzy
 msgid "Switch token_endpoint_auth_method from client_secret_post to client_secret_basic"
-msgstr "Cambiar token_endpoint_auth_method de client_secret_post a client_secret_basic"
+msgstr "Cambiar el método de autentificación token_endpoint_auth de \"client_secret_post\" a \"client_secret_basic\"."
 
 #: centreon/www/include/configuration/configCentreonBroker/help.php
 msgid "Target DBMS."
@@ -2380,9 +2310,8 @@ msgstr ""
 "Esta opción se configura globalmente en el menú \"Administración> Opciones> RRDTool\"."
 
 #: centreon/www/include/Administration/parameters/rrdtool/help.php
-#, fuzzy
 msgid "The absolute path to unix socket for communicating with rrdcached"
-msgstr "La ruta absoluta al socket unix para comunicarse con rrdcached"
+msgstr "La ruta absoluta al socket unix utilizada para comunicarse con rrdcached"
 
 #: centreon/www/include/configuration/configObject/traps-manufacturer/help.php
 msgid "The alias is a longer name or description for the vendor/manufacturer."
@@ -2866,12 +2795,10 @@ msgid "This field give you the possibility to select all services implied by thi
 msgstr "Este campo le da la oportunidad de elegir todos los servicios involucrados en este tiempo de parada"
 
 #: centreon/www/include/Administration/parameters/ldap/help.php
-#, fuzzy
 msgid "This field is used to specify the interval, in hours, between two LDAP data synchronization. By default 1 hour."
 msgstr "Este campo se utiliza para especificar el intervalo, en horas, entre dos sincronizaciones de datos LDAP. Por defecto 1 hora."
 
 #: centreon/www/include/configuration/configNagios/help.php
-#, fuzzy
 msgid "This field should be filled only if filtering option is enabled. You can define the list of macros that should be sent to Centreon Broker."
 msgstr "Este campo debe completarse solo si la opción de filtrado está habilitada. Puede definir la lista de macros que deben enviarse a Centreon Broker."
 
@@ -3119,13 +3046,12 @@ msgid "This option allows you to specify what kind of date/time format Monitorin
 msgstr "Esta opción le permite especificar el formato de fecha / hora que el motor de administración usará en la interfaz web y en las macros de fecha / hora."
 
 #: centreon/www/include/Administration/parameters/general/help.php
-#, fuzzy
 msgid ""
 "This option can be used to avoid search performance issues in Resource status, when dealing with large amounts of data.\n"
 "Limited search: Free text search will be performed only on the following fields: host name, alias and address, and service description. Use if you have a large amount of data.\n"
 "Full search: Free text search will also be performed on the \"information\" field. This is appropriate only if you have a small amount of data, as it affects performance."
 msgstr ""
-"Esta opción se puede utilizar para evitar problemas de rendimiento de búsqueda en Estado de recursos cuando se trabaja con grandes volúmenes de datos.\n"
+"Esta opción se puede utilizar para evitar problemas de rendimiento con la búsqueda en Estado de recursos cuando se trabaja con grandes volúmenes de datos.\n"
 "Búsqueda limitada: La búsqueda de texto libre se realizará solo en los siguientes campos: nombre del host, alias y dirección, y descripción del servicio. Úsela si tiene una gran cantidad de datos.\n"
 "Búsqueda completa: La búsqueda de texto libre también se realizará en el campo \"información\". Esto es apropiado solo si tiene una pequeña cantidad de datos, ya que afecta el rendimiento."
 
@@ -3191,7 +3117,6 @@ msgstr ""
 "El valor predeterminado es 30 (minutos)."
 
 #: centreon/www/include/configuration/configNagios/help.php
-#, fuzzy
 msgid "This option determines the maximum number of minutes from when Monitoring Engine starts until all services (that are scheduled to be regularly checked) are checked. This option will automatically adjust the service inter-check delay method (if necessary) to ensure that the initial checks of all services occur within the timeframe you specify. In general, this option will not have an effect on service check scheduling if scheduling information is being retained using the use_retained_scheduling_info option. Default value in centengine is 5 (minutes) but it should be raised to 30 if the poller monitors more than 5000 services to avoid load issues."
 msgstr "Esta opción determina el número máximo de minutos desde que se inicia el Motor de monitoreo hasta que se verifican todos los servicios (que están programados para ser verificados regularmente). Esta opción ajustará automáticamente el método de retardo entre verificaciones de servicios (si es necesario) para garantizar que las verificaciones iniciales de todos los servicios se realicen dentro del plazo especificado. En general, esta opción no tendrá efecto en la programación de verificación de servicios si la información de programación se retiene mediante la opción use_retained_scheduling_info. El valor predeterminado en centengine es 5 (minutos), pero debe aumentarse a 30 si el compilador monitorea más de 5000 servicios para evitar problemas de carga."
 
@@ -3450,15 +3375,11 @@ msgstr ""
 "Para obtener más información, lea la sección Gestión de la oscilación de la documentación del motor de supervisión."
 
 #: centreon/www/include/configuration/configNagios/help.php
-#, fuzzy
 msgid ""
 "This option will disable all service checks if the host is not in an UP state. While desirable in some\n"
 "    environments, enabling this value can distort report values as the expected quantity of checks will not have been\n"
 "    performed."
-msgstr ""
-"Esta opción deshabilitará todas las comprobaciones de servicio si el host no está en estado UP. Aunque deseable en algunos\n"
-"    entornos, habilitar este valor puede distorsionar los valores del informe ya que no se habrá realizado\n"
-"    la cantidad esperada de comprobaciones."
+msgstr "Esta opción deshabilitará todas los controles de servicio si el host no está en estado Disponible. Aunque deseable en algunos entornos, habilitar este valor puede distorsionar los valores del informe ya que no se habrá realizado la cantidad esperada de controles."
 
 #: centreon/www/include/configuration/configObject/contactgroup/help.php
 msgid "This optional directive can be used to include contacts from other \"sub\" contact groups in this contact group. Specify a list of other contact groups whose members should be included in this group."
@@ -3471,9 +3392,8 @@ msgid "This optional directive can be used to include services from other \"sub\
 msgstr "Este parámetro opcional se puede usar para incluir servicios de otros grupos de servicios \"sub\" en este grupo de servicios."
 
 #: centreon/www/include/configuration/configNagios/help.php
-#, fuzzy
 msgid "This options is an advanced configuration of engine that enables or not the filtering of macros sent to broker.If you don't understand the purpose of enabling this option, please do not enable it."
-msgstr "Esta opción es una configuración avanzada del motor que habilita o deshabilita el filtrado de macros enviadas al broker. Si no comprende el propósito de habilitar esta opción, no la habilite."
+msgstr "Esta opción es una configuración avanzada del motor que habilita o deshabilita el filtrado de macros enviadas al broker. Si no comprende el propósito de habilitar esta opción, recomendamos que no la habilite."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 #: centreon/www/include/configuration/configObject/service/help.php
@@ -3517,14 +3437,12 @@ msgstr ""
 "Esta opción está habilitada por defecto."
 
 #: centreon/www/include/configuration/configObject/host/help.php
-#, fuzzy
 msgid "This setting determines whether the host and its services must be monitored or not."
 msgstr "Esta configuración determina si el host y sus servicios deben ser monitoreados o no."
 
 #: centreon/www/include/configuration/configObject/service/help.php
-#, fuzzy
 msgid "This setting determines whether the service must be monitored or not."
-msgstr "Esta configuración determina si el servicio debe ser monitorizado o no."
+msgstr "Esta configuración determina si el servicio debe ser monitoreado o no."
 
 #: centreon/www/include/configuration/configServers/help.php
 msgid "Those commands can be executed at the end of the file generation generation/restart process. Do not specify macros in the commands, for they will not be replaced. Make sure to have sufficient rights for the Apache user to run these commands."
@@ -3542,20 +3460,17 @@ msgid "Time in seconds to wait between each connection attempt (Default value: 3
 msgstr "Tiempo de espera en segundos entre cada intento de conexión (valor predeterminado: 30s)."
 
 #: centreon/www/include/configuration/configNagios/help.php
-#, fuzzy
 msgid "Time interval in seconds between two heartbeat events. This event is the one responsible of the 'Last Update' column update in the Pollers listing. Value must be between 5 and 600. Default value is 30."
 msgstr "Intervalo de tiempo en segundos entre dos eventos de latido. Este evento es el responsable de la actualización de la columna \"Última actualización\" en el listado de Compiladores. El valor debe estar entre 5 y 600. El valor predeterminado es 30."
 
 #: centreon/www/include/Administration/parameters/api/help.php
 #: centreon/www/include/Administration/parameters/gorgone/help.php
-#, fuzzy
 msgid "Timeout value in seconds. Used to make actions calls timeout."
-msgstr "Valor de tiempo de espera en segundos. Se utiliza para hacer que las llamadas de acciones agoten el tiempo de espera."
+msgstr "Valor de tiempo de espera en segundos. Pasado este tiempo, los comandos aún en curso seran interrumpidas."
 
 #: centreon/www/include/configuration/configObject/host/help.php
-#, fuzzy
 msgid "Timezone corresponding to the host's location. This will impact how the check period is applied to it."
-msgstr "Zona horaria correspondiente a la ubicación del host. Esto afectará cómo se le aplica el período de verificación."
+msgstr "Zona horaria correspondiente a la ubicación del host. Esto afectará cómo se le aplica el período de supervisión."
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "To fill"
@@ -3609,19 +3524,16 @@ msgid "User DN for connect to LDAP in read only"
 msgstr "Usuario de DN para conexión de solo lectura a LDAP."
 
 #: centreon/www/include/Administration/parameters/general/help.php
-#, fuzzy
 msgid "User of the proxy (Only if you use basic authentication)."
 msgstr "Usuario del proxy (Solo si utiliza autenticación básica)."
 
 #: centreon/www/include/Administration/parameters/gorgone/help.php
-#, fuzzy
 msgid "Username used to connect to Gorgone API. It must match Gorgone httpserver module definition (Default: none)."
-msgstr "Nombre de usuario utilizado para conectarse a la API de Gorgone. Debe coincidir con la definición del módulo httpserver de Gorgone (Predeterminado: ninguno)."
+msgstr "Nombre de usuario utilizado para conectarse a la API Gorgone. Debe coincidir con la definición del módulo httpserver de Gorgone (Predeterminado: ninguno)."
 
 #: centreon/www/include/configuration/configCentreonBroker/help.php
-#, fuzzy
 msgid "Usually cpus/2."
-msgstr "Usualmente cpus/2."
+msgstr "Generalmente el número de cpus/2."
 
 #: centreon/www/include/views/graphTemplates/help.php
 msgid "Vertical Label (Y-axis)."
@@ -3632,7 +3544,6 @@ msgid "Warning threshold."
 msgstr "Advertencia de umbral."
 
 #: centreon/www/include/configuration/configServers/help.php
-#, fuzzy
 msgid "What kind of method is needed to reach the Remote Server, HTTP or HTTPS?"
 msgstr "¿Qué tipo de método se necesita para acceder al Servidor Remoto, HTTP o HTTPS?"
 
@@ -3689,12 +3600,10 @@ msgid "When enabled, the contactgroup definition will not override the definitio
 msgstr "Cuando está habilitada, la definición de grupos adicionales de contactos no reemplaza las definiciones de los modelos, se completará."
 
 #: centreon/www/include/views/componentTemplates/help.php
-#, fuzzy
 msgid "When filling property is enable, the area color displayed in Centreon is the curve line color with transparency.For exported graphs, the area color is defined with those fields."
 msgstr "Cuando la propiedad de relleno está habilitada, el color del área mostrado en Centreon es el color de la línea de curva con transparencia. Para gráficos exportados, el color del área se define con esos campos."
 
 #: centreon/www/include/configuration/configObject/service/help.php
-#, fuzzy
 msgid "When one of these host template is applied to a host, a service will be created based on the current template."
 msgstr "Cuando se aplica una de estas plantillas de host a un host, se creará un servicio basado en la plantilla actual."
 
@@ -3725,7 +3634,7 @@ msgstr "Conector habilitado o deshabilitado"
 
 #: centreon/www/include/Administration/parameters/ldap/help.php
 msgid "Whether or not the password should be stored in database"
-msgstr "¿Debe almacenarse la contraseña en la base de datos o no?"
+msgstr "Determina si debe almacenarse o no la contraseña en la base de datos"
 
 #: centreon/www/include/configuration/configObject/host_categories/help.php
 #: centreon/www/include/configuration/configObject/service_categories/help.php
@@ -3748,7 +3657,6 @@ msgid "Whether this category is a severity. Severities appear on the monitoring 
 msgstr "Si la categoría es una criticidad, aparecerá en la Consola de supervisión en tiempo real."
 
 #: centreon/www/include/views/graphTemplates/help.php
-#, fuzzy
 msgid "Width of grid. Used to export the chart."
 msgstr "Ancho de la cuadrícula. Se utiliza para exportar el gráfico."
 
@@ -3791,9 +3699,8 @@ msgid "Your OpenId Connect Authorization endpoint (for example /auth)."
 msgstr "Su url del servicio de OpenId Connect Authorization (por ejemplo /auth)."
 
 #: centreon/www/include/Administration/parameters/general/help.php
-#, fuzzy
 msgid "Your OpenId Connect End Session endpoint (for example /logout)."
-msgstr "Su punto final Cerrar sesión de OpenId Connect (por ejemplo /logout)."
+msgstr "Su punto final del servicio OpenId Connect End Session (por ejemplo /logout)."
 
 #: centreon/www/include/Administration/parameters/general/help.php
 msgid "Your OpenId Connect Introspection Token endpoint (for example /token/introspect)."
@@ -3824,12 +3731,10 @@ msgid "Your OpenId Connect client secret."
 msgstr "Su secreto de cliente de OpenId Connect"
 
 #: centreon/www/include/Administration/parameters/general/help.php
-#, fuzzy
 msgid "Your OpenId Connect login claim value (if empty preferred_username will be used)."
-msgstr "Su valor de reclamación de inicio de sesión de OpenId Connect (si está vacío se utilizará preferred_username)."
+msgstr "Su valor para \"login claim value\" de OpenId Connect (si está vacío se utilizará preferred_username)."
 
 #: centreon/www/include/Administration/parameters/general/help.php
-#, fuzzy
 msgid "Your OpenId Connect redirect url (this server, {scheme}, {hostname} and {port} can be used for substitions, default is {scheme}://{hostname}:{port}/your_centreon_path/index.php if left empty)."
 msgstr "Su URL de redirección de OpenId Connect (este servidor, {scheme}, {hostname} y {port} se pueden usar para sustituciones, el valor predeterminado es {scheme}://{hostname}:{port}/your_centreon_path/index.php si se deja vacío)."
 
@@ -3870,9 +3775,8 @@ msgstr ""
 "Esta opción le permite mantener el acuse de recibo en caso de un cambio de estado que no sea correcto."
 
 #: centreon/www/include/Administration/parameters/centstorage/help.php
-#, fuzzy
 msgid "number of partitions created in advance to prevent issues, by default 10 days."
-msgstr "número de particiones creadas con anticipación para prevenir problemas, por defecto 10 días."
+msgstr "número de particiones creadas por anticipado para prevenir problemas, por defecto 10 días."
 
 #: unknown
 msgid "Archives logs of monitoring engine."
