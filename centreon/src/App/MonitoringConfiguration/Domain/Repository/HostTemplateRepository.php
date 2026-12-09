@@ -51,6 +51,16 @@ interface HostTemplateRepository
     public function findNamesByIds(Collection $ids): Collection;
 
     /**
+     * The names exactly as stored, for display. Never returns a host; a host template without a name is absent. Not
+     * scoped by ACL.
+     *
+     * @param Collection<HostTemplateId> $ids
+     *
+     * @return array<int, string> indexed by id
+     */
+    public function findStoredNamesByIds(Collection $ids): array;
+
+    /**
      * Every requested host's icon inherited from its template chain, resolved like legacy
      * getMyHostExtendedInfoImage(): templates are walked depth-first by relation order and the
      * first icon found wins. The host's own icon is ignored. A host with no inherited icon is

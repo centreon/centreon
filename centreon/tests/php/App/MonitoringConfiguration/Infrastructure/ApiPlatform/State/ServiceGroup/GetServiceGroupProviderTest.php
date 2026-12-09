@@ -129,6 +129,29 @@ final class GetServiceGroupProviderTest extends ApiTestCase
         );
     }
 
+    public function testAPairOnANamelessHostTemplateIsLeftOut(): void
+    {
+        $id = $this->insertServiceGroup('web-sg');
+        $hostTemplateId = $this->insertHost('generic-host', register: '0');
+        $serviceTemplateId = $this->insertService('generic-active-service', register: '0');
+        $this->connection->insert('host', ['host_name' => '', 'host_register' => '0', 'host_activate' => '1']);
+        $namelessTemplateId = (int) $this->connection->lastInsertId();
+        $this->link($id, $hostTemplateId, $serviceTemplateId);
+        $this->link($id, $namelessTemplateId, $serviceTemplateId);
+        $this->login();
+
+        $body = $this->request('GET', $this->uri($id), self::JSON)->toArray();
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame(
+            [[
+                'host_template' => ['id' => $hostTemplateId, 'name' => "generic-host-{$this->tag}"],
+                'service_template' => ['id' => $serviceTemplateId, 'name' => 'generic-active-service'],
+            ]],
+            $body['service_templates'],
+        );
+    }
+
     public function testItLeavesOutTheUnsetFields(): void
     {
         $id = $this->insertServiceGroup('bare', activate: '0');
