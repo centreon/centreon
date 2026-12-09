@@ -76,7 +76,7 @@ jobs:
       # -------------------------------
       - name: Authenticate with Xray API
         id: generate-xray-token
-        uses: centreon/github-actions/xray/auth@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
+        uses: centreon/github-actions/xray/auth@MON-218311-xray-package # xray pre-release branch, then @xray/v1
         with:
           client_id: ${{ secrets.XRAY_CLIENT_ID }}
           client_secret: ${{ secrets.XRAY_CLIENT_SECRET }}
@@ -95,7 +95,7 @@ jobs:
       # -------------------------------
       - name: Get normalized environment values for Xray and Jira
         id: normalize-environment-values
-        uses: centreon/github-actions/xray/normalize-environment@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
+        uses: centreon/github-actions/xray/normalize-environment@MON-218311-xray-package # xray pre-release branch, then @xray/v1
         with:
           component_name: ${{ inputs.module_name }}
           operating_system: ${{ inputs.operating_system }}
@@ -109,7 +109,7 @@ jobs:
       # -------------------------------
       - name: Merge JUnit reports
         if: ${{ inputs.result_format == 'junit' }}
-        uses: centreon/github-actions/xray/merge-junit@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
+        uses: centreon/github-actions/xray/merge-junit@MON-218311-xray-package # xray pre-release branch, then @xray/v1
         with:
           report_path: ${{ inputs.report_path }}
           output_file: merged-junit.xml
@@ -120,7 +120,7 @@ jobs:
       # Build the Jira fields of the Test Execution
       # -------------------------------
       - name: Build the Test Execution fields
-        uses: centreon/github-actions/xray/test-execution-fields@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
+        uses: centreon/github-actions/xray/test-execution-fields@MON-218311-xray-package # xray pre-release branch, then @xray/v1
         with:
           type_test_execution: ${{ steps.normalize-environment-values.outputs.xray_normalized_type_test_execution }}
           type_environment: ${{ steps.normalize-environment-values.outputs.xray_normalized_type_environment }}
@@ -209,7 +209,7 @@ jobs:
       # -------------------------------
       - name: Enrich imported Xray tests
         if: ${{ inputs.enrich_tests && steps.import.outputs.test_execution_key != '' }}
-        uses: centreon/github-actions/xray/enrich-tests@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
+        uses: centreon/github-actions/xray/enrich-tests@MON-218311-xray-package # xray pre-release branch, then @xray/v1
         with:
           source_type: test_execution
           source_value: ${{ steps.import.outputs.test_execution_key }}
