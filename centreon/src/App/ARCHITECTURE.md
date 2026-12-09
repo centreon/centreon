@@ -64,8 +64,11 @@ Run: [`tests/php/README.md`](../../tests/php/README.md). Write: [testing guide](
 ## Checks
 
 `composer stan:new`, `composer dep:new`, `composer cs:new`, `composer rector:new`.
+API doc: `doc/API/centreon-api.yaml` is generated from the resources ([how](../../doc/API/README.md)); the
+`backend-lint` job of `web.yml` fails when the committed file differs. Selector operations stay out of it (ADR-0011).
 
 ## Definition of done
 
 A change is done when the checks above and `composer test:new` pass. When it touches an
-`Infrastructure/` folder, `composer test:new:integration` passes too.
+`Infrastructure/` folder, `composer test:new:integration` passes too. When it changes an API operation,
+`centreon-api.yaml` is regenerated.

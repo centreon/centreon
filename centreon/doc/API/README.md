@@ -1,26 +1,13 @@
 # API Documentation Guide
 
-`centreon-api.yaml` is the on-premise OpenAPI document; `centreon-cloud-api.yaml` the Cloud one. Both reference the
-files of `latest/`.
+`centreon-api.yaml` is the on-premise OpenAPI document; `centreon-cloud-api.yaml` the Cloud one.
 
-## Where an endpoint is documented
+## Update the documentation
 
-| Endpoint                         | Documentation                                                                                                                        |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/App` (API Platform)         | Generated from the resource: run `php bin/console.new app:open-api:merge --override` from `centreon/` and commit `centreon-api.yaml` |
-| `src/Core`, legacy `/api/latest` | Written by hand in `latest/`, referenced from `centreon-api.yaml` or `centreon-cloud-api.yaml`                                       |
-
-## Writing an OpenAPI file
-
-- One directory per resource, under the zone of its menu: `latest/onPremise/Configuration/Host/`,
-  `latest/onPremise/Configuration/ContactGroup/`; Cloud-only files under `latest/Cloud/`, shared ones under
-  `latest/Common/`.
-- One file per path, named after the resource and its operations: `AddAndFindHosts.yaml`,
-  `GetAndDeleteAndPartialUpdateHost.yaml`.
-- Reusable pieces in the resource's `Schema/` and `QueryParameter/` folders, or in `latest/Common/` when shared.
-- OpenAPI 3, YAML, in English. Describe each operation: parameters, request body, every response and error code, with
-  examples.
-- Add the `$ref` to the file under `paths:` of `centreon-api.yaml` or `centreon-cloud-api.yaml`.
+| Endpoint                         | How                                                                                                       |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `src/App` (API Platform)         | Run `php bin/console.new app:open-api:merge --override` from `centreon/`, then commit `centreon-api.yaml` |
+| `src/Core`, legacy `/api/latest` | Edit the endpoint's file in `latest/`, referenced from `centreon-api.yaml` or `centreon-cloud-api.yaml`   |
 
 ## How to check
 
