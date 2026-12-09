@@ -193,7 +193,10 @@ class Host extends AbstractHost
 
         foreach (array_chunk(array_keys($this->hosts), self::HOST_BATCH_SIZE) as $hostIds) {
             if ($loadHostsByBatch) {
-                $this->loadHostRows((int) $pollerId, $hostIds);
+                $hostIds = $this->loadHostRows((int) $pollerId, $hostIds);
+                if ($hostIds === []) {
+                    continue;
+                }
                 $this->preloadHostRelations((int) $pollerId, $hostIds);
             }
             [
@@ -653,12 +656,14 @@ class Host extends AbstractHost
 
     /**
      * Replace the ID and name loaded by loadHostNames() with the whole row of each host of a batch.
+     * A host disabled or removed from the poller since then is dropped.
      *
      * @param list<int> $hostIds
      *
      * @throws PDOException
+     * @return list<int> IDs of the hosts kept
      */
-    private function loadHostRows(int $pollerId, array $hostIds): void
+    private function loadHostRows(int $pollerId, array $hostIds): array
     {
         [$inClause, $hostIdParameters] = $this->buildHostIdsInClause($hostIds);
         // We use host_register = 1 because we don't want _Module_* hosts
@@ -676,14 +681,17 @@ class Host extends AbstractHost
         }
         $stmt->execute();
         $rows = $stmt->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+        $keptHostIds = [];
         foreach ($hostIds as $hostId) {
             if (isset($rows[$hostId])) {
                 $this->hosts[$hostId] = $rows[$hostId];
+                $keptHostIds[] = $hostId;
             } else {
-                // Disabled or removed from the poller since loadHostNames(): not generated.
                 unset($this->hosts[$hostId]);
             }
         }
+
+        return $keptHostIds;
     }
 
     /**

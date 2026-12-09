@@ -32,10 +32,7 @@ class Service extends AbstractService
     public const CLOSE_NOTIFICATION = 2;
     public const CUMULATIVE_NOTIFICATION = 3;
 
-    /**
-     * Fields of a cached service still read once the service is written for all its hosts:
-     * the export then only needs its description (dependencies, escalations, index_data).
-     */
+    /** Fields of a cached service still read after its last generation (dependencies, escalations, index_data). */
     private const FIELDS_READ_AFTER_LAST_GENERATION = [
         'service_id' => true,
         'service_description' => true,
@@ -44,9 +41,6 @@ class Service extends AbstractService
 
     /** @var null */
     public $poller_id = null; // for by poller cache
-
-    /** @var array<int, int> number of generations left for each service, by service ID */
-    private array $remainingGenerations = [];
 
     /** @var array|null */
     protected $service_cache = null;
@@ -59,6 +53,12 @@ class Service extends AbstractService
 
     /** @var string */
     protected string $object_name = 'service';
+
+    /** @var array<int, int> number of generations left for each service, by service ID */
+    private array $remainingGenerations = [];
+
+    /** @var array<int, true> services whose cached row was reduced after their last generation */
+    private array $releasedServiceIds = [];
 
     /** @var int */
     private $use_cache = 0;
@@ -110,8 +110,7 @@ class Service extends AbstractService
      * Declare how many times each service will be generated for the poller (once per host it is
      * linked to, directly or through a host group), so that the cached row of a service can be
      * reduced to the few fields still read once its last generation is written.
-     * A service missing from the list keeps its whole row, so an underestimated count is the only
-     * risk: count every link, even one that may not lead to a generation.
+     * Overcounting only delays the release of a row.
      *
      * @param array<int, int> $generationsByServiceId
      */
@@ -141,6 +140,11 @@ class Service extends AbstractService
 
         $this->buildCache();
 
+        // A service generated more times than counted (a link added during the export) gets its whole row back.
+        if (isset($this->releasedServiceIds[$serviceId])) {
+            unset($this->releasedServiceIds[$serviceId]);
+            $this->getServiceFromId($serviceId);
+        }
         if (($this->use_cache == 0 || $byHg == 1) && ! isset($this->service_cache[$serviceId])) {
             $this->getServiceFromId($serviceId);
         }
@@ -261,6 +265,7 @@ class Service extends AbstractService
         }
         $this->generated_services = [];
         $this->remainingGenerations = [];
+        $this->releasedServiceIds = [];
         parent::reset();
     }
 
@@ -276,6 +281,46 @@ class Service extends AbstractService
         }
 
         return $this->service_cache[$serviceId];
+    }
+
+    /**
+     * Load the rows of the services directly linked to the given hosts, instead of the rows of every
+     * service of the poller at once (services linked through host groups are still loaded when
+     * generated): with releaseAfterLastGeneration(), only the rows of the hosts being generated are
+     * then held in memory.
+     * A row already cached is kept as is: it may already be enriched by the generation for an
+     * earlier host, or reduced after its last generation.
+     *
+     * @param list<int> $hostIds
+     *
+     * @throws PDOException
+     */
+    public function loadServicesOfHosts(array $hostIds): void
+    {
+        $this->done_cache = 1;
+        if ($hostIds === []) {
+            return;
+        }
+        $placeholders = [];
+        foreach (array_values($hostIds) as $index => $hostId) {
+            $placeholders[":host_id_{$index}"] = (int) $hostId;
+        }
+        $query = "SELECT {$this->attributes_select} FROM host_service_relation, service "
+            . 'LEFT JOIN extended_service_information ON extended_service_information.service_service_id = '
+            . 'service.service_id WHERE host_service_relation.host_host_id IN ('
+            . implode(', ', array_keys($placeholders)) . ') '
+            . "AND host_service_relation.service_service_id = service.service_id AND service_activate = '1'";
+        $stmt = $this->backend_instance->db->prepare($query);
+        foreach ($placeholders as $placeholder => $hostId) {
+            $stmt->bindValue($placeholder, $hostId, PDO::PARAM_INT);
+        }
+        $stmt->execute();
+
+        while (($value = $stmt->fetch(PDO::FETCH_ASSOC))) {
+            if (! isset($this->service_cache[$value['service_id']])) {
+                $this->service_cache[$value['service_id']] = $value;
+            }
+        }
     }
 
     /**
@@ -421,49 +466,11 @@ class Service extends AbstractService
             return;
         }
         unset($this->remainingGenerations[$serviceId]);
+        $this->releasedServiceIds[$serviceId] = true;
         $this->service_cache[$serviceId] = array_intersect_key(
             $this->service_cache[$serviceId],
             self::FIELDS_READ_AFTER_LAST_GENERATION
         );
-    }
-
-    /**
-     * Load the rows of the services linked to the given hosts of the poller, instead of the rows of
-     * every service of the poller at once: with releaseAfterLastGeneration(), only the rows of the
-     * hosts being generated are then held in memory.
-     * A row already cached is kept as is: it may already be enriched by the generation for an
-     * earlier host, or reduced after its last generation.
-     *
-     * @param list<int> $hostIds
-     *
-     * @throws PDOException
-     */
-    public function loadServicesOfHosts(array $hostIds): void
-    {
-        $this->done_cache = 1;
-        if ($hostIds === []) {
-            return;
-        }
-        $placeholders = [];
-        foreach (array_values($hostIds) as $index => $hostId) {
-            $placeholders[":host_id_{$index}"] = (int) $hostId;
-        }
-        $query = "SELECT {$this->attributes_select} FROM host_service_relation, service "
-            . 'LEFT JOIN extended_service_information ON extended_service_information.service_service_id = '
-            . 'service.service_id WHERE host_service_relation.host_host_id IN ('
-            . implode(', ', array_keys($placeholders)) . ') '
-            . "AND host_service_relation.service_service_id = service.service_id AND service_activate = '1'";
-        $stmt = $this->backend_instance->db->prepare($query);
-        foreach ($placeholders as $placeholder => $hostId) {
-            $stmt->bindValue($placeholder, $hostId, PDO::PARAM_INT);
-        }
-        $stmt->execute();
-
-        while (($value = $stmt->fetch(PDO::FETCH_ASSOC))) {
-            if (! isset($this->service_cache[$value['service_id']])) {
-                $this->service_cache[$value['service_id']] = $value;
-            }
-        }
     }
 
     /**
