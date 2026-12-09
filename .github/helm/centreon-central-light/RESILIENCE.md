@@ -95,7 +95,9 @@ Un premier essai de 5a a été invalidé : la règle n'autorisait que l'UDP 161,
 - **NetworkPolicy de valkey ouverte au Job install** : sans elle, `session_start()` échoue dans `installBakedModules.php` et PHP écrit le `session.save_path` de valkey, mot de passe compris, dans les logs. Retesté : plus de warning.
 - **`valkey.persistence`** : AOF (fsync toutes les secondes) sur le PVC `<release>-valkey-data`. Désactivé par défaut (comme le compose), activé dans `values-k3d.yaml`. Retesté.
 - **Avant la campagne :** `/etc/centreon-broker` partagé entre cbd et l'engine, et CronJobs réintroduits.
-- **Après la campagne (2026-12-09, non retesté) :** l'engine ne partage plus aucun volume avec cbd. Il a son PVC `engine-broker-etc` et récupère la CA par l'API web ; cbd écrit lui-même sa config. La podAffinity vers cbd et l'init container `wait-ca` sont retirés : l'engine n'est plus lié au nœud de cbd, seulement au nœud de ses propres PVC (`engine-etc`, `engine-broker-etc`, `engine-state`). Les mesures ci-dessus ont été faites avec l'ancien placement.
+- **Après la campagne (2026-12-09) :** l'engine ne partage plus aucun volume avec cbd. Il a son PVC `engine-broker-etc` et récupère la CA par l'API web ; cbd écrit lui-même sa config. La podAffinity vers cbd et l'init container `wait-ca` sont retirés : l'engine n'est plus lié au nœud de cbd, seulement au nœud de ses propres PVC (`engine-etc`, `engine-broker-etc`, `engine-state`). Les mesures ci-dessus ont été faites avec l'ancien placement.
+  - Retesté sur k3d (réinstallation propre, PVC supprimées) : CA récupérée par l'API web (un 503 au démarrage, réessayé, puis écrite), aucune PVC commune entre l'engine et cbd, Central en `tls=True`, export APPLIED avec `central-broker.json written` puis rechargement de cbd, CronJobs et worker OK.
+  - Restart du pod engine : Central reconnecté en 14 s. Restart du pod cbd : reconnecté en 16 s. `k3d cluster stop`/`start` : tout Ready en 35 s, web en 200. Aucune action manuelle. Les autres scénarios n'ont pas été rejoués.
 
 ## Répartition fpm / httpd (ajoutée le 2026-12-01, puis retestée)
 
@@ -124,6 +126,7 @@ Le scheduler ne déplace pas les pods déjà lancés : le rééquilibrage après
 - **Reprise des checks lente :** `use_retained_scheduling_info=1` et `max_service_check_spread=15` étalent les premiers checks sur plusieurs minutes après chaque redémarrage.
 - **Plugins :** ils sont réinstallés par apt à chaque nouveau conteneur engine (~25 s, et `packages.centreon.com` doit être joignable), parce que les paquets ne sont pas persistés.
 - **Fuite du mot de passe valkey :** `installBakedModules.php:34` lance une session. Si valkey est injoignable, PHP écrit `session.save_path`, donc `auth=<mot de passe>`, dans les logs (contourné côté chart par la NetworkPolicy).
+- **`config_version` vide après un redémarrage de cbd :** après un restart du pod cbd ou un `k3d cluster stop`/`start`, `/v1/pollers` renvoie le Central avec un `config_version` vide jusqu'au prochain export. Un restart de l'engine seul ne le remplit pas : seul un déploiement le renseigne. Les données continuent de passer (`instances.last_alive` à jour), et le web ne lit pas ce champ.
 - **File cbmod :** elle ne passe sur disque qu'au-delà de 100 000 événements. La partie en mémoire est perdue en cas d'arrêt brutal pendant une coupure.
 
 ## Incident pendant la campagne
