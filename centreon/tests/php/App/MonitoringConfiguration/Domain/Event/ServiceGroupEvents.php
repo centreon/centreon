@@ -35,6 +35,9 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplateId;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDisabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupEnabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
 use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\Collection;
@@ -72,5 +75,87 @@ final class ServiceGroupEvents
             actor: $actor ?? TestActingUsers::restricted(7),
             firedAt: new \DateTimeImmutable('2026-12-09 10:00:00'),
         );
+    }
+
+    /**
+     * @param list<int> $ruleIds
+     * @param ?list<int> $newRuleIds
+     * @param list<int> $previousPollerIds
+     * @param list<int> $pollerIds
+     */
+    public static function updated(
+        int $id = 12,
+        ?ActingUser $actor = null,
+        array $ruleIds = [],
+        ?array $newRuleIds = null,
+        array $previousPollerIds = [],
+        array $pollerIds = [],
+    ): ServiceGroupUpdated {
+        $created = self::created($id);
+
+        return new ServiceGroupUpdated(
+            id: $created->id,
+            name: new ServiceGroupName('db_sg'),
+            alias: null,
+            geoCoordinates: null,
+            comment: null,
+            activated: false,
+            services: $created->services,
+            serviceTemplates: $created->serviceTemplates,
+            resourceAccessRuleIds: self::ruleIds($ruleIds),
+            newResourceAccessRuleIds: $newRuleIds === null ? null : self::ruleIds($newRuleIds),
+            previousPollerIds: self::pollerIds($previousPollerIds),
+            pollerIds: self::pollerIds($pollerIds),
+            actor: $actor ?? TestActingUsers::restricted(7),
+            firedAt: new \DateTimeImmutable('2026-12-09 11:00:00'),
+        );
+    }
+
+    /**
+     * @param list<int> $pollerIds
+     */
+    public static function enabled(int $id = 12, ?ActingUser $actor = null, array $pollerIds = []): ServiceGroupEnabled
+    {
+        return new ServiceGroupEnabled(
+            new ServiceGroupId($id),
+            new ServiceGroupName('web_sg'),
+            self::pollerIds($pollerIds),
+            $actor ?? TestActingUsers::restricted(7),
+            new \DateTimeImmutable('2026-12-09 12:00:00'),
+        );
+    }
+
+    /**
+     * @param list<int> $pollerIds
+     */
+    public static function disabled(int $id = 12, ?ActingUser $actor = null, array $pollerIds = []): ServiceGroupDisabled
+    {
+        return new ServiceGroupDisabled(
+            new ServiceGroupId($id),
+            new ServiceGroupName('web_sg'),
+            self::pollerIds($pollerIds),
+            $actor ?? TestActingUsers::restricted(7),
+            new \DateTimeImmutable('2026-12-09 13:00:00'),
+        );
+    }
+
+    /**
+     * @param list<int> $ruleIds
+     *
+     * @return Collection<AccessGroupId>
+     */
+    private static function ruleIds(array $ruleIds): Collection
+    {
+        return new Collection(array_map(static fn (int $ruleId): AccessGroupId => new AccessGroupId($ruleId), $ruleIds), AccessGroupId::class);
+    }
+
+    /**
+     * @param list<int> $pollerIds
+     *
+     * @return Collection<PollerId>
+     */
+    private static function pollerIds(array $pollerIds): Collection
+    {
+        return new Collection(array_map(static fn (int $pollerId): PollerId => new PollerId($pollerId), $pollerIds), PollerId::class);
     }
 }

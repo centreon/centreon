@@ -55,4 +55,31 @@ final class LinkServiceGroupRulesEventHandlerTest extends TestCase
 
         self::assertSame([[], [], []], [$datasets->datasets, $datasets->filters, $datasets->serviceGroupLinks]);
     }
+
+    public function testOnCloudAnUpdateGivingRulesMovesTheGroupToTheirDatasets(): void
+    {
+        $datasets = new FakeDatasetRepository();
+        $oldDatasetId = $datasets->seedDataset(30, 'dataset_for_rule_30_1');
+        $datasets->serviceGroupLinks[] = [$oldDatasetId, 12];
+        $datasetId = $datasets->seedDataset(20, 'dataset_for_rule_20_1');
+        $datasets->seedFilter($datasetId, DatasetFilter::SERVICE_GROUP_TYPE, '3');
+        $handler = new LinkServiceGroupRulesEventHandler(new ServiceGroupRulesLinker($datasets, isCloudPlatform: true));
+
+        $handler(ServiceGroupEvents::updated(id: 12, ruleIds: [20], newRuleIds: [20]));
+
+        self::assertSame([[$datasetId, 12]], $datasets->serviceGroupLinks);
+    }
+
+    public function testOnCloudAnUpdateKeepingTheRulesLeavesTheDatasetsAlone(): void
+    {
+        $datasets = new FakeDatasetRepository();
+        $datasetId = $datasets->seedDataset(30, 'dataset_for_rule_30_1');
+        $datasets->serviceGroupLinks[] = [$datasetId, 12];
+        $handler = new LinkServiceGroupRulesEventHandler(new ServiceGroupRulesLinker($datasets, isCloudPlatform: true));
+
+        $handler(ServiceGroupEvents::updated(id: 12, ruleIds: [30], newRuleIds: null));
+
+        self::assertSame([[$datasetId, 12]], $datasets->serviceGroupLinks);
+        self::assertCount(1, $datasets->datasets);
+    }
 }
