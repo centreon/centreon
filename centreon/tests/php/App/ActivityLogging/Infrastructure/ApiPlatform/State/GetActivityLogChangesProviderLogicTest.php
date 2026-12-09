@@ -39,6 +39,7 @@ use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogChangesTa
 use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogFieldChangeOutput;
 use App\ActivityLogging\Infrastructure\ApiPlatform\State\ConfigurationUrlGenerator;
 use App\ActivityLogging\Infrastructure\ApiPlatform\State\GetActivityLogChangesProvider;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\App\ActivityLogging\Infrastructure\Double\FakeActivityLogRepository;
 use Tests\App\ActivityLogging\Infrastructure\Double\FakeTargetPageRepository;
@@ -98,6 +99,28 @@ final class GetActivityLogChangesProviderLogicTest extends TestCase
 
         self::assertSame(ActionEnum::Update, $output->action);
         self::assertEquals([new ActivityLogFieldChangeOutput('command_line', 'v1', 'v2')], $output->changes);
+    }
+
+    #[DataProvider('provideActionsWithoutChanges')]
+    public function testItDoesNotReadTheHistoryOfALogThatListsNoChange(ActionEnum $action): void
+    {
+        $this->log(ActionEnum::Add, ['command_line' => 'v1'], 1000);
+        $withoutChanges = $this->log($action, ['command_line' => 'v2'], 2000);
+
+        self::assertSame([], $this->provide($withoutChanges->id()->value)->changes);
+        self::assertSame([], $this->repository->requestedHistories);
+    }
+
+    /**
+     * @return iterable<string, array{ActionEnum}>
+     */
+    public static function provideActionsWithoutChanges(): iterable
+    {
+        yield 'delete' => [ActionEnum::Delete];
+
+        yield 'enable' => [ActionEnum::Enable];
+
+        yield 'disable' => [ActionEnum::Disable];
     }
 
     public function testItRejectsAnUnknownLog(): void

@@ -39,6 +39,9 @@ final class FakeActivityLogRepository implements ActivityLogRepository
     /** @var list<ActivityLogCriteria> */
     public array $requestedCriteria = [];
 
+    /** @var list<ActivityLog> the logs whose history was read */
+    public array $requestedHistories = [];
+
     public function add(ActivityLog ...$activityLogs): void
     {
         foreach ($activityLogs as $activityLog) {
@@ -80,6 +83,7 @@ final class FakeActivityLogRepository implements ActivityLogRepository
      */
     public function findHistory(ActivityLog $log): Collection
     {
+        $this->requestedHistories[] = $log;
         $history = array_filter(
             $this->activityLogs,
             static fn (ActivityLog $entry): bool => $entry->target->id->value === $log->target->id->value

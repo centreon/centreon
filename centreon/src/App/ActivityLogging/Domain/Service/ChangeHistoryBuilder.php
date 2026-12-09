@@ -54,6 +54,14 @@ final readonly class ChangeHistoryBuilder
     }
 
     /**
+     * Whether the log can list a change: a delete, an enable or a disable never does, so its history need not be read.
+     */
+    public function canListChanges(ActivityLog $log): bool
+    {
+        return ! in_array($log->action, self::ACTIONS_WITHOUT_CHANGES, true);
+    }
+
+    /**
      * @param Collection<ActivityLog> $history the logs of the same target, oldest first, up to and including $log
      *
      * @return list<FieldChange> in the order the log recorded its fields, then the removed macros
@@ -80,7 +88,7 @@ final readonly class ChangeHistoryBuilder
             $previousValues = $this->withoutForgottenMacros($entry, $previousValues);
         }
 
-        if (in_array($log->action, self::ACTIONS_WITHOUT_CHANGES, true)) {
+        if (! $this->canListChanges($log)) {
             return [];
         }
 
