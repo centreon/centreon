@@ -86,7 +86,7 @@ final class PollerActivityLogFactoryTest extends TestCase
         self::assertSame(42, $activityLog->target->id->value);
         self::assertSame('MyPoller', $activityLog->target->name->value);
         self::assertSame(TargetTypeEnum::Poller, $activityLog->target->type);
-        self::assertSame(1, $activityLog->actor->id->value);
+        self::assertSame(1, $activityLog->actor?->id->value);
         self::assertSame($firedAt, $activityLog->performedAt);
         self::assertSame([
             'ns_name' => 'MyPoller',

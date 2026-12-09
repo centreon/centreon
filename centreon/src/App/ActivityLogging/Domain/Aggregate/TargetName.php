@@ -30,6 +30,6 @@ final readonly class TargetName
     public function __construct(
         public string $value,
     ) {
-        Assert::lengthBetween($value, 1, 255);
+        Assert::lengthBetween($value, 0, 255);
     }
 }
