@@ -36,7 +36,7 @@ use App\Shared\Domain\Collection;
 final readonly class CreateServiceGroupCommand
 {
     /**
-     * @param ActingUser $actor whose scope bounds the services, and whose access is extended to the new group
+     * @param ActingUser $actor whose scope bounds the services
      * @param Collection<ServiceId> $serviceIds each stored on the lowest host the actor sees it on
      * @param Collection<ServiceTemplatePair> $serviceTemplates
      * @param Collection<AccessGroupId> $resourceAccessRuleIds read on a Cloud platform only
