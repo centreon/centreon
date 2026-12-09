@@ -20,8 +20,6 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 
 This applies to every new repository file and to every new method, including a new method in an existing repository whose neighbours log the failure. In an existing method that is not rewritten, a touched log line follows [ADR-0016](0016-core-log-src-core-through-adaptation-logger.md).
 
-An example is in [database.md](../database.md#3-repository-failure).
-
 ## Consequences
 
 - A repository failure surfaces once, as a typed `RepositoryException`, at the layer that can decide what to do with it: log it, translate it or let it propagate.
@@ -35,3 +33,7 @@ An example is in [database.md](../database.md#3-repository-failure).
 
 - `src/Core` is fully migrated to `src/App`.
 - `RepositoryException` is replaced by another typed failure.
+
+## Relates to
+
+- [database.md — 3. Repository failure](../guide/database.md#3-repository-failure)
