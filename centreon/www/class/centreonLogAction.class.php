@@ -19,6 +19,8 @@
  *
  */
 
+use Core\ActionLog\Domain\Model\ActionLog;
+
 require_once __DIR__ . '/centreonAuth.class.php';
 
 /**
@@ -368,7 +370,9 @@ class CentreonLogAction
             if ($result = $macroPasswordStatement->fetch(PDO::FETCH_ASSOC)) {
                 $macroPasswordRef = explode(',', $result['field_value']);
             }
+            $rowFieldNames = [];
             while ($field = $DBRESULT2->fetch(PDO::FETCH_ASSOC)) {
+                $rowFieldNames[$field['field_name']] = true;
                 switch ($field['field_name']) {
                     case 'macroValue':
                         /*
@@ -414,7 +418,7 @@ class CentreonLogAction
                             $list_modifications[$i]['field_value_after'] = self::PASSWORD_AFTER;
                         }
                     }
-                } elseif (isset($ref[$field['field_name']]) && $ref[$field['field_name']] != $field['field_value']) {
+                } elseif (isset($ref[$field['field_name']]) && $ref[$field['field_name']] !== $field['field_value']) {
                     $list_modifications[$i]['action_log_id'] = $field['action_log_id'];
                     $list_modifications[$i]['field_name'] = $field['field_name'];
                     $list_modifications[$i]['field_value_before'] = $ref[$field['field_name']];
@@ -429,6 +433,17 @@ class CentreonLogAction
                 }
                 $ref[$field['field_name']] = $field['field_value'];
                 $i++;
+            }
+            if (isset($rowFieldNames['macroInput'])) {
+                $i = $this->reconcileMacroKeys($ref, $rowFieldNames, $row['action_log_id'], $list_modifications, $i);
+            } elseif ($row['action_type'] === ActionLog::ACTION_TYPE_CHANGE) {
+                // A change that does not log the macros (the legacy form once they are all removed, a partial update)
+                // may have changed them: their last values must not be shown as the "before" of a later line.
+                $ref = array_filter(
+                    $ref,
+                    static fn (string $fieldName): bool => ! str_starts_with($fieldName, 'macro_'),
+                    ARRAY_FILTER_USE_KEY,
+                );
             }
         }
 
@@ -548,5 +563,50 @@ class CentreonLogAction
         }
 
         return $info;
+    }
+
+    /**
+     * The configuration API logs each macro value under its own `macro_<NAME>` key, the legacy form does not. On a
+     * line that logs the macros (it has `macroInput`), the last value of a macro key the line lacks is forgotten, so
+     * that it is never shown as the "before" of a later line:
+     * - when the line has every macro of the object (it has a macro key, or no macro at all), that macro was
+     *   removed: its removal is listed;
+     * - otherwise it is a line of the legacy form, which may have changed the value: the next macro key is shown as
+     *   new rather than with an outdated "before".
+     *
+     * @param array<string, string> $ref the last value of each field, the line's included
+     * @param array<string, true> $rowFieldNames the fields of the line
+     * @param int|string $actionLogId
+     * @param array<int, array<string, mixed>> $listModifications
+     * @param int $index the next index of $listModifications
+     *
+     * @return int the next index of $listModifications
+     */
+    private function reconcileMacroKeys(
+        array &$ref,
+        array $rowFieldNames,
+        int|string $actionLogId,
+        array &$listModifications,
+        int $index,
+    ): int {
+        $hasEveryMacro = $ref['macroInput'] === ''
+            || array_any(array_keys($rowFieldNames), static fn (string $name): bool => str_starts_with($name, 'macro_'));
+        foreach (array_keys($ref) as $fieldName) {
+            if (! str_starts_with($fieldName, 'macro_') || isset($rowFieldNames[$fieldName])) {
+                continue;
+            }
+            if ($hasEveryMacro && $ref[$fieldName] !== '') {
+                $listModifications[$index] = [
+                    'action_log_id' => $actionLogId,
+                    'field_name' => $fieldName,
+                    'field_value_before' => $ref[$fieldName],
+                    'field_value_after' => '',
+                ];
+                $index++;
+            }
+            unset($ref[$fieldName]);
+        }
+
+        return $index;
     }
 }
