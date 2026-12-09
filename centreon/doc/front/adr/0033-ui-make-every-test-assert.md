@@ -24,3 +24,7 @@ Every browser test file of the package calls **`expect.hasAssertions()` in a `be
 ## When to Amend
 
 - The runner enforces assertions by configuration; the call then goes.
+
+## Relates to
+
+- [MIGRATING_FROM_CYPRESS.md — Cypress retries, rstest does not](../../../test-setup/MIGRATING_FROM_CYPRESS.md#cypress-retries-rstest-does-not)
