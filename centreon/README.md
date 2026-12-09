@@ -46,8 +46,6 @@ We want to thank all [reporters and pentesters](https://github.com/centreon/.git
 
 Please read [CONTRIBUTING.md](https://github.com/centreon/.github/blob/master/CONTRIBUTING.md) for details on our code of conduct, bug report, feature request and the process for submitting pull requests for us.
 
-Before changing the code, read [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md) and the [documentation map](doc/documentation.md).
-
 <h2> License </h2>
 
 This project is licensed under the Apache 2.0 License - see the [LICENSE.md](LICENSE.md) file for details

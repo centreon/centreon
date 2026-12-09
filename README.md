@@ -44,10 +44,6 @@ Please read
 for details on our code of conduct, bug report, feature request and the process
 for submitting pull requests for us.
 
-Before changing the code, read [centreon/AGENTS.md](centreon/AGENTS.md),
-[centreon/ARCHITECTURE.md](centreon/ARCHITECTURE.md) and the
-[documentation map](centreon/doc/documentation.md).
-
 <h4> Security Acknowledgement page </h4>
 
 We want to thank all [reporters and pentesters](https://github.com/centreon/.github/blob/master/SECURITY.md) who help us improve our product each day.
