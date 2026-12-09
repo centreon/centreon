@@ -213,21 +213,13 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
           PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "true"
 
+      # Pinned to the commit under review: back to @pulp/v1 once it is released.
       - name: Install Cypress binary
-        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
-        env:
-          MODULE_NAME: ${{ inputs.module_name }}
-          # cypress verify defaults to 30 s, too short on a slow runner.
-          CYPRESS_VERIFY_TIMEOUT: "60000"
-          PULP_CONTENT_URL: ${{ vars.PULP_CONTENT_URL }}
-          PULP_OIDC_AUDIENCE: ${{ vars.PULP_OIDC_AUDIENCE }}
+        uses: centreon/github-actions/pulp/cypress-binary@4e2645ff5297da297f48b98b960cafab539f52e9 # pulp/v1
         with:
-          timeout_seconds: 300
-          max_attempts: 10
-          retry_wait_seconds: 30
-          # A download timeout must be retried too, not only an error exit.
-          retry_on: any
-          command: cd "$MODULE_NAME/tests/e2e" && "$GITHUB_WORKSPACE/.github/scripts/cypress-binary-install.sh"
+          working_directory: ${{ inputs.module_name }}/tests/e2e
+          pulp_content_url: ${{ vars.PULP_CONTENT_URL }}
+          audience: ${{ vars.PULP_OIDC_AUDIENCE }}
 
       - name: Move packages
         if: "${{ inputs.package_cache_key != '' && inputs.package_directory != '' && contains(matrix.feature, 'platform-') }}"
