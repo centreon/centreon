@@ -40,7 +40,7 @@ final class DatasetFilterTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{?string, string}>
+     * @return iterable<string, array{?string, ?string}>
      */
     public static function provideResourceIds(): iterable
     {
@@ -58,13 +58,13 @@ final class DatasetFilterTest extends TestCase
 
         yield 'not a number' => ['7abc', '7abc,7'];
 
-        yield 'empty' => ['', ',7'];
+        yield 'empty: every resource, left as stored' => ['', null];
 
-        yield 'unset' => [null, ',7'];
+        yield 'unset: every resource, left as stored' => [null, null];
     }
 
     #[DataProvider('provideResourceIds')]
-    public function testItAddsTheResourceIdOnceAndDropsDuplicates(?string $stored, string $expected): void
+    public function testItAddsTheResourceIdOnceAndDropsDuplicates(?string $stored, ?string $expected): void
     {
         self::assertSame($expected, $this->filter(resourceIds: $stored)->resourceIdsWith(7));
     }
