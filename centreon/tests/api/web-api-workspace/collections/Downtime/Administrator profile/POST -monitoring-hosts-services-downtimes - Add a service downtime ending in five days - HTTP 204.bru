@@ -1,0 +1,36 @@
+meta {
+  name: POST /monitoring/hosts/services/downtimes - Add a service downtime ending in five days - HTTP 204
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrlWeb}}/monitoring/hosts/{{Host1Id}}/services/{{Service1Id}}/downtimes
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "comment": "{{DowntimeToken}} in five days",
+    "start_time": "{{DowntimeStart}}",
+    "end_time": "{{DowntimeFiveDaysEnd}}",
+    "is_fixed": true,
+    "duration": 3600
+  }
+}
+
+assert {
+  res.status: eq 204
+}
+
+tests {
+  test("The service downtime is submitted", function () {
+    expect(res.getBody()).to.be.empty;
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

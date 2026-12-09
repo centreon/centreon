@@ -1,0 +1,29 @@
+meta {
+  name: GET /monitoring/downtimes - Filter end_time lower or equal to a timestamp string - HTTP 200
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrlWeb}}/monitoring/downtimes?search={"$and":[{"comment":{"$rg":"^{{DowntimeToken}}"}},{"end_time":{"$le":"{{DowntimeThresholdTimestamp}}"}}]}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("A digit string is read as a timestamp", function () {
+    const body = res.getBody();
+    expect(body).to.have.property("result").that.is.an("array");
+    const comments = body.result.map((downtime) => downtime.comment);
+    expect(comments).to.eql([bru.getEnvVar("DowntimeToken") + " tomorrow"]);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

@@ -1,0 +1,36 @@
+meta {
+  name: GET /monitoring/downtimes - Both downtimes of the run are listed - HTTP 200
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrlWeb}}/monitoring/downtimes?search={"comment":{"$rg":"^{{DowntimeToken}}"}}&sort_by={"end_time":"ASC"}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("Engine and Broker stored both downtimes", function () {
+    const body = res.getBody();
+    expect(body).to.have.property("result").that.is.an("array");
+    const comments = body.result.map((downtime) => downtime.comment);
+    expect(comments).to.eql([bru.getEnvVar("DowntimeToken") + " tomorrow", bru.getEnvVar("DowntimeToken") + " in five days"]);
+  });
+  test("The downtime ids are kept for the cleanup", function () {
+    const body = res.getBody();
+    if (body.result.length === 2) {
+      bru.setEnvVar("Downtime1Id", body.result[0].id);
+      bru.setEnvVar("Downtime2Id", body.result[1].id);
+    }
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

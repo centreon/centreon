@@ -1,0 +1,43 @@
+meta {
+  name: GET /monitoring/hosts - Find the central host - HTTP 200
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrlWeb}}/monitoring/hosts?search={"host.name":"{{DowntimeHostName}}"}
+  body: none
+  auth: inherit
+}
+
+script:pre-request {
+  // Values shared by the whole run: a unique comment prefix and the downtime bounds
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const tomorrowEnd = Math.floor((now + day) / 1000) * 1000;
+  bru.setEnvVar("DowntimeToken", "qa-downtime-" + now);
+  bru.setEnvVar("DowntimeStart", iso(now));
+  bru.setEnvVar("DowntimeTomorrowEnd", iso(tomorrowEnd));
+  bru.setEnvVar("DowntimeTomorrowEndTimestamp", tomorrowEnd / 1000);
+  bru.setEnvVar("DowntimeFiveDaysEnd", iso(now + 5 * day));
+  bru.setEnvVar("DowntimeThresholdDate", iso(now + 3 * day).slice(0, 10));
+  bru.setEnvVar("DowntimeThresholdTimestamp", Math.floor((now + 3 * day) / 1000));
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("The central host is monitored", function () {
+    const body = res.getBody();
+    expect(body.result).to.be.an("array").that.has.lengthOf(1);
+    bru.setEnvVar("Host1Id", body.result[0].id);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

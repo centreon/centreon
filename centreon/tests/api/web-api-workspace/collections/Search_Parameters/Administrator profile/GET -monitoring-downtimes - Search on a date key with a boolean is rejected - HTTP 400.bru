@@ -1,0 +1,28 @@
+meta {
+  name: GET /monitoring/downtimes - Search on a date key with a boolean is rejected - HTTP 400
+  type: http
+  seq: 49
+}
+
+get {
+  url: {{baseUrlWeb}}/monitoring/downtimes?search={"end_time":{"$le":true}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 400
+}
+
+tests {
+  test("The invalid date is rejected with an explicit message", function () {
+    const body = res.getBody();
+    expect(body).to.not.have.property("result");
+    expect(body.message).to.eql("Invalid date: bool given");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

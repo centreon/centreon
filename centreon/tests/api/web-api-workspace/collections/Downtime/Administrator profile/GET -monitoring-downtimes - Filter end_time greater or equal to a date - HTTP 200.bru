@@ -1,0 +1,29 @@
+meta {
+  name: GET /monitoring/downtimes - Filter end_time greater or equal to a date - HTTP 200
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrlWeb}}/monitoring/downtimes?search={"$and":[{"comment":{"$rg":"^{{DowntimeToken}}"}},{"end_time":{"$ge":"{{DowntimeThresholdDate}}"}}]}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("Only the downtime ending after the date is returned", function () {
+    const body = res.getBody();
+    expect(body).to.have.property("result").that.is.an("array");
+    const comments = body.result.map((downtime) => downtime.comment);
+    expect(comments).to.eql([bru.getEnvVar("DowntimeToken") + " in five days"]);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

@@ -1,0 +1,37 @@
+meta {
+  name: POST /monitoring/hosts/downtimes - Add a host downtime ending tomorrow - HTTP 204
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrlWeb}}/monitoring/hosts/{{Host1Id}}/downtimes
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "comment": "{{DowntimeToken}} tomorrow",
+    "start_time": "{{DowntimeStart}}",
+    "end_time": "{{DowntimeTomorrowEnd}}",
+    "is_fixed": true,
+    "duration": 3600,
+    "with_services": false
+  }
+}
+
+assert {
+  res.status: eq 204
+}
+
+tests {
+  test("The host downtime is submitted", function () {
+    expect(res.getBody()).to.be.empty;
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
