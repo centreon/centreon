@@ -60,6 +60,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class DbalServiceGroupRepository extends DbalRepository implements ServiceGroupRepository
 {
     use DbalCriteriaApplierTrait;
+    use RemovesEmptiedDependenciesTrait;
     public const TABLE_NAME = 'servicegroup';
     private const COLUMNS = ['sg.sg_id', 'sg.sg_name', 'sg.sg_alias', 'sg.sg_comment', 'sg.geo_coords', 'sg.sg_activate'];
 
@@ -292,6 +293,19 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
     public function findPollerIdsToFlagWhateverItsStatus(ServiceGroupId $id): Collection
     {
         return $this->findPollerIds($id, whateverItsStatus: true);
+    }
+
+    public function remove(ServiceGroup $serviceGroup): void
+    {
+        $id = $serviceGroup->id()->value;
+        $parentDependencyIds = $this->findDependencyIds('dependency_servicegroupParent_relation', 'servicegroup_sg_id', $id);
+
+        $qb = $this->connection->createQueryBuilder();
+        $qb->delete(self::TABLE_NAME)
+            ->where($qb->expr()->eq('sg_id', $qb->createNamedParameter($id, ParameterType::INTEGER)))
+            ->executeStatement();
+
+        $this->deleteDependenciesWithoutMember('dependency_servicegroupParent_relation', $parentDependencyIds);
     }
 
     /**

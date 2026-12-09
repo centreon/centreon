@@ -67,6 +67,9 @@ final class FakeServiceGroupRepository implements ServiceGroupRepository
     /** @var list<ServiceGroup> what update() stored, in order */
     public array $updated = [];
 
+    /** @var list<ServiceGroup> what remove() deleted, in order */
+    public array $removed = [];
+
     public function __construct()
     {
         $this->result = new Collection([], ServiceGroup::class);
@@ -158,5 +161,11 @@ final class FakeServiceGroupRepository implements ServiceGroupRepository
             array_map(static fn (int $pollerId): PollerId => new PollerId($pollerId), $this->pollerIdsToFlagWhateverItsStatus[$id->value] ?? []),
             PollerId::class,
         );
+    }
+
+    public function remove(ServiceGroup $serviceGroup): void
+    {
+        $this->removed[] = $serviceGroup;
+        unset($this->stored[$serviceGroup->id()->value]);
     }
 }

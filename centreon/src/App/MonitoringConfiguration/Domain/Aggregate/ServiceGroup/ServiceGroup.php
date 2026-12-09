@@ -78,6 +78,23 @@ final class ServiceGroup extends AggregateRoot
         );
     }
 
+    /**
+     * A new group, without id until it is stored, with every value and relation of this one under another name.
+     */
+    public function duplicate(ServiceGroupName $name): self
+    {
+        return new self(
+            id: null,
+            name: $name,
+            alias: $this->alias,
+            geoCoordinates: $this->geoCoordinates,
+            comment: $this->comment,
+            isActivated: $this->isActivated,
+            services: $this->services,
+            serviceTemplates: $this->serviceTemplates,
+        );
+    }
+
     public function rename(ServiceGroupName $name): void
     {
         $this->name = $name;
