@@ -397,10 +397,15 @@ const initializeDataFiles = (): void => {
   cy.log('JSON file generated successfully.');
 };
 
+// Counts the seeded services (service_13..999) that reached a confirmed state.
+const getConfirmedServicesCountQuery = (): string =>
+  `SELECT COUNT(resource_id) AS count_services FROM resources WHERE enabled = 1 AND type = 0 AND name REGEXP '^service_[0-9]+$' AND CAST(SUBSTRING(name, 9) AS UNSIGNED) BETWEEN 13 AND 999 AND status = 0 AND status_confirmed = 1`;
+
 export {
   createNotification,
   editNotification,
   enableNotificationFeature,
+  getConfirmedServicesCountQuery,
   initializeDataFiles,
   notificationSentCheck,
   notificationSentCount,

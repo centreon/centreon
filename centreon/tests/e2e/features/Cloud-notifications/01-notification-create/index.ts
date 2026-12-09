@@ -11,6 +11,7 @@ import {
 import data from '../../../fixtures/notifications/data-for-notification.json';
 import {
   enableNotificationFeature,
+  getConfirmedServicesCountQuery,
   initializeDataFiles,
   notificationSentCheck,
   notificationSentCount,
@@ -256,7 +257,7 @@ When('the hard state has been reached', () => {
           cy
             .requestOnDatabase({
               database: 'centreon_storage',
-              query: `SELECT COUNT(resource_id) AS count_services FROM resources WHERE enabled = 1 AND type = 0 AND name REGEXP '^service_[0-9]+$' AND CAST(SUBSTRING(name, 9) AS UNSIGNED) BETWEEN 13 AND 999 AND status = 0 AND status_confirmed = 1`
+              query: getConfirmedServicesCountQuery()
             })
             .then(([rows]) => {
               if (rows[0].count_services >= 987) {
