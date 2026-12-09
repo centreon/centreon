@@ -47,10 +47,14 @@ final readonly class DatasetFilter
 
     /**
      * The stored list without its duplicate entries, plus the given id when no entry equals it numerically.
-     * An empty list keeps its single empty entry, so it gains a leading comma.
+     * Null when the list is empty or unset: the filter grants every resource of its type and stays as stored.
      */
-    public function resourceIdsWith(int $resourceId): string
+    public function resourceIdsWith(int $resourceId): ?string
     {
+        if (($this->resourceIds ?? '') === '') {
+            return null;
+        }
+
         $entries = array_values(array_unique(explode(',', $this->resourceIds ?? '')));
 
         foreach ($entries as $entry) {

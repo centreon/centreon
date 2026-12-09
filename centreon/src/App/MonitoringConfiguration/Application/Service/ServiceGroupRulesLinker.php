@@ -46,7 +46,8 @@ final readonly class ServiceGroupRulesLinker
 
     /**
      * The group leaves every dataset, then joins, for each rule, the service group filter of the rule's highest
-     * dataset holding one, or a new dataset of its own. Its id stays in the filters of the rules it leaves.
+     * dataset holding one, or a new dataset of its own. Its id stays in the filters of the rules it leaves, and is
+     * not added to a filter granting every service group.
      *
      * @param Collection<AccessGroupId> $ruleIds
      */
@@ -69,7 +70,10 @@ final readonly class ServiceGroupRulesLinker
             }
 
             $this->datasetRepository->linkServiceGroup($serviceGroupFilter->datasetId, $serviceGroupId);
-            $this->datasetRepository->updateFilterResourceIds($serviceGroupFilter->id, $serviceGroupFilter->resourceIdsWith($serviceGroupId->value));
+            $resourceIds = $serviceGroupFilter->resourceIdsWith($serviceGroupId->value);
+            if ($resourceIds !== null) {
+                $this->datasetRepository->updateFilterResourceIds($serviceGroupFilter->id, $resourceIds);
+            }
         }
     }
 

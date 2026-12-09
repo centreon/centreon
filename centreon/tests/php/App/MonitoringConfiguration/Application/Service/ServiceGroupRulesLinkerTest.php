@@ -93,6 +93,29 @@ final class ServiceGroupRulesLinkerTest extends TestCase
         self::assertCount($datasetCount, $this->datasets->datasets);
     }
 
+    /**
+     * @return iterable<string, array{?string}>
+     */
+    public static function provideEveryServiceGroupLists(): iterable
+    {
+        yield 'empty' => [''];
+
+        yield 'unset' => [null];
+    }
+
+    #[DataProvider('provideEveryServiceGroupLists')]
+    public function testAFilterGrantingEveryServiceGroupIsLinkedButLeftAsStored(?string $stored): void
+    {
+        $datasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_1');
+        $filterId = $this->datasets->seedFilter($datasetId, 'servicegroup', $stored);
+
+        $this->link([self::RULE_ID]);
+
+        self::assertSame([[$datasetId, self::GROUP_ID]], $this->datasets->serviceGroupLinks);
+        self::assertSame($stored, $this->datasets->filters[$filterId]['resourceIds']);
+        self::assertCount(1, $this->datasets->datasets);
+    }
+
     public function testAFilterOnServiceGroupsAtAChildLevelCountsToo(): void
     {
         $datasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_1');
