@@ -88,14 +88,14 @@ switch ($_POST['action'] ?? '') {
 
         try {
             // Never a path from the request: a module directory name only.
-            $module = preg_match('/^[\w-]+$/D', $id) === 1 ? $moduleService->getDetail($id, ModuleSource::TYPE) : null;
-            if (! $module instanceof Module) {
-                ob_end_clean();
-                echo json_encode(['result' => 0, 'warning' => true, 'msg' => 'Module not found'], JSON_THROW_ON_ERROR);
+            $isFound = preg_match('/^[\w-]+$/D', $id) === 1;
+            $isUpdated = $isFound && $moduleChangeGuard->withLock(static function () use ($moduleChangeGuard, $cacheClearer, $moduleService, $id, $logFailure, &$isFound): void {
+                // Under the lock: the installed modules are read once, then reused by the dependency traversal.
+                $isFound = $moduleService->getDetail($id, ModuleSource::TYPE) instanceof Module;
+                if (! $isFound) {
+                    return;
+                }
 
-                break;
-            }
-            $isUpdated = $moduleChangeGuard->withLock(static function () use ($moduleChangeGuard, $cacheClearer, $moduleService, $id, $logFailure): void {
                 $clearsCache = ! $moduleChangeGuard->deferCacheClear($id);
                 try {
                     $cacheClearer->suspended(static fn () => $moduleService->updateIfOutdated($id, ModuleSource::TYPE));
@@ -110,6 +110,12 @@ switch ($_POST['action'] ?? '') {
                     }
                 }
             });
+            if (! $isFound) {
+                ob_end_clean();
+                echo json_encode(['result' => 0, 'warning' => true, 'msg' => 'Module not found'], JSON_THROW_ON_ERROR);
+
+                break;
+            }
             if (! $isUpdated) {
                 ob_end_clean();
                 // Blocking: going on would clear the cache under the running update.
