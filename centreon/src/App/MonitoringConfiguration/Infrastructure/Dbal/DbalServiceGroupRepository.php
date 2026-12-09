@@ -23,9 +23,12 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
+use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceGroupCriteria;
 use App\MonitoringConfiguration\Domain\Repository\ServiceGroupRepository;
 use App\Security\Domain\Aggregate\ActingUser;
@@ -189,6 +192,107 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
             'services' => $this->findRelationRows($id, hostRegister: '1', serviceRegister: '1'),
             'service_templates' => $this->findRelationRows($id, hostRegister: '0', serviceRegister: '0'),
         ]);
+    }
+
+    public function isNameUsed(ServiceGroupName $name): bool
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('1')
+            ->from(self::TABLE_NAME, 'sg')
+            ->where($qb->expr()->eq('sg.sg_name', $qb->createNamedParameter($name->value)))
+            ->setMaxResults(1);
+
+        return $qb->executeQuery()->fetchOne() !== false;
+    }
+
+    public function add(ServiceGroup $serviceGroup): void
+    {
+        $this->connection->insert(self::TABLE_NAME, [
+            'sg_name' => $serviceGroup->name->value,
+            'sg_alias' => $serviceGroup->alias?->value,
+            'sg_comment' => $serviceGroup->comment?->value,
+            'geo_coords' => $serviceGroup->geoCoordinates,
+            'sg_activate' => $serviceGroup->isActivated ? '1' : '0',
+        ]);
+
+        $id = (int) $this->connection->lastInsertId();
+        if ($id === 0) {
+            throw new \RuntimeException(sprintf('Unable to retrieve last insert ID for "%s".', self::TABLE_NAME));
+        }
+        $this->setId($serviceGroup, new ServiceGroupId($id));
+
+        $rows = [
+            ...array_map(
+                static fn (HostServicePair $pair): array => [$pair->hostId->value, $pair->serviceId->value],
+                array_values($serviceGroup->services->toArray()),
+            ),
+            ...array_map(
+                static fn (ServiceTemplatePair $pair): array => [$pair->hostTemplateId->value, $pair->serviceTemplateId->value],
+                array_values($serviceGroup->serviceTemplates->toArray()),
+            ),
+        ];
+        foreach ($rows as [$hostId, $serviceId]) {
+            $this->connection->insert('servicegroup_relation', [
+                'servicegroup_sg_id' => $id,
+                'host_host_id' => $hostId,
+                'service_service_id' => $serviceId,
+            ]);
+        }
+    }
+
+    public function findPollerIdsToFlag(ServiceGroupId $id): Collection
+    {
+        // UNION dedupes, so a template loop cannot recurse forever. A disabled template stops the descent.
+        $sql = <<<'SQL'
+            WITH RECURSIVE group_rows AS (
+                SELECT sgr.host_host_id, sgr.hostgroup_hg_id, s.service_id, s.service_register
+                FROM servicegroup_relation sgr
+                INNER JOIN servicegroup sg ON sg.sg_id = sgr.servicegroup_sg_id AND sg.sg_activate = '1'
+                INNER JOIN service s ON s.service_id = sgr.service_service_id AND s.service_activate = '1'
+                WHERE sgr.servicegroup_sg_id = :id
+            ),
+            inheritors (id, register) AS (
+                SELECT s.service_id, s.service_register
+                FROM service s
+                INNER JOIN group_rows gr ON gr.service_id = s.service_template_model_stm_id AND gr.service_register = '0'
+                WHERE s.service_activate = '1'
+                UNION
+                SELECT s.service_id, s.service_register
+                FROM service s
+                INNER JOIN inheritors i ON i.id = s.service_template_model_stm_id AND i.register = '0'
+                WHERE s.service_activate = '1'
+            ),
+            group_hosts (id) AS (
+                SELECT gr.host_host_id
+                FROM group_rows gr
+                WHERE gr.service_register != '0' AND gr.hostgroup_hg_id IS NULL
+                UNION
+                SELECT hgr.host_host_id
+                FROM group_rows gr
+                INNER JOIN hostgroup hg ON hg.hg_id = gr.hostgroup_hg_id AND hg.hg_activate = '1'
+                INNER JOIN hostgroup_relation hgr ON hgr.hostgroup_hg_id = hg.hg_id
+                WHERE gr.service_register != '0'
+                UNION
+                SELECT hsr.host_host_id
+                FROM inheritors i
+                INNER JOIN host_service_relation hsr ON hsr.service_service_id = i.id
+                WHERE i.register != '0'
+            )
+            SELECT DISTINCT nhr.nagios_server_id
+            FROM group_hosts gh
+            INNER JOIN host h ON h.host_id = gh.id AND h.host_activate = '1'
+            INNER JOIN ns_host_relation nhr ON nhr.host_host_id = h.host_id
+            ORDER BY nhr.nagios_server_id
+            SQL;
+
+        /** @var list<int|string> $pollerIds */
+        $pollerIds = $this->connection->executeQuery($sql, ['id' => $id->value], ['id' => ParameterType::INTEGER])
+            ->fetchFirstColumn();
+
+        return new Collection(
+            array_map(static fn (int|string $pollerId): PollerId => new PollerId((int) $pollerId), $pollerIds),
+            PollerId::class,
+        );
     }
 
     private function createNamedGroupsQuery(): QueryBuilder
