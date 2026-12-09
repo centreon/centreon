@@ -110,10 +110,12 @@ final class DbalServiceGroupRepositoryUpdateTest extends KernelTestCase
         $keptTemplateId = $this->insertService('kept-tpl', register: '0');
         $lostTemplateId = $this->insertService('lost-tpl', register: '0');
         $newTemplateId = $this->insertService('new-tpl', register: '0');
+        $otherHostId = $this->insertHost('h2');
         $this->linkServiceGroup($id, $hostId, $keptId);
         $this->linkServiceGroup($id, $hostId, $keptId);
         $this->linkServiceGroup($id, $hostId, $lostId);
         $this->linkServiceGroup($id, $hostId, $lostId);
+        $this->linkServiceGroup($id, $otherHostId, $lostId);
         $this->linkServiceGroup($id, null, $keptId, $hostGroupId);
         $this->linkServiceGroup($id, $hostId, $metaId);
         $this->linkServiceGroup($id, $hostId, $keptTemplateId);
@@ -124,6 +126,7 @@ final class DbalServiceGroupRepositoryUpdateTest extends KernelTestCase
         $group->replaceServices(new Collection([
             new HostServicePair(new HostId($hostId), new ServiceId($keptId)),
             new HostServicePair(new HostId($hostId), new ServiceId($newId)),
+            new HostServicePair(new HostId($otherHostId), new ServiceId($lostId)),
         ], HostServicePair::class));
         $group->replaceServiceTemplates(new Collection([
             new ServiceTemplatePair(new HostTemplateId($hostTemplateId), new ServiceTemplateId($keptTemplateId)),
@@ -140,6 +143,7 @@ final class DbalServiceGroupRepositoryUpdateTest extends KernelTestCase
                 [$hostId, $keptTemplateId, null],
                 [$hostTemplateId, $keptTemplateId, null],
                 [$hostTemplateId, $newTemplateId, null],
+                [$otherHostId, $lostId, null],
                 [null, $keptId, $hostGroupId],
             ],
             array_map(
