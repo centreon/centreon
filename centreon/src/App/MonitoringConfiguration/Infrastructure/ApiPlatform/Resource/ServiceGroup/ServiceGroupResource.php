@@ -164,7 +164,6 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\Pa
                     . 'relation change only touches what the user can see of the group.',
                 responses: [
                     204 => new Model\Response('Service group updated'),
-                    400 => new Model\Response('The body is not a JSON object'),
                     401 => new Model\Response('Authentication required'),
                     403 => new Model\Response('You are not allowed to update service groups'),
                     404 => new Model\Response('Service group not found'),

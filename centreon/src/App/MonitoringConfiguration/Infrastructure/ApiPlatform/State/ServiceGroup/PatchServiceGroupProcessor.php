@@ -19,7 +19,6 @@
  *
  */
 
-
 declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup;
@@ -116,7 +115,8 @@ final readonly class PatchServiceGroupProcessor implements ProcessorInterface
                     static fn (int $id): AccessGroupId => new AccessGroupId($id),
                 )
                 : new NoValue(),
-            managesEveryRule: $this->isCloudPlatform && $this->security->isGranted(ResourceAccessRulePermissionEnum::CanReadAndWrite->value),
+            mayGiveEveryResourceAccessRule: $this->isCloudPlatform
+                && $this->security->isGranted(ResourceAccessRulePermissionEnum::CanReadAndWrite->value),
         ));
     }
 

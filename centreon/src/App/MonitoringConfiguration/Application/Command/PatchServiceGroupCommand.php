@@ -44,8 +44,7 @@ final readonly class PatchServiceGroupCommand
      * @param NoValue|ListChange<ServiceId> $serviceIds each given on the lowest host the actor sees it on
      * @param NoValue|ListChange<ServiceTemplatePair> $serviceTemplates
      * @param NoValue|ListChange<AccessGroupId> $resourceAccessRuleIds read on a Cloud platform only
-     * @param bool $managesEveryRule whether the actor sees every resource access rule, not only those they are a
-     *                               member of: a replacement keeps the rules they do not see
+     * @param bool $mayGiveEveryResourceAccessRule whether the actor may give any rule, not only the ones they are a member of
      */
     public function __construct(
         public ServiceGroupId $id,
@@ -58,7 +57,7 @@ final readonly class PatchServiceGroupCommand
         public NoValue|ListChange $serviceIds = new NoValue(),
         public NoValue|ListChange $serviceTemplates = new NoValue(),
         public NoValue|ListChange $resourceAccessRuleIds = new NoValue(),
-        public bool $managesEveryRule = false,
+        public bool $mayGiveEveryResourceAccessRule = false,
     ) {
     }
 }

@@ -174,18 +174,19 @@ final readonly class ServiceGroupRelationsUpdater
     }
 
     /**
-     * A given rule must exist; whether the actor may give it is checked before the change is sent. A removed rule
-     * must be one of the group's rules with a name. At least one rule remains.
+     * The given rules are ones the actor may give, as {@see ResourceAccessRuleGuard} checks first. A replacement keeps
+     * the rules the actor cannot see; a removed rule must be one of the group's rules with a name. At least one rule
+     * remains.
      *
      * @param ListChange<AccessGroupId> $change
-     * @param bool $managesEveryRule whether the actor sees every rule, not only those they are a member of
+     * @param bool $mayGiveEveryRule whether the actor sees every rule, not only the ones they are a member of
      *
      * @throws ResourceAccessRuleNotFoundException
      * @throws MissingResourceAccessRuleException
      *
      * @return Collection<AccessGroupId>
      */
-    public function resourceAccessRuleIds(ServiceGroupId $id, ListChange $change, ActingUser $actor, bool $managesEveryRule): Collection
+    public function resourceAccessRuleIds(ServiceGroupId $id, ListChange $change, ActingUser $actor, bool $mayGiveEveryRule): Collection
     {
         $criterion = $this->criterion('resourceAccessRuleIds', $change->mode);
         $stored = $this->keyedRuleIds($this->resourceAccessRepository->findRuleIdsByServiceGroup($id)->toArray());
@@ -202,15 +203,9 @@ final readonly class ServiceGroupRelationsUpdater
             }
             $ruleIds = array_diff_key($stored, $changed);
         } else {
-            $existing = $this->keyedRuleIds($this->resourceAccessRepository->findExistingRuleIds(new Collection(array_values($changed), AccessGroupId::class))->toArray());
-            $unknownIds = array_keys(array_diff_key($changed, $existing));
-            if ($unknownIds !== []) {
-                throw new ResourceAccessRuleNotFoundException($unknownIds, $criterion);
-            }
-
             $ruleIds = $change->mode === ListChangeModeEnum::Add
                 ? $stored + $changed
-                : $changed + array_diff_key($stored, $this->visibleRuleIds($named, $actor, $managesEveryRule));
+                : $changed + array_diff_key($stored, $this->visibleRuleIds($named, $actor, $mayGiveEveryRule));
         }
 
         if ($ruleIds === []) {
@@ -339,9 +334,9 @@ final readonly class ServiceGroupRelationsUpdater
      *
      * @return array<int, AccessGroupId>
      */
-    private function visibleRuleIds(array $named, ActingUser $actor, bool $managesEveryRule): array
+    private function visibleRuleIds(array $named, ActingUser $actor, bool $mayGiveEveryRule): array
     {
-        if ($managesEveryRule) {
+        if ($mayGiveEveryRule) {
             return $named;
         }
 

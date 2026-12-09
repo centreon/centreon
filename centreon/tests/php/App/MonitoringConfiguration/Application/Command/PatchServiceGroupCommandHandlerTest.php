@@ -26,6 +26,7 @@ namespace Tests\App\MonitoringConfiguration\Application\Command;
 use App\MonitoringConfiguration\Application\Command\ListChange;
 use App\MonitoringConfiguration\Application\Command\PatchServiceGroupCommand;
 use App\MonitoringConfiguration\Application\Command\PatchServiceGroupCommandHandler;
+use App\MonitoringConfiguration\Application\Service\ResourceAccessRuleGuard;
 use App\MonitoringConfiguration\Application\Service\ServiceGroupRelationsUpdater;
 use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
@@ -40,13 +41,17 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupDisabled;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupEnabled;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
+use App\MonitoringConfiguration\Domain\Exception\ResourceAccessRuleNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceGroupAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceGroupNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceNotFoundException;
 use App\MonitoringConfiguration\Domain\Model\ServiceChoice;
 use App\Security\Domain\Aggregate\AccessGroupId;
+use App\Security\Domain\Aggregate\AccessScope;
+use App\Security\Domain\Aggregate\ResourceAccessRule;
 use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Domain\Collection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeHostRepository;
@@ -270,6 +275,59 @@ final class PatchServiceGroupCommandHandlerTest extends TestCase
         self::assertSame([21, 22], $this->ruleIdValues($events[0]->resourceAccessRuleIds));
     }
 
+    /**
+     * @return iterable<string, array{ListChange<AccessGroupId>, string}>
+     */
+    public static function provideRuleChangesOfARuleTheActorMayNotGive(): iterable
+    {
+        yield 'replace' => [ListChange::replace([new AccessGroupId(20), new AccessGroupId(21)]), 'resourceAccessRuleIds'];
+
+        yield 'add' => [ListChange::add([new AccessGroupId(21)]), 'resourceAccessRuleIdsToAdd'];
+
+        yield 'remove' => [ListChange::remove([new AccessGroupId(21)]), 'resourceAccessRuleIdsToRemove'];
+    }
+
+    /**
+     * @param ListChange<AccessGroupId> $change
+     */
+    #[DataProvider('provideRuleChangesOfARuleTheActorMayNotGive')]
+    public function testOnCloudARestrictedActorMayNotTouchARuleTheyAreNotAMemberOf(ListChange $change, string $field): void
+    {
+        $this->resourceAccess->ruleIds = [20, 21];
+        $this->resourceAccess->resourceAccessRuleScope = AccessScope::restrictedTo(AccessGroupId::class, [new AccessGroupId(20)]);
+        $this->resourceAccess->serviceGroupRules[12] = [new ResourceAccessRule(new AccessGroupId(20), 'web'), new ResourceAccessRule(new AccessGroupId(21), 'db')];
+        $this->resourceAccess->serviceGroupRuleIds[12] = [20, 21];
+
+        try {
+            $this->handler(isCloudPlatform: true)(new PatchServiceGroupCommand(new ServiceGroupId(12), TestActingUsers::restricted(7), resourceAccessRuleIds: $change));
+            self::fail('A rule the actor may not give was accepted.');
+        } catch (ResourceAccessRuleNotFoundException $exception) {
+            self::assertSame([$field => [21]], $exception->criteria);
+        }
+        self::assertSame([], $this->repository->updated);
+        $this->assertNothingFired();
+    }
+
+    public function testOnCloudAnActorWhoMayGiveEveryRuleRemovesOneTheyAreNotAMemberOf(): void
+    {
+        $this->resourceAccess->ruleIds = [20, 21];
+        $this->resourceAccess->resourceAccessRuleScope = AccessScope::restrictedTo(AccessGroupId::class, [new AccessGroupId(20)]);
+        $this->resourceAccess->serviceGroupRules[12] = [new ResourceAccessRule(new AccessGroupId(20), 'web'), new ResourceAccessRule(new AccessGroupId(21), 'db')];
+        $this->resourceAccess->serviceGroupRuleIds[12] = [20, 21];
+
+        $this->handler(isCloudPlatform: true)(new PatchServiceGroupCommand(
+            new ServiceGroupId(12),
+            TestActingUsers::restricted(7),
+            resourceAccessRuleIds: ListChange::remove([new AccessGroupId(21)]),
+            mayGiveEveryResourceAccessRule: true,
+        ));
+
+        $events = $this->eventBus->getDispatchedEvents(ServiceGroupUpdated::class);
+        self::assertCount(1, $events);
+        self::assertNotNull($events[0]->newResourceAccessRuleIds);
+        self::assertSame([20], $this->ruleIdValues($events[0]->newResourceAccessRuleIds));
+    }
+
     private function assertNothingFired(): void
     {
         foreach ([ServiceGroupUpdated::class, ServiceGroupEnabled::class, ServiceGroupDisabled::class] as $eventClass) {
@@ -291,6 +349,7 @@ final class PatchServiceGroupCommandHandlerTest extends TestCase
                 $this->resourceAccess,
                 new AccessScopeResolver($this->resourceAccess),
             ),
+            new ResourceAccessRuleGuard($this->resourceAccess, new AccessScopeResolver($this->resourceAccess)),
             $this->resourceAccess,
             $this->eventBus,
             new MockClock(new \DateTimeImmutable('2026-12-09T11:00:00+00:00')),

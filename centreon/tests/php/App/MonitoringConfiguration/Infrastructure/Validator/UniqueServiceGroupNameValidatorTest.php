@@ -107,6 +107,7 @@ final class UniqueServiceGroupNameValidatorTest extends ConstraintValidatorTestC
     {
         $request = new Request();
         $request->attributes->set('id', $routeId);
+
         $this->requestStack->push($request);
     }
 }

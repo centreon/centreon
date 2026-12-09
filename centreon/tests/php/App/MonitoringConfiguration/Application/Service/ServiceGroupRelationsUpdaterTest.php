@@ -225,7 +225,7 @@ final class ServiceGroupRelationsUpdaterTest extends TestCase
         $this->resourceAccess->ruleIds = [20, 21, 22, 30];
         $this->resourceAccess->resourceAccessRuleScope = AccessScope::restrictedTo(AccessGroupId::class, [new AccessGroupId(20)]);
 
-        $result = $this->updater()->resourceAccessRuleIds(new ServiceGroupId(4), ListChange::replace([new AccessGroupId(30)]), TestActingUsers::restricted(7), managesEveryRule: false);
+        $result = $this->updater()->resourceAccessRuleIds(new ServiceGroupId(4), ListChange::replace([new AccessGroupId(30)]), TestActingUsers::restricted(7), mayGiveEveryRule: false);
 
         self::assertSame([30, 21, 22], $this->ruleIdValues($result));
     }
@@ -236,7 +236,7 @@ final class ServiceGroupRelationsUpdaterTest extends TestCase
         $this->resourceAccess->ruleIds = [20, 21, 22, 30];
         $this->resourceAccess->resourceAccessRuleScope = AccessScope::restrictedTo(AccessGroupId::class, []);
 
-        $result = $this->updater()->resourceAccessRuleIds(new ServiceGroupId(4), ListChange::replace([new AccessGroupId(30)]), TestActingUsers::restricted(7), managesEveryRule: true);
+        $result = $this->updater()->resourceAccessRuleIds(new ServiceGroupId(4), ListChange::replace([new AccessGroupId(30)]), TestActingUsers::restricted(7), mayGiveEveryRule: true);
 
         self::assertSame([30, 22], $this->ruleIdValues($result));
     }
@@ -251,18 +251,10 @@ final class ServiceGroupRelationsUpdaterTest extends TestCase
         self::assertSame([20, 22], $this->ruleIdValues($this->updater()->resourceAccessRuleIds(new ServiceGroupId(4), ListChange::remove([new AccessGroupId(21)]), $actor, false)));
     }
 
-    public function testAnUnknownRuleGivenOrARuleRemovedThatTheGroupDoesNotShowIsRefusedOnItsList(): void
+    public function testRemovingARuleTheGroupDoesNotShowIsRefused(): void
     {
         $this->seedRules();
-        $this->resourceAccess->ruleIds = [20, 21, 22];
         $actor = TestActingUsers::unrestricted();
-
-        try {
-            $this->updater()->resourceAccessRuleIds(new ServiceGroupId(4), ListChange::replace([new AccessGroupId(20), new AccessGroupId(99)]), $actor, false);
-            self::fail('The rules were accepted.');
-        } catch (ResourceAccessRuleNotFoundException $exception) {
-            self::assertSame(['resourceAccessRuleIds' => [99]], $exception->criteria);
-        }
 
         try {
             $this->updater()->resourceAccessRuleIds(new ServiceGroupId(4), ListChange::remove([new AccessGroupId(22), new AccessGroupId(30)]), $actor, false);

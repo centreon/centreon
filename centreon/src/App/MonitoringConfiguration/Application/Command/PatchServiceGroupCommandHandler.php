@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Application\Command;
 
+use App\MonitoringConfiguration\Application\Service\ResourceAccessRuleGuard;
 use App\MonitoringConfiguration\Application\Service\ServiceGroupRelationsUpdater;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
@@ -49,6 +50,7 @@ final readonly class PatchServiceGroupCommandHandler
     public function __construct(
         private ServiceGroupRepository $repository,
         private ServiceGroupRelationsUpdater $relations,
+        private ResourceAccessRuleGuard $ruleGuard,
         private ResourceAccessRepository $resourceAccessRepository,
         private EventBus $eventBus,
         private ClockInterface $clock,
@@ -76,7 +78,7 @@ final readonly class PatchServiceGroupCommandHandler
             ? $this->relations->serviceTemplates($serviceGroup, $command->serviceTemplates)
             : null;
         $ruleIds = $this->isCloudPlatform && $command->resourceAccessRuleIds instanceof ListChange
-            ? $this->relations->resourceAccessRuleIds($serviceGroup->id(), $command->resourceAccessRuleIds, $command->actor, $command->managesEveryRule)
+            ? $this->giveableRuleIds($serviceGroup, $command->resourceAccessRuleIds, $command)
             : null;
 
         if ($command->name instanceof ServiceGroupName && $this->repository->isNameUsedByAnotherGroup($command->name, $serviceGroup->id())) {
@@ -140,6 +142,29 @@ final readonly class PatchServiceGroupCommandHandler
             $command->actor,
             $this->clock->now(),
         ));
+    }
+
+    /**
+     * The rules the group ends with, once every rule sent, whatever the change, is one the actor may give.
+     *
+     * @param ListChange<AccessGroupId> $change
+     *
+     * @return Collection<AccessGroupId>
+     */
+    private function giveableRuleIds(ServiceGroup $serviceGroup, ListChange $change, PatchServiceGroupCommand $command): Collection
+    {
+        $this->ruleGuard->assertGiveable(
+            new Collection($change->values, AccessGroupId::class),
+            $command->actor,
+            $command->mayGiveEveryResourceAccessRule,
+            match ($change->mode) {
+                ListChangeModeEnum::Replace => 'resourceAccessRuleIds',
+                ListChangeModeEnum::Add => 'resourceAccessRuleIdsToAdd',
+                ListChangeModeEnum::Remove => 'resourceAccessRuleIdsToRemove',
+            },
+        );
+
+        return $this->relations->resourceAccessRuleIds($serviceGroup->id(), $change, $command->actor, $command->mayGiveEveryResourceAccessRule);
     }
 
     private function changeStatus(ServiceGroup $serviceGroup, bool $activated, PatchServiceGroupCommand $command): void
