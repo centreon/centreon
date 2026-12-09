@@ -31,4 +31,12 @@ final class ServiceGroupAlreadyExistsException extends AggregateAlreadyExistsExc
     {
         return new self(['name' => $name], 'A service group already uses this name.');
     }
+
+    public static function forExhaustedSuffixes(string $sourceName, int $maxSuffix): self
+    {
+        return new self(
+            ['name' => $sourceName],
+            sprintf('Every name from "%1$s_1" to "%1$s_%2$d" is already used by a service group.', $sourceName, $maxSuffix),
+        );
+    }
 }

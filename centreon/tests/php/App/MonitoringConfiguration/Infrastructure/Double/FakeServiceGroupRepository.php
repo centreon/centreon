@@ -166,6 +166,6 @@ final class FakeServiceGroupRepository implements ServiceGroupRepository
     public function remove(ServiceGroup $serviceGroup): void
     {
         $this->removed[] = $serviceGroup;
-        unset($this->stored[$serviceGroup->id()->value]);
+        unset($this->stored[$serviceGroup->id()->value], $this->pollerIdsToFlag[$serviceGroup->id()->value]);
     }
 }

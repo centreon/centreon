@@ -365,6 +365,18 @@ final class FlagPollerChangedEventHandlerTest extends TestCase
         self::assertSame([3, 4, 6], $pollerRepository->flaggedPollerIds);
     }
 
+    public function testItFlagsThePollersADeletedServiceGroupHeldAndThoseOfACopy(): void
+    {
+        $pollerRepository = new FakePollerRepository();
+        $handler = new FlagPollerChangedEventHandler($pollerRepository);
+
+        $handler(ServiceGroupEvents::deleted(previousPollerIds: [2, 5]));
+        $handler(ServiceGroupEvents::duplicated(pollerIds: [7]));
+
+        self::assertSame([2, 5, 7], $pollerRepository->flaggedPollerIds);
+        self::assertSame([], $pollerRepository->flaggedResources);
+    }
+
     private function createService(bool $hostActivated): Service
     {
         return new Service(

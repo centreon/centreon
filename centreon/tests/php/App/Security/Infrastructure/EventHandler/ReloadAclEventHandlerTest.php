@@ -48,7 +48,9 @@ use App\MonitoringConfiguration\Domain\Event\ServiceCreated;
 use App\MonitoringConfiguration\Domain\Event\ServiceDeleted;
 use App\MonitoringConfiguration\Domain\Event\ServiceDisabled;
 use App\MonitoringConfiguration\Domain\Event\ServiceEnabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDeleted;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupDisabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDuplicated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupEnabled;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
 use App\MonitoringConfiguration\Domain\Event\ServiceMassChanged;
@@ -579,6 +581,58 @@ final class ReloadAclEventHandlerTest extends TestCase
         $handler($changed);
 
         self::assertTrue($resourceAccessRepository->allResourcesFlaggedAsChanged);
+        self::assertSame([], $accessGroupRepository->flaggedGroupIds);
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(ActingUser): EventInterface, bool}>
+     */
+    public static function provideServiceGroupDeletionsAndCopies(): iterable
+    {
+        foreach (['on-premise' => false, 'on Cloud' => true] as $platform => $isCloudPlatform) {
+            yield "deletion {$platform}" => [static fn (ActingUser $actor): EventInterface => ServiceGroupEvents::deleted(id: 12, actor: $actor), $isCloudPlatform];
+
+            yield "duplication {$platform}" => [static fn (ActingUser $actor): EventInterface => ServiceGroupEvents::duplicated(id: 13, actor: $actor, ruleIds: [30]), $isCloudPlatform];
+        }
+    }
+
+    /**
+     * @param \Closure(ActingUser): EventInterface $event
+     */
+    #[DataProvider('provideServiceGroupDeletionsAndCopies')]
+    public function testANonAdminsServiceGroupDeletionOrCopyOnlyFlagsTheirGroups(\Closure $event, bool $isCloudPlatform): void
+    {
+        $accessGroupRepository = new FakeAccessGroupRepository();
+        $accessGroupRepository->groupIdsByUserId[7] = [10, 20];
+        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 7, isAdmin: false, isCloudPlatform: $isCloudPlatform);
+
+        $changed = $event(TestActingUsers::restricted(7));
+        Assert::isInstanceOfAny($changed, [ServiceGroupDeleted::class, ServiceGroupDuplicated::class]);
+        $handler($changed);
+
+        self::assertSame([], $resourceAccessRepository->grantedServiceGroupAccess);
+        self::assertSame([10, 20], $accessGroupRepository->flaggedGroupIds);
+        self::assertFalse($resourceAccessRepository->allResourcesFlaggedAsChanged);
+    }
+
+    /**
+     * @param \Closure(ActingUser): EventInterface $event
+     */
+    #[DataProvider('provideServiceGroupDeletionsAndCopies')]
+    public function testAnAdminsServiceGroupDeletionOrCopyFlagsAllResources(\Closure $event, bool $isCloudPlatform): void
+    {
+        $accessGroupRepository = new FakeAccessGroupRepository();
+        $accessGroupRepository->groupIdsByUserId[1] = [10];
+        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 1, isAdmin: true, isCloudPlatform: $isCloudPlatform);
+
+        $changed = $event(TestActingUsers::unrestricted(1));
+        Assert::isInstanceOfAny($changed, [ServiceGroupDeleted::class, ServiceGroupDuplicated::class]);
+        $handler($changed);
+
+        self::assertTrue($resourceAccessRepository->allResourcesFlaggedAsChanged);
+        self::assertSame([], $resourceAccessRepository->grantedServiceGroupAccess);
         self::assertSame([], $accessGroupRepository->flaggedGroupIds);
     }
 

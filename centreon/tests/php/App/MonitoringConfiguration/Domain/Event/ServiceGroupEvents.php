@@ -35,7 +35,9 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplateId;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDeleted;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupDisabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDuplicated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupEnabled;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
 use App\Security\Domain\Aggregate\AccessGroupId;
@@ -136,6 +138,50 @@ final class ServiceGroupEvents
             self::pollerIds($pollerIds),
             $actor ?? TestActingUsers::restricted(7),
             new \DateTimeImmutable('2026-12-09 13:00:00'),
+        );
+    }
+
+    /**
+     * @param list<int> $previousPollerIds
+     */
+    public static function deleted(int $id = 12, ?ActingUser $actor = null, array $previousPollerIds = []): ServiceGroupDeleted
+    {
+        return new ServiceGroupDeleted(
+            new ServiceGroupId($id),
+            new ServiceGroupName('web_sg'),
+            self::pollerIds($previousPollerIds),
+            $actor ?? TestActingUsers::restricted(7),
+            new \DateTimeImmutable('2026-12-09 14:00:00'),
+        );
+    }
+
+    /**
+     * @param list<int> $ruleIds
+     * @param list<int> $pollerIds
+     */
+    public static function duplicated(
+        int $id = 13,
+        int $sourceId = 12,
+        ?ActingUser $actor = null,
+        array $ruleIds = [],
+        array $pollerIds = [],
+    ): ServiceGroupDuplicated {
+        $created = self::created($sourceId);
+
+        return new ServiceGroupDuplicated(
+            id: new ServiceGroupId($id),
+            name: new ServiceGroupName('web_sg_1'),
+            sourceId: new ServiceGroupId($sourceId),
+            alias: $created->alias,
+            geoCoordinates: $created->geoCoordinates,
+            comment: $created->comment,
+            activated: $created->activated,
+            services: $created->services,
+            serviceTemplates: $created->serviceTemplates,
+            resourceAccessRuleIds: self::ruleIds($ruleIds),
+            pollerIds: self::pollerIds($pollerIds),
+            actor: $actor ?? TestActingUsers::restricted(7),
+            firedAt: new \DateTimeImmutable('2026-12-09 15:00:00'),
         );
     }
 

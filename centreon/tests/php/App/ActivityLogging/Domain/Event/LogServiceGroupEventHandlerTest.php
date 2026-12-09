@@ -53,9 +53,11 @@ final class LogServiceGroupEventHandlerTest extends TestCase
         $handler(ServiceGroupEvents::updated(id: 12));
         $handler(ServiceGroupEvents::enabled(id: 12));
         $handler(ServiceGroupEvents::disabled(id: 12));
+        $handler(ServiceGroupEvents::duplicated(id: 13, sourceId: 12));
+        $handler(ServiceGroupEvents::deleted(id: 12));
 
         self::assertSame(
-            [[ActionEnum::Update, 12], [ActionEnum::Enable, 12], [ActionEnum::Disable, 12]],
+            [[ActionEnum::Update, 12], [ActionEnum::Enable, 12], [ActionEnum::Disable, 12], [ActionEnum::Add, 13], [ActionEnum::Delete, 12]],
             array_map(static fn (ActivityLog $line): array => [$line->action, $line->target->id->value], array_values($repository->activityLogs)),
         );
     }
