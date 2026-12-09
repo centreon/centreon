@@ -190,6 +190,8 @@ jobs:
     needs: [release-trigger-builds]
     if: needs.release-trigger-builds.outputs.mode == 'testing' && needs.release-trigger-builds.outputs.stopped != 'true'
     runs-on: ubuntu-26.04
+    # the dispatch step waits for each stage of the build order: above its own limit (STAGE_WAIT_MINUTES)
+    timeout-minutes: 350
     permissions:
       contents: read
       actions: write
