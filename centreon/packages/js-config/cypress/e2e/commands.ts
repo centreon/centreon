@@ -617,10 +617,54 @@ Cypress.Commands.add(
       });
 });
 
+// Root suite of the spec, captured from the first test that starts.
+let rootSuite: Mocha.Suite | undefined;
+// A retried test ends as passed: keep track of its failed attempts.
+let hasFailedAttempt = false;
+
+afterEach(function () {
+  if (this.currentTest?.state === 'failed') {
+    hasFailedAttempt = true;
+  }
+});
+
+beforeEach(function () {
+  let suite = this.currentTest?.parent;
+  while (suite?.parent) {
+    suite = suite.parent;
+  }
+  rootSuite = suite;
+});
+
+const getTestStates = (suite: Mocha.Suite): Array<string | undefined> => [
+  ...suite.tests.map(({ state }) => state),
+  ...suite.suites.flatMap(getTestStates)
+];
+
+// True when at least one test of the spec passed and none failed so far, hooks included.
+// No started test means a before hook failed.
+const hasNothingFailed = (): boolean => {
+  const states = rootSuite ? getTestStates(rootSuite) : [];
+
+  return (
+    !hasFailedAttempt && states.includes('passed') && !states.includes('failed')
+  );
+};
+
 Cypress.Commands.add('stopContainers', (): Cypress.Chainable => {
   cy.log('Stopping containers ...');
 
   const name = 'web';
+
+  // In CI, logs are only uploaded when the job fails: skip the copy when nothing failed.
+  // A failure of the stop itself or of a later hook is not covered.
+  if (Cypress.env('IS_CI') && hasNothingFailed()) {
+    return cy.visitEmptyPage().task(
+      'stopContainers',
+      {},
+      { timeout: 600000 }
+    );
+  }
 
   return cy
     .visitEmptyPage()

@@ -1,7 +1,7 @@
 ## :memo: Prerequisites
 
-* docker
-* docker compose >= 2
+* docker engine >= 25 (the database healthcheck uses `start_interval`)
+* docker compose >= 2.24.4 (`start_interval` support)
 
 ## :rocket: Quick start
 
