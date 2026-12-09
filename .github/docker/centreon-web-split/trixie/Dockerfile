@@ -41,7 +41,7 @@ ARG AUTODISCO_IMAGE=docker.centreon.com/centreon/centreon-autodisco-trixie:devel
 # centreon-modules image (develop, 27.01-unstable), pinned by digest (the
 # nightly apt suite drops old builds; a digest stays reproducible). Only the
 # files the three packages own are copied, see modules_source below.
-ARG MODULES_IMAGE=docker.centreon.com/centreon/centreon-modules-trixie:27.01-unstable@sha256:c763b151d6f98d2e1c8f7e392235468b15bc46289625cd979e9958c0affbec98
+ARG MODULES_IMAGE=docker.centreon.com/centreon/centreon-modules-trixie:27.01-unstable@sha256:652d691cf1dba82c7a0af5ab01cee3cc0f18c1f0abaf28b15f8e5a4445ec464d
 # License Manager alone (MON-216369 PoC: instance fingerprint, env-gated by
 # CENTREON_LICENSE_FINGERPRINT) can come from another image holding the
 # centreon-license-manager deb; CI passes the centreon-lm image of the
