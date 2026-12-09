@@ -212,9 +212,9 @@ final class Service extends AggregateRoot implements AclScopedInterface, PollerS
     }
 
     /**
-     * Every field the activity log records, contacts and contact groups included (through
+     * Every field of the service, macros, contacts and contact groups included (through
      * ServiceNotifications::equals()), the host among them: everything but the activation, the state of the host
-     * as loaded, and the relations, which {@see hasSameRelationsAs()} compares.
+     * as loaded, and the relations, which {@see hasSameRelationsAs()} compares. The activity log records both.
      */
     public function hasSameConfigurationAs(self $other): bool
     {
@@ -230,8 +230,8 @@ final class Service extends AggregateRoot implements AclScopedInterface, PollerS
     }
 
     /**
-     * The relations left out of {@see hasSameConfigurationAs()}, none of which the activity log records: service
-     * groups, categories and traps compared as sets, and the severity.
+     * The relations left out of {@see hasSameConfigurationAs()}: service groups, categories and traps compared as
+     * sets, and the severity.
      */
     public function hasSameRelationsAs(self $other): bool
     {

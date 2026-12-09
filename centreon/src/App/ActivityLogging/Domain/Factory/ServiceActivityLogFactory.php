@@ -35,10 +35,14 @@ use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\Notificatio
 use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceDataProcessing;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceExtendedInformations;
+use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceMacro;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceNotificationOptionEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceNotifications;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceSchedulingOptions;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceStalkingOptionEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceCategory\ServiceCategoryId;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
+use App\MonitoringConfiguration\Domain\Aggregate\Trap\TrapId;
 use App\MonitoringConfiguration\Domain\Event\ServiceMassChanged;
 use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Aggregate\TriStateEnum;
@@ -50,6 +54,8 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 #[AsTaggedItem(index: Service::class)]
 final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInterface
 {
+    private const PASSWORD_PLACEHOLDER = '******';
+
     public function create(ActionEnum $action, AggregateRoot $aggregate, Actor $firedBy, \DateTimeImmutable $firedAt): ActivityLog
     {
         $target = new Target(
@@ -94,8 +100,8 @@ final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInte
 
     /**
      * The form and the host, by legacy column and in legacy storage format, like {@see HostActivityLogFactory}.
-     * Service groups, categories, severity, traps and macros are left out, so no macro password is logged.
-     * The formats copy the Infrastructure write side's: change both together.
+     * The formats copy the Infrastructure write side's: change both together. The relations are logged under the
+     * keys of the legacy service form, and the macros as described in macroDetails().
      *
      * @return array<string, string>
      */
@@ -115,7 +121,66 @@ final readonly class ServiceActivityLogFactory implements ActivityLogFactoryInte
             'geo_coords' => (string) $service->extendedInformations?->geoCoordinates,
             'service_comment' => $service->extendedInformations->comment ?? '',
             'host_id' => (string) $service->hostId->value,
+            ...$this->relationDetails($service),
+            ...$this->macroDetails($service->checkOptions->macros),
         ];
+    }
+
+    /**
+     * Comma-joined ids, under the keys of the legacy service form, sorted: the relations are sets, so the same
+     * relations read back in another order do not show up as a change in Administration > Logs. The severity is
+     * the levelled category the form names `criticality_id`.
+     *
+     * @return array<string, string>
+     */
+    private function relationDetails(Service|ServiceMassChanged $service): array
+    {
+        return [
+            'criticality_id' => (string) $service->severityId?->value,
+            'service_sgs' => $this->joinIds($service->serviceGroupIds->toArray()),
+            'service_categories' => $this->joinIds($service->categoryIds->toArray()),
+            'service_traps' => $this->joinIds($service->trapIds->toArray()),
+        ];
+    }
+
+    /**
+     * @param array<ServiceGroupId|ServiceCategoryId|TrapId> $ids
+     */
+    private function joinIds(array $ids): string
+    {
+        $values = array_map(static fn (ServiceGroupId|ServiceCategoryId|TrapId $id): int => $id->value, $ids);
+        sort($values);
+
+        return implode(',', $values);
+    }
+
+    /**
+     * The macro names comma-joined under `macroInput`, the key of the legacy service form, so that adding or
+     * removing one shows up; and each value under its own `macro_<NAME>` key, so that Administration > Logs shows
+     * the before/after of a changed value (it never diffs the comma-joined `macroValue` of the legacy form). Sorted
+     * by name then value, since they are a set; two macros of the same name (legacy data) share their key, values
+     * comma-joined. A password value is never logged: a placeholder stands in for it.
+     *
+     * @param list<ServiceMacro> $macros
+     *
+     * @return array<string, string>
+     */
+    private function macroDetails(array $macros): array
+    {
+        usort(
+            $macros,
+            static fn (ServiceMacro $left, ServiceMacro $right): int => [$left->name->value, $left->value]
+                <=> [$right->name->value, $right->value],
+        );
+
+        $details = ['macroInput' => implode(',', array_map(static fn (ServiceMacro $macro): string => $macro->name->value, $macros))];
+        foreach ($macros as $macro) {
+            $key = 'macro_' . $macro->name->value;
+            $value = $macro->isPassword ? self::PASSWORD_PLACEHOLDER : $macro->value;
+            $details[$key] = isset($details[$key]) ? $details[$key] . ',' . $value : $value;
+        }
+
+        return $details;
     }
 
     /**
