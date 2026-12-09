@@ -1,8 +1,10 @@
 Light central (no gorgone) deployed in namespace {{ .Release.Namespace }}.
 
-First start: cbd generates its PKI, the central engine fetches the CA and
-connects, then fpm installs the database and delivers the central
-configuration through the cbd API. Allow a few minutes.
+First start: cbd generates its PKI and the install Job sets up the database
+and the central poller token. Once the web answers, the central engine
+fetches the broker CA from it (poller token, Secret key CENTRAL_POLLER_TOKEN)
+and connects, then the central configuration is delivered through the cbd
+API. Allow a few minutes.
 
   kubectl -n {{ .Release.Namespace }} get pods
 {{- if .Values.ingress.enabled }}

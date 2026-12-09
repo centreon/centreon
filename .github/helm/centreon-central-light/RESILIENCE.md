@@ -95,6 +95,7 @@ Un premier essai de 5a a été invalidé : la règle n'autorisait que l'UDP 161,
 - **NetworkPolicy de valkey ouverte au Job install** : sans elle, `session_start()` échoue dans `installBakedModules.php` et PHP écrit le `session.save_path` de valkey, mot de passe compris, dans les logs. Retesté : plus de warning.
 - **`valkey.persistence`** : AOF (fsync toutes les secondes) sur le PVC `<release>-valkey-data`. Désactivé par défaut (comme le compose), activé dans `values-k3d.yaml`. Retesté.
 - **Avant la campagne :** `/etc/centreon-broker` partagé entre cbd et l'engine, et CronJobs réintroduits.
+- **Après la campagne (2026-12-09, non retesté) :** l'engine ne partage plus aucun volume avec cbd. Il a son PVC `engine-broker-etc` et récupère la CA par l'API web ; cbd écrit lui-même sa config. La podAffinity vers cbd et l'init container `wait-ca` sont retirés : l'engine n'est plus lié au nœud de cbd, seulement au nœud de ses propres PVC (`engine-etc`, `engine-broker-etc`, `engine-state`). Les mesures ci-dessus ont été faites avec l'ancien placement.
 
 ## Répartition fpm / httpd (ajoutée le 2026-12-01, puis retestée)
 
@@ -115,7 +116,7 @@ Le scheduler ne déplace pas les pods déjà lancés : le rééquilibrage après
 
 ## Limites restantes
 
-- **Perte de nœud des singletons :** avec local-path, db, cbd, engine, rrdcached et valkey ne peuvent pas changer de nœud. En production, il faut une classe RWO détachable (EBS dans une seule AZ, ou Longhorn) et une base externe (`database.bundled=false`). La coupure dure alors le temps de l'éviction (~5 min) plus le rattachement.
+- **Perte de nœud des singletons :** avec local-path, db, cbd, engine, rrdcached et valkey ne peuvent pas changer de nœud. L'engine n'est plus forcé sur le nœud de cbd : chacun reste sur le nœud de ses propres PVC. En production, il faut une classe RWO détachable (EBS dans une seule AZ, ou Longhorn) et une base externe (`database.bundled=false`). La coupure dure alors le temps de l'éviction (~5 min) plus le rattachement.
 - **Limites mémoire de fpm :** pas de valeur par défaut. Les valeurs proposées sont à ajuster selon le pic observé (`pm.max_children` 30 × `memory_limit`).
 ## Bugs et limites produit (non corrigés)
 

@@ -1,4 +1,6 @@
 {{- if .Values.networkPolicy.enabled }}
+{{- /* httpd 80 stays open to every source: the ingress, and the central
+       engine fetching its broker CA from the web API. */}}
 {{- $rules := list
   (dict "component" "httpd" "ports" (list (dict "port" 80)) "from" (list))
   (dict "component" "fpm" "ports" (list (dict "port" 9000)) "from" (list "httpd" "autodiscovery-worker"))

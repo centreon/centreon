@@ -56,8 +56,10 @@ images:
     pullPolicy: IfNotPresent
 
 # Secret keys: APP_SECRET, SALT, BROKER_API_TOKEN, CENTRAL_POLLER_UID,
-# MYSQL_ROOT_USER, MYSQL_ROOT_PASSWORD, MYSQL_PASSWORD, VALKEY_PASSWORD,
-# CENTREON_API_PASSWORD.
+# CENTRAL_POLLER_TOKEN, MYSQL_ROOT_USER, MYSQL_ROOT_PASSWORD, MYSQL_PASSWORD,
+# VALKEY_PASSWORD, CENTREON_API_PASSWORD.
+# An existingSecret without CENTRAL_POLLER_TOKEN blocks the install Job and
+# the central engine (CreateContainerConfigError).
 # - existingSecret: use it as is (required for GitOps: `helm template` and
 #   ArgoCD cannot lookup, they would generate new values on every render).
 # - otherwise the chart creates "<release>-secrets": a value set below wins,
@@ -71,6 +73,11 @@ secrets:
   brokerApiToken: ""
   # Decimal 1..9223372036854775807, quote it.
   centralPollerUid: ""
+  # Poller token of the central engine, "<name>:<value>" (no spaces). The
+  # install Job creates or rotates it; the engine sends it to fetch the
+  # broker CA from the web. A changed value is applied by the next install
+  # run: bump install.runId.
+  centralPollerToken: ""
   dbRootUser: root
   dbRootPassword: ""
   dbCentreonPassword: ""
@@ -227,6 +234,10 @@ centralEngine:
   pollerId: "1"
   name: central
   pollerName: Central
+  # The bootstrap fetches the broker CA from the web (httpd Service) and
+  # retries this long; on a first install the web is up only after the
+  # install Job. The startup probe allows this plus 5 minutes.
+  caFetchTimeoutSeconds: 1200
   resources: {}
 
 autodiscoveryWorker:
@@ -339,10 +350,13 @@ persistence:
     # RRD status/ and metrics/ (fpm, rrdcached, cbd).
     centreonRrd: { size: 5Gi }
   local:
+    # cbd only (central-broker.json, written by cbd).
     brokerEtc: { size: 64Mi }
     brokerCerts: { size: 16Mi }
     brokerState: { size: 2Gi }
     engineEtc: { size: 256Mi }
+    # Central engine /etc/centreon-broker: delivered cbmod config, certs/ca.crt.
+    engineBrokerEtc: { size: 64Mi }
     engineState: { size: 1Gi }
 
 nodeSelector: {}

@@ -12,12 +12,13 @@ Portage Kubernetes de la stack docker compose du PoC (central léger sans gorgon
   - `centreon-rrd` (status, metrics) : fpm, rrdcached et cbd ;
   - `centreon-web` (media, license.d) : fpm, httpd, le worker et license-ci.
   - Sur plusieurs nœuds, ces deux volumes doivent être en ReadWriteMany (`persistence.sharedStorageClass`, `persistence.sharedAccessMode`).
-- **cbd et central-engine partagent `/etc/centreon-broker`**, comme dans le compose (volume `central-broker-etc`).
-  - La config de cbd (`central-broker.json`) fait partie de l'export du poller central. Elle est livrée à l'engine par le flux BBDO, puis cbd la relit sur le même volume.
-  - Sans ce partage, cbd reste sur sa config bootstrap : pas de sortie `unified_sql` ni `rrd`, donc `centreon_storage` reste vide, alors que l'export passe bien à APPLIED.
-  - Les PVC `broker-etc` et `broker-certs` sont en RWO : une podAffinity place l'engine sur le nœud de cbd.
-  - L'engine monte `certs` en lecture seule et attend `ca.crt` (init container `wait-ca`). Les clés restent en 600, et le pod n'a pas de `fsGroup`, qui changerait le groupe des volumes de cbd.
-- **cbd** : un StatefulSet à une réplique. PVC etc, certs (la CA auto-générée est conservée), state et le volume RRD.
+- **Le central-engine est un poller comme les autres** : aucun volume partagé avec cbd, comme dans le compose.
+  - Il a son propre PVC `engine-broker-etc` (`/etc/centreon-broker` : config cbmod livrée, `certs/ca.crt`).
+  - Sa config arrive seulement par le flux BBDO. La config de cbd (`central-broker.json`) fait partie de l'export du poller central : cbd l'écrit lui-même dans son PVC `broker-etc` quand le déploiement vers son uid passe à APPLIED, puis se recharge.
+  - Il récupère la CA de cbd par l'API web (`GET /centreon/api/latest/configuration/pollers/<uid>/broker-ca`, Service `httpd`), avec le token poller `CENTRAL_POLLER_TOKEN`, comme `install.sh`. Le bootstrap réessaie jusqu'à `centralEngine.caFetchTimeoutSeconds` (1200 s) ; la startupProbe laisse ce délai plus 5 min.
+  - Le Job install crée ce token, le garde ou le fait tourner. Les répliques fpm ne le reçoivent pas.
+  - Plus de podAffinity vers cbd ni d'init container `wait-ca` : l'engine peut tourner sur un autre nœud que cbd.
+- **cbd** : un StatefulSet à une réplique. PVC etc (cbd seul), certs (la CA auto-générée est conservée), state et le volume RRD.
   - Le Service `centreon-broker` est en ClusterIP, ports 5669 et 8099.
   - Le Service `centreon-broker-public` expose seulement 5669, en LoadBalancer ou NodePort.
   - `BROKER_TLS_SAN` contient le nom du Service (court, `.svc`, `.svc.cluster.local`) et `broker.publicHost`.
@@ -47,12 +48,14 @@ Portage Kubernetes de la stack docker compose du PoC (central léger sans gorgon
   - `concurrencyPolicy: Forbid` et `activeDeadlineSeconds` par tâche. Lancer une tâche à la main : `kubectl create job <nom> --from=cronjob/gls-cron-<tâche>`.
 - **Sessions** : valkey ne garde rien par défaut (comme le compose), donc un redémarrage de valkey déconnecte les utilisateurs de l'UI. `valkey.persistence.enabled=true` les conserve (AOF sur un PVC, activé dans `values-k3d.yaml`).
 - **Secrets** (`<release>-secrets`) : une valeur fournie dans les values est prioritaire. Sinon le chart garde la clé déjà présente dans le cluster (lookup), ou la génère. Le Secret est conservé à la désinstallation (`resource-policy: keep`).
-  - En GitOps (ArgoCD, `helm template`), il n'y a pas de lookup : utilise `secrets.existingSecret`.
+  - En GitOps (ArgoCD, `helm template`), il n'y a pas de lookup : utilise `secrets.existingSecret`. Il doit contenir `CENTRAL_POLLER_TOKEN` (`<nom>:<valeur>`, sans espace), sinon le Job install et le central-engine ne démarrent pas.
+  - `CENTRAL_POLLER_TOKEN` n'est jamais affiché (ni dans les NOTES, ni dans les logs).
 - **NetworkPolicy** :
   - 8099 n'est ouvert qu'à fpm, au worker et au CronJob downtime-manager ;
   - 42217 qu'à fpm et cbd ;
   - valkey qu'à fpm et au Job install ;
-  - 5669 est ouvert à tous, ou limité par `networkPolicy.bbdoFrom`.
+  - 5669 est ouvert à tous, ou limité par `networkPolicy.bbdoFrom` ;
+  - 80 (httpd) est ouvert à tous : l'ingress, et le central-engine qui y récupère sa CA.
 
 ## Cluster k3d de test
 
@@ -99,6 +102,8 @@ helm upgrade gls . -n gls-central --kube-context k3d-centreon-helm -f values-k3d
 - fpm met à jour la base et les modules à son redémarrage.
 - Changer `broker.publicHost` renouvelle le certificat serveur de cbd au redémarrage. La CA ne change pas, donc les pollers existants restent valides.
 - Ne change jamais `APP_SECRET`, `SALT` ni `CENTRAL_POLLER_UID` sur une plateforme existante.
+- Depuis une release antérieure au central-engine « poller » (volume `/etc/centreon-broker` partagé avec cbd) : le nouveau PVC `engine-broker-etc` est vide, alors que `engine-etc` garde un `centengine.cfg` livré qui pointe vers l'ancien JSON cbmod. Le bootstrap garde ce `centengine.cfg` et l'engine s'arrête. Supprime le PVC `<release>-engine-etc` (et le pod) avant l'upgrade, ou réinstalle dans un namespace neuf.
+- Changer `secrets.centralPollerToken` (ou la clé de l'existingSecret) ne relance pas le Job install : incrémente `install.runId` pour que le nouveau token soit appliqué en base. Le central-engine ne s'en sert qu'au premier démarrage, tant que sa CA n'est pas sur son PVC.
 
 ## Ajouter un poller
 

@@ -57,6 +57,8 @@ template:
           {{- end }}
           - { name: INSTALL_ID, value: {{ include "ccl.installId" . | quote }} }
           {{- include "ccl.secretEnv" (dict "ctx" . "name" "MYSQL_PWD" "key" "MYSQL_ROOT_PASSWORD") | nindent 10 }}
+          # Central engine poller token: created, kept or rotated (never logged).
+          {{- include "ccl.secretEnv" (dict "ctx" . "name" "CENTRAL_POLLER_TOKEN" "key" "CENTRAL_POLLER_TOKEN") | nindent 10 }}
         {{- with .Values.install.resources }}
         resources:
           {{- toYaml . | nindent 10 }}
