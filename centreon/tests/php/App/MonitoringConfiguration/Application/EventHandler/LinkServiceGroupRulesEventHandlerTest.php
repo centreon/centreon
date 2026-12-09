@@ -108,4 +108,15 @@ final class LinkServiceGroupRulesEventHandlerTest extends TestCase
 
         self::assertSame([[40, 13]], $datasets->serviceGroupLinks);
     }
+
+    public function testOnCloudACopyOfASourceWithoutRuleKeepsItsLinks(): void
+    {
+        $datasets = new FakeDatasetRepository();
+        $datasets->serviceGroupLinks[] = [40, 13];
+        $handler = new LinkServiceGroupRulesEventHandler(new ServiceGroupRulesLinker($datasets, isCloudPlatform: true));
+
+        $handler(ServiceGroupEvents::duplicated(id: 13));
+
+        self::assertSame([[40, 13]], $datasets->serviceGroupLinks);
+    }
 }

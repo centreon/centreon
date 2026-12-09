@@ -54,8 +54,7 @@ final readonly class DuplicateServiceGroupCommandHandler
     }
 
     /**
-     * The copy holds every service and template pair row of its source, those the actor does not see included, and
-     * joins the ACL resources of its source; on a Cloud platform, the rules of its source then give access to it.
+     * The copy holds every service and template pair row of its source, those the actor does not see included.
      */
     public function __invoke(DuplicateServiceGroupCommand $command): void
     {
@@ -66,7 +65,6 @@ final readonly class DuplicateServiceGroupCommandHandler
 
         $copy = $source->duplicate($this->availableName($source->name));
         $this->repository->add($copy);
-        $this->resourceAccessRepository->duplicateServiceGroupAccess($command->id, $copy->id());
 
         $this->eventBus->fire(ServiceGroupDuplicated::of(
             $copy,

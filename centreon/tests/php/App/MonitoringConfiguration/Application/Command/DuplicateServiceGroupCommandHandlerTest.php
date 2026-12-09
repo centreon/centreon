@@ -93,7 +93,7 @@ final class DuplicateServiceGroupCommandHandlerTest extends TestCase
         self::assertTrue($this->eventBus->shouldNotHaveDispatched(ServiceGroupDuplicated::class));
     }
 
-    public function testOnPremiseTheCopyTakesTheFirstFreeSuffixEveryValueAndRelationAndTheResourcesOfItsSource(): void
+    public function testTheCopyTakesTheFirstFreeSuffixEveryValueAndRelationAndWritesNoAclLink(): void
     {
         $this->repository->names = [1 => 'WEB_SG_1'];
         $this->repository->pollerIdsToFlag[40] = [4];
@@ -110,7 +110,7 @@ final class DuplicateServiceGroupCommandHandlerTest extends TestCase
         );
         self::assertSame([[3, 10]], array_map(static fn (HostServicePair $pair): array => [$pair->hostId->value, $pair->serviceId->value], $copy->services->toArray()));
         self::assertSame([[5, 50]], array_map(static fn (ServiceTemplatePair $pair): array => [$pair->hostTemplateId->value, $pair->serviceTemplateId->value], $copy->serviceTemplates->toArray()));
-        self::assertSame([['sourceServiceGroupId' => 12, 'newServiceGroupId' => 40]], $this->resourceAccess->duplicatedServiceGroupAccess);
+        self::assertSame([], $this->resourceAccess->duplicatedServiceGroupAccess);
         $events = $this->eventBus->getDispatchedEvents(ServiceGroupDuplicated::class);
         self::assertCount(1, $events);
         self::assertSame([40, 'web_sg_2', 12], [$events[0]->id->value, $events[0]->name->value, $events[0]->sourceId->value]);

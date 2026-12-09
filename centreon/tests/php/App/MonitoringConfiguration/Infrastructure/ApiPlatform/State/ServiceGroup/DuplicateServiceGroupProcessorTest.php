@@ -141,6 +141,20 @@ final class DuplicateServiceGroupProcessorTest extends ApiTestCase
         self::assertCount(5, $this->relationRows($id));
     }
 
+    public function testOnCloudACopyOfASourceWithoutRuleKeepsTheAclResourcesOfItsSource(): void
+    {
+        $this->forceCloudPlatform();
+        $id = $this->insertServiceGroupRow('web');
+        $this->connection->insert('acl_resources_sg_relations', ['acl_res_id' => $this->insertAclResource(), 'sg_id' => $id]);
+        $this->loginAs(false, [$id]);
+        $sourceResources = $this->aclResourcesOf($id);
+        self::assertNotSame([], $sourceResources);
+
+        $this->duplicateOk($id);
+
+        self::assertSame($sourceResources, $this->aclResourcesOf($this->copyId("web-{$this->tag}_1")));
+    }
+
     public function testTheCopyOfADisabledGroupIsDisabledAndFlagsNoPoller(): void
     {
         $pollerId = $this->insertPoller();
