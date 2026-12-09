@@ -30,6 +30,7 @@ use App\Security\Domain\Aggregate\DatasetFilterId;
 use App\Security\Domain\Aggregate\DatasetId;
 use App\Security\Domain\Repository\DatasetRepository;
 use App\Shared\Domain\Collection;
+use App\Shared\Infrastructure\Dbal\DbalRepository;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
@@ -44,7 +45,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *     resource_ids: ?string,
  * }
  */
-final readonly class DbalDatasetRepository implements DatasetRepository
+final readonly class DbalDatasetRepository extends DbalRepository implements DatasetRepository
 {
     /**
      * @param TransformerInterface<FilterRowTypeAlias, DatasetFilter> $filterTransformer
