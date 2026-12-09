@@ -25,6 +25,8 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Validator;
 
 use App\MonitoringConfiguration\Infrastructure\Validator\UniqueServiceGroupName;
 use App\MonitoringConfiguration\Infrastructure\Validator\UniqueServiceGroupNameValidator;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Validator\ConstraintValidatorInterface;
 use Symfony\Component\Validator\Test\ConstraintValidatorTestCase;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeServiceGroupRepository;
@@ -35,6 +37,8 @@ use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeServiceGroupRepo
 final class UniqueServiceGroupNameValidatorTest extends ConstraintValidatorTestCase
 {
     private FakeServiceGroupRepository $repository;
+
+    private RequestStack $requestStack;
 
     protected function setUp(): void
     {
@@ -66,8 +70,43 @@ final class UniqueServiceGroupNameValidatorTest extends ConstraintValidatorTestC
         $this->assertNoViolation();
     }
 
+    public function testARenameIgnoresTheGroupOfTheRoute(): void
+    {
+        $this->pushRequestFor('3');
+
+        $this->validator->validate('WEB sg', new UniqueServiceGroupName(ignoresTheRouteGroup: true));
+
+        $this->assertNoViolation();
+    }
+
+    public function testARenameToTheNameOfAnotherGroupRaisesAViolation(): void
+    {
+        $this->pushRequestFor('4');
+        $constraint = new UniqueServiceGroupName(ignoresTheRouteGroup: true);
+
+        $this->validator->validate('web sg', $constraint);
+
+        $this->buildViolation($constraint->message)->assertRaised();
+    }
+
+    public function testARenameWithoutARouteGroupIsLeftToTheHandler(): void
+    {
+        $this->validator->validate('web sg', new UniqueServiceGroupName(ignoresTheRouteGroup: true));
+
+        $this->assertNoViolation();
+    }
+
     protected function createValidator(): ConstraintValidatorInterface
     {
-        return new UniqueServiceGroupNameValidator($this->repository);
+        $this->requestStack = new RequestStack();
+
+        return new UniqueServiceGroupNameValidator($this->repository, $this->requestStack);
+    }
+
+    private function pushRequestFor(string $routeId): void
+    {
+        $request = new Request();
+        $request->attributes->set('id', $routeId);
+        $this->requestStack->push($request);
     }
 }

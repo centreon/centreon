@@ -27,6 +27,7 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model;
 use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
@@ -35,6 +36,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\Cr
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\GetServiceGroupProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\ListServiceGroupsChoicesProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\ListServiceGroupsProvider;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\PatchServiceGroupProcessor;
 
 #[ApiResource(
     shortName: 'ServiceGroup',
@@ -146,6 +148,33 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\Li
             ),
             security: 'is_granted("' . ServiceGroupPermissionEnum::CanReadAndWrite->value . '")',
             securityMessage: 'You are not allowed to create service groups',
+        ),
+        new Patch(
+            uriTemplate: '/configuration/service_groups/{id}',
+            requirements: ['id' => '[1-9]\d*'],
+            status: 204,
+            read: false,
+            input: PatchServiceGroupInput::class,
+            output: false,
+            processor: PatchServiceGroupProcessor::class,
+            openapi: new Model\Operation(
+                summary: 'Update, enable or disable a service group',
+                description: 'A key left out leaves its value untouched; `geo_coords` and `comment` sent as null are '
+                    . 'unset. `{"activated": true}` or `{"activated": false}` alone enables or disables the group. A '
+                    . 'relation change only touches what the user can see of the group.',
+                responses: [
+                    204 => new Model\Response('Service group updated'),
+                    400 => new Model\Response('The body is not a JSON object'),
+                    401 => new Model\Response('Authentication required'),
+                    403 => new Model\Response('You are not allowed to update service groups'),
+                    404 => new Model\Response('Service group not found'),
+                    409 => new Model\Response('Another service group took this name while the request was processed'),
+                    415 => new Model\Response('The body is not sent as application/merge-patch+json'),
+                    422 => new Model\Response('Invalid value, a name already used, two keys of one relation, or a reference that does not exist or cannot be used'),
+                ],
+            ),
+            security: 'is_granted("' . ServiceGroupPermissionEnum::CanReadAndWrite->value . '")',
+            securityMessage: 'You are not allowed to update service groups',
         ),
     ],
 )]

@@ -29,4 +29,16 @@ use Symfony\Component\Validator\Constraint;
 final class UniqueServiceGroupName extends Constraint
 {
     public string $message = 'This name is already used by another service group.';
+
+    /**
+     * @param bool $ignoresTheRouteGroup whether the group the route's `{id}` targets may keep its own name
+     * @param string[]|null $groups
+     */
+    public function __construct(
+        public bool $ignoresTheRouteGroup = false,
+        ?array $groups = null,
+        mixed $payload = null,
+    ) {
+        parent::__construct(groups: $groups, payload: $payload);
+    }
 }
