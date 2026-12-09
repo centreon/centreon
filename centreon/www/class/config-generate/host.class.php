@@ -756,11 +756,13 @@ class Host extends AbstractHost
                 INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hsr.host_host_id
                 WHERE nhr.nagios_server_id = :poller_id AND nhr.host_host_id IN ({hostIds}) AND hsr.service_service_id IS NOT NULL
                 ORDER BY hsr.host_host_id, hsr.hsr_id',
-            // STRAIGHT_JOIN: see the services linked through host groups in countServiceGenerations().
+            // STRAIGHT_JOIN and FORCE INDEX: see the services linked through host groups in
+            // countServiceGenerations().
             'services_hg_cache' => 'SELECT STRAIGHT_JOIN hgr.host_host_id, hsr.service_service_id
                 FROM ns_host_relation nhr
                 INNER JOIN hostgroup_relation hgr ON hgr.host_host_id = nhr.host_host_id
-                INNER JOIN host_service_relation hsr ON hsr.hostgroup_hg_id = hgr.hostgroup_hg_id
+                INNER JOIN host_service_relation hsr FORCE INDEX (hostgroup_index)
+                    ON hsr.hostgroup_hg_id = hgr.hostgroup_hg_id
                 WHERE nhr.nagios_server_id = :poller_id AND nhr.host_host_id IN ({hostIds})
                 ORDER BY hgr.host_host_id, hsr.hsr_id',
         ];
@@ -802,13 +804,15 @@ class Host extends AbstractHost
                 FROM host_service_relation hsr
                 INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hsr.host_host_id
                 WHERE nhr.nagios_server_id = :poller_id AND hsr.service_service_id IS NOT NULL',
-            // STRAIGHT_JOIN: the tables are read in this order whatever the statistics. When few services
-            // are linked to host groups, the index on host_service_relation.hostgroup_hg_id looks useless
-            // to the optimizer, which may then cross the hosts with every link of every service.
+            // When few services are linked to host groups, the index on host_service_relation.hostgroup_hg_id
+            // holds almost only NULL values and looks useless to the optimizer, which may then cross the
+            // hosts with every link of every service, or read the whole table. STRAIGHT_JOIN reads the
+            // tables in this order and FORCE INDEX makes each host group a lookup in the index.
             'SELECT STRAIGHT_JOIN hgr.host_host_id, hsr.service_service_id
                 FROM ns_host_relation nhr
                 INNER JOIN hostgroup_relation hgr ON hgr.host_host_id = nhr.host_host_id
-                INNER JOIN host_service_relation hsr ON hsr.hostgroup_hg_id = hgr.hostgroup_hg_id
+                INNER JOIN host_service_relation hsr FORCE INDEX (hostgroup_index)
+                    ON hsr.hostgroup_hg_id = hgr.hostgroup_hg_id
                 WHERE nhr.nagios_server_id = :poller_id',
         ];
         $generations = [];

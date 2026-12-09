@@ -809,15 +809,16 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
 
         [$bindValues, $hostIdsQuery] = $this->createMultipleBindQuery($hostIds, ':host_');
 
-        // STRAIGHT_JOIN: the tables are read in this order (the hosts, their host groups, the services of
-        // these host groups) whatever the statistics. When few services are linked to host groups, the
-        // index on host_service_relation.hostgroup_hg_id looks useless to the optimizer, which then
-        // crosses the hosts with every service: more than 20 minutes for a batch of 1,000 hosts.
+        // When few services are linked to host groups, the index on host_service_relation.hostgroup_hg_id
+        // holds almost only NULL values and looks useless to the optimizer, which then crosses the hosts
+        // with every service (more than 20 minutes for a batch of 1,000 hosts), or at best reads the whole
+        // table for each batch. STRAIGHT_JOIN reads the tables in this order (the hosts, their host groups,
+        // the services of these host groups) and FORCE INDEX makes each host group a lookup in the index.
         $request = $this->translateDbName(
             <<<SQL
                 SELECT STRAIGHT_JOIN hgr.host_host_id, service.service_id
                 FROM `:db`.hostgroup_relation hgr
-                INNER JOIN `:db`.host_service_relation hsr
+                INNER JOIN `:db`.host_service_relation hsr FORCE INDEX (hostgroup_index)
                     ON hsr.hostgroup_hg_id = hgr.hostgroup_hg_id
                 INNER JOIN `:db`.service
                     ON service.service_id = hsr.service_service_id
