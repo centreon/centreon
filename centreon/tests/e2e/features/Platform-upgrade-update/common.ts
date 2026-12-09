@@ -95,10 +95,10 @@ const getCentreonMinorVersions = (
     const query = `dnf repoquery --quiet --queryformat '%{version} ' centreon-web`;
     listCommand = includeUnstable
       ? query
-      : `trap "dnf config-manager --set-enabled 'centreon-*' >/dev/null 2>&1" EXIT; dnf config-manager --set-disabled 'centreon-*-unstable*' 'centreon-*-testing*' >/dev/null 2>&1; ${query}`;
+      : `trap "dnf config-manager --set-enabled 'centreon-*' >/dev/null 2>&1" EXIT; dnf config-manager --set-disabled 'centreon-*-unstable*' 'centreon-*-testing*' >/dev/null 2>&1 && ${query}`;
   } else {
     const query =
-      'apt-get update >/dev/null 2>&1; apt-cache madison centreon-web';
+      'apt-get update >/dev/null 2>&1 && apt-cache madison centreon-web';
     const restore =
       'mv -f /etc/apt/sources.list.d/centreon-unstable.list.bak /etc/apt/sources.list.d/centreon-unstable.list 2>/dev/null; mv -f /etc/apt/sources.list.d/centreon-testing.list.bak /etc/apt/sources.list.d/centreon-testing.list 2>/dev/null; apt-get update >/dev/null 2>&1';
     listCommand = includeUnstable
