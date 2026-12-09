@@ -52,6 +52,7 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
         TargetTypeEnum::Poller->value => 'poller',
         TargetTypeEnum::Service->value => 'service',
         TargetTypeEnum::ServiceCategory->value => 'servicecategories',
+        TargetTypeEnum::ServiceGroup->value => 'servicegroup',
     ];
     private const ACTION_VALUE_MAP = [
         ActionEnum::Add->value => 'a',
