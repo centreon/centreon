@@ -177,7 +177,15 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostTemplate\Pa
                     403 => new Model\Response('You are not allowed to duplicate host templates'),
                     404 => new Model\Response('Host template not found'),
                     409 => new Model\Response('A host or host template already uses this name'),
-                    422 => new Model\Response('Invalid name, or the generated name would exceed the maximum length'),
+                    422 => new Model\Response(
+                        'Invalid name, or the generated name would exceed the maximum length',
+                        new \ArrayObject([
+                            'application/json' => ['schema' => [
+                                'type' => 'object',
+                                'properties' => ['code' => ['type' => 'integer'], 'message' => ['type' => 'string']],
+                            ]],
+                        ]),
+                    ),
                     502 => new Model\Response('The vault could not be reached'),
                 ],
                 requestBody: new Model\RequestBody(

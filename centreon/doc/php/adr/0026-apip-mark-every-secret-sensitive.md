@@ -38,8 +38,6 @@ Never put a secret in an exception or assertion message: those are logged unmask
 
 Do not use `#[\SensitiveParameter]` for this purpose.
 
-An example is in [logging.md](../logging.md#10-masking-sensitive-fields-with-sensitive).
-
 ## Consequences
 
 - A new secret field of a command, a query or a value object it carries without `#[Sensitive]` is a blocking review finding. The rule is enforced in review.
@@ -52,3 +50,7 @@ An example is in [logging.md](../logging.md#10-masking-sensitive-fields-with-sen
 
 - The logging pipeline stops logging message payloads, or masks secrets by another mechanism.
 - The keyword net becomes type-based and catches every secret on its own.
+
+## Relates to
+
+- [logging.md — 10. Masking sensitive fields with #[Sensitive]](../guide/logging.md#10-masking-sensitive-fields-with-sensitive)
