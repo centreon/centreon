@@ -69,6 +69,23 @@ final readonly class TargetVersionRecorder
     }
 
     /**
+     * Before the legacy scripts ran: the version the whole update reaches.
+     *
+     * @throws PlatformVersionUnknownException
+     */
+    public function target(): string
+    {
+        $currentVersion = $this->updateRepository->findCurrentVersion();
+        if ($currentVersion === null || trim($currentVersion) === '') {
+            throw new PlatformVersionUnknownException();
+        }
+
+        $pending = $this->updateScriptFinder->findOrderedAvailableUpdates($currentVersion);
+
+        return $this->resolve($pending === [] ? $currentVersion : end($pending));
+    }
+
+    /**
      * @param string $legacyVersion the version reached by the legacy scripts
      */
     public function resolve(string $legacyVersion): string

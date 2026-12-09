@@ -25,6 +25,7 @@ namespace App\Upgrade\Application\Query;
 
 use App\Shared\Application\Query\AsQueryHandler;
 use App\Upgrade\Application\Service\TargetVersionRecorder;
+use App\Upgrade\Domain\Exception\PlatformVersionUnknownException;
 
 #[AsQueryHandler]
 final readonly class GetUpgradeTargetVersionQueryHandler
@@ -35,10 +36,12 @@ final readonly class GetUpgradeTargetVersionQueryHandler
     }
 
     /**
+     * @throws PlatformVersionUnknownException
+     *
      * @return string the version the platform update records once the Centreon Web migration sets ran
      */
     public function __invoke(GetUpgradeTargetVersionQuery $query): string
     {
-        return $this->targetVersionRecorder->resolve($query->legacyVersion);
+        return $this->targetVersionRecorder->target();
     }
 }

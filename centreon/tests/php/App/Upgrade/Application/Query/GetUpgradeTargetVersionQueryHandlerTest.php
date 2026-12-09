@@ -35,15 +35,19 @@ final class GetUpgradeTargetVersionQueryHandlerTest extends TestCase
 {
     public function testAnswersTheVersionOfTheInstalledCode(): void
     {
-        self::assertSame('26.12.0', $this->handler(new FakeUpdateScriptFinder())(new GetUpgradeTargetVersionQuery('26.10.0')));
+        $updateScriptFinder = new FakeUpdateScriptFinder();
+        $updateScriptFinder->availableUpdates = ['26.10.0'];
+
+        self::assertSame('26.12.0', $this->handler($updateScriptFinder)(new GetUpgradeTargetVersionQuery()));
     }
 
-    public function testKeepsTheLegacyVersionOnADevelopmentBuild(): void
+    public function testKeepsTheVersionOfTheLastLegacyScriptOnADevelopmentBuild(): void
     {
         $updateScriptFinder = new FakeUpdateScriptFinder();
+        $updateScriptFinder->availableUpdates = ['26.04.0', '26.10.0'];
         $updateScriptFinder->nextUpdatePending = true;
 
-        self::assertSame('26.10.0', $this->handler($updateScriptFinder)(new GetUpgradeTargetVersionQuery('26.10.0')));
+        self::assertSame('26.10.0', $this->handler($updateScriptFinder)(new GetUpgradeTargetVersionQuery()));
     }
 
     private function handler(FakeUpdateScriptFinder $updateScriptFinder): GetUpgradeTargetVersionQueryHandler

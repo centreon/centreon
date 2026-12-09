@@ -28,10 +28,10 @@ use CentreonLegacy\Core\Cache\CacheClearer;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\Infrastructure\Entity\Module;
 use CentreonModule\Infrastructure\Service\CentreonModuleService;
+use CentreonModule\Infrastructure\Service\ModuleChangeGuard;
 use CentreonModule\Infrastructure\Source\ModuleSource;
 use CentreonModule\ServiceProvider;
 use Composer\InstalledVersions;
-use Core\Platform\Application\Repository\UpdateLockerRepositoryInterface;
 
 // One request per module, so that no gateway timeout spans them all, then a single cache clear.
 
@@ -42,6 +42,8 @@ $dependencyInjector = Centreon\LegacyContainer::getInstance();
 $moduleService = $dependencyInjector[ServiceProvider::CENTREON_MODULE];
 /** @var CacheClearer $cacheClearer */
 $cacheClearer = $dependencyInjector[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER];
+/** @var ModuleChangeGuard $moduleChangeGuard */
+$moduleChangeGuard = $dependencyInjector[ServiceProvider::CENTREON_MODULE_CHANGE_GUARD];
 
 $logFailure = static function (string $message, Throwable $exception): void {
     LoggerUpgrade::create()->error(InstalledVersions::getRootPackage()['pretty_version'], $message, $exception);
@@ -93,8 +95,17 @@ switch ($_POST['action'] ?? '') {
 
                 break;
             }
-            $updateLocker = App\Kernel::createForWeb()->getContainer()->get(UpdateLockerRepositoryInterface::class);
-            if (! $updateLocker->lock()) {
+            $isUpdated = $moduleChangeGuard->withLock(static function () use ($moduleChangeGuard, $cacheClearer, $moduleService, $id): void {
+                $clearsCache = ! $moduleChangeGuard->deferCacheClear($id);
+                try {
+                    $cacheClearer->suspended(static fn () => $moduleService->updateIfOutdated($id, ModuleSource::TYPE));
+                } finally {
+                    if ($clearsCache) {
+                        $moduleChangeGuard->clearCache();
+                    }
+                }
+            });
+            if (! $isUpdated) {
                 ob_end_clean();
                 // Blocking: going on would clear the cache under the running update.
                 echo json_encode([
@@ -104,16 +115,6 @@ switch ($_POST['action'] ?? '') {
                 ], JSON_THROW_ON_ERROR);
 
                 break;
-            }
-
-            try {
-                $cacheClearer->suspended(static fn () => $moduleService->updateIfOutdated($id, ModuleSource::TYPE));
-            } finally {
-                try {
-                    $updateLocker->unlock();
-                } catch (Throwable $exception) {
-                    $logFailure('Releasing the update lock failed', $exception);
-                }
             }
             $logOutput(sprintf('The upgrade of the "%s" module', $id));
             echo json_encode(['result' => 0, 'msg' => 'OK'], JSON_THROW_ON_ERROR);
@@ -130,8 +131,7 @@ switch ($_POST['action'] ?? '') {
         break;
     case 'clearCache':
         try {
-            $updateLocker = App\Kernel::createForWeb()->getContainer()->get(UpdateLockerRepositoryInterface::class);
-            if (! $updateLocker->lock()) {
+            if (! $moduleChangeGuard->withLock($moduleChangeGuard->clearCache(...))) {
                 echo json_encode([
                     'result' => 1,
                     'busy' => true,
@@ -139,16 +139,6 @@ switch ($_POST['action'] ?? '') {
                 ], JSON_THROW_ON_ERROR);
 
                 break;
-            }
-
-            try {
-                $cacheClearer->clear();
-            } finally {
-                try {
-                    $updateLocker->unlock();
-                } catch (Throwable $exception) {
-                    $logFailure('Releasing the update lock failed', $exception);
-                }
             }
             echo json_encode(['result' => 0, 'msg' => 'OK'], JSON_THROW_ON_ERROR);
         } catch (Throwable $exception) {

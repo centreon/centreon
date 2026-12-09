@@ -239,7 +239,7 @@ function runDatabaseMigrations(): ?string
 function getUpgradeTargetVersion(string $lastLegacyVersion): string
 {
     try {
-        $process = PhpConsole::process(['bin/console.new', 'centreon:upgrade:target-version', $lastLegacyVersion]);
+        $process = PhpConsole::process(['bin/console.new', 'centreon:upgrade:target-version']);
         $process->setTimeout(30);
         $process->run();
         $version = trim($process->getOutput());

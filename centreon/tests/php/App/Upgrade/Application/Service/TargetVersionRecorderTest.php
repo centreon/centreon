@@ -89,6 +89,45 @@ final class TargetVersionRecorderTest extends TestCase
         self::assertSame('24.10.0', $this->recorder->legacyVersion());
     }
 
+    #[DataProvider('provideUnknownLegacyVersions')]
+    public function testTheTargetIsUnknownWithoutAVersion(?string $currentVersion): void
+    {
+        $this->updateRepository->currentVersion = $currentVersion;
+
+        $this->expectException(PlatformVersionUnknownException::class);
+
+        $this->recorder->target();
+    }
+
+    public function testTargetsThePlatformVersionPastThePendingLegacyScripts(): void
+    {
+        $this->updateScriptFinder->availableUpdates = ['26.04.0', '26.10.0'];
+
+        self::assertSame('26.11.0', $this->recorder->target());
+    }
+
+    public function testTargetsTheLastPendingLegacyScriptWhenItIsAhead(): void
+    {
+        $this->updateScriptFinder->availableUpdates = ['26.10.0', '26.11.1'];
+
+        self::assertSame('26.11.1', $this->recorder->target());
+    }
+
+    public function testTargetsTheLegacyVersionOnADevelopmentBuild(): void
+    {
+        $this->updateScriptFinder->availableUpdates = ['26.10.0'];
+        $this->updateScriptFinder->nextUpdatePending = true;
+
+        self::assertSame('26.10.0', $this->recorder->target());
+    }
+
+    public function testTargetsTheCurrentVersionWithoutTheInstallDirectory(): void
+    {
+        $this->updateRepository->installDirectoryPresent = false;
+
+        self::assertSame('24.10.0', $this->recorder->target());
+    }
+
     public function testResolvesThePlatformVersionUnlessALegacyScriptIsAhead(): void
     {
         self::assertSame('26.11.0', $this->recorder->resolve('26.09.1'));

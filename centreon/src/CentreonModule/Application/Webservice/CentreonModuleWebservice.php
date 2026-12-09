@@ -32,6 +32,7 @@ use CentreonModule\Application\DataRepresenter\ModuleDetailEntity;
 use CentreonModule\Application\DataRepresenter\ModuleEntity;
 use CentreonModule\Application\DataRepresenter\UpdateAction;
 use CentreonModule\Infrastructure\Service\CentreonModuleService;
+use CentreonModule\Infrastructure\Service\ModuleChangeGuard;
 use CentreonModule\Infrastructure\Source\ModuleSource;
 use CentreonModule\ServiceProvider;
 use Composer\InstalledVersions;
@@ -39,8 +40,6 @@ use Symfony\Component\Lock\LockInterface;
 
 class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements Webservice\WebserviceAutorizeRestApiInterface
 {
-    private const int UPDATE_LOCK_ATTEMPTS = 60;
-
     /**
      * Authorize to access to the action.
      *
@@ -91,15 +90,7 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         // Clears what an interrupted batch left pending.
         try {
             if ($this->pendingCacheClear()->isPending()) {
-                $lock = $this->updateLock();
-                // Skipped during an update: its batch clears last.
-                if ($lock->acquire()) {
-                    try {
-                        $this->clearCache();
-                    } finally {
-                        $lock->release();
-                    }
-                }
+                $this->moduleChangeGuard()->clearCacheUnlessLocked();
             }
         } catch (\Throwable $e) {
             LoggerUpgrade::create()->error(
@@ -225,7 +216,7 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $moduleService = $this->getDi()[ServiceProvider::CENTREON_MODULE];
         /** @var CacheClearer $cacheClearer */
         $cacheClearer = $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER];
-        $clearsCache = $type === ModuleSource::TYPE && (($request['clearCache'] ?? '1') !== '0' || ! $this->deferCacheClear($id));
+        $clearsCache = $type === ModuleSource::TYPE && (($request['clearCache'] ?? '1') !== '0' || ! $this->moduleChangeGuard()->deferCacheClear($id));
 
         try {
             // One clear for the module and its dependencies.
@@ -242,7 +233,7 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         // Even after a failure: dependencies may be upgraded.
         if ($clearsCache) {
             try {
-                $this->clearCache();
+                $this->moduleChangeGuard()->clearCache();
             } catch (\Throwable $e) {
                 LoggerUpgrade::create()->error(
                     InstalledVersions::getRootPackage()['pretty_version'],
@@ -268,8 +259,8 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     public function postClearCache()
     {
         try {
-            $lock = $this->updateLock();
-            $isLocked = $this->waitForUpdateLock($lock);
+            // Released on return.
+            $lock = $this->moduleChangeGuard()->lock();
         } catch (\Throwable $e) {
             LoggerUpgrade::create()->error(
                 InstalledVersions::getRootPackage()['pretty_version'],
@@ -279,7 +270,7 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
 
             return new Response(new UpdateAction(null, 'Cannot take the update lock: ' . $e->getMessage()), false);
         }
-        if (! $isLocked) {
+        if ($lock === null) {
             // Clearing during an update would race with it.
             LoggerUpgrade::create()->info(
                 InstalledVersions::getRootPackage()['pretty_version'],
@@ -296,7 +287,7 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         }
 
         try {
-            $this->clearCache();
+            $this->moduleChangeGuard()->clearCache();
         } catch (\Throwable $e) {
             LoggerUpgrade::create()->error(
                 InstalledVersions::getRootPackage()['pretty_version'],
@@ -368,59 +359,6 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     }
 
     /**
-     * Recorded before the update: the batch may never send its final clear.
-     *
-     * @return bool false when it cannot be recorded, so the update clears the cache itself
-     */
-    private function deferCacheClear(string $module): bool
-    {
-        try {
-            $this->pendingCacheClear()->markPending();
-
-            return true;
-        } catch (\Throwable $e) {
-            LoggerUpgrade::create()->error(
-                InstalledVersions::getRootPackage()['pretty_version'],
-                sprintf('Deferring the cache clear of the "%s" module update failed', $module),
-                $e
-            );
-
-            return false;
-        }
-    }
-
-    private function clearCache(): void
-    {
-        $pendingCacheClear = $this->pendingCacheClear();
-        try {
-            $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER]->clear();
-        } catch (\Throwable $e) {
-            try {
-                $pendingCacheClear->markPending();
-            } catch (\Throwable $markFailure) {
-                LoggerUpgrade::create()->error(InstalledVersions::getRootPackage()['pretty_version'], $markFailure->getMessage(), $markFailure);
-            }
-
-            throw $e;
-        }
-
-        // After the clear: a killed worker leaves it pending for the next listing.
-        try {
-            $pendingCacheClear->forget();
-        } catch (\Throwable $e) {
-            LoggerUpgrade::create()->warning(InstalledVersions::getRootPackage()['pretty_version'], $e->getMessage(), $e);
-        }
-    }
-
-    /**
-     * Shared with the platform update.
-     */
-    private function updateLock(): LockInterface
-    {
-        return $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_LOCK_FACTORY]->createLock('update-centreon');
-    }
-
-    /**
      * Concurrent changes of a module would replay its scripts or drop its migration history.
      *
      * @throws \RuntimeException with the reason the lock is not taken
@@ -428,8 +366,7 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     private function lockModuleChanges(string $module): LockInterface
     {
         try {
-            $lock = $this->updateLock();
-            $isLocked = $this->waitForUpdateLock($lock);
+            $lock = $this->moduleChangeGuard()->lock();
         } catch (\Throwable $e) {
             LoggerUpgrade::create()->error(
                 InstalledVersions::getRootPackage()['pretty_version'],
@@ -439,26 +376,21 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
 
             throw new \RuntimeException('Cannot take the update lock: ' . $e->getMessage(), 0, $e);
         }
-        if (! $isLocked) {
+        if ($lock === null) {
             throw new \RuntimeException('Another update is running: try again once it ends.');
         }
 
         return $lock;
     }
 
-    /**
-     * Waits up to a minute: enough for a listing's cache clear, not for a platform update.
-     */
-    private function waitForUpdateLock(LockInterface $lock): bool
+    private function moduleChangeGuard(): ModuleChangeGuard
     {
-        for ($attempt = 1; ! $lock->acquire(); ++$attempt) {
-            if ($attempt === self::UPDATE_LOCK_ATTEMPTS) {
-                return false;
-            }
-            $this->pause();
-        }
-
-        return true;
+        return new ModuleChangeGuard(
+            $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_LOCK_FACTORY],
+            $this->pendingCacheClear(),
+            $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER],
+            $this->pause(...),
+        );
     }
 
     private function pendingCacheClear(): PendingCacheClearRepository

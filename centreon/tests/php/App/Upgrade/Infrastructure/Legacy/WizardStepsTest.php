@@ -254,7 +254,7 @@ final class WizardStepsTest extends TestCase
             dirname(__DIR__, 6),
             null,
             $release,
-            self::PROCESS_TIMEOUT,
+            null,
         );
         $holder->start();
 
@@ -268,15 +268,24 @@ final class WizardStepsTest extends TestCase
                 self::assertSame(
                     ['result' => 1, 'busy' => true, 'msg' => 'An update is still running: wait, then Refresh'],
                     $response,
-                    'Going on would clear the cache under the running update',
+                    'Given up after a minute: going on would clear the cache under the running update',
                 );
                 self::assertSame('1.0.0', $this->moduleRelease(self::MODULE));
             });
 
+            $clear = $this->phpProcess(sprintf(
+                '$_POST = %s; include %s;',
+                var_export(['action' => 'clearCache'], true),
+                var_export('www/install/step_upgrade/process/process_modules.php', true),
+            ));
+            $clear->start();
+            sleep(2);
+            $release->close();
+            $clear->wait();
             self::assertSame(
-                ['result' => 1, 'busy' => true, 'msg' => 'An update is still running: wait, then Refresh'],
-                $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'clearCache']),
-                'Clearing the cache under the running update',
+                ['result' => 0, 'msg' => 'OK'],
+                json_decode($clear->getOutput(), true, flags: JSON_THROW_ON_ERROR),
+                'The cache clear waits for the running update: ' . $clear->getErrorOutput(),
             );
         } finally {
             $release->close();
@@ -286,18 +295,33 @@ final class WizardStepsTest extends TestCase
 
     public function testTheUpgradeWizardAnnouncesTheTargetOfTheNewKernel(): void
     {
-        $console = (new Process([\PHP_BINARY, 'bin/console.new', 'centreon:upgrade:target-version', '26.09.1'], dirname(__DIR__, 6)))->mustRun();
+        $console = (new Process([\PHP_BINARY, 'bin/console.new', 'centreon:upgrade:target-version'], dirname(__DIR__, 6)))->mustRun();
 
-        self::assertSame([trim($console->getOutput()), 0], $this->targetVersion('26.09.1'), 'Asked to the new kernel, without a fallback logged');
-        self::assertSame(['99.0.0', 0], $this->targetVersion('99.0.0'), 'A legacy script recorded a later version, without a fallback logged');
+        self::assertSame([trim($console->getOutput()), 0], $this->targetVersion('0.0.1'), 'Asked to the new kernel, without a fallback logged');
+
+        $this->recordPlatformVersion('99.0.0');
+        self::assertSame(['99.0.0', 0], $this->targetVersion('0.0.1'), 'The new kernel reads the recorded version itself');
     }
 
     public function testTheUpgradeWizardAnnouncesTheLegacyVersionWhenTheNewKernelFails(): void
     {
-        [$version, $logged] = $this->targetVersion('--not-an-option');
+        $this->recordPlatformVersion('');
 
-        self::assertSame('--not-an-option', $version);
+        [$version, $logged] = $this->targetVersion('0.0.1');
+
+        self::assertSame('0.0.1', $version);
         self::assertGreaterThan(0, $logged, 'The fallback is logged');
+    }
+
+    /**
+     * Restored by tearDown().
+     */
+    private function recordPlatformVersion(string $version): void
+    {
+        $this->db()->executeStatement(
+            "UPDATE `informations` SET `value` = :version WHERE `key` = 'version'",
+            QueryParameters::create([QueryParameter::string('version', $version)]),
+        );
     }
 
     /**
@@ -451,15 +475,17 @@ final class WizardStepsTest extends TestCase
 
     private function runCode(string $code): string
     {
-        $process = new Process(
+        return $this->phpProcess($code)->mustRun()->getOutput();
+    }
+
+    private function phpProcess(string $code): Process
+    {
+        return new Process(
             [(new PhpExecutableFinder())->find(false) ?: 'php', '-r', $code],
             dirname(__DIR__, 6),
             null,
             null,
             self::PROCESS_TIMEOUT,
         );
-        $process->mustRun();
-
-        return $process->getOutput();
     }
 }
