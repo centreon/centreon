@@ -168,6 +168,20 @@ final class CreateServiceGroupProcessorTest extends ApiTestCase
         $this->assertRefusedOn('name', $response);
     }
 
+    public function testANameTakenByAGroupTheUserCannotSeeIsRefusedToo(): void
+    {
+        $hiddenId = $this->insertServiceGroupRow('hidden');
+        $user = $this->loginAsServiceGroupUser($this->connection, self::ACL_ACCESS_READ_WRITE, $this->tag);
+        $this->grantServiceGroups($this->connection, $user['accessGroupId'], [$this->insertServiceGroupRow('granted')], $this->tag);
+        $this->request('GET', self::URI . '/' . $hiddenId, ['headers' => self::JSON]);
+        self::assertResponseStatusCodeSame(404);
+
+        $response = $this->post(['name' => "hidden-{$this->tag}", 'alias' => 'Hidden']);
+
+        self::assertResponseStatusCodeSame(422);
+        $this->assertRefusedOn('name', $response);
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>, string}>
      */
@@ -190,6 +204,8 @@ final class CreateServiceGroupProcessorTest extends ApiTestCase
         yield 'an alias with a control character' => [['name' => 'n', 'alias' => "a\tb"], 'alias'];
 
         yield 'coordinates out of range' => [['name' => 'n', 'alias' => 'a', 'geo_coords' => '91,0'], 'geo_coords'];
+
+        yield 'blank coordinates' => [['name' => 'n', 'alias' => 'a', 'geo_coords' => '  '], 'geo_coords'];
 
         yield 'coordinates that are not a pair' => [['name' => 'n', 'alias' => 'a', 'geo_coords' => '48.85'], 'geo_coords'];
 
@@ -448,6 +464,24 @@ final class CreateServiceGroupProcessorTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(422);
         $this->assertRefusedOn('resource_access_rule_ids', $response);
+    }
+
+    public function testOnCloudAUserAllowedToManageTheRulesGivesARuleTheyAreNotAMemberOf(): void
+    {
+        $this->forceCloudPlatform();
+        $ruleId = $this->insertRule('other-team');
+        $user = $this->loginAsServiceGroupUser($this->connection, self::ACL_ACCESS_READ_WRITE, $this->tag);
+        $this->grantResourceAccessManagementPage($this->connection, $user['accessGroupId'], $this->tag);
+
+        $body = $this->create(['name' => "sg-{$this->tag}", 'alias' => 'sg', 'resource_access_rule_ids' => [$ruleId]]);
+
+        self::assertSame([['id' => $ruleId, 'name' => "other-team-{$this->tag}"]], $body['resource_access_rules']);
+        self::assertSame(1, $this->intValue(
+            'SELECT COUNT(*) FROM acl_resources_sg_relations arsr
+             INNER JOIN acl_res_group_relations argr ON argr.acl_res_id = arsr.acl_res_id
+             WHERE arsr.sg_id = ? AND argr.acl_group_id = ?',
+            [$this->idOf($body), $ruleId],
+        ));
     }
 
     public function testOnCloudAnAdminGivesTheGroupToItsRulesThroughTheirDatasetsAndTheSideEffectsFollow(): void

@@ -73,7 +73,7 @@ final class DbalServiceGroupRepositoryPollersTest extends KernelTestCase
 
     public function testAServiceTemplateGivesThePollersOfTheServicesInheritingIt(): void
     {
-        [$directPoller, $deepPoller, $belowDisabledPoller] = [$this->insertPoller(), $this->insertPoller(), $this->insertPoller()];
+        [$directPoller, $deepPoller, $belowDisabledPoller, $deepDisabledPoller] = [$this->insertPoller(), $this->insertPoller(), $this->insertPoller(), $this->insertPoller()];
         $hostTemplateId = $this->insertHost('tpl', register: '0');
         $templateId = $this->insertService('generic', register: '0');
         $childTemplateId = $this->insertService('child', register: '0', templateId: $templateId);
@@ -81,6 +81,7 @@ final class DbalServiceGroupRepositoryPollersTest extends KernelTestCase
         $this->linkHostService($this->insertHost('direct', pollerId: $directPoller), $this->insertService('s1', templateId: $templateId));
         $this->linkHostService($this->insertHost('deep', pollerId: $deepPoller), $this->insertService('s2', templateId: $childTemplateId));
         $this->linkHostService($this->insertHost('below', pollerId: $belowDisabledPoller), $this->insertService('s3', templateId: $disabledTemplateId));
+        $this->linkHostService($this->insertHost('deep-off', pollerId: $deepDisabledPoller), $this->insertService('s4', activate: '0', templateId: $childTemplateId));
         $groupId = $this->insertServiceGroupRow('sg');
         $this->linkServiceGroup($groupId, $hostTemplateId, $templateId);
 
