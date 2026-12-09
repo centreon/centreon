@@ -26,6 +26,7 @@ namespace App\MonitoringConfiguration\Application\EventHandler;
 use App\MonitoringConfiguration\Application\Service\ServiceGroupRulesLinker;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
+use App\Shared\Domain\Collection;
 use App\Shared\Domain\Event\AsEventHandler;
 
 /**
@@ -42,7 +43,7 @@ final readonly class LinkServiceGroupRulesEventHandler
     public function __invoke(ServiceGroupCreated|ServiceGroupUpdated $event): void
     {
         $ruleIds = $event instanceof ServiceGroupUpdated ? $event->newResourceAccessRuleIds : $event->resourceAccessRuleIds;
-        if ($ruleIds instanceof \App\Shared\Domain\Collection) {
+        if ($ruleIds instanceof Collection) {
             $this->linker->link($event->id, $ruleIds);
         }
     }

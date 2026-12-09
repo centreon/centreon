@@ -404,12 +404,13 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
     private function syncRelationRows(ServiceGroupId $id, array $storedRows, array $rows): void
     {
         foreach (array_diff_key($this->keyedRows($storedRows), $this->keyedRows($rows)) as $row) {
-            $this->connection->executeStatement(
-                'DELETE FROM servicegroup_relation
-                 WHERE servicegroup_sg_id = :id AND host_host_id = :hostId AND service_service_id = :serviceId AND hostgroup_hg_id IS NULL',
-                ['id' => $id->value, 'hostId' => $row['host_id'], 'serviceId' => $row['service_id']],
-                ['id' => ParameterType::INTEGER, 'hostId' => ParameterType::INTEGER, 'serviceId' => ParameterType::INTEGER],
-            );
+            $qb = $this->connection->createQueryBuilder();
+            $qb->delete('servicegroup_relation')
+                ->where($qb->expr()->eq('servicegroup_sg_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)))
+                ->andWhere($qb->expr()->eq('host_host_id', $qb->createNamedParameter($row['host_id'], ParameterType::INTEGER)))
+                ->andWhere($qb->expr()->eq('service_service_id', $qb->createNamedParameter($row['service_id'], ParameterType::INTEGER)))
+                ->andWhere($qb->expr()->isNull('hostgroup_hg_id'))
+                ->executeStatement();
         }
 
         foreach (array_diff_key($this->keyedRows($rows), $this->keyedRows($storedRows)) as $row) {
