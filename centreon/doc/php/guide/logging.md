@@ -33,6 +33,8 @@ Every dispatch on the platform Messenger buses produces three records on the Mon
 | Handler clean return    | `info` (`Handled …`)                                                                      | `LoggingMiddleware` |
 | Handler throw           | `warning` (domain rejection → 4xx) / `critical` (unexpected → 5xx) (`Failed to handle …`) | `LoggingMiddleware` |
 
+On `command.bus`, a failure carried by a result adds an `info` line from `ThrowResultFailureMiddleware` before the failure record.
+
 Exceptions thrown **outside** the bus (controllers, ApiPlatform state providers, event listeners, legacy code) take a different path (typically the `request` or `app` channel) but converge on the same shape thanks to the **platform processors** (registered globally, see [§8](#8-processor-scope)):
 
 ```mermaid
@@ -61,11 +63,12 @@ Every component lives under `App\Shared\Infrastructure\…` and is wired declara
 ## 2. Middleware chain on `command.bus`
 
 ```
-validation → LoggingMiddleware → DoctrineTransactionMiddleware → handler
+validation → LoggingMiddleware → ThrowResultFailureMiddleware → DoctrineTransactionMiddleware → handler
 ```
 
 - `validation` (Symfony vendor) — runs the Symfony Validator constraints carried by the commands.
 - `App\Shared\Infrastructure\Messenger\LoggingMiddleware` — see [§4](#4-loggingmiddleware).
+- `App\Shared\Infrastructure\Messenger\ThrowResultFailureMiddleware` — throws the failure a `FailsAfterCommitResult` carries once the transaction is committed ([ADR-0020](../adr/0020-apip-let-the-command-bus-own-the-transaction.md), amendment), after logging at `info` that the command failed after its handler returned; `LoggingMiddleware` then logs the failure as any other.
 - `App\Shared\Infrastructure\Messenger\DoctrineTransactionMiddleware` — see [§3](#3-doctrinetransactionmiddleware).
 - handler — `#[AsCommandHandler]`.
 
@@ -76,6 +79,7 @@ command.bus:
   middleware:
     - validation
     - App\Shared\Infrastructure\Messenger\LoggingMiddleware
+    - App\Shared\Infrastructure\Messenger\ThrowResultFailureMiddleware
     - App\Shared\Infrastructure\Messenger\DoctrineTransactionMiddleware
 ```
 
@@ -85,13 +89,16 @@ Important consequence: a handler-side failure is logged **after** the rollback h
 flowchart LR
     HTTP[HTTP / CLI] --> V[validation<br/>middleware]
     V --> LB["LoggingMiddleware<br/>before: log <i>info</i>"]
-    LB --> DTB["DoctrineTransactionMiddleware<br/>beginTransaction"]
+    LB --> TRF["ThrowResultFailureMiddleware<br/>throws a carried failure"]
+    TRF --> DTB["DoctrineTransactionMiddleware<br/>beginTransaction"]
     DTB --> H[Command Handler]
     H -- ok --> DTC["DoctrineTransactionMiddleware<br/>commit"]
-    DTC --> LAok["LoggingMiddleware<br/>after: log <i>info</i>"]
+    DTC --> TRFok["ThrowResultFailureMiddleware<br/>no failure carried"]
+    TRFok --> LAok["LoggingMiddleware<br/>after: log <i>info</i>"]
     LAok --> OK[2xx]
     H -- throw --> DTR["DoctrineTransactionMiddleware<br/>rollBack"]
-    DTR --> LAerr["LoggingMiddleware<br/>log <i>error</i>"]
+    DTR --> TRFerr["ThrowResultFailureMiddleware<br/>passes the exception through"]
+    TRFerr --> LAerr["LoggingMiddleware<br/>log <i>error</i>"]
     LAerr --> ERR[4xx / 5xx]
 
     classDef ok fill:#bdbdbd,stroke:#424242,stroke-width:2px,color:#000
@@ -133,9 +140,9 @@ Key points:
 - **Wired on `command.bus` only.** Queries do not benefit from it (no transaction on pure reads), and this is by design: `query.bus` handlers must not write anything.
 - **DBAL connection.** The middleware is autowired on `doctrine.dbal.default_connection`. Legacy repositories that go through direct PDO (cf. the dual Centreon connection — `ContactRepositoryRDB`, `DbReadAccessGroupRepository`) are **not covered** by this transaction. Any transactional write must therefore go through DBAL to commit alongside the rest of the command.
 - **Granularity = 1 command = 1 transaction.** All mutations emitted by a handler (through several aggregate repositories or several calls on the same one) commit or roll back as a block. This is the guarantee that frees handlers from any `beginTransaction` / `commit` boilerplate.
-- **On throw.** The rollback is complete then the exception is propagated to the next middleware — concretely the `LoggingMiddleware`, which logs the error **after** the rollback. The log therefore reflects the final persistent state, not the "transaction in progress" state.
+- **On throw.** The rollback is complete then the exception is propagated to the next middleware, `ThrowResultFailureMiddleware`, which passes it through to the `LoggingMiddleware`, which logs the error **after** the rollback. The log therefore reflects the final persistent state, not the "transaction in progress" state.
 - **A failing rollback never replaces the cause.** When the server already ended the transaction (deadlock victim, lost connection), the rollback itself fails with "There is no active transaction". That DBAL failure is logged at `debug` level and absorbed, and the original exception is the one propagated. Any other `Throwable` raised by the rollback is not absorbed.
-- **No nesting.** Wiring a second transactional middleware or reopening a transaction from the handler does **not** create a nested transaction — DBAL handles this with a counter, but the inner `commit` is a no-op. If a write path must live outside the bus (CLI, batch), introduce a `TransactionalRunnerInterface` port at that boundary rather than reinventing the transaction on the handler side.
+- **Nesting uses savepoints.** Wiring a second transactional middleware or reopening a transaction from the handler opens a nested transaction that DBAL maps to a savepoint (`SAVEPOINT`, `RELEASE SAVEPOINT`, `ROLLBACK TO SAVEPOINT`): the inner commit is only a savepoint, and the outer transaction can still roll it back. If a write path must live outside the bus (CLI, batch), introduce a `TransactionalRunnerInterface` port at that boundary rather than reinventing the transaction on the handler side.
 
 ---
 

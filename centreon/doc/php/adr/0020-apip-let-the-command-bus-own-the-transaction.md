@@ -38,6 +38,15 @@ Mark a command with `App\Shared\Application\Command\NonTransactionalCommand` **o
   - reached only through `command.bus`, its transaction is redundant and only opens a savepoint (`DbalCommandRepository`, `DbalBrokerConfigurationRepository`, `DbalEngineConfigurationRepository`): it is migrated when touched;
   - called outside the bus, its transaction is the only thing keeping its writes atomic and stays (`DbalTokenRepository::update`, called from `TokenAuthenticator` and `OpenIdIdp`).
 
+## Amendment: keep a write when the command fails
+
+- **Date:** 2026-12-09
+
+A handler that must keep its write although the command fails (a billed LLM call whose answer is refused) does not throw, which would roll the write back: it returns the failure on a result implementing `App\Shared\Application\Command\FailsAfterCommitResult`. `ThrowResultFailureMiddleware` throws it as is once the transaction is committed, inside `LoggingMiddleware`, so the bus logs it like any other failure. `NonTransactionalCommand` stays reserved for writes the transaction cannot cover.
+
+- The throw discards the events the dispatch queued, `DeliveredAfterCommitInterface` events included, although the transaction committed: a handler returning such a result must not queue one.
+- In a nested dispatch the commit is only a savepoint: the outer transaction can still roll the write back.
+
 ## When to Amend
 
 - A use case needs a transaction boundary the per-message middleware cannot express (nested or cross-bus transactions).
