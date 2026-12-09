@@ -76,6 +76,22 @@ else
 fi
 export CENTRAL_POLLER_UID
 
+# Central engine poller token, <name>:<value> (fpm CENTRAL_POLLER_TOKEN,
+# central-engine POLLER_TOKEN): generated once per stack, kept in $PRIV_DIR
+# (never in $LOG_DIR), never printed. Reused on every call: a new value would
+# make the next `up -d` recreate fpm and central-engine.
+if [[ -s "$PRIV_DIR/central-token.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$PRIV_DIR/central-token.env"
+  set +a
+else
+  CENTRAL_POLLER_TOKEN="gls-central-engine:$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+  (umask 077 && printf 'CENTRAL_POLLER_TOKEN=%s\n' "$CENTRAL_POLLER_TOKEN" >"$PRIV_DIR/central-token.env")
+fi
+export CENTRAL_POLLER_TOKEN
+if [[ -n "${GITHUB_ACTIONS:-}" ]]; then echo "::add-mask::${CENTRAL_POLLER_TOKEN#*:}"; fi
+
 cc() { docker compose -p gls-central -f "$GLS_DIR/docker-compose.central.yml" "$@"; }
 cp_() { docker compose -p gls-poller -f "$GLS_DIR/docker-compose.poller.yml" "$@"; }
 
@@ -249,6 +265,49 @@ cbd_ca_ready() { [[ -n "$(cbd_ca_fp)" ]]; }
 cbd_pollers() { cbd_get /v1/pollers; }
 poller_capable() { cbd_pollers | jq -e --arg u "$1" '.pollers[] | select(.poller_id == $u and .remote_actions == true)' >/dev/null 2>&1; }
 poller_config_version() { cbd_pollers | jq -r --arg u "$1" '.pollers[] | select(.poller_id == $u) | .config_version // ""' 2>/dev/null; }
+poller_tls() { cbd_pollers | jq -e --arg u "$1" '.pollers[] | select(.poller_id == $u and .remote_actions == true and .tls == true)' >/dev/null 2>&1; }
+
+# Central engine as a poller: no volume shared with cbd, CA from the web API,
+# cbd writes its own config from the deployment to its uid (contracts § 9.C).
+mount_sources() { # mount_sources <central service>: volume names / host paths, one per line (never Config.Env)
+  docker inspect -f '{{range .Mounts}}{{println (or .Name .Source)}}{{end}}' "$(cc ps -q "$1" | head -1)" 2>/dev/null | sed '/^$/d' | sort -u
+}
+ca_file_fp() { # ca_file_fp <compose fn> <service>: SHA-256 of certs/ca.crt, lowercase hex
+  "$1" exec -T "$2" cat /etc/centreon-broker/certs/ca.crt 2>/dev/null \
+    | openssl x509 -noout -fingerprint -sha256 2>/dev/null | sed 's/.*=//; s/://g' | tr 'A-F' 'a-f'
+}
+cbd_log_text() { cc exec -T centreon-broker sh -c 'cat /var/log/centreon-broker/*.log 2>/dev/null' | grep -viE 'password|token|secret'; }
+cbd_own_writes() { cbd_log_text | grep -cE 'remote api: deployment [^ ]+: /etc/centreon-broker/central-broker\.json written'; }
+cbd_reloads() { cbd_log_text | grep -cF 'main: configuration update requested'; }
+check_engine_isolated() { # mounts of central-engine vs centreon-broker, and the CA fetched from the web
+  local em bm shared ca_line efp
+  em=$(mount_sources central-engine); bm=$(mount_sources centreon-broker)
+  shared=$(comm -12 <(echo "$em") <(echo "$bm") | tr '\n' ' ')
+  if [[ -n "$em" && -n "$bm" && -z "${shared// /}" ]]; then
+    record "central-engine shares no mount with cbd (docker inspect)" ok "$(echo "$em" | tr '\n' ' ')"
+  else
+    record "central-engine shares no mount with cbd (docker inspect)" ko "shared: ${shared:-none}, engine: $(echo "$em" | tr '\n' ' ')"
+  fi
+  ca_line=$(cc logs --no-log-prefix --no-color central-engine 2>/dev/null | grep -viE 'token|secret|password' \
+    | grep -F 'bootstrap: CA written to /etc/centreon-broker/certs/ca.crt from http://httpd' | tail -1)
+  [[ -n "$ca_line" ]] && record "central engine CA fetched from the web API (bootstrap)" ok "$(cut -c1-160 <<<"$ca_line")" \
+    || record "central engine CA fetched from the web API (bootstrap)" ko \
+      "$(cc logs --no-log-prefix --no-color central-engine 2>/dev/null | grep -viE 'token|secret|password' | grep -F 'bootstrap:' | tail -3 | tr '\n' ' ' | head -c 300)"
+  efp=$(ca_file_fp cc central-engine)
+  [[ -n "$efp" && "$efp" == "$(cbd_ca_fp)" ]] && record "central engine ca.crt = cbd CA (GET /v1/ca)" ok \
+    || record "central engine ca.crt = cbd CA (GET /v1/ca)" ko "${efp:-no ca.crt} vs $(cbd_ca_fp | cut -c1-16)"
+}
+check_cbd_own_config() { # check_cbd_own_config <label> <writes before> <reloads before>: after a central export
+  local w0=$2 r0=$3
+  wait_until 120 eval '(( $(cbd_own_writes) > w0 ))' \
+    && record "$1: cbd wrote its own central-broker.json from the deployment" ok "$(cbd_log_text | grep -F 'central-broker.json written' | tail -1 | cut -c1-160)" \
+    || record "$1: cbd wrote its own central-broker.json from the deployment" ko "$(cbd_log_text | grep -F 'remote api: deployment' | tail -3 | tr '\n' ' ' | head -c 300)"
+  wait_until 60 eval '(( $(cbd_reloads) > r0 ))' \
+    && record "$1: cbd reloaded after writing its own config" ok || record "$1: cbd reloaded after writing its own config" ko
+  wait_until 300 poller_tls "$CENTRAL_POLLER_UID" \
+    && record "$1: central engine still connected over TLS (/v1/pollers)" ok \
+    || record "$1: central engine still connected over TLS (/v1/pollers)" ko "$(cbd_pollers | jq -c --arg u "$CENTRAL_POLLER_UID" '.pollers[]? | select(.poller_id == $u)' 2>/dev/null | head -c 300)"
+}
 
 # Legacy export chain (what the UI export page calls), driven over HTTP with
 # the REST token: generate, optional hook on the generated files, move, reload.
@@ -298,8 +357,9 @@ cmd_up() {
   crow=$(sql centreon "SELECT localhost, poller_type, remote_channel FROM nagios_server WHERE id=1")
   [[ "$crow" == $'1\tdocker\tbroker' ]] && record "central row id 1 = localhost 1 / docker / broker (D-26)" ok \
     || record "central row id 1 = localhost 1 / docker / broker (D-26)" ko "got '$(tr '\t' ' ' <<<"$crow")'"
-  wait_until 300 poller_capable "$cuid" && record "central engine connected over TLS from its bootstrap, capable" ok \
+  wait_until 300 poller_tls "$cuid" && record "central engine connected over TLS from its bootstrap, capable" ok \
     || { record "central engine connected over TLS from its bootstrap, capable" ko "$(cbd_pollers | head -c 300)"; return 1; }
+  check_engine_isolated
   # fpm RUN_CONFIG_DELIVERY: first central export through the cbd API, no local copy.
   wait_until 600 eval '[[ -n "$(poller_config_version "$cuid")" ]]' \
     && record "fpm first central export through the cbd API (config_version)" ok "$(poller_config_version "$cuid" | cut -c1-12)" \
@@ -316,7 +376,9 @@ cmd_up() {
   [[ -n "$(sql centreon "SELECT s.service_id FROM service s JOIN host_service_relation r ON r.service_service_id=s.service_id JOIN host h ON h.host_id=r.host_host_id JOIN command c ON c.command_id=s.command_command_id WHERE h.host_name='gls-hc' AND s.service_description='gls-perf' AND c.command_name='gls_check_perf'")" ]] \
     && record "fixture gls-hc/gls-perf (perfdata)" ok || record "fixture gls-hc/gls-perf (perfdata)" ko "see clapi.log"
 
-  local code
+  local code w0 r0
+  # TC-08: the central export carries cbd's own config (no shared volume).
+  w0=$(cbd_own_writes); r0=$(cbd_reloads)
   code=$(api GET /configuration/monitoring-servers/1/generate-and-reload)
   [[ "$code" == 204 ]] && record "central export through the cbd API" ok "HTTP $code" \
     || record "central export through the cbd API" ko "HTTP $code $(head -c 300 "$LOG_DIR/last.json")"
@@ -327,8 +389,12 @@ cmd_up() {
   wait_until 120 eval 'cc exec -T centreon-broker cat /etc/centreon-broker/central-broker.json 2>/dev/null | jq -e "[.centreonBroker.output[]? | select(.type == \"unified_sql\")] | length > 0" >/dev/null' \
     && record "central cbd runs the delivered config (unified_sql output)" ok || record "central cbd runs the delivered config (unified_sql output)" ko
   # cbd matched the deployment target on CENTRAL_POLLER_UID (contracts § 9.C4).
-  cc exec -T centreon-broker sh -c 'cat /var/log/centreon-broker/*.log 2>/dev/null' | grep -qF "changed the configuration of this broker, reloading it" \
+  cbd_log_text | grep -qF "changed the configuration of this broker, reloading it" \
     && record "central cbd self-reload matched on CENTRAL_POLLER_UID" ok || record "central cbd self-reload matched on CENTRAL_POLLER_UID" ko
+  check_cbd_own_config "central export" "$w0" "$r0"
+  # The deploy did not touch the engine certs/: same CA as fetched.
+  [[ "$(ca_file_fp cc central-engine)" == "$ca_fp" ]] && record "central engine CA kept after the export" ok \
+    || record "central engine CA kept after the export" ko
   # The delivered cbmod identity (poller id 1, not the bootstrap uid) reaches unified_sql.
   wait_until 300 instance_running Central && record "central instance running as poller id 1 after delivery" ok \
     || record "central instance running as poller id 1 after delivery" ko "$(instances_dump)"
@@ -415,6 +481,13 @@ cmd_up() {
     || record "CLAPI SENDTRAPCFG on a broker poller: clear error, exit 1" ko "exit $rc, see clapi-sendtrapcfg.log"
   wait_until 300 poller_capable "$uid" && record "poller capable after CLAPI APPLYCFG" ok \
     || record "poller capable after CLAPI APPLYCFG" ko "$(cbd_pollers | head -c 300)"
+
+  # The central poller token value is in no artifact file nor container log.
+  local leak=0
+  grep -rqF -- "${CENTRAL_POLLER_TOKEN#*:}" "$LOG_DIR" 2>/dev/null && leak=$((leak + 1))
+  cc logs --no-color 2>/dev/null | grep -qF -- "${CENTRAL_POLLER_TOKEN#*:}" && leak=$((leak + 1))
+  (( leak == 0 )) && record "central poller token in no log nor artifact file" ok \
+    || record "central poller token in no log nor artifact file" ko "$leak sources"
 }
 
 # ---------- negative TLS: central cert not signed by the pollers' CA ----------
@@ -632,6 +705,8 @@ cmd_c2() {
   marker="gls-marker-$(date +%s)"
   add_host "$marker" "$(sql centreon "SELECT name FROM nagios_server WHERE id=$pid")"
   started_before=$(docker inspect -f '{{.State.StartedAt}}' "$("$fn" ps -q "$svc")")
+  local w0 r0
+  if [[ "$target" == central ]]; then w0=$(cbd_own_writes); r0=$(cbd_reloads); fi
   t0=$(now)
   code=$(api GET "/configuration/monitoring-servers/$pid/generate-and-reload")
   [[ "$code" == 204 ]] && record "$target: generate-and-reload API" ok "HTTP $code" \
@@ -655,6 +730,7 @@ cmd_c2() {
   started_after=$(docker inspect -f '{{.State.StartedAt}}' "$("$fn" ps -q "$svc")")
   [[ "$started_before" == "$started_after" ]] && record "$target: reload without container restart" ok \
     || record "$target: reload without container restart" ko "$started_before -> $started_after"
+  if [[ "$target" == central ]]; then check_cbd_own_config "$target" "$w0" "$r0"; fi
 }
 
 # ---------- criterion 3: disconnected poller ----------
