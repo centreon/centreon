@@ -213,9 +213,8 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
           PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "true"
 
-      # Pinned to the commit under review: back to @pulp/v1 once it is released.
       - name: Install Cypress binary
-        uses: centreon/github-actions/pulp/cypress-binary@4e2645ff5297da297f48b98b960cafab539f52e9 # pulp/v1
+        uses: centreon/github-actions/pulp/cypress-binary@pulp/v1
         with:
           working_directory: ${{ inputs.module_name }}/tests/e2e
           pulp_content_url: ${{ vars.PULP_CONTENT_URL }}
