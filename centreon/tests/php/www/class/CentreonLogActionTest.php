@@ -119,12 +119,61 @@ class CentreonLogActionTest extends TestCase
     }
 
     /**
-     * @param array<int, array<string, string>> $lines the fields of each line, by action log id
+     * The legacy form logs no macro once they are all removed: the next macro key is shown as new, never with the
+     * value of the removed macro as its "before".
      */
-    private function givenLines(array $lines): void
+    public function testAfterAChangeThatLogsNoMacroAMacroKeyIsShownAsNew(): void
+    {
+        $this->givenLines([
+            1 => ['macroInput' => 'PORT', 'macro_PORT' => '22'],
+            2 => ['host_name' => 'srv'],
+            3 => ['macroInput' => 'PORT', 'macro_PORT' => '443'],
+        ]);
+
+        self::assertSame(
+            [
+                [1, 'macroInput', '', 'PORT'],
+                [1, 'macro_PORT', '', '22'],
+                [2, 'host_name', '', 'srv'],
+                [3, 'macro_PORT', '', '443'],
+            ],
+            $this->modifications(),
+        );
+    }
+
+    /**
+     * A mass change that sends no macro leaves them as they are: the next line still shows their before/after.
+     */
+    public function testAMassChangeThatLogsNoMacroKeepsTheirLastValues(): void
+    {
+        $this->givenLines(
+            [
+                1 => ['macroInput' => 'PORT', 'macro_PORT' => '22'],
+                2 => ['host_name' => 'srv'],
+                3 => ['macroInput' => 'PORT', 'macro_PORT' => '443'],
+            ],
+            [2 => 'mc'],
+        );
+
+        self::assertSame(
+            [
+                [1, 'macroInput', '', 'PORT'],
+                [1, 'macro_PORT', '', '22'],
+                [2, 'host_name', '', 'srv'],
+                [3, 'macro_PORT', '22', '443'],
+            ],
+            $this->modifications(),
+        );
+    }
+
+    /**
+     * @param array<int, array<string, string>> $lines the fields of each line, by action log id
+     * @param array<int, string> $actionTypes the action type of a line other than a change, by action log id
+     */
+    private function givenLines(array $lines, array $actionTypes = []): void
     {
         $database = $this->createMock(CentreonDB::class);
-        $database->method('prepare')->willReturnCallback(function (string $query) use ($lines): \PDOStatement {
+        $database->method('prepare')->willReturnCallback(function (string $query) use ($lines, $actionTypes): \PDOStatement {
             $bound = [];
             $rows = [];
             $statement = $this->createMock(\PDOStatement::class);
@@ -136,10 +185,14 @@ class CentreonLogActionTest extends TestCase
                 }
             );
             $statement->method('execute')->willReturnCallback(
-                static function () use ($query, $lines, &$bound, &$rows): bool {
+                static function () use ($query, $lines, $actionTypes, &$bound, &$rows): bool {
                     if (str_contains($query, 'FROM log_action')) {
                         $rows = array_map(
-                            static fn (int $id): array => ['action_log_id' => $id, 'action_log_date' => $id, 'action_type' => 'c'],
+                            static fn (int $id): array => [
+                                'action_log_id' => $id,
+                                'action_log_date' => $id,
+                                'action_type' => $actionTypes[$id] ?? 'c',
+                            ],
                             array_keys($lines),
                         );
                     } elseif (str_contains($query, "field_name = 'refMacroPassword'")) {

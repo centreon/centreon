@@ -19,6 +19,8 @@
  *
  */
 
+use Core\ActionLog\Domain\Model\ActionLog;
+
 require_once __DIR__ . '/centreonAuth.class.php';
 
 /**
@@ -434,6 +436,14 @@ class CentreonLogAction
             }
             if (isset($rowFieldNames['macroInput'])) {
                 $i = $this->reconcileMacroKeys($ref, $rowFieldNames, $row['action_log_id'], $list_modifications, $i);
+            } elseif ($row['action_type'] === ActionLog::ACTION_TYPE_CHANGE) {
+                // A change that does not log the macros (the legacy form once they are all removed, a partial update)
+                // may have changed them: their last values must not be shown as the "before" of a later line.
+                $ref = array_filter(
+                    $ref,
+                    static fn (string $fieldName): bool => ! str_starts_with($fieldName, 'macro_'),
+                    ARRAY_FILTER_USE_KEY,
+                );
             }
         }
 
