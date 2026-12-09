@@ -49,4 +49,40 @@ final class ServiceGroup extends AggregateRoot
     ) {
         parent::__construct($id);
     }
+
+    /**
+     * A new group, without id until it is stored. A pair given twice is kept once, at its first position.
+     *
+     * @param Collection<HostServicePair> $services
+     * @param Collection<ServiceTemplatePair> $serviceTemplates
+     */
+    public static function create(
+        ServiceGroupName $name,
+        ServiceGroupAlias $alias,
+        ?GeoCoordinates $geoCoordinates = null,
+        ?ServiceGroupComment $comment = null,
+        bool $isActivated = true,
+        Collection $services = new Collection([], HostServicePair::class),
+        Collection $serviceTemplates = new Collection([], ServiceTemplatePair::class),
+    ): self {
+        $distinctServices = [];
+        foreach ($services as $pair) {
+            $distinctServices[$pair->hostId->value . '-' . $pair->serviceId->value] ??= $pair;
+        }
+        $distinctServiceTemplates = [];
+        foreach ($serviceTemplates as $pair) {
+            $distinctServiceTemplates[$pair->hostTemplateId->value . '-' . $pair->serviceTemplateId->value] ??= $pair;
+        }
+
+        return new self(
+            id: null,
+            name: $name,
+            alias: $alias,
+            geoCoordinates: $geoCoordinates instanceof GeoCoordinates ? (string) $geoCoordinates : null,
+            comment: $comment,
+            isActivated: $isActivated,
+            services: new Collection(array_values($distinctServices), HostServicePair::class),
+            serviceTemplates: new Collection(array_values($distinctServiceTemplates), ServiceTemplatePair::class),
+        );
+    }
 }
