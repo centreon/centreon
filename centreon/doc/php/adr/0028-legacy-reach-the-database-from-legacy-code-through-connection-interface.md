@@ -34,8 +34,6 @@ In any new function, class or method in the [Legacy scope](../glossary.md#scope)
 - Where the builder cannot express the statement (`UNION`, a CTE, `ON DUPLICATE KEY UPDATE`), and only there, write the SQL as a literal string whose values are named placeholders bound through `QueryParameters`.
 - Bind an `IN` list with `createMultipleBindParameters()`: from `SqlMultipleBindTrait` in a class, or, in a `www/` function, the function of `www/include/common/sqlCommonFunction.php`, which is not autoloaded: `require_once` it first. Never use `createMultipleBindQuery()`, from the trait or that file, which binds through `\PDO`, nor the private `createMultipleBindQuery()` copies of `CentreonDowntime` and `CentreonServicegroups`. Return before the query when the list is empty: `IN ()` is invalid SQL.
 
-Examples are in [database.md](../database.md#2-legacy-code).
-
 ## Consequences
 
 - The `\PDO` surface stays out of new code, and every value reaches the database as a typed, bound parameter.
@@ -48,3 +46,7 @@ Examples are in [database.md](../database.md#2-legacy-code).
 
 - No legacy code remains.
 - The `Adaptation` layer's database interfaces are replaced.
+
+## Relates to
+
+- [database.md — 2. Legacy code](../guide/database.md#2-legacy-code)
