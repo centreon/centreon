@@ -35,6 +35,9 @@ use App\ActivityLogging\Domain\Aggregate\TargetTypeEnum;
  * - On a host or service log, a field name no host or service writer is known to log is a macro
  *   (CLAPI logs a macro under its own name, a duplicate under "_<NAME>_"): masked whole. A macro
  *   named exactly like a known field cannot be told apart and is returned as stored.
+ * - A macro value the configuration API logs, under "macro_<NAME>" in a log that lists NAME under
+ *   "macroInput", is returned as stored: that API logs a password value as a placeholder. CLAPI never
+ *   logs the macro names, so a CLAPI macro named "macro_<NAME>" stays masked.
  *
  * Every other field is returned as stored.
  */
@@ -42,6 +45,7 @@ final readonly class MaskedFieldPolicy
 {
     public const MASKED_BEFORE = '*******';
     public const MASKED_AFTER = '******';
+    public const MACRO_NAMES_FIELD = 'macroInput';
     private const CONTACT_PASSWORD_FIELDS = ['contact_passwd', 'contact_passwd2'];
     private const ALWAYS_MASKED_FIELDS = [
         'macroValue',
@@ -55,6 +59,7 @@ final readonly class MaskedFieldPolicy
     private const PASSWORD_FLAG_FIELD = 'is_password';
     private const PASSWORD_FLAG_SET = '1';
     private const HOST_AND_SERVICE_TYPES = [TargetTypeEnum::Host, TargetTypeEnum::HostTemplate, TargetTypeEnum::Service];
+    private const API_MACRO_FIELD_PREFIX = 'macro_';
 
     // every field name a host or service writer logs; the masked ones above are left out on purpose
     private const HOST_AND_SERVICE_FIELDS = [
@@ -340,7 +345,34 @@ final readonly class MaskedFieldPolicy
         }
 
         return ! in_array($field, self::HOST_AND_SERVICE_FIELDS, true)
-            && preg_match(self::HOST_AND_SERVICE_INDEXED_FIELD_PATTERN, $field) !== 1;
+            && preg_match(self::HOST_AND_SERVICE_INDEXED_FIELD_PATTERN, $field) !== 1
+            && ! $this->isApiMacroField($field, $log);
+    }
+
+    /**
+     * Whether the field is a macro value of the configuration API: "macro_<NAME>", NAME listed in the log's macro names.
+     */
+    public function isApiMacroField(string $field, ActivityLog $log): bool
+    {
+        $macroName = mb_substr($field, mb_strlen(self::API_MACRO_FIELD_PREFIX));
+        if (! $this->isApiMacroFieldName($field) || $macroName === '' || ! $this->listsMacroNames($log)) {
+            return false;
+        }
+
+        return in_array($macroName, explode(',', $log->details[self::MACRO_NAMES_FIELD]), true);
+    }
+
+    /**
+     * Whether the log lists the macro names, as the legacy form and the configuration API do.
+     */
+    public function listsMacroNames(ActivityLog $log): bool
+    {
+        return array_key_exists(self::MACRO_NAMES_FIELD, $log->details);
+    }
+
+    public function isApiMacroFieldName(string $field): bool
+    {
+        return str_starts_with($field, self::API_MACRO_FIELD_PREFIX);
     }
 
     public function marksResourceAsPassword(ActivityLog $log): bool

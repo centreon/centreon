@@ -113,6 +113,8 @@ final class ChangeHistoryBuilderTest extends TestCase
                 new FieldChange('c', '3', '3x'),
                 new FieldChange('new', null, 'n'),
                 new FieldChange('b', '2', '2y'),
+                new FieldChange('leading_zero', '1', '01'),
+                new FieldChange('decimal', '1', '1.0'),
                 new FieldChange('zero', '0', null),
                 new FieldChange('case', 'abc', 'ABC'),
             ],
@@ -264,7 +266,7 @@ final class ChangeHistoryBuilderTest extends TestCase
 
         yield 'changed' => [['contact_autologin_key' => 'key'], 'other', new FieldChange('contact_autologin_key', self::MASK_BEFORE, self::MASK_AFTER)];
 
-        yield 'unchanged as a number' => [['contact_autologin_key' => '1'], '01', null];
+        yield 'changed as text only' => [['contact_autologin_key' => '1'], '01', new FieldChange('contact_autologin_key', self::MASK_BEFORE, self::MASK_AFTER)];
 
         yield 'emptied' => [['contact_autologin_key' => 'key'], '', new FieldChange('contact_autologin_key', self::MASK_BEFORE, self::MASK_AFTER)];
 
@@ -395,6 +397,158 @@ final class ChangeHistoryBuilderTest extends TestCase
         yield 'allowlisted service field' => [TargetTypeEnum::Service, 'service_description', false];
 
         yield 'unknown field of a type without allowlist' => [TargetTypeEnum::Command, 'PASSWORD', false];
+    }
+
+    #[DataProvider('provideApiMacroTargets')]
+    public function testItShowsTheMacroValuesTheConfigurationApiLogs(TargetTypeEnum $type): void
+    {
+        $log = $this->log($type, ActionEnum::Update, ['macroInput' => 'MACRO1,MACRO2', 'macro_MACRO1' => 'value', 'macro_MACRO2' => '******']);
+
+        self::assertEquals(
+            [
+                new FieldChange('macroInput', null, 'MACRO1,MACRO2'),
+                new FieldChange('macro_MACRO1', null, 'value'),
+                new FieldChange('macro_MACRO2', null, '******'),
+            ],
+            $this->build($log, [$log]),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{TargetTypeEnum}>
+     */
+    public static function provideApiMacroTargets(): iterable
+    {
+        yield 'host' => [TargetTypeEnum::Host];
+
+        yield 'service' => [TargetTypeEnum::Service];
+    }
+
+    /**
+     * CLAPI logs a macro under its own name, a password in clear, and never the macro names.
+     *
+     * @param array<string, string> $details
+     */
+    #[DataProvider('provideMacroKeysNotLoggedByTheApi')]
+    public function testItMasksAMacroKeyTheLoggedMacroNamesDoNotList(array $details): void
+    {
+        $log = $this->log(TargetTypeEnum::Host, ActionEnum::Update, $details);
+
+        self::assertContainsEquals(new FieldChange('macro_X', self::MASK_BEFORE, self::MASK_AFTER), $this->build($log, [$log]));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function provideMacroKeysNotLoggedByTheApi(): iterable
+    {
+        yield 'no macro names' => [['macro_X' => 'secret']];
+
+        yield 'another macro name' => [['macroInput' => 'Y', 'macro_X' => 'secret']];
+
+        yield 'a longer macro name' => [['macroInput' => 'X1', 'macro_X' => 'secret']];
+    }
+
+    public function testItMasksAMacroKeyWithoutName(): void
+    {
+        $log = $this->log(TargetTypeEnum::Host, ActionEnum::Update, ['macroInput' => '', 'macro_' => 'secret']);
+
+        self::assertContainsEquals(new FieldChange('macro_', self::MASK_BEFORE, self::MASK_AFTER), $this->build($log, [$log]));
+    }
+
+    public function testItMasksTheBeforeOfAValueMaskedWhenRecorded(): void
+    {
+        $clapi = $this->log(TargetTypeEnum::Host, ActionEnum::Add, ['macro_X' => 'secret']);
+        $api = $this->log(TargetTypeEnum::Host, ActionEnum::Update, ['macroInput' => 'X', 'macro_X' => 'value']);
+
+        self::assertEquals(
+            [new FieldChange('macroInput', null, 'X'), new FieldChange('macro_X', self::MASK_BEFORE, 'value')],
+            $this->build($api, [$clapi, $api]),
+        );
+    }
+
+    public function testItListsARemovedMacroAsEmptiedAndAMacroAddedAgainAsNew(): void
+    {
+        $added = $this->log(TargetTypeEnum::Service, ActionEnum::Add, ['macroInput' => 'OS,PORT', 'macro_OS' => 'linux', 'macro_PORT' => '22']);
+        $removed = $this->log(TargetTypeEnum::Service, ActionEnum::Update, ['macroInput' => 'OS', 'macro_OS' => 'linux']);
+        $addedAgain = $this->log(TargetTypeEnum::Service, ActionEnum::Update, ['macroInput' => 'OS,PORT', 'macro_OS' => 'linux', 'macro_PORT' => '443']);
+
+        self::assertEquals(
+            [new FieldChange('macroInput', 'OS,PORT', 'OS'), new FieldChange('macro_PORT', '22', null)],
+            $this->build($removed, [$added, $removed, $addedAgain]),
+        );
+        self::assertEquals(
+            [new FieldChange('macroInput', 'OS', 'OS,PORT'), new FieldChange('macro_PORT', null, '443')],
+            $this->build($addedAgain, [$added, $removed, $addedAgain]),
+        );
+    }
+
+    public function testItListsTheRemovalOfTheLastMacro(): void
+    {
+        $added = $this->log(TargetTypeEnum::Host, ActionEnum::Add, ['macroInput' => 'PORT', 'macro_PORT' => '22']);
+        $removed = $this->log(TargetTypeEnum::Host, ActionEnum::Update, ['macroInput' => '']);
+
+        self::assertEquals(
+            [new FieldChange('macroInput', 'PORT', null), new FieldChange('macro_PORT', '22', null)],
+            $this->build($removed, [$added, $removed]),
+        );
+    }
+
+    public function testItNeverReturnsTheValueOfARemovedMacroMaskedWhenRecorded(): void
+    {
+        $clapi = $this->log(TargetTypeEnum::Host, ActionEnum::Add, ['macro_X' => 'secret']);
+        $removed = $this->log(TargetTypeEnum::Host, ActionEnum::Update, ['macroInput' => '']);
+
+        self::assertEquals([new FieldChange('macro_X', self::MASK_BEFORE, self::MASK_AFTER)], $this->build($removed, [$clapi, $removed]));
+    }
+
+    public function testItDoesNotListTheRemovalOfAnEmptyMacro(): void
+    {
+        $added = $this->log(TargetTypeEnum::Host, ActionEnum::Add, ['macroInput' => 'EMPTY,PORT', 'macro_EMPTY' => '', 'macro_PORT' => '22']);
+        $removed = $this->log(TargetTypeEnum::Host, ActionEnum::Update, ['macroInput' => 'PORT', 'macro_PORT' => '22']);
+
+        self::assertEquals([new FieldChange('macroInput', 'EMPTY,PORT', 'PORT')], $this->build($removed, [$added, $removed]));
+    }
+
+    /**
+     * The legacy form logs the macro names but no macro key, and may have changed a value: no removal is listed,
+     * and the next macro key is listed as new rather than with an outdated "before".
+     */
+    public function testAfterALogOfTheLegacyFormAMacroKeyIsListedAsNew(): void
+    {
+        $api = $this->log(TargetTypeEnum::Host, ActionEnum::Add, ['macroInput' => 'OS,PORT', 'macro_OS' => 'linux', 'macro_PORT' => '22']);
+        $form = $this->log(TargetTypeEnum::Host, ActionEnum::Update, ['macroInput' => 'OS', 'macroValue' => 'debian']);
+        $nextApi = $this->log(TargetTypeEnum::Host, ActionEnum::Update, ['macroInput' => 'OS', 'macro_OS' => 'debian']);
+
+        self::assertEquals(
+            [new FieldChange('macroInput', 'OS,PORT', 'OS'), new FieldChange('macroValue', self::MASK_BEFORE, self::MASK_AFTER)],
+            $this->build($form, [$api, $form, $nextApi]),
+        );
+        self::assertEquals([new FieldChange('macro_OS', null, 'debian')], $this->build($nextApi, [$api, $form, $nextApi]));
+    }
+
+    /**
+     * The legacy form logs no macro once they are all removed, a partial update only the fields it changes:
+     * the next macro key is listed as new. A mass change that sends no macro leaves them as they are.
+     */
+    #[DataProvider('provideLogsWithoutMacroNames')]
+    public function testALogWithoutMacroNamesForgetsTheMacrosOnlyWhenItIsAChange(ActionEnum $action, ?string $before): void
+    {
+        $api = $this->log(TargetTypeEnum::Service, ActionEnum::Add, ['macroInput' => 'PORT', 'macro_PORT' => '22']);
+        $withoutMacros = $this->log(TargetTypeEnum::Service, $action, ['service_description' => 'ping']);
+        $nextApi = $this->log(TargetTypeEnum::Service, ActionEnum::Update, ['macroInput' => 'PORT', 'macro_PORT' => '443', 'service_description' => 'ping']);
+
+        self::assertEquals([new FieldChange('macro_PORT', $before, '443')], $this->build($nextApi, [$api, $withoutMacros, $nextApi]));
+    }
+
+    /**
+     * @return iterable<string, array{ActionEnum, ?string}>
+     */
+    public static function provideLogsWithoutMacroNames(): iterable
+    {
+        yield 'change' => [ActionEnum::Update, null];
+
+        yield 'mass change' => [ActionEnum::MassChange, '22'];
     }
 
     /**
