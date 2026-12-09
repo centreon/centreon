@@ -242,12 +242,70 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
 
     public function findPollerIdsToFlag(ServiceGroupId $id): Collection
     {
+        return $this->findPollerIds($id, whateverItsStatus: false);
+    }
+
+    public function isNameUsedByAnotherGroup(ServiceGroupName $name, ServiceGroupId $id): bool
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('1')
+            ->from(self::TABLE_NAME, 'sg')
+            ->where($qb->expr()->eq('sg.sg_name', $qb->createNamedParameter($name->value)))
+            ->andWhere($qb->expr()->neq('sg.sg_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)))
+            ->setMaxResults(1);
+
+        return $qb->executeQuery()->fetchOne() !== false;
+    }
+
+    public function update(ServiceGroup $serviceGroup): void
+    {
+        $id = $serviceGroup->id();
+        $this->connection->update(
+            self::TABLE_NAME,
+            [
+                'sg_name' => $serviceGroup->name->value,
+                'sg_alias' => $serviceGroup->alias?->value,
+                'sg_comment' => $serviceGroup->comment?->value,
+                'geo_coords' => $serviceGroup->geoCoordinates,
+                'sg_activate' => $serviceGroup->isActivated ? '1' : '0',
+            ],
+            ['sg_id' => $id->value],
+        );
+
+        $this->syncRelationRows(
+            $id,
+            $this->findRelationRows($id, hostRegister: '1', serviceRegister: '1'),
+            array_map(
+                static fn (HostServicePair $pair): array => ['host_id' => $pair->hostId->value, 'service_id' => $pair->serviceId->value],
+                array_values($serviceGroup->services->toArray()),
+            ),
+        );
+        $this->syncRelationRows(
+            $id,
+            $this->findRelationRows($id, hostRegister: '0', serviceRegister: '0'),
+            array_map(
+                static fn (ServiceTemplatePair $pair): array => ['host_id' => $pair->hostTemplateId->value, 'service_id' => $pair->serviceTemplateId->value],
+                array_values($serviceGroup->serviceTemplates->toArray()),
+            ),
+        );
+    }
+
+    public function findPollerIdsToFlagWhateverItsStatus(ServiceGroupId $id): Collection
+    {
+        return $this->findPollerIds($id, whateverItsStatus: true);
+    }
+
+    /**
+     * @return Collection<PollerId>
+     */
+    private function findPollerIds(ServiceGroupId $id, bool $whateverItsStatus): Collection
+    {
         // UNION dedupes, so a template loop cannot recurse forever. A disabled template stops the descent.
         $sql = <<<'SQL'
             WITH RECURSIVE group_rows AS (
                 SELECT sgr.host_host_id, sgr.hostgroup_hg_id, s.service_id, s.service_register
                 FROM servicegroup_relation sgr
-                INNER JOIN servicegroup sg ON sg.sg_id = sgr.servicegroup_sg_id AND sg.sg_activate = '1'
+                INNER JOIN servicegroup sg ON sg.sg_id = sgr.servicegroup_sg_id AND (sg.sg_activate = '1' OR :whateverItsStatus = 1)
                 INNER JOIN service s ON s.service_id = sgr.service_service_id AND s.service_activate = '1'
                 WHERE sgr.servicegroup_sg_id = :id
             ),
@@ -286,8 +344,11 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
             SQL;
 
         /** @var list<int|string> $pollerIds */
-        $pollerIds = $this->connection->executeQuery($sql, ['id' => $id->value], ['id' => ParameterType::INTEGER])
-            ->fetchFirstColumn();
+        $pollerIds = $this->connection->executeQuery(
+            $sql,
+            ['id' => $id->value, 'whateverItsStatus' => (int) $whateverItsStatus],
+            ['id' => ParameterType::INTEGER, 'whateverItsStatus' => ParameterType::INTEGER],
+        )->fetchFirstColumn();
 
         return new Collection(
             array_map(static fn (int|string $pollerId): PollerId => new PollerId((int) $pollerId), $pollerIds),
@@ -332,6 +393,47 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
             static fn (array $row): array => ['host_id' => (int) $row['host_id'], 'service_id' => (int) $row['service_id']],
             $rows,
         );
+    }
+
+    /**
+     * Deletes every copy of a stored row the group no longer has, and inserts the rows it gained.
+     *
+     * @param list<array{host_id: int, service_id: int}> $storedRows
+     * @param list<array{host_id: int, service_id: int}> $rows
+     */
+    private function syncRelationRows(ServiceGroupId $id, array $storedRows, array $rows): void
+    {
+        foreach (array_diff_key($this->keyedRows($storedRows), $this->keyedRows($rows)) as $row) {
+            $this->connection->executeStatement(
+                'DELETE FROM servicegroup_relation
+                 WHERE servicegroup_sg_id = :id AND host_host_id = :hostId AND service_service_id = :serviceId AND hostgroup_hg_id IS NULL',
+                ['id' => $id->value, 'hostId' => $row['host_id'], 'serviceId' => $row['service_id']],
+                ['id' => ParameterType::INTEGER, 'hostId' => ParameterType::INTEGER, 'serviceId' => ParameterType::INTEGER],
+            );
+        }
+
+        foreach (array_diff_key($this->keyedRows($rows), $this->keyedRows($storedRows)) as $row) {
+            $this->connection->insert('servicegroup_relation', [
+                'servicegroup_sg_id' => $id->value,
+                'host_host_id' => $row['host_id'],
+                'service_service_id' => $row['service_id'],
+            ]);
+        }
+    }
+
+    /**
+     * @param list<array{host_id: int, service_id: int}> $rows
+     *
+     * @return array<string, array{host_id: int, service_id: int}>
+     */
+    private function keyedRows(array $rows): array
+    {
+        $keyed = [];
+        foreach ($rows as $row) {
+            $keyed[$row['host_id'] . '-' . $row['service_id']] = $row;
+        }
+
+        return $keyed;
     }
 
     /**

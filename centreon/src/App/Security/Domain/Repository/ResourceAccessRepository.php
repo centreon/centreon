@@ -253,4 +253,12 @@ interface ResourceAccessRepository
      * @param Collection<AccessGroupId> $accessGroupIds
      */
     public function grantServiceGroupAccess(ServiceGroupId $serviceGroupId, Collection $accessGroupIds): void;
+
+    /**
+     * The ids of the resource access rules giving access to a service group, as {@see findRulesByServiceGroup()}, a
+     * rule without a name included, in id order.
+     *
+     * @return Collection<AccessGroupId>
+     */
+    public function findRuleIdsByServiceGroup(ServiceGroupId $serviceGroupId): Collection;
 }

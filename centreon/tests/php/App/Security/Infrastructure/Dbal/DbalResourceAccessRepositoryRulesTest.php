@@ -89,6 +89,26 @@ final class DbalResourceAccessRepositoryRulesTest extends KernelTestCase
         self::assertCount(0, $this->repository->findRulesByServiceGroup(new ServiceGroupId($this->insertServiceGroup())));
     }
 
+    public function testTheRuleIdsOfAServiceGroupIncludeARuleWithoutName(): void
+    {
+        $serviceGroupId = $this->insertServiceGroup();
+        $webRuleId = $this->insertRule("web-{$this->tag}");
+        $namelessRuleId = $this->insertRule('');
+        $onPremiseGroupId = $this->insertRule("on-premise-{$this->tag}", cloudSpecific: false);
+        $this->linkToServiceGroup($this->insertDataset($namelessRuleId), $serviceGroupId);
+        $this->linkToServiceGroup($this->insertDataset($webRuleId), $serviceGroupId);
+        $this->linkToServiceGroup($this->insertDataset($webRuleId), $serviceGroupId);
+        $this->linkToServiceGroup($this->insertDataset($onPremiseGroupId), $serviceGroupId);
+        $this->linkToServiceGroup($this->insertDataset($this->insertRule("other-{$this->tag}")), $this->insertServiceGroup());
+
+        $ids = $this->repository->findRuleIdsByServiceGroup(new ServiceGroupId($serviceGroupId));
+
+        self::assertSame(
+            [min($webRuleId, $namelessRuleId), max($webRuleId, $namelessRuleId)],
+            array_map(static fn (AccessGroupId $id): int => $id->value, $ids->toArray()),
+        );
+    }
+
     public function testTheUserIsAMemberOfTheRulesListingThemOrOneOfTheirContactGroups(): void
     {
         $userId = $this->insertContact();
