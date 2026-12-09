@@ -1,6 +1,7 @@
 
 
 import 'cypress-wait-until';
+// biome-ignore lint/style/noRestrictedImports: the single legitimate load that registers every command; specs must still import enums from ./enums.
 import '@centreon/e2e-config/cypress/e2e/commands';
 import { refreshButton } from '../features/Resources-status/common';
 import '../features/ACLs/commands';
