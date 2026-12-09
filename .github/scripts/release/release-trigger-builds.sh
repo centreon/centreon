@@ -1075,7 +1075,7 @@ dispatch() {
           echo "[dry-run] no stage (dispatched first, not waited for): ${line#- }"
         else
           number=$(( number + 1 ))
-          echo "[dry-run] stage $number (starts once the previous stage succeeded): ${line#+ }"
+          echo "[dry-run] stage $number (a stage starts once the previous one succeeded): ${line#+ }"
         fi
       done
     fi
