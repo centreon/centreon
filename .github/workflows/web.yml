@@ -1575,7 +1575,6 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            .github/actions
             centreon/tests/e2e/features
 
       - name: Authenticate with Xray API
