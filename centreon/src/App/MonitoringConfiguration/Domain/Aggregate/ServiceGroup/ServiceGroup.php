@@ -66,15 +66,6 @@ final class ServiceGroup extends AggregateRoot
         Collection $services = new Collection([], HostServicePair::class),
         Collection $serviceTemplates = new Collection([], ServiceTemplatePair::class),
     ): self {
-        $distinctServices = [];
-        foreach ($services as $pair) {
-            $distinctServices[$pair->hostId->value . '-' . $pair->serviceId->value] ??= $pair;
-        }
-        $distinctServiceTemplates = [];
-        foreach ($serviceTemplates as $pair) {
-            $distinctServiceTemplates[$pair->hostTemplateId->value . '-' . $pair->serviceTemplateId->value] ??= $pair;
-        }
-
         return new self(
             id: null,
             name: $name,
@@ -82,8 +73,38 @@ final class ServiceGroup extends AggregateRoot
             geoCoordinates: $geoCoordinates instanceof GeoCoordinates ? (string) $geoCoordinates : null,
             comment: $comment,
             isActivated: $isActivated,
-            services: new Collection(array_values($distinctServices), HostServicePair::class),
-            serviceTemplates: new Collection(array_values($distinctServiceTemplates), ServiceTemplatePair::class),
+            services: self::distinctServices($services),
+            serviceTemplates: self::distinctServiceTemplates($serviceTemplates),
         );
+    }
+
+    /**
+     * @param Collection<HostServicePair> $services
+     *
+     * @return Collection<HostServicePair>
+     */
+    private static function distinctServices(Collection $services): Collection
+    {
+        $distinct = [];
+        foreach ($services as $pair) {
+            $distinct[$pair->hostId->value . '-' . $pair->serviceId->value] ??= $pair;
+        }
+
+        return new Collection(array_values($distinct), HostServicePair::class);
+    }
+
+    /**
+     * @param Collection<ServiceTemplatePair> $serviceTemplates
+     *
+     * @return Collection<ServiceTemplatePair>
+     */
+    private static function distinctServiceTemplates(Collection $serviceTemplates): Collection
+    {
+        $distinct = [];
+        foreach ($serviceTemplates as $pair) {
+            $distinct[$pair->hostTemplateId->value . '-' . $pair->serviceTemplateId->value] ??= $pair;
+        }
+
+        return new Collection(array_values($distinct), ServiceTemplatePair::class);
     }
 }
