@@ -1,0 +1,39 @@
+{if $ack_enabled}
+<tr>
+    <td class="FormHeader" colspan="2"><h3 style="color: #00bfb3;">{$ack_labels.title}</h3></td>
+</tr>
+<tr>
+    <td class="FormRowField" style="padding-left:15px;"><label for="ack_sticky" style="cursor: pointer;">{$ack_labels.sticky}</label></td>
+    <td class="FormRowValue" style="padding-left:15px;">
+        <input type="hidden" name="ack_options_displayed" value="1" />
+        <input type="checkbox" id="ack_sticky" name="ack_sticky" value="1" {if $ack_options.sticky}checked{/if} />
+    </td>
+</tr>
+<tr>
+    <td class="FormRowField" style="padding-left:15px;"><label for="ack_notify" style="cursor: pointer;">{$ack_labels.notify}</label></td>
+    <td class="FormRowValue" style="padding-left:15px;">
+        <input type="checkbox" id="ack_notify" name="ack_notify" value="1" {if $ack_options.notify}checked{/if} />
+    </td>
+</tr>
+<tr>
+    <td class="FormRowField" style="padding-left:15px;"><label for="ack_persistent" style="cursor: pointer;">{$ack_labels.persistent}</label></td>
+    <td class="FormRowValue" style="padding-left:15px;">
+        <input type="checkbox" id="ack_persistent" name="ack_persistent" value="1" {if $ack_options.persistent}checked{/if} />
+    </td>
+</tr>
+<tr>
+    <td class="FormRowField" style="padding-left:15px;"><label for="ack_active_checks" style="cursor: pointer;">{$ack_labels.active_checks}</label></td>
+    <td class="FormRowValue" style="padding-left:15px;">
+        <input type="checkbox" id="ack_active_checks" name="ack_active_checks" value="1" {if $ack_options.active_checks}checked{/if} />
+    </td>
+</tr>
+{* Only a host ticket acknowledges hosts, so the option is pointless on a service ticket *}
+{if $host_selected|@count gt 0}
+<tr>
+    <td class="FormRowField" style="padding-left:15px;"><label for="ack_host_services" style="cursor: pointer;">{$ack_labels.host_services}</label></td>
+    <td class="FormRowValue" style="padding-left:15px;">
+        <input type="checkbox" id="ack_host_services" name="ack_host_services" value="1" {if $ack_options.host_services}checked{/if} />
+    </td>
+</tr>
+{/if}
+{/if}

@@ -42,7 +42,7 @@ jobs:
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
       github.event.pull_request.head.repo.fork != true
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: write
@@ -96,7 +96,7 @@ jobs:
           build-args: |
             "VERSION=${{ needs.get-environment.outputs.major_version }}"
           pull: true
-          outputs: type=image,push=true,annotation-index.org.opencontainers.image.description=GLPI image for Centreon E2E tests
+          outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true,annotation-index.org.opencontainers.image.description=GLPI image for Centreon E2E tests
           tags: ghcr.io/${{ github.repository }}/glpi:${{ steps.image_tag.outputs.value }}
           labels: ${{ steps.meta.outputs.labels }}
 

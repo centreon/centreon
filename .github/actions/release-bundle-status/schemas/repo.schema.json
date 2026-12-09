@@ -14,7 +14,10 @@
     "previous_stable_tag": {"type": "string"},
     "dispatch_content": {"enum": ["REGULAR", "CHANGED_ONLY", "FULL"]},
     "changed": {"type": "array", "items": {"type": "string"}},
+    "unmapped": {"type": "array", "items": {"type": "string"}, "maxItems": 50},
+    "unmapped_count": {"type": "integer", "minimum": 0},
     "expected": {"type": "array", "items": {"type": "string"}},
+    "bundle_repos": {"type": "array", "items": {"type": "string"}},
     "carried": {"type": "array", "items": {"type": "string"}},
     "dispatched": {"type": "array", "items": {"type": "string"}},
     "commits": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}

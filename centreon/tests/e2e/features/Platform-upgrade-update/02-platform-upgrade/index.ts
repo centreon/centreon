@@ -10,11 +10,18 @@ import {
 } from '../common';
 
 before(() => {
-  if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
-    cy.exec(`ls ${localPackageDirectory}/centreon-web-*.rpm`);
-  } else {
-    cy.exec(`ls ${localPackageDirectory}/centreon-web_*.deb`);
-  }
+  const webPackage = Cypress.expose('WEB_IMAGE_OS').includes('alma')
+    ? /^centreon-web-.*\.rpm$/
+    : /^centreon-web_.*\.deb$/;
+
+  cy.task<Array<string>>('listFilesInDirectory', localPackageDirectory).then(
+    (files) => {
+      expect(
+        files.some((file) => webPackage.test(file)),
+        `${webPackage} in ${localPackageDirectory}`
+      ).to.equal(true);
+    }
+  );
 });
 
 beforeEach(() => {
@@ -84,15 +91,17 @@ Given(
   'a running platform in major {string} with {string} version',
   (majorVersionFromExpression: string, versionFromExpression: string) => {
     if (
-      Cypress.env('IS_CLOUD') &&
-      !Cypress.env('WEB_IMAGE_OS').includes('alma')
+      Cypress.expose('IS_CLOUD') &&
+      !Cypress.expose('WEB_IMAGE_OS').includes('alma')
     ) {
       cy.log('Cloud platforms are only available on almalinux');
 
       return cy.wrap('skipped');
     }
 
-    cy.log(`Testing ${Cypress.env('IS_CLOUD') ? 'cloud' : 'onprem'} upgrade`);
+    cy.log(
+      `Testing ${Cypress.expose('IS_CLOUD') ? 'cloud' : 'onprem'} upgrade`
+    );
 
     return cy.getWebVersion().then(({ major_version, minor_version }) => {
       cy.task('logVersion', `Current Major version value is ${major_version}`);
@@ -107,7 +116,7 @@ Given(
             `Previous Major version value is ${previousVersion}`
           );
           // Cloud versioning is different from on-prem
-          if (Cypress.env('IS_CLOUD')) {
+          if (Cypress.expose('IS_CLOUD')) {
             const versionDir = './././../../www/install/php';
             // Check if a file with the major version exists
             const versionFilePath = `${versionDir}/Update-${previousVersion}.${minor_version}.php`;
@@ -159,7 +168,7 @@ Given(
         .then((majorVersionFrom) => {
           cy.startContainer({
             command: 'tail -f /dev/null',
-            image: `docker.centreon.com/centreon/centreon-web-dependencies-${Cypress.env(
+            image: `docker.centreon.com/centreon/centreon-web-dependencies-${Cypress.expose(
               'WEB_IMAGE_OS'
             )}:${majorVersionFrom}`,
             name: 'web',
@@ -210,7 +219,7 @@ Given(
                     `${versionFromExpression} version is ${stableMinorVersions[minorVersionIndex]}`
                   );
                   const installedVersion = `${majorVersionFrom}.${stableMinorVersions[minorVersionIndex]}`;
-                  Cypress.env('installed_version', installedVersion);
+                  Cypress.expose('installed_version', installedVersion);
                   cy.log('installed_version', installedVersion);
                   cy.task(
                     'logVersion',
@@ -218,10 +227,10 @@ Given(
                   );
                   return installCentreon(installedVersion)
                     .then(() => {
-                      if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
-                        const distrib = `el${Cypress.env('WEB_IMAGE_OS').replace('alma', '')}`;
+                      if (Cypress.expose('WEB_IMAGE_OS').includes('alma')) {
+                        const distrib = `el${Cypress.expose('WEB_IMAGE_OS').replace('alma', '')}`;
 
-                        if (Cypress.env('IS_CLOUD')) {
+                        if (Cypress.expose('IS_CLOUD')) {
                           cy.log('Configuring cloud internal repository...');
 
                           return cy.execInContainer({
@@ -244,20 +253,20 @@ Given(
 
                       cy.execInContainer({
                         command: `bash -e <<EOF
-                          echo "deb https://packages.centreon.com/apt-plugins-stable/ ${Cypress.env('WEB_IMAGE_OS')} main" > /etc/apt/sources.list.d/centreon-plugins-stable.list
-                          echo "deb https://packages.centreon.com/apt-plugins-testing/ ${Cypress.env('WEB_IMAGE_OS')} main" > /etc/apt/sources.list.d/centreon-plugins-testing.list
-                          echo "deb https://packages.centreon.com/apt-plugins-unstable/ ${Cypress.env('WEB_IMAGE_OS')} main" > /etc/apt/sources.list.d/centreon-plugins-unstable.list
+                          echo "deb https://packages.centreon.com/apt-plugins-stable/ ${Cypress.expose('WEB_IMAGE_OS')} main" > /etc/apt/sources.list.d/centreon-plugins-stable.list
+                          echo "deb https://packages.centreon.com/apt-plugins-testing/ ${Cypress.expose('WEB_IMAGE_OS')} main" > /etc/apt/sources.list.d/centreon-plugins-testing.list
+                          echo "deb https://packages.centreon.com/apt-plugins-unstable/ ${Cypress.expose('WEB_IMAGE_OS')} main" > /etc/apt/sources.list.d/centreon-plugins-unstable.list
                           wget -O- https://apt-key.centreon.com/ | gpg --dearmor | tee /etc/apt/trusted.gpg.d/centreon.gpg > /dev/null 2>&1
 EOF`,
                         name: 'web'
                       });
 
-                      if (Cypress.env('IS_CLOUD')) {
+                      if (Cypress.expose('IS_CLOUD')) {
                         cy.log('Configuring cloud internal repository...');
 
                         return cy.execInContainer({
                           command: `bash -e <<EOF
-                          echo "deb https://packages.centreon.com/apt-standard-internal/ ${Cypress.env('WEB_IMAGE_OS')}-${major_version}-unstable main" > /etc/apt/sources.list.d/centreon-unstable.list
+                          echo "deb https://packages.centreon.com/apt-standard-internal/ ${Cypress.expose('WEB_IMAGE_OS')}-${major_version}-unstable main" > /etc/apt/sources.list.d/centreon-unstable.list
                           apt-get update
 EOF`,
                           name: 'web'
@@ -266,9 +275,9 @@ EOF`,
 
                       return cy.execInContainer({
                         command: `bash -e <<EOF
-                        echo "deb https://packages.centreon.com/apt-standard/ ${Cypress.env('WEB_IMAGE_OS')}-${major_version}-stable main" > /etc/apt/sources.list.d/centreon-stable.list
-                        echo "deb https://packages.centreon.com/apt-standard/ ${Cypress.env('WEB_IMAGE_OS')}-${major_version}-testing main" > /etc/apt/sources.list.d/centreon-testing.list
-                        echo "deb https://packages.centreon.com/apt-standard/ ${Cypress.env('WEB_IMAGE_OS')}-${major_version}-unstable main" > /etc/apt/sources.list.d/centreon-unstable.list
+                        echo "deb https://packages.centreon.com/apt-standard/ ${Cypress.expose('WEB_IMAGE_OS')}-${major_version}-stable main" > /etc/apt/sources.list.d/centreon-stable.list
+                        echo "deb https://packages.centreon.com/apt-standard/ ${Cypress.expose('WEB_IMAGE_OS')}-${major_version}-testing main" > /etc/apt/sources.list.d/centreon-testing.list
+                        echo "deb https://packages.centreon.com/apt-standard/ ${Cypress.expose('WEB_IMAGE_OS')}-${major_version}-unstable main" > /etc/apt/sources.list.d/centreon-unstable.list
                         apt-get update
 EOF`,
                         name: 'web'

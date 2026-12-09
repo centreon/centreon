@@ -7,7 +7,15 @@
 // asserts the same status. We re-inject the request context already present in the
 // parent <testsuite> (package = folder, name = request) to build, for example:
 //   [API] By Admin > Login with admin user - res.status eq 200
+//
+// Optional, unset = classname kept as Bruno writes it: JUNIT_CLASSNAME_FROM_FILE=<prefix>
+// replaces each testcase classname with "<prefix>/<.bru file path>". Xray identifies a Test
+// by classname + name, and Bruno's classname changed across major versions (resolved request
+// URL, then request path), so a stable value keeps the same Xray Tests across upgrades.
+// Same logic as centreon-cloud-apps and centreon-modules: keep the copies in sync.
 const fs = require("node:fs");
+
+const classnamePrefix = process.env.JUNIT_CLASSNAME_FROM_FILE || "";
 
 const [outputFile, ...inputFiles] = process.argv.slice(2);
 
@@ -37,13 +45,21 @@ function normalizeSuiteTestcaseNames(suiteBlock) {
   const suiteOpeningTag = suiteBlock.match(/<testsuite\b[^>]*>/)[0];
   const folderName = readAttribute(suiteOpeningTag, "package");
   const requestName = readAttribute(suiteOpeningTag, "name");
+  const suiteFile = readAttribute(suiteOpeningTag, "file");
+  const stableClassname = classnamePrefix && suiteFile ? `${classnamePrefix}/${suiteFile}` : "";
 
   return suiteBlock.replace(/<testcase\b[^>]*?\/?>/g, (testcaseTag) => {
     const assertionName = readAttribute(testcaseTag, "name");
     const normalizedTestcaseName = buildNormalizedName(folderName, requestName, assertionName);
-    return testcaseTag.includes('name="')
+    let rewrittenTag = testcaseTag.includes('name="')
       ? testcaseTag.replace(/\bname="[^"]*"/, `name="${normalizedTestcaseName}"`)
       : testcaseTag.replace(/<testcase\b/, `<testcase name="${normalizedTestcaseName}"`);
+    if (stableClassname) {
+      rewrittenTag = rewrittenTag.includes('classname="')
+        ? rewrittenTag.replace(/\bclassname="[^"]*"/, `classname="${stableClassname}"`)
+        : rewrittenTag.replace(/<testcase\b/, `<testcase classname="${stableClassname}"`);
+    }
+    return rewrittenTag;
   });
 }
 

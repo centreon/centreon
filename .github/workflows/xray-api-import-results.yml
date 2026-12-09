@@ -59,7 +59,7 @@ on:
 jobs:
   xray-api-import-results:
     name: Import test execution results to Xray
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -122,6 +122,8 @@ jobs:
           MAJOR_VERSION: ${{ inputs.major_version }}
           MINOR_VERSION: ${{ inputs.minor_version }}
           MODULE_NAME: ${{ inputs.module_name }}
+          # Stable JUnit classname "<module>/<.bru file path>", read by merge-junit.js.
+          JUNIT_CLASSNAME_FROM_FILE: ${{ inputs.module_name }}
           TEST_PLAN_KEY: ${{ inputs.jira_test_plan_key }}
           WORKFLOW_RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |

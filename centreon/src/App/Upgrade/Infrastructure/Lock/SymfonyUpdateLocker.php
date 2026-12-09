@@ -29,7 +29,7 @@ use Symfony\Component\Lock\LockInterface;
 
 final class SymfonyUpdateLocker implements UpdateLockerInterface
 {
-    private const LOCK_NAME = 'update-centreon';
+    public const string LOCK_NAME = 'update-centreon';
 
     private LockInterface $lock;
 

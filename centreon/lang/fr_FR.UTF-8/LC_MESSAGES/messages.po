@@ -3757,6 +3757,12 @@ msgstr "Services critiques"
 msgid "Critical status services"
 msgstr "Services au statut Critique"
 
+msgid "{{status}} — {{unhandled}} unhandled out of {{total}}"
+msgstr "{{status}} — {{unhandled}} non traité(s) sur {{total}}"
+
+msgid "{{status}} — {{total}} in total"
+msgstr "{{status}} — {{total}} au total"
+
 #: centreon/www/install/front_translate.php
 msgid "Critical threshold"
 msgstr "Seuil critique"
@@ -14268,6 +14274,10 @@ msgstr "Les règles sont utilisées pour permettre aux utilisateurs d'accéder a
 msgid "Run monitoring engine debug (-v)"
 msgstr "Lancer le débogage du moteur de supervision (-v)"
 
+#: centreon/www/include/eventLogs/viewLog.php
+msgid "Run query"
+msgstr "Exécuter la requête"
+
 #: centreon/www/install/front_translate.php
 msgid "Run the following command on each host you want to monitor with the agent."
 msgstr "Exécutez la commande suivante sur chaque hôte que vous souhaitez superviser avec l'agent."
@@ -15800,6 +15810,14 @@ msgstr "Certains collecteurs ne sont pas à jour en base de données ; vérifiez
 #: centreon/www/install/front_translate.php
 msgid "Some examples:"
 msgstr "Quelques exemples :"
+
+#: centreon/www/include/monitoring/recurrentDowntime/downtime.php
+msgid ""
+"Some recurring downtimes were not processed because you don't have access "
+"to all of their resources"
+msgstr ""
+"Certaines plages de maintenance récurrentes n'ont pas été traitées car vous "
+"n'avez pas la permission d'accéder à toutes les ressources liées"
 
 #: centreon/www/install/dashboard_widgets.php
 msgid "Sort by"
@@ -17821,6 +17839,12 @@ msgstr "Indéterminé"
 msgid "Undo"
 msgstr "Annuler"
 
+msgid "Unexpected response from the server"
+msgstr "Réponse inattendue du serveur"
+
+msgid "{{id}}: {{message}}"
+msgstr "{{id}} : {{message}}"
+
 #: centreon/www/install/dashboard_widgets.php
 #: centreon/www/install/front_translate.php
 msgid "Unhandled"
@@ -19300,6 +19324,24 @@ msgstr "Vous ne pouvez pas changer votre mot de passe car le délai avant change
 msgid "You can't edit this downtime because you don't have access to all of its resources"
 msgstr "Vous ne pouvez pas éditer cette plage de maintenance car vous n'avez pas la permission d'accéder à toutes les ressources liées"
 
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to disabled resources"
+msgstr ""
+"Vous ne pouvez pas appliquer une plage de maintenance à des ressources "
+"désactivées"
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to resources you don't have access to"
+msgstr ""
+"Vous ne pouvez pas appliquer une plage de maintenance à des ressources "
+"auxquelles vous n'avez pas accès"
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply this downtime because this service is not linked to this host"
+msgstr ""
+"Vous ne pouvez pas appliquer cette plage de maintenance car ce service "
+"n'est pas lié à cet hôte"
+
 #: centreon/www/install/smarty_translate.php
 msgid "You cannot add more charts. The maximum charts is "
 msgstr "Vous ne pouvez pas ajouter d'autres graphiques. Le nombre maximum de graphiques est de "
@@ -20072,6 +20114,12 @@ msgstr "à"
 #: centreon/www/include/Administration/configChangelog/viewLogs.php
 msgid "unknown"
 msgstr "inconnu"
+
+msgid "Update successful"
+msgstr "Mise à jour réussie"
+
+msgid "Installation successful"
+msgstr "Installation réussie"
 
 #: centreon/www/install/front_translate.php
 msgid "updated"

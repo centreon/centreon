@@ -1,9 +1,13 @@
+import { unsavedChangesTranslatedLabels } from '@centreon/ui';
+
 import { rs } from '@rstest/core';
 import { waitForRequest } from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { formStateAtom } from '../../ConfigurationBase/atoms';
 import { listingDataTestIds } from '../../ConfigurationBase/Listing/dataTestIds';
+import { panelDataTestIds } from '../../ConfigurationBase/Panel/dataTestIds';
 import {
   labelDelete,
   labelDisable,
@@ -35,6 +39,18 @@ const openMoreActions = async (): Promise<HTMLElement> => {
   return (await screen.findAllByRole('menu')).at(-1) as HTMLElement;
 };
 
+// The look of a toggle, by the test id its `@centreon/ui` switch puts on the
+// switch base, next to the track.
+const getTrackStyle = (element: HTMLElement): string => {
+  const { backgroundColor, opacity } = getComputedStyle(
+    element
+      .closest('.MuiSwitch-root')
+      ?.querySelector('.MuiSwitch-track') as HTMLElement
+  );
+
+  return `${backgroundColor} ${opacity}`;
+};
+
 const initializeListing = async (
   props: Parameters<typeof initialize>[0] = {}
 ): Promise<void> => {
@@ -46,7 +62,7 @@ const initializeListing = async (
 
 export default () => {
   describe('Actions: ', () => {
-    it('links the services icon to the legacy services listing for that host', async () => {
+    it('links the services icon to the legacy services listing while the Services page is not granted', async () => {
       await initializeListing();
 
       const open = rs.spyOn(window, 'open').mockImplementation(() => null);
@@ -57,6 +73,81 @@ export default () => {
         '/main.php?p=60201&search=host%200',
         '_self'
       );
+    });
+
+    it('opens the services of that host in the Services page when the menu grants it', async () => {
+      const { pathname } = window.location;
+
+      await initializeListing({ allowedPages: ['/configuration/services'] });
+
+      const open = rs.spyOn(window, 'open').mockImplementation(() => null);
+
+      await userEvent.click(screen.getByTestId('go-to-services_0'));
+
+      try {
+        await waitFor(() =>
+          expect(window.location.pathname).toBe('/configuration/services')
+        );
+        expect(window.location.search).toBe('?host=host%200');
+        expect(open).not.toHaveBeenCalled();
+      } finally {
+        // The page is not reloaded between tests.
+        window.history.pushState({}, '', pathname);
+      }
+    });
+
+    it('closes the open host form before opening the Services page', async () => {
+      const { pathname } = window.location;
+
+      const { store } = initialize({
+        allowedPages: ['/configuration/services']
+      });
+      await waitForRequest('@getAllHosts');
+
+      await userEvent.click(await screen.findByText('host 0'));
+      await waitForRequest('@getHost');
+
+      await userEvent.click(screen.getByTestId('go-to-services_1'));
+
+      try {
+        await waitFor(() =>
+          expect(window.location.pathname).toBe('/configuration/services')
+        );
+        expect(window.location.search).toBe('?host=host%201');
+        expect(store.get(formStateAtom).isOpen).toBe(false);
+      } finally {
+        window.history.pushState({}, '', pathname);
+      }
+    });
+
+    it('asks to keep or drop the unsaved changes of the open form before leaving', async () => {
+      const { pathname } = window.location;
+
+      initialize({ allowedPages: ['/configuration/services'] });
+      await waitForRequest('@getAllHosts');
+
+      await userEvent.click(await screen.findByText('host 0'));
+      await waitForRequest('@getHost');
+      await userEvent.type(
+        (await screen.findAllByTestId('host-form-alias'))[1] as HTMLElement,
+        ' edited'
+      );
+
+      const open = rs.spyOn(window, 'open').mockImplementation(() => null);
+
+      await userEvent.click(screen.getByTestId('go-to-services_1'));
+
+      try {
+        expect(
+          await screen.findByText(
+            unsavedChangesTranslatedLabels.labelDoYouWantToSaveChanges
+          )
+        ).toBeVisible();
+        expect(window.location.pathname).not.toBe('/configuration/services');
+        expect(open).not.toHaveBeenCalled();
+      } finally {
+        window.history.pushState({}, '', pathname);
+      }
     });
 
     it('deletes a host through the confirmation modal', async () => {
@@ -148,6 +239,48 @@ export default () => {
       const { request } = await waitForRequest('@patchHost1');
 
       expect(request.body).toEqual({ activated: true });
+    });
+
+    it('sets the host panel off the listing with a shadow, its toggles on as green as the listing ones', async () => {
+      await initializeListing();
+
+      await userEvent.click(screen.getByText('host 0'));
+      await waitForRequest('@getHost');
+
+      const header = await screen.findByTestId(panelDataTestIds.header);
+
+      expect(
+        getComputedStyle(header.closest('.MuiPaper-root') as HTMLElement)
+          .boxShadow
+      ).not.toBe('none');
+
+      // Host 0 is activated: its toggle is on, in its row as in the header.
+      const listingToggle = getTrackStyle(
+        screen.getByTestId(listingDataTestIds.row.enableDisable(0))
+      );
+
+      expect(getTrackStyle(screen.getByTestId(panelDataTestIds.enable))).toBe(
+        listingToggle
+      );
+
+      // Rendered once the host is loaded into the form.
+      const formToggle = await waitFor(() => {
+        const input = screen
+          .getByTestId(panelDataTestIds.content)
+          .querySelector<HTMLInputElement>('.MuiSwitch-root input');
+
+        expect(input).not.toBeNull();
+
+        return input as HTMLInputElement;
+      });
+
+      if (!formToggle.checked) {
+        await userEvent.click(formToggle);
+      }
+
+      await waitFor(() =>
+        expect(getTrackStyle(formToggle)).toBe(listingToggle)
+      );
     });
 
     it('offers deploy services in the More actions menu', async () => {

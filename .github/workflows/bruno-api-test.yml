@@ -53,6 +53,11 @@ on:
         required: false
         default: "false"
         type: string
+      web_image_ghcr:
+        description: "ghcr.io web image without tag; when set, the web image is pulled from it instead of the Actions cache or the internal registry"
+        required: false
+        type: string
+        default: ''
     secrets:
       registry_username:
         required: true
@@ -69,7 +74,7 @@ on:
 
 jobs:
   bruno-test-list-collections-workspace:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
 
@@ -98,9 +103,10 @@ jobs:
   bruno-run-collection:
     needs: bruno-test-list-collections-workspace
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -162,15 +168,6 @@ jobs:
         with:
           node-version: 24
 
-      - name: Install yq
-        shell: bash
-        run: |
-          sudo curl -fsSL \
-            https://github.com/mikefarah/yq/releases/download/v4.50.1/yq_linux_amd64 \
-            -o /usr/local/bin/yq
-          sudo chmod +x /usr/local/bin/yq
-          yq --version
-
       # Install Dependencies for tests/api
       - name: Install Dependencies for tests/api
         run: |
@@ -183,26 +180,28 @@ jobs:
 
       # Login to docker registry
       - name: Login to registry
+        if: ${{ inputs.web_image_ghcr == '' && github.event.pull_request.head.repo.fork != true }}
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
           username: ${{ secrets.registry_username }}
           password: ${{ secrets.registry_password }}
 
-      # Image saved by the dockerize job: avoids a registry pull per collection; on a miss, compose pulls it.
-      - name: Restore slim image from cache
-        id: cache-docker-slim
+      # Image saved by the dockerize job, without web_image_ghcr only (fork PRs cannot push to ghcr.io).
+      - name: Restore web image from cache
+        id: cache-docker-web
+        if: ${{ inputs.web_image_ghcr == '' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
         timeout-minutes: 6
         with:
           path: ./docker-image
-          key: docker-image-${{ env.IMAGE_NAME }}-${{ steps.image_tag.outputs.tag }}
+          key: docker-image-${{ env.IMAGE_NAME }}-${{ steps.image_tag.outputs.tag }}-${{ github.run_id }}
         env:
           SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
 
-      - name: Load slim image
-        if: ${{ steps.cache-docker-slim.outputs.cache-hit == 'true' }}
+      - name: Load web image
+        if: ${{ steps.cache-docker-web.outputs.cache-hit == 'true' }}
         env:
           IMAGE_TAG: ${{ steps.image_tag.outputs.tag }}
           REGISTRY_URL: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
@@ -211,13 +210,27 @@ jobs:
           docker tag "$IMAGE_NAME:$IMAGE_TAG" "$REGISTRY_URL/$IMAGE_NAME:$IMAGE_TAG"
           rm -rf "$GITHUB_WORKSPACE/docker-image"
 
+      # Registry errors must fail here, not inside `compose up`. Same images as the start step.
+      - name: Pull test images
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        env:
+          WEB_IMAGE: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/${{ inputs.image_name }}-${{ inputs.operating_system }}:${{ steps.image_tag.outputs.tag }}
+          WEB_IMAGE_GHCR: ${{ inputs.web_image_ghcr != '' && format('{0}:{1}', inputs.web_image_ghcr, steps.image_tag.outputs.tag) || '' }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MYSQL_IMAGE: ${{ inputs.database_image }}
+        with:
+          timeout_seconds: 600
+          max_attempts: 3
+          retry_wait_seconds: 30
+          retry_on: any
+          command: bash "$GITHUB_WORKSPACE/.github/scripts/pull-test-images.sh" "$GITHUB_WORKSPACE/.github/docker/docker-compose.yml"
+
       # Start Centreon web and database containers and adding custom setup environment if exists
       - name: Start Centreon Web and database containers with specific setup if exists
         env:
           WEB_IMAGE: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/${{ inputs.image_name }}-${{ inputs.operating_system }}:${{ steps.image_tag.outputs.tag }}
           MYSQL_IMAGE: ${{ inputs.database_image }}
           UPLOAD_ARTIFACTS: ${{ inputs.upload_artifacts }}
-          OS_INPUT: ${{ inputs.operating_system }}
         run: |
           COLLECTION_DIRECTORY="collections/$FEATURE"
           echo "COLLECTION_DIRECTORY=${COLLECTION_DIRECTORY}/"
@@ -231,19 +244,17 @@ jobs:
           docker compose --profile web -f ../../../../.github/docker/docker-compose.yml up -d --wait
 
           if [[ "$UPLOAD_ARTIFACTS" == "true" ]]; then
-            if [[ "$OS_INPUT" == "alma9" ]]; then
-              WEB_USER="apache"
-            else
-              WEB_USER="www-data"
-            fi
-
-            # Necessary for collecting deprecation logs
+            # Necessary for collecting deprecation logs (apache on EL images, www-data on Debian)
             docker compose -f ../../../../.github/docker/docker-compose.yml exec web \
-              bash -c "mkdir -p /var/log/centreon && chown ${WEB_USER}:${WEB_USER} /var/log/centreon"
-
-            docker compose -f ../../../../.github/docker/docker-compose.yml exec -e OS_INPUT="$OS_INPUT" web \
               bash -c '
-                if [[ "$OS_INPUT" == "alma9" ]]; then
+                WEB_USER=apache
+                id -u apache > /dev/null 2>&1 || WEB_USER=www-data
+                mkdir -p /var/log/centreon && chown "$WEB_USER:$WEB_USER" /var/log/centreon
+              '
+
+            docker compose -f ../../../../.github/docker/docker-compose.yml exec web \
+              bash -c '
+                if [[ -f /etc/php.ini ]]; then
                   PHP_INI="/etc/php.ini"
                 else
                   PHP_INI=$(find /etc/php -name "php.ini" -path "*/fpm/*" 2>/dev/null | head -1)
@@ -371,7 +382,7 @@ jobs:
   regroup-artifacts:
     needs: [bruno-run-collection]
     if: ${{ ! cancelled() && inputs.upload_artifacts == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:

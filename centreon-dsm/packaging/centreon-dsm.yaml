@@ -11,7 +11,7 @@ description: |
   This add-on is built to manage passive alerts into slots of alerts. Alerts are not defined
   into the configuration. This module give possibility to collect all alerts into a tray of
   events.
-  Commit: @COMMIT_HASH@
+  Commit: ${COMMIT_HASH}
 vendor: "Centreon"
 homepage: "https://github.com/centreon/centreon-dsm"
 license: "Apache-2.0"
@@ -21,10 +21,14 @@ overrides:
     depends:
       - centreon-dsm-client = ${VERSION}-${RELEASE}${DIST}
       - centreon-dsm-server = ${VERSION}-${RELEASE}${DIST}
+    recommends:
+      - logrotate
   deb:
     depends:
       - "centreon-dsm-client (= ${VERSION}-${RELEASE}${DIST})"
       - "centreon-dsm-server (= ${VERSION}-${RELEASE}${DIST})"
+    recommends:
+      - logrotate
 
 rpm:
   summary: Centreon-dsm add-on for Centreon

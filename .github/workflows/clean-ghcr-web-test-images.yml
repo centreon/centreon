@@ -1,0 +1,112 @@
+name: clean-ghcr-web-test-images
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only list the versions that would be deleted"
+        type: boolean
+        default: true
+      keep:
+        description: "Number of most recent versions always kept"
+        type: string
+        default: "10"
+      min_age_days:
+        description: "Tagged versions younger than this are always kept (untagged ones only 2 days)"
+        type: string
+        default: "7"
+  schedule:
+    - cron: "0 5 * * *"
+
+jobs:
+  # one package per OS of the web Dockerfiles, plus the OSes only built by maintenance branches
+  list-images:
+    if: github.repository == 'centreon/centreon' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/docker/centreon-web
+          persist-credentials: false
+
+      - name: List the test images
+        id: list
+        # centreon-web-slim-*-test: still pushed by maintenance branches, remove once they no longer build it
+        run: |
+          set -euo pipefail
+          images=$( { for f in .github/docker/centreon-web/*/Dockerfile; do basename "$(dirname "$f")"; done; printf '%s\n' alma8 bookworm; } \
+            | sort -u | jq -R 'select(. != "") | "centreon-web-\(.)-test", "centreon-web-slim-\(.)-test"' | jq -sc .)
+          echo "Images: $images"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+  clean-ghcr-web-test-images:
+    needs: [list-images]
+    if: needs.list-images.outputs.images != '[]'
+    runs-on: ubuntu-26.04
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJson(needs.list-images.outputs.images) }}
+    steps:
+      # keeps the most recent versions, the young ones and those tagged with a long-lived branch
+      - name: Delete old versions of ${{ matrix.image }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE: ${{ matrix.image }}
+          # schedule: no inputs, real run with the defaults
+          DRY_RUN: ${{ inputs.dry_run == true }}
+          KEEP: ${{ inputs.keep || '10' }}
+          MIN_AGE_DAYS: ${{ inputs.min_age_days || '7' }}
+        run: |
+          set -euo pipefail
+          API="orgs/centreon/packages/container/$PACKAGE/versions"
+          # only a missing package is skipped, any other API error fails the job
+          if ! out=$(gh api "orgs/centreon/packages/container/$PACKAGE" --jq .id 2>&1); then
+            if [[ "$out" == *"HTTP 404"* ]]; then
+              echo "Package $PACKAGE not found, skipping"
+              exit 0
+            fi
+            echo "$out" >&2
+            exit 1
+          fi
+          versions=$(gh api --paginate "$API?per_page=100" --jq '.[] | [.created_at, .id, (.metadata.container.tags | join(","))] | @tsv')
+          # anchored: MON-123-dev-26.10.x-backport is not protected
+          protected='^(develop(-[0-9]{2}\.[0-9]{2})?|master|dev-[0-9]{2}\.[0-9]{2}\.x|[0-9]{2}\.[0-9]{2}\.x|(release|hotfix)-[0-9]{2}\.[0-9]{2}-next)$'
+          cutoff=$(date -u -d "-$MIN_AGE_DAYS days" +%Y-%m-%dT%H:%M:%SZ)
+          untagged_cutoff=$(date -u -d "-2 days" +%Y-%m-%dT%H:%M:%SZ)
+          echo "$versions" | sort -r | tail -n +"$((KEEP + 1))" | while IFS=$'\t' read -r created id tags; do
+            [[ -n "$id" ]] || continue
+            keep_reason=
+            IFS=, read -ra tag_list <<< "$tags"
+            for t in "${tag_list[@]}"; do
+              if [[ "$t" =~ $protected ]]; then
+                keep_reason="tag $t of a long-lived branch"
+                break
+              fi
+            done
+            if [[ -z "$keep_reason" ]]; then
+              if [[ -z "$tags" ]]; then
+                if [[ "$created" > "$untagged_cutoff" ]]; then
+                  keep_reason="untagged, younger than 2 days"
+                fi
+              elif [[ "$created" > "$cutoff" ]]; then
+                keep_reason="younger than $MIN_AGE_DAYS days"
+              fi
+            fi
+            if [[ -n "$keep_reason" ]]; then
+              echo "Keeping $PACKAGE version $id ($created, $tags): $keep_reason"
+            elif [[ "$DRY_RUN" == "true" ]]; then
+              echo "Would delete $PACKAGE version $id ($created, $tags)"
+            else
+              echo "Deleting $PACKAGE version $id ($created, $tags)"
+              gh api -X DELETE "$API/$id"
+            fi
+          done
+        shell: bash
