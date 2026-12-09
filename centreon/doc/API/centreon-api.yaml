@@ -7305,6 +7305,66 @@ paths:
             maximum: 100
           style: form
           explode: true
+    post:
+      operationId: api_configurationservice_groups_post
+      tags:
+        - ServiceGroup
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to create service groups'
+        '409':
+          description: 'A service group took this name while the request was processed'
+        '422':
+          description: 'Invalid value, a name already used, or a reference that does not exist or cannot be used'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '201':
+          description: 'ServiceGroup resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ServiceGroup.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceGroup'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Create a service group'
+      description: 'Answers with the detail of the created group. On a Cloud platform, the group is given to the resource access rules through their datasets.'
+      parameters: []
+      requestBody:
+        description: 'The new ServiceGroup resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/ServiceGroup.CreateServiceGroupInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceGroup.CreateServiceGroupInput'
+        required: true
   '/api/configuration/service_groups/{id}':
     get:
       operationId: api_configurationservice_groups_id_get
@@ -17114,3 +17174,67 @@ components:
           $ref: '#/components/schemas/HostTemplateOutput.jsonld'
         service_template:
           $ref: '#/components/schemas/ServiceTemplateOutput.jsonld'
+    ServiceGroup.CreateServiceGroupInput:
+      type: object
+      required:
+        - name
+        - alias
+      properties:
+        name:
+          maxLength: 200
+          description: 'Trimmed; spaces become underscores. Unique among service groups, case-insensitively.'
+          type:
+            - string
+            - 'null'
+        alias:
+          maxLength: 200
+          description: Trimmed.
+          type:
+            - string
+            - 'null'
+        geo_coords:
+          description: '"latitude,longitude"; each part is truncated to 6 decimals. Empty or null leaves it unset.'
+          type:
+            - string
+            - 'null'
+        comment:
+          maxLength: 65535
+          description: 'At most 65535 bytes. Empty or null leaves it unset.'
+          type:
+            - string
+            - 'null'
+        activated:
+          type: boolean
+        service_ids:
+          description: 'Services linked to a host the user can see; each is stored on the lowest such host id.'
+          type: array
+          items:
+            type: integer
+        service_templates:
+          description: 'Service templates, each with a host template it is linked to.'
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGroupServiceTemplateInput'
+        resource_access_rule_ids:
+          description: 'Mandatory on a Cloud platform, where the rules give access to the group; ignored otherwise.'
+          type: array
+          items:
+            type: integer
+    ServiceGroupServiceTemplateInput:
+      type: object
+      required:
+        - host_template_id
+        - service_template_id
+      properties:
+        host_template_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        service_template_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
