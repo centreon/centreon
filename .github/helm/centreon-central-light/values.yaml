@@ -10,39 +10,39 @@ images:
   fpm:
     repository: docker.centreon.com/centreon/centreon-web-split-fpm-trixie
     tag: ""
-    digest: sha256:171646388a15cbf6863a63c817b75ab97485406b9d372c5075586e1f35c920c7
+    digest: sha256:1ea2dcc1090148679e355b7bcc30e8adf26ba1e82e246f32c02f8e3119eef9cf
     pullPolicy: IfNotPresent
   httpd:
     repository: docker.centreon.com/centreon/centreon-web-split-httpd-trixie
     tag: ""
-    digest: sha256:bbf96d048c13b962f5acb36b6769574e5f70de35c8404c923a0367b9efe8550d
+    digest: sha256:e301b979e029ac0d0550328c015865c39fe2e6cce589acc7d7acebf1afb4414c
     pullPolicy: IfNotPresent
   rrdcached:
     repository: docker.centreon.com/centreon/centreon-web-split-rrdcached-trixie
     tag: ""
-    digest: sha256:bb7f720cd56fc3d39c1cf19f0b6309376d0a1bc36b04aadf7abcf7d56a68499a
+    digest: sha256:912e6bb9056d27fea6c9e30bc7489a86e909ccbf56bdab627be9cac921f7168b
     pullPolicy: IfNotPresent
   broker:
     repository: docker.centreon.com/centreon/centreon-broker-trixie
     tag: ""
-    digest: sha256:caea2ed6e1681081bcf3ee77e9fdcb50e33b8a4ab7a9bd03aad0083539a703b0
+    digest: sha256:2a903445412bccb47b9058ff66c10eb3b7b7c639861d4dad3a1e44ffbf9dd13a
     pullPolicy: IfNotPresent
   engine:
     repository: docker.centreon.com/centreon/centreon-engine-trixie
     tag: ""
-    digest: sha256:1f98dc9df1f4542b891a520ef417ea6a6ce7e08d9fe454a8ef5b6ff8d0513056
+    digest: sha256:261bd5a605a0d7b0511e0fc4985431374bbd442655967ec0f399bc2e5ac9a415
     pullPolicy: IfNotPresent
-  # Same web build as fpm (MON-215450 branch tag at rev 986b4b6f47).
+  # Same web build as fpm (MON-215450 branch tag at rev 0580535991).
   cron:
     repository: docker.centreon.com/centreon/centreon-web-split-cron-trixie
     tag: ""
-    digest: sha256:0917b0c59fd513690289a46f3dbe9776294e5789856db189b2f19f41de1e0b37
+    digest: sha256:56135938c80235432be583cb97956e1e18eb758440fd4fef16b935cc4b9120f3
     pullPolicy: IfNotPresent
   # CI license source (licenseCi.enabled only).
   licenseCi:
     repository: docker.centreon.com/centreon/centreon-modules-trixie
     tag: ""
-    digest: sha256:c763b151d6f98d2e1c8f7e392235468b15bc46289625cd979e9958c0affbec98
+    digest: sha256:652d691cf1dba82c7a0af5ab01cee3cc0f18c1f0abaf28b15f8e5a4445ec464d
     pullPolicy: IfNotPresent
   mariadb:
     repository: mariadb
