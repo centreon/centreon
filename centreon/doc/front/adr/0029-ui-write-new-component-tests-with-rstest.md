@@ -31,3 +31,7 @@ Settled in [#12148](https://github.com/centreon/centreon/pull/12148).
 
 - The visual testing approach for charts is decided; the exception then goes.
 - rstest is replaced.
+
+## Relates to
+
+- [MIGRATING_FROM_CYPRESS.md — Commands](../../../test-setup/MIGRATING_FROM_CYPRESS.md#commands)

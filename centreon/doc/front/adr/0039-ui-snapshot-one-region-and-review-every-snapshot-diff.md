@@ -28,3 +28,7 @@ In a browser test, **assert what matters explicitly**; snapshot **the HTML of on
 
 - The chart specs are migrated; the legacy part of the record then goes.
 - A visual testing tool with reviewable diffs is adopted for browser tests.
+
+## Relates to
+
+- [MIGRATING_FROM_CYPRESS.md — Visual snapshots](../../../test-setup/MIGRATING_FROM_CYPRESS.md#visual-snapshots)

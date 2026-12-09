@@ -31,7 +31,7 @@ Mark a command with `App\Shared\Application\Command\NonTransactionalCommand` **o
 
 - Handlers hold business logic only; the rollback of the default connection is handled by one middleware instead of per-handler boilerplate.
 - A handler that throws gets the command's writes on the default connection rolled back, so it must let infrastructure failures surface instead of catching and returning.
-- Writes outside the default connection are not rolled back, even when they come last: the commit itself, or a parent transaction, can still fail after them. A handler that writes to one of them orders its writes so that a rollback never leaves the database pointing at a removed vault entry, and accepts that the external system may be left ahead of the database. How this applies to the vault is described in [vault.md](../vault.md).
+- Writes outside the default connection are not rolled back, even when they come last: the commit itself, or a parent transaction, can still fail after them. A handler that writes to one of them orders its writes so that a rollback never leaves the database pointing at a removed vault entry, and accepts that the external system may be left ahead of the database. How this applies to the vault is described in [vault.md](../guide/vault.md).
 - `NonTransactionalCommand` is a visible opt-out. It buys no atomicity and does **not** defer work until a commit.
 - This complements [ADR-0014](0014-apip-one-aggregate-per-command.md): one command changes one aggregate in one transaction.
 - The rule is enforced in review. An existing repository that manages its own transaction is handled by who calls it:
@@ -42,3 +42,8 @@ Mark a command with `App\Shared\Application\Command\NonTransactionalCommand` **o
 
 - A use case needs a transaction boundary the per-message middleware cannot express (nested or cross-bus transactions).
 - The messaging stack changes such that the middleware no longer wraps every command.
+
+## Relates to
+
+- [logging.md — 2. Middleware chain on command.bus](../guide/logging.md#2-middleware-chain-on-commandbus)
+- [vault.md — Vault writes in command handlers](../guide/vault.md)
