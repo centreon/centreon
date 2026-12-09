@@ -809,11 +809,10 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
 
         [$bindValues, $hostIdsQuery] = $this->createMultipleBindQuery($hostIds, ':host_');
 
-        // When few services are linked to host groups, the index on host_service_relation.hostgroup_hg_id
-        // holds almost only NULL values and looks useless to the optimizer, which then crosses the hosts
-        // with every service (more than 20 minutes for a batch of 1,000 hosts), or at best reads the whole
-        // table for each batch. STRAIGHT_JOIN reads the tables in this order (the hosts, their host groups,
-        // the services of these host groups) and FORCE INDEX makes each host group a lookup in the index.
+        // host_service_relation.hostgroup_hg_id is almost always NULL when few services are linked to host
+        // groups: the optimizer then skips hostgroup_index and scans the table, or worse, for each batch.
+        // STRAIGHT_JOIN keeps the order hostgroup_relation, host_service_relation, service, and FORCE INDEX
+        // makes each host group an index lookup.
         $request = $this->translateDbName(
             <<<SQL
                 SELECT STRAIGHT_JOIN hgr.host_host_id, service.service_id
@@ -854,10 +853,10 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
 
         [$bindValues, $serviceIdsQuery] = $this->createMultipleBindQuery($serviceIds, ':svc_');
 
+        // Only the two columns walked: UNION deduplicates on every selected column.
         $request = $this->translateDbName(
             <<<SQL
                 WITH RECURSIVE parents AS (
-                    -- Only the two columns walked: UNION deduplicates on every selected column.
                     SELECT `service_id`, `service_template_model_stm_id` FROM `:db`.`service`
                     WHERE `service_id` IN ({$serviceIdsQuery})
                         AND `service_register` = '1'

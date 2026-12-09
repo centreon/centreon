@@ -385,8 +385,7 @@ class Generate
         $existingRows = $this->findIndexDataNames(
             array_merge(array_keys($services), $metaHostId !== null ? [(int) $metaHostId] : [])
         );
-        $isUpToDate = static fn (int $hostId, int $serviceId, ?string $hostName, ?string $serviceDescription): bool
-            => isset($existingRows[$hostId][$serviceId])
+        $isUpToDate = static fn (int $hostId, int $serviceId, ?string $hostName, ?string $serviceDescription): bool => isset($existingRows[$hostId][$serviceId])
                 && $existingRows[$hostId][$serviceId] === [$hostName, $serviceDescription];
 
         foreach ($services as $hostId => &$values) {

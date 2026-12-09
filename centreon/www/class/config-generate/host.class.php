@@ -42,10 +42,7 @@ class Host extends AbstractHost
     public const CLOSE_NOTIFICATION = 2;
     public const CUMULATIVE_NOTIFICATION = 3;
 
-    /**
-     * Fields of a cached host still read once the host and its services are written: the export
-     * then only needs its name (parents of the next hosts, dependencies, escalations, index_data).
-     */
+    /** Fields of a cached host still read once it is written (parents, dependencies, escalations, index_data). */
     private const FIELDS_READ_AFTER_GENERATION = [
         'host_id' => true,
         'host_name' => true,
@@ -208,7 +205,7 @@ class Host extends AbstractHost
             ] = $this->preloadInheritanceAndMacros($hostIds);
             $serviceInstance->loadServicesOfHosts($hostIds);
 
-            // ---- Per-host loop (uses only pre-loaded data, no additional queries) ----
+            // ---- Per-host loop: inheritance lines and macros come from the batch preload ----
             foreach ($hostIds as $host_id) {
                 if (! isset($this->hosts[$host_id])) {
                     continue;
@@ -764,8 +761,7 @@ class Host extends AbstractHost
                 INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hsr.host_host_id
                 WHERE nhr.nagios_server_id = :poller_id AND nhr.host_host_id IN ({hostIds}) AND hsr.service_service_id IS NOT NULL
                 ORDER BY hsr.host_host_id, hsr.hsr_id',
-            // STRAIGHT_JOIN and FORCE INDEX: see the services linked through host groups in
-            // countServiceGenerations().
+            // STRAIGHT_JOIN and FORCE INDEX: see DbReadServiceRepository::findServiceIdsLinkedToHostsThroughHostGroups().
             'services_hg_cache' => 'SELECT STRAIGHT_JOIN hgr.host_host_id, hsr.service_service_id
                 FROM ns_host_relation nhr
                 INNER JOIN hostgroup_relation hgr ON hgr.host_host_id = nhr.host_host_id
@@ -798,9 +794,8 @@ class Host extends AbstractHost
     /**
      * Number of times each service may be generated for the poller: once per link between a host of
      * the poller and the service, direct or through a host group. Counted for the whole poller before
-     * the first batch, reading the links one by one so that they are not all held in memory.
-     * A link that ends up not generating the service only delays the release of its row; a missing
-     * link would release it too early.
+     * the first batch, without building an array of the links. A link that does not lead to a
+     * generation only delays the release of the row.
      *
      * @throws PDOException
      * @return array<int, int> number of generations by service ID
@@ -812,10 +807,7 @@ class Host extends AbstractHost
                 FROM host_service_relation hsr
                 INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hsr.host_host_id
                 WHERE nhr.nagios_server_id = :poller_id AND hsr.service_service_id IS NOT NULL',
-            // When few services are linked to host groups, the index on host_service_relation.hostgroup_hg_id
-            // holds almost only NULL values and looks useless to the optimizer, which may then cross the
-            // hosts with every link of every service, or read the whole table. STRAIGHT_JOIN reads the
-            // tables in this order and FORCE INDEX makes each host group a lookup in the index.
+            // STRAIGHT_JOIN and FORCE INDEX: see DbReadServiceRepository::findServiceIdsLinkedToHostsThroughHostGroups().
             'SELECT STRAIGHT_JOIN hgr.host_host_id, hsr.service_service_id
                 FROM ns_host_relation nhr
                 INNER JOIN hostgroup_relation hgr ON hgr.host_host_id = nhr.host_host_id
