@@ -191,7 +191,7 @@ engine_logs() { # engine_logs <central|poller> <since> [-t]
 wait_log() { # wait_log <target> <since> <fixed string> <timeout>
   local deadline=$(( $(date +%s) + $4 ))
   while (( $(date +%s) < deadline )); do
-    engine_logs "$1" "$2" | grep -qF -- "$3" && return 0
+    engine_logs "$1" "$2" | grep -F -- "$3" >/dev/null && return 0
     sleep 2
   done
   return 1
@@ -389,7 +389,7 @@ cmd_up() {
   wait_until 120 eval 'cc exec -T centreon-broker cat /etc/centreon-broker/central-broker.json 2>/dev/null | jq -e "[.centreonBroker.output[]? | select(.type == \"unified_sql\")] | length > 0" >/dev/null' \
     && record "central cbd runs the delivered config (unified_sql output)" ok || record "central cbd runs the delivered config (unified_sql output)" ko
   # cbd matched the deployment target on CENTRAL_POLLER_UID (contracts § 9.C4).
-  cbd_log_text | grep -qF "changed the configuration of this broker, reloading it" \
+  cbd_log_text | grep -F "changed the configuration of this broker, reloading it" >/dev/null \
     && record "central cbd self-reload matched on CENTRAL_POLLER_UID" ok || record "central cbd self-reload matched on CENTRAL_POLLER_UID" ko
   check_cbd_own_config "central export" "$w0" "$r0"
   # The deploy did not touch the engine certs/: same CA as fetched.
@@ -485,7 +485,7 @@ cmd_up() {
   # The central poller token value is in no artifact file nor container log.
   local leak=0
   grep -rqF -- "${CENTRAL_POLLER_TOKEN#*:}" "$LOG_DIR" 2>/dev/null && leak=$((leak + 1))
-  cc logs --no-color 2>/dev/null | grep -qF -- "${CENTRAL_POLLER_TOKEN#*:}" && leak=$((leak + 1))
+  cc logs --no-color 2>/dev/null | grep -F -- "${CENTRAL_POLLER_TOKEN#*:}" >/dev/null && leak=$((leak + 1))
   (( leak == 0 )) && record "central poller token in no log nor artifact file" ok \
     || record "central poller token in no log nor artifact file" ko "$leak sources"
 }
@@ -560,8 +560,8 @@ cmd_ca() {
   docker run -d --name gls-ca-boot "${boot[@]}" -e BROKER_CA_FINGERPRINT="$fp1" "$REGISTRY/centreon-engine-trixie:$ENGINE_TAG" >/dev/null 2>&1
   # Past the bootstrap = the engine reads the rendered config (the container may
   # stop later on its own: no central reachable, judged from the logs only).
-  if wait_until 240 eval 'docker logs gls-ca-boot 2>&1 | grep -qF "Processing object config file" \
-       && ! docker logs gls-ca-boot 2>&1 | grep -qi "fingerprint mismatch"'; then
+  if wait_until 240 eval 'docker logs gls-ca-boot 2>&1 | grep -F "Processing object config file" >/dev/null \
+       && ! docker logs gls-ca-boot 2>&1 | grep -i "fingerprint mismatch" >/dev/null'; then
     record "bootstrap accepts the CA with the right fingerprint (control)" ok
   else
     record "bootstrap accepts the CA with the right fingerprint (control)" ko "$(docker logs gls-ca-boot 2>&1 | tail -3 | tr '\n' ' ' | head -c 200)"
