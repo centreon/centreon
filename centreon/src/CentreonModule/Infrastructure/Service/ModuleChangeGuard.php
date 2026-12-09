@@ -83,21 +83,21 @@ final readonly class ModuleChangeGuard
         try {
             $change();
         } finally {
-            try {
-                $lock->release();
-            } catch (\Throwable $exception) {
-                LoggerUpgrade::create()->error(InstalledVersions::getRootPackage()['pretty_version'], 'Releasing the update lock failed', $exception);
-            }
+            $this->release($lock);
         }
 
         return true;
     }
 
     /**
-     * Skipped during an update: its batch clears last.
+     * Clears what an interrupted batch left pending, unless an update runs: its batch clears last.
      */
-    public function clearCacheUnlessLocked(): void
+    public function clearPendingCache(): void
     {
+        if (! $this->pendingCacheClear->isPending()) {
+            return;
+        }
+
         $lock = $this->lockFactory->createLock(self::LOCK_NAME);
         if (! $lock->acquire()) {
             return;
@@ -106,7 +106,7 @@ final readonly class ModuleChangeGuard
         try {
             $this->clearCache();
         } finally {
-            $lock->release();
+            $this->release($lock);
         }
     }
 
@@ -132,6 +132,9 @@ final readonly class ModuleChangeGuard
         }
     }
 
+    /**
+     * Call it under the update lock.
+     */
     public function clearCache(): void
     {
         try {
@@ -151,6 +154,15 @@ final readonly class ModuleChangeGuard
             $this->pendingCacheClear->forget();
         } catch (\Throwable $exception) {
             LoggerUpgrade::create()->warning(InstalledVersions::getRootPackage()['pretty_version'], $exception->getMessage(), $exception);
+        }
+    }
+
+    private function release(LockInterface $lock): void
+    {
+        try {
+            $lock->release();
+        } catch (\Throwable $exception) {
+            LoggerUpgrade::create()->error(InstalledVersions::getRootPackage()['pretty_version'], 'Releasing the update lock failed', $exception);
         }
     }
 }

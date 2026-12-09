@@ -241,7 +241,7 @@ final class WizardStepsTest extends TestCase
         });
     }
 
-    public function testTheUpgradeWizardStopsWhileAnUpdateIsInProgress(): void
+    public function testTheUpgradeWizardWaitsForARunningUpdate(): void
     {
         // Held by the application itself, whatever its lock store.
         $release = new InputStream();
@@ -254,7 +254,7 @@ final class WizardStepsTest extends TestCase
             dirname(__DIR__, 6),
             null,
             $release,
-            null,
+            self::PROCESS_TIMEOUT,
         );
         $holder->start();
 
@@ -262,30 +262,37 @@ final class WizardStepsTest extends TestCase
             $holder->waitUntil(static fn (string $type): bool => $type === Process::OUT);
             self::assertSame('locked', $holder->getOutput(), $holder->getErrorOutput());
 
-            $this->withModule(self::MODULE_PATH, "<?php\n", function (): void {
-                $response = $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'update', 'id' => self::MODULE]);
+            $marker = dirname(__DIR__, 6) . '/' . self::MODULE_PATH . '/upgraded';
+            $this->withModule(
+                self::MODULE_PATH,
+                sprintf("<?php\nfile_put_contents(%s, (string) microtime(true));\n", var_export($marker, true)),
+                function () use ($holder, $release, $marker): void {
+                    $update = $this->phpProcess(sprintf(
+                        'echo "started\n"; $_POST = %s; include %s;',
+                        var_export(['action' => 'update', 'id' => self::MODULE], true),
+                        var_export('www/install/step_upgrade/process/process_modules.php', true),
+                    ));
+                    $update->start();
+                    $update->waitUntil(static fn (string $type, string $output): bool => $type === Process::OUT && str_contains($output, 'started'));
+                    // Time to boot and ask for the lock, well within the minute it waits.
+                    sleep(5);
+                    self::assertTrue($update->isRunning(), 'Waiting for the running update: ' . $update->getOutput() . $update->getErrorOutput());
+                    self::assertFileDoesNotExist($marker, 'Upgraded under the running update');
 
-                self::assertSame(
-                    ['result' => 1, 'busy' => true, 'msg' => 'An update is still running: wait, then Refresh'],
-                    $response,
-                    'Given up after a minute: going on would clear the cache under the running update',
-                );
-                self::assertSame('1.0.0', $this->moduleRelease(self::MODULE));
-            });
+                    $releasedAt = microtime(true);
+                    $release->close();
+                    $holder->wait();
+                    $update->wait();
 
-            $clear = $this->phpProcess(sprintf(
-                '$_POST = %s; include %s;',
-                var_export(['action' => 'clearCache'], true),
-                var_export('www/install/step_upgrade/process/process_modules.php', true),
-            ));
-            $clear->start();
-            sleep(2);
-            $release->close();
-            $clear->wait();
-            self::assertSame(
-                ['result' => 0, 'msg' => 'OK'],
-                json_decode($clear->getOutput(), true, flags: JSON_THROW_ON_ERROR),
-                'The cache clear waits for the running update: ' . $clear->getErrorOutput(),
+                    $output = trim($update->getOutput());
+                    self::assertSame(
+                        ['result' => 0, 'msg' => 'OK'],
+                        json_decode(mb_substr($output, (int) mb_strrpos($output, "\n") + 1), true, flags: JSON_THROW_ON_ERROR),
+                        $update->getErrorOutput(),
+                    );
+                    self::assertGreaterThan($releasedAt, (float) file_get_contents($marker), 'Upgraded once the running update ended');
+                    self::assertSame('1.0.1', $this->moduleRelease(self::MODULE));
+                },
             );
         } finally {
             $release->close();

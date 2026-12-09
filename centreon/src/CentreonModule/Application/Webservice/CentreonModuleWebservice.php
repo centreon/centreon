@@ -26,7 +26,6 @@ use Centreon\Application\DataRepresenter\Bulk;
 use Centreon\Application\DataRepresenter\Response;
 use Centreon\Infrastructure\Webservice;
 use CentreonLegacy\Core\Cache\CacheClearer;
-use CentreonLegacy\Core\Cache\PendingCacheClearRepository;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\Application\DataRepresenter\ModuleDetailEntity;
 use CentreonModule\Application\DataRepresenter\ModuleEntity;
@@ -87,11 +86,8 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
             $updated = null;
         }
 
-        // Clears what an interrupted batch left pending.
         try {
-            if ($this->pendingCacheClear()->isPending()) {
-                $this->moduleChangeGuard()->clearCacheUnlessLocked();
-            }
+            $this->moduleChangeGuard()->clearPendingCache();
         } catch (\Throwable $e) {
             LoggerUpgrade::create()->error(
                 InstalledVersions::getRootPackage()['pretty_version'],
@@ -351,14 +347,6 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     }
 
     /**
-     * Between two attempts to take the update lock.
-     */
-    protected function pause(): void
-    {
-        sleep(1);
-    }
-
-    /**
      * Concurrent changes of a module would replay its scripts or drop its migration history.
      *
      * @throws \RuntimeException with the reason the lock is not taken
@@ -385,16 +373,6 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
 
     private function moduleChangeGuard(): ModuleChangeGuard
     {
-        return new ModuleChangeGuard(
-            $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_LOCK_FACTORY],
-            $this->pendingCacheClear(),
-            $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER],
-            $this->pause(...),
-        );
-    }
-
-    private function pendingCacheClear(): PendingCacheClearRepository
-    {
-        return $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_PENDING_CACHE_CLEAR];
+        return $this->getDi()[ServiceProvider::CENTREON_MODULE_CHANGE_GUARD];
     }
 }

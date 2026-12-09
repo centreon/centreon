@@ -26,6 +26,8 @@ namespace Tests\App\Upgrade\Application\Query;
 use App\Upgrade\Application\Query\GetUpgradeTargetVersionQuery;
 use App\Upgrade\Application\Query\GetUpgradeTargetVersionQueryHandler;
 use App\Upgrade\Application\Service\TargetVersionRecorder;
+use App\Upgrade\Domain\Exception\PlatformVersionUnknownException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Upgrade\Infrastructure\Double\FakeUpdateRepository;
 use Tests\App\Upgrade\Infrastructure\Double\FakeUpdateScriptFinder;
@@ -33,27 +35,69 @@ use Tests\App\Upgrade\Infrastructure\Double\FakeUpgradeLogger;
 
 final class GetUpgradeTargetVersionQueryHandlerTest extends TestCase
 {
-    public function testAnswersTheVersionOfTheInstalledCode(): void
-    {
-        $updateScriptFinder = new FakeUpdateScriptFinder();
-        $updateScriptFinder->availableUpdates = ['26.10.0'];
+    private FakeUpdateRepository $updateRepository;
 
-        self::assertSame('26.12.0', $this->handler($updateScriptFinder)(new GetUpgradeTargetVersionQuery()));
+    private FakeUpdateScriptFinder $updateScriptFinder;
+
+    private GetUpgradeTargetVersionQueryHandler $handler;
+
+    protected function setUp(): void
+    {
+        $this->updateRepository = new FakeUpdateRepository();
+        $this->updateScriptFinder = new FakeUpdateScriptFinder();
+        $this->handler = new GetUpgradeTargetVersionQueryHandler(
+            $this->updateRepository,
+            $this->updateScriptFinder,
+            new TargetVersionRecorder($this->updateRepository, $this->updateScriptFinder, '26.12.0', new FakeUpgradeLogger()),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{?string}>
+     */
+    public static function provideUnknownVersions(): iterable
+    {
+        yield 'no version row' => [null];
+
+        yield 'a blank version' => ['  '];
+    }
+
+    #[DataProvider('provideUnknownVersions')]
+    public function testTheTargetIsUnknownWithoutAVersion(?string $currentVersion): void
+    {
+        $this->updateRepository->currentVersion = $currentVersion;
+
+        $this->expectException(PlatformVersionUnknownException::class);
+
+        ($this->handler)(new GetUpgradeTargetVersionQuery());
+    }
+
+    public function testAnswersTheVersionOfTheInstalledCodePastThePendingLegacyScripts(): void
+    {
+        $this->updateScriptFinder->availableUpdates = ['26.04.0', '26.10.0'];
+
+        self::assertSame('26.12.0', ($this->handler)(new GetUpgradeTargetVersionQuery()));
+    }
+
+    public function testAnswersTheLastPendingLegacyScriptWhenItIsAhead(): void
+    {
+        $this->updateScriptFinder->availableUpdates = ['26.10.0', '26.12.1'];
+
+        self::assertSame('26.12.1', ($this->handler)(new GetUpgradeTargetVersionQuery()));
     }
 
     public function testKeepsTheVersionOfTheLastLegacyScriptOnADevelopmentBuild(): void
     {
-        $updateScriptFinder = new FakeUpdateScriptFinder();
-        $updateScriptFinder->availableUpdates = ['26.04.0', '26.10.0'];
-        $updateScriptFinder->nextUpdatePending = true;
+        $this->updateScriptFinder->availableUpdates = ['26.04.0', '26.10.0'];
+        $this->updateScriptFinder->nextUpdatePending = true;
 
-        self::assertSame('26.10.0', $this->handler($updateScriptFinder)(new GetUpgradeTargetVersionQuery()));
+        self::assertSame('26.10.0', ($this->handler)(new GetUpgradeTargetVersionQuery()));
     }
 
-    private function handler(FakeUpdateScriptFinder $updateScriptFinder): GetUpgradeTargetVersionQueryHandler
+    public function testKeepsTheCurrentVersionWithoutTheInstallDirectory(): void
     {
-        return new GetUpgradeTargetVersionQueryHandler(
-            new TargetVersionRecorder(new FakeUpdateRepository(), $updateScriptFinder, '26.12.0', new FakeUpgradeLogger()),
-        );
+        $this->updateRepository->installDirectoryPresent = false;
+
+        self::assertSame('24.10.0', ($this->handler)(new GetUpgradeTargetVersionQuery()));
     }
 }

@@ -313,7 +313,7 @@ $template->display('content.tpl');
         function (jqXHR) {
           // No answer: the upgrade may still run behind it.
           if ([0, 502, 504].includes(jqXHR.status)) {
-            stop('No answer, the upgrade may still be running: wait, then Refresh');
+            stop('No answer, the upgrade may still be running or waiting for another update: wait, then Refresh');
             return;
           }
           report({'warning': true, 'msg': 'Failed, retry it from the Extension Manager'});

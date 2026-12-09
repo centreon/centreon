@@ -95,13 +95,18 @@ switch ($_POST['action'] ?? '') {
 
                 break;
             }
-            $isUpdated = $moduleChangeGuard->withLock(static function () use ($moduleChangeGuard, $cacheClearer, $moduleService, $id): void {
+            $isUpdated = $moduleChangeGuard->withLock(static function () use ($moduleChangeGuard, $cacheClearer, $moduleService, $id, $logFailure): void {
                 $clearsCache = ! $moduleChangeGuard->deferCacheClear($id);
                 try {
                     $cacheClearer->suspended(static fn () => $moduleService->updateIfOutdated($id, ModuleSource::TYPE));
                 } finally {
                     if ($clearsCache) {
-                        $moduleChangeGuard->clearCache();
+                        try {
+                            $moduleChangeGuard->clearCache();
+                        } catch (Throwable $exception) {
+                            // Left pending: the cache step clears it.
+                            $logFailure(sprintf('Clearing the cache after the update of the "%s" module failed', $id), $exception);
+                        }
                     }
                 }
             });

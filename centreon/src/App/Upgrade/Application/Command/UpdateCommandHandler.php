@@ -33,6 +33,7 @@ use App\Upgrade\Application\UpdateLockerInterface;
 use App\Upgrade\Application\UpgradeLoggerInterface;
 use App\Upgrade\Domain\Exception\ClosingStepsFailedException;
 use App\Upgrade\Domain\Exception\MigrationSetBusyException;
+use App\Upgrade\Domain\Model\UpgradeTargetVersion;
 use App\Upgrade\Domain\Repository\ModuleRepository;
 use App\Upgrade\Domain\Repository\UpdateRepository;
 use App\Upgrade\Domain\Repository\UpdateScriptFinder;
@@ -83,7 +84,7 @@ final readonly class UpdateCommandHandler
                 }
 
                 $availableUpdates = $this->updateScriptFinder->findOrderedAvailableUpdates($currentVersion);
-                $legacyVersion = $availableUpdates === [] ? $currentVersion : end($availableUpdates);
+                $legacyVersion = UpgradeTargetVersion::reachedByLegacyScripts($currentVersion, $availableUpdates);
                 $targetVersion = $this->targetVersionRecorder->resolve($legacyVersion);
 
                 $this->logger->start($currentVersion, $targetVersion);
