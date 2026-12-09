@@ -23,7 +23,11 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Domain\Repository\Criteria;
 
+use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplateId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceTemplatePairChoiceCriteria;
+use App\Shared\Domain\Collection;
 use PHPUnit\Framework\TestCase;
 
 final class ServiceTemplatePairChoiceCriteriaTest extends TestCase
@@ -44,5 +48,16 @@ final class ServiceTemplatePairChoiceCriteriaTest extends TestCase
         self::assertNotSame($criteria, $filtered);
         self::assertNull($criteria->getHostTemplateOrServiceTemplateName());
         self::assertSame('0', $filtered->getHostTemplateOrServiceTemplateName());
+    }
+
+    public function testWithPairsReturnsACopy(): void
+    {
+        $criteria = ServiceTemplatePairChoiceCriteria::unscoped();
+        $pairs = new Collection([new ServiceTemplatePair(new HostTemplateId(3), new ServiceTemplateId(30))], ServiceTemplatePair::class);
+
+        $filtered = $criteria->withPairs($pairs);
+
+        self::assertNull($criteria->getPairs());
+        self::assertSame($pairs, $filtered->getPairs());
     }
 }

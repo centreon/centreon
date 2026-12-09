@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\MonitoringConfiguration\Domain\Model\ServiceChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceChoiceCriteria;
 use App\MonitoringConfiguration\Domain\Repository\ServiceChoiceRepository;
@@ -93,6 +94,17 @@ final readonly class DbalServiceChoiceRepository extends DbalRepository implemen
                 )',
                 $this->connection->quoteSingleIdentifier($this->realTimeDatabaseName),
                 $qb->createNamedParameter($scope->allowedIdValues(), ArrayParameterType::INTEGER),
+            ));
+        }
+
+        if (($serviceIds = $criteria->getServiceIds()) instanceof Collection) {
+            $idValues = array_values(array_map(static fn (ServiceId $id): int => $id->value, $serviceIds->toArray()));
+            if ($idValues === []) {
+                return $this->emptyResult($criteria, ServiceChoice::class);
+            }
+            $hosts->andWhere($hosts->expr()->in(
+                'hsr.service_service_id',
+                $qb->createNamedParameter($idValues, ArrayParameterType::INTEGER),
             ));
         }
 

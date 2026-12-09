@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
 use App\MonitoringConfiguration\Domain\Model\ServiceTemplatePairChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceTemplatePairChoiceCriteria;
 use App\MonitoringConfiguration\Domain\Repository\ServiceTemplatePairChoiceRepository;
@@ -33,6 +34,7 @@ use App\Shared\Infrastructure\Dbal\DbalRepository;
 use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -76,6 +78,19 @@ final readonly class DbalServiceTemplatePairChoiceRepository extends DbalReposit
                 $qb->expr()->like('ht.host_name', $pattern),
                 $qb->expr()->like('st.service_description', $pattern),
             ));
+        }
+
+        if (($pairs = $criteria->getPairs()) instanceof Collection) {
+            if (count($pairs) === 0) {
+                return $this->emptyResult($criteria, ServiceTemplatePairChoice::class);
+            }
+            $qb->andWhere($qb->expr()->or(...array_map(
+                static fn (ServiceTemplatePair $pair): string => (string) $qb->expr()->and(
+                    $qb->expr()->eq('ht.host_id', $qb->createNamedParameter($pair->hostTemplateId->value, ParameterType::INTEGER)),
+                    $qb->expr()->eq('st.service_id', $qb->createNamedParameter($pair->serviceTemplateId->value, ParameterType::INTEGER)),
+                ),
+                array_values($pairs->toArray()),
+            )));
         }
 
         $pagination = $criteria->getPagination();
