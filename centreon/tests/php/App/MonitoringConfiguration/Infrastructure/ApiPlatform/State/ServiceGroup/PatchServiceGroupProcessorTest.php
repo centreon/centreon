@@ -373,6 +373,21 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         $this->assertRefusedOn('service_templates_to_remove', $response);
     }
 
+    public function testAPairOnANamelessHostTemplateIsKeptByAPairReplace(): void
+    {
+        $id = $this->insertServiceGroupRow('web');
+        $hostTemplateId = $this->insertHost('tpl', register: '0');
+        $namelessTemplateId = $this->insertRow('host', ['host_name' => '', 'host_register' => '0', 'host_activate' => '1']);
+        $serviceTemplateId = $this->insertService('generic', register: '0');
+        $this->linkServiceGroup($id, $hostTemplateId, $serviceTemplateId);
+        $this->linkServiceGroup($id, $namelessTemplateId, $serviceTemplateId);
+        $this->login();
+
+        $this->patchOk($id, ['service_templates' => [['host_template_id' => $hostTemplateId, 'service_template_id' => $serviceTemplateId]]]);
+
+        self::assertEquals([[$hostTemplateId, $serviceTemplateId, null], [$namelessTemplateId, $serviceTemplateId, null]], $this->relationRows($id));
+    }
+
     public function testOnPremiseAnAdminUpdateFlagsThePollersLeftAndJoinedEveryAclResourceAndIsLogged(): void
     {
         $leftPollerId = $this->insertPoller();

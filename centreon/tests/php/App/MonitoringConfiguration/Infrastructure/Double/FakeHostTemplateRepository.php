@@ -116,6 +116,18 @@ final class FakeHostTemplateRepository implements HostTemplateRepository
         return new Collection($names, HostTemplateName::class);
     }
 
+    public function findStoredNamesByIds(Collection $ids): array
+    {
+        $names = [];
+        foreach ($ids as $id) {
+            if (isset($this->hostTemplates[$id->value])) {
+                $names[$id->value] = $this->hostTemplates[$id->value]->name->value;
+            }
+        }
+
+        return $names;
+    }
+
     public function findServiceTemplateIds(Collection $templateIds): array
     {
         if ($this->findServiceTemplateIdsThrows instanceof \Throwable) {

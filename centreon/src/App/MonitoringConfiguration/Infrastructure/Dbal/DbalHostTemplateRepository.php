@@ -230,6 +230,31 @@ final readonly class DbalHostTemplateRepository extends DbalRepository implement
         return new Collection($names, HostTemplateName::class);
     }
 
+    public function findStoredNamesByIds(Collection $ids): array
+    {
+        $idValues = array_values(array_map(static fn (HostTemplateId $id): int => $id->value, $ids->toArray()));
+        if ($idValues === []) {
+            return [];
+        }
+
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('host_id', 'host_name')
+            ->from(self::TABLE_NAME)
+            ->where('host_register = ' . $qb->createNamedParameter(self::HOST_TEMPLATE_REGISTER))
+            ->andWhere("host_name IS NOT NULL AND host_name != ''")
+            ->andWhere($qb->expr()->in('host_id', $qb->createNamedParameter($idValues, ArrayParameterType::INTEGER)));
+
+        /** @var list<array{host_id: int|string, host_name: string}> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        $names = [];
+        foreach ($rows as $row) {
+            $names[(int) $row['host_id']] = $row['host_name'];
+        }
+
+        return $names;
+    }
+
     public function findInheritedIconIds(Collection $hostIds): Collection
     {
         return $this->findInheritedIconIdsOf(array_values(array_map(static fn (HostId $id): int => $id->value, $hostIds->toArray())));

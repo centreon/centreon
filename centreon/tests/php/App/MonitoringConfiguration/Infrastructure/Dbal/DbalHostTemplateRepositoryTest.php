@@ -435,6 +435,28 @@ final class DbalHostTemplateRepositoryTest extends KernelTestCase
         self::assertCount(0, $names);
     }
 
+    public function testFindStoredNamesByIdsReturnsTheTemplateNamesAsStoredAndLeavesOutTheNamelessOnes(): void
+    {
+        $templateId = $this->insertHostTemplate(" tpl {$this->tag}");
+        $emptyId = $this->insertHostTemplate('');
+        $this->connection->insert('host', ['host_name' => null, 'host_register' => '0', 'host_activate' => '1']);
+        $nullId = (int) $this->connection->lastInsertId();
+        $regularHostId = $this->insertRegularHost("host-{$this->tag}");
+
+        self::assertSame(
+            [$templateId => " tpl {$this->tag}"],
+            $this->repository->findStoredNamesByIds(new Collection(
+                array_map(static fn (int $id): HostTemplateId => new HostTemplateId($id), [$templateId, $emptyId, $nullId, $regularHostId]),
+                HostTemplateId::class,
+            )),
+        );
+    }
+
+    public function testFindStoredNamesByIdsReturnsNothingForNoIds(): void
+    {
+        self::assertSame([], $this->repository->findStoredNamesByIds(new Collection([], HostTemplateId::class)));
+    }
+
     public function testFindAllRestrictsToAccessibleSeveritiesForARestrictedActor(): void
     {
         // legacy scopes restricted actors by host *severities* (categories with a level), not by
