@@ -1,0 +1,76 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace Tests\App\MonitoringConfiguration\Domain\Event;
+
+use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
+use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupAlias;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupComment;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplateId;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
+use App\Security\Domain\Aggregate\AccessGroupId;
+use App\Security\Domain\Aggregate\ActingUser;
+use App\Shared\Domain\Collection;
+use Tests\App\Security\Infrastructure\Double\TestActingUsers;
+
+/**
+ * Builds the service group events the side-effect handlers consume.
+ */
+final class ServiceGroupEvents
+{
+    /**
+     * @param list<int> $ruleIds
+     * @param list<int> $pollerIds
+     */
+    public static function created(
+        int $id = 12,
+        ?ActingUser $actor = null,
+        array $ruleIds = [],
+        array $pollerIds = [],
+    ): ServiceGroupCreated {
+        return new ServiceGroupCreated(
+            id: new ServiceGroupId($id),
+            name: new ServiceGroupName('web_sg'),
+            alias: new ServiceGroupAlias('Web'),
+            geoCoordinates: '48.85,2.35',
+            comment: new ServiceGroupComment('Front'),
+            activated: true,
+            services: new Collection([
+                new HostServicePair(new HostId(3), new ServiceId(10)),
+                new HostServicePair(new HostId(4), new ServiceId(11)),
+            ], HostServicePair::class),
+            serviceTemplates: new Collection([new ServiceTemplatePair(new HostTemplateId(5), new ServiceTemplateId(50))], ServiceTemplatePair::class),
+            resourceAccessRuleIds: new Collection(array_map(static fn (int $ruleId): AccessGroupId => new AccessGroupId($ruleId), $ruleIds), AccessGroupId::class),
+            pollerIds: new Collection(array_map(static fn (int $pollerId): PollerId => new PollerId($pollerId), $pollerIds), PollerId::class),
+            actor: $actor ?? TestActingUsers::restricted(7),
+            firedAt: new \DateTimeImmutable('2026-12-09 10:00:00'),
+        );
+    }
+}

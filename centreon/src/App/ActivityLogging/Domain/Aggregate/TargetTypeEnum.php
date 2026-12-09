@@ -31,4 +31,5 @@ enum TargetTypeEnum: string
     case Poller = 'Poller';
     case Service = 'Service';
     case ServiceCategory = 'ServiceCategory';
+    case ServiceGroup = 'ServiceGroup';
 }
