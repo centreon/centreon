@@ -94,8 +94,8 @@ const ToggleButton = ({
   isOpen ? (
     <button
       aria-label={labels.collapse}
-      data-testid="navigation-menu-collapse"
       className={`flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-t-sm border-0 border-b border-white/18 bg-transparent p-2 text-white transition-colors duration-120 hover:bg-white/12 dark:hover:bg-white/8 ${focusClassName}`}
+      data-testid="navigation-menu-collapse"
       onClick={onClick}
       type="button"
     >
@@ -107,8 +107,8 @@ const ToggleButton = ({
   ) : (
     <button
       aria-label={labels.expand}
-      data-testid="navigation-menu-expand"
       className={`group flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0 text-white ${focusClassName}`}
+      data-testid="navigation-menu-expand"
       onClick={onClick}
       type="button"
     >

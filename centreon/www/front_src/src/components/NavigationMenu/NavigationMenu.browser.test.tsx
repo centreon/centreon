@@ -8,6 +8,7 @@ import {
   forwardRef,
   type MouseEvent,
   type ReactElement,
+  useEffect,
   useState
 } from 'react';
 
@@ -113,12 +114,16 @@ const renderMenu = (props: Partial<NavigationMenuProps> = {}): RenderedMenu => {
 
   // Keeps the menu mounted across prop changes: `rerender` would replace the
   // theme wrapper added by `render`.
-  let setNextProps: (nextProps: Partial<NavigationMenuProps>) => void = () =>
-    undefined;
+  const setNextPropsRef: {
+    current: (nextProps: Partial<NavigationMenuProps>) => void;
+  } = { current: () => undefined };
 
   const Harness = (): ReactElement => {
     const [nextProps, setProps] = useState<Partial<NavigationMenuProps>>({});
-    setNextProps = setProps;
+
+    useEffect(() => {
+      setNextPropsRef.current = setProps;
+    }, []);
 
     return renderWith({ ...props, ...nextProps });
   };
@@ -129,7 +134,7 @@ const renderMenu = (props: Partial<NavigationMenuProps> = {}): RenderedMenu => {
     onNavigate,
     onPopoverOpenChange,
     onToggle,
-    rerender: (nextProps): void => act(() => setNextProps(nextProps))
+    rerender: (nextProps): void => act(() => setNextPropsRef.current(nextProps))
   };
 };
 
