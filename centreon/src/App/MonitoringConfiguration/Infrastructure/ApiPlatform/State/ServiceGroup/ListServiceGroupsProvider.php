@@ -40,7 +40,6 @@ use App\Shared\Infrastructure\ApiPlatform\State\SortAwareProviderTrait;
 use App\Shared\Infrastructure\TransformerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Webmozart\Assert\Assert;
 
 /**
@@ -78,7 +77,7 @@ final readonly class ListServiceGroupsProvider implements ProviderInterface
 
         /** @var array<string, mixed> $filters */
         $filters = $context['filters'] ?? [];
-        if (($search = $this->handleSearch($filters['search'] ?? null)) !== null) {
+        if (($search = $this->handleSearchFilter($filters['search'] ?? null)) !== null) {
             $criteria = $criteria->withNameOrAlias($search);
         }
 
@@ -115,23 +114,5 @@ final readonly class ListServiceGroupsProvider implements ProviderInterface
             $serviceGroups->getItemsPerPage(),
             $serviceGroups->getTotalItems()
         );
-    }
-
-    /**
-     * A plain "search=<text>"; an empty one is absent.
-     */
-    private function handleSearch(mixed $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        if (! is_scalar($value)) {
-            throw new BadRequestHttpException('The "search" filter must be plain text: "search=<text>".');
-        }
-
-        $search = (string) $value;
-
-        return $search !== '' ? $search : null;
     }
 }
