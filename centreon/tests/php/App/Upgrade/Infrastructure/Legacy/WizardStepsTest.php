@@ -27,6 +27,7 @@ use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\Model\ConnectionConfig;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use App\Kernel;
+use CentreonLegacy\Core\Cache\PendingCacheClearRepository;
 use Core\Platform\Application\Repository\UpdateLockerRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
@@ -55,6 +56,11 @@ final class WizardStepsTest extends TestCase
         if ($db->fetchOne("SHOW TABLES LIKE 'doctrine_migration_versions'") !== false) {
             $db->executeStatement("DELETE FROM `doctrine_migration_versions` WHERE `version` LIKE '%Version19700101000000'");
         }
+        // Left by a module update without its final clear.
+        $db->executeStatement(
+            'DELETE FROM `options` WHERE `key` = :key',
+            QueryParameters::create([QueryParameter::string('key', PendingCacheClearRepository::KEY)]),
+        );
         $this->removeModule($db);
     }
 

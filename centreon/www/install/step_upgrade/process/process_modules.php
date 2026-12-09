@@ -104,7 +104,7 @@ switch ($_POST['action'] ?? '') {
                         try {
                             $moduleChangeGuard->clearCache();
                         } catch (Throwable $exception) {
-                            // Left pending: the cache step clears it.
+                            // The final cache step clears it.
                             $logFailure(sprintf('Clearing the cache after the update of the "%s" module failed', $id), $exception);
                         }
                     }
