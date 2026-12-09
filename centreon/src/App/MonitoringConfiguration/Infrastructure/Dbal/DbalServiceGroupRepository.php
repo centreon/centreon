@@ -260,17 +260,16 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
     public function update(ServiceGroup $serviceGroup): void
     {
         $id = $serviceGroup->id();
-        $this->connection->update(
-            self::TABLE_NAME,
-            [
-                'sg_name' => $serviceGroup->name->value,
-                'sg_alias' => $serviceGroup->alias?->value,
-                'sg_comment' => $serviceGroup->comment?->value,
-                'geo_coords' => $serviceGroup->geoCoordinates,
-                'sg_activate' => $serviceGroup->isActivated ? '1' : '0',
-            ],
-            ['sg_id' => $id->value],
-        );
+        $changedValues = $this->changedValues($id, [
+            'sg_name' => $serviceGroup->name->value,
+            'sg_alias' => $serviceGroup->alias?->value,
+            'sg_comment' => $serviceGroup->comment?->value,
+            'geo_coords' => $serviceGroup->geoCoordinates,
+            'sg_activate' => $serviceGroup->isActivated ? '1' : '0',
+        ]);
+        if ($changedValues !== []) {
+            $this->connection->update(self::TABLE_NAME, $changedValues, ['sg_id' => $id->value]);
+        }
 
         $this->syncRelationRows(
             $id,
@@ -392,6 +391,34 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
         return array_map(
             static fn (array $row): array => ['host_id' => (int) $row['host_id'], 'service_id' => (int) $row['service_id']],
             $rows,
+        );
+    }
+
+    /**
+     * The values that differ from the stored ones; an empty and an unset value are the same, so a stored empty value
+     * stays as stored.
+     *
+     * @param array<string, ?string> $values by column
+     *
+     * @return array<string, ?string>
+     */
+    private function changedValues(ServiceGroupId $id, array $values): array
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select(...array_keys($values))
+            ->from(self::TABLE_NAME)
+            ->where($qb->expr()->eq('sg_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
+
+        /** @var array<string, int|string|null>|false $stored */
+        $stored = $qb->executeQuery()->fetchAssociative();
+        if ($stored === false) {
+            return $values;
+        }
+
+        return array_filter(
+            $values,
+            static fn (?string $value, string $column): bool => ($value ?? '') !== (string) ($stored[$column] ?? ''),
+            ARRAY_FILTER_USE_BOTH,
         );
     }
 

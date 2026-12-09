@@ -424,6 +424,20 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         $this->assertLogged($id, ['c'], ['sg_alias' => 'changed', 'sg_activate' => '0']);
     }
 
+    public function testAKeyLeftOutLeavesAnEmptyStoredValueAsStored(): void
+    {
+        $id = $this->insertRow('servicegroup', ['sg_name' => "web-{$this->tag}", 'sg_alias' => '', 'sg_comment' => '', 'geo_coords' => '', 'sg_activate' => '1']);
+        $this->login();
+
+        $this->patchOk($id, ['activated' => false]);
+        $this->patchOk($id, ['name' => "db-{$this->tag}"]);
+
+        self::assertSame(
+            ['sg_name' => "db-{$this->tag}", 'sg_alias' => '', 'sg_comment' => '', 'geo_coords' => '', 'sg_activate' => '0'],
+            $this->connection->fetchAssociative('SELECT sg_name, sg_alias, sg_comment, geo_coords, sg_activate FROM servicegroup WHERE sg_id = ?', [$id]),
+        );
+    }
+
     public function testOnPremiseARestrictedUserUpdateFlagsTheirGroupsAndThePollersAndIsLogged(): void
     {
         $pollerId = $this->insertPoller();

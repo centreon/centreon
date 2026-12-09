@@ -82,6 +82,21 @@ final class DbalServiceGroupRepositoryUpdateTest extends KernelTestCase
         );
     }
 
+    public function testAStoredEmptyValueLeftUnsetStaysAsStored(): void
+    {
+        $id = $this->insertRow('servicegroup', ['sg_name' => "web-{$this->tag}", 'sg_alias' => '', 'sg_comment' => '', 'geo_coords' => '', 'sg_activate' => '1']);
+        $group = $this->load($id);
+
+        $group->disable();
+
+        $this->repository->update($group);
+
+        self::assertSame(
+            ['sg_alias' => '', 'sg_comment' => '', 'geo_coords' => '', 'sg_activate' => '0'],
+            $this->connection->fetchAssociative('SELECT sg_alias, sg_comment, geo_coords, sg_activate FROM servicegroup WHERE sg_id = ?', [$id]),
+        );
+    }
+
     public function testItDeletesEveryCopyOfARowTheGroupLostInsertsTheNewOnesAndLeavesTheOtherRows(): void
     {
         $id = $this->insertServiceGroupRow('web');
