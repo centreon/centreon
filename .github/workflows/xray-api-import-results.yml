@@ -76,7 +76,7 @@ jobs:
       # -------------------------------
       - name: Authenticate with Xray API
         id: generate-xray-token
-        uses: ./.github/actions/xray-api-auth
+        uses: centreon/github-actions/xray/auth@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
         with:
           client_id: ${{ secrets.XRAY_CLIENT_ID }}
           client_secret: ${{ secrets.XRAY_CLIENT_SECRET }}
@@ -95,7 +95,7 @@ jobs:
       # -------------------------------
       - name: Get normalized environment values for Xray and Jira
         id: normalize-environment-values
-        uses: ./.github/actions/xray-normalize-environment
+        uses: centreon/github-actions/xray/normalize-environment@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
         with:
           component_name: ${{ inputs.module_name }}
           operating_system: ${{ inputs.operating_system }}
@@ -103,6 +103,37 @@ jobs:
           browser: "chrome"
           type_environment: "onprem"
           type_test_execution: ${{ inputs.type_test_execution }}
+
+      # -------------------------------
+      # Merge the JUnit reports into one Test Execution
+      # -------------------------------
+      - name: Merge JUnit reports
+        if: ${{ inputs.result_format == 'junit' }}
+        uses: centreon/github-actions/xray/merge-junit@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
+        with:
+          report_path: ${{ inputs.report_path }}
+          output_file: merged-junit.xml
+          # Stable JUnit classname "<module>/<.bru file path>"
+          classname_prefix: ${{ inputs.module_name }}
+
+      # -------------------------------
+      # Build the Jira fields of the Test Execution
+      # -------------------------------
+      - name: Build the Test Execution fields
+        uses: centreon/github-actions/xray/test-execution-fields@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
+        with:
+          type_test_execution: ${{ steps.normalize-environment-values.outputs.xray_normalized_type_test_execution }}
+          type_environment: ${{ steps.normalize-environment-values.outputs.xray_normalized_type_environment }}
+          component_name: ${{ steps.normalize-environment-values.outputs.xray_normalized_component_name }}
+          operating_system: ${{ steps.normalize-environment-values.outputs.xray_normalized_operating_system }}
+          database_name: ${{ steps.normalize-environment-values.outputs.xray_normalized_database_name }}
+          browser: ${{ steps.normalize-environment-values.outputs.xray_normalized_browser }}
+          major_version: ${{ inputs.major_version }}
+          minor_version: ${{ inputs.minor_version }}
+          module_name: ${{ inputs.module_name }}
+          test_plan_key: ${{ inputs.jira_test_plan_key }}
+          assignee_id: "712020:093f82f0-b0f1-4498-8369-fbe72fb50bcb"
+          output_file: issueJiraFields.json
 
       # -------------------------------
       # Import test execution results to Xray
@@ -113,46 +144,26 @@ jobs:
         env:
           RESULT_FORMAT: ${{ inputs.result_format }}
           REPORT_PATH: ${{ inputs.report_path }}
-          NORMALIZED_TYPE_TEST_EXECUTION: ${{ steps.normalize-environment-values.outputs.xray_normalized_type_test_execution }}
-          NORMALIZED_TYPE_ENVIRONMENT: ${{ steps.normalize-environment-values.outputs.xray_normalized_type_environment }}
-          NORMALIZED_COMPONENT_NAME: ${{ steps.normalize-environment-values.outputs.xray_normalized_component_name }}
-          NORMALIZED_OPERATING_SYSTEM: ${{ steps.normalize-environment-values.outputs.xray_normalized_operating_system }}
-          NORMALIZED_DATABASE_NAME: ${{ steps.normalize-environment-values.outputs.xray_normalized_database_name }}
-          NORMALIZED_BROWSER: ${{ steps.normalize-environment-values.outputs.xray_normalized_browser }}
-          MAJOR_VERSION: ${{ inputs.major_version }}
-          MINOR_VERSION: ${{ inputs.minor_version }}
-          MODULE_NAME: ${{ inputs.module_name }}
-          # Stable JUnit classname "<module>/<.bru file path>", read by merge-junit.js.
-          JUNIT_CLASSNAME_FROM_FILE: ${{ inputs.module_name }}
-          TEST_PLAN_KEY: ${{ inputs.jira_test_plan_key }}
-          WORKFLOW_RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           shopt -s globstar nullglob
 
-          # Select the result discovery / merge / endpoint strategy per format.
+          # Select the result file and the endpoint per format; JUnit reports are merged
+          # by the previous step, Cucumber reports here (one Test Execution).
           if [[ "$RESULT_FORMAT" == "junit" ]]; then
-            mapfile -t files < <(find "$REPORT_PATH" -type f -name "*-junit.xml")
             results_file="merged-junit.xml"
             import_endpoint="https://xray.cloud.getxray.app/api/v2/import/execution/junit/multipart"
           else
             mapfile -t files < <(find "$REPORT_PATH" -type f \( -name "report.json" -o -name "cucumber-report.json" -o -name "*-report.json" \))
             results_file="cucumber-report-merged.json"
             import_endpoint="https://xray.cloud.getxray.app/api/v2/import/execution/cucumber/multipart"
-          fi
 
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "ERROR: No $RESULT_FORMAT result files found in $REPORT_PATH"
-            exit 1
-          fi
+            if [ ${#files[@]} -eq 0 ]; then
+              echo "ERROR: No $RESULT_FORMAT result files found in $REPORT_PATH"
+              exit 1
+            fi
 
-          # Merge all result files into a single payload (one Test Execution).
-          if [[ "$RESULT_FORMAT" == "junit" ]]; then
-            node .github/scripts/xray/merge-junit.js "$results_file" "${files[@]}"
-          else
             jq -s 'add' "${files[@]}" > "$results_file"
           fi
-
-          node .github/scripts/xray/build-test-execution-fields.js issueJiraFields.json
 
           echo "Importing $results_file ($RESULT_FORMAT) with Jira fields parameters into Xray..."
 
@@ -198,7 +209,7 @@ jobs:
       # -------------------------------
       - name: Enrich imported Xray tests
         if: ${{ inputs.enrich_tests && steps.import.outputs.test_execution_key != '' }}
-        uses: ./.github/actions/xray-enrich-tests
+        uses: centreon/github-actions/xray/enrich-tests@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
         with:
           source_type: test_execution
           source_value: ${{ steps.import.outputs.test_execution_key }}

@@ -51,7 +51,7 @@ jobs:
       # -------------------------------
       - name: Authenticate with Xray API
         id: generate-xray-token
-        uses: ./.github/actions/xray-api-auth
+        uses: centreon/github-actions/xray/auth@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
         with:
           client_id: ${{ secrets.XRAY_CLIENT_ID }}
           client_secret: ${{ secrets.XRAY_CLIENT_SECRET }}
@@ -72,7 +72,7 @@ jobs:
       # -------------------------------
       - name: Prepare GraphQL variables
         id: prepare-xray-graphql-vars
-        uses: ./.github/actions/xray-prepare-graphql-vars
+        uses: centreon/github-actions/xray/prepare-graphql-vars@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
         with:
           project_key: "MON"
           issue_type: "Test Plan"
@@ -84,7 +84,7 @@ jobs:
       # -------------------------------
       - name: Retrieve existing Test Plan
         id: retrieve-test-plan
-        uses: ./.github/actions/xray-api-graphql
+        uses: centreon/github-actions/xray/graphql@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
         with:
           graphql_operation: 'get-test-plan'
           variables: '${{ steps.prepare-xray-graphql-vars.outputs.graphql_vars }}'
@@ -140,7 +140,7 @@ jobs:
       - name: Create Test Plan
         id: create-test-plan
         if: steps.extract-test-plan-key.outputs.needs_create == 'true'
-        uses: ./.github/actions/xray-api-graphql
+        uses: centreon/github-actions/xray/graphql@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
         with:
           graphql_operation: 'create-test-plan'
           variables: '${{ steps.prepare-xray-graphql-vars.outputs.graphql_vars }}'

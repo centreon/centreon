@@ -53,13 +53,13 @@ jobs:
 
       - name: Authenticate with Xray API
         id: generate-xray-token
-        uses: ./.github/actions/xray-api-auth
+        uses: centreon/github-actions/xray/auth@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
         with:
           client_id: ${{ secrets.XRAY_CLIENT_ID }}
           client_secret: ${{ secrets.XRAY_CLIENT_SECRET }}
 
       - name: Enrich tests
-        uses: ./.github/actions/xray-enrich-tests
+        uses: centreon/github-actions/xray/enrich-tests@aa58440b0e668e871c22168ce6ee1b445fb770cf # xray pre-release, then @xray/v1
         with:
           source_type: ${{ inputs.source_type }}
           source_value: ${{ inputs.source_value }}
