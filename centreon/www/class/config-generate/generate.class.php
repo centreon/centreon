@@ -385,14 +385,12 @@ class Generate
         $existingRows = $this->findIndexDataNames(
             array_merge(array_keys($services), $metaHostId !== null ? [(int) $metaHostId] : [])
         );
-        $isUpToDate = static fn (int $hostId, int $serviceId, ?string $hostName, ?string $serviceDescription): bool => isset($existingRows[$hostId][$serviceId])
-                && $existingRows[$hostId][$serviceId] === [$hostName, $serviceDescription];
 
         foreach ($services as $hostId => &$values) {
             $hostName = $hostInstance->getString($hostId, 'host_name');
             foreach ($values as $serviceId) {
                 $serviceDescription = $serviceInstance->getString($serviceId, 'service_description');
-                if ($isUpToDate((int) $hostId, (int) $serviceId, $hostName, $serviceDescription)) {
+                if (self::isIndexDataUpToDate($existingRows, (int) $hostId, (int) $serviceId, $hostName, $serviceDescription)) {
                     continue;
                 }
                 $bindParams[":host_id_{$hostId}"] = [$hostId, PDO::PARAM_INT];
@@ -417,7 +415,7 @@ class Generate
             $metaServices = MetaService::getInstance($this->dependencyInjector)->getMetaServices();
             $hostId = $metaHostId;
             foreach ($metaServices as $metaId => $metaService) {
-                if ($isUpToDate((int) $hostId, (int) $metaService['service_id'], '_Module_Meta', 'meta_' . $metaId)) {
+                if (self::isIndexDataUpToDate($existingRows, (int) $hostId, (int) $metaService['service_id'], '_Module_Meta', 'meta_' . $metaId)) {
                     continue;
                 }
                 $bindParams[":host_id_{$hostId}"] = [$hostId, PDO::PARAM_INT];
@@ -444,6 +442,20 @@ class Generate
 
     /**
      * Names currently stored in index_data for the given hosts.
+    /**
+     * @param array<int, array<int, array{0: string|null, 1: string|null}>> $existingRows rows found by findIndexDataNames()
+     */
+    private static function isIndexDataUpToDate(
+        array $existingRows,
+        int $hostId,
+        int $serviceId,
+        ?string $hostName,
+        ?string $serviceDescription,
+    ): bool {
+        return isset($existingRows[$hostId][$serviceId])
+            && $existingRows[$hostId][$serviceId] === [$hostName, $serviceDescription];
+    }
+
      *
      * @param list<int|string> $hostIds
      *
