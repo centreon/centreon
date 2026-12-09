@@ -1,15 +1,21 @@
 import { atom } from 'jotai';
-import { atomWithStorage } from 'jotai/utils';
+import { atomWithStorage, createJSONStorage } from 'jotai/utils';
 
 import Navigation from './models';
 
 const navigationAtom = atom<Navigation | null>(null);
 
-/** Whether the menu is expanded. Kept across reloads. */
+// Each tab keeps its own menu: the stored value is only read on load.
+const navigationMenuStorage = {
+  ...createJSONStorage<boolean>(() => localStorage),
+  subscribe: undefined
+};
+
+/** Whether the menu is expanded. Kept across reloads, reset on logout. */
 export const isSidebarOpenAtom = atomWithStorage(
   'centreon-navigation-menu-open',
   false,
-  undefined,
+  navigationMenuStorage,
   // Read before the first render, or the menu flashes collapsed on load.
   { getOnInit: true }
 );

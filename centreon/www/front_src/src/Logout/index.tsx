@@ -4,12 +4,14 @@ import { CentreonLogo } from '@centreon/ui';
 import { ThemeMode, userAtom } from '@centreon/ui-context';
 
 import { useSetAtom } from 'jotai';
+import { RESET } from 'jotai/utils';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { makeStyles } from 'tss-react/mui';
 
 import { logoutEndpoint } from '../api/endpoint';
 import { areUserParametersLoadedAtom } from '../Main/useUser';
+import { isSidebarOpenAtom } from '../Navigation/navigationAtoms';
 import { passwordResetInformationsAtom } from '../ResetPassword/passwordResetInformationsAtom';
 import { labelYouWillBeDisconnected } from './translatedLabels';
 
@@ -39,11 +41,13 @@ const Logout = (): JSX.Element => {
     passwordResetInformationsAtom
   );
   const setAreUserParametersLoaded = useSetAtom(areUserParametersLoadedAtom);
+  const setIsSidebarOpen = useSetAtom(isSidebarOpenAtom);
 
   useEffect(() => {
     setTimeout(() => {
       setAreUserParametersLoaded(false);
       setPasswordResetInformationsAtom(null);
+      setIsSidebarOpen(RESET);
       setUser((currentUser) => ({
         ...currentUser,
         themeMode: ThemeMode.light

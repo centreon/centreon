@@ -278,6 +278,33 @@ describe('NavigationMenu', () => {
       });
     });
 
+    it('closes the popover when the focus leaves the menu', async () => {
+      const { onPopoverOpenChange } = renderMenu();
+      const outside = document.createElement('button');
+      document.body.append(outside);
+
+      await openConfigurationPopover();
+      act(() => outside.focus());
+
+      await expectPopoverClosed(onPopoverOpenChange);
+      outside.remove();
+    });
+
+    it('keeps the popover open when the focus moves within it', async () => {
+      renderMenu();
+
+      const popover = await openConfigurationPopover();
+      act(() =>
+        within(popover)
+          .getByRole('button', { name: 'Business Activity' })
+          .focus()
+      );
+
+      expect(
+        screen.getByRole('region', { name: 'Configuration' })
+      ).toBeInTheDocument();
+    });
+
     it('closes the popover when its entry is clicked again', async () => {
       const { onPopoverOpenChange } = renderMenu();
 

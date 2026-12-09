@@ -8,7 +8,7 @@ import { isNil } from 'ramda';
 import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { navigationMenuWidth } from '../../../../components/NavigationMenu';
+import { navigationMenuWidth } from '../../../../components/NavigationMenu/constants';
 import { isSidebarOpenAtom } from '../../../../Navigation/navigationAtoms';
 import { useCanEditProperties } from '../hooks/useCanEditDashboard';
 import {

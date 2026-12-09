@@ -48,8 +48,9 @@ const SubRouteList = ({
   return (
     <div className="flex flex-col gap-0.5">
       {entry.subRoutes?.map(renderEntry)}
-      {entry.groups?.map((group, index) => (
-        <div key={group.label ?? index}>
+      {entry.groups?.map((group) => (
+        // Group labels are translated topology names, not unique: its pages are.
+        <div key={group.subRoutes.map(getEntryKey).join('|')}>
           {showsGroupLabels && group.label && (
             <p className="m-0 px-2 pt-2 pb-1 text-xs font-bold uppercase text-white/60">
               {group.label}

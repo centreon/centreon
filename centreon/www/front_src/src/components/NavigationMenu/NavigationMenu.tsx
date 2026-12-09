@@ -3,6 +3,7 @@ import { ClickAwayListener } from '@mui/material';
 import { isNil } from 'ramda';
 import {
   type ElementType,
+  type FocusEvent,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
@@ -262,11 +263,28 @@ const NavigationMenu = ({
     }
   };
 
+  // Tabbing out of the popover, or of the rail, must not leave it covering
+  // the page. Without a next target (a click on a non-focusable part of the
+  // popover), the click-away decides.
+  const closePopoverOnFocusOut = (event: FocusEvent): void => {
+    const nextTarget = event.relatedTarget;
+
+    if (
+      !isNil(popover) &&
+      !isNil(nextTarget) &&
+      !entriesRef.current?.contains(nextTarget) &&
+      !popoverRef.current?.contains(nextTarget)
+    ) {
+      closePopover();
+    }
+  };
+
   return (
     <ClickAwayListener onClickAway={closePopover}>
       <nav
         aria-label={labels.navigation}
         className="flex h-full shrink-0 flex-col overflow-hidden bg-background-paper px-2 pb-2 transition-[width] duration-200"
+        onBlur={closePopoverOnFocusOut}
         onClickCapture={closePopoverOutsideEntries}
         style={{
           width: isOpen ? navigationMenuWidth.open : navigationMenuWidth.closed
@@ -311,6 +329,8 @@ const NavigationMenu = ({
             className={`fixed z-[1300] flex w-53 flex-col overflow-y-auto rounded-md bg-background-navigation p-2 text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)] ${scrollbarClassName}`}
             data-testid="navigation-menu-popover"
             id={popoverId}
+            // A popover of another entry starts with its submenus collapsed.
+            key={popover.entryKey}
             ref={popoverRef}
             style={{
               left: popover.left,
