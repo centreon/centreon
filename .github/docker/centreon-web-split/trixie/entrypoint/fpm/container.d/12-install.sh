@@ -392,6 +392,66 @@ if [ -n "${CENTRAL_POLLER_UID:-}" ]; then
     UPDATE nagios_server SET uid = ${CENTRAL_POLLER_UID} WHERE id = ${CENTRAL_ID}"
 fi
 
+# Central engine as a poller (MON-215450): the poller token it sends to
+# GET /configuration/pollers/{uid}/broker-ca, as <name>:<value> (split on the
+# last ':', as the endpoint does). Non-expiring poller token, created, kept
+# when unchanged, rotated when the value changed. Tokens are not bound to a
+# uid. The value goes through the environment only, never argv nor logs.
+if [ -n "${CENTRAL_POLLER_TOKEN:-}" ]; then
+  if [ -z "${CENTRAL_POLLER_UID:-}" ]; then
+    echo "WARNING: CENTRAL_POLLER_TOKEN is set without CENTRAL_POLLER_UID: broker-ca answers 404 for the Central." >&2
+  fi
+  echo "Provisioning the central poller token..."
+  CENTRAL_POLLER_TOKEN="$CENTRAL_POLLER_TOKEN" php -r '
+    $raw = trim((string) getenv("CENTRAL_POLLER_TOKEN"));
+    $sep = strrpos($raw, ":");
+    $name = $sep === false ? "" : substr($raw, 0, $sep);
+    $value = $sep === false ? "" : substr($raw, $sep + 1);
+    if ($name === "" || $value === "" || strlen($name) > 255 || strlen($value) > 4096
+        || trim($name) !== $name || preg_match("/\s/", $value) === 1) {
+      fwrite(STDERR, "ERROR: CENTRAL_POLLER_TOKEN must be <name>:<value> (name 1..255, value 1..4096 without spaces)." . PHP_EOL);
+      exit(1);
+    }
+    $options = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION];
+    if (getenv("DATABASE_SSL_ENABLED") === "1") {
+      $options[PDO::MYSQL_ATTR_SSL_CA] = getenv("DATABASE_CA_PATH") ?: "";
+      $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = getenv("DATABASE_VERIFY_SERVER_CERT") === "1";
+    }
+    $pdo = new PDO(
+      "mysql:host=" . getenv("MYSQL_HOST") . ";port=" . getenv("MYSQL_PORT") . ";dbname=" . getenv("MYSQL_DB_CONFIGURATION"),
+      getenv("MYSQL_ROOT_USER"), getenv("MYSQL_ROOT_PASSWORD"),
+      $options
+    );
+    $stmt = $pdo->prepare("SELECT type, token_string, is_revoked, expiration_date FROM authentication_tokens WHERE token_name = :n");
+    $stmt->execute([":n" => $name]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+      // creator_name must not be empty (Token model): the first admin account.
+      $creator = $pdo->query("SELECT contact_id, contact_alias FROM contact WHERE contact_admin = \"1\" ORDER BY contact_id LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+      $pdo->prepare(
+        "INSERT INTO authentication_tokens (token_string, token_name, creator_id, creator_name, is_revoked, creation_date, expiration_date, type)" .
+        " VALUES (:v, :n, :cid, :cname, 0, :now, NULL, \"poller\")"
+      )->execute([
+        ":v" => $value, ":n" => $name, ":now" => time(),
+        ":cid" => $creator === false ? null : (int) $creator["contact_id"],
+        ":cname" => $creator === false ? "admin" : $creator["contact_alias"],
+      ]);
+      echo "  token " . $name . ": created" . PHP_EOL;
+    } elseif ($row["type"] !== "poller") {
+      fwrite(STDERR, "ERROR: a non-poller token named " . $name . " already exists, refusing to overwrite it." . PHP_EOL);
+      exit(1);
+    } elseif (hash_equals((string) $row["token_string"], $value) && (int) $row["is_revoked"] === 0 && $row["expiration_date"] === null) {
+      echo "  token " . $name . ": unchanged" . PHP_EOL;
+    } else {
+      $pdo->prepare(
+        "UPDATE authentication_tokens SET token_string = :v, is_revoked = 0, expiration_date = NULL, creation_date = :now" .
+        " WHERE token_name = :n AND type = \"poller\""
+      )->execute([":v" => $value, ":n" => $name, ":now" => time()]);
+      echo "  token " . $name . ": rotated" . PHP_EOL;
+    }
+  '
+fi
+
 # options.gorgone_api_address ships '127.0.0.1' (co-located gorgone on a VM):
 # triggerGorgoneNodesSyncIfPullwss() (configServers/DB-Func.php) uses it to
 # tell gorgone-central to resync its nodes whenever a poller is saved.
