@@ -30,8 +30,8 @@ final class ResourceAccessRuleNotFoundException extends AggregateNotFoundExcepti
     /**
      * @param list<int> $ids
      */
-    public function __construct(array $ids)
+    public function __construct(array $ids, string $criterion = 'resourceAccessRuleIds')
     {
-        parent::__construct(['resourceAccessRuleIds' => $ids], 'One or more resource access rules do not exist or are not accessible.');
+        parent::__construct([$criterion => $ids], 'One or more resource access rules do not exist or are not accessible.');
     }
 }

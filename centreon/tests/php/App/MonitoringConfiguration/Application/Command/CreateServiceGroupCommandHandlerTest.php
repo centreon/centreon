@@ -25,6 +25,7 @@ namespace Tests\App\MonitoringConfiguration\Application\Command;
 
 use App\MonitoringConfiguration\Application\Command\CreateServiceGroupCommand;
 use App\MonitoringConfiguration\Application\Command\CreateServiceGroupCommandHandler;
+use App\MonitoringConfiguration\Application\Service\ResourceAccessRuleGuard;
 use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
@@ -45,7 +46,9 @@ use App\MonitoringConfiguration\Domain\Exception\ServiceTemplatePairNotFoundExce
 use App\MonitoringConfiguration\Domain\Model\ServiceChoice;
 use App\MonitoringConfiguration\Domain\Model\ServiceTemplatePairChoice;
 use App\Security\Domain\Aggregate\AccessGroupId;
+use App\Security\Domain\Aggregate\AccessScope;
 use App\Security\Domain\Aggregate\ActingUser;
+use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Domain\Collection;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -201,6 +204,32 @@ final class CreateServiceGroupCommandHandlerTest extends TestCase
         self::assertSame([], $this->repository->added);
     }
 
+    public function testOnCloudARestrictedActorMayGiveOnlyTheRulesTheyAreAMemberOf(): void
+    {
+        $this->resourceAccess->ruleIds = [20, 21];
+        $this->resourceAccess->resourceAccessRuleScope = AccessScope::restrictedTo(AccessGroupId::class, [new AccessGroupId(20)]);
+
+        try {
+            $this->handler(isCloudPlatform: true)($this->command(actor: TestActingUsers::restricted(7), ruleIds: [20, 21]));
+            self::fail('A rule the actor may not give was accepted.');
+        } catch (ResourceAccessRuleNotFoundException $exception) {
+            self::assertSame(['resourceAccessRuleIds' => [21]], $exception->criteria);
+        }
+        self::assertSame([], $this->repository->added);
+    }
+
+    public function testOnCloudAnActorWhoMayGiveEveryRuleGivesOneTheyAreNotAMemberOf(): void
+    {
+        $this->resourceAccess->ruleIds = [20, 21];
+        $this->resourceAccess->resourceAccessRuleScope = AccessScope::restrictedTo(AccessGroupId::class, [new AccessGroupId(20)]);
+
+        $this->handler(isCloudPlatform: true)($this->command(actor: TestActingUsers::restricted(7), ruleIds: [21], mayGiveEveryRule: true));
+
+        $events = $this->eventBus->getDispatchedEvents(ServiceGroupCreated::class);
+        self::assertCount(1, $events);
+        self::assertSame([21], array_map(static fn (AccessGroupId $id): int => $id->value, $events[0]->resourceAccessRuleIds->toArray()));
+    }
+
     public function testOnCloudARuleIsMandatory(): void
     {
         $this->expectException(MissingResourceAccessRuleException::class);
@@ -214,7 +243,7 @@ final class CreateServiceGroupCommandHandlerTest extends TestCase
             $this->repository,
             $this->serviceChoices,
             $this->pairChoices,
-            $this->resourceAccess,
+            new ResourceAccessRuleGuard($this->resourceAccess, new AccessScopeResolver($this->resourceAccess)),
             $this->eventBus,
             $this->clock,
             $isCloudPlatform,
@@ -234,6 +263,7 @@ final class CreateServiceGroupCommandHandlerTest extends TestCase
         ?GeoCoordinates $geoCoordinates = null,
         ?ServiceGroupComment $comment = null,
         bool $activated = true,
+        bool $mayGiveEveryRule = false,
     ): CreateServiceGroupCommand {
         return new CreateServiceGroupCommand(
             name: ServiceGroupName::fromUserInput('web sg'),
@@ -248,6 +278,7 @@ final class CreateServiceGroupCommandHandlerTest extends TestCase
                 ServiceTemplatePair::class,
             ),
             resourceAccessRuleIds: new Collection(array_map(static fn (int $id): AccessGroupId => new AccessGroupId($id), $ruleIds), AccessGroupId::class),
+            mayGiveEveryResourceAccessRule: $mayGiveEveryRule,
         );
     }
 

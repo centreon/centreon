@@ -23,13 +23,13 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Application\Command;
 
+use App\MonitoringConfiguration\Application\Service\ResourceAccessRuleGuard;
 use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
 use App\MonitoringConfiguration\Domain\Exception\MissingResourceAccessRuleException;
-use App\MonitoringConfiguration\Domain\Exception\ResourceAccessRuleNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceGroupAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceTemplatePairNotFoundException;
@@ -42,7 +42,6 @@ use App\MonitoringConfiguration\Domain\Repository\ServiceGroupRepository;
 use App\MonitoringConfiguration\Domain\Repository\ServiceTemplatePairChoiceRepository;
 use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\ActingUser;
-use App\Security\Domain\Repository\ResourceAccessRepository;
 use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\Event\EventBus;
@@ -56,7 +55,7 @@ final readonly class CreateServiceGroupCommandHandler
         private ServiceGroupRepository $repository,
         private ServiceChoiceRepository $serviceChoiceRepository,
         private ServiceTemplatePairChoiceRepository $serviceTemplatePairChoiceRepository,
-        private ResourceAccessRepository $resourceAccessRepository,
+        private ResourceAccessRuleGuard $ruleGuard,
         private EventBus $eventBus,
         private ClockInterface $clock,
         #[Autowire(env: 'bool:default::IS_CLOUD_PLATFORM')]
@@ -70,7 +69,7 @@ final readonly class CreateServiceGroupCommandHandler
         $services = $this->resolveServices($command->serviceIds, $command->actor);
         $this->assertServiceTemplatePairsExist($command->serviceTemplates);
         $ruleIds = $this->isCloudPlatform
-            ? $this->existingRuleIds($command->resourceAccessRuleIds)
+            ? $this->giveableRuleIds($command)
             : new Collection([], AccessGroupId::class);
 
         if ($this->repository->isNameUsed($command->name)) {
@@ -165,27 +164,16 @@ final readonly class CreateServiceGroupCommandHandler
     }
 
     /**
-     * Existence only: whether the actor may use a rule depends on a permission, checked before the command is sent.
-     *
-     * @param Collection<AccessGroupId> $ruleIds
-     *
      * @return Collection<AccessGroupId>
      */
-    private function existingRuleIds(Collection $ruleIds): Collection
+    private function giveableRuleIds(CreateServiceGroupCommand $command): Collection
     {
-        if (count($ruleIds) === 0) {
+        if (count($command->resourceAccessRuleIds) === 0) {
             throw new MissingResourceAccessRuleException();
         }
 
-        $missingIds = array_values(array_unique(array_diff(
-            array_map(static fn (AccessGroupId $id): int => $id->value, $ruleIds->toArray()),
-            array_map(static fn (AccessGroupId $id): int => $id->value, $this->resourceAccessRepository->findExistingRuleIds($ruleIds)->toArray()),
-        )));
+        $this->ruleGuard->assertGiveable($command->resourceAccessRuleIds, $command->actor, $command->mayGiveEveryResourceAccessRule);
 
-        if ($missingIds !== []) {
-            throw new ResourceAccessRuleNotFoundException($missingIds);
-        }
-
-        return $ruleIds;
+        return $command->resourceAccessRuleIds;
     }
 }

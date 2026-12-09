@@ -40,6 +40,7 @@ final readonly class CreateServiceGroupCommand
      * @param Collection<ServiceId> $serviceIds each stored on the lowest host the actor sees it on
      * @param Collection<ServiceTemplatePair> $serviceTemplates
      * @param Collection<AccessGroupId> $resourceAccessRuleIds read on a Cloud platform only
+     * @param bool $mayGiveEveryResourceAccessRule whether the actor may give any rule, not only the ones they are a member of
      */
     public function __construct(
         public ServiceGroupName $name,
@@ -51,6 +52,7 @@ final readonly class CreateServiceGroupCommand
         public Collection $serviceIds = new Collection([], ServiceId::class),
         public Collection $serviceTemplates = new Collection([], ServiceTemplatePair::class),
         public Collection $resourceAccessRuleIds = new Collection([], AccessGroupId::class),
+        public bool $mayGiveEveryResourceAccessRule = false,
     ) {
     }
 }
