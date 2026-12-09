@@ -31,3 +31,7 @@ Settled in [#12141](https://github.com/centreon/centreon/pull/12141).
 ## When to Amend
 
 - The test setup replaces MSW.
+
+## Relates to
+
+- [MIGRATING_FROM_CYPRESS.md — The API mocks](../../../test-setup/MIGRATING_FROM_CYPRESS.md#the-api-mocks)

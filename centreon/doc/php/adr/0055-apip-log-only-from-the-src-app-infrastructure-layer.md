@@ -52,3 +52,8 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 
 - `LoggingMiddleware` stops logging handler failures.
 - Support needs a business trace that only the Application layer can produce.
+
+## Relates to
+
+- [logging.md — 12. Writing authentication events](../guide/logging.md#12-writing-authentication-events)
+- [vault.md — Vault writes in command handlers](../guide/vault.md)
