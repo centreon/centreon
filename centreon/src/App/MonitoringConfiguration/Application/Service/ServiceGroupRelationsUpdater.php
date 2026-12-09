@@ -76,9 +76,9 @@ final readonly class ServiceGroupRelationsUpdater
     }
 
     /**
-     * A given service must be one the services selector offers to the actor. One the actor already sees in the group
-     * keeps its pairs, any other joins on the host the selector offers it on. A removed service must be one the actor
-     * sees in the group, and leaves every pair the actor sees it on.
+     * A given service the actor already sees in the group keeps its pairs, even when the services selector no longer
+     * offers it; any other must be one the selector offers to the actor, and joins on the host it offers it on. A
+     * removed service must be one the actor sees in the group, and leaves every pair the actor sees it on.
      *
      * @param ListChange<ServiceId> $change
      *
@@ -116,12 +116,14 @@ final readonly class ServiceGroupRelationsUpdater
             );
         }
 
-        $offeredHostIds = $this->offeredHostIds($change->values, $actor, $criterion);
+        $newIds = array_values(array_filter(
+            $change->values,
+            static fn (ServiceId $serviceId): bool => ! isset($visibleServiceIds[$serviceId->value]),
+        ));
+        $offeredHostIds = $this->offeredHostIds($newIds, $actor, $criterion);
         $given = [];
-        foreach ($change->values as $serviceId) {
-            if (! isset($visibleServiceIds[$serviceId->value])) {
-                $given[] = new HostServicePair($offeredHostIds[$serviceId->value], $serviceId);
-            }
+        foreach ($newIds as $serviceId) {
+            $given[] = new HostServicePair($offeredHostIds[$serviceId->value], $serviceId);
         }
         $kept = $change->mode === ListChangeModeEnum::Add
             ? $stored
@@ -131,6 +133,21 @@ final readonly class ServiceGroupRelationsUpdater
             ));
 
         return new Collection([...$kept, ...$given], HostServicePair::class);
+    }
+
+    /**
+     * The services the actor sees in the group, as its detail shows them.
+     *
+     * @return list<int>
+     */
+    public function shownServiceIds(ServiceGroup $serviceGroup, ActingUser $actor): array
+    {
+        $ids = [];
+        foreach ($this->visibleServicePairs($serviceGroup->services, $actor) as $pair) {
+            $ids[$pair->serviceId->value] = $pair->serviceId->value;
+        }
+
+        return array_values($ids);
     }
 
     /**

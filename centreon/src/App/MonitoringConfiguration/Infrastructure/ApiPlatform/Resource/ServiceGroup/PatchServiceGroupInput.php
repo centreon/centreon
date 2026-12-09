@@ -29,7 +29,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupCommen
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
 use App\MonitoringConfiguration\Infrastructure\Validator\AccessibleResourceAccessRules;
 use App\MonitoringConfiguration\Infrastructure\Validator\NoControlCharacters;
-use App\MonitoringConfiguration\Infrastructure\Validator\SelectableServices;
+use App\MonitoringConfiguration\Infrastructure\Validator\SelectableOrShownServices;
 use App\MonitoringConfiguration\Infrastructure\Validator\UniqueServiceGroupName;
 use App\MonitoringConfiguration\Infrastructure\Validator\ValidGeoCoordinates;
 use App\Shared\Infrastructure\Validator\Constraints\ExclusiveKeys;
@@ -95,12 +95,12 @@ final readonly class PatchServiceGroupInput
         #[NotNullWhenProvided]
         public ?bool $activated = null,
 
-        #[ApiProperty(description: 'Replaces the services the user can see in the group; the others are kept. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.')]
-        #[Assert\Sequentially([new IdList(), new SelectableServices()])]
+        #[ApiProperty(description: 'Replaces the services the user can see in the group; the others are kept. A service the group shows is kept as is. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.')]
+        #[Assert\Sequentially([new IdList(), new SelectableOrShownServices()])]
         public array $serviceIds = [],
 
         #[ApiProperty(description: 'Each new service is linked on the lowest host the user can see it on.')]
-        #[Assert\Sequentially([new IdList(), new SelectableServices()])]
+        #[Assert\Sequentially([new IdList(), new SelectableOrShownServices()])]
         public array $serviceIdsToAdd = [],
 
         #[ApiProperty(description: 'Services the user can see in the group.')]

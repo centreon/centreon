@@ -123,17 +123,31 @@ final class ServiceGroupRelationsUpdaterTest extends TestCase
         self::assertSame([[1, 10], [2, 11], [1, 11]], $this->servicePairs($result));
     }
 
-    public function testAGivenServiceTheSelectorDoesNotOfferIsRefusedOnItsList(): void
+    public function testAGivenServiceTheGroupDoesNotShowAndTheSelectorDoesNotOfferIsRefusedOnItsList(): void
     {
         $this->offerServices([10 => 1, 11 => 1]);
         $this->serviceChoices->hiddenFromRestrictedActorIds = [11];
+        $this->services->hiddenPairs = [['hostId' => 2, 'serviceId' => 11]];
 
         try {
-            $this->updater()->services($this->group(services: [[1, 11]]), ListChange::add([new ServiceId(10), new ServiceId(11), new ServiceId(13)]), TestActingUsers::restricted(7));
+            // 11 is in the group on a pair hidden from the actor, and hidden from them by the selector
+            $this->updater()->services($this->group(services: [[2, 11]]), ListChange::add([new ServiceId(10), new ServiceId(11), new ServiceId(13)]), TestActingUsers::restricted(7));
             self::fail('The services were accepted.');
         } catch (ServiceNotFoundException $exception) {
             self::assertSame(['serviceIdsToAdd' => [11, 13]], $exception->criteria);
         }
+    }
+
+    public function testAServiceTheGroupShowsIsKeptWhenGivenAgainThoughTheSelectorNoLongerOffersIt(): void
+    {
+        // 11 lost its host link: the selector no longer offers it
+        $this->offerServices([10 => 1]);
+        $group = $this->group(services: [[1, 11], [2, 11]]);
+        $actor = TestActingUsers::restricted(7);
+
+        self::assertSame([[1, 11], [2, 11], [1, 10]], $this->servicePairs($this->updater()->services($group, ListChange::replace([new ServiceId(11), new ServiceId(10)]), $actor)));
+        self::assertSame([[1, 11], [2, 11]], $this->servicePairs($this->updater()->services($group, ListChange::add([new ServiceId(11)]), $actor)));
+        self::assertSame([11], $this->updater()->shownServiceIds($group, $actor));
     }
 
     public function testARemovalTakesEveryPairTheActorSeesAServiceOnAndKeepsTheOthers(): void

@@ -311,6 +311,40 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         self::assertEquals([[$hostId, $hiddenId, null]], $this->relationRows($id));
     }
 
+    public function testRemovingAServiceTheUserSeesButTheGroupDoesNotHoldIsRefused(): void
+    {
+        $id = $this->insertServiceGroupRow('web');
+        $hostId = $this->insertHost('srv');
+        $linkedId = $this->insertService('HTTP');
+        $otherId = $this->insertService('Disk');
+        $this->linkHostService($hostId, $linkedId);
+        $this->linkHostService($hostId, $otherId);
+        $this->linkServiceGroup($id, $hostId, $linkedId);
+        $this->login();
+
+        $response = $this->patch($id, ['service_ids_to_remove' => [$otherId]]);
+
+        self::assertResponseStatusCodeSame(422);
+        $this->assertRefusedOn('service_ids_to_remove', $response);
+        self::assertEquals([[$hostId, $linkedId, null]], $this->relationRows($id));
+    }
+
+    public function testAServiceTheGroupShowsIsKeptWhenSentAgainThoughItLostItsHostLink(): void
+    {
+        $id = $this->insertServiceGroupRow('web');
+        $hostId = $this->insertHost('srv');
+        $unlinkedId = $this->insertService('HTTP');
+        $offeredId = $this->insertService('Disk');
+        $this->linkHostService($hostId, $offeredId);
+        $this->linkServiceGroup($id, $hostId, $unlinkedId);
+        $this->login();
+
+        $this->patchOk($id, ['service_ids' => [$unlinkedId, $offeredId]]);
+        $this->patchOk($id, ['service_ids_to_add' => [$unlinkedId]]);
+
+        self::assertEquals([[$hostId, $unlinkedId, null], [$hostId, $offeredId, null]], $this->relationRows($id));
+    }
+
     public function testTheTemplatePairsKeepALinkedPairNoLongerOfferedAndRefuseAnUnknownOne(): void
     {
         $id = $this->insertServiceGroupRow('web');
@@ -374,6 +408,20 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         $this->patchOk($id, ['alias' => 'changed']);
 
         self::assertSame('0', $this->pollerUpdated($pollerId));
+    }
+
+    public function testDisablingWithAnotherKeyFlagsThePollersOfAGroupAlreadyDisabled(): void
+    {
+        $pollerId = $this->insertPoller();
+        $id = $this->insertServiceGroupRow('web', activate: '0');
+        $serviceId = $this->insertService('HTTP');
+        $this->linkServiceGroup($id, $this->insertHost('srv', pollerId: $pollerId), $serviceId);
+        $this->login();
+
+        $this->patchOk($id, ['alias' => 'changed', 'activated' => false]);
+
+        self::assertSame('1', $this->pollerUpdated($pollerId));
+        $this->assertLogged($id, ['c'], ['sg_alias' => 'changed', 'sg_activate' => '0']);
     }
 
     public function testOnPremiseARestrictedUserUpdateFlagsTheirGroupsAndThePollersAndIsLogged(): void
@@ -549,6 +597,20 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(422);
         $this->assertRefusedOn('resource_access_rule_ids_to_remove', $response);
+        self::assertSame([$datasetId], $this->intColumn('SELECT acl_res_id FROM acl_resources_sg_relations WHERE sg_id = ?', [$id]));
+    }
+
+    public function testOnCloudReplacingTheRulesWithNoneIsRefused(): void
+    {
+        $this->forceCloudPlatform();
+        $id = $this->insertServiceGroupRow('web');
+        [, $datasetId] = $this->insertLinkedRule('team', $id);
+        $this->login();
+
+        $response = $this->patch($id, ['resource_access_rule_ids' => []]);
+
+        self::assertResponseStatusCodeSame(422);
+        $this->assertRefusedOn('resource_access_rule_ids', $response);
         self::assertSame([$datasetId], $this->intColumn('SELECT acl_res_id FROM acl_resources_sg_relations WHERE sg_id = ?', [$id]));
     }
 

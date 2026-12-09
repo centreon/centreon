@@ -17334,7 +17334,7 @@ components:
             - boolean
             - 'null'
         service_ids:
-          description: 'Replaces the services the user can see in the group; the others are kept. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          description: 'Replaces the services the user can see in the group; the others are kept. A service the group shows is kept as is. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
           type: array
           items:
             type: integer
