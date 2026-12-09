@@ -1,5 +1,5 @@
 {
-  "extends": "@centreon/js-config/tsconfig/index",
+  "extends": "@centreon/e2e-config/tsconfig/index",
   "compilerOptions": {
     "baseUrl": ".",
     "esModuleInterop": true,
