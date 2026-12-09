@@ -242,12 +242,20 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
 
     public function findPollerIdsToFlag(ServiceGroupId $id): Collection
     {
+        return $this->findPollerIds($id, whateverItsStatus: false);
+    }
+
+    /**
+     * @return Collection<PollerId>
+     */
+    private function findPollerIds(ServiceGroupId $id, bool $whateverItsStatus): Collection
+    {
         // UNION dedupes, so a template loop cannot recurse forever. A disabled template stops the descent.
         $sql = <<<'SQL'
             WITH RECURSIVE group_rows AS (
                 SELECT sgr.host_host_id, sgr.hostgroup_hg_id, s.service_id, s.service_register
                 FROM servicegroup_relation sgr
-                INNER JOIN servicegroup sg ON sg.sg_id = sgr.servicegroup_sg_id AND sg.sg_activate = '1'
+                INNER JOIN servicegroup sg ON sg.sg_id = sgr.servicegroup_sg_id AND (sg.sg_activate = '1' OR :whateverItsStatus = 1)
                 INNER JOIN service s ON s.service_id = sgr.service_service_id AND s.service_activate = '1'
                 WHERE sgr.servicegroup_sg_id = :id
             ),
@@ -286,8 +294,11 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
             SQL;
 
         /** @var list<int|string> $pollerIds */
-        $pollerIds = $this->connection->executeQuery($sql, ['id' => $id->value], ['id' => ParameterType::INTEGER])
-            ->fetchFirstColumn();
+        $pollerIds = $this->connection->executeQuery(
+            $sql,
+            ['id' => $id->value, 'whateverItsStatus' => (int) $whateverItsStatus],
+            ['id' => ParameterType::INTEGER, 'whateverItsStatus' => ParameterType::INTEGER],
+        )->fetchFirstColumn();
 
         return new Collection(
             array_map(static fn (int|string $pollerId): PollerId => new PollerId((int) $pollerId), $pollerIds),
