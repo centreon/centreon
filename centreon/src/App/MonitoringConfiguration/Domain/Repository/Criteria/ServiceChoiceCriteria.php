@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Repository\Criteria;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
+use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\PaginableCriteria;
 use App\Shared\Domain\Repository\PaginableCriteriaTrait;
 use Webmozart\Assert\Assert;
@@ -33,6 +35,9 @@ final class ServiceChoiceCriteria implements PaginableCriteria
     use ActorScopedCriteriaTrait;
 
     private ?string $hostOrServiceName = null;
+
+    /** @var ?Collection<ServiceId> */
+    private ?Collection $serviceIds = null;
 
     /**
      * Matches the services whose name, or whose host's name, contains the given value.
@@ -51,5 +56,26 @@ final class ServiceChoiceCriteria implements PaginableCriteria
     public function getHostOrServiceName(): ?string
     {
         return $this->hostOrServiceName;
+    }
+
+    /**
+     * Matches only these services.
+     *
+     * @param Collection<ServiceId> $serviceIds
+     */
+    public function withServiceIds(Collection $serviceIds): self
+    {
+        $new = clone $this;
+        $new->serviceIds = $serviceIds;
+
+        return $new;
+    }
+
+    /**
+     * @return ?Collection<ServiceId>
+     */
+    public function getServiceIds(): ?Collection
+    {
+        return $this->serviceIds;
     }
 }

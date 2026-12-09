@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Repository\Criteria;
 
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
+use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\PaginableCriteria;
 use App\Shared\Domain\Repository\PaginableCriteriaTrait;
 use Webmozart\Assert\Assert;
@@ -33,6 +35,9 @@ final class ServiceTemplatePairChoiceCriteria implements PaginableCriteria
     use ActorScopedCriteriaTrait;
 
     private ?string $hostTemplateOrServiceTemplateName = null;
+
+    /** @var ?Collection<ServiceTemplatePair> */
+    private ?Collection $pairs = null;
 
     /**
      * Matches the pairs whose host template name or service template name contains the given value.
@@ -51,5 +56,26 @@ final class ServiceTemplatePairChoiceCriteria implements PaginableCriteria
     public function getHostTemplateOrServiceTemplateName(): ?string
     {
         return $this->hostTemplateOrServiceTemplateName;
+    }
+
+    /**
+     * Matches only these pairs.
+     *
+     * @param Collection<ServiceTemplatePair> $pairs
+     */
+    public function withPairs(Collection $pairs): self
+    {
+        $new = clone $this;
+        $new->pairs = $pairs;
+
+        return $new;
+    }
+
+    /**
+     * @return ?Collection<ServiceTemplatePair>
+     */
+    public function getPairs(): ?Collection
+    {
+        return $this->pairs;
     }
 }
