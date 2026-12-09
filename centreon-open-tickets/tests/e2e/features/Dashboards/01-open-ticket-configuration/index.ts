@@ -59,8 +59,7 @@ before(() => {
   }).as('resourceRequest');
   cy.startContainers({
     moduleName: 'centreon-open-tickets',
-    profiles: ['glpi'],
-    useSlim: false
+    profiles: ['glpi']
   });
   cy.executeCommandsViaClapi(
     'resources/clapi/config-ACL/dashboard-notification-permissions.json'
