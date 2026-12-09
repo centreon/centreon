@@ -46,9 +46,7 @@ We want to thank all [reporters and pentesters](https://github.com/centreon/.git
 
 Please read [CONTRIBUTING.md](https://github.com/centreon/.github/blob/master/CONTRIBUTING.md) for details on our code of conduct, bug report, feature request and the process for submitting pull requests for us.
 
-<h3> Contributing in PHP </h3>
-
-Please read [How To Contribute - PHP](https://github.com/centreon/.github/blob/master/contributing/php.md) for details on how to contribute to the PHP API.
+Before changing the code, read [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md) and the [documentation map](doc/documentation.md).
 
 <h2> License </h2>
 
