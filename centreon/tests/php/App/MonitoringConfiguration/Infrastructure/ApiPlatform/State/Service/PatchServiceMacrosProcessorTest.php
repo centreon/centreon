@@ -82,6 +82,34 @@ final class PatchServiceMacrosProcessorTest extends PatchServiceProcessorTestCas
         self::assertSame(['$_SERVICEPORT$' => '80', '$_SERVICEUSER$' => 'admin'], $this->macros());
     }
 
+    /**
+     * The mass change line carries the relations and the macros, a password as a placeholder only.
+     */
+    public function testTheMassChangeLineLogsTheRelationsAndTheMacros(): void
+    {
+        $groupId = $this->insertServiceGroup();
+
+        $this->patch($this->serviceId, [
+            'service_group_ids' => [$groupId],
+            'check_options' => ['macros_to_upsert' => [['name' => 'token', 'value' => 'plain-secret', 'is_password' => true]]],
+        ]);
+
+        self::assertResponseStatusCodeSame(204);
+        $logs = $this->activityLogs($this->serviceId);
+        $details = end($logs)['details'] ?? [];
+        self::assertSame(
+            [(string) $groupId, 'PORT,TOKEN,USER', '80', '******', 'admin'],
+            [
+                $details['service_sgs'] ?? null,
+                $details['macroInput'] ?? null,
+                $details['macro_PORT'] ?? null,
+                $details['macro_TOKEN'] ?? null,
+                $details['macro_USER'] ?? null,
+            ],
+        );
+        self::assertArrayNotHasKey('refMacroPassword', $details);
+    }
+
     public function testItAcceptsAMacroValueOfTheLengthLimit(): void
     {
         $value = str_repeat('v', 4096);

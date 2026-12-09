@@ -1,0 +1,63 @@
+# src/App architecture
+
+DDD + CQRS on API Platform, served by the new kernel (`config.new/`) under `/api`.
+Terms: see the PHP glossary.
+Decisions: ADRs whose scope includes `APIP` (files `NNNN-apip-*.md`);
+`Core` and `Legacy` ADRs do not apply here.
+
+## Bounded contexts
+
+One folder per bounded context: `src/App/<BoundedContext>/`. `Shared/` holds technical
+cross-context building blocks only (buses, kernel, DBAL, legacy bridges); never business logic.
+`src/App/Kernel.php` is the legacy kernel: see [`www/ARCHITECTURE.md`](../../www/ARCHITECTURE.md).
+
+Allowed dependencies between contexts: `ruleset` in `deptrac_bc.yaml`.
+
+## Layers
+
+| Layer             | Content                                                                                                               |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `Domain/`         | `Model/` (`Aggregate/` in older contexts), `Event/`, `Factory/`, `Repository/` (interfaces), `Service/`, `Exception/` |
+| `Application/`    | `Command/`, `Query/` (message + handler), `EventHandler/`, `Service/`                                                 |
+| `Infrastructure/` | `ApiPlatform/` (`Resource/`, `State/`), `Dbal/`, `Legacy/`, `Security/`, `Validator/`                                 |
+
+Allowed dependencies between layers: `ruleset` in `deptrac_hexa.yaml`. Legacy code (`Core\`,
+`Centreon\`, …) is reached only from a `Legacy/` folder under `Infrastructure/`, through the classes listed in its
+`skip_violations`. `src/Adaptation` is legacy code too; the `AdaptationLog` layer allowed by
+`deptrac_hexa.yaml` and `deptrac_bc.yaml` is a historical exception.
+
+## Request flow
+
+Write: `Resource/` → processor (`State/`) → `CommandBus` → handler (`Application/Command/`)
+→ aggregate via `Domain/Repository/` → `Infrastructure/Dbal/`. The command bus owns the transaction
+(`DoctrineTransactionMiddleware`).
+
+Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastructure/Dbal/`. No query, no `QueryBus`.
+
+`QueryBus` (`Application/Query/`): used by `Upgrade` console commands.
+
+- `Resource/` and `State/` live in `Infrastructure/ApiPlatform/`.
+- Buses: `config.new/packages/messenger.yaml`.
+- Service wiring: `config.new/services/<bounded_context>.php`.
+
+## Guides
+
+<!-- Work in progress: the guides are being reworked; this list is incomplete. -->
+
+- [Permissions](../../doc/php/guide/permissions.md): implementing and checking permissions, from Domain to Infrastructure.
+
+## Tests
+
+| Suite       | Path                                        | Command                                       |
+| ----------- | ------------------------------------------- | --------------------------------------------- |
+| Unit        | `tests/php/App/` except `*/Infrastructure/` | `composer test:new`                           |
+| Integration | `tests/php/App/*/Infrastructure/`           | `composer test:new:integration` (needs MySQL) |
+
+## Checks
+
+`composer stan:new`, `composer dep:new`, `composer cs:new`, `composer rector:new`.
+
+## Definition of done
+
+A change is done when the checks above and `composer test:new` pass. When it touches an
+`Infrastructure/` folder, `composer test:new:integration` passes too.

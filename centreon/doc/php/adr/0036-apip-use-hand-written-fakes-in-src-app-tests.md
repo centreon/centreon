@@ -6,7 +6,7 @@
 
 ## Context
 
-A `src/App` test replaces a dependency, such as a repository, with a test double; [ADR-0018](0018-apip-unit-test-every-building-block.md) unit-tests handlers with fake repositories. Some tests use hand-written fakes kept in a `Double/` folder; others build mocks with PHPUnit's `createMock()`. Reviews accept both.
+A `src/App` test replaces a dependency, such as a repository, with a [test double](../glossary.md#test-double); [ADR-0018](0018-apip-unit-test-every-building-block.md) unit-tests handlers with fake repositories. Some tests use hand-written fakes kept in a `Double/` folder; others build mocks with PHPUnit's `createMock()`. Reviews accept both.
 
 One alternative was weighed:
 
