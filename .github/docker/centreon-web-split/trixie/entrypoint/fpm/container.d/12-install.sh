@@ -42,6 +42,28 @@ export MYSQL_ROOT_USER="${MYSQL_ROOT_USER:-root}"
 # single install Job owns the database (helm chart); default keeps the
 # one-container behavior compose relies on.
 INSTALL_DB_STEPS="${INSTALL_DB_STEPS:-true}"
+# Gorgone-less PoC (MON-215450): same channel resolution as
+# generate-broker-configuration.php. With the broker channel the Central is a
+# peer of the central cbd like any poller: its configuration goes through the
+# cbd API (no fpm mount of /etc/centreon-engine nor /etc/centreon-broker).
+CONFIG_DELIVERY_CHANNEL="${CONFIG_DELIVERY_CHANNEL:-}"
+if [ -z "$CONFIG_DELIVERY_CHANNEL" ]; then
+  if [ -n "${CENTREON_BROKER_API_URL:-}" ] && [ -z "${GORGONE_API_BASE_URL:-}" ]; then
+    CONFIG_DELIVERY_CHANNEL=broker
+  else
+    CONFIG_DELIVERY_CHANNEL=gorgone
+  fi
+fi
+# CENTRAL_POLLER_UID (contracts 9): the uid the central engine announces to
+# cbd, decimal in 1..2^63-1 (nagios_server.uid is BIGINT UNSIGNED, cbd reads
+# it as int64). Fail closed: a mismatch would leave the Central unreachable.
+if [ -n "${CENTRAL_POLLER_UID:-}" ]; then
+  if ! printf '%s' "$CENTRAL_POLLER_UID" | grep -Eq '^[1-9][0-9]{0,18}$' \
+    || { [ ${#CENTRAL_POLLER_UID} -eq 19 ] && [ "$CENTRAL_POLLER_UID" \> 9223372036854775807 ]; }; then
+    echo "ERROR: CENTRAL_POLLER_UID must be a decimal integer in 1..9223372036854775807." >&2
+    exit 1
+  fi
+fi
 # Exported: the inline PHP blocks below read them with getenv(), and compose
 # does not set them (the Helm chart does).
 export MYSQL_DB_CONFIGURATION="${MYSQL_DB_CONFIGURATION:-centreon}"
@@ -237,8 +259,10 @@ su www-data -s /bin/bash -c "php runPendingUpdates.php"
 # installBakedModules.php checks each module's own installed state first
 # (CentreonModuleService::getDetail()->isInstalled()), so this is a no-op
 # once all 4 T0 modules (baked into the image at build time, see the
-# Dockerfile's modules_fetcher/autodisco_source stages) are registered.
-echo "Installing baked-in modules (Autodiscovery, License Manager, IT Edition, PP Manager)..."
+# Dockerfile's modules_fetcher stage) are registered. MON-215450 phase 3 P0:
+# the install needs no gorgone (SQL install + cache clear only); the
+# autodiscovery gorgone configuration is not in the image.
+echo "Installing baked-in modules (License Manager, PP Manager, Autodiscovery, IT Edition)..."
 su www-data -s /bin/bash -c "php installBakedModules.php"
 
 # Container-topology adaptations of the Centreon database. Run on every
@@ -341,12 +365,92 @@ fi
 # back to 1 for databases set up by earlier images (localhost=0). Must run
 # after insertBaseConf.php on a fresh install: it does, this block runs after
 # the install branch.
-echo "Marking Central as a containerized poller (poller_type=docker, pullwss)..."
-mysql -h"${MYSQL_HOST}" -P"${MYSQL_PORT}" -u"${MYSQL_ROOT_USER}" "${MYSQL_DB_CONFIGURATION}" -e "
-  UPDATE nagios_server
-     SET localhost = '1', poller_type = 'docker',
-         gorgone_communication_type = '4', gorgone_port = '8087'
-   WHERE id = ${CENTRAL_ID}"
+if [ "$CONFIG_DELIVERY_CHANNEL" = "broker" ]; then
+  # Broker channel (contracts 9): no gorgone node for the Central, its engine
+  # connects to the central cbd like any poller and the web delivers its
+  # configuration through POST /v1/deployments. D-26: remote_channel alone
+  # picks the transport, poller_type only describes the deployment (docker:
+  # the engine runs in another container). Applied at every start, so a kept
+  # database installed as vm is converted too.
+  echo "Marking Central as a broker channel poller (remote_channel=broker, poller_type=docker)..."
+  mysql -h"${MYSQL_HOST}" -P"${MYSQL_PORT}" -u"${MYSQL_ROOT_USER}" "${MYSQL_DB_CONFIGURATION}" -e "
+    UPDATE nagios_server
+       SET localhost = '1', poller_type = 'docker', remote_channel = 'broker'
+     WHERE id = ${CENTRAL_ID}"
+else
+  echo "Marking Central as a containerized poller (poller_type=docker, pullwss)..."
+  mysql -h"${MYSQL_HOST}" -P"${MYSQL_PORT}" -u"${MYSQL_ROOT_USER}" "${MYSQL_DB_CONFIGURATION}" -e "
+    UPDATE nagios_server
+       SET localhost = '1', poller_type = 'docker',
+           gorgone_communication_type = '4', gorgone_port = '8087'
+     WHERE id = ${CENTRAL_ID}"
+fi
+
+if [ -n "${CENTRAL_POLLER_UID:-}" ]; then
+  echo "Setting Central's poller uid to ${CENTRAL_POLLER_UID}..."
+  mysql -h"${MYSQL_HOST}" -P"${MYSQL_PORT}" -u"${MYSQL_ROOT_USER}" "${MYSQL_DB_CONFIGURATION}" -e "
+    UPDATE nagios_server SET uid = ${CENTRAL_POLLER_UID} WHERE id = ${CENTRAL_ID}"
+fi
+
+# Central engine as a poller (MON-215450): the poller token it sends to
+# GET /configuration/pollers/{uid}/broker-ca, as <name>:<value> (split on the
+# last ':', as the endpoint does). Non-expiring poller token, created, kept
+# when unchanged, rotated when the value changed. Tokens are not bound to a
+# uid. The value goes through the environment only, never argv nor logs.
+if [ -n "${CENTRAL_POLLER_TOKEN:-}" ]; then
+  if [ -z "${CENTRAL_POLLER_UID:-}" ]; then
+    echo "WARNING: CENTRAL_POLLER_TOKEN is set without CENTRAL_POLLER_UID: broker-ca answers 404 for the Central." >&2
+  fi
+  echo "Provisioning the central poller token..."
+  CENTRAL_POLLER_TOKEN="$CENTRAL_POLLER_TOKEN" php -r '
+    $raw = trim((string) getenv("CENTRAL_POLLER_TOKEN"));
+    $sep = strrpos($raw, ":");
+    $name = $sep === false ? "" : substr($raw, 0, $sep);
+    $value = $sep === false ? "" : substr($raw, $sep + 1);
+    if ($name === "" || $value === "" || strlen($name) > 255 || strlen($value) > 4096
+        || trim($name) !== $name || preg_match("/\s/", $value) === 1) {
+      fwrite(STDERR, "ERROR: CENTRAL_POLLER_TOKEN must be <name>:<value> (name 1..255, value 1..4096 without spaces)." . PHP_EOL);
+      exit(1);
+    }
+    $options = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION];
+    if (getenv("DATABASE_SSL_ENABLED") === "1") {
+      $options[PDO::MYSQL_ATTR_SSL_CA] = getenv("DATABASE_CA_PATH") ?: "";
+      $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = getenv("DATABASE_VERIFY_SERVER_CERT") === "1";
+    }
+    $pdo = new PDO(
+      "mysql:host=" . getenv("MYSQL_HOST") . ";port=" . getenv("MYSQL_PORT") . ";dbname=" . getenv("MYSQL_DB_CONFIGURATION"),
+      getenv("MYSQL_ROOT_USER"), getenv("MYSQL_ROOT_PASSWORD"),
+      $options
+    );
+    $stmt = $pdo->prepare("SELECT type, token_string, is_revoked, expiration_date FROM authentication_tokens WHERE token_name = :n");
+    $stmt->execute([":n" => $name]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+      // creator_name must not be empty (Token model): the first admin account.
+      $creator = $pdo->query("SELECT contact_id, contact_alias FROM contact WHERE contact_admin = \"1\" ORDER BY contact_id LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+      $pdo->prepare(
+        "INSERT INTO authentication_tokens (token_string, token_name, creator_id, creator_name, is_revoked, creation_date, expiration_date, type)" .
+        " VALUES (:v, :n, :cid, :cname, 0, :now, NULL, \"poller\")"
+      )->execute([
+        ":v" => $value, ":n" => $name, ":now" => time(),
+        ":cid" => $creator === false ? null : (int) $creator["contact_id"],
+        ":cname" => $creator === false ? "admin" : $creator["contact_alias"],
+      ]);
+      echo "  token " . $name . ": created" . PHP_EOL;
+    } elseif ($row["type"] !== "poller") {
+      fwrite(STDERR, "ERROR: a non-poller token named " . $name . " already exists, refusing to overwrite it." . PHP_EOL);
+      exit(1);
+    } elseif (hash_equals((string) $row["token_string"], $value) && (int) $row["is_revoked"] === 0 && $row["expiration_date"] === null) {
+      echo "  token " . $name . ": unchanged" . PHP_EOL;
+    } else {
+      $pdo->prepare(
+        "UPDATE authentication_tokens SET token_string = :v, is_revoked = 0, expiration_date = NULL, creation_date = :now" .
+        " WHERE token_name = :n AND type = \"poller\""
+      )->execute([":v" => $value, ":n" => $name, ":now" => time()]);
+      echo "  token " . $name . ": rotated" . PHP_EOL;
+    }
+  '
+fi
 
 # options.gorgone_api_address ships '127.0.0.1' (co-located gorgone on a VM):
 # triggerGorgoneNodesSyncIfPullwss() (configServers/DB-Func.php) uses it to
@@ -503,6 +607,18 @@ mysql -h"${MYSQL_HOST}" -P"${MYSQL_PORT}" -u"${MYSQL_ROOT_USER}" "${MYSQL_DB_CON
   UPDATE cfg_nagios SET log_file = '/dev/stdout'
    WHERE nagios_server_id = ${CENTRAL_ID}
      AND log_file = '/var/log/centreon-engine/centengine.log'"
+
+# MON-215450: Central's engine retention file on its state volume
+# (/var/lib/centreon-engine) instead of the log directory, only when the
+# caller asks for it and the package default is still there. New pollers get
+# the same value from API v2 (CreateEngineConfigurationCommandHandler).
+if [ -n "${ENGINE_STATE_RETENTION_FILE:-}" ]; then
+  echo "Setting Central's engine retention file to ${ENGINE_STATE_RETENTION_FILE}..."
+  mysql -h"${MYSQL_HOST}" -P"${MYSQL_PORT}" -u"${MYSQL_ROOT_USER}" "${MYSQL_DB_CONFIGURATION}" -e "
+    UPDATE cfg_nagios SET state_retention_file = '${ENGINE_STATE_RETENTION_FILE}'
+     WHERE nagios_server_id = ${CENTRAL_ID}
+       AND state_retention_file = '/var/log/centreon-engine/retention.dat'"
+fi
 fi
 
 echo "Generating Centreon cache..."
@@ -516,6 +632,12 @@ su www-data -s /bin/bash -c "php generationCache.php" > /dev/null
 # AND salt to decrypt the same data, so a self-picked salt here defeats the
 # whole point once a real centengine container (sharing this same pair via
 # APP_SECRET/SALT env vars, see docker-compose.yml) is in the picture.
+#
+# Written in every channel: the web itself reads it (config-generate's
+# object.class.php throws when it is empty, poller creation reads the pair
+# for the installation command). With the broker channel fpm does not mount
+# /etc/centreon-engine, so this is a container-local copy (image-owned dir)
+# and the central engine writes its own from the same APP_SECRET/SALT.
 echo "Creating engine context configuration..."
 printf '{"app_secret":"%s","salt":"%s"}\n' "${APP_SECRET_VALUE}" "${SALT_VALUE}" \
   > /etc/centreon-engine/engine-context.json

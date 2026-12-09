@@ -27,10 +27,12 @@ use Centreon\Domain\MonitoringServer\Exception\IncompleteGenerationException;
 use Centreon\Infrastructure\Gorgone\LegacyCommandException;
 use Centreon\Infrastructure\Gorgone\LegacyCommandSender;
 use Centreon\Infrastructure\MonitoringServer\ConfigurationGenerationStatus;
+use Centreon\Infrastructure\RemoteChannel\LegacyRemoteChannelBridge;
 use Centreon\Infrastructure\Service\VmwareConfigurationService;
 use CentreonDB;
 use CentreonRemote\ServiceProvider;
 use Core\Domain\Engine\Model\EngineCommandGenerator;
+use Core\RemoteChannel\Domain\Model\DeploymentAction;
 use Exception;
 use Generate;
 use LogicException;
@@ -158,6 +160,10 @@ class CentreonConfigPoller
             return 1;
         }
 
+        if ($this->getRemoteChannelBridge()->isBrokerPoller((int) $host['id'])) {
+            return $this->signalBrokerPoller($host, DeploymentAction::Reload);
+        }
+
         $this->commandGenerator = $this->container->get(EngineCommandGenerator::class);
         $reloadCommand = $this->commandGenerator->getEngineCommand('RELOAD');
         $return_code = $this->writeToCentcorePipe($reloadCommand, $host['id']);
@@ -250,6 +256,10 @@ class CentreonConfigPoller
         $statement->closeCursor();
         if (! $this->isLastGenerationComplete($host)) {
             return 1;
+        }
+
+        if ($this->getRemoteChannelBridge()->isBrokerPoller((int) $host['id'])) {
+            return $this->signalBrokerPoller($host, DeploymentAction::Restart);
         }
 
         $this->commandGenerator = $this->container->get(EngineCommandGenerator::class);
@@ -482,6 +492,22 @@ class CentreonConfigPoller
         $statement->closeCursor();
         if (! $this->isLastGenerationComplete($host)) {
             return 1;
+        }
+
+        // MON-215450 D-26: remote_channel alone picks the transport, before poller_type and localhost (the
+        // central on the broker channel is localhost=1 but its engine runs elsewhere). The files go with the
+        // deployment; the VMware configuration is not deployed through the central broker.
+        if ($this->getRemoteChannelBridge()->isBrokerPoller((int) $host['id'])) {
+            try {
+                $this->getRemoteChannelBridge()->deployToPoller((int) $host['id'], DeploymentAction::None, true);
+            } catch (LegacyCommandException $e) {
+                echo $e->getMessage() . PHP_EOL;
+
+                return 1;
+            }
+            echo _("OK: All configuration has been sent to '" . $host['name'] . "' through the central broker.") . PHP_EOL;
+
+            return 0;
         }
 
         // Move files
@@ -722,6 +748,13 @@ class CentreonConfigPoller
         }
         $pollerId = $this->ensurePollerId($pollerId);
 
+        if ($this->getRemoteChannelBridge()->isBrokerPoller((int) $pollerId)) {
+            // MON-215450 D-26: the central broker does not deploy the trap database (contracts.md § 5)
+            echo "Error: the trap database of poller {$pollerId} cannot be sent through the central broker" . PHP_EOL;
+
+            return 1;
+        }
+
         $centreonDir = $this->centreon_path;
         $pearDB = $this->dependencyInjector['configuration_db'];
         $statement = $pearDB->prepare('SELECT snmp_trapd_path_conf FROM nagios_server WHERE id = :pollerId');
@@ -821,6 +854,44 @@ class CentreonConfigPoller
         $result = file_put_contents($pipe, $fullCommand, FILE_APPEND);
 
         return ($result !== false) ? 0 : 1;
+    }
+
+    /**
+     * MON-215450 D-26: reload or restart a poller reached through the central broker. The deployment is synchronous
+     * and also reloads its broker module, so there is no separate RELOADBROKER (as restartPollers.php).
+     *
+     * @param array<string, mixed> $host the nagios_server row
+     *
+     * @throws PDOException
+     * @return int 0 when the poller applied the action, 1 otherwise
+     */
+    private function signalBrokerPoller(array $host, DeploymentAction $action): int
+    {
+        try {
+            $this->getRemoteChannelBridge()->deployToPoller((int) $host['id'], $action, false);
+        } catch (LegacyCommandException $e) {
+            echo $e->getMessage() . PHP_EOL;
+
+            return 1;
+        }
+        $signal = $action === DeploymentAction::Restart ? 'restart' : 'reload';
+        echo _("OK: A {$signal} signal has been sent to '" . $host['name'] . "' through the central broker") . PHP_EOL;
+        $statement = $this->DB->prepare(
+            "UPDATE `nagios_server` SET `last_restart` = :last_restart, `updated` = '0' WHERE `id` = :poller_id LIMIT 1"
+        );
+        $statement->bindValue(':last_restart', time(), PDO::PARAM_INT);
+        $statement->bindValue(':poller_id', (int) $host['id'], PDO::PARAM_INT);
+        $statement->execute();
+
+        return 0;
+    }
+
+    private function getRemoteChannelBridge(): LegacyRemoteChannelBridge
+    {
+        $bridge = $this->container->get(LegacyRemoteChannelBridge::class);
+        \assert($bridge instanceof LegacyRemoteChannelBridge);
+
+        return $bridge;
     }
 
     private function getLegacyCommandSender(): LegacyCommandSender
