@@ -625,6 +625,31 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         );
     }
 
+    public function testItFindsTheActorIdsOfVisibleLogsOnce(): void
+    {
+        $tag = $this->tag();
+        $twice = random_int(1_000_000, 1_999_999_999);
+        $once = $twice + 1;
+        $withoutTarget = $twice + 2;
+        $withUnknownType = $twice + 3;
+        $withUnknownAction = $twice + 4;
+        $this->insertLog(['object_name' => $tag, 'log_contact_id' => $twice]);
+        $this->insertLog(['object_name' => $tag, 'log_contact_id' => $twice, 'object_type' => 'command']);
+        $this->insertLog(['object_name' => $tag, 'log_contact_id' => $once]);
+        $this->insertLog(['object_name' => $tag, 'log_contact_id' => null]);
+        $this->insertLog(['object_name' => $tag, 'log_contact_id' => 0]);
+        $this->insertLog(['object_name' => $tag, 'log_contact_id' => $withoutTarget, 'object_id' => 0]);
+        $this->insertLog(['object_name' => $tag, 'log_contact_id' => $withUnknownType, 'object_type' => 'unknown']);
+        $this->insertLog(['object_name' => $tag, 'log_contact_id' => $withUnknownAction, 'action_type' => 'unknown']);
+
+        $foundIds = array_map(static fn (ActorId $id): int => $id->value, $this->repository->findActorIds()->toArray());
+        $insertedIds = [$twice, $once, $withoutTarget, $withUnknownType, $withUnknownAction];
+        $foundInsertedIds = array_values(array_filter($foundIds, static fn (int $id): bool => in_array($id, $insertedIds, true)));
+        sort($foundInsertedIds);
+
+        self::assertSame([$twice, $once], $foundInsertedIds);
+    }
+
     /**
      * @return array<string, TargetTypeEnum>
      */

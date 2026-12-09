@@ -25,6 +25,7 @@ namespace Tests\App\ActivityLogging\Infrastructure\Double;
 
 use App\ActivityLogging\Domain\Aggregate\ActivityLog;
 use App\ActivityLogging\Domain\Aggregate\ActivityLogId;
+use App\ActivityLogging\Domain\Aggregate\ActorId;
 use App\ActivityLogging\Domain\Repository\ActivityLogRepository;
 use App\ActivityLogging\Domain\Repository\Criteria\ActivityLogCriteria;
 use App\Shared\Domain\Collection;
@@ -87,5 +88,20 @@ final class FakeActivityLogRepository implements ActivityLogRepository
         }
 
         return new Collection($logs, ActivityLog::class);
+    }
+
+    /**
+     * The distinct actors of the stored logs, system changes left out like the real read.
+     */
+    public function findActorIds(): Collection
+    {
+        $actorIds = [];
+        foreach ($this->activityLogs as $activityLog) {
+            if ($activityLog->actor !== null) {
+                $actorIds[$activityLog->actor->id->value] = $activityLog->actor->id;
+            }
+        }
+
+        return new Collection(array_values($actorIds), ActorId::class);
     }
 }
