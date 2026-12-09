@@ -1437,10 +1437,6 @@ msgid "An integer with a minimum value of 1 is required"
 msgstr "An integer with a minimum value of 1 is required"
 
 #: centreon/www/install/front_translate.php
-msgid "And many others..."
-msgstr "And many others..."
-
-#: centreon/www/install/front_translate.php
 msgid "Anomaly detection"
 msgstr "Anomaly detection"
 
@@ -1513,6 +1509,10 @@ msgstr "Arguments"
 #: centreon/www/include/Administration/parameters/general/form.php
 msgid "Ascending"
 msgstr "Ascending"
+
+#: centreon/www/install/front_translate.php
+msgid "Ask questions, share dashboards, swap know-how."
+msgstr ""
 
 #: centreon/www/include/configuration/configResources/listResources.php
 msgid "Associated pollers"
@@ -1709,6 +1709,10 @@ msgstr "Auto-Rescheduling Option"
 #: centreon/www/include/configuration/configNagios/formNagios.php
 msgid "Auto-Rescheduling Window"
 msgstr "Auto-Rescheduling Window"
+
+#: centreon/www/install/front_translate.php
+msgid "Auto-discovery, BAM, MBI reporting and support."
+msgstr ""
 
 #: centreon/www/include/Administration/myAccount/formMyAccount.php
 #: centreon/www/include/configuration/configObject/contact/formContact.php
@@ -1949,6 +1953,10 @@ msgstr "Broker module information"
 
 #: centreon/www/class/centreonBroker.class.php
 msgid "Broker reload command does not match the expected format. Please check the monitoring server configuration."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Browse the docs"
 msgstr ""
 
 #: centreon/www/install/centreon_broker_translation.php
@@ -2364,14 +2372,6 @@ msgstr "Centreon is loading..."
 #: centreon/www/install/front_translate.php
 msgid "Centreon wallpaper"
 msgstr "Centreon wallpaper"
-
-#: centreon/www/install/front_translate.php
-msgid "Centreon website"
-msgstr "Centreon website"
-
-#: centreon/www/install/front_translate.php
-msgid "Centreon's Github"
-msgstr "Centreon's Github"
 
 #: centreon/www/include/configuration/configCentreonBroker/formCentreonBroker.php
 msgid "Centreon-Broker "
@@ -2886,6 +2886,10 @@ msgid "Compact time period"
 msgstr "Compact time period"
 
 #: centreon/www/install/front_translate.php
+msgid "Compare Edition licenses"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Comparison rule for the requested authentication context"
 msgstr "Comparison rule for the requested authentication context"
 
@@ -3320,8 +3324,8 @@ msgid "Content is not a valid JSON string"
 msgstr "Content is not a valid JSON string"
 
 #: centreon/www/install/front_translate.php
-msgid "Contributors"
-msgstr "Contributors"
+msgid "Contribute on GitHub"
+msgstr ""
 
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 msgid "Convert Trap information"
@@ -4245,14 +4249,6 @@ msgstr "Details"
 msgid "Detection by browser"
 msgstr "Detection by browser"
 
-#: centreon/www/install/front_translate.php
-msgid "Developed by"
-msgstr "Developed by"
-
-#: centreon/www/install/front_translate.php
-msgid "Developers"
-msgstr "Developers"
-
 #: centreon/www/include/Administration/parameters/general/form.php
 #: centreon/www/include/options/media/images/formImg.php
 #: centreon/www/include/options/media/images/listImg.php
@@ -4735,6 +4731,10 @@ msgid "Documentation"
 msgstr "Documentation"
 
 #: centreon/www/install/front_translate.php
+msgid "Documentation & guides"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Done"
 msgstr "Done"
 
@@ -4994,6 +4994,10 @@ msgid ""
 msgstr ""
 "Edit wiki\n"
 "                    page"
+
+#: centreon/www/install/front_translate.php
+msgid "Editions & Cloud licenses"
+msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Editor"
@@ -7253,6 +7257,10 @@ msgstr "Geo coordinates"
 msgid "Geographic coordinates"
 msgstr "Geographic coordinates"
 
+#: centreon/www/install/front_translate.php
+msgid "Get more from Centreon"
+msgstr ""
+
 #: centreon/www/include/options/accessLists/actionsACL/formActionsAccess.php
 msgid "Global Functionalities Access"
 msgstr "Global Functionalities Access"
@@ -8735,6 +8743,10 @@ msgstr "It will be permanently deleted and users will no longer have this permis
 msgid "It's possible to specify the criteria you precisely want to search, by using the following syntax:"
 msgstr "It's possible to specify the criteria you precisely want to search, by using the following syntax:"
 
+#: centreon/www/install/front_translate.php
+msgid "Join The Watch"
+msgstr ""
+
 #: centreon/www/install/menu_translation.php
 msgid "Knowledge Base"
 msgstr "Knowledge Base"
@@ -9553,6 +9565,10 @@ msgstr "Macros Filters Configuration"
 msgid "Macros whitelist"
 msgstr "Macros whitelist"
 
+#: centreon/www/install/front_translate.php
+msgid "Made with care by the Centreon team & community"
+msgstr ""
+
 #: centreon/www/include/configuration/configObject/contact/formContact.php
 msgid "Mail Type"
 msgstr "Mail Type"
@@ -9653,8 +9669,12 @@ msgid "Manufacturer"
 msgstr "Manufacturer"
 
 #: centreon/www/install/front_translate.php
-msgid "Many thanks to all the contributors to the security of Centreon"
-msgstr "Many thanks to all the contributors to the security of Centreon"
+msgid "Many thanks to all developers & contributors. <contributors>See the full list on GitHub ↗</contributors>"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Many thanks to everyone who responsibly disclosed and helped fix security issues. <policy>Report a vulnerability ↗</policy>"
+msgstr ""
 
 #: centreon/www/include/configuration/configObject/hostgroup/formHostGroup.php
 msgid "Map Icon"
@@ -11481,6 +11501,14 @@ msgid "Open"
 msgstr "Open"
 
 #: centreon/www/install/front_translate.php
+msgid "Open and scalable IT monitoring platform for full visibility on your hybrid infrastructure"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Open the repository"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Open ticket for host"
 msgstr "Open ticket for host"
 
@@ -12370,8 +12398,8 @@ msgid "Progress"
 msgstr "Progress"
 
 #: centreon/www/install/front_translate.php
-msgid "Project leaders"
-msgstr "Project leaders"
+msgid "Project & contributors"
+msgstr ""
 
 #: centreon/www/include/views/componentTemplates/formComponentTemplate.php
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
@@ -13620,8 +13648,8 @@ msgid "Secret Id"
 msgstr "Secret Id"
 
 #: centreon/www/install/front_translate.php
-msgid "Security acknowledgement"
-msgstr "Security acknowledgement"
+msgid "Security"
+msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "See Documentation"
@@ -14468,6 +14496,10 @@ msgstr "Setting up configuration file"
 msgid "Settings"
 msgstr "Settings"
 
+#: centreon/www/install/front_translate.php
+msgid "Setup, configuration and 700+ Monitoring Connectors."
+msgstr ""
+
 #: centreon/src/Core/Resources/Infrastructure/API/ExportResources/ExportResourcesPresenterCsv.php
 #: centreon/www/include/configuration/configObject/host_categories/listHostCategories.php
 #: centreon/www/include/configuration/configObject/service_categories/listServiceCategories.php
@@ -14780,6 +14812,18 @@ msgstr "Stalking Options"
 #, php-format
 msgid "Stalking options not allowed (%s)"
 msgstr "Stalking options not allowed (%s)"
+
+#: centreon/www/install/front_translate.php
+msgid "Star centreon/centreon on GitHub"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Star on GitHub"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Star the repo, open issues, submit connectors."
+msgstr ""
 
 #: centreon/www/install/front_translate.php
 #: centreon/www/widgets/host-monitoring/src/action.php
@@ -15306,6 +15350,10 @@ msgstr "The SQL files are located in \"%s\""
 #: centreon/www/widgets/httploader/index.php
 msgid "The URL provided for the website does not use a valid URL pattern."
 msgstr "The URL provided for the website does not use a valid URL pattern."
+
+#: centreon/www/install/front_translate.php
+msgid "The Watch community"
+msgstr ""
 
 #: centreon/src/Core/AdditionalConnectorConfiguration/Application/Exception/AccException.php
 #, php-format
@@ -17892,10 +17940,6 @@ msgid "You can create two types of tokens: API tokens to manipulate Centreon obj
 msgstr "You can create two types of tokens: API tokens to manipulate Centreon objects via the API, or CMA tokens to allow the CMA monitoring agent to authenticate to the corresponding poller."
 
 #: centreon/www/install/front_translate.php
-msgid "You can see the full list on"
-msgstr "You can see the full list on"
-
-#: centreon/www/install/front_translate.php
 msgid "You can use regular expression syntax to retrieve more relevant results"
 msgstr "You can use regular expression syntax to retrieve more relevant results"
 
@@ -18278,10 +18322,6 @@ msgid "align picker"
 msgstr "align picker"
 
 #: centreon/www/install/front_translate.php
-msgid "and"
-msgstr "and"
-
-#: centreon/www/install/front_translate.php
 msgid "and an access group:"
 msgstr "and an access group:"
 
@@ -18588,10 +18628,6 @@ msgid "the address %s is already used in the topology and can't be provided as C
 msgstr "the address %s is already used in the topology and can't be provided as Central Server Address"
 
 #: centreon/www/install/front_translate.php
-msgid "the community"
-msgstr "the community"
-
-#: centreon/www/install/front_translate.php
 msgid "tiles"
 msgstr "tiles"
 
@@ -18701,6 +18737,10 @@ msgstr "Allows you to add free text to your dashboards (section titles, informat
 #: unknown
 msgid "An error occurred when writing engine context configuration"
 msgstr "An error occurred when writing engine context configuration"
+
+#: unknown
+msgid "And many others..."
+msgstr "And many others..."
 
 #: unknown
 msgid "Apply resource access rules to the host group"
@@ -18816,6 +18856,14 @@ msgstr ""
 "                                             be created for monitoring engine '%s'. Please check its path or create it"
 
 #: unknown
+msgid "Centreon website"
+msgstr "Centreon website"
+
+#: unknown
+msgid "Centreon's Github"
+msgstr "Centreon's Github"
+
+#: unknown
 msgid "Changing the type of an existing poller/agent configuration is not allowed"
 msgstr "Changing the type of an existing poller/agent configuration is not allowed"
 
@@ -18830,6 +18878,10 @@ msgstr "Clock / Timer"
 #: unknown
 msgid "Condensed"
 msgstr "Condensed"
+
+#: unknown
+msgid "Contributors"
+msgstr "Contributors"
 
 #, php-format
 #: unknown
@@ -18887,6 +18939,14 @@ msgstr "Debug level"
 #: unknown
 msgid "Destination Directory"
 msgstr "Destination Directory"
+
+#: unknown
+msgid "Developed by"
+msgstr "Developed by"
+
+#: unknown
+msgid "Developers"
+msgstr "Developers"
 
 #: unknown
 msgid "Display availability and performance as"
@@ -19260,6 +19320,10 @@ msgstr "Logarithmic"
 msgid "MBI reporting widgets"
 msgstr "MBI reporting widgets"
 
+#: unknown
+msgid "Many thanks to all the contributors to the security of Centreon"
+msgstr "Many thanks to all the contributors to the security of Centreon"
+
 #, php-format
 #: unknown
 msgid "Max file size: %s"
@@ -19371,6 +19435,10 @@ msgid "Problem (Down/Critical)"
 msgstr "Problem (Down/Critical)"
 
 #: unknown
+msgid "Project leaders"
+msgstr "Project leaders"
+
+#: unknown
 msgid "Public certificate (.crt, .cert, .cer)"
 msgstr "Public certificate (.crt, .cert, .cer)"
 
@@ -19425,6 +19493,10 @@ msgstr "Rule (ticket provider)"
 #: unknown
 msgid "Scale"
 msgstr "Scale"
+
+#: unknown
+msgid "Security acknowledgement"
+msgstr "Security acknowledgement"
 
 #: unknown
 msgid "Select field"
@@ -19672,6 +19744,10 @@ msgid "You are not allowed to access poller/agent configurations"
 msgstr "You are not allowed to access poller/agent configurations"
 
 #: unknown
+msgid "You can see the full list on"
+msgstr "You can see the full list on"
+
+#: unknown
 msgid "You must provide at least one ACL provider"
 msgstr "You must provide at least one ACL provider"
 
@@ -19691,6 +19767,10 @@ msgstr "Zero-centered"
 #: unknown
 msgid "[%s] The value \"%s\" was expected to be a valid ip address or domain name"
 msgstr "[%s] The value \"%s\" was expected to be a valid ip address or domain name"
+
+#: unknown
+msgid "and"
+msgstr "and"
 
 #: unknown
 msgid "areaOpacity"
@@ -19747,6 +19827,10 @@ msgstr "sub2"
 #: unknown
 msgid "sub3"
 msgstr "sub3"
+
+#: unknown
+msgid "the community"
+msgstr "the community"
 
 #: unknown
 msgid "threshold"

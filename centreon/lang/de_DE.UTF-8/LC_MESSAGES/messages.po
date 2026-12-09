@@ -1433,10 +1433,6 @@ msgid "An integer with a minimum value of 1 is required"
 msgstr "Ein Integer mit einem minimalen Wert von 1 ist erforderlich"
 
 #: centreon/www/install/front_translate.php
-msgid "And many others..."
-msgstr "Und viele Andere..."
-
-#: centreon/www/install/front_translate.php
 msgid "Anomaly detection"
 msgstr ""
 
@@ -1509,6 +1505,10 @@ msgstr "Argumente"
 #: centreon/www/include/Administration/parameters/general/form.php
 msgid "Ascending"
 msgstr "Aufsteigend"
+
+#: centreon/www/install/front_translate.php
+msgid "Ask questions, share dashboards, swap know-how."
+msgstr ""
 
 #: centreon/www/include/configuration/configResources/listResources.php
 msgid "Associated pollers"
@@ -1705,6 +1705,10 @@ msgstr "Automatisches erneutes Ansetzen Option"
 #: centreon/www/include/configuration/configNagios/formNagios.php
 msgid "Auto-Rescheduling Window"
 msgstr "Fenster für das automatische erneute Ansetzen"
+
+#: centreon/www/install/front_translate.php
+msgid "Auto-discovery, BAM, MBI reporting and support."
+msgstr ""
 
 #: centreon/www/include/Administration/myAccount/formMyAccount.php
 #: centreon/www/include/configuration/configObject/contact/formContact.php
@@ -1945,6 +1949,10 @@ msgstr "Brokermodulinformationen"
 
 #: centreon/www/class/centreonBroker.class.php
 msgid "Broker reload command does not match the expected format. Please check the monitoring server configuration."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Browse the docs"
 msgstr ""
 
 #: centreon/www/install/centreon_broker_translation.php
@@ -2359,14 +2367,6 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Centreon wallpaper"
-msgstr ""
-
-#: centreon/www/install/front_translate.php
-msgid "Centreon website"
-msgstr ""
-
-#: centreon/www/install/front_translate.php
-msgid "Centreon's Github"
 msgstr ""
 
 #: centreon/www/include/configuration/configCentreonBroker/formCentreonBroker.php
@@ -2882,6 +2882,10 @@ msgid "Compact time period"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Compare Edition licenses"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Comparison rule for the requested authentication context"
 msgstr ""
 
@@ -3316,8 +3320,8 @@ msgid "Content is not a valid JSON string"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
-msgid "Contributors"
-msgstr "Mitwirkende"
+msgid "Contribute on GitHub"
+msgstr ""
 
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 msgid "Convert Trap information"
@@ -4239,14 +4243,6 @@ msgstr "Details"
 msgid "Detection by browser"
 msgstr "Erkennung durch den Browser"
 
-#: centreon/www/install/front_translate.php
-msgid "Developed by"
-msgstr ""
-
-#: centreon/www/install/front_translate.php
-msgid "Developers"
-msgstr "Entwickler"
-
 #: centreon/www/include/Administration/parameters/general/form.php
 #: centreon/www/include/options/media/images/formImg.php
 #: centreon/www/include/options/media/images/listImg.php
@@ -4729,6 +4725,10 @@ msgid "Documentation"
 msgstr "Dokumentation"
 
 #: centreon/www/install/front_translate.php
+msgid "Documentation & guides"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Done"
 msgstr ""
 
@@ -4986,6 +4986,10 @@ msgid ""
 "Edit wiki\n"
 "                    page"
 msgstr "Wiki-Seite bearbeiten"
+
+#: centreon/www/install/front_translate.php
+msgid "Editions & Cloud licenses"
+msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Editor"
@@ -7245,6 +7249,10 @@ msgstr "Geo-Koordinaten"
 msgid "Geographic coordinates"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "Get more from Centreon"
+msgstr ""
+
 #: centreon/www/include/options/accessLists/actionsACL/formActionsAccess.php
 msgid "Global Functionalities Access"
 msgstr "Zugriff auf globale Funktionalitäten"
@@ -8727,6 +8735,10 @@ msgstr ""
 msgid "It's possible to specify the criteria you precisely want to search, by using the following syntax:"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "Join The Watch"
+msgstr ""
+
 #: centreon/www/install/menu_translation.php
 msgid "Knowledge Base"
 msgstr "Knowledge Base"
@@ -9545,6 +9557,10 @@ msgstr ""
 msgid "Macros whitelist"
 msgstr "Makro Whitelist"
 
+#: centreon/www/install/front_translate.php
+msgid "Made with care by the Centreon team & community"
+msgstr ""
+
 #: centreon/www/include/configuration/configObject/contact/formContact.php
 msgid "Mail Type"
 msgstr "Mailtyp"
@@ -9645,7 +9661,11 @@ msgid "Manufacturer"
 msgstr "Hersteller"
 
 #: centreon/www/install/front_translate.php
-msgid "Many thanks to all the contributors to the security of Centreon"
+msgid "Many thanks to all developers & contributors. <contributors>See the full list on GitHub ↗</contributors>"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Many thanks to everyone who responsibly disclosed and helped fix security issues. <policy>Report a vulnerability ↗</policy>"
 msgstr ""
 
 #: centreon/www/include/configuration/configObject/hostgroup/formHostGroup.php
@@ -11473,6 +11493,14 @@ msgid "Open"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Open and scalable IT monitoring platform for full visibility on your hybrid infrastructure"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Open the repository"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Open ticket for host"
 msgstr ""
 
@@ -12362,7 +12390,7 @@ msgid "Progress"
 msgstr "Fortschritt"
 
 #: centreon/www/install/front_translate.php
-msgid "Project leaders"
+msgid "Project & contributors"
 msgstr ""
 
 #: centreon/www/include/views/componentTemplates/formComponentTemplate.php
@@ -13612,7 +13640,7 @@ msgid "Secret Id"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
-msgid "Security acknowledgement"
+msgid "Security"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -14460,6 +14488,10 @@ msgstr "Konfigurationsdatei wird erstellt"
 msgid "Settings"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "Setup, configuration and 700+ Monitoring Connectors."
+msgstr ""
+
 #: centreon/src/Core/Resources/Infrastructure/API/ExportResources/ExportResourcesPresenterCsv.php
 #: centreon/www/include/configuration/configObject/host_categories/listHostCategories.php
 #: centreon/www/include/configuration/configObject/service_categories/listServiceCategories.php
@@ -14772,6 +14804,18 @@ msgstr "Nachverfolgungsoptionen"
 #, php-format
 msgid "Stalking options not allowed (%s)"
 msgstr "Nachverfolgungsoptionen nicht zulässig (%s)"
+
+#: centreon/www/install/front_translate.php
+msgid "Star centreon/centreon on GitHub"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Star on GitHub"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Star the repo, open issues, submit connectors."
+msgstr ""
 
 #: centreon/www/install/front_translate.php
 #: centreon/www/widgets/host-monitoring/src/action.php
@@ -15297,6 +15341,10 @@ msgstr "Die SQL-Dateien befinden sich in \"%s\""
 
 #: centreon/www/widgets/httploader/index.php
 msgid "The URL provided for the website does not use a valid URL pattern."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "The Watch community"
 msgstr ""
 
 #: centreon/src/Core/AdditionalConnectorConfiguration/Application/Exception/AccException.php
@@ -17878,10 +17926,6 @@ msgid "You can create two types of tokens: API tokens to manipulate Centreon obj
 msgstr ""
 
 #: centreon/www/install/front_translate.php
-msgid "You can see the full list on"
-msgstr ""
-
-#: centreon/www/install/front_translate.php
 msgid "You can use regular expression syntax to retrieve more relevant results"
 msgstr ""
 
@@ -18264,10 +18308,6 @@ msgid "align picker"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
-msgid "and"
-msgstr ""
-
-#: centreon/www/install/front_translate.php
 msgid "and an access group:"
 msgstr ""
 
@@ -18572,10 +18612,6 @@ msgstr "Die Adresse %s ist bereits als Proxy-Adresse eingetragen und kann nicht 
 #, php-format
 msgid "the address %s is already used in the topology and can't be provided as Central Server Address"
 msgstr "Die Adresse %s ist bereits in Nutzung in der Topologie und kann nicht als Adresse des zentralen Servers verwendet werden"
-
-#: centreon/www/install/front_translate.php
-msgid "the community"
-msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "tiles"
@@ -19159,6 +19195,10 @@ msgid "Advanced mode"
 msgstr "Erweiterter Modus"
 
 #: unknown
+msgid "And many others..."
+msgstr "Und viele Andere..."
+
+#: unknown
 msgid "Append"
 msgstr "Anhängen"
 
@@ -19259,6 +19299,10 @@ msgid "Contact Templates"
 msgstr "Kontakttemplates"
 
 #: unknown
+msgid "Contributors"
+msgstr "Mitwirkende"
+
+#: unknown
 msgid "Daemon core dumps"
 msgstr "Daemon core dumps"
 
@@ -19277,6 +19321,10 @@ msgstr "Standardeinstellungen"
 #: unknown
 msgid "Default contact group"
 msgstr "Standardkontaktgruppe"
+
+#: unknown
+msgid "Developers"
+msgstr "Entwickler"
 
 #: unknown
 msgid "Disable SSL verify peer"
