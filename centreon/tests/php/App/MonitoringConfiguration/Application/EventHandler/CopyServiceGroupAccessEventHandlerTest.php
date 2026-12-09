@@ -38,6 +38,8 @@ final class CopyServiceGroupAccessEventHandlerTest extends TestCase
     {
         yield 'on-premise' => [false, []];
 
+        yield 'on-premise, with rule ids' => [false, [20]];
+
         yield 'on Cloud, a source without rule' => [true, []];
     }
 
