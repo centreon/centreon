@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Centreon web\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2026-12-09 13:42+0000\n"
+"PO-Revision-Date: 2026-12-10 14:34+0000\n"
 "Last-Translator: admin <noreply@centreon.com>\n"
 "Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/26-10/web-help-26-10/es/>\n"
 "Language: es_ES\n"
@@ -59,18 +59,15 @@ msgstr "Dirección del compilador"
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Addresses 1-6 are optional and used to define additional \"addresses\" for the contact. These addresses can be anything - cell phone numbers, instant messaging addresses, etc. - the format must be supported by your notification plugins."
-msgstr ""
-"Las direcciones 1-6 son opcionales y se usan para definir \"direcciones\" adicionales para el contacto. \n"
-"Estas direcciones pueden ser de cualquier tipo: número de teléfono móvil, dirección de IM, etc. \n"
-"- El formato debe ser compatible con sus complementos de notificación."
+msgstr "Las direcciones 1-6 son opcionales y se usan para definir \"direcciones\" adicionales para el contacto. Estas direcciones pueden ser de cualquier tipo - número de teléfono móvil, dirección de IM, etc. - El formato debe ser compatible con sus plugins de notificación."
 
 #: centreon/www/include/options/accessLists/groupsACL/help.php
 msgid "Alias of access group."
-msgstr "Alias ​​del grupo de acceso."
+msgstr "Alias del grupo de acceso."
 
 #: centreon/www/include/options/accessLists/menusACL/help.php
 msgid "Alias of menu rule."
-msgstr "Alias ​​de la regla en los menús."
+msgstr "Alias de la regla en los menús."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Allow this user to access to Centreon Rest API Realtime with its account."
@@ -294,9 +291,7 @@ msgstr "Módulo de broker utilizado por Centreon."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "By default monitoring engine will assume that all hosts are in UP states when it starts. You can override the initial state for a host by using this directive."
-msgstr ""
-"De forma predeterminada, el motor de administración asumirá que todos los hosts están en un estado UP cuando se inicia. \n"
-"Puede anular el estado inicial de un host utilizando esta directiva."
+msgstr "De forma predeterminada, el motor de administración asumirá que todos los hosts están en un estado UP cuando se inicia. Puede sobrescribir el estado inicial de un host utilizando esta directiva."
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "By default monitoring engine will assume that all services are in OK states when it starts.You can override the initial state for a service by using this directive."
@@ -314,9 +309,7 @@ msgstr "El tema CSS predeterminado que se aplicará a la interfaz web de Centreo
 
 #: centreon/www/include/Administration/parameters/ldap/help.php
 msgid "Can connect with LDAP without import"
-msgstr ""
-"Permite a los usuarios conectarse a la interfaz de Centreon sin importar cuentas. \n"
-"La configuración del servidor LDAP debe ser válida y el usuario debe coincidir con los criterios de búsqueda definidos."
+msgstr "Permite a los usuarios conectarse con LDAP sin importar cuentas. La configuración del servidor LDAP debe ser válida y el usuario debe coincidir con los criterios de búsqueda definidos."
 
 #: centreon/www/include/configuration/configCentreonBroker/help.php
 msgid "Category filter for flux in output"
@@ -328,9 +321,7 @@ msgstr "Central, servidor remoto o recopilador que supervisará el host."
 
 #: centreon/www/include/Administration/parameters/general/help.php
 msgid "Centreon Support email: this email is uses in the Centreon footer in order to have a quick link in order to open an issue to your help desk."
-msgstr ""
-"Dirección de correo electrónico de su empresa. \n"
-"Esta dirección se mostrará en la parte inferior de cada página para que sus usuarios puedan comunicarse con usted rápidamente."
+msgstr "Dirección de correo electrónico de su empresa. Esta dirección se mostrará en la parte inferior de cada página para que sus usuarios puedan comunicarse con usted rápidamente."
 
 #: centreon/www/include/Administration/parameters/general/help.php
 msgid "Centreon Web URI."
@@ -342,28 +333,20 @@ msgstr "Script de inicialización del proceso de Centreontrapd para reiniciarlo 
 
 #: centreon/www/include/configuration/configObject/traps-mibs/help.php
 msgid "Choose a local MIB file containing SNMP trap definitions to upload and import. The file will be parsed with snmpttconvertmib."
-msgstr ""
-"Elija un archivo MIB local que contenga las definiciones de capturas SNMP para enviar e importar. \n"
-"El archivo será atravesado por snmpttconvertmib."
+msgstr "Elija un archivo MIB local que contenga las definiciones de SNMP trap para enviar e importar. El archivo será leído por snmpttconvertmib."
 
 #: centreon/www/include/configuration/configObject/traps/help.php
 msgid "Choose a service from the list. The service must have been created beforehand."
-msgstr ""
-"Elija un servicio de la lista. \n"
-"El servicio debe haber sido creado de antemano."
+msgstr "Elija un servicio de la lista. El servicio debe haber sido creado anteriormente."
 
 #: centreon/www/include/configuration/configObject/traps/help.php
 msgid "Choose a service template from the list. The service template must have been created beforehand."
-msgstr ""
-"Seleccione una plantilla de servicio de la lista. \n"
-"Este modelo de servicio debe haberse creado primero."
+msgstr "Seleccione una plantilla de servicio de la lista. Este modelo de servicio debe haber sido creado anteriormente."
 
 #: centreon/www/include/configuration/configObject/traps-mibs/help.php
 #: centreon/www/include/configuration/configObject/traps/help.php
 msgid "Choose a vendor from the list. The vendor must have been created beforehand."
-msgstr ""
-"Elija un proveedor de la lista. \n"
-"El proveedor debe haber sido creado de antemano."
+msgstr "Elija un proveedor de la lista. El proveedor debe haber sido creado anteriormente."
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "Choose the Monitoring Engine server instance this configuration is defined for."
@@ -375,9 +358,7 @@ msgstr "Elija el modo de correspondencia."
 
 #: centreon/www/include/configuration/configObject/traps/help.php
 msgid "Choose the service state to be submitted to monitoring engine together with the status message. This simple mode can be used if each trap can be mapped to exactly 1 monitoring engine status."
-msgstr ""
-"Elija el estado del servicio que se enviará al motor de supervisión con el mensaje de estado. \n"
-"Este modo simple puede usarse si cada trampa puede asociarse con exactamente un estado del motor de supervisión."
+msgstr "Elija el estado del servicio que se enviará al motor de supervisión con el mensaje de estado. Este modo simple puede usarse si cada trap puede asociarse con exactamente un estado del motor de supervisión."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 #: centreon/www/include/configuration/configObject/host/help.php
@@ -388,11 +369,11 @@ msgstr "Elija el método de actualización para los campos a continuación: incr
 
 #: centreon/www/include/configuration/configObject/traps/help.php
 msgid "Choose whether or not a special command should be run by centreontrapd when this trap was received."
-msgstr "Si el comando centreontrapd debe o no ejecutar un comando especial cuando se recibe una captura SNMP."
+msgstr "Define si centreontrapd debe o no ejecutar un comando especial cuando se recibe una trap SNMP."
 
 #: centreon/www/include/configuration/configObject/traps/help.php
 msgid "Choose whether or not the associated service should be actively rechecked after submission of this trap."
-msgstr "Define si es necesario o no controlar activamente el servicio después de recibir una captura SNMP."
+msgstr "Define si es necesario o no controlar activamente el servicio tras recibir una captura SNMP."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 #: centreon/www/include/configuration/configObject/service/help.php
@@ -401,10 +382,7 @@ msgstr "URL que se puede clicar, se muestra en la columna Notas de la página Es
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "Combined with the aggregate_status_updates option, this option determines the frequency (in seconds!) that Nagios will periodically dump program, host, and service status data.  If you are not using aggregated status data updates, this option has no effect. The minimum update interval is 2 seconds."
-msgstr ""
-"Combinada con la opción aggregate_status_updates, esta opción determina la frecuencia (en segundos) con la que el motor de monitoreo descargará periódicamente los datos del estado del programa, el host y el servicio. \n"
-"Si no usa actualizaciones de estado acumulativas, esta opción no tiene efecto. \n"
-"El intervalo mínimo es de 2 segundos."
+msgstr "Combinada con la opción aggregate_status_updates, esta opción determina la frecuencia (en segundos) con la que el motor de monitoreo descargará periódicamente los datos del estado del programa, el host y el servicio. Si no usa actualizaciones de estado acumulativas, esta opción no tiene efecto. El intervalo mínimo es de 2 segundos."
 
 #: centreon/www/include/configuration/configServers/help.php
 msgid "Command to reload Centreon Broker process"
