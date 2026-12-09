@@ -63,6 +63,7 @@ jobs:
       checks: write
       pull-requests: write
       actions: write  # Required by regroup-artifacts in called workflow
+      id-token: write  # Cypress binary read from Pulp in called workflow
     needs: [dependency-scan]
     uses: ./.github/workflows/cypress-component-parallelization.yml
     secrets:
