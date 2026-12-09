@@ -148,25 +148,40 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
 
         $qb->select('l.action_log_id', 'l.action_log_date', 'l.object_id', 'l.object_name', 'l.object_type', 'l.action_type', 'l.log_contact_id', 'd.field_name', 'd.field_value')
             ->from(self::TABLE_NAME, 'l')
-            ->leftJoin('l', self::DETAIL_TABLE_NAME, 'd', 'l.action_log_id = d.action_log_id')
-            ->where('l.action_log_id = :id')
-            ->setParameter('id', $id->value);
+            ->leftJoin('l', self::DETAIL_TABLE_NAME, 'd', 'l.action_log_id = d.action_log_id');
+        $this->filterByCriteria($qb, new ActivityLogCriteria());
+        $qb->andWhere($qb->expr()->eq('l.action_log_id', $qb->createNamedParameter($id->value)))
+            ->orderBy('d.modification_id');
 
         /** @var list<RowTypeAlias> $rows */
         $rows = $qb->executeQuery()->fetchAllAssociative();
 
-        if ($rows === []) {
-            return null;
-        }
+        return $this->createActivityLogs($rows)[0] ?? null;
+    }
 
-        $details = [];
-        foreach ($rows as $row) {
-            if ($row['field_name'] !== null && $row['field_value'] !== null) {
-                $details[$row['field_name']] = $row['field_value'];
-            }
-        }
+    public function findHistory(ActivityLog $log): Collection
+    {
+        $performedAt = $log->performedAt->getTimestamp();
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('l.action_log_id', 'l.action_log_date', 'l.object_id', 'l.object_name', 'l.object_type', 'l.action_type', 'l.log_contact_id', 'd.field_name', 'd.field_value')
+            ->from(self::TABLE_NAME, 'l')
+            ->leftJoin('l', self::DETAIL_TABLE_NAME, 'd', 'l.action_log_id = d.action_log_id');
+        $this->filterByCriteria($qb, (new ActivityLogCriteria())->withTargetTypes($log->target->type)->withTargetId($log->target->id));
+        $qb->andWhere($qb->expr()->or(
+            $qb->expr()->lt('l.action_log_date', $qb->createNamedParameter($performedAt)),
+            $qb->expr()->and(
+                $qb->expr()->eq('l.action_log_date', $qb->createNamedParameter($performedAt)),
+                $qb->expr()->lte('l.action_log_id', $qb->createNamedParameter($log->id()->value)),
+            ),
+        ))
+            ->orderBy('l.action_log_date')
+            ->addOrderBy('l.action_log_id')
+            ->addOrderBy('d.modification_id');
 
-        return $this->createActivityLog($rows[0], $details);
+        /** @var list<RowTypeAlias> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        return new Collection($this->createActivityLogs($rows), ActivityLog::class);
     }
 
     public function findAll(ActivityLogCriteria $criteria): Collection
@@ -368,6 +383,33 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
         if (($dateTo = $criteria->getDateTo()) instanceof \DateTimeImmutable) {
             $qb->andWhere($qb->expr()->lte('l.action_log_date', $qb->createNamedParameter($dateTo->getTimestamp())));
         }
+    }
+
+    /**
+     * One log per action_log_id, in the order of the rows, each with its detail rows.
+     *
+     * @param list<RowTypeAlias> $rows
+     *
+     * @return list<ActivityLog>
+     */
+    private function createActivityLogs(array $rows): array
+    {
+        $logRows = [];
+        $details = [];
+        foreach ($rows as $row) {
+            $logRows[$row['action_log_id']] ??= $row;
+            $details[$row['action_log_id']] ??= [];
+            if ($row['field_name'] !== null && $row['field_value'] !== null) {
+                $details[$row['action_log_id']][$row['field_name']] = $row['field_value'];
+            }
+        }
+
+        $activityLogs = [];
+        foreach ($logRows as $id => $row) {
+            $activityLogs[] = $this->createActivityLog($row, $details[$id]);
+        }
+
+        return $activityLogs;
     }
 
     /**

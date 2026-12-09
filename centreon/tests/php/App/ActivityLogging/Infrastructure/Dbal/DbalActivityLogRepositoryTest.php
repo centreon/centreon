@@ -482,11 +482,47 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
     {
         $tag = $this->tag();
         $visibleId = $this->insertLog(['object_name' => "{$tag}:visible"]);
-        $this->insertLog(['object_name' => "{$tag}:no-target", 'object_id' => 0]);
-        $this->insertLog(['object_name' => "{$tag}:unknown-type", 'object_type' => 'unknown']);
-        $this->insertLog(['object_name' => "{$tag}:unknown-action", 'action_type' => 'unknown']);
+        $hiddenIds = [
+            $this->insertLog(['object_name' => "{$tag}:no-target", 'object_id' => 0]),
+            $this->insertLog(['object_name' => "{$tag}:unknown-type", 'object_type' => 'unknown']),
+            $this->insertLog(['object_name' => "{$tag}:unknown-action", 'action_type' => 'unknown']),
+        ];
 
         self::assertSame([$visibleId], $this->foundIds((new ActivityLogCriteria())->withName($tag)));
+        self::assertNotNull($this->repository->find(new ActivityLogId($visibleId)));
+        foreach ($hiddenIds as $hiddenId) {
+            self::assertNull($this->repository->find(new ActivityLogId($hiddenId)));
+        }
+    }
+
+    public function testItFindsTheHistoryOfATargetUpToALog(): void
+    {
+        $objectId = random_int(1_000_000, 1_999_999_999);
+        $target = ['object_id' => $objectId, 'object_type' => 'command', 'object_name' => $this->tag()];
+        $oldest = $this->insertLog([...$target, 'action_log_date' => 1000, 'action_type' => 'a']);
+        $this->insertDetails($oldest, ['command_line' => 'v1', 'command_type' => '2']);
+        $otherToken = $this->insertLog([...$target, 'object_type' => 'commands', 'action_log_date' => 2000, 'action_type' => 'disable']);
+        $this->insertDetails($otherToken, ['command_line' => 'v2']);
+        $requested = $this->insertLog([...$target, 'action_log_date' => 2000, 'action_type' => 'c']);
+        $this->insertDetails($requested, ['z_last_alphabetically' => 'z', 'command_line' => 'v3', 'a_first_alphabetically' => 'a']);
+        $sameDateAfter = $this->insertLog([...$target, 'action_log_date' => 2000]);
+        $this->insertLog([...$target, 'action_log_date' => 3000]);
+        $this->insertLog([...$target, 'object_type' => 'host', 'action_log_date' => 1500]);
+        $this->insertLog([...$target, 'object_id' => $objectId + 1, 'action_log_date' => 1500]);
+        $this->insertLog([...$target, 'action_type' => 'unknown', 'action_log_date' => 1500]);
+
+        $log = $this->repository->find(new ActivityLogId($requested));
+        self::assertNotNull($log);
+        self::assertSame(['z_last_alphabetically', 'command_line', 'a_first_alphabetically'], array_keys($log->details));
+
+        $history = $this->repository->findHistory($log)->toArray();
+
+        self::assertSame([$oldest, $otherToken, $requested], array_map(static fn (ActivityLog $entry): int => $entry->id()->value, array_values($history)));
+        self::assertSame(
+            [['command_line' => 'v1', 'command_type' => '2'], ['command_line' => 'v2'], ['z_last_alphabetically' => 'z', 'command_line' => 'v3', 'a_first_alphabetically' => 'a']],
+            array_map(static fn (ActivityLog $entry): array => $entry->details, array_values($history)),
+        );
+        self::assertNotContains($sameDateAfter, array_map(static fn (ActivityLog $entry): int => $entry->id()->value, $history));
     }
 
     public function testItOrdersByDateThenIdInBothDirections(): void
@@ -712,6 +748,20 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         ]);
 
         return (int) $connection->lastInsertId();
+    }
+
+    /**
+     * @param array<string, string> $details
+     */
+    private function insertDetails(int $logId, array $details): void
+    {
+        foreach ($details as $field => $value) {
+            $this->realtimeConnection()->insert('log_action_modification', [
+                'action_log_id' => $logId,
+                'field_name' => $field,
+                'field_value' => $value,
+            ]);
+        }
     }
 
     /**

@@ -75,6 +75,23 @@ final class FakeActivityLogRepository implements ActivityLogRepository
     }
 
     /**
+     * The stored logs of the same target id and type, oldest first (date, then id), up to and including
+     * the log, like the real read.
+     */
+    public function findHistory(ActivityLog $log): Collection
+    {
+        $history = array_filter(
+            $this->activityLogs,
+            static fn (ActivityLog $entry): bool => $entry->target->id->value === $log->target->id->value
+                && $entry->target->type === $log->target->type
+                && [$entry->performedAt, $entry->id()->value] <= [$log->performedAt, $log->id()->value],
+        );
+        usort($history, static fn (ActivityLog $left, ActivityLog $right): int => [$left->performedAt, $left->id()->value] <=> [$right->performedAt, $right->id()->value]);
+
+        return new Collection($history, ActivityLog::class);
+    }
+
+    /**
      * The stored logs in the order they were added, unfiltered (the filters are the SQL's, pinned by the
      * repository's integration test), but cut to the requested page like the real read.
      */
