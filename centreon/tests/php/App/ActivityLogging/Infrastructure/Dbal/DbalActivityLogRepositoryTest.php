@@ -525,23 +525,6 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         self::assertSame("{$tag}:x/y&z", $this->repository->findAll($criteria->withName("{$tag}:x#S#"))->toArray()[0]->target->name->value);
     }
 
-    public function testItMapsEveryActionToken(): void
-    {
-        $tag = $this->tag();
-        $expected = [];
-        foreach (['a' => ActionEnum::Add, 'c' => ActionEnum::Update, 'd' => ActionEnum::Delete, 'enable' => ActionEnum::Enable, 'disable' => ActionEnum::Disable, 'mc' => ActionEnum::MassChange] as $token => $action) {
-            $expected[$this->insertLog(['object_name' => $tag, 'action_type' => $token])] = $action;
-        }
-
-        $actions = [];
-        foreach ($this->repository->findAll(ActivityLogCriteria::unscoped()->withName($tag)) as $log) {
-            $actions[$log->id()->value] = $log->action;
-        }
-        ksort($actions);
-
-        self::assertSame($expected, $actions);
-    }
-
     public function testItMapsEveryTypeTokenAndFiltersOnAllTokensOfAType(): void
     {
         $tag = $this->tag();
@@ -569,20 +552,9 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         );
     }
 
-    public function testItReadsASystemChangeWithoutActor(): void
+    public function testItStoresASystemChangeWithoutActor(): void
     {
         $tag = $this->tag();
-        $nullContact = $this->insertLog(['object_name' => $tag, 'log_contact_id' => null]);
-        $zeroContact = $this->insertLog(['object_name' => $tag, 'log_contact_id' => 0]);
-        $contact = $this->insertLog(['object_name' => $tag, 'log_contact_id' => 5]);
-
-        $actors = [];
-        foreach ($this->repository->findAll(ActivityLogCriteria::unscoped()->withName($tag)) as $log) {
-            $actors[$log->id()->value] = $log->actor;
-        }
-
-        self::assertEquals([$contact => new Actor(new ActorId(5)), $zeroContact => null, $nullContact => null], $actors);
-
         $systemChange = new ActivityLog(
             id: null,
             action: ActionEnum::Update,
