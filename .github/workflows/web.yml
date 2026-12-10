@@ -1575,18 +1575,17 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            .github/actions
             centreon/tests/e2e/features
 
       - name: Authenticate with Xray API
         id: generate-xray-token
-        uses: ./.github/actions/xray-api-auth
+        uses: centreon/github-actions/xray/auth@xray/v1
         with:
           client_id: ${{ secrets.XRAY_CLIENT_ID }}
           client_secret: ${{ secrets.XRAY_CLIENT_SECRET }}
 
       - name: Sync Xray Gherkin definitions
-        uses: ./.github/actions/xray-sync-gherkin
+        uses: centreon/github-actions/xray/sync-gherkin@xray/v1
         with:
           features_dir: centreon/tests/e2e/features
           xray_token: ${{ steps.generate-xray-token.outputs.xray_token }}
@@ -1596,7 +1595,7 @@ jobs:
       - name: Detect scenarios without Xray Test
         id: detect-untagged
         if: ${{ !cancelled() }}
-        uses: ./.github/actions/xray-provision-tests
+        uses: centreon/github-actions/xray/provision-tests@xray/v1
         with:
           features_dir: centreon/tests/e2e/features
           dry_run: "true"
