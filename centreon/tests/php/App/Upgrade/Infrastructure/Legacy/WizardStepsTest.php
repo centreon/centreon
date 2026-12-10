@@ -27,16 +27,32 @@ use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\Model\ConnectionConfig;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use App\Kernel;
+use Centreon\LegacyContainer;
 use CentreonLegacy\Core\Cache\PendingCacheClearRepository;
+use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
+use CentreonModule\Infrastructure\Service\ModuleChangeGuard;
+use CentreonModule\ServiceProvider;
 use Core\Platform\Application\Repository\UpdateLockerRepositoryInterface;
 use PHPUnit\Framework\TestCase;
+use Pimple\Container;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Lock\Exception\LockConflictedException;
+use Symfony\Component\Lock\Exception\LockStorageException;
+use Symfony\Component\Lock\Key;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\PersistingStoreInterface;
 use Symfony\Component\Process\InputStream;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /**
  * The install and upgrade wizard steps, run as the web server runs them: their JSON response drives the wizard.
+ *
+ * Covers www/install/steps/process/migrateDatabases.php, www/install/step_upgrade/process/process_migrations.php,
+ * www/install/step_upgrade/process/process_modules.php and getUpgradeTargetVersion() of www/install/steps/functions.php.
+ *
+ * Kept under App: app_integration is the only suite with a database, and its configuration stays free of legacy paths.
+ * The steps run in their own processes, outside the DAMA transaction: setUp() and tearDown() clean up what they write.
  */
 final class WizardStepsTest extends TestCase
 {
@@ -56,26 +72,27 @@ final class WizardStepsTest extends TestCase
         if ($db->fetchOne("SHOW TABLES LIKE 'doctrine_migration_versions'") !== false) {
             $db->executeStatement("DELETE FROM `doctrine_migration_versions` WHERE `version` LIKE '%Version19700101000000'");
         }
-        // Left by a module update without its final clear.
-        $db->executeStatement(
-            'DELETE FROM `options` WHERE `key` = :key',
-            QueryParameters::create([QueryParameter::string('key', PendingCacheClearRepository::KEY)]),
-        );
+        $this->forgetPendingCacheClear($db);
         $this->removeModule($db);
     }
 
     protected function tearDown(): void
     {
         self::assertIsString($this->platformVersion);
-        $this->db()->executeStatement(
+        $db = $this->db();
+        $db->executeStatement(
             "UPDATE `informations` SET `value` = :version WHERE `key` = 'version'",
             QueryParameters::create([QueryParameter::string('version', $this->platformVersion)]),
         );
+        $this->forgetPendingCacheClear($db);
     }
 
     public function testTheInstallWizardAppliesTheMigrations(): void
     {
-        self::assertSame(['id' => 'migrations', 'result' => 0, 'msg' => 'OK'], $this->runStep('www/install/steps/process/migrateDatabases.php'));
+        $output = $this->runCode("include 'www/install/steps/process/migrateDatabases.php';");
+
+        self::assertStringContainsString('"result":0', $output, 'unattended.sh and the Docker entrypoints match these bytes');
+        self::assertSame(['id' => 'migrations', 'result' => 0, 'msg' => 'OK'], json_decode($output, true, flags: JSON_THROW_ON_ERROR));
     }
 
     public function testTheUpgradeWizardAppliesTheMigrations(): void
@@ -122,6 +139,7 @@ final class WizardStepsTest extends TestCase
             self::assertSame(['result' => 0, 'msg' => 'OK'], $response, 'The output of the upgrade scripts is not part of the response');
             self::assertStringContainsString(sprintf('The upgrade of the "%s" module printed: noise', self::MODULE), $log);
             self::assertSame('1.0.1', $this->moduleRelease(self::MODULE));
+            self::assertTrue($this->isCacheClearPending(), 'Deferred to the final cache step');
             self::assertNotContains(self::MODULE, $this->listModules());
         });
     }
@@ -178,7 +196,43 @@ final class WizardStepsTest extends TestCase
 
     public function testTheUpgradeWizardClearsTheCache(): void
     {
-        self::assertSame(['result' => 0, 'msg' => 'OK'], $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'clearCache']));
+        $this->withModule(self::MODULE_PATH, "<?php\n", function (): void {
+            $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'update', 'id' => self::MODULE]);
+            self::assertTrue($this->isCacheClearPending());
+
+            self::assertSame(['result' => 0, 'msg' => 'OK'], $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'clearCache']));
+            self::assertFalse($this->isCacheClearPending());
+        });
+    }
+
+    public function testTheUpgradeWizardStopsWhileAnotherUpdateHoldsTheLock(): void
+    {
+        $busy = ['result' => 1, 'busy' => true, 'msg' => 'An update is still running: wait, then Refresh'];
+        $setup = $this->withLockStoreThrowing(LockConflictedException::class);
+
+        $this->withModule(self::MODULE_PATH, "<?php\n", function () use ($busy, $setup): void {
+            self::assertSame(
+                $busy,
+                $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'update', 'id' => self::MODULE], setup: $setup),
+            );
+            self::assertSame('1.0.0', $this->moduleRelease(self::MODULE));
+        });
+        self::assertSame($busy, $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'clearCache'], setup: $setup));
+    }
+
+    public function testTheUpgradeWizardStopsAtTheCacheStepWhenTheLockStoreFails(): void
+    {
+        $setup = $this->withLockStoreThrowing(LockStorageException::class);
+
+        $this->withModule(self::MODULE_PATH, "<?php\n", function () use ($setup): void {
+            $update = $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'update', 'id' => self::MODULE], setup: $setup);
+            self::assertSame(0, $update['result'], 'Reported as a failed module');
+            self::assertTrue($update['warning'] ?? false);
+            self::assertSame('1.0.0', $this->moduleRelease(self::MODULE));
+        });
+        $clearCache = $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'clearCache'], setup: $setup);
+        self::assertSame(1, $clearCache['result'], 'No cache clear while the lock cannot be checked');
+        self::assertArrayNotHasKey('busy', $clearCache);
     }
 
     public function testTheUpgradeWizardRejectsAnUnknownAction(): void
@@ -342,10 +396,11 @@ final class WizardStepsTest extends TestCase
      *
      * @return array<mixed>
      */
-    private function runStep(string $script, array $post = [], ?string $logDirectory = null): array
+    private function runStep(string $script, array $post = [], ?string $logDirectory = null, string $setup = ''): array
     {
         $output = $this->runCode(
             ($logDirectory === null ? '' : sprintf("define('_CENTREON_LOG_', %s); ", var_export($logDirectory, true)))
+            . $setup
             . sprintf('$_POST = %s; include %s;', var_export($post, true), var_export($script, true))
         );
 
@@ -357,6 +412,59 @@ final class WizardStepsTest extends TestCase
         self::assertIsArray($response);
 
         return $response;
+    }
+
+    /**
+     * The code giving the wizard a lock store that throws, and no pause between two attempts.
+     *
+     * @param class-string<\Throwable> $exception
+     */
+    private function withLockStoreThrowing(string $exception): string
+    {
+        return sprintf(
+            "require_once 'www/install/steps/functions.php'; %1\$s::getInstance()[%2\$s::CENTREON_MODULE_CHANGE_GUARD]"
+            . ' = static fn (%3$s $container): %4$s => new %4$s('
+            . 'new %5$s(new class () implements %6$s {'
+            . " public function save(%7\$s \$key): void { throw new %8\$s('The lock store failed'); }"
+            . ' public function delete(%7$s $key): void {}'
+            . ' public function exists(%7$s $key): bool { return false; }'
+            . ' public function putOffExpiration(%7$s $key, float $ttl): void {}'
+            . ' }),'
+            . ' $container[%9$s::CENTREON_LEGACY_PENDING_CACHE_CLEAR],'
+            . ' $container[%9$s::CENTREON_LEGACY_CACHE_CLEARER],'
+            . ' static function (): void {},'
+            . '); ',
+            LegacyContainer::class,
+            ServiceProvider::class,
+            Container::class,
+            ModuleChangeGuard::class,
+            LockFactory::class,
+            PersistingStoreInterface::class,
+            Key::class,
+            $exception,
+            LegacyServiceProvider::class,
+        );
+    }
+
+    private function isCacheClearPending(): bool
+    {
+        $db = $this->db();
+        $queryBuilder = $db->createQueryBuilder();
+        $query = $queryBuilder
+            ->select('1')
+            ->from('`options`')
+            ->where($queryBuilder->expr()->equal('`key`', ':key'))
+            ->getQuery();
+
+        return $db->fetchOne($query, QueryParameters::create([QueryParameter::string('key', PendingCacheClearRepository::KEY)])) !== false;
+    }
+
+    private function forgetPendingCacheClear(\CentreonDB $db): void
+    {
+        $db->executeStatement(
+            'DELETE FROM `options` WHERE `key` = :key',
+            QueryParameters::create([QueryParameter::string('key', PendingCacheClearRepository::KEY)]),
+        );
     }
 
     /**
