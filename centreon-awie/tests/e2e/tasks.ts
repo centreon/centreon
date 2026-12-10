@@ -1,4 +1,4 @@
-import { exec, execSync } from 'child_process';
+import { execSync } from 'child_process';
 import { existsSync, mkdirSync } from 'fs';
 import path from 'path';
 
@@ -101,23 +101,6 @@ export default (on: Cypress.PluginEvents): void => {
 
       return null;
     },
-    execOnHost: ({ command, failOnNonZeroExit = true }) =>
-      new Promise((resolve, reject) => {
-        exec(
-          command,
-          { maxBuffer: 10 * 1024 * 1024, shell: '/bin/bash' },
-          (error, stdout, stderr) => {
-            const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0;
-            if (code !== 0 && failOnNonZeroExit) {
-              reject(new Error(`"${command}" exited with code ${code}: ${stderr}`));
-
-              return;
-            }
-
-            resolve({ code, stderr, stdout });
-          }
-        );
-      }),
     execInContainer: async ({ command, name }) => {
       const { exitCode, output } = await getContainer(name).exec([
         'bash',
