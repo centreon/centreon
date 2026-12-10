@@ -562,6 +562,18 @@ final class DbalHostRepositoryTest extends KernelTestCase
         );
     }
 
+    public function testFindOneReadsBlankSnmpFieldsAsNull(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $hostId = $this->createHost('server-01', $pollerId);
+        $this->connection->update('host', ['host_snmp_version' => ' ', 'host_snmp_community' => '  '], ['host_id' => $hostId]);
+
+        $host = $this->findHost($hostId);
+
+        self::assertNull($host->snmpVersion);
+        self::assertNull($host->snmpCommunity);
+    }
+
     public function testUpdateKeepsTheNotificationsOfALoadedHost(): void
     {
         $pollerId = $this->createPoller('Central');
