@@ -441,8 +441,6 @@ class Generate
     }
 
     /**
-     * Names currently stored in index_data for the given hosts.
-    /**
      * @param array<int, array<int, array{0: string|null, 1: string|null}>> $existingRows rows found by findIndexDataNames()
      */
     private static function isIndexDataUpToDate(
@@ -456,6 +454,8 @@ class Generate
             && $existingRows[$hostId][$serviceId] === [$hostName, $serviceDescription];
     }
 
+    /**
+     * Names currently stored in index_data for the given hosts.
      *
      * @param list<int|string> $hostIds
      *
