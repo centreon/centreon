@@ -26,39 +26,39 @@ namespace App\ActivityLogging\Domain\Aggregate;
 /**
  * The configuration page a logged target is edited on.
  */
-enum ConfigurationPageEnum
+enum ConfigurationPageEnum: string
 {
-    case Command;
-    case TimePeriod;
-    case Contact;
-    case ContactGroup;
-    case Host;
-    case HostTemplate;
-    case HostGroup;
-    case Service;
-    case ServiceByHostGroup;
-    case ServiceTemplate;
-    case ServiceGroup;
-    case Trap;
-    case TrapGroup;
-    case Manufacturer;
-    case Escalation;
-    case HostDependency;
-    case HostGroupDependency;
-    case ServiceDependency;
-    case ServiceGroupDependency;
-    case MetaServiceDependency;
-    case MetaService;
-    case Poller;
-    case Engine;
-    case Broker;
-    case Resource;
-    case AccessGroup;
-    case MenuAccess;
-    case ResourceAccess;
-    case ActionAccess;
-    case HostCategory;
-    case HostSeverity;
-    case ServiceCategory;
-    case ServiceSeverity;
+    case Command = 'command';
+    case TimePeriod = 'time_period';
+    case Contact = 'contact';
+    case ContactGroup = 'contact_group';
+    case Host = 'host';
+    case HostTemplate = 'host_template';
+    case HostGroup = 'host_group';
+    case Service = 'service';
+    case ServiceByHostGroup = 'service_by_host_group';
+    case ServiceTemplate = 'service_template';
+    case ServiceGroup = 'service_group';
+    case Trap = 'trap';
+    case TrapGroup = 'trap_group';
+    case Manufacturer = 'manufacturer';
+    case Escalation = 'escalation';
+    case HostDependency = 'host_dependency';
+    case HostGroupDependency = 'host_group_dependency';
+    case ServiceDependency = 'service_dependency';
+    case ServiceGroupDependency = 'service_group_dependency';
+    case MetaServiceDependency = 'meta_service_dependency';
+    case MetaService = 'meta_service';
+    case Poller = 'poller';
+    case Engine = 'engine';
+    case Broker = 'broker';
+    case Resource = 'resource';
+    case AccessGroup = 'access_group';
+    case MenuAccess = 'menu_access';
+    case ResourceAccess = 'resource_access';
+    case ActionAccess = 'action_access';
+    case HostCategory = 'host_category';
+    case HostSeverity = 'host_severity';
+    case ServiceCategory = 'service_category';
+    case ServiceSeverity = 'service_severity';
 }
