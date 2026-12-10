@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace App\ActivityLogging\Infrastructure\ApiPlatform\State;
+namespace App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
@@ -33,9 +33,9 @@ use App\ActivityLogging\Domain\Exception\ActivityLogNotFoundException;
 use App\ActivityLogging\Domain\Repository\ActivityLogRepository;
 use App\ActivityLogging\Domain\Repository\TargetPageRepository;
 use App\ActivityLogging\Domain\Service\ChangeHistoryBuilder;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogChangesOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogChangesTargetOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogFieldChangeOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogChangesOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogChangesTargetOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogFieldChangeOutput;
 use Webmozart\Assert\Assert;
 
 /**

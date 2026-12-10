@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State;
+namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog;
 
 use ApiPlatform\Metadata\Get;
 use App\ActivityLogging\Domain\Aggregate\ActionEnum;
@@ -34,11 +34,11 @@ use App\ActivityLogging\Domain\Aggregate\TargetTypeEnum;
 use App\ActivityLogging\Domain\Exception\ActivityLogNotFoundException;
 use App\ActivityLogging\Domain\Service\ChangeHistoryBuilder;
 use App\ActivityLogging\Domain\Service\MaskedFieldPolicy;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogChangesOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogChangesTargetOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogFieldChangeOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\ConfigurationUrlGenerator;
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\GetActivityLogChangesProvider;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogChangesOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogChangesTargetOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogFieldChangeOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ConfigurationUrlGenerator;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\GetActivityLogChangesProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\App\ActivityLogging\Infrastructure\Double\FakeActivityLogRepository;

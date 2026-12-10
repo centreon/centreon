@@ -21,11 +21,11 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State;
+namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog;
 
 use App\ActivityLogging\Domain\Aggregate\ConfigurationPageEnum;
 use App\ActivityLogging\Domain\Aggregate\TargetId;
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\ConfigurationUrlGenerator;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ConfigurationUrlGenerator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

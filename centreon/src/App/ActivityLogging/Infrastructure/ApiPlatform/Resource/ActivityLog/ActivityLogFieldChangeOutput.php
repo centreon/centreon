@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace App\ActivityLogging\Infrastructure\ApiPlatform\Resource;
+namespace App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog;
 
 final readonly class ActivityLogFieldChangeOutput
 {

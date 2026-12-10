@@ -21,28 +21,19 @@
 
 declare(strict_types=1);
 
-namespace App\ActivityLogging\Infrastructure\ApiPlatform\Resource;
+namespace App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog;
 
 use ApiPlatform\Metadata\ApiProperty;
-use App\ActivityLogging\Domain\Aggregate\ActionEnum;
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogsProvider;
+use App\ActivityLogging\Domain\Aggregate\TargetTypeEnum;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ListActivityLogsProvider;
 
-/**
- * What one activity log changed.
- */
-final readonly class ActivityLogChangesOutput
+final readonly class ActivityLogChangesTargetOutput
 {
-    /**
-     * @param list<ActivityLogFieldChangeOutput> $changes in the order the log recorded its fields
-     */
     public function __construct(
-        #[ApiProperty(identifier: true)]
         public int $id,
-        public \DateTimeImmutable $date,
-        #[ApiProperty(schema: ['type' => 'string', 'enum' => ListActivityLogsProvider::FILTERABLE_ACTIONS])]
-        public ActionEnum $action,
-        public ActivityLogChangesTargetOutput $target,
-        public array $changes,
+        #[ApiProperty(schema: ['type' => 'string', 'enum' => ListActivityLogsProvider::FILTERABLE_TARGET_TYPES])]
+        public TargetTypeEnum $type,
+        public ?string $configurationUrl = null,
     ) {
     }
 }
