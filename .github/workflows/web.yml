@@ -1679,6 +1679,7 @@ jobs:
       image_tag: ${{ steps.compute-tag.outputs.tag }}
       additional_tag: ${{ steps.compute-tag.outputs.additional_tag }}
       version_tag: ${{ steps.compute-tag.outputs.version_tag }}
+      line_tag: ${{ steps.compute-tag.outputs.line_tag }}
 
     steps:
       - name: Checkout sources
@@ -1755,6 +1756,14 @@ jobs:
             echo "version_tag=${MAJOR_VERSION}.${MINOR_VERSION}" >> "$GITHUB_OUTPUT"
           else
             echo "version_tag=" >> "$GITHUB_OUTPUT"
+          fi
+
+          # Testing bundle tag: also move the line tag (release-XX.YY-next / hotfix-XX.YY-next),
+          # so the latest validated image of the line is reachable whichever bundle built it.
+          if [[ "$RAW_REF" =~ ^testing-(cloud|onprem)-(release|hotfix)-[0-9]{8}-([0-9]{2}\.[0-9]{2})-[1-9][0-9]*$ ]]; then
+            echo "line_tag=${BASH_REMATCH[2]}-${BASH_REMATCH[3]}-next" >> "$GITHUB_OUTPUT"
+          else
+            echo "line_tag=" >> "$GITHUB_OUTPUT"
           fi
         shell: bash
 
@@ -2148,7 +2157,8 @@ jobs:
   promote-docker-tag:
     # Handles both mutually-exclusive cases produced by "Compute Docker tag":
     # the develop floating tag (additional_tag) and the deterministic
-    # release/hotfix version tag (version_tag) — one job, one mechanism,
+    # release/hotfix version tag (version_tag), plus the testing line tag
+    # (line_tag, set with version_tag) — one job, one mechanism,
     # instead of two near-identical jobs. Only reached after
     # docker-boot-test/docker-config-wiring-test have both passed for this
     # exact image — promote-docker-to-ghcr looks up version_tag on the
@@ -2185,11 +2195,14 @@ jobs:
         env:
           IMAGE_BASE: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/${{ matrix.component }}-${{ matrix.operating_system }}
           SOURCE_TAG: ${{ needs.dockerize-trapd-image.outputs.image_tag }}
-          TARGET_TAG: ${{ needs.dockerize-trapd-image.outputs.additional_tag || needs.dockerize-trapd-image.outputs.version_tag }}
+          TARGET_TAGS: ${{ needs.dockerize-trapd-image.outputs.additional_tag }} ${{ needs.dockerize-trapd-image.outputs.version_tag }} ${{ needs.dockerize-trapd-image.outputs.line_tag }}
         run: |
-          docker buildx imagetools create \
-            --tag "$IMAGE_BASE:$TARGET_TAG" \
-            "$IMAGE_BASE:$SOURCE_TAG"
+          read -r -a tags <<< "$TARGET_TAGS"
+          args=()
+          for tag in "${tags[@]}"; do
+            args+=(--tag "$IMAGE_BASE:$tag")
+          done
+          docker buildx imagetools create "${args[@]}" "$IMAGE_BASE:$SOURCE_TAG"
         shell: bash
 
   deliver-sources:
