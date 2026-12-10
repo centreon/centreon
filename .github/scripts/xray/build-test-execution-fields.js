@@ -22,14 +22,15 @@ const env = process.env;
 const version = `${env.MAJOR_VERSION}.${env.MINOR_VERSION}`;
 
 // Run type mirrors the Test Plan naming (jira-generate-summary): scheduled runs are
-// NIGHTLY, hotfix/release branches HOTFIX/RELEASE, everything else COMMON.
+// NIGHTLY, hotfix/release branches and testing-<cloud|onprem>-<hotfix|release>-* tags
+// HOTFIX/RELEASE, everything else COMMON.
 const ref = env.GITHUB_REF_NAME || "";
 const runType =
   env.GITHUB_EVENT_NAME === "schedule"
     ? "NIGHTLY"
-    : ref.startsWith("hotfix")
+    : /^(?:testing-(?:cloud|onprem)-)?hotfix/.test(ref)
       ? "HOTFIX"
-      : ref.startsWith("release")
+      : /^(?:testing-(?:cloud|onprem)-)?release/.test(ref)
         ? "RELEASE"
         : "COMMON";
 
