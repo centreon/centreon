@@ -5,7 +5,7 @@ How a log record is produced, enriched and masked before it reaches a file. For 
 ## Rules
 
 - Every processor is registered **globally** (no channel tag): platform ones in [`config.new/services/monolog.php`](../../../config.new/services/monolog.php), `ExceptionFormatterProcessor` by `#[AsMonologProcessor]`. Every channel carries the same record shape.
-- `SanitizingProcessor` runs **last**, after the processors that fill `extra`. Monolog runs processors in reverse registration order and MonologBundle ignores the tag `priority`: register it first. `MonologAdapter` pushes it first for the same reason.
+- MonologBundle runs processors by tag `priority` (highest first), then in registration order. `MonologAdapter` pushes its own, the last pushed running first.
 - `config/packages/monolog.yaml` (legacy kernel) only imports `config.new/packages/monolog.yaml`. Channels and handlers are declared once, in the new kernel's file. The processors of `config.new/services/monolog.php` are not wired in the legacy kernel: `Adaptation\Log` pushes its own.
 - A logging failure never breaks a request: `Logger::create()` falls back to a `NullLogger` and reports through `error_log()`.
 
