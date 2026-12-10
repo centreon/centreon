@@ -21,13 +21,13 @@
 
 declare(strict_types=1);
 
-namespace App\ActivityLogging\Infrastructure\ApiPlatform\State;
+namespace App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\ActivityLogging\Domain\Aggregate\ActorId;
 use App\ActivityLogging\Domain\Repository\ActivityLogRepository;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogActorOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogActorOutput;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactId;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactName;
 use App\MonitoringConfiguration\Domain\Repository\NotificationContactRepository;

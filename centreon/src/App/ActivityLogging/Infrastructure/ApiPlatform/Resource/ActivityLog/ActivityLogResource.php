@@ -30,8 +30,8 @@ use ApiPlatform\Metadata\NotExposed;
 use ApiPlatform\OpenApi\Model;
 use App\ActivityLogging\Domain\Aggregate\ActionEnum;
 use App\ActivityLogging\Domain\Security\ActivityLogPermissionEnum;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ListActivityLogActorsProvider;
 use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ListActivityLogsProvider;
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogActorsProvider;
 
 #[ApiResource(
     shortName: 'ActivityLog',
