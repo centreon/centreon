@@ -1,6 +1,5 @@
 packages:
   - 'packages/*'
-  - 'tests/e2e'
   - 'tests/performance'
   - 'doc/API'
 
