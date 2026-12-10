@@ -167,6 +167,9 @@ prepare() {
   if [[ "$mode" == "legacy" && -n "${RELEASE_NUMBER:-}" ]]; then
     echo "::warning::release_number $RELEASE_NUMBER is ignored: $branch is not in testing-tag mode"
   fi
+  if [[ "$mode" == "legacy" && "${REPLACE_UNRECORDED_TAG:-false}" == "true" ]]; then
+    echo "::warning::replace_unrecorded_tag is ignored: $branch is not in testing-tag mode (no testing tag)"
+  fi
 
   if [[ "$exists" == "false" && "$mode" == "legacy" ]]; then
     create_branch "$branch" "$base" "$head_sha"
@@ -390,38 +393,40 @@ validate() {
   root=$(status_root)
   global="$RUNNER_TEMP/global-build-status.json"
   if [[ "$replace" == "true" ]]; then
-    [[ "$abandon" != "true" ]] || fail "replace_unrecorded_tag and abandon_previous_bundle can't be ticked together"
-    (( latest > 0 )) || fail "replace_unrecorded_tag: no bundle of $number yet, nothing to replace"
+    (( latest > 0 )) || fail "replace_unrecorded_tag: no bundle of $number yet, nothing to replace (a wrong release_number is not replaced: its bundle is superseded by the right one)"
   fi
   if (( ${#upstream[@]} == 0 )); then
     role=opener
+    # previous bundle: N, or N-1 when this run opens N again (replace_unrecorded_tag): its checks apply again
+    local prev=$latest
     iteration=$(( latest + 1 ))
     if [[ "$replace" == "true" ]]; then
-      # checked below: the tag of N here is re-created, the finished check of N-1 was done when N opened
+      prev=$(( latest - 1 ))
       iteration=$latest
-    elif (( latest > 0 )); then
+    fi
+    if (( prev > 0 )); then
       # the previous bundle must be finished: every expected component has a state
       local rc=0
-      read_global "$global" "$root/$scope/$major/$type/$number/$latest/global-build-status.json" || rc=$?
+      read_global "$global" "$root/$scope/$major/$type/$number/$prev/global-build-status.json" || rc=$?
       if (( rc == 0 )); then
         # a repository tagged in it without a record yet is still starting: its plan is not known
         local pending unrecorded=""
         for r in "${CHAIN[@]}"; do
-          grep -Fqx "$latest" <<< "$(bundle_iterations "$r" "$prefix")" || continue
+          grep -Fqx "$prev" <<< "$(bundle_iterations "$r" "$prefix")" || continue
           [[ "$(jq --arg r "$r" '(.repos // {}) | has($r)' "$global")" == "true" ]] || unrecorded+=" $r"
         done
         pending=$(jq -r '([.repos[]?.expected[]?] | unique) - (.components | keys) | join(" ")' "$global")
         if [[ -n "$unrecorded" ]]; then
-          finding="Bundle $prefix-$latest is tagged but not recorded yet in:$unrecorded."
+          finding="Bundle $prefix-$prev is tagged but not recorded yet in:$unrecorded."
           if [[ "$abandon" == "true" ]]; then
             echo "::warning::$finding Abandoned (abandon_previous_bundle): $prefix-$iteration opens without it"
             abandoned_repos=${unrecorded# }
           else
-            errors+=("$finding Wait for their release-trigger-builds, or re-run its failed jobs; if that run can't be re-run any more, ask the delivery team to delete the tag $prefix-$latest there. Last resort, once re-running failed: dispatch again with abandon_previous_bundle ticked")
+            errors+=("$finding Wait for their release-trigger-builds, or re-run its failed jobs; if that run recorded nothing because of wrong inputs, dispatch it again there with replace_unrecorded_tag. Last resort, once re-running failed: dispatch again with abandon_previous_bundle ticked")
           fi
         fi
         if [[ -n "$pending" ]]; then
-          finding="Bundle $prefix-$latest is still building, no state yet for: $pending."
+          finding="Bundle $prefix-$prev is still building, no state yet for: $pending."
           if [[ "$abandon" == "true" ]]; then
             echo "::warning::$finding Abandoned (abandon_previous_bundle): $prefix-$iteration opens without them"
             abandoned_components=$pending
@@ -430,11 +435,11 @@ validate() {
           fi
         fi
         if [[ -n "$abandoned_repos$abandoned_components" ]]; then
-          abandoned_bundle="$prefix-$latest"
+          abandoned_bundle="$prefix-$prev"
           # a run of N already past get-environment would still deliver over N+1: none may be in progress
           local busy="" runs_n
           for r in "${CHAIN[@]}"; do
-            grep -Fqx "$latest" <<< "$(bundle_iterations "$r" "$prefix")" || continue
+            grep -Fqx "$prev" <<< "$(bundle_iterations "$r" "$prefix")" || continue
             if ! runs_n=$(GH_TOKEN=$REMOTE_TOKEN gh run list -R "${GITHUB_REPOSITORY%%/*}/$r" --branch "$abandoned_bundle" \
                             --limit 100 --json status,workflowName); then
               soft_fail "Cannot list the runs of $abandoned_bundle in $r"
@@ -445,13 +450,13 @@ validate() {
           done
           [[ -z "$busy" ]] || errors+=("Bundle $abandoned_bundle still has runs in progress:$busy. Cancel them first, then dispatch again with abandon_previous_bundle ticked")
         elif [[ "$abandon" == "true" ]]; then
-          echo "::warning::abandon_previous_bundle is ticked but bundle $prefix-$latest is finished: nothing to abandon"
+          echo "::warning::abandon_previous_bundle is ticked but bundle $prefix-$prev is finished: nothing to abandon"
         fi
       elif (( rc == 3 )); then
-        echo "::warning::Bundle $prefix-$latest has no status file: nothing to wait for"
-        [[ "$abandon" != "true" ]] || echo "::warning::abandon_previous_bundle is ticked but bundle $prefix-$latest has no status file: nothing to abandon"
+        echo "::warning::Bundle $prefix-$prev has no status file: nothing to wait for"
+        [[ "$abandon" != "true" ]] || echo "::warning::abandon_previous_bundle is ticked but bundle $prefix-$prev has no status file: nothing to abandon"
       else
-        soft_fail "Cannot read the status of bundle $prefix-$latest (bucket unreachable?)"
+        soft_fail "Cannot read the status of bundle $prefix-$prev (bucket unreachable?)"
       fi
     fi
   else
@@ -464,7 +469,7 @@ validate() {
         || errors+=("$r has $BRANCH but is not tagged in $prefix-$latest: dispatch $r first")
     done
     if [[ "$replace" != "true" ]] && grep -Fqx "$latest" <<< "$(bundle_iterations "$repo" "$prefix")"; then
-      errors+=("$prefix-$latest is already started here: to rebuild, start bundle $((latest + 1)) from ${upstream[0]}. If its release-trigger-builds run recorded nothing yet (wrong inputs, job 2 not run), dispatch again on the same commit with replace_unrecorded_tag")
+      errors+=("$prefix-$latest is already started here: to rebuild, start bundle $((latest + 1)) from ${upstream[0]}. If its release-trigger-builds run recorded nothing (wrong inputs, job 2 cancelled) and $BRANCH has not moved since, dispatch again with replace_unrecorded_tag")
     fi
     # chain guard: every component expected by the earlier repositories delivered successfully
     if (( ${#errors[@]} == 0 )); then
@@ -496,16 +501,29 @@ validate() {
   if [[ "$replace" == "true" ]]; then
     local opener_repo=${upstream[0]:-$repo} tagged_sha rc_record=0
     if ! grep -Fqx "$latest" <<< "$(bundle_iterations "$repo" "$prefix")"; then
-      errors+=("replace_unrecorded_tag: $repo has no tag $tag, nothing to replace")
+      errors+=("replace_unrecorded_tag: $repo has no tag $tag, nothing to replace. To join a newer bundle, dispatch without it")
     else
-      for (( i = self_index + 1; i < ${#CHAIN[@]}; i++ )); do
-        if grep -Fqx "$latest" <<< "$(bundle_iterations "${CHAIN[$i]}" "$prefix")"; then
+      for (( i = 0; i < ${#CHAIN[@]}; i++ )); do
+        (( i != self_index )) || continue
+        grep -Fqx "$latest" <<< "$(bundle_iterations "${CHAIN[$i]}" "$prefix")" || continue
+        if (( i > self_index )); then
           errors+=("replace_unrecorded_tag: ${CHAIN[$i]} already joined $tag after $repo: start bundle $((latest + 1)) from $opener_repo")
+        elif [[ "$role" == "opener" ]]; then
+          # an earlier repository lost its branch since it opened N: N is not this repository's to open again
+          errors+=("replace_unrecorded_tag: ${CHAIN[$i]} opened $tag, $repo can't open it again: start bundle $((latest + 1)) from $repo")
         fi
       done
+      # a run on the tag (started by hand, or by a tag made by hand) used it without any record
+      local tag_runs
+      if ! tag_runs=$(gh run list -R "$GITHUB_REPOSITORY" --branch "$tag" --limit 100 --json workflowName \
+                        --jq '[.[].workflowName] | unique | join(", ")'); then
+        soft_fail "Cannot list the runs on $tag in $repo"
+      elif [[ -n "$tag_runs" ]]; then
+        errors+=("replace_unrecorded_tag: $tag already has runs in $repo ($tag_runs): start bundle $((latest + 1)) from $opener_repo")
+      fi
       read_global "$RUNNER_TEMP/replaced-record.json" "$root/$scope/$major/$type/$number/$latest/repos/$repo.json" || rc_record=$?
       if (( rc_record == 0 )); then
-        errors+=("replace_unrecorded_tag: $tag is already recorded for $repo ($(jq -r '.run_url // "unknown run"' "$RUNNER_TEMP/replaced-record.json")): its builds may have started, start bundle $((latest + 1)) from $opener_repo")
+        errors+=("replace_unrecorded_tag: $tag is already recorded for $repo ($(jq -r '.run_url // "unknown run" | tostring | gsub("[^A-Za-z0-9:/._-]"; "")' "$RUNNER_TEMP/replaced-record.json")): its builds may have started, start bundle $((latest + 1)) from $opener_repo")
       elif (( rc_record != 3 )); then
         soft_fail "Cannot read the record of $repo in $tag (bucket unreachable?)"
       fi
@@ -643,7 +661,7 @@ validate() {
     echo "| release number | $number |"
     echo "| dry run | $DRY_RUN |"
     [[ "$stop_after_branch" == "true" ]] && echo "| note | the branch is created first; re-run once ${pre_tag[*]} is done |"
-    [[ "$replace" == "true" ]] && echo "| replaces | $tag (not recorded, same commit): deleted, then created again |"
+    [[ "$replace" == "true" ]] && echo "| replaces | $tag (not recorded, no run on it, same commit): a new tag object on the same commit |"
     [[ -n "$abandoned_bundle" ]] && echo "| abandoned | $abandoned_bundle (no state: ${abandoned_components:-none}; not recorded: ${abandoned_repos:-none}) |"
     echo ""
     echo "| component | workflow | action |"
@@ -667,7 +685,8 @@ validate() {
 }
 
 # in: BRANCH, BRANCH_EXISTS, BRANCH_BASE, HEAD_SHA, TAG, STOP_AFTER_BRANCH, DRY_RUN, GITHUB_REPOSITORY, BRANCH_TOKEN,
-#   REPLACE_TAG (validate checked the tag is unrecorded and on HEAD_SHA)
+#   REPLACE_TAG (validate checked the tag is unrecorded, unused and on HEAD_SHA)
+# out: tagged, stopped, tag_object (the annotated tag object this run created)
 # out: tagged (true|false), stopped (true|false)
 # shellcheck disable=SC2153 # inputs come from the environment
 tag() {
@@ -680,14 +699,25 @@ tag() {
       return 0
     fi
   fi
+  local object ref
   if [[ "${REPLACE_TAG:-false}" == "true" ]]; then
     if [[ "$DRY_RUN" == "true" ]]; then
-      echo "[dry-run] would delete the tag $TAG (replace_unrecorded_tag)"
-    else
-      GH_TOKEN=$BRANCH_TOKEN gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" > /dev/null \
-        || fail "Cannot delete the tag $TAG"
-      echo "Deleted $TAG (replace_unrecorded_tag): created again below"
+      echo "[dry-run] would replace the tag $TAG by a new annotated tag at $HEAD_SHA (replace_unrecorded_tag)"
+      out tagged false
+      out stopped false
+      return 0
     fi
+    # one ref update: the tag is never missing, a failure leaves the old one in place
+    object=$(GH_TOKEN=$BRANCH_TOKEN gh api -X POST "repos/$GITHUB_REPOSITORY/git/tags" \
+      -f tag="$TAG" -f message="$TAG" -f object="$HEAD_SHA" -f type=commit --jq .sha) \
+      || fail "Cannot create the tag object $TAG: the old tag is unchanged, dispatch again"
+    GH_TOKEN=$BRANCH_TOKEN gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$object" -F force=true > /dev/null \
+      || fail "Cannot move refs/tags/$TAG to the new tag object: the old tag is unchanged, dispatch again"
+    echo "Replaced $TAG at $HEAD_SHA (replace_unrecorded_tag)"
+    out tag_object "$object"
+    out tagged true
+    out stopped false
+    return 0
   fi
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "[dry-run] would create the annotated tag $TAG at $HEAD_SHA"
@@ -695,7 +725,6 @@ tag() {
     out stopped false
     return 0
   fi
-  local object ref
   object=$(GH_TOKEN=$BRANCH_TOKEN gh api -X POST "repos/$GITHUB_REPOSITORY/git/tags" \
     -f tag="$TAG" -f message="$TAG" -f object="$HEAD_SHA" -f type=commit --jq .sha) \
     || fail "Cannot create the tag object $TAG"
@@ -704,6 +733,7 @@ tag() {
     || fail "Cannot create refs/tags/$TAG (does it already exist?)"
   [[ "$ref" == "refs/tags/$TAG" ]] || fail "Unexpected ref $ref for $TAG"
   echo "Tagged $TAG at $HEAD_SHA"
+  out tag_object "$object"
   out tagged true
   out stopped false
 }
@@ -835,14 +865,12 @@ record() {
   # shellcheck source=../../actions/release-bundle-status/bundle-s3.sh
   source "$SCRIPT_DIR/../../actions/release-bundle-status/bundle-s3.sh"
   bundle_s3_check_aws
-  # recorded by another run: the tag was replaced since that run (replace_unrecorded_tag), only the newest records
-  local rc_existing=0
-  bundle_s3_get_global "$prefix/repos/$repo.json" "$work/existing.json" || rc_existing=$?
-  if (( rc_existing == 0 )); then
-    [[ "$(jq -r '.run_url // ""' "$work/existing.json")" == "$run_url" ]] \
-      || fail "$TAG is already recorded for $repo by $(jq -r '.run_url // "another run"' "$work/existing.json"): nothing recorded nor dispatched by this run"
-  elif (( rc_existing != 3 )); then
-    fail "Cannot read s3://$BUCKET/$prefix/repos/$repo.json"
+  # the tag replaced by a later run (replace_unrecorded_tag): this run's plan is not the bundle's any more
+  if [[ -n "${TAG_OBJECT:-}" ]]; then
+    local current
+    current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha) || fail "Cannot read refs/tags/$TAG"
+    [[ "$current" == "$TAG_OBJECT" ]] \
+      || fail "$TAG was replaced by a later run (tag object $current, this run created $TAG_OBJECT): nothing recorded nor dispatched by this run"
   fi
   aws s3api put-object --bucket "$BUCKET" --key "$prefix/repos/$repo.json" --body "$work/repo.json" \
     --content-type application/json > /dev/null || fail "Cannot write s3://$BUCKET/$prefix/repos/$repo.json"
