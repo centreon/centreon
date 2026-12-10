@@ -519,7 +519,7 @@ validate() {
           errors+=("replace_unrecorded_tag: ${CHAIN[$i]} already joined $tag after $repo: start bundle $((latest + 1)) from $opener_repo")
         elif [[ "$role" == "opener" ]]; then
           # an earlier repository lost its branch since it opened N: N is not this repository's to open again
-          errors+=("replace_unrecorded_tag: ${CHAIN[$i]} opened $tag, $repo can't open it again: start bundle $((latest + 1)) from $repo")
+          errors+=("replace_unrecorded_tag: ${CHAIN[$i]} opened $tag and has no $BRANCH any more, $repo can't open it again: start bundle $((latest + 1)) from $repo")
         fi
       done
       # a run on the tag (started by hand, or by a tag made by hand) used it without any record
@@ -695,8 +695,7 @@ validate() {
 
 # in: BRANCH, BRANCH_EXISTS, BRANCH_BASE, HEAD_SHA, TAG, STOP_AFTER_BRANCH, DRY_RUN, GITHUB_REPOSITORY, BRANCH_TOKEN,
 #   REPLACE_TAG (validate checked the tag is unrecorded, unused and on HEAD_SHA)
-# out: tagged, stopped, tag_object (the annotated tag object this run created)
-# out: tagged (true|false), stopped (true|false)
+# out: tagged (true|false), stopped (true|false), tag_object (the annotated tag object this run created)
 # shellcheck disable=SC2153 # inputs come from the environment
 tag() {
   if [[ "$BRANCH_EXISTS" != "true" ]]; then
@@ -886,12 +885,16 @@ record() {
     fail "Cannot read s3://$BUCKET/$prefix/global-build-status.json"
   fi
   # the tag replaced by a later run (replace_unrecorded_tag): this run's plan is not the bundle's any more
-  if [[ -n "${TAG_OBJECT:-}" ]]; then
-    local current
+  [[ -n "${TAG_OBJECT:-}" ]] || fail "No tag object from job 1: nothing recorded nor dispatched"
+  local current attempt
+  # a ref just moved can read old for a few seconds
+  for attempt in 1 2 3; do
     current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha) || fail "Cannot read refs/tags/$TAG"
-    [[ "$current" == "$TAG_OBJECT" ]] \
-      || fail "$TAG was replaced by a later run (tag object $current, this run created $TAG_OBJECT): nothing recorded nor dispatched by this run"
-  fi
+    [[ "$current" != "$TAG_OBJECT" && "$attempt" -lt 3 ]] || break
+    sleep "${TAG_READ_RETRY_DELAY:-5}"
+  done
+  [[ "$current" == "$TAG_OBJECT" ]] \
+    || fail "$TAG was replaced by a later run (tag object $current, this run created $TAG_OBJECT): nothing recorded nor dispatched by this run. If this run made the replacement, re-run its failed jobs"
   # the global section first: it admits $repo (or refuses it, a bundle turned complete), nothing else is
   # written before; a re-run of this job overwrites its own section
   local status
