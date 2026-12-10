@@ -204,7 +204,7 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
         $qb->select('DISTINCT l.log_contact_id')
             ->from(self::TABLE_NAME, 'l');
 
-        $this->filterByCriteria($qb, new ActivityLogCriteria());
+        $this->filterByCriteria($qb, ActivityLogCriteria::unscoped());
         // a change made by the system is stored without a contact, as NULL or 0 depending on the writer
         $qb->andWhere('l.log_contact_id > 0');
 
