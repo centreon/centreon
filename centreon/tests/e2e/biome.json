@@ -1,7 +1,7 @@
 {
 	"extends": [
-		"../../packages/js-config/biome/biome.json",
-		"../../packages/js-config/biome/tests.json"
+		"../e2e-config/biome/biome.json",
+		"../e2e-config/biome/tests.json"
 	],
 	"linter": {
 		"enabled": true,
