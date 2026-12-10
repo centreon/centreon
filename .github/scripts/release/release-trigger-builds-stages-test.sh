@@ -290,6 +290,8 @@ check "a refused dispatch stops the sequence before the next stage" \
 new_repo "$REAL_MAPPING"; new_state
 run_dispatch testing cloud FULL "$REAL_MAPPING"
 check "runs are always listed on the tag, workflow_dispatch only" '[[ $RC == 0 ]] && ! grep -q "^BADLIST" "$FAKE/events"'
+check "the progress lines show the status and the conclusion of each run" \
+  'grep -q "stage 1: $FIRST_STAGED in_progress (attempt 1)" "$FAKE/out" && grep -q "stage 1: $FIRST_STAGED completed success (attempt 1)" "$FAKE/out"'
 
 # --- a run of the same workflow on another commit (same-named branch): not ours
 new_repo "$REAL_MAPPING"; new_state

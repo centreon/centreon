@@ -936,7 +936,7 @@ run_stage() {
       fi
       read -r id status conclusion attempt <<< "$run"
       if [[ "$status $conclusion $attempt" != "${seen[$wf]:-}" ]]; then
-        echo "$(date -u +%H:%M) stage $number: $wf $status${conclusion#-} (attempt $attempt) ${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/$id"
+        echo "$(date -u +%H:%M) stage $number: $wf $status$([[ "$conclusion" == "-" ]] || echo " $conclusion") (attempt $attempt) ${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/$id"
         seen[$wf]="$status $conclusion $attempt"
       fi
       if [[ "$status" != "completed" ]]; then
