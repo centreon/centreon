@@ -105,7 +105,7 @@ final readonly class ListActivityLogsProvider implements ProviderInterface
      */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): iterable
     {
-        $criteria = new ActivityLogCriteria();
+        $criteria = ActivityLogCriteria::unscoped();
         $pagination = $this->paginationResolver->resolve($operation, $context);
         if ($pagination instanceof Pagination) {
             $criteria = $criteria->withPagination($pagination);
