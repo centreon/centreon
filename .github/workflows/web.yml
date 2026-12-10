@@ -1259,13 +1259,9 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          # -slim: deprecated alias of the same image, for consumers of the published
-          # @centreon/js-config / @centreon/e2e-config, whose startContainers() defaults to useSlim = true.
-          # Remove once no consumer pins a version with useSlim.
           # fork PRs cannot push: their image is only named for the local archive
           images: |
             name=docker.centreon.com/centreon/${{ env.project }}-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork != true }}
-            name=docker.centreon.com/centreon/${{ env.project }}-slim-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork != true }}
             name=ghcr.io/centreon/${{ env.project }}-${{ matrix.operating_system }}-test,enable=${{ github.event.pull_request.head.repo.fork != true }}
             name=${{ env.project }}-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork == true }}
           tags: |
