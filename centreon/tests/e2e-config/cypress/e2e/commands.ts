@@ -22,11 +22,7 @@ const apiLoginV2 = '/centreon/authentication/providers/configurations/local';
 
 const artifactIllegalCharactersMatcher = /[,\s/|<>*?:"]/g;
 
-// Consumers still on Cypress < 15.10, or keeping these values in env, fall
-// back to Cypress.env(). Remove once every consumer reads them from expose.
-const exposedValue = (name: string) =>
-  (typeof Cypress.expose === 'function' ? Cypress.expose(name) : undefined) ??
-  Cypress.env(name);
+const exposedValue = (name: string) => Cypress.expose(name);
 
 interface GetByLabelProps {
   label: string;
