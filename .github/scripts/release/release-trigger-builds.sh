@@ -403,6 +403,11 @@ validate() {
           [[ "$(jq --arg r "$r" '(.repos // {}) | has($r)' "$global")" == "true" ]] || unrecorded+=" $r"
         done
         pending=$(jq -r '([.repos[]?.expected[]?] | unique) - (.components | keys) | join(" ")' "$global")
+        # tagged in a complete bundle without a record: a late join refused by its job 2, nothing to wait for
+        if [[ -n "$unrecorded" && "$(jq -r '.status // ""' "$global")" == "complete" ]]; then
+          echo "::warning::Bundle $prefix-$latest is complete; tagged without a record in:$unrecorded (late join refused): not waited for"
+          unrecorded=""
+        fi
         if [[ -n "$unrecorded" ]]; then
           finding="Bundle $prefix-$latest is tagged but not recorded yet in:$unrecorded."
           if [[ "$abandon" == "true" ]]; then
@@ -463,6 +468,10 @@ validate() {
       local rc=0
       read_global "$global" "$root/$scope/$major/$type/$number/$latest/global-build-status.json" || rc=$?
       if (( rc == 0 )); then
+        # a complete bundle is closed: what it holds never changes after its first complete (MON-219380)
+        if [[ "$(jq -r '.status // ""' "$global")" == "complete" ]]; then
+          errors+=("Bundle $prefix-$latest is complete: it takes no new repository. To add $repo, start bundle $((latest + 1)) from ${upstream[0]} (it then waits for every repository having $BRANCH)")
+        fi
         for r in "${upstream[@]}"; do
           if [[ "$(jq --arg r "$r" '.repos | has($r)' "$global")" != "true" ]]; then
             errors+=("$r has no record in bundle $prefix-$latest: re-run the failed jobs of its release-trigger-builds")
@@ -786,6 +795,17 @@ record() {
   # shellcheck source=../../actions/release-bundle-status/bundle-s3.sh
   source "$SCRIPT_DIR/../../actions/release-bundle-status/bundle-s3.sh"
   bundle_s3_check_aws
+  # a complete bundle is closed (MON-219380): checked again here, it may have turned complete since job 1
+  local rc_global=0
+  bundle_s3_get_global "$prefix/global-build-status.json" "$work/global.json" || rc_global=$?
+  if (( rc_global == 0 )); then
+    if [[ "$(jq -r '.status // ""' "$work/global.json")" == "complete" \
+          && "$(jq --arg r "$repo" '(.repos // {}) | has($r)' "$work/global.json")" != "true" ]]; then
+      fail "Bundle $TAG turned complete since job 1 of this run: it takes no new repository. Nothing recorded nor dispatched; to add $repo, start the next bundle from the first repository of the chain having $BRANCH"
+    fi
+  elif (( rc_global != 3 )); then
+    fail "Cannot read s3://$BUCKET/$prefix/global-build-status.json"
+  fi
   aws s3api put-object --bucket "$BUCKET" --key "$prefix/repos/$repo.json" --body "$work/repo.json" \
     --content-type application/json > /dev/null || fail "Cannot write s3://$BUCKET/$prefix/repos/$repo.json"
   bundle_s3_put_event "$prefix/events/$(date -u +%Y%m%dT%H%M%SZ)_${repo}_trigger_${GITHUB_RUN_ID:-0}-${GITHUB_RUN_ATTEMPT:-1}.json" \
