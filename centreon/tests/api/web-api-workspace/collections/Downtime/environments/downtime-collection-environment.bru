@@ -1,21 +1,13 @@
 vars {
-  DowntimeHostName: Centreon-Server
-  downtimeWaitMs: 20000
-  DowntimeToken: qa-downtime-1796829266992
-  DowntimeStart: 2026-12-09T15:14:26Z
-  DowntimeTomorrowEnd: 2026-12-10T15:14:26Z
-  @number
-  DowntimeTomorrowEndTimestamp: 1796915666
-  DowntimeFiveDaysEnd: 2026-12-14T15:14:26Z
-  DowntimeThresholdDate: 2026-12-12
-  @number
-  DowntimeThresholdTimestamp: 1797088466
-  @number
-  Host1Id: 14
-  @number
-  Service1Id: 19
-  @number
-  Downtime1Id: 9
-  @number
-  Downtime2Id: 10
+  CommandName: test-downtime-command
+  CommandLine: $CENTREON_PLUGINS$/centreon_dummy.pl --mode=status
+  HostTemplate1Name: test-downtime-host-template
+  HostTemplate1Alias: Test Downtime Host Template
+  ServiceTemplate1Name: test-downtime-service-template
+  ServiceTemplate1Alias: Test Downtime Service Template
+  Host1Name: test-downtime-host
+  Host1Alias: Test Downtime Host
+  Service1Name: test-downtime-service
+  monitoringWaitMs: 60000
+  downtimeWaitMs: 60000
 }

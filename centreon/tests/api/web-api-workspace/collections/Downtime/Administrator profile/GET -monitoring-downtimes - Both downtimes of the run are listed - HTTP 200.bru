@@ -1,13 +1,38 @@
 meta {
   name: GET /monitoring/downtimes - Both downtimes of the run are listed - HTTP 200
   type: http
-  seq: 7
+  seq: 13
 }
 
 get {
   url: {{baseUrlWeb}}/monitoring/downtimes?search={"comment":{"$rg":"^{{DowntimeToken}}"}}&sort_by={"end_time":"ASC"}
   body: none
   auth: inherit
+}
+
+script:post-response {
+  // The engine reports downtimes asynchronously: poll until it shows up
+  const timeoutMs = parseInt(bru.getEnvVar("downtimeWaitMs")) || 60000;
+  const search = JSON.stringify({ comment: { $rg: "^" + bru.getEnvVar("DowntimeToken") } });
+  const url = bru.interpolate("{{baseUrlWeb}}/monitoring/downtimes?search=") + encodeURIComponent(search) + "&sort_by=" + encodeURIComponent(JSON.stringify({ end_time: "ASC" }));
+  const isReady = (body) => (body.result || []).length === 2;
+  const start = Date.now();
+  let body = res.getBody();
+  while (!isReady(body) && Date.now() - start < timeoutMs) {
+    await bru.sleep(2000);
+    try {
+      const response = await bru.sendRequest({
+        method: "GET",
+        url,
+        headers: { "X-AUTH-TOKEN": bru.interpolate("{{authToken}}") },
+        timeout: 10000
+      });
+      body = response.data;
+    } catch (error) {
+      throw new Error(`Polling ${url} failed after ${Date.now() - start} ms: ${error.message}`);
+    }
+  }
+  res.setBody(body);
 }
 
 assert {
