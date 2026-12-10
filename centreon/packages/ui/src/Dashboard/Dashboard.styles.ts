@@ -162,6 +162,9 @@ export const useDashboardItemStyles = makeStyles<{ hasHeader: boolean }>()(
         : '100%'
     },
     widgetHeader: {
+      backgroundColor: theme.palette.background.default,
+      borderTopLeftRadius: theme.spacing(1),
+      borderTopRightRadius: theme.spacing(1),
       padding: theme.spacing(0, 1.5),
       position: 'relative'
     },

@@ -9,7 +9,7 @@ export const useDashboardsPageStyles = makeStyles()((theme) => ({
   titleDescription: {
     color: theme.palette.header.page.description,
     fontSize: '14px',
-    marginLeft: '20px'
+    marginLeft: theme.spacing(3)
   },
   titleGroup: {
     alignItems: 'baseline',
@@ -24,7 +24,7 @@ export const useDashboardsPageStyles = makeStyles()((theme) => ({
   },
   titleText: {
     color: theme.palette.header.page.title,
-    fontSize: '22px',
+    fontSize: '20px',
     fontWeight: 700,
     whiteSpace: 'nowrap'
   }

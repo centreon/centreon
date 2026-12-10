@@ -12,7 +12,7 @@ export const usePanelHeaderStyles = makeStyles()((theme) => ({
     whiteSpace: 'nowrap'
   },
   panelActionsIcons: {
-    columnGap: theme.spacing(2),
+    columnGap: theme.spacing(1.5),
     display: 'flex',
     flexDirection: 'row',
     marginRight: theme.spacing(1)
@@ -27,7 +27,7 @@ export const usePanelHeaderStyles = makeStyles()((theme) => ({
   },
   panelHeader: {
     '& span': {
-      fontSize: theme.typography.body1.fontSize,
+      fontSize: '14px',
       fontWeight: theme.typography.fontWeightMedium,
       lineHeight: 1
     },
@@ -43,7 +43,7 @@ export const usePanelHeaderStyles = makeStyles()((theme) => ({
   panelLastRefresh: {
     color: theme.palette.text.disabled,
     cursor: 'pointer',
-    fontSize: '0.65rem',
+    fontSize: '12px',
     whiteSpace: 'nowrap'
   },
   panelResourceLink: {
@@ -57,7 +57,7 @@ export const usePanelHeaderStyles = makeStyles()((theme) => ({
     transition: theme.transitions.create(['opacity', 'box-shadow'])
   },
   panelTitle: {
-    fontSize: '1.1rem',
+    fontSize: '14px',
     fontWeight: theme.typography.fontWeightMedium,
     overflow: 'hidden',
     textOverflow: 'ellipsis',

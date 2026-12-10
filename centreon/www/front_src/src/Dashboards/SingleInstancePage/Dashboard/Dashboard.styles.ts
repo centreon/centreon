@@ -21,7 +21,7 @@ export const useDashboardStyles = makeStyles()((theme) => ({
     alignItems: 'center',
     display: 'flex',
     flexDirection: 'row',
-    gap: theme.spacing(2)
+    gap: theme.spacing(1.5)
   },
   headerActionButton: {
     '&:hover': {
@@ -30,7 +30,7 @@ export const useDashboardStyles = makeStyles()((theme) => ({
     alignItems: 'center',
     backgroundColor: theme.palette.background.paper,
     border: `1px solid ${theme.palette.divider}`,
-    borderRadius: '6px',
+    borderRadius: theme.spacing(0.5),
     color: theme.palette.primary.main,
     display: 'inline-flex',
     justifyContent: 'center'
@@ -38,7 +38,7 @@ export const useDashboardStyles = makeStyles()((theme) => ({
   headerActionsRow: {
     '& > span': {
       display: 'flex',
-      gap: theme.spacing(1)
+      gap: theme.spacing(1.5)
     },
     '&[data-fullscreen="true"]': {
       '&:hover': {
@@ -49,7 +49,7 @@ export const useDashboardStyles = makeStyles()((theme) => ({
     },
     alignItems: 'center',
     display: 'flex',
-    gap: theme.spacing(2),
+    gap: theme.spacing(1.5),
     justifyContent: 'flex-end'
   },
   headerRow: {
@@ -78,7 +78,7 @@ export const useDashboardStyles = makeStyles()((theme) => ({
   },
   titleText: {
     color: theme.palette.header.page.title,
-    fontSize: '22px',
+    fontSize: '20px',
     fontWeight: 700,
     whiteSpace: 'nowrap'
   }
