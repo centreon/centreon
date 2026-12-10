@@ -5,7 +5,7 @@ Which logger to use, on which channel, at which level, and how to keep secrets o
 ## Rules
 
 - **`src/App`** logs only from its Infrastructure layer; a repository never logs, it lets the failure propagate ([ADR-0055](../adr/0055-apip-log-only-from-the-src-app-infrastructure-layer.md)). A handler failure needs no log call: `LoggingMiddleware` logs every bus dispatch. Inject a `Psr\Log\LoggerInterface`; for a dedicated channel, `#[Autowire(service: 'monolog.logger.<channel>')]`.
-- **`src/Core`** logs only from the presenter, through the `Adaptation\Log` factories: see [`src/Core` request flow](../../../src/Core/ARCHITECTURE.md#request-flow) ([ADR-0016](../adr/0016-core-log-src-core-through-adaptation-logger.md), [ADR-0057](../adr/0057-core-log-only-from-the-src-core-infrastructure-layer.md)).
+- **`src/Core`** logs only from its Infrastructure layer (a use-case failure: from the presenter), through the `Adaptation\Log` factories: see [`src/Core` request flow](../../../src/Core/ARCHITECTURE.md#request-flow) ([ADR-0016](../adr/0016-core-log-src-core-through-adaptation-logger.md), [ADR-0057](../adr/0057-core-log-only-from-the-src-core-infrastructure-layer.md)).
 - **Legacy code** logs through `Adaptation\Log\Logger::create()` or a dedicated facade ([ADR-0017](../adr/0017-legacy-log-legacy-code-through-adaptation-logger.md)). `CentreonLog`, `CentreonUserLog` and `Centreon\Domain\Log\LoggerTrait` are deprecated: no new call.
 - **A secret** a command or query carries is marked `#[Sensitive]` ([ADR-0026](../adr/0026-apip-mark-every-secret-sensitive.md)). A direct log call logs identifiers, never the object that carries a secret.
 - **Pass an exception** under the `exception` key of the context, never in the message: the pipeline formats its chain.
@@ -39,7 +39,7 @@ How the providers work: [`auth-provider.md`](auth-provider.md).
 - `loginFailure` and `tokenRefreshFailure` are `WARNING`, not `ERROR`.
 - `$userId` is `null` until the contact is resolved; never a fake `0`. `$provider` is an `AuthProviderEnum` case, never a string.
 - `loginSuccess` for OpenID, SAML and WebSSO is emitted once by the `Login` use case; local and LDAP success is logged by the legacy `centreonAuth` path.
-- Example: [`OpenIdProvider`](../../../src/Core/Security/Authentication/Domain/Provider/OpenIdProvider.php).
+- Example: [`WebSSO`](../../../src/Core/Security/Authentication/Infrastructure/Provider/WebSSO.php).
 
 ## Upgrade scripts
 
