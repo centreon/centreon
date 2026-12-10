@@ -6,6 +6,7 @@ import './commands/configuration';
 import './commands/monitoring';
 
 import { CopyToContainerContentType, PatternType } from './enums';
+import type { ExecOnHostResult } from './exec-on-host';
 
 import installLogsCollector from 'cypress-terminal-report/src/installLogsCollector';
 
@@ -60,12 +61,20 @@ Cypress.Commands.add(
 
 Cypress.Commands.add(
   'execOnHost',
-  (command: string, options?: ExecOnHostOptions): Cypress.Chainable<ExecOnHostResult> =>
-    cy.task(
+  (command: string, options?: ExecOnHostOptions): Cypress.Chainable<ExecOnHostResult> => {
+    const timeout = options?.timeout ?? Cypress.config('taskTimeout');
+
+    // The task kills the command first, so its error reaches the test.
+    return cy.task(
       'execOnHost',
-      { command, failOnNonZeroExit: options?.failOnNonZeroExit ?? true },
-      { timeout: options?.timeout }
-    )
+      {
+        command,
+        failOnNonZeroExit: options?.failOnNonZeroExit ?? true,
+        timeout
+      },
+      { timeout: timeout + 5000 }
+    );
+  }
 );
 
 Cypress.Commands.add('getWebVersion', (): Cypress.Chainable => {
@@ -1043,12 +1052,6 @@ Cypress.Commands.add('insertDashboardWithDoubleWidget', (dashboardBody, patchBod
 interface ExecOnHostOptions {
   failOnNonZeroExit?: boolean;
   timeout?: number;
-}
-
-interface ExecOnHostResult {
-  code: number;
-  stderr: string;
-  stdout: string;
 }
 
 declare global {
