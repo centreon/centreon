@@ -24,29 +24,35 @@ declare(strict_types=1);
 namespace App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog;
 
 use App\ActivityLogging\Domain\Aggregate\ActionEnum;
-use App\ActivityLogging\Domain\Aggregate\ActivityLog;
 use App\ActivityLogging\Domain\Aggregate\Actor;
+use App\ActivityLogging\Domain\Aggregate\ServiceParentTypeEnum;
 use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogActorOutput;
 use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogResource;
 use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogTargetOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogTargetParentOutput;
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
- * The log as recorded: the target keeps its logged name and has no parent, the actor has no name, a mass change
- * is shown as an update.
- *
- * @implements TransformerInterface<ActivityLog, ActivityLogResource>
+ * @implements TransformerInterface<ResolvedActivityLog, ActivityLogResource>
  */
 final readonly class ActivityLogResourceTransformer implements TransformerInterface
 {
     public function transform(mixed $from): ActivityLogResource
     {
+        $log = $from->log;
+        $parentType = $from->target->parentType;
+
         return new ActivityLogResource(
-            id: $from->id()->value,
-            date: $from->performedAt,
-            action: self::shownAction($from->action),
-            target: new ActivityLogTargetOutput($from->target->id->value, $from->target->type, $from->target->name->value),
-            actor: $from->actor instanceof Actor ? new ActivityLogActorOutput($from->actor->id->value) : null,
+            id: $log->id()->value,
+            date: $log->performedAt,
+            action: self::shownAction($log->action),
+            target: new ActivityLogTargetOutput(
+                $log->target->id->value,
+                $log->target->type,
+                $from->target->name->value,
+                $parentType instanceof ServiceParentTypeEnum ? new ActivityLogTargetParentOutput($parentType, $from->target->parentNames) : null,
+            ),
+            actor: $log->actor instanceof Actor ? new ActivityLogActorOutput($log->actor->id->value, $from->actorName) : null,
         );
     }
 

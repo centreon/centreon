@@ -119,7 +119,7 @@ use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ListActivit
         ),
     ],
 )]
-final class ActivityLogResource
+final readonly class ActivityLogResource
 {
     public function __construct(
         #[ApiProperty(identifier: true)]

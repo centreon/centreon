@@ -28,7 +28,6 @@ use ApiPlatform\State\ProviderInterface;
 use App\ActivityLogging\Domain\Aggregate\ActionEnum;
 use App\ActivityLogging\Domain\Aggregate\ActivityLog;
 use App\ActivityLogging\Domain\Aggregate\ActorId;
-use App\ActivityLogging\Domain\Aggregate\ResolvedTarget;
 use App\ActivityLogging\Domain\Aggregate\ServiceParent;
 use App\ActivityLogging\Domain\Aggregate\ServiceParentTypeEnum;
 use App\ActivityLogging\Domain\Aggregate\TargetId;
@@ -38,10 +37,7 @@ use App\ActivityLogging\Domain\Repository\ActivityLogRepository;
 use App\ActivityLogging\Domain\Repository\Criteria\ActivityLogCriteria;
 use App\ActivityLogging\Domain\Repository\ServiceParentRepository;
 use App\ActivityLogging\Domain\Service\ServiceParentResolver;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogActorOutput;
 use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogResource;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogTargetOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogTargetParentOutput;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
@@ -85,7 +81,7 @@ final readonly class ListActivityLogsProvider implements ProviderInterface
     private const DATE_TIME_PATTERN = '/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?(Z|[+-](?:0\d|1[0-3]):?[0-5]\d|[+-]14:?00)?$/';
 
     /**
-     * @param TransformerInterface<ActivityLog, ActivityLogResource> $transformer
+     * @param TransformerInterface<ResolvedActivityLog, ActivityLogResource> $transformer
      */
     public function __construct(
         #[Autowire(service: ActivityLogResourceTransformer::class)]
@@ -271,18 +267,11 @@ final readonly class ListActivityLogsProvider implements ProviderInterface
 
         $resources = [];
         foreach ($logs as $log) {
-            $resource = $this->transformer->transform($log);
-            $resolved = $this->serviceParentResolver->resolve($log->target, $parents[$log->target->id->value] ?? null, $hostNames, $hostGroupNames);
-            $resource->target = new ActivityLogTargetOutput(
-                $log->target->id->value,
-                $log->target->type,
-                $resolved->name->value,
-                $this->parentOutput($resolved),
-            );
-            if ($resource->actor instanceof ActivityLogActorOutput) {
-                $resource->actor = new ActivityLogActorOutput($resource->actor->id, $actorNames[$resource->actor->id]->value ?? null);
-            }
-            $resources[] = $resource;
+            $resources[] = $this->transformer->transform(new ResolvedActivityLog(
+                $log,
+                $this->serviceParentResolver->resolve($log->target, $parents[$log->target->id->value] ?? null, $hostNames, $hostGroupNames),
+                $log->actor !== null ? ($actorNames[$log->actor->id->value]->value ?? null) : null,
+            ));
         }
 
         return $resources;
@@ -340,12 +329,5 @@ final readonly class ListActivityLogsProvider implements ProviderInterface
         }
 
         return [$hostNames, $hostGroupNames];
-    }
-
-    private function parentOutput(ResolvedTarget $resolved): ?ActivityLogTargetParentOutput
-    {
-        return $resolved->parentType instanceof ServiceParentTypeEnum
-            ? new ActivityLogTargetParentOutput($resolved->parentType, $resolved->parentNames)
-            : null;
     }
 }
