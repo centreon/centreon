@@ -78,6 +78,7 @@ const buildMetaServiceEventCountQuery = (): string =>
 const engineCommandFile = '/var/lib/centreon-engine/rw/centengine.cmd';
 
 // The submit results API ignores meta-services: write to the engine command file.
+// Fail fast when the pipe is missing or not read, instead of blocking the exec.
 const buildSubmitCriticalMetaServiceResultCommand = (
   serviceDescription: string
 ): string =>
@@ -87,7 +88,7 @@ const buildSubmitCriticalMetaServiceResultCommand = (
   ]
     .map(
       (engineCommand) =>
-        `echo "[$(date +%s)] ${engineCommand}" > ${engineCommandFile}`
+        `test -p ${engineCommandFile} && timeout 5 bash -c 'echo "[$(date +%s)] ${engineCommand}" > ${engineCommandFile}'`
     )
     .join(' && ');
 

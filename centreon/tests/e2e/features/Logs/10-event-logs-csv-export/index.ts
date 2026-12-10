@@ -152,11 +152,10 @@ When(
 When(
   'the administrator exports the event logs of the meta-service {string} as CSV',
   (identifier: string) => {
-    const { hostId } = getMetaServiceSelector('first');
+    const { hostId, serviceId } = getMetaServiceSelector('first');
+    const id = identifier.replace('{serviceId}', String(serviceId));
 
-    exportEventLogsAsCsv({ selection: `MS_${hostId}_${identifier}` }).as(
-      'csvExport'
-    );
+    exportEventLogsAsCsv({ selection: `MS_${hostId}_${id}` }).as('csvExport');
   }
 );
 

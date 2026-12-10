@@ -27,10 +27,11 @@ Feature: Event Logs CSV export
     Then the CSV file contains no event
 
     Examples:
-      | identifier |
-      | abc        |
-      | 0          |
-      | 4.2        |
+      | identifier     |
+      | abc            |
+      | {serviceId}abc |
+      | {serviceId}.5  |
+      | 0) OR (1=1     |
 
   Scenario: A user without access to the Event Logs page cannot export the event logs
     Given a restricted user is granted access to the Resources Status page only
