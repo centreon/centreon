@@ -5,12 +5,16 @@ import 'cypress-wait-until';
 import './commands/configuration';
 import './commands/monitoring';
 
+import { CopyToContainerContentType, PatternType } from './enums';
+
 import installLogsCollector from 'cypress-terminal-report/src/installLogsCollector';
 
 installLogsCollector({
   commandTimings: 'seconds',
   enableExtendedCollector: true
 });
+
+export { CopyToContainerContentType, PatternType };
 
 const apiBase = '/centreon/api';
 const apiActionV1 = `${apiBase}/index.php`;
@@ -23,13 +27,6 @@ const artifactIllegalCharactersMatcher = /[,\s/|<>*?:"]/g;
 const exposedValue = (name: string) =>
   (typeof Cypress.expose === 'function' ? Cypress.expose(name) : undefined) ??
   Cypress.env(name);
-
-export enum PatternType {
-  contains = '*',
-  endsWith = '$',
-  equals = '',
-  startsWith = '^'
-}
 
 interface GetByLabelProps {
   label: string;
@@ -272,11 +269,6 @@ Cypress.Commands.add(
     });
   }
 );
-
-export enum CopyToContainerContentType {
-  Directory = 'directory',
-  File = 'file'
-}
 
 interface CopyToContainerProps {
   destination: string;
