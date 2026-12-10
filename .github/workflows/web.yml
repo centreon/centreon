@@ -925,6 +925,9 @@ jobs:
         env:
           REGISTRY: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
           IMAGE: ${{ env.project }}-${{ matrix.operating_system }}
+          # -slim: deprecated alias of the same image, for consumers of the published
+          # @centreon/js-config, whose startContainers() defaults to useSlim = true.
+          # Remove once no consumer pins a version with useSlim.
           SLIM_IMAGE: ${{ env.project }}-slim-${{ matrix.operating_system }}
           TAG: ${{ steps.image_tag.outputs.tag }}
           ADDITIONAL: ${{ steps.image_tag.outputs.additional_tag }}
@@ -957,7 +960,7 @@ jobs:
           tags: ${{ steps.docker_tags.outputs.tags }}
 
       # single-platform push (no index, no attestation): one ghcr version per tag; fatal, the tags are mutable
-      - name: Push slim image to ghcr.io
+      - name: Push web image to ghcr.io
         if: ${{ github.event.pull_request.head.repo.fork != true }}
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -967,8 +970,8 @@ jobs:
           REGISTRY_URL: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
         run: |
           set -euo pipefail
-          SRC="$REGISTRY_URL/$project-slim-$OPERATING_SYSTEM"
-          DST="ghcr.io/centreon/$project-slim-$OPERATING_SYSTEM-test"
+          SRC="$REGISTRY_URL/$project-$OPERATING_SYSTEM"
+          DST="ghcr.io/centreon/$project-$OPERATING_SYSTEM-test"
           for tag in "$IMAGE_TAG" $ADDITIONAL_TAG; do
             docker tag "$SRC:$IMAGE_TAG" "$DST:$tag"
             pushed=false
@@ -991,24 +994,24 @@ jobs:
         shell: bash
 
       # fork PRs only: they cannot push to ghcr.io (run_id in the key: never a stale image)
-      - name: Store slim image in local archive
+      - name: Store web image in local archive
         if: ${{ github.event.pull_request.head.repo.fork == true }}
         env:
           OPERATING_SYSTEM: ${{ matrix.operating_system }}
           IMAGE_TAG: ${{ steps.image_tag.outputs.tag }}
           REGISTRY_URL: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
         run: |
-          docker tag "$REGISTRY_URL/$project-slim-$OPERATING_SYSTEM:$IMAGE_TAG" "$project-slim-$OPERATING_SYSTEM:$IMAGE_TAG"
+          docker tag "$REGISTRY_URL/$project-$OPERATING_SYSTEM:$IMAGE_TAG" "$project-$OPERATING_SYSTEM:$IMAGE_TAG"
           mkdir -p docker-image
-          docker save --output "./docker-image/$project-slim-$OPERATING_SYSTEM.tar" "$project-slim-$OPERATING_SYSTEM:$IMAGE_TAG"
+          docker save --output "./docker-image/$project-$OPERATING_SYSTEM.tar" "$project-$OPERATING_SYSTEM:$IMAGE_TAG"
         shell: bash
 
-      - name: Store slim image in cache
+      - name: Store web image in cache
         if: ${{ github.event.pull_request.head.repo.fork == true }}
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: ./docker-image
-          key: docker-image-${{ env.project }}-slim-${{ matrix.operating_system }}-${{ steps.image_tag.outputs.additional_tag || steps.image_tag.outputs.tag }}-${{ github.run_id }}
+          key: docker-image-${{ env.project }}-${{ matrix.operating_system }}-${{ steps.image_tag.outputs.additional_tag || steps.image_tag.outputs.tag }}-${{ github.run_id }}
 
   # safety net: copies the image from the internal registry if its tag is missing on ghcr.io
   web-image-to-ghcr:
@@ -1033,7 +1036,7 @@ jobs:
           REGISTRY_URL: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
           REGISTRY_USERNAME: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
           REGISTRY_PASSWORD: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
-          IMAGE_NAME: centreon-web-slim-${{ matrix.operating_system }}
+          IMAGE_NAME: centreon-web-${{ matrix.operating_system }}
           IMAGE_TAG: ${{ needs.dockerize.outputs.image_tag }}
         run: |
           set -euo pipefail
@@ -1112,7 +1115,7 @@ jobs:
     uses: ./.github/workflows/bruno-api-test.yml
     with:
       collection_path: centreon/tests/api/web-api-workspace/collections
-      image_name: centreon-web-slim
+      image_name: centreon-web
       operating_system: ${{ matrix.operating_system }}
       database_image: bitnamilegacy/${{ matrix.database }}
       major_version: ${{ needs.get-environment.outputs.major_version }}
@@ -1124,7 +1127,7 @@ jobs:
       minor_version: ${{ needs.get-environment.outputs.minor_version }}
       database_name: ${{ matrix.database }}
       upload_artifacts: ${{ contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
-      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-slim-{0}-test', matrix.operating_system) || '' }}
+      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-{0}-test', matrix.operating_system) || '' }}
     secrets:
       registry_username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
       registry_password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
@@ -1178,7 +1181,7 @@ jobs:
       database_name: ${{ matrix.database }}
       is_cloud: ${{ needs.get-environment.outputs.is_cloud }}
       is_nightly: ${{ needs.get-environment.outputs.is_nightly }}
-      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-slim-{0}-test', matrix.operating_system) || '' }}
+      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-{0}-test', matrix.operating_system) || '' }}
     secrets:
       registry_username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
       registry_password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
