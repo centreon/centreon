@@ -45,7 +45,7 @@ final readonly class ActivityLogResourceTransformer implements TransformerInterf
         return new ActivityLogResource(
             id: $log->id()->value,
             date: $log->performedAt,
-            action: self::shownAction($log->action),
+            action: $this->shownAction($log->action),
             target: new ActivityLogTargetOutput(
                 $log->target->id->value,
                 $log->target->type,
@@ -59,7 +59,7 @@ final readonly class ActivityLogResourceTransformer implements TransformerInterf
     /**
      * A mass change records the same kind of change as an update: the API does not tell them apart.
      */
-    public static function shownAction(ActionEnum $action): ActionEnum
+    private function shownAction(ActionEnum $action): ActionEnum
     {
         return $action === ActionEnum::MassChange ? ActionEnum::Update : $action;
     }
