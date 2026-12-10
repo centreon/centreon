@@ -8,6 +8,7 @@ import {
   getCentreonPreviousMajorVersion,
   getWebDependenciesImage,
   installCentreon,
+  isOsAvailableInMajorVersion,
   localPackageDirectory,
   setCentralBrokerDaemonCommand
 } from '../common';
@@ -133,6 +134,14 @@ Given(
         major_version,
         majorVersionDistance[majorVersionFromExpression]
       ).then((majorVersionFrom) => {
+        if (!isOsAvailableInMajorVersion(majorVersionFrom)) {
+          cy.log(
+            `Centreon ${majorVersionFrom} has no ${Cypress.expose('WEB_IMAGE_OS')} build; upgrade from it is not testable on this OS.`
+          );
+
+          return cy.wrap('skipped');
+        }
+
         cy.task(
           'logVersion',
           `Upgrading from major ${majorVersionFrom} to ${major_version}`

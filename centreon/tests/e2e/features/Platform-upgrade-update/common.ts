@@ -76,6 +76,28 @@ const getCentreonPreviousMajorVersion = (
 const getWebDependenciesImage = (majorVersion: string): string =>
   `ghcr.io/centreon/centreon/centreon-web-dependencies-collect:${majorVersion}-${Cypress.expose('WEB_IMAGE_OS')}`;
 
+// AlmaLinux 10 and Debian trixie first shipped with Centreon 26.10. Older majors
+// have no dependencies image for these OSes, so a platform upgrade starting from
+// one of them cannot be tested there and the scenario is skipped (pending).
+const osEarliestMajorVersion: Record<string, string> = {
+  alma10: '26.10',
+  trixie: '26.10'
+};
+
+const isOsAvailableInMajorVersion = (majorVersion: string): boolean => {
+  const earliestMajorVersion =
+    osEarliestMajorVersion[Cypress.expose('WEB_IMAGE_OS')];
+
+  if (earliestMajorVersion === undefined) {
+    return true;
+  }
+
+  const [year, month] = parseMajorVersion(majorVersion);
+  const [earliestYear, earliestMonth] = parseMajorVersion(earliestMajorVersion);
+
+  return year * 100 + month >= earliestYear * 100 + earliestMonth;
+};
+
 const getCentreonMinorVersions = (
   majorVersion: string,
   includeUnstable = false
@@ -891,6 +913,7 @@ export {
   getWebDependenciesImage,
   insertResources,
   installCentreon,
+  isOsAvailableInMajorVersion,
   localPackageDirectory,
   setCentralBrokerDaemonCommand,
   updatePlatformPackages
