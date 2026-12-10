@@ -6,7 +6,7 @@
 # Env: the image variables of the start step (MYSQL_IMAGE, WEB_IMAGE, OPENID_IMAGE, SAML_IMAGE),
 # and GHCR_TOKEN (optional) to log in to ghcr.io.
 # With a step definitions dir, the profiles and the web image are read from the
-# cy.startContainers() options (profiles, moduleName, useSlim), as js-config cypress/e2e/commands.ts
+# cy.startContainers() options (profiles, moduleName), as js-config cypress/e2e/commands.ts
 # does; WEB_IMAGE_OS and WEB_IMAGE_TAG are then required.
 # WEB_IMAGE_GHCR (optional, full ref of <web image name>-test on ghcr.io): when it matches
 # WEB_IMAGE, the web image is pulled from ghcr.io only and retagged as WEB_IMAGE.
