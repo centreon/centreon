@@ -56,12 +56,11 @@ jobs:
       # Generate Test Plan summary for Jira
       # -------------------------------
       - name: Generate Test Plan summary
-        id: jira-generate-summary
-        uses: ./.github/actions/jira-generate-summary
+        id: test-plan-summary
+        uses: centreon/github-actions/xray/test-plan-summary@xray/v1
         with:
           major_version: ${{ inputs.major_version }}
           project_type: OSS
-          type_summary: TEST_PLAN
 
       # -------------------------------
       # Prepare GraphQL variables
@@ -72,7 +71,7 @@ jobs:
         with:
           project_key: "MON"
           issue_type: "Test Plan"
-          summary: "${{ steps.jira-generate-summary.outputs.summary }}"
+          summary: "${{ steps.test-plan-summary.outputs.summary }}"
           limit: "1"
 
       # -------------------------------
