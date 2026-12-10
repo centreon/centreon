@@ -11,6 +11,10 @@ CHAIN=(centreon-collect centreon centreon-modules)
 LABELS_VALUE=system,database
 YQ=${YQ:-yq}
 UNMAPPED_SHOWN=50
+# staged dispatch ("stages" of the mapping): a failed run gets its failed jobs re-run until this many attempts
+STAGE_MAX_ATTEMPTS=${STAGE_MAX_ATTEMPTS:-4}
+STAGE_POLL_SECONDS=${STAGE_POLL_SECONDS:-60}
+STAGE_WAIT_MINUTES=${STAGE_WAIT_MINUTES:-300}
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 
 out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
@@ -197,10 +201,16 @@ check_mapping() {
     and ((.full_extras // []) | type == "array" and all(.[];
           (.workflow | type == "string") and (.bundle_component | type == "string" or . == null)
           and ((has("paths") | not)
-               or (.paths | type == "array" and length > 0 and all(.[]; type == "string" and length > 0)))))
+               or (.paths | type == "array" and length > 0 and all(.[]; type == "string" and length > 0)))
+          and ((.regular // false) | type == "boolean")))
     and ((.components | keys) as $keys | all(.full_extras[]?; extra_key | IN($keys[]) | not))
     and ([.full_extras[]? | extra_key] | length == (unique | length))
     and ((.testing_tag_builds // false) | type == "boolean")
+    and ((.stages // []) | type == "array"
+         and all(.[]; type == "array" and length > 0
+                  and all(.[]; type == "string" and test("^[A-Za-z0-9._-]+\\.ya?ml$"))))
+    and (([.components[].workflow] + [.full_extras[]?.workflow]) as $known
+         | [.stages[]?[]] | (length == (unique | length)) and all(.[]; IN($known[])))
     and ((.pre_tag_workflows // []) | type == "array" and all(.[];
           (type == "string" and length > 0)
           or (type == "object" and (.workflow | type == "string" and length > 0)
@@ -691,6 +701,7 @@ build_manifest() {
      + [.full_extras[]? | {key: extra_key, workflow,
         bundle_component: (.bundle_component // null), scopes: ["cloud", "onprem"],
         selected: ($content == "FULL"
+                   or ($mode == "testing" and $content == "REGULAR" and (.regular // false))
                    or ($mode == "testing" and $content == "CHANGED_ONLY" and (extra_key | IN($changed[]))))}])
     | map(. as $c
         | (($mode == "legacy") or any($c.scopes[]; . == $scope)) as $in_scope
@@ -815,6 +826,162 @@ runs_on_ref() {
   return 1
 }
 
+# latest workflow_dispatch run of a workflow on a ref, at the tagged commit only (a run of a same-named branch
+# is not ours): "id status conclusion attempt" (conclusion "-" while running), nothing when there is none;
+# listed up to 3 times, returns 1 if unreadable
+latest_run_on_ref() {
+  local attempt line
+  for (( attempt = 1; attempt <= 3; attempt++ )); do
+    if line=$(gh run list --workflow "$1" --branch "$2" --event workflow_dispatch --limit 5 \
+                --json databaseId,status,conclusion,attempt,headSha \
+                --jq "[.[] | select(.headSha == \"$HEAD_SHA\")][0] | select(. != null)"' | "\(.databaseId) \(.status) \(if (.conclusion // "") == "" then "-" else .conclusion end) \(.attempt)"'); then
+      echo "$line"
+      return 0
+    fi
+    (( attempt < 3 )) && sleep $(( attempt * ${RETRY_DELAY:-5} ))
+  done
+  return 1
+}
+
+# dispatches one workflow on the tag unless it already has a run there; each dispatch is retried, a fresh tag
+# can take a few seconds to be visible. usage: dispatch_on_tag <workflow> <ref> [gh flags]; returns 1 on failure
+dispatch_on_tag() {
+  local wf=$1 ref=$2 attempt existing
+  shift 2
+  existing=$(runs_on_ref "$wf" "$ref") || existing=""
+  if [[ ! "$existing" =~ ^[0-9]+$ ]]; then
+    echo "::error::Cannot list the runs of $wf on $ref: not dispatched, to never start it twice"
+    return 1
+  fi
+  if [[ "$existing" != "0" ]]; then
+    echo "$wf already has a run on $ref, not dispatched again"
+    return 0
+  fi
+  for (( attempt = 1; attempt <= 3; attempt++ )); do
+    # a dispatch reported as failed may still have started the run: look before sending it again
+    if (( attempt > 1 )); then
+      existing=$(runs_on_ref "$wf" "$ref") || existing=""
+      if [[ ! "$existing" =~ ^[0-9]+$ ]]; then
+        echo "::error::Cannot list the runs of $wf on $ref: not dispatched again, to never start it twice"
+        return 1
+      fi
+      if [[ "$existing" != "0" ]]; then
+        echo "$wf has a run on $ref after a failed dispatch, not dispatched again"
+        return 0
+      fi
+    fi
+    echo "Dispatching $wf on $ref${*:+ $*}"
+    if gh workflow run "$wf" --ref "$ref" "$@"; then return 0; fi
+    (( attempt < 3 )) && sleep $(( attempt * ${RETRY_DELAY:-5} ))
+  done
+  return 1
+}
+
+# the selected workflows grouped by stage, one line per group, in order: "-" first for the workflows the
+# mapping puts in no stage (no order, not waited for), then one line per stage that has selected workflows
+# usage: stage_plan <workflow>...
+stage_plan() {
+  local selected
+  selected=$(printf '%s\n' "$@" | jq -R . | jq -s -c .)
+  jq -r --argjson sel "$selected" '
+    ([.stages[]?[]]) as $staged
+    | (($sel - $staged) | if length > 0 then "- " + join(" ") else empty end),
+      (.stages[]? | [.[] | select(IN($sel[]))] | select(length > 0) | "+ " + join(" "))
+  ' "$COMPONENTS_FILE"
+}
+
+# dispatches the workflows of one stage and waits until each of their runs succeeded. The state comes from
+# GitHub, so a re-run of job 2 goes on where it stopped: succeeded = skipped, running = waited for, never
+# run = dispatched, failed = failed jobs re-run until STAGE_MAX_ATTEMPTS attempts. A cancelled run is a
+# human decision: never re-run here. Returns 1 when a run did not succeed, 2 when the wait is over.
+# usage: run_stage <number> <ref> <workflow>...
+# in: takes_labels (workflows taking the labels input), STAGE_DEADLINE (in $SECONDS)
+run_stage() {
+  local number=$1 ref=$2 wf run id status conclusion attempt try
+  shift 2
+  local -a pending=("$@") left failed=() refused=() args
+  if (( number > 1 && SECONDS >= STAGE_DEADLINE )); then
+    echo "::error::Stage $number is not dispatched: the build sequence is still running after $STAGE_WAIT_MINUTES minutes. Re-run this job (\"Re-run failed jobs\") to go on"
+    return 2
+  fi
+  for wf in "${pending[@]}"; do
+    args=()
+    [[ -n "${takes_labels[$wf]:-}" ]] && args=(-f "labels=$LABELS_VALUE")
+    dispatch_on_tag "$wf" "$ref" "${args[@]}" || { refused+=("$wf"); continue; }
+    # the dispatch returns no run id: wait for the run to be listed
+    run=""
+    for (( try = 1; try <= 24; try++ )); do
+      run=$(latest_run_on_ref "$wf" "$ref") || run=""
+      [[ -n "$run" ]] && break
+      sleep "${RETRY_DELAY:-5}"
+    done
+    [[ -n "$run" ]] || failed+=("$wf (no run listed on $ref after the dispatch)")
+  done
+  if (( ${#refused[@]} > 0 )); then
+    echo "::error::Dispatch failed for: ${refused[*]}"
+  fi
+  if (( ${#failed[@]} > 0 )); then
+    echo "::error::Stage $number: ${failed[*]}"
+  fi
+  (( ${#refused[@]} + ${#failed[@]} == 0 )) || return 1
+
+  declare -A seen=() rerun_at=() rerun_polls=()
+  while :; do
+    left=()
+    for wf in "${pending[@]}"; do
+      if ! run=$(latest_run_on_ref "$wf" "$ref") || [[ -z "$run" ]]; then
+        echo "::warning::Cannot read the run of $wf on $ref, trying again"
+        left+=("$wf")
+        continue
+      fi
+      read -r id status conclusion attempt <<< "$run"
+      if [[ "$status $conclusion $attempt" != "${seen[$wf]:-}" ]]; then
+        echo "$(date -u +%H:%M) stage $number: $wf $status$([[ "$conclusion" == "-" ]] || echo " $conclusion") (attempt $attempt) ${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/$id"
+        seen[$wf]="$status $conclusion $attempt"
+      fi
+      if [[ "$status" != "completed" ]]; then
+        left+=("$wf")
+      elif [[ "$conclusion" == "success" ]]; then
+        :
+      elif [[ "$conclusion" == "cancelled" ]]; then
+        failed+=("$wf (cancelled, run $id)")
+      elif [[ "${rerun_at[$wf]:-}" == "$attempt" ]]; then
+        # the re-run just asked is not visible yet: the run still shows its previous attempt
+        rerun_polls[$wf]=$(( ${rerun_polls[$wf]:-0} + 1 ))
+        if (( rerun_polls[$wf] > 5 )); then
+          failed+=("$wf ($conclusion, its re-run never started, run $id)")
+        else
+          left+=("$wf")
+        fi
+      elif (( attempt < STAGE_MAX_ATTEMPTS )); then
+        echo "Stage $number: $wf ended in $conclusion, re-running its failed jobs (attempt $((attempt + 1))/$STAGE_MAX_ATTEMPTS)"
+        if gh run rerun "$id" --failed; then
+          rerun_at[$wf]=$attempt
+          rerun_polls[$wf]=0
+          left+=("$wf")
+        else
+          failed+=("$wf ($conclusion, re-run refused, run $id)")
+        fi
+      else
+        failed+=("$wf ($conclusion after $attempt attempts, run $id)")
+      fi
+    done
+    # a workflow out of the loop is not looked at again
+    pending=("${left[@]}")
+    (( ${#pending[@]} == 0 )) && break
+    if (( SECONDS >= STAGE_DEADLINE )); then
+      echo "::error::Stage $number: the build sequence is still running after $STAGE_WAIT_MINUTES minutes: ${pending[*]}. Re-run this job (\"Re-run failed jobs\") to keep waiting"
+      return 2
+    fi
+    sleep "$STAGE_POLL_SECONDS"
+  done
+  if (( ${#failed[@]} > 0 )); then
+    echo "::error::Stage $number did not succeed: ${failed[*]}. The next stages are not dispatched. Fix or re-run these runs, then re-run this job (\"Re-run failed jobs\"): it goes on from this stage"
+    return 1
+  fi
+  echo "Stage $number done: $*"
+}
+
 # in: MODE (legacy|testing), DISPATCH_CONTENT, BRANCH, HEAD_SHA, COMPONENTS_FILE, CHANGED_FILE, DRY_RUN, GH_TOKEN
 #   testing-tag mode only: TAG, RELEASE_SCOPE
 # out: manifest (path of the JSON manifest: every component and what was done with it)
@@ -867,6 +1034,33 @@ dispatch() {
     exit 1
   fi
 
+  # build order: only in testing-tag mode, when the mapping of the tagged commit has stages
+  local staged=false line number
+  local -a plan=()
+  if [[ "$mode" == "testing" ]] && jq -e '(.stages // []) | length > 0' "$COMPONENTS_FILE" > /dev/null; then
+    staged=true
+    local plan_lines
+    if ! plan_lines=$(stage_plan "${workflows[@]}") || [[ -z "$plan_lines" ]]; then
+      echo "::error::Cannot compute the build order from the stages of the mapping"
+      exit 1
+    fi
+    mapfile -t plan <<< "$plan_lines"
+    {
+      echo ""
+      echo "Build order (a stage starts once every run of the previous one succeeded):"
+      echo ""
+      number=0
+      for line in "${plan[@]}"; do
+        if [[ "$line" == "- "* ]]; then
+          echo "- no stage, dispatched first and not waited for: ${line#- }"
+        else
+          number=$(( number + 1 ))
+          echo "- stage $number: ${line#+ }"
+        fi
+      done
+    } | summary
+  fi
+
   local -a args
   if [[ "$DRY_RUN" == "true" ]]; then
     for wf in "${workflows[@]}"; do
@@ -874,6 +1068,47 @@ dispatch() {
       [[ "$mode" == "testing" && -n "${takes_labels[$wf]:-}" ]] && args=(-f "labels=$LABELS_VALUE")
       echo "[dry-run] gh workflow run $wf --ref $ref${args[*]:+ ${args[*]}}"
     done
+    if [[ "$staged" == "true" ]]; then
+      number=0
+      for line in "${plan[@]}"; do
+        if [[ "$line" == "- "* ]]; then
+          echo "[dry-run] no stage (dispatched first, not waited for): ${line#- }"
+        else
+          number=$(( number + 1 ))
+          echo "[dry-run] stage $number (a stage starts once the previous one succeeded): ${line#+ }"
+        fi
+      done
+    fi
+    return 0
+  fi
+
+  # staged dispatch: the workflows of a stage start together, the next stage starts once each succeeded
+  if [[ "$staged" == "true" ]]; then
+    local -a members
+    local unstaged_failed=()
+    # one deadline for the whole sequence, below the timeout of the job
+    STAGE_DEADLINE=$(( SECONDS + STAGE_WAIT_MINUTES * 60 ))
+    number=0
+    for line in "${plan[@]}"; do
+      read -r -a members <<< "${line:2}"
+      if [[ "$line" == "- "* ]]; then
+        echo "No stage (dispatched first, not waited for): ${members[*]}"
+        for wf in "${members[@]}"; do
+          args=()
+          [[ -n "${takes_labels[$wf]:-}" ]] && args=(-f "labels=$LABELS_VALUE")
+          dispatch_on_tag "$wf" "$ref" "${args[@]}" || unstaged_failed+=("$wf")
+        done
+        if (( ${#unstaged_failed[@]} > 0 )); then
+          echo "::error::Dispatch failed for: ${unstaged_failed[*]}"
+          exit 1
+        fi
+      else
+        number=$(( number + 1 ))
+        echo "Stage $number: ${members[*]}"
+        run_stage "$number" "$ref" "${members[@]}" || exit 1
+      fi
+    done
+    echo "Runs: ${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions?query=branch%3A$ref"
     return 0
   fi
 
