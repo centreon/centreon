@@ -21,26 +21,33 @@
 
 declare(strict_types=1);
 
-namespace App\ActivityLogging\Infrastructure\ApiPlatform\State;
+namespace App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\ActivityLogging\Domain\Aggregate\ActorId;
 use App\ActivityLogging\Domain\Repository\ActivityLogRepository;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogActorOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogActorOutput;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactId;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactName;
 use App\MonitoringConfiguration\Domain\Repository\NotificationContactRepository;
 use App\Shared\Domain\Collection;
+use App\Shared\Infrastructure\TransformerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * @implements ProviderInterface<ActivityLogActorOutput>
  */
 final readonly class ListActivityLogActorsProvider implements ProviderInterface
 {
+    /**
+     * @param TransformerInterface<array{id: int, name: NotificationContactName}, ActivityLogActorOutput> $transformer
+     */
     public function __construct(
         private ActivityLogRepository $repository,
         private NotificationContactRepository $contactRepository,
+        #[Autowire(service: ActivityLogActorOutputTransformer::class)]
+        private TransformerInterface $transformer,
     ) {
     }
 
@@ -59,7 +66,7 @@ final readonly class ListActivityLogActorsProvider implements ProviderInterface
         $actors = [];
         /** @var NotificationContactName $name */
         foreach ($names as $contactId => $name) {
-            $actors[] = new ActivityLogActorOutput($contactId, $name->value);
+            $actors[] = $this->transformer->transform(['id' => $contactId, 'name' => $name]);
         }
 
         usort(

@@ -21,11 +21,11 @@
 
 declare(strict_types=1);
 
-namespace App\ActivityLogging\Infrastructure\ApiPlatform\Resource;
+namespace App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog;
 
 use ApiPlatform\Metadata\ApiProperty;
 use App\ActivityLogging\Domain\Aggregate\TargetTypeEnum;
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogsProvider;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ListActivityLogsProvider;
 
 final readonly class ActivityLogTargetOutput
 {

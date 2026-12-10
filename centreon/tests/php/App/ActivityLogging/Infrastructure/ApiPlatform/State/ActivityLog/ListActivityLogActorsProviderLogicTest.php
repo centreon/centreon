@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State;
+namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog;
 
 use ApiPlatform\Metadata\GetCollection;
 use App\ActivityLogging\Domain\Aggregate\ActionEnum;
@@ -32,8 +32,9 @@ use App\ActivityLogging\Domain\Aggregate\Target;
 use App\ActivityLogging\Domain\Aggregate\TargetId;
 use App\ActivityLogging\Domain\Aggregate\TargetName;
 use App\ActivityLogging\Domain\Aggregate\TargetTypeEnum;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogActorOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogActorsProvider;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogActorOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ActivityLogActorOutputTransformer;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ListActivityLogActorsProvider;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactName;
 use PHPUnit\Framework\TestCase;
 use Tests\App\ActivityLogging\Infrastructure\Double\FakeActivityLogRepository;
@@ -92,7 +93,7 @@ final class ListActivityLogActorsProviderLogicTest extends TestCase
      */
     private function provide(): array
     {
-        return (new ListActivityLogActorsProvider($this->repository, $this->contactRepository))->provide(new GetCollection());
+        return (new ListActivityLogActorsProvider($this->repository, $this->contactRepository, new ActivityLogActorOutputTransformer()))->provide(new GetCollection());
     }
 
     private function addLogsMadeBy(int ...$contactIds): void

@@ -21,13 +21,21 @@
 
 declare(strict_types=1);
 
-namespace App\ActivityLogging\Infrastructure\ApiPlatform\Resource;
+namespace App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog;
 
-final readonly class ActivityLogActorOutput
+use App\ActivityLogging\Domain\Aggregate\ActivityLog;
+use App\ActivityLogging\Domain\Aggregate\ResolvedTarget;
+
+/**
+ * A log with what its listing shows beyond the log itself: the target's resolved name and parents, the actor's
+ * current name (none when the contact no longer exists).
+ */
+final readonly class ResolvedActivityLog
 {
     public function __construct(
-        public int $id,
-        public ?string $name = null,
+        public ActivityLog $log,
+        public ResolvedTarget $target,
+        public ?string $actorName = null,
     ) {
     }
 }

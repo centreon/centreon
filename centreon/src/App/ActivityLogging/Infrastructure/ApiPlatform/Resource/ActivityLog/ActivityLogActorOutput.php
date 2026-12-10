@@ -21,23 +21,13 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State;
+namespace App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog;
 
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLogPartialPaginator;
-use PHPUnit\Framework\TestCase;
-
-final class ActivityLogPartialPaginatorTest extends TestCase
+final readonly class ActivityLogActorOutput
 {
-    public function testItCarriesOnePageWithoutTotal(): void
-    {
-        $first = new \stdClass();
-        $second = new \stdClass();
-
-        $page = new ActivityLogPartialPaginator([$first, $second], currentPage: 3, itemsPerPage: 2);
-
-        self::assertSame([$first, $second], iterator_to_array($page));
-        self::assertCount(2, $page);
-        self::assertSame(3.0, $page->getCurrentPage());
-        self::assertSame(2.0, $page->getItemsPerPage());
+    public function __construct(
+        public int $id,
+        public ?string $name = null,
+    ) {
     }
 }

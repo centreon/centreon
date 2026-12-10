@@ -46,7 +46,6 @@ final class ServiceParentTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        // @phpstan-ignore argument.type (the invalid ids are the point of the test)
         new ServiceParent(ServiceParentTypeEnum::Host, $ids);
     }
 

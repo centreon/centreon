@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace App\ActivityLogging\Infrastructure\ApiPlatform\Resource;
+namespace App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
@@ -31,9 +31,9 @@ use ApiPlatform\Metadata\NotExposed;
 use ApiPlatform\OpenApi\Model;
 use App\ActivityLogging\Domain\Aggregate\ActionEnum;
 use App\ActivityLogging\Domain\Security\ActivityLogPermissionEnum;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ListActivityLogActorsProvider;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ListActivityLogsProvider;
 use App\ActivityLogging\Infrastructure\ApiPlatform\State\GetActivityLogChangesProvider;
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogActorsProvider;
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogsProvider;
 
 #[ApiResource(
     shortName: 'ActivityLog',
@@ -142,7 +142,7 @@ use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogsProvide
         ),
     ],
 )]
-final class ActivityLogResource
+final readonly class ActivityLogResource
 {
     public function __construct(
         #[ApiProperty(identifier: true)]
