@@ -30,7 +30,8 @@ Controller (`Infrastructure/API/<UseCase>/`) → use case (`Application/UseCase/
 - No bus, no middleware: the use case opens its own transaction.
 - Logging: the use case logs nothing and hands the failure to the presenter in an `ErrorResponse`; the presenter
   logs through `Adaptation\Log` ([ADR-0016](../../doc/php/adr/0016-core-log-src-core-through-adaptation-logger.md),
-  [ADR-0057](../../doc/php/adr/0057-core-log-only-from-the-src-core-infrastructure-layer.md)). A module's `src/Core` uses a `ModuleLogChannel`.
+  [ADR-0057](../../doc/php/adr/0057-core-log-only-from-the-src-core-infrastructure-layer.md)). Use cases still on `LoggerTrait`
+  predate the rule: align them when touched. A module's `src/Core` uses a `ModuleLogChannel`.
 - OnPrem and SaaS can have separate presenters and schemas (`*OnPremPresenter`, `*SaasPresenter`).
 - Routes: `*Route.yaml` and `#[Route]` on `*Controller.php`, loaded by `config/routes/centreon.yaml`.
 - Service wiring: `config/packages/Centreon.yaml`, plus the context's `Infrastructure/Configuration/symfony.yaml`.
