@@ -204,11 +204,32 @@ Cypress.Commands.add(
 Cypress.Commands.add(
   'clickSubRootMenuItem',
   (page: string): Cypress.Chainable => {
-    return cy
-      .get(navigationMenuPopover)
-      // Pages only: a submenu can share its name with one of its pages.
-      .contains('a', page)
-      .click();
+    return cy.get(navigationMenuPopover).then(($popover) => {
+      // A page first: a submenu can share its name with one of its pages.
+      const hasPage =
+        $popover
+          .find('a')
+          .filter((_, link) => (link.textContent ?? '').includes(page))
+          .length > 0;
+
+      if (hasPage) {
+        return cy.wrap($popover).contains('a', page).click();
+      }
+
+      // A submenu is not a link: it leads to its first page, as it used to.
+      return cy
+        .wrap($popover)
+        .contains('button', page)
+        .then(($subMenu) => {
+          if ($subMenu.attr('aria-expanded') !== 'true') {
+            cy.wrap($subMenu).click();
+          }
+        })
+        .closest('.MuiAccordion-root')
+        .find('a')
+        .first()
+        .click();
+    });
   }
 );
 
