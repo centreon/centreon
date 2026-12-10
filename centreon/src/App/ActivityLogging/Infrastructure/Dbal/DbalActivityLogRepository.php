@@ -152,14 +152,14 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
         $qb->select('l.action_log_id', 'l.action_log_date', 'l.object_id', 'l.object_name', 'l.object_type', 'l.action_type', 'l.log_contact_id', 'd.field_name', 'd.field_value')
             ->from(self::TABLE_NAME, 'l')
             ->leftJoin('l', self::DETAIL_TABLE_NAME, 'd', 'l.action_log_id = d.action_log_id');
-        $this->filterByCriteria($qb, new ActivityLogCriteria());
+        $this->filterByCriteria($qb, ActivityLogCriteria::unscoped());
         $qb->andWhere($qb->expr()->eq('l.action_log_id', $qb->createNamedParameter($id->value)))
             ->orderBy('d.modification_id');
 
         /** @var list<RowTypeAlias> $rows */
         $rows = $qb->executeQuery()->fetchAllAssociative();
 
-        return $this->createActivityLogs($rows)[0] ?? null;
+        return $this->createActivityLogs($rows)->toArray()[0] ?? null;
     }
 
     public function findHistory(ActivityLog $log): Collection
@@ -169,7 +169,7 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
         $qb->select('l.action_log_id', 'l.action_log_date', 'l.object_id', 'l.object_name', 'l.object_type', 'l.action_type', 'l.log_contact_id', 'd.field_name', 'd.field_value')
             ->from(self::TABLE_NAME, 'l')
             ->leftJoin('l', self::DETAIL_TABLE_NAME, 'd', 'l.action_log_id = d.action_log_id');
-        $this->filterByCriteria($qb, (new ActivityLogCriteria())->withTargetTypes($log->target->type)->withTargetId($log->target->id));
+        $this->filterByCriteria($qb, ActivityLogCriteria::unscoped()->withTargetTypes($log->target->type)->withTargetId($log->target->id));
         $qb->andWhere($qb->expr()->or(
             $qb->expr()->lt('l.action_log_date', $qb->createNamedParameter($performedAt)),
             $qb->expr()->and(
@@ -184,7 +184,7 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
         /** @var list<RowTypeAlias> $rows */
         $rows = $qb->executeQuery()->fetchAllAssociative();
 
-        return new Collection($this->createActivityLogs($rows), ActivityLog::class);
+        return $this->createActivityLogs($rows);
     }
 
     public function findAll(ActivityLogCriteria $criteria): Collection
@@ -393,9 +393,9 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
      *
      * @param list<RowTypeAlias> $rows
      *
-     * @return list<ActivityLog>
+     * @return Collection<ActivityLog>
      */
-    private function createActivityLogs(array $rows): array
+    private function createActivityLogs(array $rows): Collection
     {
         $logRows = [];
         $details = [];
@@ -412,6 +412,6 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
             $activityLogs[] = $this->transformer->transform(['row' => $row, 'details' => $details[$id]]);
         }
 
-        return $activityLogs;
+        return new Collection($activityLogs, ActivityLog::class);
     }
 }
