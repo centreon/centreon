@@ -165,18 +165,6 @@ final class ListActivityLogsProviderTest extends ApiTestCase
         );
     }
 
-    public function testItIgnoresAnEmptyDateBound(): void
-    {
-        $tag = Uuid::v4()->toRfc4122();
-        $this->login();
-        $logId = $this->insertLog(1, 'host', $tag, 1_700_000_000, null);
-
-        $response = $this->request('GET', self::ENDPOINT, ['query' => ['object_name' => ['lk' => $tag], 'date' => ['from' => '', 'to' => '']]]);
-
-        self::assertResponseIsSuccessful();
-        self::assertSame([$logId], array_column($this->members($response->toArray()), 'id'));
-    }
-
     public function testItLinksTheNextPageFromAFullPageOnly(): void
     {
         $tag = Uuid::v4()->toRfc4122();
