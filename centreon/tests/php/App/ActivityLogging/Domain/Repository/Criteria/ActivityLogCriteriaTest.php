@@ -34,23 +34,31 @@ final class ActivityLogCriteriaTest extends TestCase
 {
     // Sort and pagination immutability are covered generically by the shared criteria trait tests.
 
+    public function testItCanOnlyBeBuiltAsAnExplicitlyUnscopedListing(): void
+    {
+        $constructor = (new \ReflectionClass(ActivityLogCriteria::class))->getConstructor();
+
+        self::assertNotNull($constructor);
+        self::assertTrue($constructor->isPrivate());
+    }
+
     public function testWithNameRejectsAnEmptyName(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        (new ActivityLogCriteria())->withName('');
+        ActivityLogCriteria::unscoped()->withName('');
     }
 
     public function testWithNameAcceptsTheLiteralZero(): void
     {
-        self::assertSame('0', (new ActivityLogCriteria())->withName('0')->getName());
+        self::assertSame('0', ActivityLogCriteria::unscoped()->withName('0')->getName());
     }
 
     public function testEachFilterReturnsACopyCarryingItsValues(): void
     {
         $dateFrom = new \DateTimeImmutable('2026-11-01T00:00:00+00:00');
         $dateTo = new \DateTimeImmutable('2026-11-30T23:59:59+00:00');
-        $criteria = new ActivityLogCriteria();
+        $criteria = ActivityLogCriteria::unscoped();
 
         $copies = [
             $criteria->withName('cpu'),
@@ -65,7 +73,7 @@ final class ActivityLogCriteriaTest extends TestCase
         foreach ($copies as $copy) {
             self::assertNotSame($criteria, $copy);
         }
-        self::assertEquals(new ActivityLogCriteria(), $criteria);
+        self::assertEquals(ActivityLogCriteria::unscoped(), $criteria);
 
         self::assertSame('cpu', $copies[0]->getName());
         self::assertEquals([new ActorId(1), new ActorId(2)], $copies[1]->getActorIds());
@@ -78,6 +86,6 @@ final class ActivityLogCriteriaTest extends TestCase
 
     public function testOnlyTheDateIsSortable(): void
     {
-        self::assertSame(['date' => 'action_log_date'], (new ActivityLogCriteria())->getFieldMapping());
+        self::assertSame(['date' => 'action_log_date'], ActivityLogCriteria::unscoped()->getFieldMapping());
     }
 }
