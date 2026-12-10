@@ -40,9 +40,14 @@ bundle_s3_put_event() {
   return 1
 }
 
+# a bundle that was complete once is closed: it takes no new repository, whatever its status reads now
+# (completed_at is set on the first complete and never cleared; "or .status" for files written before it)
+BUNDLE_CLOSED_JQ='(.completed_at != null) or (.status == "complete")'
+
 # usage: bundle_s3_update_global <global key> <bundle tag> <components|repos> <name> <section json file>
 # Replaces only .<kind>.<name>, recomputes the status, and writes only if nobody wrote in between
-# (If-Match, retried). Prints the bundle status (complete|incomplete) on stdout.
+# (If-Match, retried). Prints the bundle status (complete|incomplete) on stdout. A new repository in a
+# closed bundle is refused (nothing written).
 bundle_s3_update_global() {
   local key=$1 bundle=$2 kind=$3 name=$4 section_file=$5
   local work attempt condition max=${MAX_ATTEMPTS:-8}
@@ -57,6 +62,12 @@ bundle_s3_update_global() {
         && jq -e 'type == "object"' "$work/global.json" > /dev/null \
         || { rm -rf "$work"; echo "::error::s3://$BUCKET/$key is not a readable status file, not overwritten" >&2; return 1; }
       condition=(--if-match "$etag")
+      if [[ "$kind" == "repos" ]] && jq -e --arg n "$name" "($BUNDLE_CLOSED_JQ) and ((.repos // {}) | has(\$n) | not)" \
+           "$work/global.json" > /dev/null; then
+        rm -rf "$work"
+        echo "::error::Bundle $bundle was complete before $name recorded in it: it takes no new repository, $name not added" >&2
+        return 1
+      fi
     elif grep -q -E "\(NoSuchKey\)|\(404\)" "$work/get.err"; then
       condition=(--if-none-match '*')
       jq -n --arg bundle "$bundle" --arg scope "$scope" --arg type "$type" --arg major "$major" \
@@ -85,6 +96,7 @@ bundle_s3_update_global() {
                      and ($bundle_repos - $reported | length) == 0
                      and ([$expected[] as $c | .components[$c].state] | all(. == "success"))
                    then "complete" else "incomplete" end)
+      | if .status == "complete" and .completed_at == null then .completed_at = $now else . end
     ' "$work/global.json" > "$work/global.new.json" && jq -e '.status' "$work/global.new.json" > /dev/null \
       || { rm -rf "$work"; echo "::error::Cannot update the $kind.$name section of s3://$BUCKET/$key" >&2; return 1; }
 

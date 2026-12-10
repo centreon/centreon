@@ -403,9 +403,9 @@ validate() {
           [[ "$(jq --arg r "$r" '(.repos // {}) | has($r)' "$global")" == "true" ]] || unrecorded+=" $r"
         done
         pending=$(jq -r '([.repos[]?.expected[]?] | unique) - (.components | keys) | join(" ")' "$global")
-        # tagged in a complete bundle without a record: a late join refused by its job 2, nothing to wait for
-        if [[ -n "$unrecorded" && "$(jq -r '.status // ""' "$global")" == "complete" ]]; then
-          echo "::warning::Bundle $prefix-$latest is complete; tagged without a record in:$unrecorded (late join refused): not waited for"
+        # tagged without a record in a closed bundle: a late join, its job 2 is or will be refused
+        if [[ -n "$unrecorded" ]] && jq -e "$BUNDLE_CLOSED_JQ" "$global" > /dev/null; then
+          echo "::warning::Bundle $prefix-$latest was complete; tagged without a record in:$unrecorded (a late join, refused by its job 2): not waited for"
           unrecorded=""
         fi
         if [[ -n "$unrecorded" ]]; then
@@ -468,9 +468,9 @@ validate() {
       local rc=0
       read_global "$global" "$root/$scope/$major/$type/$number/$latest/global-build-status.json" || rc=$?
       if (( rc == 0 )); then
-        # a complete bundle is closed: what it holds never changes after its first complete (MON-219380)
-        if [[ "$(jq -r '.status // ""' "$global")" == "complete" ]]; then
-          errors+=("Bundle $prefix-$latest is complete: it takes no new repository. To add $repo, start bundle $((latest + 1)) from ${upstream[0]} (it then waits for every repository having $BRANCH)")
+        # a bundle complete once is closed: what it holds never changes after its first complete (MON-219380)
+        if jq -e "$BUNDLE_CLOSED_JQ" "$global" > /dev/null; then
+          errors+=("Bundle $prefix-$latest was complete: it takes no new repository. To add $repo, start bundle $((latest + 1)) from ${upstream[0]} with $repo in bundle_repositories (or create $BRANCH in $repo first)")
         fi
         for r in "${upstream[@]}"; do
           if [[ "$(jq --arg r "$r" '.repos | has($r)' "$global")" != "true" ]]; then
@@ -795,13 +795,13 @@ record() {
   # shellcheck source=../../actions/release-bundle-status/bundle-s3.sh
   source "$SCRIPT_DIR/../../actions/release-bundle-status/bundle-s3.sh"
   bundle_s3_check_aws
-  # a complete bundle is closed (MON-219380): checked again here, it may have turned complete since job 1
+  # a bundle complete once is closed (MON-219380): checked again here, it may have turned complete since
+  # job 1; bundle_s3_update_global refuses it too, for a bundle turning complete during this record
   local rc_global=0
   bundle_s3_get_global "$prefix/global-build-status.json" "$work/global.json" || rc_global=$?
   if (( rc_global == 0 )); then
-    if [[ "$(jq -r '.status // ""' "$work/global.json")" == "complete" \
-          && "$(jq --arg r "$repo" '(.repos // {}) | has($r)' "$work/global.json")" != "true" ]]; then
-      fail "Bundle $TAG turned complete since job 1 of this run: it takes no new repository. Nothing recorded nor dispatched; to add $repo, start the next bundle from the first repository of the chain having $BRANCH"
+    if jq -e --arg r "$repo" "($BUNDLE_CLOSED_JQ) and ((.repos // {}) | has(\$r) | not)" "$work/global.json" > /dev/null; then
+      fail "Bundle $TAG was complete before $repo recorded in it: it takes no new repository. Nothing recorded nor dispatched; to add $repo, start the next bundle from the first repository of the chain having $BRANCH, with $repo in bundle_repositories"
     fi
   elif (( rc_global != 3 )); then
     fail "Cannot read s3://$BUCKET/$prefix/global-build-status.json"
