@@ -53,8 +53,9 @@ interface AdaptPageProps {
  * Maps the topology tree returned by the navigation endpoint (level 1
  * `children`, level 2 `groups`, level 3 `children`) to the menu hierarchy:
  * - hidden pages (`show: false`) become `nonDisplayedRoutes` of their parent,
- * - a parent's own URL stays a non-displayed route, as legacy pages such as
- *   `main.php?p=601` render its first page without changing the URL,
+ * - a parent's own URL is a non-displayed route of its first displayed
+ *   leaf, as legacy pages such as `main.php?p=601` render that page without
+ *   changing the URL: the leaf is highlighted,
  * - the default "Main Menu" group has no label, so no section header,
  * - empty groups and pages without any route are dropped,
  * - a parent leads to its first displayed leaf.
@@ -80,6 +81,49 @@ const adaptGroups = ({
     }))
     .filter(({ subRoutes }) => !isEmpty(subRoutes));
 
+const addNonDisplayedRoute = (
+  entry: RouteHierarchy,
+  route: string
+): RouteHierarchy => ({
+  ...entry,
+  nonDisplayedRoutes: [...(entry.nonDisplayedRoutes ?? []), route]
+});
+
+/** Gives the route to the leaf a parent leads to, its first displayed one. */
+const addRouteToFirstLeaf = (
+  entry: RouteHierarchy,
+  route: string
+): RouteHierarchy => {
+  const [firstSubRoute, ...otherSubRoutes] = entry.subRoutes ?? [];
+
+  if (!isNil(firstSubRoute)) {
+    return {
+      ...entry,
+      subRoutes: [addRouteToFirstLeaf(firstSubRoute, route), ...otherSubRoutes]
+    };
+  }
+
+  const [firstGroup, ...otherGroups] = entry.groups ?? [];
+
+  if (!isNil(firstGroup)) {
+    return {
+      ...entry,
+      groups: [
+        {
+          ...firstGroup,
+          subRoutes: [
+            addRouteToFirstLeaf(firstGroup.subRoutes[0], route),
+            ...firstGroup.subRoutes.slice(1)
+          ]
+        },
+        ...otherGroups
+      ]
+    };
+  }
+
+  return addNonDisplayedRoute(entry, route);
+};
+
 function adaptPage({ page, translate }: AdaptPageProps): RouteHierarchy | null {
   const subRoutes = adaptNavigation({ pages: page.children, translate });
   const groups = adaptGroups({ groups: page.groups, translate });
@@ -91,17 +135,14 @@ function adaptPage({ page, translate }: AdaptPageProps): RouteHierarchy | null {
     return null;
   }
 
-  const nonDisplayedRoutes = [
-    ...(isNil(ownRoute) || ownRoute === route ? [] : [ownRoute]),
-    ...chain(
-      getPageRoutes,
-      getChildPages(page).filter((childPage) => !isShown(childPage))
-    )
-  ];
+  const nonDisplayedRoutes = chain(
+    getPageRoutes,
+    getChildPages(page).filter((childPage) => !isShown(childPage))
+  );
   const Icon = getIcon(page);
   const badge = getBadge(page, translate);
 
-  return {
+  const entry: RouteHierarchy = {
     ...(isNil(page.page) ? {} : { id: page.page }),
     label: translate(page.label),
     route,
@@ -111,4 +152,8 @@ function adaptPage({ page, translate }: AdaptPageProps): RouteHierarchy | null {
     ...(isEmpty(groups) ? {} : { groups }),
     ...(isEmpty(nonDisplayedRoutes) ? {} : { nonDisplayedRoutes })
   };
+
+  return isNil(ownRoute) || ownRoute === route
+    ? entry
+    : addRouteToFirstLeaf(entry, ownRoute);
 }

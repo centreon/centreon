@@ -1,3 +1,4 @@
+import { containsRoute } from '../components/NavigationMenu';
 import { adaptNavigation, defaultGroupLabel } from './adaptNavigation';
 import { getSelectedRoute } from './getSelectedRoute';
 import icons from './icons';
@@ -105,12 +106,13 @@ describe('adaptNavigation', () => {
         Icon: icons.monitoring,
         id: '2',
         label: 'Monitoring',
-        nonDisplayedRoutes: ['/main.php?p=2', '/poller-wizard/1'],
+        nonDisplayedRoutes: ['/poller-wizard/1'],
         route: '/monitoring/resources',
         subRoutes: [
           {
             id: '200',
             label: 'Resources Status',
+            nonDisplayedRoutes: ['/main.php?p=2'],
             route: '/monitoring/resources'
           },
           {
@@ -121,6 +123,7 @@ describe('adaptNavigation', () => {
                   {
                     id: '20201',
                     label: 'Services',
+                    nonDisplayedRoutes: ['/main.php?p=202'],
                     route: '/main.php?p=20201&o=svc'
                   }
                 ]
@@ -138,11 +141,7 @@ describe('adaptNavigation', () => {
             ],
             id: '202',
             label: 'Status Details',
-            nonDisplayedRoutes: [
-              '/main.php?p=202',
-              '/main.php?p=20299',
-              '/main.php?p=20298'
-            ],
+            nonDisplayedRoutes: ['/main.php?p=20299', '/main.php?p=20298'],
             route: '/main.php?p=20201&o=svc'
           }
         ]
@@ -151,13 +150,13 @@ describe('adaptNavigation', () => {
         Icon: icons.home,
         id: '1',
         label: 'Home',
-        nonDisplayedRoutes: ['/main.php?p=1'],
         route: '/home/dashboards',
         subRoutes: [
           {
             badge: 'beta',
             id: '104',
             label: 'Dashboards',
+            nonDisplayedRoutes: ['/main.php?p=1'],
             route: '/home/dashboards'
           }
         ]
@@ -224,6 +223,26 @@ describe('getSelectedRoute', () => {
     expect(getSelectedRoute({ pathname, routes, search })).toBe(expectedRoute);
   });
 
+  it('highlights the first page of a legacy parent, which renders it', () => {
+    const [monitoring] = routes;
+    const statusDetails = monitoring.subRoutes?.[1];
+    const services = statusDetails?.groups?.[0].subRoutes[0];
+    const servicesGrid = statusDetails?.groups?.[1].subRoutes[0];
+    const selectedRoute = getSelectedRoute({
+      pathname: '/main.php',
+      routes,
+      search: '?p=202'
+    });
+
+    expect(services && containsRoute(services, selectedRoute)).toBe(true);
+    expect(servicesGrid && containsRoute(servicesGrid, selectedRoute)).toBe(
+      false
+    );
+    expect(statusDetails && containsRoute(statusDetails, selectedRoute)).toBe(
+      true
+    );
+  });
+
   it('prefers the longest menu path prefixing the location', () => {
     const nestedRoutes = [
       {
@@ -279,10 +298,14 @@ describe('adaptNavigation edge cases', () => {
     });
 
     expect(administration.subRoutes).toEqual([
-      { id: '501', label: 'Parameters', route: '/main.php?p=501' }
+      {
+        id: '501',
+        label: 'Parameters',
+        nonDisplayedRoutes: ['/main.php?p=5'],
+        route: '/main.php?p=501'
+      }
     ]);
     expect(administration.nonDisplayedRoutes).toEqual([
-      '/main.php?p=5',
       '/main.php?p=502',
       '/main.php?p=50201'
     ]);
