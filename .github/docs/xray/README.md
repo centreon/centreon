@@ -18,7 +18,7 @@ flowchart LR
   TP["1 · Prepare Test Plan<br/>xray-prepare-test-plan.yml<br/>(get-or-create)"]
   RUN["2 · Run tests<br/>cypress (e2e) / bruno (api)"]
   IMP["3 · Import results<br/>xray-api-import-results.yml<br/>(multipart + testPlanKey)"]
-  ENR["4 · Enrich<br/>xray-enrich-tests<br/>(type, component, resolve, TE status)"]
+  ENR["4 · Enrich<br/>xray/enrich-tests<br/>(type, component, resolve, TE status)"]
   TP -->|"jira_test_plan_key"| RUN
   RUN -->|"cucumber / junit reports"| IMP
   IMP -->|"creates + links"| TE[(Test Execution)]
@@ -84,9 +84,9 @@ flowchart TD
   OUT -->|yes| FAILED["TE -> Execution failed (11 -> 31 -> 4)"]
 ```
 
-## Enrichment (`xray-enrich-tests`)
+## Enrichment (`xray/enrich-tests`)
 
-After the import, `xray-enrich-tests` runs on the freshly created Test Execution:
+After the import, `xray/enrich-tests` runs on the freshly created Test Execution:
 
 - **Per test** (each step is skipped when already satisfied, so repeat runs are near-instant):
   - Xray **Test Type** — set, then **verify + retry once** (Xray can silently keep a just-imported
@@ -141,8 +141,8 @@ appears in logs.
 ```mermaid
 sequenceDiagram
   participant WF as Reusable workflow (job)
-  participant Auth as xray-api-auth
-  participant GQL as xray-api-graphql
+  participant Auth as xray/auth
+  participant GQL as xray/graphql
   participant Xray as Xray Cloud API
   WF->>Auth: client_id + client_secret
   Auth->>Xray: POST /api/v1/authenticate
@@ -157,27 +157,28 @@ sequenceDiagram
 
 ## Building blocks
 
-| Composite action             | Responsibility                                                                                                             |
+The Xray actions are shared by the Centreon repositories: they live in the `xray` package of
+[centreon/github-actions](https://github.com/centreon/github-actions/tree/main/xray), which
+documents their inputs and outputs, and are called as `centreon/github-actions/xray/<action>`.
+
+| Shared action                | Responsibility                                                                                                             |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `xray-api-auth`              | Authenticate once, return a masked bearer token                                                                            |
-| `xray-api-graphql`           | Run a GraphQL operation from a versioned `.graphql` file                                                                   |
-| `xray-prepare-graphql-vars`  | Assemble the normalized GraphQL variables bag                                                                              |
-| `jira-generate-summary`      | Build the Jira summary (TEST_PLAN / TEST_EXECUTION)                                                                        |
-| `xray-normalize-environment` | Normalize component / OS / DB / browser / environment                                                                      |
-| `xray-enrich-tests`          | Enrich imported Tests (component, labels, Xray Test Type, resolve) — Xray GraphQL for Xray data, Jira REST for Jira fields |
+| `xray/auth`                  | Authenticate once, return a masked bearer token                                                                            |
+| `xray/graphql`               | Get or create the Test Plan through a versioned `.graphql` operation                                                       |
+| `xray/prepare-graphql-vars`  | Assemble the normalized GraphQL variables bag                                                                              |
+| `xray/normalize-environment` | Normalize component / OS / DB / browser / environment                                                                      |
+| `xray/merge-junit`           | Merge per-collection JUnit reports into one, with a stable classname per `.bru` file                                       |
+| `xray/test-execution-fields` | Build the Test Execution Jira fields payload (summary, components, environments) for the import endpoint                   |
+| `xray/enrich-tests`          | Enrich imported Tests (component, labels, Xray Test Type, resolve) — Xray GraphQL for Xray data, Jira REST for Jira fields |
+
+| Local composite action  | Responsibility                                      |
+| ----------------------- | --------------------------------------------------- |
+| `jira-generate-summary` | Build the Jira summary (TEST_PLAN / TEST_EXECUTION) |
 
 | Reusable workflow             | Responsibility                                                                                      |
 | ----------------------------- | --------------------------------------------------------------------------------------------------- |
 | `xray-prepare-test-plan.yml`  | Get-or-create the Test Plan, output its key + issue id                                              |
 | `xray-api-import-results.yml` | Import Cucumber (e2e) or JUnit (api/bruno) results, creating the Test Execution under the Test Plan |
-
-| Helper script                                 | Responsibility                                                                                                                                                                     |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/xray/merge-junit.js`                 | Merge per-collection JUnit reports and normalize each testcase name to `[API] <folder> > <request> - <assertion>`, so the resulting Xray Tests are identifiable and collision-free |
-| `scripts/xray/build-test-execution-fields.js` | Build the Test Execution Jira fields payload (summary, components, environments) for the import endpoint                                                                           |
-
-Each composite action keeps its GraphQL operations as versioned `.graphql` files next to it,
-one **named** operation per file (e.g. `xray-api-graphql/*.graphql`, `xray-enrich-tests/*.graphql`).
 
 ## Wiring a module
 

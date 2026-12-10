@@ -6466,7 +6466,7 @@ paths:
           description: 'Host duplicated'
           links: {}
         '403':
-          description: 'You are not allowed to duplicate hosts'
+          description: 'You are not allowed to duplicate hosts, or the license no longer allows one of its templates or the service template of one of its services'
         '404':
           description: 'Host not found'
         '409':
@@ -6474,15 +6474,12 @@ paths:
         '422':
           description: 'The generated host name would exceed the maximum length'
           content:
-            application/ld+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation.jsonld'
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation'
             application/json:
               schema:
-                $ref: '#/components/schemas/ConstraintViolation'
+                type: object
+                properties:
+                  code: { type: integer }
+                  message: { type: string }
           links: {}
         '400':
           description: 'Invalid input'
@@ -6679,15 +6676,12 @@ paths:
         '422':
           description: 'Invalid name, or the generated name would exceed the maximum length'
           content:
-            application/ld+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation.jsonld'
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation'
             application/json:
               schema:
-                $ref: '#/components/schemas/ConstraintViolation'
+                type: object
+                properties:
+                  code: { type: integer }
+                  message: { type: string }
           links: {}
         '502':
           description: 'The vault could not be reached'
@@ -7176,6 +7170,59 @@ paths:
           name: hostId
           in: path
           description: 'Host identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+  '/api/configuration/services/{id}/_duplicate':
+    post:
+      operationId: api_configurationservices_id_duplicate_post
+      tags:
+        - Service
+      responses:
+        '204':
+          description: 'Service duplicated'
+          links: {}
+        '403':
+          description: 'You are not allowed to duplicate services, or the license no longer allows the service template'
+        '404':
+          description: 'Service not found'
+        '409':
+          description: 'Every generated name is already used by a service on the host'
+        '422':
+          description: 'The generated service name would exceed the maximum length'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  message: { type: string }
+          links: {}
+        '502':
+          description: 'The vault could not be reached'
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Duplicate a service'
+      description: 'Duplicates a single service on its host. The copy takes the source name with the first free "_<n>" suffix among the services of that host. Unitary, not a bulk operation.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'Service identifier'
           required: true
           deprecated: false
           schema:

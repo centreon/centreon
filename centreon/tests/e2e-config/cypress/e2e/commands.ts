@@ -5,12 +5,16 @@ import 'cypress-wait-until';
 import './commands/configuration';
 import './commands/monitoring';
 
+import { CopyToContainerContentType, PatternType } from './enums';
+
 import installLogsCollector from 'cypress-terminal-report/src/installLogsCollector';
 
 installLogsCollector({
   commandTimings: 'seconds',
   enableExtendedCollector: true
 });
+
+export { CopyToContainerContentType, PatternType };
 
 const apiBase = '/centreon/api';
 const apiActionV1 = `${apiBase}/index.php`;
@@ -23,13 +27,6 @@ const artifactIllegalCharactersMatcher = /[,\s/|<>*?:"]/g;
 const exposedValue = (name: string) =>
   (typeof Cypress.expose === 'function' ? Cypress.expose(name) : undefined) ??
   Cypress.env(name);
-
-export enum PatternType {
-  contains = '*',
-  endsWith = '$',
-  equals = '',
-  startsWith = '^'
-}
 
 interface GetByLabelProps {
   label: string;
@@ -272,11 +269,6 @@ Cypress.Commands.add(
     });
   }
 );
-
-export enum CopyToContainerContentType {
-  Directory = 'directory',
-  File = 'file'
-}
 
 interface CopyToContainerProps {
   destination: string;
@@ -554,7 +546,6 @@ interface StartContainersProps {
   openidImage?: string;
   profiles?: Array<string>;
   samlImage?: string;
-  useSlim?: boolean;
   webOs?: string;
   webVersion?: string;
 }
@@ -574,7 +565,6 @@ Cypress.Commands.add(
     samlImage = `ghcr.io/centreon/centreon/keycloak:${exposedValue(
       'SAML_IMAGE_VERSION'
     )}`,
-    useSlim = true,
     webOs = exposedValue('WEB_IMAGE_OS'),
     webVersion = exposedValue('WEB_IMAGE_VERSION')
   }: StartContainersProps = {}): Cypress.Chainable => {
@@ -586,9 +576,7 @@ Cypress.Commands.add(
       composeFilePath = `${cypressDir}/../../../.github/docker/docker-compose.yml`;
     }
 
-    const slimSuffix = useSlim ? '-slim' : '';
-
-    const webImage = `docker.centreon.com/centreon/${moduleName}${slimSuffix}-${webOs}:${webVersion}`;
+    const webImage = `docker.centreon.com/centreon/${moduleName}-${webOs}:${webVersion}`;
 
     const timeout = 1200_000; // 20 minutes because docker pull can be very slow (mainly keycloak)
     const cypressTaskTimeout = Cypress.config('taskTimeout') || 600_000;
@@ -711,10 +699,54 @@ Cypress.Commands.add(
       });
 });
 
+// Root suite of the spec, captured from the first test that starts.
+let rootSuite: Mocha.Suite | undefined;
+// A retried test ends as passed: keep track of its failed attempts.
+let hasFailedAttempt = false;
+
+afterEach(function () {
+  if (this.currentTest?.state === 'failed') {
+    hasFailedAttempt = true;
+  }
+});
+
+beforeEach(function () {
+  let suite = this.currentTest?.parent;
+  while (suite?.parent) {
+    suite = suite.parent;
+  }
+  rootSuite = suite;
+});
+
+const getTestStates = (suite: Mocha.Suite): Array<string | undefined> => [
+  ...suite.tests.map(({ state }) => state),
+  ...suite.suites.flatMap(getTestStates)
+];
+
+// True when at least one test of the spec passed and none failed so far, hooks included.
+// No started test means a before hook failed.
+const hasNothingFailed = (): boolean => {
+  const states = rootSuite ? getTestStates(rootSuite) : [];
+
+  return (
+    !hasFailedAttempt && states.includes('passed') && !states.includes('failed')
+  );
+};
+
 Cypress.Commands.add('stopContainers', (): Cypress.Chainable => {
   cy.log('Stopping containers ...');
 
   const name = 'web';
+
+  // In CI, logs are only uploaded when the job fails: skip the copy when nothing failed.
+  // A failure of the stop itself or of a later hook is not covered.
+  if (exposedValue('IS_CI') && hasNothingFailed()) {
+    return cy.visitEmptyPage().task(
+      'stopContainers',
+      {},
+      { timeout: 600000 }
+    );
+  }
 
   return cy
     .visitEmptyPage()
@@ -1094,7 +1126,6 @@ declare global {
         moduleName,
         openidImage,
         profiles,
-        useSlim,
         webOs,
         webVersion
       }?: StartContainersProps) => Cypress.Chainable;
