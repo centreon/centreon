@@ -38,6 +38,11 @@ on:
         description: "Opener only (testing-tag mode): repositories taking part in the bundle, space separated. The bundle is complete once each has reported: remove the ones this release or hotfix skips"
         required: false
         default: "centreon-collect centreon centreon-modules"
+      replace_unrecorded_tag:
+        description: "Wrong inputs on the last run here: delete its testing tag and tag the same commit again with these inputs. Only while that run recorded nothing (cancel it before its job 2); otherwise start bundle N+1 from the opener"
+        required: false
+        type: boolean
+        default: false
 
 # one run at a time per branch (two runs would pick the same bundle number); GitHub keeps at most one
 # waiting run per group: a third dispatch cancels the one still waiting
@@ -161,6 +166,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           ABANDON_PREVIOUS_BUNDLE: ${{ inputs.abandon_previous_bundle }}
           BUNDLE_REPOSITORIES: ${{ inputs.bundle_repositories }}
+          REPLACE_UNRECORDED_TAG: ${{ inputs.replace_unrecorded_tag }}
           BRANCH: ${{ steps.prepare.outputs.branch }}
           BRANCH_EXISTS: ${{ steps.prepare.outputs.branch_exists }}
           HEAD_SHA: ${{ steps.prepare.outputs.head_sha }}
@@ -183,6 +189,7 @@ jobs:
           HEAD_SHA: ${{ steps.prepare.outputs.head_sha }}
           TAG: ${{ steps.validate.outputs.tag }}
           STOP_AFTER_BRANCH: ${{ steps.validate.outputs.stop_after_branch }}
+          REPLACE_TAG: ${{ steps.validate.outputs.replace_tag }}
         run: .github/scripts/release/release-trigger-builds.sh tag
 
   # testing-tag mode, job 2: re-runnable with "Re-run failed jobs" (same tag, same plan)
