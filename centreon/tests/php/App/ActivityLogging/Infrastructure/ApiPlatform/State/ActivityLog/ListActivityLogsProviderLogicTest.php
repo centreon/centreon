@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State;
+namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog;
 
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\State\Pagination\Pagination;
@@ -38,13 +38,13 @@ use App\ActivityLogging\Domain\Aggregate\TargetName;
 use App\ActivityLogging\Domain\Aggregate\TargetTypeEnum;
 use App\ActivityLogging\Domain\Repository\Criteria\ActivityLogCriteria;
 use App\ActivityLogging\Domain\Service\ServiceParentResolver;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogActorOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogResource;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogTargetOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogTargetParentOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLogPartialPaginator;
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLogResourceTransformer;
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\ListActivityLogsProvider;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogActorOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogResource;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogTargetOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogTargetParentOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ActivityLogPartialPaginator;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ActivityLogResourceTransformer;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ListActivityLogsProvider;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\Host;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostAddress;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;

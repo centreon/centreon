@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State;
+namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog;
 
 use App\ActivityLogging\Domain\Aggregate\ActionEnum;
 use App\ActivityLogging\Domain\Aggregate\ActivityLog;
@@ -32,10 +32,10 @@ use App\ActivityLogging\Domain\Aggregate\Target;
 use App\ActivityLogging\Domain\Aggregate\TargetId;
 use App\ActivityLogging\Domain\Aggregate\TargetName;
 use App\ActivityLogging\Domain\Aggregate\TargetTypeEnum;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogActorOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogResource;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogTargetOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLogResourceTransformer;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogActorOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogResource;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogTargetOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ActivityLogResourceTransformer;
 use PHPUnit\Framework\TestCase;
 
 final class ActivityLogResourceTransformerTest extends TestCase

@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State;
+namespace Tests\App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog;
 
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Uid\Uuid;

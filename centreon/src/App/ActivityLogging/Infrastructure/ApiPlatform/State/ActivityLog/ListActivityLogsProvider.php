@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace App\ActivityLogging\Infrastructure\ApiPlatform\State;
+namespace App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
@@ -38,10 +38,10 @@ use App\ActivityLogging\Domain\Repository\ActivityLogRepository;
 use App\ActivityLogging\Domain\Repository\Criteria\ActivityLogCriteria;
 use App\ActivityLogging\Domain\Repository\ServiceParentRepository;
 use App\ActivityLogging\Domain\Service\ServiceParentResolver;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogActorOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogResource;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogTargetOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogTargetParentOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogActorOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogResource;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogTargetOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogTargetParentOutput;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;

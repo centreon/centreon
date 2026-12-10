@@ -21,14 +21,14 @@
 
 declare(strict_types=1);
 
-namespace App\ActivityLogging\Infrastructure\ApiPlatform\State;
+namespace App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog;
 
 use App\ActivityLogging\Domain\Aggregate\ActionEnum;
 use App\ActivityLogging\Domain\Aggregate\ActivityLog;
 use App\ActivityLogging\Domain\Aggregate\Actor;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogActorOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogResource;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLogTargetOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogActorOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogResource;
+use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogTargetOutput;
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
