@@ -580,9 +580,10 @@ function insertServiceGroup($submittedValues = [])
                     : $bindParams[':sg_comment'] = [PDO::PARAM_NULL => null];
                 break;
             case 'geo_coords':
-                centreonUtils::validateGeoCoords($value)
-                    ? $bindParams[':geo_coords'] = [PDO::PARAM_STR => $value]
-                    : $bindParams[':geo_coords'] = [PDO::PARAM_NULL => null];
+                $geoCoords = CentreonUtils::normalizeGeoCoords($value);
+                $bindParams[':geo_coords'] = $geoCoords === null
+                    ? [PDO::PARAM_NULL => null]
+                    : [PDO::PARAM_STR => $geoCoords];
                 break;
             case 'sg_activate':
                 $value = filter_var($value['sg_activate'], FILTER_VALIDATE_REGEXP, [
@@ -653,9 +654,10 @@ function updateServiceGroup($serviceGroupId, $submittedValues = [])
                     : $bindParams[':sg_comment'] = [PDO::PARAM_NULL => null];
                 break;
             case 'geo_coords':
-                centreonUtils::validateGeoCoords($value)
-                    ? $bindParams[':geo_coords'] = [PDO::PARAM_STR => $value]
-                    : $bindParams[':geo_coords'] = [PDO::PARAM_NULL => null];
+                $geoCoords = CentreonUtils::normalizeGeoCoords($value);
+                $bindParams[':geo_coords'] = $geoCoords === null
+                    ? [PDO::PARAM_NULL => null]
+                    : [PDO::PARAM_STR => $geoCoords];
                 break;
             case 'sg_activate':
                 $value = filter_var($value['sg_activate'], FILTER_VALIDATE_REGEXP, [

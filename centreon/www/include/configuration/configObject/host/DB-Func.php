@@ -2485,13 +2485,15 @@ function sanitizeFormHostParameters(array $ret): array
             case 'host_snmp_community':
             case 'host_snmp_version':
             case 'host_comment':
-            case 'geo_coords':
                 $inputValue = HtmlAnalyzer::sanitizeAndRemoveTags($inputValue);
                 $bindParams[':' . $inputName] = [
                     PDO::PARAM_STR => ($inputValue === '' || $inputValue === false)
                         ? null
                         : $inputValue,
                 ];
+                break;
+            case 'geo_coords':
+                $bindParams[':geo_coords'] = [PDO::PARAM_STR => CentreonUtils::normalizeGeoCoords($inputValue)];
                 break;
             case 'host_active_checks_enabled':
             case 'host_passive_checks_enabled':

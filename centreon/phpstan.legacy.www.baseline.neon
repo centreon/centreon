@@ -262,7 +262,7 @@ parameters:
 		-
 			message: '#^Class CentreonUtils referenced with incorrect case\: centreonUtils\.$#'
 			identifier: class.nameCase
-			count: 3
+			count: 1
 			path: www/include/configuration/configObject/servicegroup/DB-Func.php
 
 		-

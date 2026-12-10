@@ -19,9 +19,12 @@
  *
  */
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ConnectionInterface;
 use Adaptation\Database\Connection\Exception\ConnectionException;
+use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use Adaptation\Log\LoggerUpgrade;
+use Core\Domain\Exception\InvalidGeoCoordException;
 
 require_once __DIR__ . '/../../../bootstrap.php';
 
@@ -35,6 +38,72 @@ $errorMessage = '';
  */
 
 // TODO add your functions here
+
+/**
+ * Rewrites each geographic coordinates value of a table to its stored form, and clears the invalid ones.
+ */
+$normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = "Unable to normalize the geographic coordinates of the {$table} table";
+    LoggerUpgrade::create()->info($version, "Normalizing the geographic coordinates of the {$table} table");
+
+    /** @var array<int|string, string> $storedCoords */
+    $storedCoords = $pearDB->fetchAllKeyValue(
+        $pearDB->createQueryBuilder()
+            ->select($idColumn, 'geo_coords')
+            ->from($table)
+            ->where($pearDB->createExpressionBuilder()->isNotNull('geo_coords'))
+            ->getQuery()
+    );
+
+    $normalizedCount = 0;
+    $clearedIds = [];
+    $updateQuery = $pearDB->createQueryBuilder()
+        ->update($table)
+        ->set('geo_coords', ':geoCoords')
+        ->where($pearDB->createExpressionBuilder()->equal($idColumn, ':id'))
+        ->getQuery();
+    foreach ($storedCoords as $id => $coords) {
+        try {
+            $normalizedCoords = CentreonUtils::normalizeGeoCoords($coords);
+        } catch (InvalidGeoCoordException) {
+            $normalizedCoords = null;
+        }
+        if ($normalizedCoords === $coords) {
+            continue;
+        }
+
+        $pearDB->update(
+            $updateQuery,
+            QueryParameters::create([
+                QueryParameter::string('geoCoords', $normalizedCoords),
+                QueryParameter::int('id', (int) $id),
+            ])
+        );
+        if ($normalizedCoords === null) {
+            $clearedIds[] = $id;
+        } else {
+            $normalizedCount++;
+        }
+    }
+
+    if ($normalizedCount === 0 && $clearedIds === []) {
+        LoggerUpgrade::create()->info($version, "Geographic coordinates of the {$table} table already normalized");
+
+        return;
+    }
+
+    LoggerUpgrade::create()->info(
+        $version,
+        sprintf(
+            'Normalized %d and cleared %d invalid geographic coordinates of the %s table (cleared %s: [%s])',
+            $normalizedCount,
+            count($clearedIds),
+            $table,
+            $idColumn,
+            implode(', ', $clearedIds)
+        )
+    );
+};
 
 try {
     LoggerUpgrade::create()->info($version, "Starting upgrade script for version {$version}");
@@ -52,6 +121,11 @@ try {
     }
 
     // TODO add your function calls to update the configuration database data here
+    $normalizeGeoCoords('host', 'host_id');
+    $normalizeGeoCoords('service', 'service_id');
+    $normalizeGeoCoords('hostgroup', 'hg_id');
+    $normalizeGeoCoords('servicegroup', 'sg_id');
+    $normalizeGeoCoords('meta_service', 'meta_id');
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();

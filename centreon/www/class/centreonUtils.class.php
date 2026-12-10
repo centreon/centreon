@@ -19,6 +19,9 @@
  *
  */
 
+use Core\Domain\Common\GeoCoords;
+use Core\Domain\Exception\InvalidGeoCoordException;
+
 require_once _CENTREON_PATH_ . 'www/class/centreonDB.class.php';
 require_once _CENTREON_PATH_ . 'www/class/centreonGMT.class.php';
 
@@ -495,5 +498,23 @@ class CentreonUtils
                 $coords
             )
         );
+    }
+
+    /**
+     * Returns the stored form of geographic coordinates, `latitude,longitude` with at most 6 decimals.
+     *
+     * @param string|null $coords
+     *
+     * @throws InvalidGeoCoordException
+     *
+     * @return string|null null when the value is empty or whitespace only
+     */
+    public static function normalizeGeoCoords(?string $coords): ?string
+    {
+        if ($coords === null || trim($coords) === '') {
+            return null;
+        }
+
+        return (string) GeoCoords::fromString($coords);
     }
 }
