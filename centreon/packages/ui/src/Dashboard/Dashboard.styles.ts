@@ -119,6 +119,22 @@ export const useDashboardLayoutStyles = makeStyles<boolean>()(
       },
       height: '100%',
       position: 'relative'
+    },
+    // Thin outline around the grid while the dashboard is being edited, so
+    // the editable area is visible. The border is always reserved
+    // (transparent at rest) to avoid a layout shift when toggling edit mode.
+    editZone: {
+      border: '1px dashed transparent',
+      borderRadius: theme.spacing(1),
+      overflowX: 'hidden',
+      overflowY: 'auto',
+      transition: theme.transitions.create('border-color', {
+        duration: 150,
+        easing: theme.transitions.easing.easeOut
+      })
+    },
+    editZoneActive: {
+      borderColor: theme.palette.primary.main
     }
   })
 );

@@ -35,9 +35,10 @@ const DashboardLayout = <T extends LayoutItem>({
   changeLayout,
   layout,
   isStatic = false,
+  displayGrid = false,
   additionalMemoProps = []
 }: DashboardLayoutProps<T>): ReactElement => {
-  const { classes } = useDashboardLayoutStyles(isStatic);
+  const { classes, cx } = useDashboardLayoutStyles(isStatic);
 
   const [columns, setColumns] = useState(getColumnsFromScreenSize());
 
@@ -70,7 +71,10 @@ const DashboardLayout = <T extends LayoutItem>({
 
   return useMemoComponent({
     Component: (
-      <Box sx={{ overflowX: 'hidden', overflowY: 'auto' }}>
+      <Box
+        className={cx(classes.editZone, displayGrid && classes.editZoneActive)}
+        data-editing={displayGrid}
+      >
         <ParentSize>
           {({ width }): ReactElement => (
             <Box className={classes.container}>
@@ -93,7 +97,13 @@ const DashboardLayout = <T extends LayoutItem>({
         </ParentSize>
       </Box>
     ),
-    memoProps: [columns, currentLayout, isStatic, ...additionalMemoProps]
+    memoProps: [
+      columns,
+      currentLayout,
+      isStatic,
+      displayGrid,
+      ...additionalMemoProps
+    ]
   });
 };
 
