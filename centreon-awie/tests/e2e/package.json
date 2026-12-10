@@ -17,7 +17,7 @@
     "@badeball/cypress-cucumber-preprocessor": "^23.2.1",
     "@bahmutov/cypress-esbuild-preprocessor": "^2.2.7",
     "@biomejs/biome": "2.3.11",
-    "@centreon/e2e-config": "26.10.5",
+    "@centreon/e2e-config": "26.10.6",
     "@cypress/webpack-batteries-included-preprocessor": "^4.0.2",
     "@esbuild-plugins/node-globals-polyfill": "^0.2.3",
     "@esbuild-plugins/node-modules-polyfill": "^0.2.2",
