@@ -86,3 +86,18 @@ it('does not reduce a reloaded row again once its expected generations are used 
 
     expect(($this->getProperty)('service_cache')[5])->toBe($this->fullRow);
 });
+
+it('keeps the exported description when reloading a reduced row', function (): void {
+    $this->service->setExpectedGenerations([5 => 1]);
+    ($this->generate)(5);
+
+    // The service was renamed during the export.
+    $statement = $this->createMock(PDOStatement::class);
+    $statement->method('fetchAll')->willReturn([array_replace($this->fullRow, ['service_description' => 'Pong'])]);
+    ($this->setProperty)('stmt_service', $statement);
+
+    (new ReflectionMethod(Service::class, 'reloadReleasedService'))->invoke($this->service, 5);
+
+    expect(($this->getProperty)('service_cache')[5])->toBe($this->fullRow)
+        ->and(($this->getProperty)('releasedServiceIds'))->toBe([]);
+});

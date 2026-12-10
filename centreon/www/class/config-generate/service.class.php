@@ -140,10 +140,8 @@ class Service extends AbstractService
 
         $this->buildCache();
 
-        // A service generated more times than counted (a link added during the export) gets its whole row back.
         if (isset($this->releasedServiceIds[$serviceId])) {
-            unset($this->releasedServiceIds[$serviceId]);
-            $this->getServiceFromId($serviceId);
+            $this->reloadReleasedService($serviceId);
         }
         if (($this->use_cache == 0 || $byHg == 1) && ! isset($this->service_cache[$serviceId])) {
             $this->getServiceFromId($serviceId);
@@ -510,6 +508,22 @@ class Service extends AbstractService
     /**
      * @param int $serviceId
      */
+    /**
+     * A service generated more times than counted (a link added during the export) gets its whole row back.
+     * The description already exported is kept, so that index_data matches the files of every host.
+     *
+     * @throws PDOException
+     */
+    private function reloadReleasedService(int $serviceId): void
+    {
+        unset($this->releasedServiceIds[$serviceId]);
+        $exportedDescription = $this->service_cache[$serviceId]['service_description'] ?? null;
+        $this->getServiceFromId($serviceId);
+        if ($exportedDescription !== null && isset($this->service_cache[$serviceId])) {
+            $this->service_cache[$serviceId]['service_description'] = $exportedDescription;
+        }
+    }
+
     private function getServiceFromId(int $serviceId): void
     {
         if (is_null($this->stmt_service)) {
