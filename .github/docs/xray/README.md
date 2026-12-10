@@ -164,16 +164,13 @@ documents their inputs and outputs, and are called as `centreon/github-actions/x
 | Shared action                | Responsibility                                                                                                             |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `xray/auth`                  | Authenticate once, return a masked bearer token                                                                            |
+| `xray/test-plan-summary`     | Name the Test Plan after the run type (NIGHTLY / HOTFIX / RELEASE / COMMON), project type and major version                |
 | `xray/graphql`               | Get or create the Test Plan through a versioned `.graphql` operation                                                       |
 | `xray/prepare-graphql-vars`  | Assemble the normalized GraphQL variables bag                                                                              |
 | `xray/normalize-environment` | Normalize component / OS / DB / browser / environment                                                                      |
 | `xray/merge-junit`           | Merge per-collection JUnit reports into one, with a stable classname per `.bru` file                                       |
 | `xray/test-execution-fields` | Build the Test Execution Jira fields payload (summary, components, environments) for the import endpoint                   |
 | `xray/enrich-tests`          | Enrich imported Tests (component, labels, Xray Test Type, resolve) — Xray GraphQL for Xray data, Jira REST for Jira fields |
-
-| Local composite action  | Responsibility                                      |
-| ----------------------- | --------------------------------------------------- |
-| `jira-generate-summary` | Build the Jira summary (TEST_PLAN / TEST_EXECUTION) |
 
 | Reusable workflow             | Responsibility                                                                                      |
 | ----------------------------- | --------------------------------------------------------------------------------------------------- |
