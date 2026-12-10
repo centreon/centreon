@@ -236,9 +236,9 @@ jobs:
           mv ../../../*."$PACKAGE_EXT" "$PACKAGE_DIRECTORY"
         shell: bash
 
-      # with web_image_ghcr, nothing is pulled from the internal registry
+      # with web_image_ghcr, only the update and upgrade scenarios pull from the internal registry
       - name: Login to Registry
-        if: ${{ inputs.web_image_ghcr == '' && github.event.pull_request.head.repo.fork != true }}
+        if: ${{ github.event.pull_request.head.repo.fork != true && (inputs.web_image_ghcr == '' || !contains(inputs.test_tags, 'not @upgrade')) }}
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
