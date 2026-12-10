@@ -4,6 +4,22 @@
 		"enabled": true,
 		"rules": {
 			"style": {
+				"noRestrictedImports": {
+					"level": "error",
+					"options": {
+						"patterns": [
+							{
+								"group": [
+									"**/e2e-config/cypress/e2e/commands",
+									"**/e2e-config/cypress/e2e/commands.ts",
+									"**/js-config/cypress/e2e/commands",
+									"**/js-config/cypress/e2e/commands.ts"
+								],
+								"message": "Import from @centreon/e2e-config/cypress/e2e/enums instead: loading the commands twice swallows test failures."
+							}
+						]
+					}
+				},
 				"useNamingConvention": {
 					"level": "warn"
 				}
