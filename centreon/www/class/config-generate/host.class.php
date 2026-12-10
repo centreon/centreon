@@ -190,7 +190,7 @@ class Host extends AbstractHost
 
         foreach (array_chunk(array_keys($this->hosts), self::HOST_BATCH_SIZE) as $hostIds) {
             if ($loadHostsByBatch) {
-                $hostIds = $this->loadHostRows((int) $pollerId, $hostIds);
+                $hostIds = $this->loadHostRows($hostIds);
                 if ($hostIds === []) {
                     continue;
                 }
@@ -653,26 +653,23 @@ class Host extends AbstractHost
 
     /**
      * Replace the ID and name loaded by loadHostNames() with the whole row of each host of a batch.
-     * A host disabled or removed from the poller since then is dropped.
+     * The hosts and names of the poller stay those read by loadHostNames(), as parents already
+     * written in earlier batches refer to them: a host disabled, moved or renamed since then is
+     * still exported as it was, and only a deleted host is dropped.
      *
      * @param list<int> $hostIds
      *
      * @throws PDOException
      * @return list<int> IDs of the hosts kept
      */
-    private function loadHostRows(int $pollerId, array $hostIds): array
+    private function loadHostRows(array $hostIds): array
     {
         [$inClause, $hostIdParameters] = $this->buildHostIdsInClause($hostIds);
-        // We use host_register = 1 because we don't want _Module_* hosts
         $stmt = $this->backend_instance->db->prepare("SELECT
               {$this->attributes_select}
-            FROM ns_host_relation, host
+            FROM host
                 LEFT JOIN extended_host_information ON extended_host_information.host_host_id = host.host_id
-            WHERE ns_host_relation.nagios_server_id = :server_id
-                AND ns_host_relation.host_host_id = host.host_id
-                AND host.host_activate = '1' AND host.host_register = '1'
-                AND host.host_id IN ({$inClause})");
-        $stmt->bindValue(':server_id', $pollerId, PDO::PARAM_INT);
+            WHERE host.host_id IN ({$inClause})");
         foreach ($hostIdParameters as $parameter => $hostId) {
             $stmt->bindValue($parameter, $hostId, PDO::PARAM_INT);
         }
@@ -681,7 +678,7 @@ class Host extends AbstractHost
         $keptHostIds = [];
         foreach ($hostIds as $hostId) {
             if (isset($rows[$hostId])) {
-                $this->hosts[$hostId] = $rows[$hostId];
+                $this->hosts[$hostId] = ['host_name' => $this->hosts[$hostId]['host_name']] + $rows[$hostId];
                 $keptHostIds[] = $hostId;
             } else {
                 unset($this->hosts[$hostId]);
