@@ -58,9 +58,19 @@ Cypress.Commands.add(
   }
 );
 
+Cypress.Commands.add(
+  'execOnHost',
+  (command: string, options?: ExecOnHostOptions): Cypress.Chainable<ExecOnHostResult> =>
+    cy.task(
+      'execOnHost',
+      { command, failOnNonZeroExit: options?.failOnNonZeroExit ?? true },
+      { timeout: options?.timeout }
+    )
+);
+
 Cypress.Commands.add('getWebVersion', (): Cypress.Chainable => {
   return cy
-    .exec(
+    .execOnHost(
       `bash -c "grep version ../../www/install/insertBaseConf.sql | cut -d \\' -f 4 | awk 'NR==2'"`
     )
     .then(({ stdout }) => {
@@ -634,7 +644,7 @@ Cypress.Commands.add(
 
     return cy
       .createDirectory(logDirectory)
-      .exec(`chmod -R 755 "${logDirectory}"`)
+      .execOnHost(`chmod -R 755 "${logDirectory}"`)
       .wrap(logDirectory);
   }
 );
@@ -691,7 +701,7 @@ Cypress.Commands.add(
           name,
           source: sourceApacheLogs,
         })
-        .exec(`chmod -R 755 "${logDirectory}"`);
+        .execOnHost(`chmod -R 755 "${logDirectory}"`);
       });
 });
 
@@ -763,7 +773,7 @@ Cypress.Commands.add('stopContainers', (): Cypress.Chainable => {
           });
         })
         .copyWebContainerLogs({ name })
-        .exec(`chmod -R 755 "${logDirectory}"`)
+        .execOnHost(`chmod -R 755 "${logDirectory}"`)
         .task(
           'stopContainers',
           {},
@@ -1030,21 +1040,36 @@ Cypress.Commands.add('insertDashboardWithDoubleWidget', (dashboardBody, patchBod
   });
 });
 
+interface ExecOnHostOptions {
+  failOnNonZeroExit?: boolean;
+  timeout?: number;
+}
+
+interface ExecOnHostResult {
+  code: number;
+  stderr: string;
+  stdout: string;
+}
+
 declare global {
   namespace Cypress {
     interface Chainable {
       clickSubRootMenuItem: (page: string) => Cypress.Chainable;
       copyFromContainer: (
         props: CopyFromContainerProps,
-        options?: Partial<Cypress.ExecOptions>
+        options?: Partial<Cypress.Timeoutable>
       ) => Cypress.Chainable;
       copyToContainer: (
         props: CopyToContainerProps,
-        options?: Partial<Cypress.ExecOptions>
+        options?: Partial<Cypress.Timeoutable>
       ) => Cypress.Chainable;
       copyWebContainerLogs: (props: CopyWebContainerLogsProps) => Cypress.Chainable;
       createDirectory: (directoryPath: string) => Cypress.Chainable;
       ensureUserTokenApiV1: () => Cypress.Chainable;
+      execOnHost: (
+        command: string,
+        options?: ExecOnHostOptions
+      ) => Cypress.Chainable<ExecOnHostResult>;
       execInContainer: (
         props: ExecInContainerProps,
         options?: ExecInContainerOptions
