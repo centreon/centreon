@@ -122,6 +122,14 @@ final class ChangeHistoryBuilderTest extends TestCase
         );
     }
 
+    public function testAMassChangeListsTheFieldsItChanged(): void
+    {
+        $previous = $this->log(TargetTypeEnum::Service, ActionEnum::Add, ['service_description' => 'cpu', 'service_max_check_attempts' => '3']);
+        $massChange = $this->log(TargetTypeEnum::Service, ActionEnum::MassChange, ['service_max_check_attempts' => '5']);
+
+        self::assertEquals([new FieldChange('service_max_check_attempts', '3', '5')], $this->build($massChange, [$previous, $massChange]));
+    }
+
     public function testItSkipsAStoredFieldWithoutName(): void
     {
         $previous = $this->log(TargetTypeEnum::Command, ActionEnum::Add, ['' => 'old', 'a' => '1']);
