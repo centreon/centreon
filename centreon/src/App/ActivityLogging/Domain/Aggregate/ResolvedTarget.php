@@ -27,16 +27,20 @@ use Webmozart\Assert\Assert;
 
 final readonly class ResolvedTarget
 {
+    /** @var list<string> */
+    public array $parentNames;
+
     /**
-     * @param list<string> $parentNames
+     * @param array<string> $parentNames
      */
     public function __construct(
         public TargetName $name,
         public ?ServiceParentTypeEnum $parentType = null,
-        public array $parentNames = [],
+        array $parentNames = [],
     ) {
         Assert::isList($parentNames);
         Assert::allStringNotEmpty($parentNames);
         Assert::same(! $parentType instanceof ServiceParentTypeEnum, $parentNames === [], 'A parent needs a type and at least one name.');
+        $this->parentNames = $parentNames;
     }
 }

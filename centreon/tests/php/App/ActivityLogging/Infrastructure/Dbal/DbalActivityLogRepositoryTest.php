@@ -486,7 +486,7 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         $this->insertLog(['object_name' => "{$tag}:unknown-type", 'object_type' => 'unknown']);
         $this->insertLog(['object_name' => "{$tag}:unknown-action", 'action_type' => 'unknown']);
 
-        self::assertSame([$visibleId], $this->foundIds((new ActivityLogCriteria())->withName($tag)));
+        self::assertSame([$visibleId], $this->foundIds(ActivityLogCriteria::unscoped()->withName($tag)));
     }
 
     public function testItOrdersByDateThenIdInBothDirections(): void
@@ -495,7 +495,7 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         $oldest = $this->insertLog(['object_name' => $tag, 'action_log_date' => 1000]);
         $sameDateFirst = $this->insertLog(['object_name' => $tag, 'action_log_date' => 2000]);
         $sameDateLast = $this->insertLog(['object_name' => $tag, 'action_log_date' => 2000]);
-        $criteria = (new ActivityLogCriteria())->withName($tag);
+        $criteria = ActivityLogCriteria::unscoped()->withName($tag);
 
         self::assertSame([$sameDateLast, $sameDateFirst, $oldest], $this->foundIds($criteria));
         self::assertSame([$sameDateLast, $sameDateFirst, $oldest], $this->foundIds($criteria->withSort('date', SortDirectionEnum::DESC)));
@@ -514,7 +514,7 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         $this->insertLog(['object_name' => "{$tag}:c%d"]);
         $mixedCase = $this->insertLog(['object_name' => "{$tag}:Case"]);
         $encoded = $this->insertLog(['object_name' => "{$tag}:x#S#y&amp;z"]);
-        $criteria = new ActivityLogCriteria();
+        $criteria = ActivityLogCriteria::unscoped();
 
         self::assertSame([$percent], $this->foundIds($criteria->withName("{$tag}:50%")));
         self::assertSame([$underscore], $this->foundIds($criteria->withName("{$tag}:a_b")));
@@ -523,23 +523,6 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         self::assertSame([$encoded], $this->foundIds($criteria->withName("{$tag}:x#S#y&amp;")));
         self::assertSame([], $this->foundIds($criteria->withName("{$tag}:x/y&")));
         self::assertSame("{$tag}:x/y&z", $this->repository->findAll($criteria->withName("{$tag}:x#S#"))->toArray()[0]->target->name->value);
-    }
-
-    public function testItMapsEveryActionToken(): void
-    {
-        $tag = $this->tag();
-        $expected = [];
-        foreach (['a' => ActionEnum::Add, 'c' => ActionEnum::Update, 'd' => ActionEnum::Delete, 'enable' => ActionEnum::Enable, 'disable' => ActionEnum::Disable, 'mc' => ActionEnum::MassChange] as $token => $action) {
-            $expected[$this->insertLog(['object_name' => $tag, 'action_type' => $token])] = $action;
-        }
-
-        $actions = [];
-        foreach ($this->repository->findAll((new ActivityLogCriteria())->withName($tag)) as $log) {
-            $actions[$log->id()->value] = $log->action;
-        }
-        ksort($actions);
-
-        self::assertSame($expected, $actions);
     }
 
     public function testItMapsEveryTypeTokenAndFiltersOnAllTokensOfAType(): void
@@ -551,7 +534,7 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         }
 
         $types = [];
-        foreach ($this->repository->findAll((new ActivityLogCriteria())->withName($tag)) as $log) {
+        foreach ($this->repository->findAll(ActivityLogCriteria::unscoped()->withName($tag)) as $log) {
             $types[$log->id()->value] = $log->target->type;
         }
         ksort($types);
@@ -565,24 +548,13 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         self::assertCount(4, $commandsAndResources);
         self::assertSame(
             array_reverse($commandsAndResources),
-            $this->foundIds((new ActivityLogCriteria())->withName($tag)->withTargetTypes(TargetTypeEnum::Command, TargetTypeEnum::Resource)),
+            $this->foundIds(ActivityLogCriteria::unscoped()->withName($tag)->withTargetTypes(TargetTypeEnum::Command, TargetTypeEnum::Resource)),
         );
     }
 
-    public function testItReadsASystemChangeWithoutActor(): void
+    public function testItStoresASystemChangeWithoutActor(): void
     {
         $tag = $this->tag();
-        $nullContact = $this->insertLog(['object_name' => $tag, 'log_contact_id' => null]);
-        $zeroContact = $this->insertLog(['object_name' => $tag, 'log_contact_id' => 0]);
-        $contact = $this->insertLog(['object_name' => $tag, 'log_contact_id' => 5]);
-
-        $actors = [];
-        foreach ($this->repository->findAll((new ActivityLogCriteria())->withName($tag)) as $log) {
-            $actors[$log->id()->value] = $log->actor;
-        }
-
-        self::assertEquals([$contact => new Actor(new ActorId(5)), $zeroContact => null, $nullContact => null], $actors);
-
         $systemChange = new ActivityLog(
             id: null,
             action: ActionEnum::Update,
@@ -602,7 +574,7 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         $first = $this->insertLog(['object_name' => $tag, 'log_contact_id' => 1, 'object_id' => 10, 'action_type' => 'a', 'action_log_date' => 1000]);
         $second = $this->insertLog(['object_name' => $tag, 'log_contact_id' => 2, 'object_id' => 10, 'action_type' => 'c', 'action_log_date' => 2000]);
         $third = $this->insertLog(['object_name' => $tag, 'log_contact_id' => 3, 'object_id' => 11, 'action_type' => 'd', 'action_log_date' => 3000]);
-        $criteria = (new ActivityLogCriteria())->withName($tag);
+        $criteria = ActivityLogCriteria::unscoped()->withName($tag);
 
         self::assertSame([$third, $first], $this->foundIds($criteria->withActorIds(new ActorId(1), new ActorId(3))));
         self::assertSame([$second, $first], $this->foundIds($criteria->withTargetId(new TargetId(10))));

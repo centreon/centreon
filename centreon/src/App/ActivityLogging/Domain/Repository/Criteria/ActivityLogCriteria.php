@@ -55,6 +55,18 @@ final class ActivityLogCriteria implements SortableCriteria, PaginableCriteria
 
     private ?\DateTimeImmutable $dateTo = null;
 
+    private function __construct()
+    {
+    }
+
+    /**
+     * Activity logs are not scoped by access rights: anyone allowed to read them sees every log.
+     */
+    public static function unscoped(): self
+    {
+        return new self();
+    }
+
     /**
      * Logs whose stored name contains this text.
      */

@@ -111,7 +111,7 @@ final readonly class DbalServiceParentRepository implements ServiceParentReposit
     public function findStoredHostNames(Collection $ids): Collection
     {
         $idValues = array_values(array_map(static fn (HostId $id): int => $id->value, $ids->toArray()));
-        $names = $this->findLatestLoggedNames(TargetTypeEnum::Host, $idValues);
+        $names = $this->findLatestLoggedNames(TargetTypeEnum::Host, $idValues)->toArray();
 
         $missingIds = array_values(array_diff($idValues, array_keys($names)));
         if ($missingIds !== []) {
@@ -135,18 +135,18 @@ final readonly class DbalServiceParentRepository implements ServiceParentReposit
     {
         $idValues = array_values(array_map(static fn (HostGroupId $id): int => $id->value, $ids->toArray()));
 
-        return new Collection($this->findLatestLoggedNames(TargetTypeEnum::HostGroup, $idValues), TargetName::class);
+        return $this->findLatestLoggedNames(TargetTypeEnum::HostGroup, $idValues);
     }
 
     /**
      * @param list<int> $ids
      *
-     * @return array<int, TargetName> by object id, the objects whose latest logged name is empty left out
+     * @return Collection<TargetName> by object id, the objects whose latest logged name is empty left out
      */
-    private function findLatestLoggedNames(TargetTypeEnum $type, array $ids): array
+    private function findLatestLoggedNames(TargetTypeEnum $type, array $ids): Collection
     {
         if ($ids === []) {
-            return [];
+            return new Collection([], TargetName::class);
         }
 
         $qb = $this->connection->createQueryBuilder();
@@ -164,7 +164,7 @@ final readonly class DbalServiceParentRepository implements ServiceParentReposit
             }
         }
 
-        return $names;
+        return new Collection($names, TargetName::class);
     }
 
     /**
