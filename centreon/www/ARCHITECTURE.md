@@ -12,6 +12,7 @@ plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
 | `www/include/<menu>/`                                   | Pages (Smarty `*.ihtml` templates, HTML_QuickForm forms)                             |
 | `www/class/`                                            | Legacy classes (`CentreonDB`, `Centreon*.class.php`)                                 |
 | `www/api/`                                              | Legacy REST API v1 (`index.php`; webservices in `www/api/class/`)                    |
+| `www/class/centreon-clapi/`                             | CLAPI (`bin/centreon`): validates nothing, can leave objects invalid                 |
 | `www/widgets/`                                          | Dashboard widgets                                                                    |
 | `www/install/php/`                                      | Install and upgrade scripts (`Update-<version>.php`)                                 |
 | `lib/`                                                  | Legacy library classes                                                               |
