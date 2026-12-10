@@ -108,6 +108,23 @@ $normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &
     }
 };
 
+$nullifyInvalidHostSnmpVersions = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to reset the invalid SNMP versions of hosts and host templates';
+    LoggerUpgrade::create()->info($version, 'Resetting the invalid SNMP versions of hosts and host templates to NULL');
+
+    // BINARY: the column collation ignores case and trailing spaces, which SnmpVersionEnum does not.
+    $updatedRows = $pearDB->update(
+        <<<'SQL'
+            UPDATE `host`
+            SET `host_snmp_version` = NULL
+            WHERE `host_snmp_version` IS NOT NULL
+                AND BINARY `host_snmp_version` NOT IN ('1', '2c', '3')
+            SQL
+    );
+
+    LoggerUpgrade::create()->info($version, "Reset the SNMP version of {$updatedRows} hosts and host templates");
+};
+
 try {
     LoggerUpgrade::create()->info($version, "Starting upgrade script for version {$version}");
 
@@ -129,6 +146,7 @@ try {
     $normalizeGeoCoords('hostgroup', 'hg_id');
     $normalizeGeoCoords('servicegroup', 'sg_id');
     $normalizeGeoCoords('meta_service', 'meta_id');
+    $nullifyInvalidHostSnmpVersions();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();
