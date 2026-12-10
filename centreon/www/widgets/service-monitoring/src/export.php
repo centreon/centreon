@@ -307,6 +307,15 @@ if (isset($preferences['state_type_filter']) && $preferences['state_type_filter'
         $query = CentreonUtils::conditionBuilder($query, ' s.state_type = 0 ');
     }
 }
+if (isset($preferences['poller']) && $preferences['poller']) {
+    ['parameters' => $instanceParameters, 'placeholderList' => $instanceList] = createMultipleBindParameters(
+        getPollerRealtimeInstanceIds($configurationDatabase, [(int) $preferences['poller']]),
+        'instance_id',
+        QueryParameterTypeEnum::INTEGER,
+    );
+    $mainQueryParameters = [...$mainQueryParameters, ...$instanceParameters];
+    $query = CentreonUtils::conditionBuilder($query, " h.instance_id IN ({$instanceList}) ");
+}
 if (isset($preferences['hostgroup']) && $preferences['hostgroup']) {
     $results = explode(',', $preferences['hostgroup']);
     $queryHG = '';

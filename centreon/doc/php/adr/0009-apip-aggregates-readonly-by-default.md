@@ -6,7 +6,7 @@
 
 ## Context
 
-Some aggregates already have `readonly` properties because they have no setters. The question is whether to make that the rule, and how an edit use case changes state.
+Some [aggregates](../glossary.md#aggregate) already have `readonly` properties because they have no setters. The question is whether to make that the rule, and how an edit use case changes state.
 
 ## Decision
 

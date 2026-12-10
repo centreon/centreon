@@ -1259,12 +1259,15 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
+          # -slim: deprecated alias of the same image, for consumers of the published
+          # @centreon/js-config / @centreon/e2e-config, whose startContainers() defaults to useSlim = true.
+          # Remove once no consumer pins a version with useSlim.
           # fork PRs cannot push: their image is only named for the local archive
           images: |
             name=docker.centreon.com/centreon/${{ env.project }}-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork != true }}
             name=docker.centreon.com/centreon/${{ env.project }}-slim-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork != true }}
-            name=ghcr.io/centreon/${{ env.project }}-slim-${{ matrix.operating_system }}-test,enable=${{ github.event.pull_request.head.repo.fork != true }}
-            name=${{ env.project }}-slim-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork == true }}
+            name=ghcr.io/centreon/${{ env.project }}-${{ matrix.operating_system }}-test,enable=${{ github.event.pull_request.head.repo.fork != true }}
+            name=${{ env.project }}-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork == true }}
           tags: |
             type=raw,value=${{ steps.image_tag.outputs.tag }}
             type=raw,value=${{ steps.image_tag.outputs.additional_tag }},enable=${{ steps.image_tag.outputs.additional_tag != '' }}
@@ -1287,7 +1290,7 @@ jobs:
             "PHP_VERSION=${{ needs.get-environment.outputs.php_version }}"
           pull: true
           # one export: zstd layers pushed to both registries, or an archive for fork PRs (they cannot push)
-          outputs: ${{ github.event.pull_request.head.repo.fork == true && format('type=docker,dest=./docker-image/{0}-slim-{1}.tar', env.project, matrix.operating_system) || 'type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true' }}
+          outputs: ${{ github.event.pull_request.head.repo.fork == true && format('type=docker,dest=./docker-image/{0}-{1}.tar', env.project, matrix.operating_system) || 'type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true' }}
           # no attestation: each tag is a single-platform manifest, one ghcr version per tag
           provenance: false
           tags: ${{ steps.meta.outputs.tags }}
@@ -1302,7 +1305,7 @@ jobs:
           ADDITIONAL_TAG: ${{ steps.image_tag.outputs.additional_tag }}
         run: |
           set -euo pipefail
-          DST="ghcr.io/centreon/$project-slim-$OPERATING_SYSTEM-test"
+          DST="ghcr.io/centreon/$project-$OPERATING_SYSTEM-test"
           for tag in "$IMAGE_TAG" $ADDITIONAL_TAG; do
             MEDIA_TYPE=$(docker buildx imagetools inspect --raw "$DST:$tag" | jq -r '.mediaType')
             echo "$DST:$tag: $MEDIA_TYPE"
@@ -1314,12 +1317,12 @@ jobs:
         shell: bash
 
       # fork PRs only: they cannot push to ghcr.io (run_id in the key: never a stale image)
-      - name: Store slim image in cache
+      - name: Store web image in cache
         if: ${{ github.event.pull_request.head.repo.fork == true }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ./docker-image
-          key: docker-image-${{ env.project }}-slim-${{ matrix.operating_system }}-${{ steps.meta.outputs.version }}-${{ github.run_id }}
+          key: docker-image-${{ env.project }}-${{ matrix.operating_system }}-${{ steps.meta.outputs.version }}-${{ github.run_id }}
 
   # safety net: copies the image from the internal registry if its tag is missing on ghcr.io
   web-image-to-ghcr:
@@ -1344,7 +1347,7 @@ jobs:
           REGISTRY_URL: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
           REGISTRY_USERNAME: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
           REGISTRY_PASSWORD: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
-          IMAGE_NAME: centreon-web-slim-${{ matrix.operating_system }}
+          IMAGE_NAME: centreon-web-${{ matrix.operating_system }}
           IMAGE_TAG: ${{ needs.dockerize.outputs.image_tag }}
         run: |
           set -euo pipefail
@@ -1425,7 +1428,7 @@ jobs:
     uses: ./.github/workflows/bruno-api-test.yml
     with:
       collection_path: centreon/tests/api/web-api-workspace/collections
-      image_name: centreon-web-slim
+      image_name: centreon-web
       operating_system: ${{ matrix.operating_system }}
       database_image: bitnamilegacy/${{ matrix.database }}
       major_version: ${{ needs.get-environment.outputs.major_version }}
@@ -1437,7 +1440,7 @@ jobs:
       minor_version: ${{ needs.get-environment.outputs.minor_version }}
       database_name: ${{ matrix.database }}
       upload_artifacts: ${{ contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
-      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-slim-{0}-test', matrix.operating_system) || '' }}
+      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-{0}-test', matrix.operating_system) || '' }}
     secrets:
       registry_username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
       registry_password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
@@ -1529,7 +1532,7 @@ jobs:
       is_cloud: ${{ needs.get-environment.outputs.is_cloud }}
       is_nightly: ${{ needs.get-environment.outputs.is_nightly }}
       labels: ${{ needs.get-environment.outputs.labels }}
-      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-slim-{0}-test', matrix.operating_system) || '' }}
+      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-{0}-test', matrix.operating_system) || '' }}
     secrets:
       registry_username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
       registry_password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
