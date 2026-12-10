@@ -1579,13 +1579,13 @@ jobs:
 
       - name: Authenticate with Xray API
         id: generate-xray-token
-        uses: centreon/github-actions/xray/auth@MON-218311-xray-package # xray pre-release branch, then @xray/v1
+        uses: centreon/github-actions/xray/auth@xray/v1
         with:
           client_id: ${{ secrets.XRAY_CLIENT_ID }}
           client_secret: ${{ secrets.XRAY_CLIENT_SECRET }}
 
       - name: Sync Xray Gherkin definitions
-        uses: centreon/github-actions/xray/sync-gherkin@MON-218311-xray-package # xray pre-release branch, then @xray/v1
+        uses: centreon/github-actions/xray/sync-gherkin@xray/v1
         with:
           features_dir: centreon/tests/e2e/features
           xray_token: ${{ steps.generate-xray-token.outputs.xray_token }}
@@ -1595,7 +1595,7 @@ jobs:
       - name: Detect scenarios without Xray Test
         id: detect-untagged
         if: ${{ !cancelled() }}
-        uses: centreon/github-actions/xray/provision-tests@MON-218311-xray-package # xray pre-release branch, then @xray/v1
+        uses: centreon/github-actions/xray/provision-tests@xray/v1
         with:
           features_dir: centreon/tests/e2e/features
           dry_run: "true"
