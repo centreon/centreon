@@ -32,15 +32,22 @@ use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\Notificatio
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactName;
 use App\MonitoringConfiguration\Domain\Repository\NotificationContactRepository;
 use App\Shared\Domain\Collection;
+use App\Shared\Infrastructure\TransformerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * @implements ProviderInterface<ActivityLogActorOutput>
  */
 final readonly class ListActivityLogActorsProvider implements ProviderInterface
 {
+    /**
+     * @param TransformerInterface<array{id: int, name: NotificationContactName}, ActivityLogActorOutput> $transformer
+     */
     public function __construct(
         private ActivityLogRepository $repository,
         private NotificationContactRepository $contactRepository,
+        #[Autowire(service: ActivityLogActorOutputTransformer::class)]
+        private TransformerInterface $transformer,
     ) {
     }
 
@@ -59,7 +66,7 @@ final readonly class ListActivityLogActorsProvider implements ProviderInterface
         $actors = [];
         /** @var NotificationContactName $name */
         foreach ($names as $contactId => $name) {
-            $actors[] = new ActivityLogActorOutput($contactId, $name->value);
+            $actors[] = $this->transformer->transform(['id' => $contactId, 'name' => $name]);
         }
 
         usort(
