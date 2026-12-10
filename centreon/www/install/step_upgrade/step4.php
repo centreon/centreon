@@ -154,7 +154,7 @@ $template->display('content.tpl');
             });
     }
 
-    // Offers Refresh next to Next when the engine context creation failed.
+    // Holds Next back until the engine context creation passes.
     let engineContextFailed = false;
 
     /**
@@ -367,9 +367,9 @@ $template->display('content.tpl');
           if (data['result'] === 0) {
             jQuery('td[name="api.cache"]').html("<span style='color:#88b917;'>" + data['msg'] + '</span>');
             jQuery('#troubleshoot').hide();
-            jQuery('#next').show();
+            jQuery('#next').toggle(!engineContextFailed);
             jQuery('#refresh').toggle(engineContextFailed);
-            result = true;
+            result = !engineContextFailed;
           } else {
             jQuery('td[name="api.cache"]').html("<span style='color:red;'>" + data['msg'] + '</span>');
             jQuery('#refresh').show();
