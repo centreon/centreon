@@ -972,7 +972,7 @@ jobs:
         with:
           frontend_directory: ${{ env.e2e_directory }}
           module_name: ${{ env.base_directory }}
-          dependencies_lock_file: ${{ env.base_directory }}/pnpm-lock.yaml
+          dependencies_lock_file: ${{ env.e2e_directory }}/pnpm-lock.yaml
           pat: ${{ github.event.pull_request.head.repo.fork == true && github.token || secrets.PERSONAL_ACCESS_TOKEN }}
           lint_path: './features'
 
@@ -1537,7 +1537,7 @@ jobs:
       package_cache_key: ${{ format('{0}-{1}-{2}', github.sha, github.run_id, case(matrix.operating_system == 'alma10', 'rpm-el10', matrix.operating_system == 'alma9', 'rpm-el9', 'deb-trixie') ) }}
       package_directory: fixtures/packages
       test_tags: ${{ needs.changes.outputs.trigger_upgrade_testing == 'true' && matrix.test_tags || format('{0} and not @update and not @upgrade', matrix.test_tags) }}
-      dependencies_lock_file: centreon/pnpm-lock.yaml
+      dependencies_lock_file: centreon/tests/e2e/pnpm-lock.yaml
       jira_test_plan_key: ${{ needs.xray-prepare-test-plan.outputs.jira_test_plan_key }}
       xray_test_plan_issue_id: ${{ needs.xray-prepare-test-plan.outputs.xray_test_plan_issue_id }}
       database_name: ${{ matrix.database }}
