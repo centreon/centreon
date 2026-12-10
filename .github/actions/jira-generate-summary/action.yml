@@ -45,10 +45,11 @@ runs:
             summary_prefix="NIGHTLY"
           else
             case "${GITHUB_REF_NAME}" in
-              hotfix*)
+              # Testing bundles are built from testing-<cloud|onprem>-<hotfix|release>-* tags.
+              hotfix* | testing-cloud-hotfix* | testing-onprem-hotfix*)
                 summary_prefix="HOTFIX"
                 ;;
-              release*)
+              release* | testing-cloud-release* | testing-onprem-release*)
                 summary_prefix="RELEASE"
                 ;;
             esac
