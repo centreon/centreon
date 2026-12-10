@@ -19,8 +19,7 @@
  *
  */
 
-use Core\Domain\Common\GeoCoords;
-use Core\Domain\Exception\InvalidGeoCoordException;
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 
 require_once _CENTREON_PATH_ . 'www/class/centreonDB.class.php';
 require_once _CENTREON_PATH_ . 'www/class/centreonGMT.class.php';
@@ -505,7 +504,7 @@ class CentreonUtils
      *
      * @param string|null $coords
      *
-     * @throws InvalidGeoCoordException
+     * @throws InvalidArgumentException
      *
      * @return string|null null when the value is empty or whitespace only
      */
@@ -515,6 +514,6 @@ class CentreonUtils
             return null;
         }
 
-        return (string) GeoCoords::fromString($coords);
+        return (string) GeoCoordinates::fromString($coords);
     }
 }

@@ -24,7 +24,6 @@ use Adaptation\Database\Connection\ConnectionInterface;
 use Adaptation\Database\Connection\Exception\ConnectionException;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use Adaptation\Log\LoggerUpgrade;
-use Core\Domain\Exception\InvalidGeoCoordException;
 
 require_once __DIR__ . '/../../../bootstrap.php';
 
@@ -65,7 +64,7 @@ $normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &
     foreach ($storedCoords as $id => $coords) {
         try {
             $normalizedCoords = CentreonUtils::normalizeGeoCoords($coords);
-        } catch (InvalidGeoCoordException) {
+        } catch (InvalidArgumentException) {
             $normalizedCoords = null;
         }
         if ($normalizedCoords === $coords) {

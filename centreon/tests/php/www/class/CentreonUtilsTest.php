@@ -24,7 +24,6 @@ declare(strict_types=1);
 namespace Tests\www\class;
 
 use CentreonUtils;
-use Core\Domain\Exception\InvalidGeoCoordException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -65,7 +64,7 @@ final class CentreonUtilsTest extends TestCase
     #[DataProvider('invalidGeoCoordsProvider')]
     public function testNormalizeGeoCoordsRejectsInvalidCoordinates(string $coords): void
     {
-        $this->expectException(InvalidGeoCoordException::class);
+        $this->expectException(\InvalidArgumentException::class);
 
         CentreonUtils::normalizeGeoCoords($coords);
     }

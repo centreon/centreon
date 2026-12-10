@@ -22,7 +22,6 @@
 namespace CentreonClapi;
 
 use CentreonDB;
-use Core\Domain\Exception\InvalidGeoCoordException;
 use PDO;
 use PDOException;
 
@@ -121,7 +120,7 @@ class CentreonUtils
     {
         try {
             return \CentreonUtils::normalizeGeoCoords($coords);
-        } catch (InvalidGeoCoordException) {
+        } catch (\InvalidArgumentException) {
             throw new CentreonClapiException(self::INVALID_GEO_COORDS);
         }
     }

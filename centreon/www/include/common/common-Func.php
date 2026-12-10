@@ -19,7 +19,6 @@
  *
  */
 
-use Core\Domain\Exception\InvalidGeoCoordException;
 use enshrined\svgSanitize\Sanitizer;
 
 /**
@@ -1696,7 +1695,7 @@ function validateGeoCoords(mixed $coords): bool
         CentreonUtils::normalizeGeoCoords($coords);
 
         return true;
-    } catch (InvalidGeoCoordException) {
+    } catch (InvalidArgumentException) {
         return false;
     }
 }
@@ -1717,7 +1716,7 @@ function filterGeoCoords(mixed $coords): mixed
 
     try {
         return CentreonUtils::normalizeGeoCoords($coords) ?? '';
-    } catch (InvalidGeoCoordException) {
+    } catch (InvalidArgumentException) {
         return $coords;
     }
 }
