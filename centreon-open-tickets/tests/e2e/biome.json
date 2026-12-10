@@ -1,7 +1,7 @@
 {
   "extends": [
-    "../../../centreon/packages/js-config/biome/biome.json",
-    "../../../centreon/packages/js-config/biome/tests.json"
+    "../../../centreon/tests/e2e-config/biome/biome.json",
+    "../../../centreon/tests/e2e-config/biome/tests.json"
   ],
   "linter": {
     "enabled": true,
