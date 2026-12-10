@@ -485,21 +485,6 @@ class CentreonUtils
     }
 
     /**
-     * @param string $coords -90.0,180.0
-     *
-     * @return bool
-     */
-    public static function validateGeoCoords($coords): bool
-    {
-        return (bool) (
-            preg_match(
-                '/^[-+]?([1-8]?\d(\.\d+)?|90(\.0+)?),\s*[-+]?(180(\.0+)?|((1[0-7]\d)|([1-9]?\d))(\.\d+)?)$/',
-                $coords
-            )
-        );
-    }
-
-    /**
      * Returns the stored form of geographic coordinates, `latitude,longitude` with at most 6 decimals.
      *
      * @param string|null $coords

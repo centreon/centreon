@@ -177,9 +177,14 @@ function multipleServiceGroupInDB($serviceGroups = [], $nbrDup = [])
                             : $bindParams[':sg_comment'] = [PDO::PARAM_NULL => null];
                         break;
                     case 'geo_coords':
-                        centreonUtils::validateGeoCoords($value2)
-                            ? $bindParams[':geo_coords'] = [PDO::PARAM_STR => $value2]
-                            : $bindParams[':geo_coords'] = [PDO::PARAM_NULL => null];
+                        try {
+                            $value2 = CentreonUtils::normalizeGeoCoords($value2);
+                        } catch (InvalidArgumentException) {
+                            $value2 = null;
+                        }
+                        $bindParams[':geo_coords'] = $value2 === null
+                            ? [PDO::PARAM_NULL => null]
+                            : [PDO::PARAM_STR => $value2];
                         break;
                     case 'sg_activate':
                         $value2 = filter_var($value2, FILTER_VALIDATE_REGEXP, [
