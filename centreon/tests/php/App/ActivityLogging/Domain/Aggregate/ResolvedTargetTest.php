@@ -50,7 +50,6 @@ final class ResolvedTargetTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        // @phpstan-ignore argument.type (the invalid names are the point of the test)
         new ResolvedTarget(new TargetName('cpu'), $parentType, $parentNames);
     }
 

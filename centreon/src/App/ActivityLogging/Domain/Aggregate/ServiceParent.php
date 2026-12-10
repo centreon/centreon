@@ -30,15 +30,19 @@ use Webmozart\Assert\Assert;
  */
 final readonly class ServiceParent
 {
+    /** @var non-empty-list<int> */
+    public array $ids;
+
     /**
-     * @param non-empty-list<int> $ids
+     * @param array<int> $ids
      */
     public function __construct(
         public ServiceParentTypeEnum $type,
-        public array $ids,
+        array $ids,
     ) {
         Assert::notEmpty($ids);
         Assert::isList($ids);
         Assert::allPositiveInteger($ids);
+        $this->ids = $ids;
     }
 }
