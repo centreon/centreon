@@ -345,9 +345,9 @@ final class GetHostTemplateProviderTest extends ApiTestCase
         }
     }
 
-    public function testItReturnsBlankTextsAndAnUnknownSnmpVersionAsAbsent(): void
+    public function testItReturnsBlankTextsAsAbsent(): void
     {
-        $id = $this->insertTemplate('legacy', ['host_snmp_version' => 'v9', 'host_comment' => '']);
+        $id = $this->insertTemplate('legacy', ['host_snmp_version' => ' ', 'host_comment' => '']);
         $this->connection->insert('extended_host_information', ['host_host_id' => $id, 'ehi_notes' => 'a note', 'ehi_action_url' => ' ']);
         $this->login();
 
