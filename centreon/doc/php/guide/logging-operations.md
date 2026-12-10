@@ -19,7 +19,8 @@ Excluded from `prod.web.log`: `event`, `doctrine`, `console`, `deprecation` and 
 
 ## What gets written
 
-- `prod.web.log` buffers each request and writes it only when a record reaches `error`. A request that only logs `warning` or lower leaves **no line**: client errors (HTTP 4xx, logged at `warning`) are diagnosed from the HTTP access log.
+- Symfony kernel: `prod.web.log` buffers each request (50 records) and writes it only when a record reaches `error`. A request that only logs `warning` or lower leaves **no line**: client errors (HTTP 4xx, logged at `warning`) are diagnosed from the HTTP access log.
+- Legacy and `src/Core` (`Adaptation\Log`): written at once from `INFO`, no buffering.
 - A 404 or 405 never triggers the write: bot scans stay out.
 - `bubble: false`: a record taken by the catch-all handler is not passed to the handlers after it (e.g. the console handler).
 - In dev, every record is written at once, to a daily file kept 14 days.
@@ -40,7 +41,7 @@ Monolog lines: `[RFC3339 date] channel.LEVEL: message {context JSON} {extra JSON
 
 ## Correlating records
 
-- `extra.uid`: one id per HTTP request or CLI run, on every channel and every file. `grep '"uid":"89796c2"' /var/log/centreon/*.log` gives the request's full chronology.
+- `extra.uid`: one id per HTTP request or CLI run, shared by every Monolog channel. `grep '"uid":"89796c2"' /var/log/centreon/*.log` gives the request's Monolog records. Not covered: `login.log`, native PHP-FPM errors, records dropped past the 50-record buffer.
 - `context.dispatch_id`: pairs the `Dispatching` and `Handled` / `Failed to handle` records of one bus dispatch.
 - Secrets appear as `***`. A non-secret field whose name contains a keyword (`password_changed_at`) is masked too, by design.
 

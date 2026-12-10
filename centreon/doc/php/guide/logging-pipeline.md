@@ -7,7 +7,7 @@ How a log record is produced, enriched and masked before it reaches a file. For 
 - Every processor is registered **globally** (no channel tag): platform ones in [`config.new/services/monolog.php`](../../../config.new/services/monolog.php), `ExceptionFormatterProcessor` by `#[AsMonologProcessor]`. Every channel carries the same record shape.
 - MonologBundle runs processors by tag `priority` (highest first), then in registration order. `MonologAdapter` pushes its own, the last pushed running first.
 - `config/packages/monolog.yaml` (legacy kernel) only imports `config.new/packages/monolog.yaml`. Channels and handlers are declared once, in the new kernel's file. The processors of `config.new/services/monolog.php` are not wired in the legacy kernel: `Adaptation\Log` pushes its own.
-- A logging failure never breaks a request: `Logger::create()` falls back to a `NullLogger` and reports through `error_log()`.
+- `Logger::create()` never breaks a request: it falls back to a `NullLogger` and reports through `error_log()`. `LoggingMiddleware` calls its logger unguarded.
 
 ## Overview
 
@@ -37,7 +37,7 @@ Chain on `command.bus` ([`messenger.yaml`](../../../config.new/packages/messenge
 
 - `bus_type`: the bus name from `BusNameStamp` (`command.bus`), or `unknown`. `handler_message`: the message FQCN, named so to avoid a clash with Monolog's `message`.
 - `dispatch_id`: `uniqid('', true)`, a correlator shared by the three records of one dispatch, not a secret.
-- `payload`: built by [`LogPayloadNormalizer`](../../../src/App/Shared/Infrastructure/Logging/LogPayloadNormalizer.php), a bounded reflective walk that never calls getters. It masks denylisted keys; `#[Sensitive]` is applied later by `SanitizingProcessor`, with the message class as context. On failure it falls back to `['__class' => …]` and logs a `warning`.
+- `payload`: built by [`LogPayloadNormalizer`](../../../src/App/Shared/Infrastructure/Logging/LogPayloadNormalizer.php), a bounded reflective walk that never calls getters, then sanitized by the middleware with the message class: denylisted keys and `#[Sensitive]` masked. On failure it falls back to `['__class' => …]` and logs a `warning`.
 - Blind spots: exceptions raised outside a dispatch (controllers, state providers, listeners, legacy) are logged by the `request` channel (`ErrorListener`) or by the caller, and reach the same processors. Fatal errors before kernel boot never reach Monolog.
 
 ## Processors
@@ -46,7 +46,7 @@ Chain on `command.bus` ([`messenger.yaml`](../../../config.new/packages/messenge
 - `ExceptionFormatterProcessor` applies it to a raw `Throwable` under `context.exception`, on any channel. No-op when the key is already an array (bus records).
 - `WebProcessor`, `RouteProcessor`, `TokenProcessor` fill `extra` with the request, route and user. Empty values in CLI.
 - `UidProcessor` stamps `extra.uid`, one id per process, on every channel: the cross-file correlator.
-- [`SanitizingProcessor`](../../../src/App/Shared/Infrastructure/Logging/SanitizingProcessor.php) applies `PayloadSanitizer`: `#[Sensitive]` and keyword masking on `context`; on `extra`, only secrets in a URL query string, so the audit keys (`extra.token`) stay readable.
+- [`SanitizingProcessor`](../../../src/App/Shared/Infrastructure/Logging/SanitizingProcessor.php) applies `PayloadSanitizer` with no message class: keyword masking on `context`, `#[Sensitive]` not read; a `Stringable` is cast to text, only its URL secrets masked. On `extra`, only secrets in a URL query string, so the audit keys (`extra.token`) stay readable.
 
 ## Legacy bridge
 

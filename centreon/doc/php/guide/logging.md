@@ -20,7 +20,7 @@ Which logger to use, on which channel, at which level, and how to keep secrets o
 ## Levels
 
 - `warning`: an expected rejection (refused login, invalid input → HTTP 4xx). `error` / `critical`: a technical failure.
-- In production, `prod.web.log` keeps a request's records only when one reaches `error`: a lone `warning` leaves no line there. See [`logging-operations.md`](logging-operations.md#what-gets-written).
+- In production, the Symfony kernel's `prod.web.log` keeps a request's records only when one reaches `error`: a lone `warning` leaves no line there. See [`logging-operations.md`](logging-operations.md#what-gets-written).
 
 ## Secrets
 
