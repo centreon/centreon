@@ -68,7 +68,7 @@ final readonly class GetActivityLogChangesProvider implements ProviderInterface
         $page = $this->pageRepository->findPage($log->target);
         // a delete, enable or disable lists nothing: skip reading and replaying the whole history of its target
         $changes = $this->changeHistoryBuilder->canListChanges($log)
-            ? $this->changeHistoryBuilder->build($log, $this->repository->findHistory($log))
+            ? $this->changeHistoryBuilder->build($log, $this->repository->findHistory($log))->toArray()
             : [];
 
         return new ActivityLogChangesOutput(
@@ -82,7 +82,7 @@ final readonly class GetActivityLogChangesProvider implements ProviderInterface
             ),
             changes: array_map(
                 static fn (FieldChange $change): ActivityLogFieldChangeOutput => new ActivityLogFieldChangeOutput($change->field, $change->before, $change->after),
-                $changes,
+                array_values($changes),
             ),
         );
     }
