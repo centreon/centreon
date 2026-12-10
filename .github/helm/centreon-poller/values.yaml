@@ -19,8 +19,9 @@ imagePullSecrets: []
 
 # Stable images are published on ghcr.io, tagged with the major version (same
 # convention as install-poller). Empty tag = the chart's appVersion.
-# Pre-release: docker.centreon.com/centreon/centreon-<component>-trixie with
-# the maintenance branch tag (e.g. dev-26.10.x) or develop.
+# Pre-release: docker.centreon.com/centreon/centreon-<component>-trixie with a
+# floating tag (develop, the major, or release-XX.YY-next / hotfix-XX.YY-next),
+# pulled at every pod start.
 images:
   engine:
     repository: ghcr.io/centreon/centreon-engine
