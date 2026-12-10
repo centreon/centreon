@@ -64,9 +64,9 @@ final readonly class ChangeHistoryBuilder
     /**
      * @param Collection<ActivityLog> $history the logs of the same target, oldest first, up to and including $log
      *
-     * @return list<FieldChange> in the order the log recorded its fields, then the removed macros
+     * @return Collection<FieldChange> in the order the log recorded its fields, then the removed macros
      */
-    public function build(ActivityLog $log, Collection $history): array
+    public function build(ActivityLog $log, Collection $history): Collection
     {
         /** @var array<string, array{value: string, isMasked: bool}> $previousValues */
         $previousValues = [];
@@ -89,7 +89,7 @@ final readonly class ChangeHistoryBuilder
         }
 
         if (! $this->canListChanges($log)) {
-            return [];
+            return new Collection([], FieldChange::class);
         }
 
         $changes = [];
@@ -105,7 +105,7 @@ final readonly class ChangeHistoryBuilder
             }
         }
 
-        return [...$changes, ...$this->removedMacros($log, $previousValues)];
+        return new Collection([...$changes, ...$this->removedMacros($log, $previousValues)->toArray()], FieldChange::class);
     }
 
     /**
@@ -138,12 +138,12 @@ final readonly class ChangeHistoryBuilder
      *
      * @param array<string, array{value: string, isMasked: bool}> $previousValues
      *
-     * @return list<FieldChange>
+     * @return Collection<FieldChange>
      */
-    private function removedMacros(ActivityLog $log, array $previousValues): array
+    private function removedMacros(ActivityLog $log, array $previousValues): Collection
     {
         if (! $this->hasEveryMacro($log)) {
-            return [];
+            return new Collection([], FieldChange::class);
         }
 
         $removed = [];
@@ -164,7 +164,7 @@ final readonly class ChangeHistoryBuilder
                 : new FieldChange($field, $previous['value'], null);
         }
 
-        return $removed;
+        return new Collection($removed, FieldChange::class);
     }
 
     /**

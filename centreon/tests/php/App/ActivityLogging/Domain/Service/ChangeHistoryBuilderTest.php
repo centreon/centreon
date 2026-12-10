@@ -575,6 +575,6 @@ final class ChangeHistoryBuilderTest extends TestCase
      */
     private function build(ActivityLog $log, array $history): array
     {
-        return (new ChangeHistoryBuilder(new MaskedFieldPolicy()))->build($log, new Collection($history, ActivityLog::class));
+        return array_values((new ChangeHistoryBuilder(new MaskedFieldPolicy()))->build($log, new Collection($history, ActivityLog::class))->toArray());
     }
 }
