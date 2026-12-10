@@ -34,8 +34,9 @@ use App\ActivityLogging\Domain\Repository\ActivityLogRepository;
 use App\ActivityLogging\Domain\Repository\TargetPageRepository;
 use App\ActivityLogging\Domain\Service\ChangeHistoryBuilder;
 use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogChangesOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogChangesTargetOutput;
-use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogFieldChangeOutput;
+use App\Shared\Domain\Collection;
+use App\Shared\Infrastructure\TransformerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
 /**
@@ -45,11 +46,16 @@ use Webmozart\Assert\Assert;
  */
 final readonly class GetActivityLogChangesProvider implements ProviderInterface
 {
+    /**
+     * @param TransformerInterface<ActivityLogChanges, ActivityLogChangesOutput> $transformer
+     */
     public function __construct(
         private ActivityLogRepository $repository,
         private ChangeHistoryBuilder $changeHistoryBuilder,
         private TargetPageRepository $pageRepository,
         private ConfigurationUrlGenerator $urlGenerator,
+        #[Autowire(service: ActivityLogChangesOutputTransformer::class)]
+        private TransformerInterface $transformer,
     ) {
     }
 
@@ -68,22 +74,13 @@ final readonly class GetActivityLogChangesProvider implements ProviderInterface
         $page = $this->pageRepository->findPage($log->target);
         // a delete, enable or disable lists nothing: skip reading and replaying the whole history of its target
         $changes = $this->changeHistoryBuilder->canListChanges($log)
-            ? $this->changeHistoryBuilder->build($log, $this->repository->findHistory($log))->toArray()
-            : [];
+            ? $this->changeHistoryBuilder->build($log, $this->repository->findHistory($log))
+            : new Collection([], FieldChange::class);
 
-        return new ActivityLogChangesOutput(
-            id: $id->value,
-            date: $log->performedAt,
-            action: ActivityLogResourceTransformer::shownAction($log->action),
-            target: new ActivityLogChangesTargetOutput(
-                id: $log->target->id->value,
-                type: $log->target->type,
-                configurationUrl: $page instanceof ConfigurationPageEnum ? $this->urlGenerator->generate($page, $log->target->id) : null,
-            ),
-            changes: array_map(
-                static fn (FieldChange $change): ActivityLogFieldChangeOutput => new ActivityLogFieldChangeOutput($change->field, $change->before, $change->after),
-                array_values($changes),
-            ),
-        );
+        return $this->transformer->transform(new ActivityLogChanges(
+            $log,
+            $changes,
+            $page instanceof ConfigurationPageEnum ? $this->urlGenerator->generate($page, $log->target->id) : null,
+        ));
     }
 }

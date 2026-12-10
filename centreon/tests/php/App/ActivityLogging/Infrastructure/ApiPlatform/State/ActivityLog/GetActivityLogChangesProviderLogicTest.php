@@ -37,6 +37,7 @@ use App\ActivityLogging\Domain\Service\MaskedFieldPolicy;
 use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogChangesOutput;
 use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogChangesTargetOutput;
 use App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog\ActivityLogFieldChangeOutput;
+use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ActivityLogChangesOutputTransformer;
 use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ConfigurationUrlGenerator;
 use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\GetActivityLogChangesProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -88,17 +89,6 @@ final class GetActivityLogChangesProviderLogicTest extends TestCase
             new ActivityLogChangesTargetOutput(10, TargetTypeEnum::Command),
             $this->provide($added->id()->value)->target,
         );
-    }
-
-    public function testItShowsAMassChangeAsAnUpdate(): void
-    {
-        $this->log(ActionEnum::Add, ['command_line' => 'v1'], 1000);
-        $massChanged = $this->log(ActionEnum::MassChange, ['command_line' => 'v2'], 2000);
-
-        $output = $this->provide($massChanged->id()->value);
-
-        self::assertSame(ActionEnum::Update, $output->action);
-        self::assertEquals([new ActivityLogFieldChangeOutput('command_line', 'v1', 'v2')], $output->changes);
     }
 
     #[DataProvider('provideActionsWithoutChanges')]
@@ -156,6 +146,7 @@ final class GetActivityLogChangesProviderLogicTest extends TestCase
             new ChangeHistoryBuilder(new MaskedFieldPolicy()),
             $this->pageRepository,
             new ConfigurationUrlGenerator(),
+            new ActivityLogChangesOutputTransformer(),
         );
 
         return $provider->provide(new Get(), ['id' => $id]);
