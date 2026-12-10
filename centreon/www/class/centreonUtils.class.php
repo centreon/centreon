@@ -501,4 +501,20 @@ class CentreonUtils
 
         return (string) GeoCoordinates::fromString($coords);
     }
+
+    /**
+     * Returns the stored form of geographic coordinates already in the database, to rewrite or copy them.
+     *
+     * @param string|null $coords
+     *
+     * @return string|null null when the value is empty or cannot be corrected, to clear it
+     */
+    public static function normalizeStoredGeoCoords(?string $coords): ?string
+    {
+        try {
+            return self::normalizeGeoCoords($coords);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+    }
 }

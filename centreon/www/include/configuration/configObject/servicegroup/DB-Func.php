@@ -177,11 +177,7 @@ function multipleServiceGroupInDB($serviceGroups = [], $nbrDup = [])
                             : $bindParams[':sg_comment'] = [PDO::PARAM_NULL => null];
                         break;
                     case 'geo_coords':
-                        try {
-                            $value2 = CentreonUtils::normalizeGeoCoords($value2);
-                        } catch (InvalidArgumentException) {
-                            $value2 = null;
-                        }
+                        $value2 = CentreonUtils::normalizeStoredGeoCoords($value2);
                         $bindParams[':geo_coords'] = $value2 === null
                             ? [PDO::PARAM_NULL => null]
                             : [PDO::PARAM_STR => $value2];

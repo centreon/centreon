@@ -91,6 +91,10 @@ final class CentreonUtilsTest extends TestCase
         yield 'space inside a number' => ['48. 85,2.35'];
 
         yield 'exponent notation' => ['1e1,2'];
+
+        yield 'exponent after the sixth decimal' => ['48.123456e2,2'];
+
+        yield 'text after the sixth decimal' => ['48,2.123456oops'];
     }
 
     #[DataProvider('emptyGeoCoordsProvider')]
@@ -109,5 +113,31 @@ final class CentreonUtilsTest extends TestCase
         yield 'empty string' => [''];
 
         yield 'whitespace only' => ["  \t"];
+    }
+
+    #[DataProvider('storedGeoCoordsProvider')]
+    public function testNormalizeStoredGeoCoordsRewritesOrClearsAStoredValue(
+        ?string $storedCoords,
+        ?string $expectedCoords,
+    ): void {
+        self::assertSame($expectedCoords, CentreonUtils::normalizeStoredGeoCoords($storedCoords));
+    }
+
+    /**
+     * @return iterable<string, array{string|null, string|null}>
+     */
+    public static function storedGeoCoordsProvider(): iterable
+    {
+        yield 'already stored form' => ['48.85,2.35', '48.85,2.35'];
+
+        yield 'loose value' => ['48.123456789 , 2.35', '48.123456,2.35'];
+
+        yield 'a place name' => ['Paris', null];
+
+        yield 'out of range' => ['91,2', null];
+
+        yield 'blank' => ['  ', null];
+
+        yield 'null' => [null, null];
     }
 }

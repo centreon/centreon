@@ -62,11 +62,7 @@ $normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &
         ->where($pearDB->createExpressionBuilder()->equal($idColumn, ':id'))
         ->getQuery();
     foreach ($storedCoords as $id => $coords) {
-        try {
-            $normalizedCoords = CentreonUtils::normalizeGeoCoords($coords);
-        } catch (InvalidArgumentException) {
-            $normalizedCoords = null;
-        }
+        $normalizedCoords = CentreonUtils::normalizeStoredGeoCoords($coords);
         if ($normalizedCoords === $coords) {
             continue;
         }
