@@ -24,7 +24,10 @@ import {
 } from '../translatedLabels';
 import { peekWidgetToAdd, takeWidgetToAdd } from '../widgetFromNavigation';
 
-/** The options a widget starts with when added from the "Add a widget" panel. */
+/**
+ * The options a widget starts with when added from the "Add a widget" panel; the handed-over options are laid over
+ * them, so that the widget is complete even if the other page sets only some.
+ */
 export const getDefaultOptions = (
   properties: FederatedWidgetProperties
 ): WidgetOptions => ({
@@ -44,9 +47,10 @@ export const getDefaultOptions = (
 });
 
 /**
- * Adds the widget another page handed over for this dashboard, once the
- * dashboard is loaded and in edit mode, as if the user had added it: nothing
- * is saved until they save the dashboard.
+ * Adds the widget another page handed over for this dashboard (see widgetFromNavigation), once the dashboard is loaded
+ * and in edit mode, as if the user had added it: nothing is saved until they save the dashboard. Runs once per mount.
+ * Side effects: takes the request out of session storage, adds a panel, and tells the user through a snackbar whether
+ * the widget was added, or why not (no edit right, widget type not installed).
  */
 const useAddWidgetFromNavigation = (dashboard?: Dashboard): void => {
   const { t } = useTranslation();

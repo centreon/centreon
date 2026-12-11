@@ -10,7 +10,7 @@ import type {
 import type { SavedGraph } from '../models';
 import { type Period, resolveRelativePeriod } from '../period';
 
-/** A saved graph as the API takes it. */
+/** A saved graph as POST and PATCH /monitoring/performance/saved_graphs take it, in snake_case. */
 export interface SavedGraphPayload {
   custom_period: { end: string; start: string } | null;
   display: {
@@ -28,8 +28,10 @@ export interface SavedGraphPayload {
 }
 
 /**
- * Everything the chart on display is made of: its metrics in their order, its period, relative or a fixed range,
- * and how it is drawn, thresholds included.
+ * The payload saving the chart on display: its metrics in their order, its period and how it is drawn, thresholds
+ * included. A relative period is saved as its id (`time_period`), so that the graph reopens on the latest hours; a
+ * fixed range as its dates (`custom_period`); the API takes one or the other. Overrides of curves no longer in the
+ * graph are dropped.
  */
 export const toSavedGraphPayload = ({
   name,
@@ -67,7 +69,7 @@ export const toSavedGraphPayload = ({
   };
 };
 
-/** The period a saved graph opens on: its fixed range, else its relative period as of now. */
+/** The period a saved graph opens on: its fixed range, else its relative period as of now, else the default one. */
 export const getSavedGraphPeriod = (
   { period }: Pick<SavedGraph, 'period'>,
   now: Date = new Date()

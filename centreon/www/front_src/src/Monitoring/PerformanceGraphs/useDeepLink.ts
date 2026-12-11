@@ -26,20 +26,24 @@ import {
   labelLinkTooManyMetrics
 } from './translatedLabels';
 
-/** Names as the database compares them: regardless of case, accents and trailing spaces. */
+/**
+ * Compares names as the database collation does, ignoring case, accents and trailing spaces, so that a resource the
+ * API matched is not reported as not found because the link spelled it differently.
+ */
 const isSameName = (first: string, second: string): boolean =>
   first.trimEnd().localeCompare(second.trimEnd(), undefined, {
     sensitivity: 'base'
   }) === 0;
 
-/** The resources a link names that none of the metrics found belongs to. */
+/** The resources a link names that none of the metrics found belongs to, to tell the user which were not found. */
 export const getUnresolvedResources = (
   resources: Array<ResourceName>,
   metrics: Array<PerformanceMetric>
 ): Array<ResourceName> =>
   resources.filter(
     ({ hostName, serviceName }) =>
-      // a meta service is found by its name or by meta_<id>: the metrics cannot tell which was asked
+      // the API finds a meta service by its name or by meta_<id>, and the metrics carry only one of them: it is never
+      // reported as not found, rather than reported wrongly
       hostName !== metaServicesHostName &&
       !metrics.some(
         (metric) =>
@@ -49,7 +53,7 @@ export const getUnresolvedResources = (
       )
   );
 
-/** One page of the metrics of the resources named, asked for only when needed. */
+/** One page of the metrics of the resources named; the request is sent only when `isNeeded`. */
 const useResourceMetricsPage = ({
   filters,
   page,
@@ -74,9 +78,11 @@ const useResourceMetricsPage = ({
 };
 
 /**
- * Draws the hosts and services a link names, in place of the selection: their metrics the user may see, found by
- * exact name, up to maxSelectedMetrics. A link naming nothing the user may see, or whose lookup fails, leaves the
- * selection as it was; one naming resources that cannot be found says which.
+ * Replaces the selection with every metric of the hosts and services a link names, as far as the user may see them,
+ * up to maxSelectedMetrics, once. Side effects, through snackbars: a link matching nothing leaves the selection as it
+ * was and says so; one matching too many metrics draws the first ones and says how many were cut; one matching only
+ * some resources names the others. A failed lookup leaves the selection as it was, the request having reported the
+ * error itself.
  */
 const useDeepLink = ({ resources }: DeepLink): void => {
   const { t } = useTranslation();
@@ -87,7 +93,8 @@ const useDeepLink = ({ resources }: DeepLink): void => {
 
   const filters = useMemo(() => resources.map(toResourceFilter), [resources]);
 
-  // up to maxSelectedMetrics: three pages at most
+  // Hooks cannot be called in a loop: maxSelectedMetrics (300) over maxItemsPerPage (100) gives three pages at most,
+  // each asked for only if the total of the first one says it exists.
   const first = useResourceMetricsPage({ filters, isNeeded: true, page: 1 });
   const total = first.data?.meta.total ?? 0;
   const second = useResourceMetricsPage({
@@ -118,7 +125,7 @@ const useDeepLink = ({ resources }: DeepLink): void => {
       return;
     }
     isApplied.current = true;
-    // the request reported its error itself: the selection is left as it was
+    // useFetchQuery has shown the error in a snackbar: the selection is left as it was
     if (hasFailed) {
       return;
     }
@@ -135,7 +142,8 @@ const useDeepLink = ({ resources }: DeepLink): void => {
     clearSelection();
     replaceSelection(metrics);
 
-    // beyond maxSelectedMetrics, a resource left out may well exist: only the cut is told
+    // Past maxSelectedMetrics, a resource missing from the metrics may just have been cut off: only the cut is told,
+    // not resources wrongly reported as not found.
     const total = first.data?.meta.total ?? 0;
     if (total > maxSelectedMetrics) {
       showWarningMessage(

@@ -93,6 +93,7 @@ const GraphActions = ({
 
   const navigate = useNavigate();
 
+  // the button is hidden rather than leading to a page the user's ACLs forbid
   const isPerformancePageAllowed = useIsPageAllowed(performanceGraphsPath);
   const resourceDetailsEndPoint = useAtomValue(
     selectedResourceDetailsEndpointDerivedAtom
@@ -113,11 +114,12 @@ const GraphActions = ({
 
   const isMetaService = resource?.type === ResourceType.metaservice;
 
+  // Opens the Performance graphs page on this service over the period of this graph, with a canonical deep link.
   const goToPerformancePage = (): void => {
     navigate(
       getPerformanceGraphsUrl({
         end: new Date(end),
-        // meta services belong to a host of their own, and are found by their name
+        // meta services all belong to the technical _Module_Meta host, where the API finds them by their name
         hostName: isMetaService
           ? metaServicesHostName
           : (resource?.parent?.name ?? ''),

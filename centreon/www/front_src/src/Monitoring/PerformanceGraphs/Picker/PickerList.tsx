@@ -21,9 +21,12 @@ import {
 } from '../translatedLabels';
 
 export interface PickerListProps<T extends { id: number }> {
+  /** Label key shown instead of the list while it is disabled, to say what to select first. */
   disabledLabel?: string;
   getPrimary: (item: T) => string;
+  /** A second line, to tell apart items of the same name. */
   getSecondary?: (item: T) => string | undefined;
+  /** Disabled until the column before has a selection. */
   isDisabled?: boolean;
   isLoading: boolean;
   isSelected: (item: T) => boolean;
@@ -31,17 +34,21 @@ export interface PickerListProps<T extends { id: number }> {
   onClear: () => void;
   onSearchChange: (search: string) => void;
   onToggle: (item: T) => void;
+  /** Drawn before the label, such as the colour swatch of a metric. */
   renderAdornment?: (item: T) => ReactNode;
   search: string;
+  /** Counts every selected item, including those the current search hides. */
   selectedCount: number;
+  /** Label key, translated here. */
   title: string;
+  /** How many items match, beyond the page listed: when larger, the user is asked to refine the search. */
   total: number;
 }
 
 /**
- * One column of the picker: a title with the selected count, a search, and the
- * matching items as compact checkbox rows. Only the first page is listed; the
- * search narrows the rest down.
+ * One column of the picker: a title with the selected count and a "Clear" button, a search, and the matching items
+ * as compact checkbox rows. Only the first page is listed, with a hint to refine the search when there are more:
+ * thousands of hosts or metrics would not be browsed by scrolling anyway.
  */
 const PickerList = <T extends { id: number }>({
   title,

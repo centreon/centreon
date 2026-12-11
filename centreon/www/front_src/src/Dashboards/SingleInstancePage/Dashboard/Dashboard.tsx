@@ -43,7 +43,7 @@ const Dashboard = (): ReactElement => {
   const { dashboard, panels, refetch } = useDashboardDetails({
     dashboardId: dashboardId as string
   });
-  // after useDashboardDetails: the widget is added to the layout it loads
+  // after useDashboardDetails: the handed-over widget is added to the layout it loads, not overwritten by it
   useAddWidgetFromNavigation(dashboard);
   const { editDashboard } = useDashboardConfig();
 

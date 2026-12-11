@@ -42,6 +42,7 @@ interface Props {
   start: string;
 }
 
+/** Shown instead of the chart until a metric is selected, to say how to start. */
 const EmptyState = (): JSX.Element => {
   const { t } = useTranslation();
 
@@ -57,7 +58,11 @@ const EmptyState = (): JSX.Element => {
   );
 };
 
-/** The selected metrics on one chart, over the period of the page. */
+/**
+ * The main chart of the page: the selected metrics over the page period, with its title, the period and sampling in
+ * use, the toolbar, notices (metrics without data, too many curves) and the status bars of their services. Publishes
+ * the colour of each curve to metricColorsAtom for the picker swatches.
+ */
 const PerformanceChart = ({
   start,
   end,
@@ -104,6 +109,8 @@ const PerformanceChart = ({
         : perInterval(barInterval)
       : undefined
   ].filter(Boolean);
+  // Says how the points were summed up, since a sampled chart differs from the stored data; nothing for lines drawn
+  // as stored. Lines and bars are each named when the chart has both.
   const samplingLabel = samplingParts.map((part) => ` · ${part}`).join('');
 
   useEffect(() => {

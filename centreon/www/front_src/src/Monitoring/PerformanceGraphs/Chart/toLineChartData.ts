@@ -1,3 +1,7 @@
+/**
+ * Converts /monitoring/performance/data into the LineChartData of @centreon/ui, the chart used by Resource Status and
+ * dashboards, so that this page draws curves exactly as they do.
+ */
 import type { LineChartData, Metric, Thresholds } from '@centreon/ui';
 
 import { isNil, uniq } from 'ramda';
@@ -26,19 +30,18 @@ export const fallbackColors = [
   '#6C5CE7'
 ];
 
+/** The colour of the curve template, else a fallback picked by position so that each curve still differs. */
 const lineColor = (metric: PerformanceDataMetric, index: number): string =>
   metric.ds_data.ds_color_line ?? fallbackColors[index % fallbackColors.length];
 
-/**
- * The legend of each curve: its metric, prefixed by its host and service only
- * when the chart mixes several of them.
- */
+/** What the chart mixes, which decides how much each legend must say to tell its curve apart. */
 interface LegendScope {
   metaServicesLabel: string;
   severalHosts: boolean;
   severalServices: boolean;
 }
 
+/** The legend of a curve: its metric, prefixed by its host and service only when the chart mixes several. */
 const legendFor = (
   metric: PerformanceDataMetric,
   { severalHosts, severalServices, metaServicesLabel }: LegendScope
@@ -55,6 +58,10 @@ const legendFor = (
   return prefix ? `${prefix}: ${metric.metric}` : metric.legend;
 };
 
+/**
+ * One series in the Metric shape of @centreon/ui: absent values become null, and `ds_invert` and `ds_order` become the
+ * strings that model types them as. A curve without a template area colour is filled with its line colour.
+ */
 const toMetric =
   (scope: LegendScope) =>
   (metric: PerformanceDataMetric, index: number): Metric => {
@@ -91,6 +98,10 @@ const toMetric =
     };
   };
 
+/**
+ * The chart data of the page. `metaServicesLabel` is the translated name shown for the host of the meta services;
+ * the title is left empty because the page draws its own header.
+ */
 export const toLineChartData = (
   data: PerformanceData,
   metaServicesLabel = 'Meta services'
@@ -110,7 +121,7 @@ export const toLineChartData = (
   };
 };
 
-/** "host · service" when every curve comes from the same service. */
+/** "host · service" when every curve comes from the same service; undefined otherwise. */
 export const getChartTitle = (
   data: PerformanceData,
   metaServicesLabel = 'Meta services'
@@ -126,8 +137,8 @@ export const getChartTitle = (
 };
 
 /**
- * Threshold lines only make sense for a single curve: with several, whose
- * thresholds would they be?
+ * The warning and critical lines of the chart, labelled with the given translations. Only for a single curve: with
+ * several, the lines could not be told apart, and each metric has its own thresholds.
  */
 export const getThresholds = (
   data: PerformanceData,

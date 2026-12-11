@@ -1,13 +1,20 @@
+/**
+ * Domain types of the Performance graphs page and the limits it shares with the API. Picker items are camelCased by
+ * their decoders; chart series keep the snake_case of /monitoring/performance/data because they are handed to the
+ * LineChart of @centreon/ui, which expects that shape.
+ */
 import type { GraphDisplay } from './Display/models';
 
+/** A host listed by the picker: only hosts with at least one metric the user may see. */
 export interface PerformanceHost {
   id: number;
   name: string;
 }
 
 /**
- * One service on one host. `id` identifies the pair; `serviceId` is the
- * monitoring id, shared by the hosts of a host group.
+ * One service on one host. `id` is the performance service id, unique to the host/service pair, which the API
+ * filters metrics on; `serviceId` is the monitoring service id, which several hosts share when the service comes
+ * from a host group.
  */
 export interface PerformanceService {
   hostId: number;
@@ -17,6 +24,10 @@ export interface PerformanceService {
   serviceId: number;
 }
 
+/**
+ * A metric the user may draw, with the host and service it belongs to so that it can be labelled and grouped without
+ * another request.
+ */
 export interface PerformanceMetric {
   hostId: number;
   hostName: string;
@@ -28,7 +39,10 @@ export interface PerformanceMetric {
   unit: string;
 }
 
-/** The API leaves out the fields that are null: they are optional here. */
+/**
+ * How the curve template draws a metric. The API leaves null fields out of the response, hence the optional
+ * properties.
+ */
 export interface PerformanceDataSource {
   ds_color_area?: string | null;
   ds_color_line?: string | null;
@@ -40,6 +54,7 @@ export interface PerformanceDataSource {
   ds_transparency: number;
 }
 
+/** One series of /monitoring/performance/data: values aligned on `PerformanceData.times`, plus legend statistics. */
 export interface PerformanceDataMetric {
   average_value?: number | null;
   critical_high_threshold?: number | null;
@@ -61,27 +76,34 @@ export interface PerformanceDataMetric {
   warning_low_threshold?: number | null;
 }
 
+/** The series of a chart over one period, all sharing the same time axis. */
 export interface PerformanceData {
+  /** The base of the unit prefixes (k, M, G…) on the Y axis, as the graph template sets it. */
   base: 1000 | 1024;
   /** Seconds between two points; null with fewer than two points. */
   step?: number | null;
   metrics: Array<PerformanceDataMetric>;
+  /** ISO 8601 dates; with sampling, each one starts its interval. */
   times: Array<string>;
 }
 
-/** Kept in sync with TimeWindow::MAX_DAYS on the API: the longest period it draws. */
+/** Kept in sync with TimeWindow::MAX_DAYS on the API: the longest period it draws, checked here to warn early. */
 export const maxPeriodDays = 400;
 
-/** Kept in sync with MetricCatalogCriteria::MAX_IDS_PER_FILTER on the API. */
+/** Kept in sync with MetricCatalogCriteria::MAX_IDS_PER_FILTER on the API: the most metrics one chart may draw. */
 export const maxSelectedMetrics = 300;
 
 /** Above this many curves, the page suggests focusing on some. */
 export const largeChartThreshold = 20;
 
-/** How many items a picker list loads; the search narrows the rest down. */
+/** How many items a picker list loads: the lists are not paginated, the search narrows them down instead. */
 export const pickerPageSize = 100;
 
-/** The period a graph was saved on: a relative period, as of the moment it opens, or a fixed range. */
+/**
+ * The period a graph was saved with. A relative period (`id` of `relativePeriods`) is resolved again each time the
+ * graph opens, so "Last 24 hours" always shows the last 24 hours; a range always shows the same dates. The API stores
+ * one or the other (`time_period` or `custom_period`), never both.
+ */
 export type SavedGraphPeriod =
   | { id: string; kind: 'relative' }
   | { end: string; kind: 'range'; start: string };
@@ -93,12 +115,13 @@ export interface SavedGraph {
   id: number;
   metricIds: Array<number>;
   name: string;
-  /** Null: the default period. */
+  /** Null when saved with neither: the graph opens on the default period. */
   period: SavedGraphPeriod | null;
 }
 
 export type ServiceStatusName = 'ok' | 'warning' | 'critical' | 'unknown';
 
+/** A span of time a service stayed in one hard state; ISO 8601 bounds. */
 export interface StatusSegment {
   end: string;
   start: string;
@@ -113,10 +136,13 @@ export interface ServiceStatusHistory {
   serviceName: string;
 }
 
-/** The host the meta services belong to, as the catalog names it. */
+/** The technical host every meta service is attached to in the metric catalog. */
 export const metaServicesHostName = '_Module_Meta';
 
-/** A host as shown to the user: the host of the meta services is named for what it holds. */
+/**
+ * The host name to show: `_Module_Meta` means nothing to users, so it is replaced with the translated "Meta services"
+ * label, passed in by the caller because this module has no access to i18n.
+ */
 export const toHostLabel = (
   hostName: string,
   metaServicesLabel: string

@@ -1,6 +1,7 @@
 import type { Page } from '../../Navigation/models';
 import { searchUrlFromEntry } from '../../Navigation/Sidebar/helpers/getUrlFromEntry';
 
+/** The menu entry of a legacy page number, searched depth-first through children and groups. */
 const findPage = (
   pages: Array<Page> | undefined,
   pageNumber: string
@@ -20,8 +21,10 @@ const findPage = (
 };
 
 /**
- * The legacy pages rewritten in React whose links are sent to the React page. Only these: other pages may still have
- * a legacy target behind their React one (a topology_url_substitute, such as the command help popup of page 608).
+ * The legacy pages rewritten in React whose main.php links are redirected to the React page: 204 (Performances) and
+ * 20401 (Graphs). An allowlist rather than every page with a React route, because some of those still serve a legacy
+ * target through main.php (a topology_url_substitute, such as the command help popup of page 608), which a redirect
+ * would break.
  */
 export const legacyPagesServedByReact = ['204', '20401'];
 
@@ -30,9 +33,10 @@ export const isRedirectedLegacyPage = (search: string): boolean =>
   legacyPagesServedByReact.includes(new URLSearchParams(search).get('p') ?? '');
 
 /**
- * Where a legacy link (main.php?p=<page>&…) to a page rewritten in React goes: the React route of the page, or
- * of the first page under it the user may open, with the other parameters of the link, which the page reads. Null
- * while the page is still a legacy one, or is not in the user's menu.
+ * Where a legacy link (main.php?p=<page>&…) to a page rewritten in React goes: the React route of the page, or of the
+ * first page under it the user may open, with the other parameters of the link, which the page reads as a deep link.
+ * Null for a page outside legacyPagesServedByReact, one whose menu entry is still a legacy URL, or one missing from the
+ * user's menu, which is how ACLs hide it: the link then loads in the iframe like any legacy link.
  */
 export const getReactRedirection = ({
   menu,

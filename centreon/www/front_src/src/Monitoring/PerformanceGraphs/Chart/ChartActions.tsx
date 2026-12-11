@@ -22,10 +22,13 @@ import {
 } from '../translatedLabels';
 
 interface Props {
+  /** The length of the period on display, which decides the intervals the display menu offers. */
   periodSeconds: number;
+  /** The chart title, proposed as the name of the saved graph or the widget. */
   title: string;
 }
 
+/** Shows or hides the threshold lines; shared with the trends view, and saved with the graph. */
 export const ThresholdsSwitch = (): JSX.Element => {
   const { t } = useTranslation();
   const [showThresholds, setShowThresholds] = useAtom(showThresholdsAtom);
@@ -46,7 +49,10 @@ export const ThresholdsSwitch = (): JSX.Element => {
   );
 };
 
-/** What can be done with the chart on display. */
+/**
+ * The toolbar of the chart: thresholds, display menu, trends view, save, and add to a dashboard. The dialogs are
+ * mounted only while open, so that each opening starts from the current chart.
+ */
 const ChartActions = ({ title, periodSeconds }: Props): JSX.Element => {
   const { t } = useTranslation();
   const { dashboard } = useAtomValue(userAtom);
@@ -55,7 +61,7 @@ const ChartActions = ({ title, periodSeconds }: Props): JSX.Element => {
     null
   );
 
-  // the same right the dashboard library asks to edit a dashboard
+  // the right the dashboard library asks to create a dashboard or edit one: without it, the dialog could do nothing
   const canAddToDashboard = Boolean(
     dashboard?.createDashboards || dashboard?.manageAllDashboards
   );

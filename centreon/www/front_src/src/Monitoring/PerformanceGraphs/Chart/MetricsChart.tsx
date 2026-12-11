@@ -23,13 +23,16 @@ import {
 import { getThresholds } from './toLineChartData';
 import useWidth from './useWidth';
 
+/** A range the user picked on the chart, by dragging over it or clicking a side zone. */
 export interface ChartInterval {
   end: Date;
   start: Date;
 }
 
 interface Props {
+  /** The series converted for LineChart; the display styles are applied here. */
   chartData?: LineChartData;
+  /** The raw series, for the thresholds and the sampling step. */
   data?: PerformanceData;
   end: string;
   /** Why the chart could not be drawn: shown in its place. */
@@ -42,9 +45,10 @@ interface Props {
 }
 
 /**
- * The selected metrics drawn by the LineChart of Resource Status and
- * dashboards, filling the height of its parent, with min, max and average per
- * curve in the legend.
+ * Draws series with the LineChart of Resource Status and dashboards, filling the height of its parent, with min, max
+ * and average per curve in the legend, or the error in place of the chart. Applies the display (curve types and
+ * shapes), keeps bars thin, and opens SeriesStyleMenu on a right-click in the legend. Without `onIntervalChange`, as
+ * in the trends view, the chart cannot be zoomed or shifted.
  */
 const MetricsChart = ({
   chartData,
@@ -69,6 +73,7 @@ const MetricsChart = ({
     () => (chartData ? applyDisplay(chartData, display) : undefined),
     [chartData, display]
   );
+  // by default LineChart fills 80% of each time step with its bars: over few steps they would be wide blocks
   const barPadding = getBarPadding({
     barsPerStep: getBarsPerStep(
       display,
@@ -77,7 +82,8 @@ const MetricsChart = ({
     chartWidth: width,
     points: chartData?.times.length ?? 0
   });
-  // Sampled points stand for the interval they start: the first one may start before the period.
+  // A sampled point is placed at the start of its interval, which for the first one may fall before the period: the
+  // axis starts there so that the first bar or point is not cut off.
   const firstTime = data?.step ? data.times[0] : undefined;
   const chartStart =
     firstTime && dayjs(firstTime).isBefore(start) ? firstTime : start;
@@ -111,7 +117,7 @@ const MetricsChart = ({
   }
 
   return (
-    // measured to keep the bars thin, whatever their number
+    // measured to work out the bar padding
     <div className="h-full w-full" ref={ref}>
       <LineChart
         barPadding={barPadding}
@@ -123,6 +129,7 @@ const MetricsChart = ({
           display: true,
           mode: 'grid',
           placement: 'bottom',
+          // the position comes in page coordinates, the menu is anchored in viewport ones
           secondaryClick: ({ metricId, position: [left, top] }): void =>
             setSeriesMenu({
               metricId: Number(metricId),

@@ -31,7 +31,8 @@ import {
   labelPeriodTooLong
 } from './translatedLabels';
 
-// what TimePeriods of @centreon/ui loads for the same date pickers
+// SimpleCustomTimePeriod relies on these plugins; TimePeriods of @centreon/ui registers them, and this page does not
+// render TimePeriods, so it registers them itself.
 dayjs.extend(isSameOrAfter);
 dayjs.extend(utcPlugin);
 dayjs.extend(timezonePlugin);
@@ -44,9 +45,9 @@ interface Props {
 }
 
 /**
- * The relative periods, then a custom range picked in a popover: a range
- * picked, zoomed into or shifted is a custom period. Choosing a relative
- * period again brings it up to date.
+ * The period buttons above the chart: one per relative period, then "Custom period", which opens date pickers in a
+ * popover. Writes periodAtom. A range picked, zoomed into or shifted highlights "Custom period"; clicking a relative
+ * period, even the current one, resolves it again as of now.
  */
 const PeriodSelector = ({ period }: Props): JSX.Element => {
   const { t } = useTranslation();
@@ -54,6 +55,8 @@ const PeriodSelector = ({ period }: Props): JSX.Element => {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const { showWarningMessage } = useSnackbar();
 
+  // The API refuses a reversed range or one longer than maxPeriodDays: both are refused here with a warning, keeping
+  // the previous period, rather than drawing an error in the chart.
   const changeDate: ChangeDate = ({ date, property }): void => {
     const range = {
       end: new Date(period.end),

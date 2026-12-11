@@ -39,8 +39,9 @@ import useOpenSavedGraph from './useOpenSavedGraph';
 import useSavedGraphs from './useSavedGraphs';
 
 /**
- * The user's saved graphs, to open or delete. A popover with a list rather
- * than a menu: each graph has two actions, both reachable with the keyboard.
+ * The "Saved graphs" button of the page header and its popover listing the user's graphs, to open or delete them
+ * (after a confirmation). A popover with a list rather than a menu: each graph has two actions, both reachable with
+ * the keyboard. Deleting the graph on display detaches the chart from it, so that "Save" creates a new one.
  */
 const SavedGraphsMenu = (): JSX.Element => {
   const { t } = useTranslation();
@@ -68,6 +69,7 @@ const SavedGraphsMenu = (): JSX.Element => {
     }
   });
 
+  // the second line of a graph: how many metrics, and over which period
   const describe = ({ metricIds, period: saved }: SavedGraph): string => {
     const period = findRelativePeriod(
       saved?.kind === 'relative' ? saved.id : null

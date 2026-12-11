@@ -45,16 +45,19 @@ interface Props {
   onClose: () => void;
 }
 
-/** The payload is sent, the saved graph comes back. */
+/** useMutationQuery types the payload and the response alike: the payload is sent, the saved graph comes back. */
 type SavedGraphMutation = SavedGraph | SavedGraphPayload;
 
+/** The mutation resolves, rather than rejects, with a ResponseError when the request fails. */
 const isError = (
   value: SavedGraphMutation | ResponseError
 ): value is ResponseError => (value as ResponseError).isError === true;
 
 /**
- * Saves the chart on display: its metrics, in their order, its period and
- * how it is drawn, see toSavedGraphPayload. A graph opened from a saved one is updated, unless saved as new.
+ * The "Save" dialog: names and saves the chart on display, see toSavedGraphPayload. A chart opened from a saved
+ * graph updates it, or "Save as new" creates a copy; an incomplete one (some metrics no longer available) can only
+ * be saved as new, so that saving does not drop those metrics from the original for good. A name already used is
+ * reported on the field (409) rather than in a snackbar.
  */
 const SaveGraphDialog = ({ defaultName, onClose }: Props): JSX.Element => {
   const { t } = useTranslation();

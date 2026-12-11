@@ -44,12 +44,14 @@ import {
 import PickerList from './PickerList';
 import useDebouncedValue from './useDebouncedValue';
 
+/** What a list shows while its first response is pending or its request is disabled. */
 const emptyListing = { meta: { limit: 0, page: 1, total: 0 }, result: [] };
 
 /**
- * Hosts, then services of the selected hosts, then metrics of the selected
- * services. Every list comes from the API, which only returns what the user's
- * resource access lets them see.
+ * The left column of the page: hosts, then the services of the selected hosts, then the metrics of the selected
+ * services, each with its own debounced search. Every list comes from the API, which only returns what the user's
+ * access rights let them see. Reads and writes the selection atoms; ticking a metric past maxSelectedMetrics is
+ * refused with a warning.
  */
 const Picker = (): JSX.Element => {
   const { t } = useTranslation();
@@ -73,6 +75,7 @@ const Picker = (): JSX.Element => {
   const clearServices = useSetAtom(clearServicesDerivedAtom);
   const clearMetrics = useSetAtom(clearMetricsDerivedAtom);
 
+  // sorted so that the query keys, hence the cache, do not depend on the order of the clicks
   const hostIds = selectedHosts.map(({ id }) => id).sort((a, b) => a - b);
   const serviceIds = selectedServices.map(({ id }) => id).sort((a, b) => a - b);
 
@@ -155,6 +158,7 @@ const Picker = (): JSX.Element => {
       <PickerList<PerformanceService>
         disabledLabel={labelSelectHostsFirst}
         getPrimary={({ name }) => name}
+        // the host is only worth repeating when several are selected
         getSecondary={({ hostName }) =>
           selectedHosts.length > 1
             ? toHostLabel(hostName, t(labelMetaServices))

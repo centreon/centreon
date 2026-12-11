@@ -14,7 +14,10 @@ interface SavedGraphs {
   savedGraphs: Array<SavedGraph>;
 }
 
-/** The saved graphs of the logged-in user: nobody else's are ever listed. */
+/**
+ * The saved graphs of the logged-in user, the API never listing anyone else's, and `refresh` to reload them after a
+ * save or a delete.
+ */
 const useSavedGraphs = (): SavedGraphs => {
   const queryClient = useQueryClient();
   const { data, isLoading } = useFetchQuery<{ member: Array<SavedGraph> }>({

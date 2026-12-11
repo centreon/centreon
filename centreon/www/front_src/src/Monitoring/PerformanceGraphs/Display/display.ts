@@ -1,3 +1,7 @@
+/**
+ * Pure rules of the display menu: which interval each curve is sampled at, how wide bars are, and how the display
+ * turns into the per-curve options of LineChart.
+ */
 import type { LineChartData, LineStyle, Metric } from '@centreon/ui';
 
 import {
@@ -11,19 +15,20 @@ import {
   type SeriesType
 } from './models';
 
-/** The most points an interval may cut a period into before it is too fine to read. */
+/** The most points an interval may cut a period into: finer ones are offered disabled, as unreadable and slow. */
 export const maxPoints = 1_000;
 
-/** A bar every 6 pixels at most, as Grafana fits its points to the width of the chart. */
+/** At least 6 pixels per bar: like Grafana, the auto interval is fitted to the width available. */
 const pixelsPerBar = 6;
 
 /**
- * How many bars the chart has room for: the chart is about the width of the window, less the picker. Between 40
- * and 400, whatever the screen.
+ * How many bars the chart has room for, from the window width: the chart is about that wide less the sidebar, the
+ * picker and the paddings (about 440 pixels). Clamped to [40, 400] so that the interval stays sensible on any screen.
  */
 export const getMaxBars = (windowWidth: number): number =>
   Math.min(400, Math.max(40, Math.floor((windowWidth - 440) / pixelsPerBar)));
 
+/** How one curve ends up drawn, override or chart-wide. */
 export interface SeriesStyle {
   curve: CurveShape;
   type: ChartType;
@@ -43,9 +48,11 @@ export const getSeriesStyle = (
     : { curve: display.curve, type: display.type };
 };
 
+/** Bars and stacked bars, which need a fixed sampling interval and ignore the curve shape. */
 export const isBarType = (type: ChartType): boolean =>
   type === 'bar' || type === 'stacked-bar';
 
+/** Whether any of the given curves is drawn as bars, which adds a bar interval to the display menu. */
 export const hasBars = (
   display: GraphDisplay,
   metricIds: Array<number>
@@ -55,8 +62,8 @@ export const hasBars = (
   );
 
 /**
- * The finest interval the chart has room for: on a wide screen, 5 minutes over a day, 30 minutes over a week, 3 hours
- * over a month.
+ * The auto bar interval: the finest one that cuts the period into no more than `maxBars` bars, else a week. On a wide
+ * screen, 5 minutes over a day, 30 minutes over a week, 3 hours over a month.
  */
 export const getBarInterval = (
   periodSeconds: number,
@@ -66,13 +73,15 @@ export const getBarInterval = (
     (interval) => periodSeconds / intervalSeconds[interval] <= maxBars
   ) ?? '1w';
 
+/** Whether a fixed interval can draw the period; 'auto' never "fits" as it is not a fixed interval. */
 const fits = (interval: SamplingInterval, periodSeconds: number): boolean =>
   interval !== 'auto' &&
   getIntervalAvailability(interval, periodSeconds) === 'available';
 
 /**
- * The interval lines and areas are drawn at: as stored for Auto, else the one chosen. One that no longer fits the
- * period, the period having changed since, counts as Auto.
+ * The interval lines and areas are drawn at: as stored for Auto, else the one chosen. A choice that no longer fits
+ * the period, after the user changed period, counts as Auto rather than requesting an unreadable chart; the choice
+ * itself is kept, and applies again once the period suits it.
  */
 export const getLineInterval = (
   display: GraphDisplay,
@@ -81,8 +90,8 @@ export const getLineInterval = (
   fits(display.interval, periodSeconds) ? display.interval : 'auto';
 
 /**
- * The interval bars are drawn at: one bar per stored point would be too thin to read, so Auto, or a choice that no
- * longer fits the period, gets an interval fit for the period.
+ * The interval bars are drawn at, never 'auto': one bar per stored point would be too thin to read, so Auto, or a
+ * choice that no longer fits the period, gets an interval fitted to the period and the room available.
  */
 export const getBarSamplingInterval = (
   display: GraphDisplay,
@@ -93,12 +102,13 @@ export const getBarSamplingInterval = (
     ? display.barInterval
     : getBarInterval(periodSeconds, maxBars);
 
-/** The bars are this wide at most, however few they are. */
+/** The widest a bar gets, in pixels, however few they are: wide bars read as blocks rather than values over time. */
 export const maxBarWidth = 12;
 
 /**
- * The share of each time step left empty around its bars: bars at most 12 pixels wide per curve side by side, and
- * at most 80% of the step; clamped to [0.2, 0.95].
+ * The `barPadding` of LineChart: the share of each time step left empty around its bars, so that the bars of one
+ * step take at most maxBarWidth pixels per curve side by side, and at most 80% of the step. Clamped to [0.2, 0.95]:
+ * never wider than the default of LineChart, never thinner than 5% of the step. 0.5 until the chart is measured.
  */
 export const getBarPadding = ({
   chartWidth,
@@ -121,7 +131,7 @@ export const getBarPadding = ({
   return Math.min(0.95, Math.max(0.2, 1 - barsWidth / step));
 };
 
-/** Bars side by side in one step: each bar curve, and the stacked bars as one. */
+/** How many bars stand side by side in one time step: one per bar curve, plus one for all the stacked bars. */
 export const getBarsPerStep = (
   display: GraphDisplay,
   metricIds: Array<number>
@@ -134,9 +144,10 @@ export const getBarsPerStep = (
   );
 };
 
+/** Whether an interval can be picked for the period, else why not, for the tooltip of the disabled option. */
 export type IntervalAvailability = 'available' | 'tooFine' | 'tooCoarse';
 
-/** An interval cutting the period into thousands of points, or into less than two, draws nothing useful. */
+/** An interval cutting the period into more than maxPoints points, or into less than two, draws nothing useful. */
 export const getIntervalAvailability = (
   interval: SamplingInterval,
   periodSeconds: number
@@ -153,6 +164,10 @@ export const getIntervalAvailability = (
   return points < 2 ? 'tooCoarse' : 'available';
 };
 
+/**
+ * A series with its type turned into the fields LineChart reads: `displayAs`, `ds_filled` and `ds_stack`. Stacked bars
+ * are ordered by their position in the chart so that the stack follows the legend.
+ */
 const toChartMetric = (
   metric: Metric,
   type: ChartType,
@@ -191,13 +206,14 @@ const toChartMetric = (
   }
 };
 
+/** The LineChart props that carry the display. */
 export interface DisplayedChart {
   barStyle: { opacity: number; radius: number };
   data: LineChartData;
   lineStyle: Array<LineStyle & { metricId: number }>;
 }
 
-/** The chart data and styles that draw each curve as the display asks. */
+/** The chart data and per-curve styles that draw each curve as the display asks. */
 export const applyDisplay = (
   data: LineChartData,
   display: GraphDisplay
@@ -248,7 +264,7 @@ export const withSeriesStyle = (
   return { ...display, series: sameAsChart ? others : [...others, next] };
 };
 
-/** The overrides of the metrics still in the graph only. */
+/** The display without the overrides of metrics no longer in the graph, so that a saved graph does not carry them. */
 export const forMetrics = (
   display: GraphDisplay,
   metricIds: Array<number>
@@ -257,7 +273,10 @@ export const forMetrics = (
   series: display.series.filter(({ metricId }) => metricIds.includes(metricId))
 });
 
-/** The style most curves are drawn with, for a widget that draws them all alike. */
+/**
+ * The style most curves are drawn with, for the dashboard graph widget, which draws every curve alike; `isMixed`
+ * tells the user the widget will not look the same.
+ */
 export const getMainType = (
   display: GraphDisplay,
   metricIds: Array<number>

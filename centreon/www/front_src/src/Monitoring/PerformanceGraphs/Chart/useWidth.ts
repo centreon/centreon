@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 
-/** The width of an element, kept up to date as it resizes. */
+/** The content width of the element `ref` is attached to, kept up to date as it resizes; 0 until measured. */
 const useWidth = (): {
   ref: RefObject<HTMLDivElement | null>;
   width: number;

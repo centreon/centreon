@@ -18,8 +18,12 @@ import { labelPerformanceGraphs } from './translatedLabels';
 import useDeepLink from './useDeepLink';
 
 /**
- * Picker on the left, period and chart on the right, both as cards that fill
- * the viewport: the picker scrolls inside itself, never the whole page.
+ * Monitoring > Performances > Graphs: pick hosts, services then metrics on the left, draw them on one chart on the
+ * right, over a period, then save the graph or add it to a dashboard. Both cards fill the viewport so that the picker
+ * scrolls inside itself, never the whole page.
+ *
+ * On mount, applies the deep link of the URL if any and settles the period before anything is drawn, so that the chart
+ * never fetches a stale period first.
  */
 const PerformanceGraphsPage = (): JSX.Element => {
   const { t } = useTranslation();
@@ -27,13 +31,15 @@ const PerformanceGraphsPage = (): JSX.Element => {
   const [isTrendsView, setIsTrendsView] = useAtom(isTrendsViewAtom);
   const [isPeriodResolved, setIsPeriodResolved] = useState(false);
 
-  // Pages are routed on the pathname alone: the query string is only in window.location.
+  // ReactRouter renders pages with a location made of the pathname alone, so useLocation() has no query string: the
+  // deep link is read from window.location, once, on mount.
   const deepLink = useMemo(() => parseDeepLink(window.location.search), []);
   useDeepLink(deepLink);
 
   useEffect(() => {
-    // A link naming a range draws it. Otherwise the selection outlives the page, its moment does not: a relative
-    // period is resolved again as of now, a range picked is kept, and the page opens on the chart.
+    // A link naming a range draws it. Otherwise the period kept in periodAtom from a previous visit is refreshed: a
+    // relative one is resolved again as of now, so "Last 24 hours" is not stuck at the time of the last visit; a fixed
+    // range is kept as is. The page always opens on the chart, not the trends view.
     if (deepLink.period) {
       setPeriod(toCustomPeriod(deepLink.period));
     } else if (!period || period.id !== null) {
