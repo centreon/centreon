@@ -1,0 +1,154 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace App\MonitoringConfiguration\Infrastructure\Dbal;
+
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceChoice\ServiceChoice;
+use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceChoiceCriteria;
+use App\MonitoringConfiguration\Domain\Repository\ServiceChoiceRepository;
+use App\Security\Domain\Aggregate\AccessGroupId;
+use App\Security\Domain\Service\AccessScopeResolver;
+use App\Shared\Domain\Collection;
+use App\Shared\Domain\Repository\Pagination;
+use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
+use App\Shared\Infrastructure\Dbal\DbalRepository;
+use App\Shared\Infrastructure\TransformerInterface;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Query\QueryBuilder;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Webmozart\Assert\Assert;
+
+/**
+ * @phpstan-type RowTypeAlias = array{
+ *   host_id: int|string,
+ *   host_name: string,
+ *   service_id: int|string,
+ *   service_description: string,
+ * }
+ */
+final readonly class DbalServiceChoiceRepository extends DbalRepository implements ServiceChoiceRepository
+{
+    use DbalCriteriaApplierTrait;
+
+    /**
+     * @param TransformerInterface<RowTypeAlias, ServiceChoice> $transformer
+     */
+    public function __construct(
+        #[Autowire(service: 'doctrine.dbal.default_connection')]
+        private Connection $connection,
+
+        #[Autowire(service: ServiceChoiceTransformer::class)]
+        private TransformerInterface $transformer,
+
+        private AccessScopeResolver $accessScopes,
+
+        #[Autowire(env: 'dbcstg')]
+        private string $realTimeDatabaseName,
+    ) {
+        Assert::stringNotEmpty($realTimeDatabaseName);
+    }
+
+    public function findAll(ServiceChoiceCriteria $criteria): Collection
+    {
+        $qb = $this->matching($criteria);
+        if (! $qb instanceof QueryBuilder) {
+            return new Collection([], ServiceChoice::class);
+        }
+
+        $qb->select('h.host_id', 'h.host_name', 's.service_id', 's.service_description')
+            // The ids make the page order deterministic between two equal names.
+            ->orderBy('h.host_name')
+            ->addOrderBy('s.service_description')
+            ->addOrderBy('s.service_id');
+        if (($pagination = $criteria->getPagination()) instanceof Pagination) {
+            $this->applyPagination($qb, $pagination);
+        }
+
+        /** @var list<RowTypeAlias> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        return new Collection(
+            array_map(fn (array $row): ServiceChoice => $this->transformer->transform($row), $rows),
+            ServiceChoice::class,
+        );
+    }
+
+    public function countAll(ServiceChoiceCriteria $criteria): int
+    {
+        $qb = $this->matching($criteria);
+
+        return $qb instanceof QueryBuilder ? $this->countMatching($qb, 'COUNT(*)') : 0;
+    }
+
+    /**
+     * The query of the offered choices, without its selection, order or page; null when the actor can see nothing.
+     */
+    private function matching(ServiceChoiceCriteria $criteria): ?QueryBuilder
+    {
+        $scope = $criteria->accessScope($this->accessScopes->serviceAccessGroups(...), AccessGroupId::class);
+        if ($scope->allowsNothing()) {
+            return null;
+        }
+
+        $qb = $this->connection->createQueryBuilder();
+
+        // Each service is offered on the lowest id among the named regular hosts it is directly linked to and the
+        // actor can see.
+        $hosts = $this->connection->createQueryBuilder();
+        $hosts->select('hsr.service_service_id AS service_id', 'MIN(hsr.host_host_id) AS host_id')
+            ->from('host_service_relation', 'hsr')
+            ->innerJoin(
+                'hsr',
+                'host',
+                'lh',
+                "lh.host_id = hsr.host_host_id AND lh.host_register = '1' AND lh.host_name IS NOT NULL AND lh.host_name != ''",
+            )
+            ->groupBy('hsr.service_service_id');
+        if (! $scope->isUnrestricted()) {
+            $granted = $this->connection->createQueryBuilder();
+            $granted->select('1')
+                ->from($this->connection->quoteSingleIdentifier($this->realTimeDatabaseName) . '.centreon_acl', 'acl')
+                ->where($qb->expr()->in('acl.group_id', $qb->createNamedParameter($scope->allowedIdValues(), ArrayParameterType::INTEGER)))
+                ->andWhere('acl.host_id = hsr.host_host_id')
+                ->andWhere('acl.service_id = hsr.service_service_id');
+            $hosts->where('EXISTS (' . $granted->getSQL() . ')');
+        }
+
+        $qb->from('(' . $hosts->getSQL() . ')', 'offered')
+            ->innerJoin('offered', 'host', 'h', 'h.host_id = offered.host_id')
+            ->innerJoin('offered', 'service', 's', "s.service_id = offered.service_id AND s.service_register = '1'")
+            // The service name is a nullable column: a nameless service is left out rather than failing the listing.
+            ->where("s.service_description IS NOT NULL AND TRIM(s.service_description) != ''");
+
+        if (($value = $criteria->getHostOrServiceName()) !== null) {
+            $pattern = $qb->createNamedParameter('%' . addcslashes($value, '%_\\') . '%');
+            $qb->andWhere($qb->expr()->or(
+                $qb->expr()->like('h.host_name', $pattern),
+                $qb->expr()->like('s.service_description', $pattern),
+            ));
+        }
+
+        return $qb;
+    }
+}
