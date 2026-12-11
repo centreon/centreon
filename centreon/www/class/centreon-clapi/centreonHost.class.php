@@ -21,6 +21,7 @@
 
 namespace CentreonClapi;
 
+use App\MonitoringConfiguration\Domain\Aggregate\SnmpVersionEnum;
 use Centreon_Object_DependencyHostParent;
 use Centreon_Object_Host;
 use Centreon_Object_Host_Category;
@@ -774,6 +775,12 @@ class CentreonHost extends CentreonObject
                     $params[1] = 'timeperiod_tp_id2';
                     $tpObj = new CentreonTimePeriod($this->dependencyInjector);
                     $params[2] = $tpObj->getTimeperiodId($params[2]);
+                    break;
+                case 'snmp_version':
+                case 'host_snmp_version':
+                    // Mapped instead of rejected so that imports of older exports keep working.
+                    $params[1] = 'host_snmp_version';
+                    $params[2] = SnmpVersionEnum::tryFrom((string) $params[2])?->value;
                     break;
                 case 'geo_coords':
                     if (! CentreonUtils::validateGeoCoords($params[2])) {
