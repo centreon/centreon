@@ -89,7 +89,7 @@ final class ServiceGroup extends AggregateRoot
 
     public function changeGeoCoordinates(?GeoCoordinates $geoCoordinates): void
     {
-        $this->geoCoordinates = $geoCoordinates instanceof GeoCoordinates ? (string) $geoCoordinates : null;
+        $this->geoCoordinates = $geoCoordinates;
     }
 
     public function changeComment(?ServiceGroupComment $comment): void

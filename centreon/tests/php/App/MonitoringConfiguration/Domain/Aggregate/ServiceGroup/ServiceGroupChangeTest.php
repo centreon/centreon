@@ -52,7 +52,7 @@ final class ServiceGroupChangeTest extends TestCase
 
         self::assertSame(
             ['db', 'Databases', '48.856613,2.352221', 'Back', false],
-            [$group->name->value, $group->alias?->value, $group->geoCoordinates, $group->comment?->value, $group->isActivated],
+            [$group->name->value, $group->alias?->value, (string) $group->geoCoordinates, $group->comment?->value, $group->isActivated],
         );
 
         $group->enable();
@@ -99,7 +99,7 @@ final class ServiceGroupChangeTest extends TestCase
             id: new ServiceGroupId(1),
             name: new ServiceGroupName('web'),
             alias: new ServiceGroupAlias('Web'),
-            geoCoordinates: 'not checked',
+            geoCoordinates: new GeoCoordinates('45.76', '4.83'),
             comment: new ServiceGroupComment('Front'),
             services: new Collection([new HostServicePair(new HostId(9), new ServiceId(90))], HostServicePair::class),
             serviceTemplates: new Collection([new ServiceTemplatePair(new HostTemplateId(3), new ServiceTemplateId(30))], ServiceTemplatePair::class),

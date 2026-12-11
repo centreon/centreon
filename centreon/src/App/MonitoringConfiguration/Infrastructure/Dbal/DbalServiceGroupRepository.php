@@ -265,7 +265,7 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
             'sg_name' => $serviceGroup->name->value,
             'sg_alias' => $serviceGroup->alias?->value,
             'sg_comment' => $serviceGroup->comment?->value,
-            'geo_coords' => $serviceGroup->geoCoordinates,
+            'geo_coords' => $serviceGroup->geoCoordinates instanceof GeoCoordinates ? (string) $serviceGroup->geoCoordinates : null,
             'sg_activate' => $serviceGroup->isActivated ? '1' : '0',
         ]);
         if ($changedValues !== []) {
