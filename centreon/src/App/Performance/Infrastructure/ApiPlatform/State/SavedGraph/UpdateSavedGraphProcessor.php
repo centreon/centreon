@@ -25,10 +25,12 @@ namespace App\Performance\Infrastructure\ApiPlatform\State\SavedGraph;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\Performance\Domain\Exception\UnreadableSavedGraphException;
 use App\Performance\Domain\Repository\SavedGraphRepository;
 use App\Performance\Infrastructure\ApiPlatform\Resource\SavedGraph\SavedGraphResource;
 use App\Performance\Infrastructure\ApiPlatform\State\VisibleMetrics;
 use Psr\Clock\ClockInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -51,6 +53,7 @@ final readonly class UpdateSavedGraphProcessor implements ProcessorInterface
         private VisibleMetrics $visibleMetrics,
         private RequestStack $requestStack,
         private ClockInterface $clock,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -60,8 +63,18 @@ final readonly class UpdateSavedGraphProcessor implements ProcessorInterface
         Assert::integer($data->id);
         $credentialUser = $this->owner->credentialUser();
 
-        $stored = $this->repository->findOneOwnedBy($data->id, $credentialUser->credential->userId->value)
-            ?? throw new NotFoundHttpException('Not Found');
+        try {
+            $stored = $this->repository->findOneOwnedBy($data->id, $credentialUser->credential->userId->value);
+        } catch (UnreadableSavedGraphException $exception) {
+            $this->logger->error('A saved graph cannot be read: it cannot be changed', [
+                'saved_graph_id' => $exception->savedGraphId,
+                'exception' => $exception,
+            ]);
+            $stored = null;
+        }
+        if (! $stored instanceof \App\Performance\Domain\Model\SavedGraph) {
+            throw new NotFoundHttpException('Not Found');
+        }
 
         $patchedKeys = $this->patchedKeys($context);
         $metricIds = SavedGraphInput::metricIds($data);

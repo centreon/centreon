@@ -25,40 +25,39 @@ namespace App\Performance\Infrastructure\Dbal;
 
 use App\Performance\Domain\Exception\SavedGraphLimitReachedException;
 use App\Performance\Domain\Exception\SavedGraphNameAlreadyUsedException;
-use App\Performance\Domain\Model\CurveInterpolationEnum;
-use App\Performance\Domain\Model\DisplayTypeEnum;
+use App\Performance\Domain\Exception\UnreadableSavedGraphException;
 use App\Performance\Domain\Model\GraphDisplay;
-use App\Performance\Domain\Model\SamplingAggregationEnum;
-use App\Performance\Domain\Model\SamplingIntervalEnum;
 use App\Performance\Domain\Model\SavedGraph;
 use App\Performance\Domain\Model\SeriesDisplay;
-use App\Performance\Domain\Model\TimeWindow;
+use App\Performance\Domain\Repository\OwnedSavedGraphs;
 use App\Performance\Domain\Repository\SavedGraphRepository;
+use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
-use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
 /**
- * Every query filters on the owner, so that no id, guessed or not, reaches another user's graph.
- *
- * The display of a graph is only how it is drawn: a stored display that cannot be read any more is logged and
- * dropped, so that the graph still opens, drawn the default way, instead of failing for good.
+ * Every query filters on the owner, so that no id, guessed or not, reaches another user's graph. A row that cannot
+ * be read is reported to the caller, never dropped silently.
  */
 final readonly class DbalSavedGraphRepository implements SavedGraphRepository
 {
     private const TABLE = 'performance_saved_graph';
     private const COLUMNS = 'id, contact_id, name, metric_ids, time_period, period_start, period_end, display, created_at, updated_at';
 
+    /**
+     * @param TransformerInterface<array<string, mixed>, SavedGraph> $transformer
+     */
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.default_connection')]
         private Connection $connection,
-        private LoggerInterface $logger,
+        #[Autowire(service: SavedGraphTransformer::class)]
+        private TransformerInterface $transformer,
     ) {
     }
 
-    public function findOwnedBy(int $ownerId): array
+    public function findOwnedBy(int $ownerId): OwnedSavedGraphs
     {
         $rows = $this->connection->fetchAllAssociative(
             'SELECT ' . self::COLUMNS . ' FROM ' . self::TABLE . ' WHERE contact_id = :ownerId ORDER BY name, id',
@@ -66,14 +65,16 @@ final readonly class DbalSavedGraphRepository implements SavedGraphRepository
         );
 
         $graphs = [];
+        $unreadableIds = [];
         foreach ($rows as $row) {
-            $graph = $this->readSavedGraph($row);
-            if ($graph instanceof SavedGraph) {
-                $graphs[] = $graph;
+            try {
+                $graphs[] = $this->read($row);
+            } catch (UnreadableSavedGraphException $exception) {
+                $unreadableIds[] = $exception->savedGraphId;
             }
         }
 
-        return $graphs;
+        return new OwnedSavedGraphs($graphs, $unreadableIds);
     }
 
     public function findOneOwnedBy(int $id, int $ownerId): ?SavedGraph
@@ -83,7 +84,7 @@ final readonly class DbalSavedGraphRepository implements SavedGraphRepository
             ['id' => $id, 'ownerId' => $ownerId],
         );
 
-        return $row === false ? null : $this->readSavedGraph($row);
+        return $row === false ? null : $this->read($row);
     }
 
     public function isOwnedBy(int $id, int $ownerId): bool
@@ -102,8 +103,9 @@ final readonly class DbalSavedGraphRepository implements SavedGraphRepository
                 'SELECT contact_id FROM contact WHERE contact_id = :ownerId FOR UPDATE',
                 ['ownerId' => $graph->ownerId],
             );
+            // a locking read: it counts the committed rows, whatever the snapshot of the transaction
             $count = $this->connection->fetchOne(
-                'SELECT COUNT(*) FROM ' . self::TABLE . ' WHERE contact_id = :ownerId',
+                'SELECT COUNT(*) FROM ' . self::TABLE . ' WHERE contact_id = :ownerId FOR UPDATE',
                 ['ownerId' => $graph->ownerId],
             );
             Assert::numeric($count);
@@ -200,142 +202,19 @@ final readonly class DbalSavedGraphRepository implements SavedGraphRepository
     }
 
     /**
-     * @param list<int> $metricIds
-     */
-    private function decodeDisplay(?string $json, int $graphId, array $metricIds): ?GraphDisplay
-    {
-        if ($json === null) {
-            return null;
-        }
-
-        try {
-            $stored = json_decode($json, true, 4, JSON_THROW_ON_ERROR);
-            Assert::isArray($stored);
-            Assert::isList($stored['series'] ?? null);
-            Assert::string($stored['interval'] ?? null);
-            Assert::string($stored['aggregation'] ?? null);
-            Assert::string($stored['type'] ?? null);
-            Assert::string($stored['curve'] ?? null);
-            // optional keys: default to Auto bars and hidden thresholds
-            $barInterval = $stored['bar_interval'] ?? SamplingIntervalEnum::Auto->value;
-            Assert::string($barInterval);
-            $showThresholds = $stored['show_thresholds'] ?? false;
-            Assert::boolean($showThresholds);
-
-            $series = [];
-            foreach ($stored['series'] as $oneSeries) {
-                Assert::isArray($oneSeries);
-                Assert::integer($oneSeries['metric_id'] ?? null);
-                Assert::string($oneSeries['type'] ?? null);
-                Assert::string($oneSeries['curve'] ?? null);
-                $series[] = new SeriesDisplay(
-                    $oneSeries['metric_id'],
-                    DisplayTypeEnum::from($oneSeries['type']),
-                    CurveInterpolationEnum::from($oneSeries['curve']),
-                );
-            }
-
-            $display = new GraphDisplay(
-                SamplingIntervalEnum::from($stored['interval']),
-                SamplingIntervalEnum::from($barInterval),
-                SamplingAggregationEnum::from($stored['aggregation']),
-                DisplayTypeEnum::from($stored['type']),
-                CurveInterpolationEnum::from($stored['curve']),
-                $series,
-                $showThresholds,
-            );
-
-            return $display->keepingSeriesOf($metricIds);
-        } catch (\JsonException|\InvalidArgumentException|\ValueError $exception) {
-            $this->logger->warning('The display of a saved graph cannot be read: it is drawn the default way', [
-                'saved_graph_id' => $graphId,
-                'exception' => $exception,
-            ]);
-
-            return null;
-        }
-    }
-
-    /**
-     * A row that cannot be read is logged and left out: one broken graph does not hide the others.
+     * @param array<string, mixed> $row
      *
-     * @param array<string, mixed> $row
+     * @throws UnreadableSavedGraphException
      */
-    private function readSavedGraph(array $row): ?SavedGraph
+    private function read(array $row): SavedGraph
     {
         try {
-            return $this->createSavedGraph($row);
+            return $this->transformer->transform($row);
         } catch (\JsonException|\InvalidArgumentException|\ValueError $exception) {
-            $this->logger->error('A saved graph cannot be read: it is left out', [
-                'saved_graph_id' => is_numeric($row['id'] ?? null) ? (int) $row['id'] : null,
-                'exception' => $exception,
-            ]);
-
-            return null;
-        }
-    }
-
-    /**
-     * @param array<string, mixed> $row
-     */
-    private function createSavedGraph(array $row): SavedGraph
-    {
-        Assert::numeric($row['id']);
-        Assert::numeric($row['contact_id']);
-        Assert::string($row['name']);
-        Assert::string($row['metric_ids']);
-        Assert::nullOrString($row['time_period']);
-        Assert::nullOrNumeric($row['period_start']);
-        Assert::nullOrNumeric($row['period_end']);
-        Assert::nullOrString($row['display']);
-        Assert::numeric($row['created_at']);
-        Assert::numeric($row['updated_at']);
-
-        $metricIds = json_decode($row['metric_ids'], true, 2, JSON_THROW_ON_ERROR);
-        Assert::isList($metricIds);
-        Assert::allInteger($metricIds);
-
-        $id = (int) $row['id'];
-
-        return new SavedGraph(
-            id: $id,
-            ownerId: (int) $row['contact_id'],
-            name: $row['name'],
-            metricIds: $metricIds,
-            timePeriod: $row['time_period'],
-            createdAt: new \DateTimeImmutable('@' . $row['created_at']),
-            updatedAt: new \DateTimeImmutable('@' . $row['updated_at']),
-            display: $this->decodeDisplay($row['display'], $id, $metricIds),
-            customPeriod: $this->decodeCustomPeriod($row['period_start'], $row['period_end'], $row['time_period'], $id),
-        );
-    }
-
-    /**
-     * The range of dates the graph shows. One that cannot be shown, or that comes with a relative period, is
-     * dropped: the graph then opens on its relative period, or on the default one.
-     */
-    private function decodeCustomPeriod(mixed $start, mixed $end, ?string $timePeriod, int $graphId): ?TimeWindow
-    {
-        if ($start === null && $end === null) {
-            return null;
-        }
-
-        try {
-            Assert::numeric($start);
-            Assert::numeric($end);
-            Assert::null($timePeriod, 'A saved graph shows a relative period or a range of dates, not both.');
-
-            return new TimeWindow(
-                new \DateTimeImmutable('@' . (int) $start),
-                new \DateTimeImmutable('@' . (int) $end),
+            throw new UnreadableSavedGraphException(
+                is_numeric($row['id'] ?? null) ? (int) $row['id'] : 0,
+                $exception,
             );
-        } catch (\InvalidArgumentException $exception) {
-            $this->logger->warning('The range of dates of a saved graph cannot be read: it is not shown', [
-                'saved_graph_id' => $graphId,
-                'exception' => $exception,
-            ]);
-
-            return null;
         }
     }
 }

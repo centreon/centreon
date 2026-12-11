@@ -25,12 +25,15 @@ namespace App\Performance\Infrastructure\ApiPlatform\State\SavedGraph;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
+use App\Performance\Domain\Exception\UnreadableSavedGraphException;
 use App\Performance\Domain\Model\SavedGraph;
 use App\Performance\Domain\Repository\SavedGraphRepository;
 use App\Performance\Infrastructure\ApiPlatform\Resource\SavedGraph\SavedGraphResource;
+use Psr\Log\LoggerInterface;
 
 /**
- * Finds a graph among the user's own only: null, hence 404, for anyone else's.
+ * Finds a graph among the user's own only: null, hence 404, for anyone else's, and for one that cannot be read,
+ * which is logged.
  *
  * @implements ProviderInterface<SavedGraphResource>
  */
@@ -39,6 +42,7 @@ final readonly class FindSavedGraphProvider implements ProviderInterface
     public function __construct(
         private SavedGraphRepository $repository,
         private SavedGraphOwner $owner,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -49,7 +53,16 @@ final readonly class FindSavedGraphProvider implements ProviderInterface
             return null;
         }
 
-        $graph = $this->repository->findOneOwnedBy($id, $this->owner->id());
+        try {
+            $graph = $this->repository->findOneOwnedBy($id, $this->owner->id());
+        } catch (UnreadableSavedGraphException $exception) {
+            $this->logger->error('A saved graph cannot be read: it cannot be opened', [
+                'saved_graph_id' => $exception->savedGraphId,
+                'exception' => $exception,
+            ]);
+
+            return null;
+        }
 
         return $graph instanceof SavedGraph ? SavedGraphResource::fromModel($graph) : null;
     }

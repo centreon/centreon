@@ -27,23 +27,28 @@ use App\Performance\Domain\Model\CurveStyle;
 use App\Performance\Domain\Model\GraphMetric;
 use App\Performance\Domain\Model\MetricChart;
 use App\Performance\Domain\Model\MetricSeries;
+use App\Shared\Infrastructure\TransformerInterface;
 
 /**
- * Turns what CentreonGraphNg returns into a MetricChart. Only the metrics asked for come out: any other series it
- * returns (virtual metrics, metrics of the graph template) is dropped.
+ * What CentreonGraphNg returns, for the metrics asked for, as a MetricChart. Only the metrics asked for come out: any
+ * other series it returns (virtual metrics, metrics of the graph template) is dropped.
+ *
+ * @implements TransformerInterface<array{raw: array<mixed>, requested: array<int, GraphMetric>}, MetricChart>
  */
-final readonly class CentreonGraphNgOutput
+final readonly class MetricChartTransformer implements TransformerInterface
 {
     private const DEFAULT_TRANSPARENCY = 80;
 
     /**
-     * @param array<mixed> $raw what CentreonGraphNg::getGraph() returns
-     * @param array<int, GraphMetric> $requested the metrics asked for, by id
+     * @param array{raw: array<mixed>, requested: array<int, GraphMetric>} $from what CentreonGraphNg::getGraph()
+     *                                                                           returns, and the metrics asked for, by id
      *
      * @throws \InvalidArgumentException when the times are not in ascending order
      */
-    public static function toChart(array $raw, array $requested): MetricChart
+    public function transform(mixed $from): MetricChart
     {
+        ['raw' => $raw, 'requested' => $requested] = $from;
+
         $times = [];
         foreach (is_array($raw['times'] ?? null) ? $raw['times'] : [] as $time) {
             if (is_numeric($time)) {
@@ -59,16 +64,16 @@ final readonly class CentreonGraphNgOutput
             if (($rawMetric['virtual'] ?? null) !== 0) {
                 continue;
             }
-            $metric = $requested[self::toInt($rawMetric['metric_id'] ?? null)] ?? null;
+            $metric = $requested[$this->toInt($rawMetric['metric_id'] ?? null)] ?? null;
             if ($metric instanceof GraphMetric) {
-                $series[] = self::createSeries($metric, $rawMetric, count($times));
+                $series[] = $this->createSeries($metric, $rawMetric, count($times));
             }
         }
 
         $global = is_array($raw['global'] ?? null) ? $raw['global'] : [];
 
         return new MetricChart(
-            base: self::toInt($global['base'] ?? null) === 1024 ? 1024 : MetricChart::DEFAULT_BASE,
+            base: $this->toInt($global['base'] ?? null) === 1024 ? 1024 : MetricChart::DEFAULT_BASE,
             times: $times,
             series: $series,
         );
@@ -79,45 +84,45 @@ final readonly class CentreonGraphNgOutput
      *
      * @param array<mixed> $raw a metric as CentreonGraphNg returns it
      */
-    private static function createSeries(GraphMetric $metric, array $raw, int $steps): MetricSeries
+    private function createSeries(GraphMetric $metric, array $raw, int $steps): MetricSeries
     {
         $values = [];
         $rawValues = is_array($raw['data'] ?? null) ? array_values($raw['data']) : [];
         for ($step = 0; $step < $steps; $step++) {
-            $values[] = self::toFloat($rawValues[$step] ?? null);
+            $values[] = $this->toFloat($rawValues[$step] ?? null);
         }
 
         return new MetricSeries(
             metric: $metric,
-            style: self::createStyle(is_array($raw['ds_data'] ?? null) ? $raw['ds_data'] : []),
+            style: $this->createStyle(is_array($raw['ds_data'] ?? null) ? $raw['ds_data'] : []),
             values: $values,
-            minimum: self::toFloat($raw['minimum_value'] ?? null),
-            maximum: self::toFloat($raw['maximum_value'] ?? null),
-            average: self::toFloat($raw['average_value'] ?? null),
-            last: self::toFloat($raw['last_value'] ?? null),
-            warningHigh: self::toFloat($raw['warn'] ?? null),
-            warningLow: self::toFloat($raw['warn_low'] ?? null),
-            criticalHigh: self::toFloat($raw['crit'] ?? null),
-            criticalLow: self::toFloat($raw['crit_low'] ?? null),
+            minimum: $this->toFloat($raw['minimum_value'] ?? null),
+            maximum: $this->toFloat($raw['maximum_value'] ?? null),
+            average: $this->toFloat($raw['average_value'] ?? null),
+            last: $this->toFloat($raw['last_value'] ?? null),
+            warningHigh: $this->toFloat($raw['warn'] ?? null),
+            warningLow: $this->toFloat($raw['warn_low'] ?? null),
+            criticalHigh: $this->toFloat($raw['crit'] ?? null),
+            criticalLow: $this->toFloat($raw['crit_low'] ?? null),
         );
     }
 
     /**
      * @param array<mixed> $dsData the curve template applied to the metric
      */
-    private static function createStyle(array $dsData): CurveStyle
+    private function createStyle(array $dsData): CurveStyle
     {
-        $filled = self::isFlagSet($dsData['ds_filled'] ?? null);
-        $transparency = self::toInt($dsData['ds_transparency'] ?? null) ?? self::DEFAULT_TRANSPARENCY;
+        $filled = $this->isFlagSet($dsData['ds_filled'] ?? null);
+        $transparency = $this->toInt($dsData['ds_transparency'] ?? null) ?? self::DEFAULT_TRANSPARENCY;
         $legend = $dsData['ds_legend'] ?? null;
 
         return new CurveStyle(
-            lineColor: self::toHexColor($dsData['ds_color_line'] ?? null),
-            areaColor: $filled ? self::toHexColor($dsData['ds_color_area'] ?? null) : null,
+            lineColor: $this->toHexColor($dsData['ds_color_line'] ?? null),
+            areaColor: $filled ? $this->toHexColor($dsData['ds_color_area'] ?? null) : null,
             filled: $filled,
-            inverted: self::isFlagSet($dsData['ds_invert'] ?? null),
-            stacked: self::isFlagSet($dsData['ds_stack'] ?? null),
-            order: self::toInt($dsData['ds_order'] ?? null),
+            inverted: $this->isFlagSet($dsData['ds_invert'] ?? null),
+            stacked: $this->isFlagSet($dsData['ds_stack'] ?? null),
+            order: $this->toInt($dsData['ds_order'] ?? null),
             transparency: max(0, min(100, $transparency)),
             legend: is_string($legend) && trim($legend) !== '' ? trim($legend) : null,
         );
@@ -126,17 +131,17 @@ final readonly class CentreonGraphNgOutput
     /**
      * Curve template flags are '0' / '1' strings in the database, but CentreonGraphNg's defaults may be integers.
      */
-    private static function isFlagSet(mixed $value): bool
+    private function isFlagSet(mixed $value): bool
     {
         return in_array($value, ['1', 1, true], true);
     }
 
-    private static function toHexColor(mixed $value): ?string
+    private function toHexColor(mixed $value): ?string
     {
         return is_string($value) && CurveStyle::isHexColor($value) ? $value : null;
     }
 
-    private static function toFloat(mixed $value): ?float
+    private function toFloat(mixed $value): ?float
     {
         if (! is_numeric($value)) {
             return null;
@@ -146,7 +151,7 @@ final readonly class CentreonGraphNgOutput
         return is_finite($float) ? $float : null;
     }
 
-    private static function toInt(mixed $value): ?int
+    private function toInt(mixed $value): ?int
     {
         return is_numeric($value) ? (int) $value : null;
     }

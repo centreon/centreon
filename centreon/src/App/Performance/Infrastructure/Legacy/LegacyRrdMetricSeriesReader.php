@@ -43,6 +43,7 @@ final readonly class LegacyRrdMetricSeriesReader implements MetricSeriesReader
 {
     public function __construct(
         private RrdGraphSource $source,
+        private MetricChartTransformer $transformer,
     ) {
     }
 
@@ -73,7 +74,7 @@ final readonly class LegacyRrdMetricSeriesReader implements MetricSeriesReader
         }
 
         try {
-            $chart = CentreonGraphNgOutput::toChart($raw, $requested);
+            $chart = $this->transformer->transform(['raw' => $raw, 'requested' => $requested]);
         } catch (\InvalidArgumentException $exception) {
             throw new MetricSeriesUnavailableException(new \UnexpectedValueException(
                 sprintf('rrdtool returned data of %s that cannot be read.', $about),
