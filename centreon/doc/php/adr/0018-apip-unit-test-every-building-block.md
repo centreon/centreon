@@ -33,3 +33,8 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 ## When to Amend
 
 - The `src/App` layering changes such that the building blocks listed above are no longer the right unit-test boundary.
+
+## Relates to
+
+- [testing.md — Rules](../guide/testing.md#rules)
+- [testing.md — Which test proves what](../guide/testing.md#which-test-proves-what)

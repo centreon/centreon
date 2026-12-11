@@ -26,3 +26,7 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 ## When to Amend
 
 - The Cloud and on-premise platforms converge, or are served by separate code.
+
+## Relates to
+
+- [testing.md — Rules](../guide/testing.md#rules)

@@ -37,3 +37,7 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 ## When to Amend
 
 - `src/Core` is fully migrated to `src/App`.
+
+## Relates to
+
+- [testing.md — Doubles](../guide/testing.md#doubles)
