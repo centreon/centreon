@@ -132,8 +132,6 @@ abstract class PatchServiceCommandHandlerTestCase extends KernelTestCase
     protected const RESTRICTED_USER_ID = 7;
     protected const SERVICE_PWD = 'secret::vault::monitoring/services/svc-uuid::_SERVICEPWD';
 
-    protected PatchServiceCommandHandler $handler;
-
     protected FakeServiceRepository $serviceRepository;
 
     protected FakeHostRepository $hostRepository;
@@ -169,6 +167,11 @@ abstract class PatchServiceCommandHandlerTestCase extends KernelTestCase
     protected FakeVault $vault;
 
     protected LoggerSpy $logger;
+
+    private ?PatchServiceCommandHandler $handler = null;
+
+    /** @var array{mixed, mixed}|null */
+    private ?array $previousPlatform = null;
 
     protected function setUp(): void
     {
@@ -214,10 +217,6 @@ abstract class PatchServiceCommandHandlerTestCase extends KernelTestCase
         $container->set(StandardMacroRepository::class, new FakeStandardMacroRepository(['$_SERVICECRITICALITY_LEVEL$']));
         $container->set(LoggerInterface::class, $this->logger);
 
-        /** @var PatchServiceCommandHandler $handler */
-        $handler = $container->get(PatchServiceCommandHandler::class);
-        $this->handler = $handler;
-
         $this->hostRepository->states[self::HOST_ID] = new HostState(true, new PollerId(self::POLLER_ID));
         $this->addCommand(self::CHECK_COMMAND_ID);
         $this->contactRepository->names = [
@@ -227,6 +226,25 @@ abstract class PatchServiceCommandHandlerTestCase extends KernelTestCase
         ];
         $this->contactGroupRepository->names = [41 => new ContactGroupName('group-41'), 42 => new ContactGroupName('group-42')];
         $this->store();
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->previousPlatform !== null) {
+            [$previousEnv, $previousServer] = $this->previousPlatform;
+            if ($previousEnv === null) {
+                unset($_ENV['IS_CLOUD_PLATFORM']);
+            } else {
+                $_ENV['IS_CLOUD_PLATFORM'] = $previousEnv;
+            }
+            if ($previousServer === null) {
+                unset($_SERVER['IS_CLOUD_PLATFORM']);
+            } else {
+                $_SERVER['IS_CLOUD_PLATFORM'] = $previousServer;
+            }
+        }
+
+        parent::tearDown();
     }
 
     /**
@@ -349,8 +367,24 @@ abstract class PatchServiceCommandHandlerTestCase extends KernelTestCase
         $this->vault->resolved[self::SERVICE_PWD] = 'stored-secret';
     }
 
+    /**
+     * The platform flag is read from the environment when the container builds the handler,
+     * so this must run before the first patch().
+     */
+    protected function forceCloudPlatform(): void
+    {
+        $this->previousPlatform ??= [$_ENV['IS_CLOUD_PLATFORM'] ?? null, $_SERVER['IS_CLOUD_PLATFORM'] ?? null];
+        $_ENV['IS_CLOUD_PLATFORM'] = $_SERVER['IS_CLOUD_PLATFORM'] = '1';
+    }
+
     protected function patch(PatchServiceCommand $command): void
     {
+        if (! $this->handler instanceof PatchServiceCommandHandler) {
+            /** @var PatchServiceCommandHandler $handler */
+            $handler = self::getContainer()->get(PatchServiceCommandHandler::class);
+            $this->handler = $handler;
+        }
+
         ($this->handler)($command);
     }
 
