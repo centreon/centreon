@@ -1,0 +1,74 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- /* httpd 80 stays open to every source: the ingress, and the central
+       engine fetching its broker CA from the web API. */}}
+{{- $rules := list
+  (dict "component" "httpd" "ports" (list (dict "port" 80)) "from" (list))
+  (dict "component" "fpm" "ports" (list (dict "port" 9000)) "from" (list "httpd" "autodiscovery-worker"))
+  (dict "component" "rrdcached" "ports" (list (dict "port" 42217)) "from" (list "fpm" "broker"))
+  (dict "component" "valkey" "ports" (list (dict "port" 6379)) "from" (list "fpm" "install"))
+  (dict "component" "db" "ports" (list (dict "port" (int .Values.database.port))) "from" (list "fpm" "autodiscovery-worker" "broker" "install" "config-delivery" "cron"))
+  (dict "component" "central-engine" "ports" (list) "from" (list))
+  (dict "component" "autodiscovery-worker" "ports" (list) "from" (list))
+}}
+{{- range $r := $rules }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Release.Name }}-{{ $r.component }}
+  labels:
+    {{- include "ccl.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "ccl.selectorLabels" (dict "ctx" $ "component" $r.component) | nindent 6 }}
+  policyTypes: [Ingress]
+  {{- if $r.ports }}
+  ingress:
+    - ports:
+        {{- range $r.ports }}
+        - { protocol: TCP, port: {{ .port }} }
+        {{- end }}
+      {{- if $r.from }}
+      from:
+        {{- range $r.from }}
+        {{- include "ccl.np.from" (dict "ctx" $ "component" .) | nindent 8 }}
+        {{- end }}
+      {{- end }}
+  {{- else }}
+  ingress: []
+  {{- end }}
+{{- end }}
+---
+# cbd: BBDO open to pollers, remote API (8099) to the web and the
+# downtime-manager CronJob only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-broker
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "ccl.selectorLabels" (dict "ctx" . "component" "broker") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 5669 }
+      {{- with .Values.networkPolicy.bbdoFrom }}
+      from:
+        {{- toYaml . | nindent 8 }}
+        {{- include "ccl.np.from" (dict "ctx" $ "component" "central-engine") | nindent 8 }}
+      {{- end }}
+    - ports:
+        - { protocol: TCP, port: 8099 }
+      from:
+        {{- range list "fpm" "autodiscovery-worker" }}
+        {{- include "ccl.np.from" (dict "ctx" $ "component" .) | nindent 8 }}
+        {{- end }}
+        - podSelector:
+            matchLabels:
+              {{- include "ccl.selectorLabels" (dict "ctx" $ "component" "cron") | nindent 14 }}
+              centreon.com/cron-job: downtime-manager
+{{- end }}

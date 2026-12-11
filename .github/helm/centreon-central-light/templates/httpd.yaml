@@ -1,0 +1,126 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-httpd
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: httpd
+spec:
+  replicas: {{ .Values.httpd.replicas }}
+  selector:
+    matchLabels:
+      {{- include "ccl.selectorLabels" (dict "ctx" . "component" "httpd") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ccl.selectorLabels" (dict "ctx" . "component" "httpd") | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- include "ccl.webScheduling" (dict "ctx" . "component" "httpd") | nindent 6 }}
+      containers:
+        - name: httpd
+          {{- include "ccl.imageSpec" .Values.images.httpd | nindent 10 }}
+          env:
+            {{- include "ccl.tzEnv" . | nindent 12 }}
+            - { name: PHP_FPM_UPSTREAM, value: "fpm:9000" }
+            - { name: HTTPD_SERVER_NAME, value: {{ include "ccl.serverName" . | quote }} }
+            # No gorgone: the pullwss proxy points at a closed local port.
+            - { name: GORGONE_WSS_UPSTREAM, value: "127.0.0.1:1" }
+            - { name: HTTPD_PROXY_TIMEOUT, value: {{ .Values.httpd.proxyTimeout | toString | quote }} }
+          ports:
+            - { name: http, containerPort: 80 }
+          # Leave the Service endpoints (ingress included) before the stop.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5"]
+          readinessProbe:
+            {{- include "ccl.dockerReady" . | nindent 12 }}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          volumeMounts:
+            - { name: centreon-web, mountPath: /usr/share/centreon/www/img/media, subPath: media, readOnly: true }
+          {{- with .Values.httpd.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: centreon-web
+          persistentVolumeClaim:
+            claimName: {{ include "ccl.pvcName" (dict "ctx" . "name" "centreon-web") }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: httpd
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: httpd
+  {{- $svcAnn := deepCopy (.Values.httpd.service.annotations | default dict) }}
+  {{- if .Values.stickySessions.enabled }}
+  {{- /* Traefik reads its sticky cookie on the Service. */}}
+  {{- $_ := set $svcAnn "traefik.ingress.kubernetes.io/service.sticky.cookie" "true" }}
+  {{- $_ := set $svcAnn "traefik.ingress.kubernetes.io/service.sticky.cookie.name" .Values.stickySessions.cookieName }}
+  {{- $_ := set $svcAnn "traefik.ingress.kubernetes.io/service.sticky.cookie.httponly" "true" }}
+  {{- end }}
+  {{- with $svcAnn }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- include "ccl.serviceSpecType" .Values.httpd.service | nindent 2 }}
+  selector:
+    {{- include "ccl.selectorLabels" (dict "ctx" . "component" "httpd") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.httpd.service.port }}
+      targetPort: http
+      {{- if and .Values.httpd.service.nodePort (ne .Values.httpd.service.type "ClusterIP") }}
+      nodePort: {{ .Values.httpd.service.nodePort }}
+      {{- end }}
+{{- if .Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-httpd
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: httpd
+  {{- $ingAnn := deepCopy (.Values.ingress.annotations | default dict) }}
+  {{- if .Values.stickySessions.enabled }}
+  {{- /* ingress-nginx reads its sticky cookie on the Ingress. */}}
+  {{- $_ := set $ingAnn "nginx.ingress.kubernetes.io/affinity" "cookie" }}
+  {{- $_ := set $ingAnn "nginx.ingress.kubernetes.io/session-cookie-name" .Values.stickySessions.cookieName }}
+  {{- end }}
+  {{- with $ingAnn }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: httpd
+                port:
+                  name: http
+{{- end }}

@@ -1,0 +1,122 @@
+# Central poller engine (nagios_server id 1), a poller like any other:
+# minimal config from env, real config delivered by cbd over the BBDO stream,
+# broker CA fetched from the web API with the central poller token. No volume
+# shared with cbd: the pod is not tied to cbd's node.
+{{- $timeout := int .Values.centralEngine.caFetchTimeoutSeconds }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-central-engine
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: central-engine
+spec:
+  serviceName: {{ .Release.Name }}-central-engine-hl
+  replicas: 1
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "ccl.selectorLabels" (dict "ctx" . "component" "central-engine") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ccl.selectorLabels" (dict "ctx" . "component" "central-engine") | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with include "ccl.podScheduling" . }}{{ . | nindent 6 }}{{ end }}
+      hostname: central-engine
+      # cbmod saves its queue on a clean stop.
+      terminationGracePeriodSeconds: 60
+      initContainers:
+        - name: own-volumes
+          {{- include "ccl.imageSpec" .Values.images.engine | nindent 10 }}
+          securityContext:
+            runAsUser: 0
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              {{- include "ccl.seedFn" . | nindent 14 }}
+              seed /etc/centreon-engine /seed/etc 901:901 775
+              seed /etc/centreon-broker /seed/broker-etc 902:901 2775
+              seed /var/lib/centreon-engine /seed/state 901:901 775
+              seed /nonexistent /seed/rw 901:901 770
+          volumeMounts:
+            - { name: etc, mountPath: /seed/etc }
+            - { name: broker-etc, mountPath: /seed/broker-etc }
+            - { name: state, mountPath: /seed/state }
+            - { name: rw, mountPath: /seed/rw }
+      containers:
+        - name: centengine
+          {{- include "ccl.imageSpec" .Values.images.engine | nindent 10 }}
+          env:
+            {{- include "ccl.tzEnv" . | nindent 12 }}
+            {{- include "ccl.secretEnv" (dict "ctx" . "name" "APP_SECRET" "key" "APP_SECRET") | nindent 12 }}
+            {{- include "ccl.secretEnv" (dict "ctx" . "name" "SALT" "key" "SALT") | nindent 12 }}
+            - { name: NAME, value: {{ .Values.centralEngine.name | quote }} }
+            - { name: ENGINE_RPC_LISTEN_ADDRESS, value: "127.0.0.1" }
+            - { name: CENTRAL_BROKER_HOST, value: {{ include "ccl.brokerHost" . | quote }} }
+            - { name: CENTRAL_BROKER_PORT, value: "5669" }
+            - { name: POLLER_NAME, value: {{ .Values.centralEngine.pollerName | quote }} }
+            - { name: POLLER_ID, value: {{ .Values.centralEngine.pollerId | quote }} }
+            # Before BROKER_CA_URL, which expands it.
+            {{- include "ccl.secretEnv" (dict "ctx" . "name" "POLLER_UID" "key" "CENTRAL_POLLER_UID") | nindent 12 }}
+            # CA from the web like install.sh (X-Centreon-Poller-Token), retried
+            # until the web answers, written to BROKER_CA_CERT.
+            - name: BROKER_CA_URL
+              value: {{ printf "http://httpd:%v/centreon/api/latest/configuration/pollers/$(POLLER_UID)/broker-ca" .Values.httpd.service.port | quote }}
+            {{- include "ccl.secretEnv" (dict "ctx" . "name" "POLLER_TOKEN" "key" "CENTRAL_POLLER_TOKEN") | nindent 12 }}
+            - { name: BROKER_CA_FETCH_TIMEOUT, value: {{ $timeout | toString | quote }} }
+            - { name: BROKER_CA_CERT, value: /etc/centreon-broker/certs/ca.crt }
+            - { name: BROKER_TLS_HOSTNAME, value: {{ include "ccl.brokerHost" . | quote }} }
+          # The bootstrap waits for the web (install Job first): no restart
+          # before the CA fetch timeout, plus 5 minutes.
+          startupProbe:
+            exec:
+              command: [test, -f, /tmp/docker.ready]
+            periodSeconds: 10
+            failureThreshold: {{ add (div $timeout 10) 30 }}
+          readinessProbe:
+            exec:
+              command: [test, -f, /tmp/docker.ready]
+            periodSeconds: 10
+          volumeMounts:
+            - { name: etc, mountPath: /etc/centreon-engine }
+            - { name: broker-etc, mountPath: /etc/centreon-broker }
+            - { name: state, mountPath: /var/lib/centreon-engine }
+            - { name: rw, mountPath: /var/lib/centreon-engine/rw }
+          {{- with .Values.centralEngine.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: etc
+          persistentVolumeClaim:
+            claimName: {{ include "ccl.pvcName" (dict "ctx" . "name" "engine-etc") }}
+        - name: broker-etc
+          persistentVolumeClaim:
+            claimName: {{ include "ccl.pvcName" (dict "ctx" . "name" "engine-broker-etc") }}
+        - name: state
+          persistentVolumeClaim:
+            claimName: {{ include "ccl.pvcName" (dict "ctx" . "name" "engine-state") }}
+        # Command FIFO.
+        - name: rw
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-central-engine-hl
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: central-engine
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "ccl.selectorLabels" (dict "ctx" . "component" "central-engine") | nindent 4 }}

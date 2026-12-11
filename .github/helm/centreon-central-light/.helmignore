@@ -1,0 +1,4 @@
+# Not part of the packaged chart.
+docs/
+RESILIENCE.md
+values-k3d.yaml

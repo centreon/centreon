@@ -1,0 +1,365 @@
+# Gorgone-less light central. One release per namespace: the Service names
+# (db, valkey, fpm, httpd, rrdcached, centreon-broker) are fixed hostnames,
+# as in the compose.
+
+imagePullSecrets: []
+timezone: Europe/Paris
+
+# Pinned by digest (docker/central-light/images.env). `tag` is optional.
+images:
+  fpm:
+    repository: docker.centreon.com/centreon/centreon-web-split-fpm-trixie
+    tag: ""
+    digest: sha256:1ea2dcc1090148679e355b7bcc30e8adf26ba1e82e246f32c02f8e3119eef9cf
+    pullPolicy: IfNotPresent
+  httpd:
+    repository: docker.centreon.com/centreon/centreon-web-split-httpd-trixie
+    tag: ""
+    digest: sha256:e301b979e029ac0d0550328c015865c39fe2e6cce589acc7d7acebf1afb4414c
+    pullPolicy: IfNotPresent
+  rrdcached:
+    repository: docker.centreon.com/centreon/centreon-web-split-rrdcached-trixie
+    tag: ""
+    digest: sha256:912e6bb9056d27fea6c9e30bc7489a86e909ccbf56bdab627be9cac921f7168b
+    pullPolicy: IfNotPresent
+  broker:
+    repository: docker.centreon.com/centreon/centreon-broker-trixie
+    tag: ""
+    digest: sha256:2a903445412bccb47b9058ff66c10eb3b7b7c639861d4dad3a1e44ffbf9dd13a
+    pullPolicy: IfNotPresent
+  engine:
+    repository: docker.centreon.com/centreon/centreon-engine-trixie
+    tag: ""
+    digest: sha256:261bd5a605a0d7b0511e0fc4985431374bbd442655967ec0f399bc2e5ac9a415
+    pullPolicy: IfNotPresent
+  # Same web build as fpm (MON-215450 branch tag at rev 0580535991).
+  cron:
+    repository: docker.centreon.com/centreon/centreon-web-split-cron-trixie
+    tag: ""
+    digest: sha256:56135938c80235432be583cb97956e1e18eb758440fd4fef16b935cc4b9120f3
+    pullPolicy: IfNotPresent
+  # CI license source (licenseCi.enabled only).
+  licenseCi:
+    repository: docker.centreon.com/centreon/centreon-modules-trixie
+    tag: ""
+    digest: sha256:652d691cf1dba82c7a0af5ab01cee3cc0f18c1f0abaf28b15f8e5a4445ec464d
+    pullPolicy: IfNotPresent
+  mariadb:
+    repository: mariadb
+    tag: "11.8"
+    digest: ""
+    pullPolicy: IfNotPresent
+  valkey:
+    repository: valkey/valkey
+    tag: 8.1.11-alpine
+    digest: sha256:2602ace2be6569bc2bbb06f873776516ab9089821525be34f4305c67eb9db02a
+    pullPolicy: IfNotPresent
+
+# Secret keys: APP_SECRET, SALT, BROKER_API_TOKEN, CENTRAL_POLLER_UID,
+# CENTRAL_POLLER_TOKEN, MYSQL_ROOT_USER, MYSQL_ROOT_PASSWORD, MYSQL_PASSWORD,
+# VALKEY_PASSWORD, CENTREON_API_PASSWORD.
+# An existingSecret without CENTRAL_POLLER_TOKEN blocks the install Job and
+# the central engine (CreateContainerConfigError).
+# - existingSecret: use it as is (required for GitOps: `helm template` and
+#   ArgoCD cannot lookup, they would generate new values on every render).
+# - otherwise the chart creates "<release>-secrets": a value set below wins,
+#   else the key already in the cluster is kept (lookup), else it is
+#   generated. The Secret is kept on uninstall: APP_SECRET, SALT and the
+#   central uid are tied to the database and volumes.
+secrets:
+  existingSecret: ""
+  appSecret: ""
+  salt: ""
+  brokerApiToken: ""
+  # Decimal 1..9223372036854775807, quote it.
+  centralPollerUid: ""
+  # Poller token of the central engine, "<name>:<value>" (no spaces). The
+  # install Job creates or rotates it; the engine sends it to fetch the
+  # broker CA from the web. A changed value is applied by the next install
+  # run: bump install.runId.
+  centralPollerToken: ""
+  dbRootUser: root
+  dbRootPassword: ""
+  dbCentreonPassword: ""
+  valkeyPassword: ""
+  # Password of api.username. With "admin", it is also the admin password
+  # set at the first install (fpm ADMIN_PASSWORD).
+  apiPassword: ""
+
+# Web API account used by the autodiscovery worker.
+api:
+  username: admin
+
+database:
+  # Bundled MariaDB (dev/test) or an external one (bundled=false).
+  bundled: true
+  externalHost: ""
+  port: 3306
+  user: centreon
+  configurationDb: centreon
+  storageDb: centreon_storage
+  persistence:
+    size: 5Gi
+    storageClass: ""
+  resources: {}
+  # TLS to an external database (e.g. AWS RDS MariaDB 11.8).
+  tls:
+    enabled: false
+    verifyServerCert: true
+    caCert: ""
+
+valkey:
+  enabled: true
+  resources: {}
+  # Keeps the PHP sessions across a valkey restart (AOF, fsync every second).
+  # Off: a restart logs every UI user out (API tokens are not affected).
+  persistence:
+    enabled: false
+    size: 256Mi
+    storageClass: ""
+  # An existing Valkey/Redis instead (enabled=false).
+  external:
+    host: ""
+    port: 6379
+    existingSecret: ""
+    existingSecretKey: VALKEY_PASSWORD
+
+# Install Job: database install/upgrade once per fpm image / chart version /
+# runId (bump runId to force a re-run), then the config-delivery Job sends the
+# central configuration through the cbd API. fpm replicas wait for it.
+install:
+  runId: ""
+  configDeliveryTimeoutSeconds: 1800
+  resources: {}
+
+# Several replicas need the shared volumes in ReadWriteMany across nodes.
+fpm:
+  replicas: 1
+  phpMemoryLimit: 256M
+  phpMaxExecutionTime: 300
+  # CENTREON_LICENSE_FINGERPRINT: instance (sha256 of an id stored in DB) or mac.
+  licenseFingerprint: instance
+  debug: false
+  resources: {}
+  # Sane start. The pool is pm=ondemand, max_children 30, memory_limit
+  # phpMemoryLimit: the worst case is far above any limit, so an OOMKill
+  # (container restart, 503 meanwhile) is possible on peaks. Size the limit
+  # from the observed peak (idle ~100 MiB, exports and big listings more).
+  # resources:
+  #   requests: { cpu: 200m, memory: 512Mi }
+  #   limits: { memory: 2Gi }
+  extraEnv: []
+
+httpd:
+  replicas: 1
+  # Apache ServerName; empty = ingress.host, else "localhost".
+  serverName: ""
+  # Service discovery scans wait up to 120 s server-side.
+  proxyTimeout: 300
+  service:
+    type: ClusterIP
+    port: 80
+    nodePort: ""
+    loadBalancerSourceRanges: []
+    externalTrafficPolicy: ""
+    annotations: {}
+  resources: {}
+  # Sane start (Apache proxy, static files):
+  # resources:
+  #   requests: { cpu: 50m, memory: 64Mi }
+  #   limits: { memory: 256Mi }
+
+# fpm and httpd replicas over nodes: hostname spread (maxSkew 1) and a
+# preferred anti-affinity. DoNotSchedule keeps a pod Pending rather than
+# stacking replicas on one node. The scheduler never moves running pods:
+# after a node comes back, a descheduler (RemovePodsViolatingTopologySpreadConstraint)
+# or a rollout restart rebalances them.
+spread:
+  whenUnsatisfiable: ScheduleAnyway
+  preferredAntiAffinity: true
+
+# PDB minAvailable 1 on fpm and httpd, created only when replicas > 1.
+podDisruptionBudget:
+  enabled: true
+
+# Keeps a user on one httpd (ingress cookie: traefik annotation on the httpd
+# Service, ingress-nginx annotation on the Ingress) and each httpd on one fpm
+# (ClientIP affinity on the fpm Service). Needed with several fpm replicas:
+# the UI export generates then moves the config in two requests, and the
+# generated files stay in the fpm pod.
+stickySessions:
+  enabled: true
+  cookieName: centreon_lb
+  timeoutSeconds: 10800
+
+ingress:
+  enabled: false
+  className: ""
+  # Timeouts must allow 300 s requests, e.g. ingress-nginx:
+  #   nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+  #   nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+  # Traefik has no response timeout by default.
+  annotations: {}
+  host: centreon.local
+  tls: []
+
+rrdcached:
+  # Empty = the image's CMD.
+  args: []
+  journal:
+    persistent: true
+    size: 1Gi
+  resources: {}
+
+broker:
+  # Address pollers dial: written in the poller install command and added to
+  # the cbd certificate SAN (changing it renews the server cert, CA kept).
+  publicHost: centreon-broker.local
+  publicPort: 5669
+  # Extra SAN entries (names or IPs).
+  extraTlsSan: []
+  terminationGracePeriodSeconds: 60
+  # 5669 for pollers outside the cluster. 8099 (remote API) is never exposed.
+  publicService:
+    enabled: true
+    type: LoadBalancer
+    nodePort: ""
+    loadBalancerSourceRanges: []
+    externalTrafficPolicy: ""
+    annotations: {}
+  resources: {}
+
+centralEngine:
+  # nagios_server id of the central poller.
+  pollerId: "1"
+  name: central
+  pollerName: Central
+  # The bootstrap fetches the broker CA from the web (httpd Service) and
+  # retries this long; on a first install the web is up only after the
+  # install Job. The startup probe allows this plus 5 minutes.
+  caFetchTimeoutSeconds: 1200
+  resources: {}
+
+autodiscoveryWorker:
+  enabled: true
+  # CENTREON_SERVICE_DISCOVERY_CRON: null = image default (30 22 * * *),
+  # "" or "off" = disabled, else a cron expression.
+  serviceDiscoveryCron: null
+  heartbeatMaxAgeMinutes: 10
+  terminationGracePeriodSeconds: 60
+  resources: {}
+  # Sane start (one PHP console process, scans in memory):
+  # resources:
+  #   requests: { cpu: 50m, memory: 256Mi }
+  #   limits: { memory: 768Mi }
+  extraEnv: []
+
+# One-shot copy of the CI license (not machine-locked) into license.d.
+licenseCi:
+  enabled: false
+
+# Centreon's scheduled jobs, one CronJob each (upstream list; no gorgone, no
+# centreon-backup.pl: back up the database and volumes instead).
+cronJobs:
+  enabled: true
+  # Empty = timezone above (a VM runs them in local time).
+  timeZone: ""
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  resources: {}
+  # Default bound of a run, wait-install included.
+  activeDeadlineSeconds: 1800
+  jobs:
+    # ACL computation for non-admin users.
+    centacl:
+      enabled: true
+      schedule: "* * * * *"
+      user: www-data
+      command: php -q /usr/share/centreon/cron/centAcl.php
+      activeDeadlineSeconds: 900
+    # Starts/stops recurrent downtimes: external commands to cbd
+    # (POST /v1/commands), pollers on the broker channel only.
+    downtime-manager:
+      enabled: true
+      schedule: "*/5 * * * *"
+      user: www-data
+      command: php -q /usr/share/centreon/cron/downtimeManager.php
+      activeDeadlineSeconds: 600
+      brokerApi: true
+      symfonyCache: true
+    event-report-builder:
+      enabled: true
+      schedule: "0 3 * * *"
+      user: centreon
+      command: /usr/share/centreon/cron/eventReportBuilder --config=/etc/centreon/conf.pm
+    dashboard-builder:
+      enabled: true
+      schedule: "0 6 * * *"
+      user: centreon
+      command: /usr/share/centreon/cron/dashboardBuilder --config=/etc/centreon/conf.pm
+    # Needs a MediaWiki configured in Centreon (Knowledge Base parameters).
+    knowledge-synchronizer:
+      enabled: false
+      schedule: "*/5 * * * *"
+      user: centreon
+      command: php -q /usr/share/centreon/cron/centKnowledgeSynchronizer.php
+      activeDeadlineSeconds: 600
+    # Telemetry to statistics.centreon.com (off on dev/test clusters).
+    send-stats:
+      enabled: false
+      schedule: "0 0 * * *"
+      user: centreon
+      command: php -q /usr/share/centreon/cron/centreon-send-stats.php
+      licenses: true
+      activeDeadlineSeconds: 300
+    token-removal:
+      enabled: true
+      schedule: "* * * * *"
+      user: www-data
+      command: /usr/share/centreon/cron/outdated-token-removal.php
+      activeDeadlineSeconds: 300
+    storage-purge:
+      enabled: true
+      schedule: "0 2 * * *"
+      user: centreon
+      command: php /usr/share/centreon/cron/centstorage_purge.php
+      activeDeadlineSeconds: 7200
+    partitioning:
+      enabled: true
+      schedule: "0 4 * * *"
+      user: centreon
+      command: php /usr/share/centreon/cron/centreon-partitioning.php
+      activeDeadlineSeconds: 7200
+
+networkPolicy:
+  enabled: true
+  # Sources allowed on BBDO 5669 (NetworkPolicy peers); empty = anywhere.
+  bbdoFrom: []
+
+persistence:
+  storageClass: ""
+  # Volumes mounted by several pods. ReadWriteMany on a multi-node cluster,
+  # or pin the pods to one node (values-k3d.yaml).
+  sharedStorageClass: ""
+  sharedAccessMode: ReadWriteOnce
+  keepOnUninstall: false
+  shared:
+    # media (fpm rw, httpd ro), license.d (fpm rw, worker ro, license-ci rw).
+    centreonWeb: { size: 1Gi }
+    # RRD status/ and metrics/ (fpm, rrdcached, cbd).
+    centreonRrd: { size: 5Gi }
+  local:
+    # cbd only (central-broker.json, written by cbd).
+    brokerEtc: { size: 64Mi }
+    brokerCerts: { size: 16Mi }
+    brokerState: { size: 2Gi }
+    engineEtc: { size: 256Mi }
+    # Central engine /etc/centreon-broker: delivered cbmod config, certs/ca.crt.
+    engineBrokerEtc: { size: 64Mi }
+    engineState: { size: 1Gi }
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podAnnotations: {}

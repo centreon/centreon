@@ -1,0 +1,28 @@
+# Resilience fixture: one DNS name per SNMP test host (snmp-a/b/c), all
+# pointing at the omnisim simulator (docs/resilience/omnisim.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: snmp-a
+  labels: { app.kubernetes.io/part-of: resilience-test }
+spec:
+  type: ExternalName
+  externalName: snmp.omnisim.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: snmp-b
+  labels: { app.kubernetes.io/part-of: resilience-test }
+spec:
+  type: ExternalName
+  externalName: snmp.omnisim.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: snmp-c
+  labels: { app.kubernetes.io/part-of: resilience-test }
+spec:
+  type: ExternalName
+  externalName: snmp.omnisim.svc.cluster.local

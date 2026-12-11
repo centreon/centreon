@@ -1,0 +1,149 @@
+# k3d only: ReadWriteMany class "shared-path" on /shared, a Docker volume
+# mounted on every node (k3d cluster create -v k3d-centreon-helm-shared:/shared@all).
+# Second local-path-provisioner in sharedFileSystemPath mode: PVs without
+# node affinity, usable from any node.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shared-path-storage
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: shared-path-provisioner
+  namespace: shared-path-storage
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: shared-path-provisioner
+  namespace: shared-path-storage
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, create, patch, update, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: shared-path-provisioner
+rules:
+  - apiGroups: [""]
+    resources: [nodes, persistentvolumeclaims, configmaps, pods, pods/log]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [persistentvolumes]
+    verbs: [get, list, watch, create, patch, update, delete]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: shared-path-provisioner
+  namespace: shared-path-storage
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: shared-path-provisioner
+subjects:
+  - kind: ServiceAccount
+    name: shared-path-provisioner
+    namespace: shared-path-storage
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: shared-path-provisioner
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: shared-path-provisioner
+subjects:
+  - kind: ServiceAccount
+    name: shared-path-provisioner
+    namespace: shared-path-storage
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shared-path-provisioner
+  namespace: shared-path-storage
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: shared-path-provisioner }
+  template:
+    metadata:
+      labels: { app: shared-path-provisioner }
+    spec:
+      serviceAccountName: shared-path-provisioner
+      containers:
+        - name: provisioner
+          image: rancher/local-path-provisioner:v0.0.36
+          imagePullPolicy: IfNotPresent
+          command:
+            - local-path-provisioner
+            - --debug
+            - start
+            - --provisioner-name=rancher.io/shared-path
+            - --config=/etc/config/config.json
+            - --configmap-name=shared-path-config
+            - --service-account-name=shared-path-provisioner
+            - --helper-image=rancher/mirrored-library-busybox:1.37.0
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef: { fieldPath: metadata.namespace }
+          volumeMounts:
+            - { name: config, mountPath: /etc/config/ }
+      volumes:
+        - name: config
+          configMap:
+            name: shared-path-config
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: shared-path
+provisioner: rancher.io/shared-path
+volumeBindingMode: Immediate
+reclaimPolicy: Delete
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shared-path-config
+  namespace: shared-path-storage
+data:
+  config.json: |-
+    {
+      "sharedFileSystemPath": "/shared"
+    }
+  setup: |-
+    #!/bin/sh
+    set -eu
+    mkdir -m 0777 -p "$VOL_DIR"
+  teardown: |-
+    #!/bin/sh
+    set -eu
+    rm -rf "$VOL_DIR"
+  helperPod.yaml: |-
+    apiVersion: v1
+    kind: Pod
+    metadata:
+      name: helper-pod
+    spec:
+      priorityClassName: system-node-critical
+      tolerations:
+        - key: node.kubernetes.io/disk-pressure
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: helper-pod
+          image: rancher/mirrored-library-busybox:1.37.0
+          imagePullPolicy: IfNotPresent

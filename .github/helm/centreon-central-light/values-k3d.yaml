@@ -1,0 +1,60 @@
+# Local test on k3d (context k3d-centreon-helm, namespace gls-central).
+# Nodes pull docker.centreon.com through their registries.yaml: no pull secret.
+# Two nodes: shared volumes on the RWX class "shared-path" (k3d/shared-path.yaml).
+
+broker:
+  # What a Docker poller on this PC dials: the k3d load balancer maps 5669.
+  publicHost: host.docker.internal
+  publicPort: 5669
+  publicService:
+    type: LoadBalancer
+
+licenseCi:
+  enabled: true
+
+persistence:
+  sharedStorageClass: shared-path
+  sharedAccessMode: ReadWriteMany
+  shared:
+    centreonRrd: { size: 1Gi }
+  local:
+    brokerState: { size: 256Mi }
+    engineState: { size: 256Mi }
+
+database:
+  persistence:
+    size: 2Gi
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+valkey:
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+  persistence:
+    enabled: true
+    size: 64Mi
+spread:
+  whenUnsatisfiable: DoNotSchedule
+fpm:
+  replicas: 2
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+httpd:
+  replicas: 2
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+rrdcached:
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+centralEngine:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+autodiscoveryWorker:
+  resources:
+    requests: { cpu: 20m, memory: 128Mi }
+
+# Web through the k3d load balancer (traefik, host port 80): http://localhost/centreon.
+# Poller install commands embed this address (centralAddress=localhost).
+ingress:
+  enabled: true
+  className: traefik
+  host: localhost

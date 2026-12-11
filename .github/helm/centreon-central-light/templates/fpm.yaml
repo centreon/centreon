@@ -1,0 +1,117 @@
+# fpm replicas: per-container steps only (INSTALL_DB_STEPS=false). The
+# database belongs to the install Job, the first central configuration to
+# the config-delivery Job.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-fpm
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: fpm
+spec:
+  replicas: {{ .Values.fpm.replicas }}
+  selector:
+    matchLabels:
+      {{- include "ccl.selectorLabels" (dict "ctx" . "component" "fpm") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ccl.selectorLabels" (dict "ctx" . "component" "fpm") | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- include "ccl.webScheduling" (dict "ctx" . "component" "fpm") | nindent 6 }}
+      terminationGracePeriodSeconds: 60
+      initContainers:
+        # Named-volume copy-up made explicit (a PVC mounts empty).
+        - name: seed-volumes
+          {{- include "ccl.imageSpec" .Values.images.fpm | nindent 10 }}
+          securityContext:
+            runAsUser: 0
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              seed() {
+                mkdir -p "$2"
+                cp -an "$1/." "$2/"
+                chown --reference="$1" "$2"
+                chmod --reference="$1" "$2"
+              }
+              seed /usr/share/centreon/www/img/media /seed/web/media
+              seed /etc/centreon/license.d /seed/web/license
+          volumeMounts:
+            - { name: centreon-web, mountPath: /seed/web }
+        {{- include "ccl.waitInstall" . | nindent 8 }}
+      containers:
+        - name: fpm
+          {{- include "ccl.imageSpec" .Values.images.fpm | nindent 10 }}
+          env:
+            {{- include "ccl.fpmEnv" . | nindent 12 }}
+            - { name: INSTALL_DB_STEPS, value: "false" }
+            {{- with .Values.fpm.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - { name: fastcgi, containerPort: 9000 }
+          # Leave the Service endpoints, then stop php-fpm gracefully.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5; kill -QUIT 1; while kill -0 1 2>/dev/null; do sleep 1; done"]
+          startupProbe:
+            {{- include "ccl.dockerReady" . | nindent 12 }}
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            {{- include "ccl.dockerReady" . | nindent 12 }}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: fastcgi
+            periodSeconds: 20
+            failureThreshold: 3
+          volumeMounts:
+            - { name: centreon-rrd, mountPath: /var/lib/centreon/status, subPath: status }
+            - { name: centreon-rrd, mountPath: /var/lib/centreon/metrics, subPath: metrics }
+            - { name: centreon-web, mountPath: /usr/share/centreon/www/img/media, subPath: media }
+            - { name: centreon-web, mountPath: /etc/centreon/license.d, subPath: license }
+            # Pod-local: the UI generates then moves the config in two requests,
+            # kept on one replica by session affinity (ingress cookie + fpm Service).
+            - { name: cache-config, mountPath: /var/cache/centreon/config }
+            {{- with include "ccl.dbTlsMounts" . }}{{ . | nindent 12 }}{{ end }}
+          {{- with .Values.fpm.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: cache-config
+          emptyDir: {}
+        - name: centreon-web
+          persistentVolumeClaim:
+            claimName: {{ include "ccl.pvcName" (dict "ctx" . "name" "centreon-web") }}
+        - name: centreon-rrd
+          persistentVolumeClaim:
+            claimName: {{ include "ccl.pvcName" (dict "ctx" . "name" "centreon-rrd") }}
+        {{- with include "ccl.dbTlsVolume" . }}{{ . | nindent 8 }}{{ end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fpm
+  labels:
+    {{- include "ccl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: fpm
+spec:
+  selector:
+    {{- include "ccl.selectorLabels" (dict "ctx" . "component" "fpm") | nindent 4 }}
+  {{- if .Values.stickySessions.enabled }}
+  # Client = the httpd pod, itself pinned per user by the ingress cookie.
+  sessionAffinity: ClientIP
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: {{ .Values.stickySessions.timeoutSeconds }}
+  {{- end }}
+  ports:
+    - { name: fastcgi, port: 9000, targetPort: fastcgi }
