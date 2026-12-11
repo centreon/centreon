@@ -11,11 +11,7 @@ import {
   useTheme
 } from '@mui/material';
 
-import {
-  ContentWithCircularLoading,
-  IconButton,
-  useLocaleDateTimeFormat
-} from '@centreon/ui';
+import { ContentWithCircularLoading, IconButton } from '@centreon/ui';
 
 import { useAtomValue } from 'jotai';
 import { isNil } from 'ramda';
@@ -94,10 +90,9 @@ const GraphActions = ({
   const [menuAnchor, setMenuAnchor] = useState<Element | null>(null);
   const [exporting, setExporting] = useState<boolean>(false);
 
-  const { format } = useLocaleDateTimeFormat();
   const navigate = useNavigate();
 
-  const isNewPerformancePageAllowed = useIsPageAllowed(performanceGraphsPath);
+  const isPerformancePageAllowed = useIsPageAllowed(performanceGraphsPath);
   const resourceDetailsEndPoint = useAtomValue(
     selectedResourceDetailsEndpointDerivedAtom
   );
@@ -115,49 +110,19 @@ const GraphActions = ({
     window.open(graphToCsvEndpoint, 'noopener', 'noreferrer');
   };
 
+  // The page draws the services of hosts; meta services have no performance page.
+  const canGoToPerformancePage =
+    isPerformancePageAllowed && resource?.type !== ResourceType.metaservice;
+
   const goToPerformancePage = (): void => {
-    // The React page draws regular services; meta services are left to the legacy page.
-    if (
-      isNewPerformancePageAllowed &&
-      resource?.type !== ResourceType.metaservice
-    ) {
-      navigate(
-        getPerformanceGraphsUrl({
-          end: new Date(end),
-          hostName: resource?.parent?.name,
-          serviceName: resource?.name,
-          start: new Date(start)
-        })
-      );
-
-      return;
-    }
-
-    const startTimestamp = format({
-      date: start,
-      formatString: 'X'
-    });
-    const endTimestamp = format({
-      date: end,
-      formatString: 'X'
-    });
-    const svcId =
-      resource?.type === ResourceType.metaservice
-        ? `_Module_Meta;meta_${resource?.id}`
-        : `${resource?.parent?.name};${resource?.name}`;
-
-    const urlParameters = (): string => {
-      const params = new URLSearchParams({
-        end: endTimestamp,
-        mode: '0',
-        start: startTimestamp,
-        svc_id: svcId
-      });
-
-      return params.toString();
-    };
-
-    navigate(`/main.php?p=204&${urlParameters()}`);
+    navigate(
+      getPerformanceGraphsUrl({
+        end: new Date(end),
+        hostName: resource?.parent?.name ?? '',
+        serviceName: resource?.name ?? '',
+        start: new Date(start)
+      })
+    );
   };
 
   const convertToPng = (ratio: number): void => {
@@ -183,17 +148,19 @@ const GraphActions = ({
         loading={exporting}
         loadingIndicatorSize={16}
       >
-        <IconButton
-          ariaLabel={t(labelPerformancePage) as string}
-          color="primary"
-          data-testid={labelPerformancePage}
-          disableTouchRipple
-          onClick={goToPerformancePage}
-          size="small"
-          title={t(labelPerformancePage) as string}
-        >
-          <LaunchIcon fontSize="inherit" />
-        </IconButton>
+        {canGoToPerformancePage && (
+          <IconButton
+            ariaLabel={t(labelPerformancePage) as string}
+            color="primary"
+            data-testid={labelPerformancePage}
+            disableTouchRipple
+            onClick={goToPerformancePage}
+            size="small"
+            title={t(labelPerformancePage) as string}
+          >
+            <LaunchIcon fontSize="inherit" />
+          </IconButton>
+        )}
         <IconButton
           ariaLabel={t(labelExport) as string}
           data-testid={labelExport}

@@ -1,43 +1,59 @@
 import { getPerformanceGraphsUrl, parseDeepLink } from './deepLink';
 
 describe('parseDeepLink', () => {
+  it('takes a service and a range', () => {
+    expect(
+      parseDeepLink(
+        '?host=central&service=Ping&start=2026-12-10T08:00:00.000Z&end=2026-12-10T10:00:00.000Z'
+      )
+    ).toEqual({
+      period: {
+        end: new Date('2026-12-10T10:00:00.000Z'),
+        start: new Date('2026-12-10T08:00:00.000Z')
+      },
+      resources: [{ hostName: 'central', serviceName: 'Ping' }]
+    });
+  });
+
+  it('takes hosts alone, for every service of them', () => {
+    expect(parseDeepLink('?host=web-01&host=db-01').resources).toEqual([
+      { hostName: 'web-01' },
+      { hostName: 'db-01' }
+    ]);
+  });
+
   it('takes the parameters of the legacy Graphs page', () => {
     expect(
       parseDeepLink(
-        '?p=204&end=1796986632&mode=0&start=1796900232&svc_id=central-localhost%3BPing'
+        '?mode=0&end=1796986632&start=1796900232&svc_id=central-localhost%3BPing'
       )
     ).toEqual({
       period: {
         end: new Date(1796986632 * 1000),
         start: new Date(1796900232 * 1000)
       },
-      services: [{ hostName: 'central-localhost', serviceName: 'Ping' }]
+      resources: [{ hostName: 'central-localhost', serviceName: 'Ping' }]
     });
   });
 
-  it('takes several services, and service names holding a semicolon', () => {
+  it('takes several legacy services, hosts alone, and service names holding a semicolon', () => {
     expect(
-      parseDeepLink('?svc_id=web-01;Ping,db-01;Disk;C:,broken,;nohost').services
+      parseDeepLink('?svc_id=web-01;Ping,db-01;Disk;C:,app-01,;nohost,web-01;')
+        .resources
     ).toEqual([
       { hostName: 'web-01', serviceName: 'Ping' },
-      { hostName: 'db-01', serviceName: 'Disk;C:' }
+      { hostName: 'db-01', serviceName: 'Disk;C:' },
+      { hostName: 'app-01' }
     ]);
   });
 
-  it('takes the short form, once per service', () => {
+  it('names each resource once', () => {
     expect(
-      parseDeepLink('?host=web-01&service=Ping&svc_id=web-01;Ping').services
+      parseDeepLink('?host=web-01&service=Ping&svc_id=web-01;Ping').resources
     ).toEqual([{ hostName: 'web-01', serviceName: 'Ping' }]);
   });
 
-  it('takes ISO 8601 dates, and no range that ends before it starts', () => {
-    expect(
-      parseDeepLink('?start=2026-12-10T08:00:00Z&end=2026-12-10T10:00:00Z')
-        .period
-    ).toEqual({
-      end: new Date('2026-12-10T10:00:00Z'),
-      start: new Date('2026-12-10T08:00:00Z')
-    });
+  it('takes no range that ends before it starts, or that is not a date', () => {
     expect(parseDeepLink('?start=200&end=100').period).toBeNull();
     expect(parseDeepLink('?start=abc&end=100').period).toBeNull();
     expect(parseDeepLink('').period).toBeNull();
@@ -45,21 +61,23 @@ describe('parseDeepLink', () => {
 });
 
 describe('getPerformanceGraphsUrl', () => {
-  it('names the service and the range as the legacy page did', () => {
+  it('names the service and the range as the page reads them', () => {
     const url = getPerformanceGraphsUrl({
-      end: new Date(1796986632 * 1000),
-      hostName: 'central-localhost',
+      end: new Date('2026-12-10T10:00:00.000Z'),
+      hostName: 'central',
       serviceName: 'Ping',
-      start: new Date(1796900232 * 1000)
+      start: new Date('2026-12-10T08:00:00.000Z')
     });
 
     expect(url).toBe(
-      '/monitoring/performances/graphs?end=1796986632&start=1796900232&svc_id=central-localhost%3BPing'
+      '/monitoring/performances/graphs?end=2026-12-10T10%3A00%3A00.000Z&host=central&service=Ping&start=2026-12-10T08%3A00%3A00.000Z'
     );
-    expect(parseDeepLink(url.slice(url.indexOf('?')))).toEqual(
-      parseDeepLink(
-        '?end=1796986632&start=1796900232&svc_id=central-localhost%3BPing'
-      )
-    );
+    expect(parseDeepLink(url.slice(url.indexOf('?')))).toEqual({
+      period: {
+        end: new Date('2026-12-10T10:00:00.000Z'),
+        start: new Date('2026-12-10T08:00:00.000Z')
+      },
+      resources: [{ hostName: 'central', serviceName: 'Ping' }]
+    });
   });
 });
