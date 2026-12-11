@@ -1,13 +1,115 @@
 parameters:
 	ignoreErrors:
 		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\Command\\CreateHostTemplateCommandHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/Command/CreateHostTemplateCommandHandler.php
+
+		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\Command\\DuplicateHostCommandHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/Command/DuplicateHostCommandHandler.php
+
+		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\Command\\DuplicateHostServicesCommandHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/Command/DuplicateHostServicesCommandHandler.php
+
+		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\Command\\DuplicateHostTemplateCommandHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/Command/DuplicateHostTemplateCommandHandler.php
+
+		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\Command\\PatchHostCommandHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/Command/PatchHostCommandHandler.php
+
+		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\Command\\PatchHostTemplateCommandHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/Command/PatchHostTemplateCommandHandler.php
+
+		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\Command\\PatchServiceCommandHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/Command/PatchServiceCommandHandler.php
+
+		-
 			message: '#^If condition is always false\.$#'
 			identifier: if.alwaysFalse
 			count: 1
 			path: src/App/MonitoringConfiguration/Application/Command/UpdateHostCommandHandler.php
 
 		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\Command\\UpdateHostCommandHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/Command/UpdateHostCommandHandler.php
+
+		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\Command\\UpdateServiceCommandHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/Command/UpdateServiceCommandHandler.php
+
+		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\EventHandler\\CleanHostTemplateServicesEventHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/EventHandler/CleanHostTemplateServicesEventHandler.php
+
+		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\EventHandler\\DeployHostServicesEventHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/EventHandler/DeployHostServicesEventHandler.php
+
+		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\EventHandler\\DuplicateHostServicesEventHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/EventHandler/DuplicateHostServicesEventHandler.php
+
+		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\EventHandler\\PurgeHostTemplateVaultEventHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/EventHandler/PurgeHostTemplateVaultEventHandler.php
+
+		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\EventHandler\\PurgeHostVaultEventHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/EventHandler/PurgeHostVaultEventHandler.php
+
+		-
+			message: '#^The class App\\MonitoringConfiguration\\Application\\EventHandler\\PurgeServiceVaultEventHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/EventHandler/PurgeServiceVaultEventHandler.php
+
+		-
 			message: '#^Trait App\\Shared\\Domain\\Repository\\SearchableCriteriaTrait is used zero times and is not analysed\.$#'
 			identifier: trait.unused
 			count: 1
 			path: src/App/Shared/Domain/Repository/SearchableCriteriaTrait.php
+
+		-
+			message: '#^The class App\\Upgrade\\Infrastructure\\Dbal\\DbalWidgetRepository must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/Upgrade/Infrastructure/Dbal/DbalWidgetRepository.php
+
+		-
+			message: '#^The class App\\Upgrade\\Infrastructure\\FileSystem\\FileSystemUpdateRepository must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/Upgrade/Infrastructure/FileSystem/FileSystemUpdateRepository.php
