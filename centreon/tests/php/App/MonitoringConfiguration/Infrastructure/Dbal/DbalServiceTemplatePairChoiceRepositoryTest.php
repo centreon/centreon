@@ -26,13 +26,12 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplateId;
-use App\MonitoringConfiguration\Domain\Model\ServiceTemplatePairChoice;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplatePairChoice\ServiceTemplatePairChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceTemplatePairChoiceCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalServiceTemplatePairChoiceRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\ServiceTemplatePairChoiceTransformer;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
-use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
@@ -73,14 +72,13 @@ final class DbalServiceTemplatePairChoiceRepositoryTest extends KernelTestCase
         $this->connection->insert('host_service_relation', ['hostgroup_hg_id' => (int) $this->connection->lastInsertId(), 'service_service_id' => $this->insertServiceTemplate("hg-{$this->tag}")]);
         $this->link($dbId, $this->insertServiceTemplate(null));
         $this->link($dbId, $this->insertServiceTemplate(''));
+        $this->link($this->insertHostTemplate(null), $this->insertServiceTemplate("{$this->tag}-y"));
+        $this->link($this->insertHostTemplate(''), $this->insertServiceTemplate("{$this->tag}-z"));
+        $criteria = $this->search($this->tag);
 
-        $page = $this->repository->findAll(
-            ServiceTemplatePairChoiceCriteria::unscoped()->withHostTemplateOrServiceTemplateName($this->tag)->withPagination(new Pagination(1, 10)),
-        );
-
-        self::assertInstanceOf(InMemoryPaginator::class, $page);
-        self::assertSame(3, $page->getTotalItems());
-        self::assertSame(["db-{$this->tag} / Ping", "web-{$this->tag} / HTTP", "web-{$this->tag} / Ping"], $this->labels($page));
+        self::assertSame(["db-{$this->tag} / Ping", "web-{$this->tag} / HTTP", "web-{$this->tag} / Ping"], $this->labels($this->repository->findAll($criteria)));
+        self::assertSame(["web-{$this->tag} / Ping"], $this->labels($this->repository->findAll($criteria->withPagination(new Pagination(2, 2)))));
+        self::assertSame(3, $this->repository->countAll($criteria->withPagination(new Pagination(2, 2))));
     }
 
     public function testTheSearchMatchesEitherNameAndTakesWildcardsLiterally(): void
@@ -160,7 +158,7 @@ final class DbalServiceTemplatePairChoiceRepositoryTest extends KernelTestCase
         return $labels;
     }
 
-    private function insertHostTemplate(string $name, string $register = '0'): int
+    private function insertHostTemplate(?string $name, string $register = '0'): int
     {
         $this->connection->insert('host', ['host_name' => $name, 'host_register' => $register]);
 

@@ -25,9 +25,9 @@ namespace App\MonitoringConfiguration\Infrastructure\Validator;
 
 use App\MonitoringConfiguration\Application\Service\ServiceGroupRelationsUpdater;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceChoice\ServiceChoice;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
-use App\MonitoringConfiguration\Domain\Model\ServiceChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceChoiceCriteria;
 use App\MonitoringConfiguration\Domain\Repository\ServiceChoiceRepository;
 use App\MonitoringConfiguration\Domain\Repository\ServiceGroupRepository;

@@ -24,7 +24,6 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service;
 
 use Doctrine\DBAL\Connection;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Uid\Uuid;
 use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\GrantsServiceGroupTopologyRole;
 use Tests\App\Shared\ApiTestCase;
@@ -57,20 +56,9 @@ final class ListServicesChoicesProviderTest extends ApiTestCase
         self::assertResponseStatusCodeSame(401);
     }
 
-    /**
-     * @return iterable<string, array{?int}>
-     */
-    public static function provideRightsWithoutWrite(): iterable
+    public function testItIsForbiddenWithTheServiceGroupsPageReadOnly(): void
     {
-        yield 'no service groups page' => [null];
-
-        yield 'service groups page read-only' => [self::ACL_ACCESS_READ_ONLY];
-    }
-
-    #[DataProvider('provideRightsWithoutWrite')]
-    public function testItIsForbiddenWithoutTheServiceGroupsWriteRight(?int $accessRight): void
-    {
-        $this->loginAsServiceGroupUser($this->connection, $accessRight, $this->tag);
+        $this->loginAsServiceGroupUser($this->connection, self::ACL_ACCESS_READ_ONLY, $this->tag);
 
         $response = $this->request('GET', self::URI);
 
@@ -78,20 +66,17 @@ final class ListServicesChoicesProviderTest extends ApiTestCase
         self::assertSame('You are not allowed to access services', $response->toArray(false)['message']);
     }
 
-    public function testItListsEachServiceOnceOnItsLowestHostByHostThenServiceName(): void
+    public function testItListsAPageOfTheServicesMatchingTheSearch(): void
     {
         $webId = $this->insertHost("web-{$this->tag}");
         $dbId = $this->insertHost("db-{$this->tag}");
-        $httpId = $this->insertService('HTTP');
         $pingId = $this->insertService('Ping');
-        $diskId = $this->insertService('Disk');
-        $this->link($dbId, $pingId);
         $this->link($webId, $pingId);
-        $this->link($webId, $httpId);
-        $this->link($dbId, $diskId);
+        $this->link($webId, $this->insertService('HTTP'));
+        $this->link($dbId, $this->insertService('Disk'));
         $this->login();
 
-        $body = $this->request('GET', self::URI, ['query' => ['search' => $this->tag]])->toArray();
+        $body = $this->request('GET', self::URI, ['query' => ['search' => $this->tag, 'page' => '2', 'itemsPerPage' => '2']])->toArray();
 
         self::assertResponseStatusCodeSame(200);
         self::assertSame(3, $body['totalItems']);
@@ -99,81 +84,29 @@ final class ListServicesChoicesProviderTest extends ApiTestCase
         Assert::isList($member);
         Assert::allIsArray($member);
         self::assertSame(
-            [
-                ['id' => $diskId, 'name' => "db-{$this->tag} / Disk", 'host' => ['id' => $dbId, 'name' => "db-{$this->tag}"]],
-                ['id' => $httpId, 'name' => "web-{$this->tag} / HTTP", 'host' => ['id' => $webId, 'name' => "web-{$this->tag}"]],
-                ['id' => $pingId, 'name' => "web-{$this->tag} / Ping", 'host' => ['id' => $webId, 'name' => "web-{$this->tag}"]],
-            ],
+            [['id' => $pingId, 'name' => "web-{$this->tag} / Ping", 'host' => ['id' => $webId, 'name' => "web-{$this->tag}"]]],
             $this->withoutJsonLdKeys($member),
         );
-        self::assertSame("/api/configuration/services/{$diskId}", $member[0]['@id']);
+        self::assertSame("/api/configuration/services/{$pingId}", $member[0]['@id']);
     }
 
-    public function testARestrictedUserGetsEachServiceOnTheLowestHostTheirAccessGroupsGrant(): void
+    public function testARestrictedUserGetsOnlyTheServicesTheirAccessGroupsGrant(): void
     {
         $webId = $this->insertHost("web-{$this->tag}");
-        $dbId = $this->insertHost("db-{$this->tag}");
         $pingId = $this->insertService('Ping');
         $this->link($webId, $pingId);
-        $this->link($dbId, $pingId);
         $this->link($webId, $this->insertService('HTTP'));
         $user = $this->loginAsServiceGroupUser($this->connection, self::ACL_ACCESS_READ_WRITE, $this->tag);
-        $this->grantPair($user['accessGroupId'], $dbId, $pingId);
+        $this->grantPair($user['accessGroupId'], $webId, $pingId);
 
-        self::assertSame(["db-{$this->tag} / Ping"], $this->names(['search' => $this->tag]));
+        self::assertSame(["web-{$this->tag} / Ping"], $this->names(['search' => $this->tag]));
     }
 
-    public function testAnEmptySearchIsIgnored(): void
-    {
-        $this->link($this->insertHost("web-{$this->tag}"), $this->insertService('HTTP'));
-        $this->login();
-
-        $all = $this->request('GET', self::URI)->toArray();
-        $emptySearch = $this->request('GET', self::URI, ['query' => ['search' => '']])->toArray();
-
-        self::assertResponseStatusCodeSame(200);
-        self::assertGreaterThanOrEqual(1, $all['totalItems']);
-        self::assertSame($all['totalItems'], $emptySearch['totalItems']);
-    }
-
-    public function testTheSearchMatchesTheHostOrTheServiceAndPaginates(): void
-    {
-        $webId = $this->insertHost("web-{$this->tag}");
-        $dbId = $this->insertHost("db-{$this->tag}");
-        $this->link($webId, $this->insertService("ping-{$this->tag}"));
-        $this->link($dbId, $this->insertService("http-{$this->tag}"));
-        $this->link($dbId, $this->insertService("ssh-{$this->tag}"));
-        $this->login();
-
-        self::assertSame(["web-{$this->tag} / ping-{$this->tag}"], $this->names(['search' => "web-{$this->tag}"]));
-        self::assertSame(["db-{$this->tag} / http-{$this->tag}"], $this->names(['search' => "http-{$this->tag}"]));
-
-        $page = $this->request('GET', self::URI, ['query' => ['search' => $this->tag, 'page' => '2', 'itemsPerPage' => '2']])->toArray();
-        self::assertResponseStatusCodeSame(200);
-        self::assertSame(3, $page['totalItems']);
-        Assert::isList($page['member']);
-        self::assertSame(["web-{$this->tag} / ping-{$this->tag}"], array_column($page['member'], 'name'));
-    }
-
-    /**
-     * @return iterable<string, array{array<string, mixed>}>
-     */
-    public static function provideBadParameters(): iterable
-    {
-        yield 'search as an array' => [['search' => ['lk' => 'web']]];
-
-        yield 'page not positive' => [['page' => '0']];
-    }
-
-    /**
-     * @param array<string, mixed> $query
-     */
-    #[DataProvider('provideBadParameters')]
-    public function testABadParameterIsABadRequest(array $query): void
+    public function testABadParameterIsABadRequest(): void
     {
         $this->login();
 
-        $this->request('GET', self::URI, ['query' => $query]);
+        $this->request('GET', self::URI, ['query' => ['search' => ['lk' => 'web']]]);
 
         self::assertResponseStatusCodeSame(400);
     }

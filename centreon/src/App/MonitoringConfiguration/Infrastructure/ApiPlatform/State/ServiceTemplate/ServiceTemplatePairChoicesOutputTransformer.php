@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceTemplate;
 
-use App\MonitoringConfiguration\Domain\Model\ServiceTemplatePairChoice;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplatePairChoice\ServiceTemplatePairChoice;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\HostTemplateOutput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Service\ServiceTemplateOutput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\ServiceTemplate\ServiceTemplatePairChoicesOutput;
@@ -32,7 +32,7 @@ use App\Shared\Infrastructure\TransformerInterface;
 /**
  * @implements TransformerInterface<ServiceTemplatePairChoice, ServiceTemplatePairChoicesOutput>
  */
-final readonly class ServiceTemplatePairChoicesTransformer implements TransformerInterface
+final readonly class ServiceTemplatePairChoicesOutputTransformer implements TransformerInterface
 {
     public function transform(mixed $from): ServiceTemplatePairChoicesOutput
     {

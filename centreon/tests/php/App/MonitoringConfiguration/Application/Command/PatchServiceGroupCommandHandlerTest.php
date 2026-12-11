@@ -33,6 +33,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceChoice\ServiceChoice;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupAlias;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupComment;
@@ -45,7 +46,6 @@ use App\MonitoringConfiguration\Domain\Exception\ResourceAccessRuleNotFoundExcep
 use App\MonitoringConfiguration\Domain\Exception\ServiceGroupAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceGroupNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceNotFoundException;
-use App\MonitoringConfiguration\Domain\Model\ServiceChoice;
 use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\AccessScope;
 use App\Security\Domain\Aggregate\ResourceAccessRule;
