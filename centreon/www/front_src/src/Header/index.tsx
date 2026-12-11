@@ -1,11 +1,7 @@
 // @ts-nocheck
 // TODO: re-enable type-check after fixing this file
-import { Theme } from '@mui/material';
-
 import { useFullscreen } from '@centreon/ui';
-import { ThemeMode } from '@centreon/ui-context';
 
-import { equals } from 'ramda';
 import { useRef } from 'react';
 import { makeStyles } from 'tss-react/mui';
 
@@ -15,9 +11,6 @@ import Poller from './Poller';
 import HostStatusCounter from './Resources/Host';
 import ServiceStatusCounter from './Resources/Service';
 import UserMenu from './UserMenu';
-
-export const isDarkMode = (theme: Theme): boolean =>
-  equals(theme.palette.mode, ThemeMode.dark);
 
 export const headerHeight = 6;
 
@@ -34,21 +27,6 @@ const useStyles = makeStyles()((theme) => ({
     [theme.breakpoints.down(960)]: {
       marginRight: theme.spacing(1.5)
     }
-  },
-  fullscreenActivated: {
-    display: 'none'
-  },
-  header: {
-    alignItems: 'center',
-    backgroundColor: isDarkMode(theme)
-      ? theme.palette.common.black
-      : theme.palette.background.paper,
-    borderBottom: `1px solid ${theme.palette.divider}`,
-    display: 'flex',
-    maxHeight: theme.spacing(headerHeight),
-    minHeight: theme.spacing(headerHeight),
-    padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
-    zIndex: theme.zIndex.drawer
   },
   item: {
     '&:empty, &:last-of-type': {
@@ -73,17 +51,14 @@ const useStyles = makeStyles()((theme) => ({
 }));
 
 const Header = (): JSX.Element => {
-  const { classes, cx } = useStyles();
+  const { classes } = useStyles();
   const headerRef = useRef<HTMLElement>(null);
 
   const { isFullscreenActivated } = useFullscreen();
 
   return (
     <header
-      className={cx(
-        classes.header,
-        isFullscreenActivated && classes.fullscreenActivated
-      )}
+      className={`z-[1200] max-h-12 min-h-12 items-center border-b border-divider bg-background-paper px-6 py-2 ${isFullscreenActivated ? 'hidden' : 'flex'}`}
       ref={headerRef}
     >
       <div className={classes.leftContainer}>

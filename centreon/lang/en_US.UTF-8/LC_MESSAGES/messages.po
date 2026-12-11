@@ -2852,6 +2852,10 @@ msgid "Close"
 msgstr "Close"
 
 #: centreon/www/install/front_translate.php
+msgid "Close panel"
+msgstr "Close panel"
+
+#: centreon/www/install/front_translate.php
 msgid "Close a ticket"
 msgstr "Close a ticket"
 
@@ -10381,6 +10385,10 @@ msgstr "Mailer path"
 msgid "Main"
 msgstr "Main"
 
+#: centreon/www/install/front_translate.php
+msgid "Main navigation"
+msgstr "Main navigation"
+
 #: centreon/www/include/options/accessLists/menusACL/formMenusAccess.php
 msgid "Main Menu"
 msgstr "Main Menu"
@@ -10801,10 +10809,6 @@ msgstr "Min"
 #: centreon/www/install/front_translate.php
 msgid "Min value"
 msgstr "Min value"
-
-#: centreon/www/install/front_translate.php
-msgid "Mini Centreon Logo"
-msgstr "Mini Centreon Logo"
 
 #: centreon/www/install/front_translate.php
 msgid "Minimum"
@@ -12391,6 +12395,10 @@ msgstr "Oops, something went wrong"
 #: centreon/www/install/front_translate.php
 msgid "Open"
 msgstr "Open"
+
+#: centreon/www/install/front_translate.php
+msgid "Open panel"
+msgstr "Open panel"
 
 #: centreon/www/install/front_translate.php
 msgid "Open and scalable IT monitoring platform for full visibility on your hybrid infrastructure"
