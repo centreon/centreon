@@ -13,6 +13,7 @@ export interface ExecOnHostResult {
 }
 
 const killGracePeriod = 2000;
+const killWaitPeriod = 1000;
 
 // Node task replacing cy.exec, removed in Cypress 16.
 export const execOnHost = ({
@@ -27,6 +28,8 @@ export const execOnHost = ({
     let stderr = '';
     let timedOut = false;
 
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
     child.stdout.on('data', (chunk) => {
       stdout += chunk;
     });
@@ -34,20 +37,44 @@ export const execOnHost = ({
       stderr += chunk;
     });
 
-    const killGroup = (signal: NodeJS.Signals): void => {
+    const signalGroup = (signal: NodeJS.Signals | 0): boolean => {
       try {
         process.kill(-(child.pid as number), signal);
+
+        return true;
       } catch {
         // The group has already exited.
+        return false;
       }
     };
 
+    const waitForGroupExit = (deadline: number): Promise<boolean> =>
+      new Promise((done) => {
+        const poll = setInterval(() => {
+          const alive = signalGroup(0);
+          if (!alive || Date.now() >= deadline) {
+            clearInterval(poll);
+            done(!alive);
+          }
+        }, 50);
+      });
+
+    // SIGTERM, then SIGKILL after the grace period: resolves once the group is gone.
+    const stopGroup = async (): Promise<void> => {
+      signalGroup('SIGTERM');
+      if (await waitForGroupExit(Date.now() + killGracePeriod)) {
+        return;
+      }
+      signalGroup('SIGKILL');
+      await waitForGroupExit(Date.now() + killWaitPeriod);
+    };
+
+    let groupStopped: Promise<void> | undefined;
     const timer =
       timeout > 0
         ? setTimeout(() => {
             timedOut = true;
-            killGroup('SIGTERM');
-            setTimeout(() => killGroup('SIGKILL'), killGracePeriod).unref();
+            groupStopped = stopGroup();
           }, timeout)
         : undefined;
 
@@ -60,12 +87,24 @@ export const execOnHost = ({
       clearTimeout(timer);
       const exitCode = code ?? 1;
 
-      if (timedOut || (exitCode !== 0 && failOnNonZeroExit)) {
-        const reason = timedOut
-          ? `was killed after ${timeout}ms`
-          : `exited with code ${exitCode}`;
+      if (timedOut) {
+        // Fail only once every process of the group is stopped.
+        void (groupStopped ?? Promise.resolve()).then(() =>
+          reject(
+            new Error(
+              `"${command}" was killed after ${timeout}ms\nstdout: ${stdout}\nstderr: ${stderr}`
+            )
+          )
+        );
+
+        return;
+      }
+
+      if (exitCode !== 0 && failOnNonZeroExit) {
         reject(
-          new Error(`"${command}" ${reason}\nstdout: ${stdout}\nstderr: ${stderr}`)
+          new Error(
+            `"${command}" exited with code ${exitCode}\nstdout: ${stdout}\nstderr: ${stderr}`
+          )
         );
 
         return;
