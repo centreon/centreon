@@ -310,7 +310,7 @@ final readonly class ServiceGroupRelationsUpdater
             $serviceTemplateIds[$pair->serviceTemplateId->value] = $pair->serviceTemplateId;
         }
         $hostTemplateNames = $this->hostTemplateRepository
-            ->findStoredNamesByIds(new Collection(array_values($hostTemplateIds), HostTemplateId::class));
+            ->findNamesByIds(new Collection(array_values($hostTemplateIds), HostTemplateId::class))->toArray();
         $serviceTemplateNames = $this->serviceTemplateRepository
             ->findNamesByIds(new Collection(array_values($serviceTemplateIds), ServiceTemplateId::class))->toArray();
 
