@@ -11,11 +11,7 @@ import {
   useTheme
 } from '@mui/material';
 
-import {
-  ContentWithCircularLoading,
-  IconButton,
-  useLocaleDateTimeFormat
-} from '@centreon/ui';
+import { ContentWithCircularLoading, IconButton } from '@centreon/ui';
 
 import { useAtomValue } from 'jotai';
 import { isNil } from 'ramda';
@@ -24,7 +20,13 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { makeStyles } from 'tss-react/mui';
 
+import { useIsPageAllowed } from '../../../Configuration/useIsPageAllowed';
 import FederatedComponent from '../../../components/FederatedComponents';
+import {
+  getPerformanceGraphsUrl,
+  performanceGraphsPath
+} from '../../../Monitoring/PerformanceGraphs/deepLink';
+import { metaServicesHostName } from '../../../Monitoring/PerformanceGraphs/models';
 import { selectedResourceDetailsEndpointDerivedAtom } from '../../Details/detailsAtoms';
 import type { ResourceDetails } from '../../Details/models';
 import type { TimelineEvent } from '../../Details/tabs/Timeline/models';
@@ -89,9 +91,10 @@ const GraphActions = ({
   const [menuAnchor, setMenuAnchor] = useState<Element | null>(null);
   const [exporting, setExporting] = useState<boolean>(false);
 
-  const { format } = useLocaleDateTimeFormat();
   const navigate = useNavigate();
 
+  // the button is hidden rather than leading to a page the user's ACLs forbid
+  const isPerformancePageAllowed = useIsPageAllowed(performanceGraphsPath);
   const resourceDetailsEndPoint = useAtomValue(
     selectedResourceDetailsEndpointDerivedAtom
   );
@@ -109,32 +112,21 @@ const GraphActions = ({
     window.open(graphToCsvEndpoint, 'noopener', 'noreferrer');
   };
 
+  const isMetaService = resource?.type === ResourceType.metaservice;
+
+  // Opens the Performance graphs page on this service over the period of this graph, with a canonical deep link.
   const goToPerformancePage = (): void => {
-    const startTimestamp = format({
-      date: start,
-      formatString: 'X'
-    });
-    const endTimestamp = format({
-      date: end,
-      formatString: 'X'
-    });
-    const svcId =
-      resource?.type === ResourceType.metaservice
-        ? `_Module_Meta;meta_${resource?.id}`
-        : `${resource?.parent?.name};${resource?.name}`;
-
-    const urlParameters = (): string => {
-      const params = new URLSearchParams({
-        end: endTimestamp,
-        mode: '0',
-        start: startTimestamp,
-        svc_id: svcId
-      });
-
-      return params.toString();
-    };
-
-    navigate(`/main.php?p=204&${urlParameters()}`);
+    navigate(
+      getPerformanceGraphsUrl({
+        end: new Date(end),
+        // meta services all belong to the technical _Module_Meta host, where the API finds them by their name
+        hostName: isMetaService
+          ? metaServicesHostName
+          : (resource?.parent?.name ?? ''),
+        serviceName: resource?.name ?? '',
+        start: new Date(start)
+      })
+    );
   };
 
   const convertToPng = (ratio: number): void => {
@@ -160,17 +152,19 @@ const GraphActions = ({
         loading={exporting}
         loadingIndicatorSize={16}
       >
-        <IconButton
-          ariaLabel={t(labelPerformancePage) as string}
-          color="primary"
-          data-testid={labelPerformancePage}
-          disableTouchRipple
-          onClick={goToPerformancePage}
-          size="small"
-          title={t(labelPerformancePage) as string}
-        >
-          <LaunchIcon fontSize="inherit" />
-        </IconButton>
+        {isPerformancePageAllowed && (
+          <IconButton
+            ariaLabel={t(labelPerformancePage) as string}
+            color="primary"
+            data-testid={labelPerformancePage}
+            disableTouchRipple
+            onClick={goToPerformancePage}
+            size="small"
+            title={t(labelPerformancePage) as string}
+          >
+            <LaunchIcon fontSize="inherit" />
+          </IconButton>
+        )}
         <IconButton
           ariaLabel={t(labelExport) as string}
           data-testid={labelExport}

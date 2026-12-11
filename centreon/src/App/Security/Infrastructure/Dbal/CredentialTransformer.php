@@ -40,6 +40,7 @@ use App\MonitoringConfiguration\Domain\Security\ServiceCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\TimePeriodPermissionEnum;
+use App\Performance\Domain\Security\PerformanceGraphPermissionEnum;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\CredentialIdentifier;
 use App\Security\Domain\Aggregate\Permission;
@@ -65,6 +66,9 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_CONFIGURATION_SERVICES_CATEGORIES_RW' => ServiceCategoryPermissionEnum::CanWrite->value,
         'ROLE_CONFIGURATION_SERVICES_SERVICES_BY_HOST_R' => ServicePermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_SERVICES_SERVICES_BY_HOST_RW' => ServicePermissionEnum::CanReadAndWrite->value,
+        // Monitoring > Performances > Graphs: the menu has no read-only mode, both rights grant the same reads.
+        'ROLE_MONITORING_PERFORMANCES_GRAPHS_R' => PerformanceGraphPermissionEnum::CanRead->value,
+        'ROLE_MONITORING_PERFORMANCES_GRAPHS_RW' => PerformanceGraphPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_R' => ServiceGroupPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_RW' => ServiceGroupPermissionEnum::CanReadAndWrite->value,
         'ROLE_ADMINISTRATION_ACL_RESOURCE_ACCESS_MANAGEMENT_RW' => ResourceAccessRulePermissionEnum::CanReadAndWrite->value,
