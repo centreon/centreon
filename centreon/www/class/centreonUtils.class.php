@@ -19,6 +19,8 @@
  *
  */
 
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
+
 require_once _CENTREON_PATH_ . 'www/class/centreonDB.class.php';
 require_once _CENTREON_PATH_ . 'www/class/centreonGMT.class.php';
 
@@ -483,17 +485,36 @@ class CentreonUtils
     }
 
     /**
-     * @param string $coords -90.0,180.0
+     * Returns the stored form of geographic coordinates, `latitude,longitude` with at most 6 decimals.
      *
-     * @return bool
+     * @param string|null $coords
+     *
+     * @throws InvalidArgumentException
+     *
+     * @return string|null null when the value is empty or whitespace only
      */
-    public static function validateGeoCoords($coords): bool
+    public static function normalizeGeoCoords(?string $coords): ?string
     {
-        return (bool) (
-            preg_match(
-                '/^[-+]?([1-8]?\d(\.\d+)?|90(\.0+)?),\s*[-+]?(180(\.0+)?|((1[0-7]\d)|([1-9]?\d))(\.\d+)?)$/',
-                $coords
-            )
-        );
+        if ($coords === null || trim($coords) === '') {
+            return null;
+        }
+
+        return (string) GeoCoordinates::fromString($coords);
+    }
+
+    /**
+     * Returns the stored form of geographic coordinates already in the database, to rewrite or copy them.
+     *
+     * @param string|null $coords
+     *
+     * @return string|null null when the value is empty or cannot be corrected, to clear it
+     */
+    public static function normalizeStoredGeoCoords(?string $coords): ?string
+    {
+        try {
+            return self::normalizeGeoCoords($coords);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
     }
 }
