@@ -229,7 +229,7 @@ final class DbalServiceGroupRepositoryTest extends KernelTestCase
                 $serviceGroup->name->value,
                 $serviceGroup->alias?->value,
                 $serviceGroup->comment?->value,
-                $serviceGroup->geoCoordinates,
+                (string) $serviceGroup->geoCoordinates,
                 $serviceGroup->isActivated,
             ],
         );

@@ -1679,50 +1679,46 @@ function get_child($id_page, $lcaTStr)
 }
 
 /**
- * Quickform rule that validate geo_coords
+ * QuickForm callback rule: the value can be normalized to stored geographic coordinates.
  *
- * @throws HTML_QuickForm_Error
+ * @param mixed $coords
+ *
  * @return bool
  */
-function validateGeoCoords()
+function validateGeoCoords(mixed $coords): bool
 {
-    global $form;
-    $coords = $form->getElementValue('geo_coords');
+    if (! is_string($coords)) {
+        return false;
+    }
 
-    return (bool) (
-        preg_match(
-            '/^[-+]?([1-8]?\d(\.\d+)?|90(\.0+)?),\s*[-+]?(180(\.0+)?|((1[0-7]\d)|([1-9]?\d))(\.\d+)?)$/',
-            $coords
-        )
-    );
+    try {
+        CentreonUtils::normalizeGeoCoords($coords);
+
+        return true;
+    } catch (InvalidArgumentException) {
+        return false;
+    }
 }
 
-function truncateGeoCoords(): string
+/**
+ * QuickForm filter: normalizes valid geographic coordinates, empties a blank value and keeps
+ * an invalid value unchanged for validateGeoCoords() to reject.
+ *
+ * @param mixed $coords
+ *
+ * @return mixed
+ */
+function filterGeoCoords(mixed $coords): mixed
 {
-    global $form;
-    $coords = trim($form->getElementValue('geo_coords'));
-
-    $parts = explode(',', $coords);
-    if (count($parts) !== 2) {
+    if (! is_string($coords)) {
         return $coords;
     }
 
-    $latitude = truncateDecimals($parts[0]);
-    $longitude = truncateDecimals($parts[1]);
-
-    return sprintf('%s,%s', $latitude, $longitude);
-}
-
-function truncateDecimals(string $value): string
-{
-    if (! str_contains($value, '.')) {
-        return $value;
+    try {
+        return CentreonUtils::normalizeGeoCoords($coords) ?? '';
+    } catch (InvalidArgumentException) {
+        return $coords;
     }
-
-    [$intPart, $decimalPart] = explode('.', $value, 2);
-    $decimalPart = mb_substr($decimalPart, 0, 6);
-
-    return $intPart . '.' . $decimalPart;
 }
 
 /**

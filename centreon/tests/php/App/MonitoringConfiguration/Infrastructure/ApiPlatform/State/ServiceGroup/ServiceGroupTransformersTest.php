@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup;
 
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupAlias;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupComment;
@@ -67,7 +68,7 @@ final class ServiceGroupTransformersTest extends TestCase
             id: new ServiceGroupId(4),
             name: new ServiceGroupName('web-sg'),
             alias: new ServiceGroupAlias('Web services'),
-            geoCoordinates: '48.85,2.35',
+            geoCoordinates: new GeoCoordinates('48.85', '2.35'),
             comment: new ServiceGroupComment('Front web'),
             isActivated: false,
         );
