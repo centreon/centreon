@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 
-use App\MonitoringConfiguration\Domain\Model\ServiceChoice;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceChoice\ServiceChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceChoiceCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalServiceChoiceRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\ServiceChoiceTransformer;
@@ -31,7 +31,6 @@ use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
-use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
@@ -111,11 +110,54 @@ final class DbalServiceChoiceRepositoryTest extends KernelTestCase
         $this->link($dbId, $httpId);
         $this->connection->insert('host_service_relation', ['hostgroup_hg_id' => $hostGroupId, 'service_service_id' => $httpId]);
 
-        $page = $this->repository->findAll($this->criteria()->withHostOrServiceName($this->tag)->withPagination(new Pagination(1, 10)));
+        $criteria = $this->criteria()->withHostOrServiceName($this->tag);
 
-        self::assertInstanceOf(InMemoryPaginator::class, $page);
-        self::assertSame(2, $page->getTotalItems());
-        self::assertSame(["db-{$this->tag} / HTTP", "web-{$this->tag} / Ping"], $this->labels($page));
+        self::assertSame(["db-{$this->tag} / HTTP"], $this->labels($this->repository->findAll($criteria->withPagination(new Pagination(1, 1)))));
+        self::assertSame(["web-{$this->tag} / Ping"], $this->labels($this->repository->findAll($criteria->withPagination(new Pagination(2, 1)))));
+        self::assertSame(2, $this->repository->countAll($criteria->withPagination(new Pagination(1, 1))));
+    }
+
+    public function testAServiceIsOfferedOnItsLowestNamedHost(): void
+    {
+        $pingId = $this->insertService("Ping-{$this->tag}");
+        $this->link($this->insertHost(null), $pingId);
+        $this->link($this->insertHost(''), $pingId);
+        $this->link($this->insertHost("web-{$this->tag}"), $pingId);
+        // a service on nameless hosts only is not offered
+        $httpId = $this->insertService("HTTP-{$this->tag}");
+        $this->link($this->insertHost(null), $httpId);
+        $this->link($this->insertHost(''), $httpId);
+        $criteria = $this->criteria()->withHostOrServiceName($this->tag);
+
+        self::assertSame(["web-{$this->tag} / Ping-{$this->tag}"], $this->labels($this->repository->findAll($criteria)));
+        self::assertSame(1, $this->repository->countAll($criteria));
+    }
+
+    public function testTheSearchMatchesOnlyTheHostTheServiceIsOfferedOn(): void
+    {
+        $webId = $this->insertHost("web-{$this->tag}");
+        $dbId = $this->insertHost("db-{$this->tag}");
+        $pingId = $this->insertService('Ping');
+        $this->link($webId, $pingId);
+        $this->link($dbId, $pingId);
+
+        self::assertSame([], $this->labels($this->repository->findAll($this->criteria()->withHostOrServiceName("db-{$this->tag}"))));
+        self::assertSame(["web-{$this->tag} / Ping"], $this->labels($this->repository->findAll($this->criteria()->withHostOrServiceName("web-{$this->tag}"))));
+    }
+
+    public function testARestrictedActorSearchesOnlyTheHostTheServiceIsOfferedToThemOn(): void
+    {
+        $webId = $this->insertHost("web-{$this->tag}");
+        $dbId = $this->insertHost("db-{$this->tag}");
+        $pingId = $this->insertService('Ping');
+        $this->link($webId, $pingId);
+        $this->link($dbId, $pingId);
+        $this->resourceAccess->activeAccessGroupIds = new Collection([new AccessGroupId(910001)], AccessGroupId::class);
+        $this->grant(910001, $dbId, $pingId);
+        $actor = TestActingUsers::restricted(7);
+
+        self::assertSame([], $this->labels($this->repository->findAll(ServiceChoiceCriteria::forActor($actor)->withHostOrServiceName("web-{$this->tag}"))));
+        self::assertSame(["db-{$this->tag} / Ping"], $this->labels($this->repository->findAll(ServiceChoiceCriteria::forActor($actor)->withHostOrServiceName("db-{$this->tag}"))));
     }
 
     public function testTheSearchMatchesTheHostOrTheServiceNameAndTakesWildcardsLiterally(): void
@@ -149,13 +191,10 @@ final class DbalServiceChoiceRepositoryTest extends KernelTestCase
         // the same service on another host, granted to another group only
         $this->grant(910003, $dbId, $pingId);
 
-        $page = $this->repository->findAll(
-            ServiceChoiceCriteria::forActor(TestActingUsers::restricted(7))->withHostOrServiceName($this->tag)->withPagination(new Pagination(1, 10)),
-        );
+        $criteria = ServiceChoiceCriteria::forActor(TestActingUsers::restricted(7))->withHostOrServiceName($this->tag);
 
-        self::assertInstanceOf(InMemoryPaginator::class, $page);
-        self::assertSame(1, $page->getTotalItems());
-        self::assertSame(["web-{$this->tag} / Ping"], $this->labels($page));
+        self::assertSame(["web-{$this->tag} / Ping"], $this->labels($this->repository->findAll($criteria)));
+        self::assertSame(1, $this->repository->countAll($criteria));
     }
 
     public function testARestrictedActorIsOfferedAServiceOnItsLowestHostTheyCanSee(): void
@@ -180,10 +219,10 @@ final class DbalServiceChoiceRepositoryTest extends KernelTestCase
         $this->link($hostId, $serviceId);
         $this->grant(910001, $hostId, $serviceId);
 
-        $page = $this->repository->findAll(ServiceChoiceCriteria::forActor(TestActingUsers::restricted(7))->withPagination(new Pagination(1, 10)));
+        $criteria = ServiceChoiceCriteria::forActor(TestActingUsers::restricted(7))->withPagination(new Pagination(1, 10));
 
-        self::assertInstanceOf(InMemoryPaginator::class, $page);
-        self::assertSame(0, $page->getTotalItems());
+        self::assertCount(0, $this->repository->findAll($criteria));
+        self::assertSame(0, $this->repository->countAll($criteria));
     }
 
     public function testAnUnrestrictedActorIsOfferedEveryPairWithoutAnyLookup(): void
@@ -217,7 +256,7 @@ final class DbalServiceChoiceRepositoryTest extends KernelTestCase
         return $labels;
     }
 
-    private function insertHost(string $name, string $register = '1', string $activate = '1'): int
+    private function insertHost(?string $name, string $register = '1', string $activate = '1'): int
     {
         $this->connection->insert('host', ['host_name' => $name, 'host_register' => $register, 'host_activate' => $activate]);
 

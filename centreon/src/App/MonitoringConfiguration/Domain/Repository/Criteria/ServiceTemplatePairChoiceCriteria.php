@@ -27,12 +27,23 @@ use App\Shared\Domain\Repository\PaginableCriteria;
 use App\Shared\Domain\Repository\PaginableCriteriaTrait;
 use Webmozart\Assert\Assert;
 
+/**
+ * Never scoped to an actor, as the legacy selector: every pair is listed whoever asks.
+ */
 final class ServiceTemplatePairChoiceCriteria implements PaginableCriteria
 {
     use PaginableCriteriaTrait;
-    use ActorScopedCriteriaTrait;
 
     private ?string $hostTemplateOrServiceTemplateName = null;
+
+    private function __construct()
+    {
+    }
+
+    public static function unscoped(): self
+    {
+        return new self();
+    }
 
     /**
      * Matches the pairs whose host template name or service template name contains the given value.

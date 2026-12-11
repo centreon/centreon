@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
-use App\MonitoringConfiguration\Domain\Model\ServiceChoice;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceChoice\ServiceChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceChoiceCriteria;
 use App\MonitoringConfiguration\Domain\Repository\ServiceChoiceRepository;
 use App\Security\Domain\Aggregate\AccessGroupId;
@@ -32,7 +32,6 @@ use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
-use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
@@ -70,38 +69,77 @@ final readonly class DbalServiceChoiceRepository extends DbalRepository implemen
         Assert::stringNotEmpty($realTimeDatabaseName);
     }
 
-    public function findAll(ServiceChoiceCriteria $criteria): \IteratorAggregate&\Countable
+    public function findAll(ServiceChoiceCriteria $criteria): Collection
+    {
+        $qb = $this->matching($criteria);
+        if (! $qb instanceof QueryBuilder) {
+            return new Collection([], ServiceChoice::class);
+        }
+
+        $qb->select('h.host_id', 'h.host_name', 's.service_id', 's.service_description')
+            // The ids make the page order deterministic between two equal names.
+            ->orderBy('h.host_name')
+            ->addOrderBy('s.service_description')
+            ->addOrderBy('s.service_id');
+        if (($pagination = $criteria->getPagination()) instanceof Pagination) {
+            $this->applyPagination($qb, $pagination);
+        }
+
+        /** @var list<RowTypeAlias> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        return new Collection(
+            array_map(fn (array $row): ServiceChoice => $this->transformer->transform($row), $rows),
+            ServiceChoice::class,
+        );
+    }
+
+    public function countAll(ServiceChoiceCriteria $criteria): int
+    {
+        $qb = $this->matching($criteria);
+
+        return $qb instanceof QueryBuilder ? $this->countMatching($qb, 'COUNT(*)') : 0;
+    }
+
+    /**
+     * The query of the offered choices, without its selection, order or page; null when the actor can see nothing.
+     */
+    private function matching(ServiceChoiceCriteria $criteria): ?QueryBuilder
     {
         $scope = $criteria->accessScope($this->accessScopes->serviceAccessGroups(...), AccessGroupId::class);
         if ($scope->allowsNothing()) {
-            return $this->emptyResult($criteria, ServiceChoice::class);
+            return null;
         }
 
         $qb = $this->connection->createQueryBuilder();
 
-        // Each service is offered on the lowest host id the actor can see among its direct links to regular hosts.
+        // Each service is offered on the lowest id among the named regular hosts it is directly linked to and the
+        // actor can see.
         $hosts = $this->connection->createQueryBuilder();
         $hosts->select('hsr.service_service_id AS service_id', 'MIN(hsr.host_host_id) AS host_id')
             ->from('host_service_relation', 'hsr')
-            ->innerJoin('hsr', 'host', 'lh', "lh.host_id = hsr.host_host_id AND lh.host_register = '1'")
+            ->innerJoin(
+                'hsr',
+                'host',
+                'lh',
+                "lh.host_id = hsr.host_host_id AND lh.host_register = '1' AND lh.host_name IS NOT NULL AND lh.host_name != ''",
+            )
             ->groupBy('hsr.service_service_id');
         if (! $scope->isUnrestricted()) {
-            $hosts->where(sprintf(
-                'EXISTS (
-                    SELECT 1 FROM %s.centreon_acl acl
-                    WHERE acl.group_id IN (%s) AND acl.host_id = hsr.host_host_id AND acl.service_id = hsr.service_service_id
-                )',
-                $this->connection->quoteSingleIdentifier($this->realTimeDatabaseName),
-                $qb->createNamedParameter($scope->allowedIdValues(), ArrayParameterType::INTEGER),
-            ));
+            $granted = $this->connection->createQueryBuilder();
+            $granted->select('1')
+                ->from($this->connection->quoteSingleIdentifier($this->realTimeDatabaseName) . '.centreon_acl', 'acl')
+                ->where($qb->expr()->in('acl.group_id', $qb->createNamedParameter($scope->allowedIdValues(), ArrayParameterType::INTEGER)))
+                ->andWhere('acl.host_id = hsr.host_host_id')
+                ->andWhere('acl.service_id = hsr.service_service_id');
+            $hosts->where('EXISTS (' . $granted->getSQL() . ')');
         }
 
         $qb->from('(' . $hosts->getSQL() . ')', 'offered')
             ->innerJoin('offered', 'host', 'h', 'h.host_id = offered.host_id')
             ->innerJoin('offered', 'service', 's', "s.service_id = offered.service_id AND s.service_register = '1'")
-            // Both names are nullable columns: a nameless row is left out rather than failing the whole listing.
-            ->where("h.host_name IS NOT NULL AND h.host_name != ''")
-            ->andWhere("s.service_description IS NOT NULL AND TRIM(s.service_description) != ''");
+            // The service name is a nullable column: a nameless service is left out rather than failing the listing.
+            ->where("s.service_description IS NOT NULL AND TRIM(s.service_description) != ''");
 
         if (($value = $criteria->getHostOrServiceName()) !== null) {
             $pattern = $qb->createNamedParameter('%' . addcslashes($value, '%_\\') . '%');
@@ -111,43 +149,6 @@ final readonly class DbalServiceChoiceRepository extends DbalRepository implemen
             ));
         }
 
-        $pagination = $criteria->getPagination();
-        if (! $pagination instanceof Pagination) {
-            return $this->createServiceChoices($this->selectAndSort($qb));
-        }
-
-        $count = $this->countMatching($qb, 'COUNT(*)');
-        $this->selectAndSort($qb);
-        $this->applyPagination($qb, $pagination);
-
-        return new InMemoryPaginator(
-            items: $this->createServiceChoices($qb),
-            totalItems: $count,
-            currentPage: $pagination->page,
-            itemsPerPage: $pagination->itemsPerPage,
-        );
-    }
-
-    private function selectAndSort(QueryBuilder $qb): QueryBuilder
-    {
-        return $qb->select('h.host_id', 'h.host_name', 's.service_id', 's.service_description')
-            // The ids make the page order deterministic between two equal names.
-            ->orderBy('h.host_name')
-            ->addOrderBy('s.service_description')
-            ->addOrderBy('s.service_id');
-    }
-
-    /**
-     * @return Collection<ServiceChoice>
-     */
-    private function createServiceChoices(QueryBuilder $qb): Collection
-    {
-        /** @var list<RowTypeAlias> $rows */
-        $rows = $qb->executeQuery()->fetchAllAssociative();
-
-        return new Collection(
-            array_map(fn (array $row): ServiceChoice => $this->transformer->transform($row), $rows),
-            ServiceChoice::class,
-        );
+        return $qb;
     }
 }

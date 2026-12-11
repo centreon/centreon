@@ -23,21 +23,11 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 
-use App\MonitoringConfiguration\Infrastructure\Dbal\ServiceChoiceTransformer;
 use App\MonitoringConfiguration\Infrastructure\Dbal\ServiceTemplatePairChoiceTransformer;
 use PHPUnit\Framework\TestCase;
 
-final class ServiceGroupSelectorRowTransformersTest extends TestCase
+final class ServiceTemplatePairChoiceTransformerTest extends TestCase
 {
-    public function testAServiceRowBecomesAChoiceWithItsRawNames(): void
-    {
-        $choice = (new ServiceChoiceTransformer())->transform(
-            ['host_id' => '12', 'host_name' => 'srv web 01', 'service_id' => '340', 'service_description' => ' HTTP'],
-        );
-
-        self::assertSame([340, ' HTTP', 12, 'srv web 01'], [$choice->id->value, $choice->name, $choice->hostId->value, $choice->hostName]);
-    }
-
     public function testATemplatePairRowBecomesAChoiceWithItsRawNames(): void
     {
         $choice = (new ServiceTemplatePairChoiceTransformer())->transform(

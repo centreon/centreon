@@ -21,26 +21,23 @@
 
 declare(strict_types=1);
 
-namespace App\MonitoringConfiguration\Domain\Model;
+namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
-use Webmozart\Assert\Assert;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceChoice\ServiceChoice;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\ServiceChoicesOutputTransformer;
+use PHPUnit\Framework\TestCase;
 
-/**
- * A regular service as offered in a selector, on one of the hosts it is directly linked to, with the raw stored
- * names. Never written back.
- */
-final readonly class ServiceChoice
+final class ServiceChoicesOutputTransformerTest extends TestCase
 {
-    public function __construct(
-        public ServiceId $id,
-        public string $name,
-        public HostId $hostId,
-        public string $hostName,
-    ) {
-        // notEmpty() relies on empty(), which would wrongly reject a legitimate name of "0"
-        Assert::stringNotEmpty($name);
-        Assert::stringNotEmpty($hostName);
+    public function testAServiceChoiceIsLabelledHostSlashService(): void
+    {
+        $output = (new ServiceChoicesOutputTransformer())->transform(new ServiceChoice(new ServiceId(340), 'HTTP', new HostId(12), 'srv-web-01'));
+
+        self::assertSame(
+            [340, 'srv-web-01 / HTTP', 12, 'srv-web-01'],
+            [$output->id, $output->name, $output->host->id, $output->host->name],
+        );
     }
 }
