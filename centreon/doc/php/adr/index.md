@@ -54,12 +54,11 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 
 ## Logging
 
-| ADR                                                                  | Decision                                                                                                 | Scope  | Status   |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------ | -------- |
-| [0055](0055-apip-log-only-from-the-src-app-infrastructure-layer.md)  | Log only from the `src/App` Infrastructure layer, never from the Application, the Domain or a repository | APIP   | Accepted |
-| [0016](0016-core-log-src-core-through-adaptation-logger.md)          | Log from `src/Core` only through the `Adaptation\Log` loggers                                            | Core   | Accepted |
-| [0057](0057-core-log-only-from-the-src-core-infrastructure-layer.md) | Log only from the `src/Core` Infrastructure layer, never from a use case, the Domain or a repository     | Core   | Accepted |
-| [0017](0017-legacy-log-legacy-code-through-adaptation-logger.md)     | Log from legacy code only through the `Adaptation\Log` loggers                                           | Legacy | Accepted |
+| ADR                                                                 | Decision                                                       | Scope  | Status   |
+| ------------------------------------------------------------------- | -------------------------------------------------------------- | ------ | -------- |
+| [0055](0055-apip-log-only-from-the-src-app-infrastructure-layer.md) | Log a `src/App` failure once, from the Infrastructure          | APIP   | Accepted |
+| [0016](0016-core-log-src-core-through-adaptation-logger.md)         | Log from `src/Core` only through the `Adaptation\Log` loggers  | Core   | Accepted |
+| [0017](0017-legacy-log-legacy-code-through-adaptation-logger.md)    | Log from legacy code only through the `Adaptation\Log` loggers | Legacy | Accepted |
 
 ## Database
 
