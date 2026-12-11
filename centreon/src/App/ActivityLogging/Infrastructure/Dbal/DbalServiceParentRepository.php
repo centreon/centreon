@@ -37,10 +37,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
-/**
- * Reads the parents of a service from the fields its logs record: the legacy form logs host and host group
- * id lists, src/Core and src/App log a host id.
- */
+/** Reads a service's parents from the host and host group id fields its logs record. */
 final readonly class DbalServiceParentRepository implements ServiceParentRepository
 {
     private const HOST_FIELDS = ['service_hPars', 'hostId', 'host_id'];
