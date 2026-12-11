@@ -56,6 +56,9 @@ msgid "Add to dashboard"
 msgstr ""
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Explore the metrics of your hosts and services over time"
+msgstr ""
+
 msgid "Saved graphs"
 msgstr ""
 

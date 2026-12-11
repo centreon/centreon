@@ -1,4 +1,6 @@
 export const labelPerformanceGraphs = 'Graphs';
+export const labelPerformanceGraphsDescription =
+  'Explore the metrics of your hosts and services over time';
 export const labelHosts = 'Hosts';
 export const labelServices = 'Services';
 export const labelMetrics = 'Metrics';
