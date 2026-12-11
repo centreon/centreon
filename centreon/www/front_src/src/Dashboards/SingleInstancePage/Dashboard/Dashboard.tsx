@@ -28,6 +28,7 @@ import { DashboardEditActions } from './components/DashboardEdit/DashboardEditAc
 import DashboardSaveBlockerModal from './components/DashboardSaveBlockerModal';
 import DeleteWidgetModal from './components/DeleteWidgetModal';
 import { useDashboardStyles } from './Dashboard.styles';
+import useAddWidgetFromNavigation from './hooks/useAddWidgetFromNavigation';
 import { useCanEditProperties } from './hooks/useCanEditDashboard';
 import useDashboardDetails, { routerParams } from './hooks/useDashboardDetails';
 import Layout from './Layout';
@@ -42,6 +43,8 @@ const Dashboard = (): ReactElement => {
   const { dashboard, panels, refetch } = useDashboardDetails({
     dashboardId: dashboardId as string
   });
+  // after useDashboardDetails: the widget is added to the layout it loads
+  useAddWidgetFromNavigation(dashboard);
   const { editDashboard } = useDashboardConfig();
 
   const isEditing = useAtomValue(isEditingAtom);
