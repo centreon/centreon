@@ -145,6 +145,16 @@ interface HostRepository
     public function findNamesByIds(Collection $ids): Collection;
 
     /**
+     * The names exactly as stored, for display, with no {@see HostName} normalization. Never returns a host template;
+     * a host without a name is absent. Not scoped by ACL.
+     *
+     * @param Collection<HostId> $ids
+     *
+     * @return array<int, string> indexed by id
+     */
+    public function findStoredNamesByIds(Collection $ids): array;
+
+    /**
      * The hosts' own icons, not the ones inherited from their templates. Never a host template; not scoped by
      * ACL. A host without its own icon is absent from the result.
      *

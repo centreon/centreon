@@ -27,6 +27,8 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceGroupCriteria;
 use App\Security\Domain\Aggregate\AccessScope;
 use App\Security\Domain\Aggregate\ActingUser;
+use App\Shared\Domain\Repository\SortDirectionEnum;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 
@@ -58,6 +60,55 @@ final class ServiceGroupCriteriaTest extends TestCase
         self::assertNull($criteria->getName());
         self::assertSame('Web-Servers', $withName->getName());
         self::assertSame([7], $withName->accessScope($this->scopeOf(...), ServiceGroupId::class)->allowedIdValues());
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(ServiceGroupCriteria, string): ServiceGroupCriteria}>
+     */
+    public static function provideTextFilters(): iterable
+    {
+        yield 'alias' => [static fn (ServiceGroupCriteria $criteria, string $value): ServiceGroupCriteria => $criteria->withAlias($value)];
+
+        yield 'name or alias' => [static fn (ServiceGroupCriteria $criteria, string $value): ServiceGroupCriteria => $criteria->withNameOrAlias($value)];
+    }
+
+    /**
+     * @param \Closure(ServiceGroupCriteria, string): ServiceGroupCriteria $with
+     */
+    #[DataProvider('provideTextFilters')]
+    public function testATextFilterRejectsAnEmptyValue(\Closure $with): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $with(ServiceGroupCriteria::unscoped(), '');
+    }
+
+    public function testTheTextFiltersAcceptTheLiteralZeroAndLeaveTheOriginalUntouched(): void
+    {
+        $criteria = ServiceGroupCriteria::unscoped();
+
+        self::assertSame('0', $criteria->withAlias('0')->getAlias());
+        self::assertSame('0', $criteria->withNameOrAlias('0')->getNameOrAlias());
+        self::assertNull($criteria->getAlias());
+        self::assertNull($criteria->getNameOrAlias());
+    }
+
+    public function testWithActivatedReturnsACopy(): void
+    {
+        $criteria = ServiceGroupCriteria::unscoped();
+
+        self::assertFalse($criteria->withActivated(false)->getActivated());
+        self::assertTrue($criteria->withActivated(true)->getActivated());
+        self::assertNull($criteria->getActivated());
+    }
+
+    public function testItSortsOnlyOnTheNameAndTheStatusColumns(): void
+    {
+        self::assertSame(['name' => 'sg_name', 'activated' => 'sg_activate'], ServiceGroupCriteria::unscoped()->getFieldMapping());
+        self::assertSame(
+            ['activated' => SortDirectionEnum::DESC],
+            ServiceGroupCriteria::unscoped()->withSort('activated', 'DESC')->getSort(),
+        );
     }
 
     public function testForActorScopesToWhatTheActorMayAccess(): void

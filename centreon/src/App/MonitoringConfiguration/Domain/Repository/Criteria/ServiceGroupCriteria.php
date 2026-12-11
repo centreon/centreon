@@ -25,14 +25,23 @@ namespace App\MonitoringConfiguration\Domain\Repository\Criteria;
 
 use App\Shared\Domain\Repository\PaginableCriteria;
 use App\Shared\Domain\Repository\PaginableCriteriaTrait;
+use App\Shared\Domain\Repository\SortableCriteria;
+use App\Shared\Domain\Repository\SortableCriteriaTrait;
 use Webmozart\Assert\Assert;
 
-final class ServiceGroupCriteria implements PaginableCriteria
+final class ServiceGroupCriteria implements PaginableCriteria, SortableCriteria
 {
     use PaginableCriteriaTrait;
+    use SortableCriteriaTrait;
     use ActorScopedCriteriaTrait;
 
     private ?string $name = null;
+
+    private ?string $alias = null;
+
+    private ?string $nameOrAlias = null;
+
+    private ?bool $activated = null;
 
     public function withName(string $name): self
     {
@@ -48,5 +57,67 @@ final class ServiceGroupCriteria implements PaginableCriteria
     public function getName(): ?string
     {
         return $this->name;
+    }
+
+    /**
+     * Matches groups whose alias contains the given value.
+     */
+    public function withAlias(string $alias): self
+    {
+        Assert::stringNotEmpty($alias);
+
+        $new = clone $this;
+        $new->alias = $alias;
+
+        return $new;
+    }
+
+    public function getAlias(): ?string
+    {
+        return $this->alias;
+    }
+
+    /**
+     * Matches groups whose name or alias contains the given value.
+     */
+    public function withNameOrAlias(string $value): self
+    {
+        Assert::stringNotEmpty($value);
+
+        $new = clone $this;
+        $new->nameOrAlias = $value;
+
+        return $new;
+    }
+
+    public function getNameOrAlias(): ?string
+    {
+        return $this->nameOrAlias;
+    }
+
+    public function withActivated(bool $activated): self
+    {
+        $new = clone $this;
+        $new->activated = $activated;
+
+        return $new;
+    }
+
+    public function getActivated(): ?bool
+    {
+        return $this->activated;
+    }
+
+    /**
+     * Sortable fields exposed by the API, mapped to their `servicegroup` table column.
+     *
+     * @return array<string, string>
+     */
+    public function getFieldMapping(): array
+    {
+        return [
+            'name' => 'sg_name',
+            'activated' => 'sg_activate',
+        ];
     }
 }

@@ -159,6 +159,17 @@ final readonly class AccessScopeResolver
     }
 
     /**
+     * The Cloud resource access rules the actor may see: every rule for an actor whose access is unrestricted,
+     * otherwise the ones they are a member of.
+     *
+     * @return AccessScope<AccessGroupId>
+     */
+    public function resourceAccessRules(ActingUser $actor): AccessScope
+    {
+        return $this->resolve($actor, AccessGroupId::class, $this->resourceAccessRepository->findResourceAccessRuleScope(...));
+    }
+
+    /**
      * @template T of AggregateRootId
      *
      * @param class-string<T> $idClass
