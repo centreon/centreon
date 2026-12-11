@@ -60,6 +60,9 @@ msgid "Add to dashboard"
 msgstr "Ajouter à un tableau de bord"
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Explore the metrics of your hosts and services over time"
+msgstr "Explorez dans le temps les métriques de vos hôtes et services"
+
 msgid "Saved graphs"
 msgstr "Graphiques enregistrés"
 

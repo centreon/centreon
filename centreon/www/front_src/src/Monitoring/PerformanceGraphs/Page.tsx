@@ -14,7 +14,10 @@ import Picker from './Picker/Picker';
 import { resolveRelativePeriod, toCustomPeriod } from './period';
 import SavedGraphsMenu from './SavedGraphs/SavedGraphsMenu';
 import TrendsView from './Trends/TrendsView';
-import { labelPerformanceGraphs } from './translatedLabels';
+import {
+  labelPerformanceGraphs,
+  labelPerformanceGraphsDescription
+} from './translatedLabels';
 import useDeepLink from './useDeepLink';
 
 /**
@@ -59,7 +62,11 @@ const PerformanceGraphsPage = (): JSX.Element => {
       <PageLayout.Header>
         <PageHeader>
           <PageHeader.Main>
-            <PageHeader.Title title={t(labelPerformanceGraphs)} />
+            <PageHeader.Title
+              description={t(labelPerformanceGraphsDescription)}
+              descriptionPosition="inline"
+              title={t(labelPerformanceGraphs)}
+            />
           </PageHeader.Main>
           <PageHeader.Actions>
             <SavedGraphsMenu />
