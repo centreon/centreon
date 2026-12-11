@@ -780,7 +780,7 @@ class CentreonHost extends CentreonObject
                 case 'host_snmp_version':
                     // Mapped instead of rejected so that imports of older exports keep working.
                     $params[1] = 'host_snmp_version';
-                    $params[2] = SnmpVersionEnum::tryFrom((string) $params[2])?->value;
+                    $params[2] = SnmpVersionEnum::tryFrom(strtolower(trim((string) $params[2])))?->value;
                     break;
                 case 'geo_coords':
                     if (! CentreonUtils::validateGeoCoords($params[2])) {
