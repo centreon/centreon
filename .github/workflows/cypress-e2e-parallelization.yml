@@ -108,7 +108,7 @@ jobs:
       contents: read
     outputs:
       features: ${{ steps.list-features.outputs.specs }}
-      has_features: ${{ steps.list-features.outputs.specs != '' && toJson(fromJson(steps.list-features.outputs.specs)) != '[]' && 'true' || 'false' }}
+      has_features: ${{ steps.list-features.outputs.has_features }}
       db_id: ${{ steps.get-db-id.outputs.db_id }}
 
     steps:
@@ -127,7 +127,7 @@ jobs:
 
       - name: Detect relevant E2E specs
         id: list-features
-        uses: ./.github/actions/e2e-test-list
+        uses: centreon/github-actions/cypress-e2e/test-list@7378a1060a2a1a031cf5ae46164d4795cbbd542d # MON-219734-cypress-run
         with:
           module_name: ${{ inputs.module_name }}
           feature_directory: ${{ inputs.features_path }}
@@ -136,7 +136,7 @@ jobs:
           github_token: ${{ secrets.github_models_token }}
 
   cypress-e2e-test-run:
-    if: ${{ needs.cypress-e2e-test-list.outputs.features != '' && toJson(fromJson(needs.cypress-e2e-test-list.outputs.features)) != '[]' }}
+    if: ${{ needs.cypress-e2e-test-list.outputs.has_features == 'true' }}
     needs: [cypress-e2e-test-list]
     runs-on: ubuntu-26.04
     permissions:
@@ -301,7 +301,7 @@ jobs:
         shell: bash
 
       - name: Cypress end-to-end testing
-        uses: centreon/github-actions/cypress-e2e/run@db0a9132c8e4448b140196a6d6d8bf8e44e32f2a # MON-219734-cypress-run
+        uses: centreon/github-actions/cypress-e2e/run@7378a1060a2a1a031cf5ae46164d4795cbbd542d # MON-219734-cypress-run
         with:
           working_directory: ${{ inputs.module_name }}/tests/e2e
           feature: ${{ matrix.feature }}
@@ -361,74 +361,13 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       contents: read
-      checks: write
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-        with:
-          version: 10
-
-      - name: Download Artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          pattern: ${{ inputs.name }}-${{ inputs.os }}-${{ needs.cypress-e2e-test-list.outputs.db_id }}-test-reports-*
-          path: ${{ inputs.name }}-json-reports
-          merge-multiple: true
-
-      - name: Merge reports
-        env:
-          NAME: ${{ inputs.name }}
-        run: |
-          pnpx mochawesome-merge "$NAME-json-reports/**/*-report.json" > mochawesome.json
-
-          if ls "$NAME-json-reports/"*retries.json 1> /dev/null 2>&1; then
-            cat "$NAME-json-reports/"*retries.json | jq -s add > retries.json
-          else
-            echo "{}" > retries.json
-          fi
-        shell: bash
-
       - name: Publish report
-        if: needs.cypress-e2e-test-run.result == 'failure'
-        uses: ./.github/actions/publish-report
+        uses: centreon/github-actions/cypress-e2e/report@7378a1060a2a1a031cf5ae46164d4795cbbd542d # MON-219734-cypress-run
         with:
-          check_name: ${{ inputs.name }}-report
-          path: mochawesome.json
-          format: cypress
-
-      - name: Display retries summary
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const fs = require('fs');
-            const retriesFile = 'retries.json';
-            const retries = JSON.parse(fs.readFileSync(retriesFile, 'utf8'));
-            if (Object.keys(retries).length > 0) {
-              const outputTable = [
-                [{data: 'Feature', header: true}, {data: 'Scenario', header: true}, {data: 'Retries', header: true}],
-              ];
-              const warningTitle = `${Object.keys(retries).length} tests were retried during execution`;
-
-              let warningBody = JSON.stringify(retries, null, 2);
-              for (const testName in retries) {
-                const featureName = testName.split('>')[0];
-                const scenarioName = testName.split('>').slice(1).join('>');
-                outputTable.push([featureName, scenarioName, String(retries[testName])]);
-              }
-
-              // Display json to allow collect of metrics
-              core.warning(warningBody, { title: warningTitle });
-
-              core.summary
-                .addHeading(`Retries Summary`)
-                .addTable(outputTable)
-                .addDetails(`Content of ${retriesFile}`, fs.readFileSync(retriesFile, 'utf8'))
-                .write();
-            }
+          artifact_prefix: ${{ inputs.name }}-${{ inputs.os }}-${{ needs.cypress-e2e-test-list.outputs.db_id }}
+          run_result: ${{ needs.cypress-e2e-test-run.result }}
 
   regroup-artifacts:
     needs: [cypress-e2e-test-list, cypress-e2e-test-run, xray-api-import-results, cypress-e2e-test-report]
