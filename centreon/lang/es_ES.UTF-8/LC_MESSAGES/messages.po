@@ -25880,3 +25880,6 @@ msgstr ""
 
 msgid "No data is stored yet for: {{metrics}}"
 msgstr ""
+
+msgid "The chart could not be drawn"
+msgstr ""

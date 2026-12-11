@@ -74,8 +74,15 @@ const PerformanceChart = ({
     [selectedMetrics]
   );
   const display = useAtomValue(displayAtom);
-  const { chartData, data, isLoading, lineInterval, barInterval, hasLines } =
-    useDisplayedChartData({ end, metricIds, start });
+  const {
+    chartData,
+    data,
+    error,
+    isLoading,
+    lineInterval,
+    barInterval,
+    hasLines
+  } = useDisplayedChartData({ end, metricIds, start });
   const title = useChartTitle(data);
   const metricsWithoutData = isLoading
     ? []
@@ -153,6 +160,7 @@ const PerformanceChart = ({
           chartData={chartData}
           data={data}
           end={end}
+          error={error}
           isLoading={isLoading}
           onIntervalChange={onIntervalChange}
           showThresholds={showThresholds}

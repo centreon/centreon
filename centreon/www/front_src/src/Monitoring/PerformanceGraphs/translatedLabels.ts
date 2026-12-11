@@ -136,3 +136,4 @@ export const labelPeriodEndsBeforeStart =
 export const labelPeriodTooLong =
   'A period cannot be longer than {{days}} days';
 export const labelMetricsWithoutData = 'No data is stored yet for: {{metrics}}';
+export const labelChartUnavailable = 'The chart could not be drawn';

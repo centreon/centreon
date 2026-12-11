@@ -1,13 +1,13 @@
-import type { LineChartData } from '@centreon/ui';
+import { type LineChartData, useSnackbar } from '@centreon/ui';
 import { userAtom } from '@centreon/ui-context';
 
 import dayjs from 'dayjs';
-import { useAtomValue } from 'jotai';
-import { useMemo } from 'react';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Sampling } from '../api/endpoints';
-import { displayAtom } from '../atoms';
+import { deselectMetricsDerivedAtom, displayAtom } from '../atoms';
 import {
   getBarSamplingInterval,
   getLineInterval,
@@ -18,13 +18,15 @@ import {
 import { mergeSampledData } from '../Display/mergeSampledData';
 import type { SamplingInterval } from '../Display/models';
 import type { PerformanceData } from '../models';
-import { labelMetaServices } from '../translatedLabels';
+import { labelMetaServices, labelMetricsRemoved } from '../translatedLabels';
 import { toLineChartData } from './toLineChartData';
 import useChartData from './useChartData';
 
 interface Props {
   end?: string;
   metricIds: Array<number>;
+  /** Whether this chart drops and tells the metrics no longer available: one chart of a view does. */
+  reportsMissingMetrics?: boolean;
   start?: string;
 }
 
@@ -33,6 +35,8 @@ interface DisplayedChartData {
   barInterval?: SamplingInterval;
   chartData?: LineChartData;
   data?: PerformanceData;
+  /** Why the chart could not be drawn. */
+  error?: string;
   /** Whether some curves are lines or areas. */
   hasLines: boolean;
   isLoading: boolean;
@@ -46,9 +50,12 @@ interface DisplayedChartData {
 const useDisplayedChartData = ({
   metricIds,
   start,
-  end
+  end,
+  reportsMissingMetrics = true
 }: Props): DisplayedChartData => {
   const { t } = useTranslation();
+  const { showWarningMessage } = useSnackbar();
+  const deselectMetrics = useSetAtom(deselectMetricsDerivedAtom);
   const display = useAtomValue(displayAtom);
   const { timezone } = useAtomValue(userAtom);
   const periodSeconds = start && end ? dayjs(end).diff(start, 'second') : 0;
@@ -96,6 +103,26 @@ const useDisplayedChartData = ({
     start
   });
 
+  // A metric deleted, or no longer granted, since it was selected: the others are still drawn. Lines and bars are
+  // asked for apart: their missing metrics are dropped and told once.
+  const missingMetricIds = [
+    ...new Set([...lines.missingMetricIds, ...bars.missingMetricIds])
+  ];
+  const missingKey = missingMetricIds.join(',');
+  useEffect(() => {
+    if (!reportsMissingMetrics || missingKey === '') {
+      return;
+    }
+    deselectMetrics(missingKey.split(',').map(Number));
+    showWarningMessage(t(labelMetricsRemoved));
+  }, [
+    missingKey,
+    reportsMissingMetrics,
+    deselectMetrics,
+    showWarningMessage,
+    t
+  ]);
+
   const linesData = lines.data;
   const barsData = bars.data;
   const data = useMemo(
@@ -116,6 +143,7 @@ const useDisplayedChartData = ({
     barInterval,
     chartData,
     data,
+    error: lines.error ?? bars.error,
     hasLines: lineIds.length > 0,
     isLoading: lines.isLoading || bars.isLoading,
     lineInterval
