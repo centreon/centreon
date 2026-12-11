@@ -302,9 +302,6 @@ export default (on: Cypress.PluginEvents): void => {
         });
       });
     },
-    fileExists: async ( filePath ) => {
-      return fs.existsSync(filePath);
-    },
     getExportedFile({ downloadsFolder }: { downloadsFolder: string }): string {
       const files = fs
         .readdirSync(downloadsFolder)

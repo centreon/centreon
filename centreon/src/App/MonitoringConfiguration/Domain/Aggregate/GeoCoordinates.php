@@ -32,6 +32,7 @@ final readonly class GeoCoordinates implements \Stringable
 {
     private const REGEX_LATITUDE = '/^[-+]?([1-8]?\d(\.\d+)?|90(\.0+)?)$/';
     private const REGEX_LONGITUDE = '/^[-+]?(180(\.0+)?|((1[0-7]\d)|([1-9]?\d))(\.\d+)?)$/';
+    private const REGEX_DECIMAL = '/^[-+]?\d+(\.\d+)?$/';
     private const MAX_DECIMALS = 6;
 
     public function __construct(
@@ -48,8 +49,9 @@ final readonly class GeoCoordinates implements \Stringable
     }
 
     /**
-     * Parses a raw `"latitude,longitude"` string, truncating each part to
-     * {@see self::MAX_DECIMALS} decimals before validating it.
+     * Parses a `"latitude,longitude"` string: each part must be a decimal number, truncated to {@see self::MAX_DECIMALS} decimals.
+     *
+     * @throws \InvalidArgumentException
      */
     public static function fromString(string $value): self
     {
@@ -57,6 +59,8 @@ final readonly class GeoCoordinates implements \Stringable
         Assert::count($parts, 2, 'GeoCoordinates value must be a "latitude,longitude" pair.');
 
         [$latitude, $longitude] = array_map(trim(...), $parts);
+        Assert::regex($latitude, self::REGEX_DECIMAL, 'GeoCoordinates::latitude must be a decimal number.');
+        Assert::regex($longitude, self::REGEX_DECIMAL, 'GeoCoordinates::longitude must be a decimal number.');
 
         return new self(self::truncateDecimals($latitude), self::truncateDecimals($longitude));
     }

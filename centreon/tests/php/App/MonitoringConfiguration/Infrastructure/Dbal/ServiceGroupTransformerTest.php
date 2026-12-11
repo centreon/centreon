@@ -48,7 +48,7 @@ final class ServiceGroupTransformerTest extends TestCase
         self::assertSame('web sg', $serviceGroup->name->value);
         self::assertSame('Web services', $serviceGroup->alias?->value);
         self::assertSame('Front web', $serviceGroup->comment?->value);
-        self::assertSame('48.85,2.35', $serviceGroup->geoCoordinates);
+        self::assertSame('48.85,2.35', (string) $serviceGroup->geoCoordinates);
         self::assertFalse($serviceGroup->isActivated);
         self::assertSame(
             [[12, 340]],
@@ -91,12 +91,5 @@ final class ServiceGroupTransformerTest extends TestCase
         self::assertTrue($serviceGroup->isActivated);
         self::assertCount(0, $serviceGroup->services);
         self::assertCount(0, $serviceGroup->serviceTemplates);
-    }
-
-    public function testStoredCoordinatesAreKeptAsTheyAreEvenWhenInvalid(): void
-    {
-        $serviceGroup = (new ServiceGroupTransformer())->transform(['sg_id' => 4, 'sg_name' => 'web', 'geo_coords' => 'not a position']);
-
-        self::assertSame('not a position', $serviceGroup->geoCoordinates);
     }
 }

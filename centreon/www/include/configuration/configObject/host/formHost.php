@@ -378,7 +378,7 @@ $eTemplate = '<table><tr><td><div class="ams">{label_2}</div>{unselected}</td><t
 unset($_POST['o']);
 $form = new HTML_QuickFormCustom('Form', 'post', '?p=' . $p);
 
-$form->registerRule('validate_geo_coords', 'function', 'validateGeoCoords');
+$form->registerRule('validate_geo_coords', 'callback', 'validateGeoCoords');
 
 if ($o === HOST_ADD) {
     $form->addElement('header', 'title', _('Add a Host'));
@@ -930,6 +930,7 @@ $form->addElement('text', 'ehi_notes_url', _('Note URL'), $attrsText);
 $form->addElement('text', 'ehi_action_url', _('Action URL'), $attrsText);
 $form->addElement('text', 'geo_coords', _('Geographic coordinates'), $attrsText);
 $form->addRule('geo_coords', _('geo coords are not valid'), 'validate_geo_coords');
+$form->applyFilter('geo_coords', 'filterGeoCoords');
 
 if (
     ! $centreon->user->admin
