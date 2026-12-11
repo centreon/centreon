@@ -6,7 +6,7 @@ import { Button } from '@centreon/ui/components';
 
 import dayjs from 'dayjs';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { Fragment, useEffect, useMemo, useRef } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -53,8 +53,8 @@ const TrendChart = ({
     };
   }, [amount, unit]);
 
-  const chartRef = useRef<HTMLDivElement>(null);
-  const plotInsets = usePlotInsets(chartRef);
+  const [chartElement, setChartElement] = useState<HTMLDivElement | null>(null);
+  const plotInsets = usePlotInsets(chartElement);
   const { chartData, data, error, isLoading } = useDisplayedChartData({
     end,
     metricIds,
@@ -72,7 +72,7 @@ const TrendChart = ({
           {`${format({ date: start, formatString: 'lll' })} – ${format({ date: end, formatString: 'lll' })}`}
         </Typography>
       </div>
-      <div className="h-[340px]" ref={chartRef}>
+      <div className="h-[340px]" ref={setChartElement}>
         <MetricsChart
           chartData={chartData}
           data={data}

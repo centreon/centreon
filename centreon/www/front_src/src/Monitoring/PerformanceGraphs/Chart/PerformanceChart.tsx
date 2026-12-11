@@ -4,7 +4,7 @@ import { useLocaleDateTimeFormat } from '@centreon/ui';
 
 import dayjs from 'dayjs';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -90,8 +90,8 @@ const PerformanceChart = ({
     hasLines
   } = useDisplayedChartData({ end, metricIds, start });
   const title = useChartTitle(data);
-  const chartRef = useRef<HTMLDivElement>(null);
-  const plotInsets = usePlotInsets(chartRef);
+  const [chartElement, setChartElement] = useState<HTMLDivElement | null>(null);
+  const plotInsets = usePlotInsets(chartElement);
   const metricsWithoutData = isLoading
     ? []
     : getMetricsWithoutData(selectedMetrics, data);
@@ -165,7 +165,7 @@ const PerformanceChart = ({
       {metricIds.length > largeChartThreshold && (
         <Alert severity="info">{t(labelLargeChart)}</Alert>
       )}
-      <div className="min-h-[360px] flex-1" ref={chartRef}>
+      <div className="min-h-[360px] flex-1" ref={setChartElement}>
         <MetricsChart
           chartData={chartData}
           data={data}
