@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export interface PlotInsets {
   left: number;
@@ -10,15 +10,14 @@ export interface PlotInsets {
  * width of the axes, which depends on the units and their values. The status bars under the chart are aligned on it,
  * so that a moment falls at the same place on both.
  *
- * Measured from the chart's bottom axis line, again whenever the container resizes or the chart redraws.
+ * Measured from the chart's bottom axis line, again whenever the container resizes or the chart redraws. The
+ * container is given as an element rather than a ref: it is only drawn once metrics are selected, and the
+ * measuring must start then.
  */
-const usePlotInsets = (
-  containerRef: RefObject<HTMLElement | null>
-): PlotInsets => {
+const usePlotInsets = (container: HTMLElement | null): PlotInsets => {
   const [insets, setInsets] = useState<PlotInsets>({ left: 0, right: 0 });
 
   useEffect(() => {
-    const container = containerRef.current;
     if (!container) {
       return undefined;
     }
@@ -60,7 +59,7 @@ const usePlotInsets = (
       resizes.disconnect();
       redraws.disconnect();
     };
-  }, [containerRef]);
+  }, [container]);
 
   return insets;
 };
