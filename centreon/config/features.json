@@ -5,6 +5,5 @@
   "vault_broker": 0,
   "vault_gorgone": 0,
   "ad_exclusion_periods": 0,
-  "resource_access_management": 2,
-  "performance_graphs_v2": 0
+  "resource_access_management": 2
 }

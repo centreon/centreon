@@ -91,11 +91,6 @@ beforeEach(() => {
     method: 'POST',
     url: `${INTERCEPTORS.api.monitor_resources}/acknowledge`
   }).as('postAcknowledgments');
-
-  cy.intercept({
-    method: 'GET',
-    url: `${INTERCEPTORS.pages.centreon_performance_service}&action=list&q=*&page_limit=20&page=1`
-  }).as('getCharts');
 });
 
 Given('a user authenticated in a Centreon server', () => {
@@ -505,60 +500,3 @@ Then(
       });
   }
 );
-
-When('the user opens a chart from Monitoring>Performances>Graphs', () => {
-  checkServicesAreMonitored([
-    {
-      name: 'Ping',
-      status: 'ok'
-    }
-  ]);
-
-  cy.visit(PAGES.monitoring.performancesGraphsLegacy).wait('@getTimeZone');
-});
-
-When('the user selects a chart', () => {
-  cy.reload().wait('@getTimeZone');
-
-  cy.getIframeBody().find('.select2-search__field').eq(0).type('Ping');
-
-  cy.wait('@getCharts');
-
-  cy.getIframeBody()
-    .find('ul[id="select2-select-chart-results"] li')
-    .contains('Ping')
-    .eq(0)
-    .click();
-});
-
-When('the user selects default periods', () => {
-  cy.getIframeBody()
-    .find('select[name="period"]')
-    .eq(0)
-    .should('have.value', '3h');
-});
-
-Then(
-  'the time window of the chart is based on the custom timezone of the user',
-  () => {
-    cy.getTimeFromHeader().then((headerTime) => {
-      cy.getIframeBody()
-        .find('.c3-axis.c3-axis-x')
-        .find('tspan')
-        .last()
-        .invoke('text')
-        .then((timeTick) => {
-          expect(
-            calculateMinuteInterval(
-              convert12hFormatToDate(timeTick),
-              convert12hFormatToDate(headerTime)
-            )
-          ).to.be.lte(15);
-        });
-    });
-  }
-);
-
-afterEach(() => {
-  cy.stopContainers();
-});

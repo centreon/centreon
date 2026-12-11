@@ -1,0 +1,50 @@
+import type { Page } from '../../Navigation/models';
+import { searchUrlFromEntry } from '../../Navigation/Sidebar/helpers/getUrlFromEntry';
+
+const findPage = (
+  pages: Array<Page> | undefined,
+  pageNumber: string
+): Page | undefined => {
+  for (const page of pages ?? []) {
+    if (String(page.page) === pageNumber) {
+      return page;
+    }
+    const found =
+      findPage(page.children, pageNumber) ?? findPage(page.groups, pageNumber);
+    if (found) {
+      return found;
+    }
+  }
+
+  return undefined;
+};
+
+/**
+ * Where a legacy link (main.php?p=<page>&…) goes once its page is served by React: the React route of the page, or
+ * of the first page under it the user may open, with the other parameters of the link, which the page reads. Null
+ * while the page is still a legacy one, or is not in the user's menu.
+ */
+export const getReactRedirection = ({
+  menu,
+  search
+}: {
+  menu?: Array<Page>;
+  search: string;
+}): string | null => {
+  const parameters = new URLSearchParams(search);
+  const pageNumber = parameters.get('p');
+  if (!pageNumber) {
+    return null;
+  }
+
+  const page = findPage(menu, pageNumber);
+  const url = page ? searchUrlFromEntry(page) : null;
+  if (!url || url.startsWith('/main.php')) {
+    return null;
+  }
+
+  parameters.delete('p');
+  const query = parameters.toString();
+
+  return query === '' ? url : `${url}?${query}`;
+};

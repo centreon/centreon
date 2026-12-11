@@ -2,9 +2,13 @@
 // TODO: re-enable type-check after fixing this file
 import { PageSkeleton, useFullscreen } from '@centreon/ui';
 
+import { useAtomValue } from 'jotai';
 import { equals, includes, isNil, replace } from 'ramda';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+
+import navigationAtom from '../../Navigation/navigationAtoms';
+import { getReactRedirection } from './getReactRedirection';
 
 const LegacyRoute = (): JSX.Element => {
   const [loading, setLoading] = useState(true);
@@ -97,7 +101,24 @@ const LegacyRoute = (): JSX.Element => {
 
   const { search, hash } = location;
 
+  // A legacy link to a page now served by React goes to its React route, with its parameters.
+  const navigation = useAtomValue(navigationAtom);
+  const reactRedirection = navigation
+    ? getReactRedirection({ menu: navigation.result, search: search || '' })
+    : null;
+
+  useEffect(() => {
+    if (reactRedirection) {
+      navigate(reactRedirection, { replace: true });
+    }
+  }, [reactRedirection]);
+
   const params = (search || '') + (hash || '');
+
+  // the menu tells which pages React serves: the legacy page waits for it
+  if (!navigation || reactRedirection) {
+    return <PageSkeleton />;
+  }
 
   return (
     <>

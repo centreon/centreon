@@ -24,54 +24,60 @@ declare(strict_types=1);
 namespace Centreon\Migrations\Configuration;
 
 use App\Upgrade\Infrastructure\Migration\DmlMigration;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Schema\Schema;
 
 /**
- * Adds the React "Performance graphs" page under Monitoring > Performances, shown only while the
- * "performance_graphs_v2" feature flag is on, and grants it to every ACL menu rule that grants the legacy
- * Graphs page: whoever sees today's graphs sees the new page, nobody else.
+ * Monitoring > Performances > Graphs becomes the React page: the topology row of the legacy page is kept, its id,
+ * its page number and so every ACL menu rule granting it, and now points at the React route. The hidden sub-pages of
+ * the legacy page ("Chart split", "Chart periods") go with it, their ACL menu rows with them (on delete cascade).
  *
- * Idempotent: the page is also part of insertTopology.sql for new platforms.
+ * Idempotent; new platforms get the same from insertTopology.sql.
  */
 final class Version20261210190000 extends DmlMigration
 {
-    private const NEW_PAGE = 20409;
-    private const LEGACY_GRAPHS_PAGE = 20401;
+    private const GRAPHS_PAGE = 20401;
+    private const REACT_URL = '/monitoring/performances/graphs';
+    private const LEGACY_URL = './include/views/graphs/graphs.php';
+    private const LEGACY_SUB_PAGES = [
+        2040101 => ['Chart split', './include/views/graphs/graph-split.php'],
+        2040102 => ['Chart periods', './include/views/graphs/graph-periods.php'],
+    ];
 
     public function getDescription(): string
     {
-        return 'Add the React Performance graphs page behind the performance_graphs_v2 feature flag';
+        return 'Serve Monitoring > Performances > Graphs with the React page, keeping its ACL';
     }
 
     public function up(Schema $schema): void
     {
         $this->addSql(
-            "INSERT INTO topology (topology_name, topology_parent, topology_page, topology_order, topology_group,
-                topology_url, topology_popup, topology_modules, topology_show, readonly, is_react, topology_feature_flag)
-            SELECT 'Performance graphs', 204, :newPage, 11, 40, '/monitoring/performances/graphs', '0', '0', '1', '1',
-                '1', 'performance_graphs_v2'
-            FROM DUAL
-            WHERE NOT EXISTS (SELECT 1 FROM topology WHERE topology_page = :newPage)",
-            ['newPage' => self::NEW_PAGE],
+            "UPDATE topology SET topology_url = :url, topology_url_opt = NULL, is_react = '1'
+            WHERE topology_page = :page",
+            ['url' => self::REACT_URL, 'page' => self::GRAPHS_PAGE],
         );
         $this->addSql(
-            'INSERT INTO acl_topology_relations (topology_topology_id, acl_topo_id, access_right)
-            SELECT new_page.topology_id, legacy_rights.acl_topo_id, legacy_rights.access_right
-            FROM acl_topology_relations legacy_rights
-            INNER JOIN topology legacy_page
-                ON legacy_page.topology_id = legacy_rights.topology_topology_id AND legacy_page.topology_page = :legacyPage
-            INNER JOIN topology new_page ON new_page.topology_page = :newPage
-            WHERE NOT EXISTS (
-                SELECT 1 FROM (SELECT topology_topology_id, acl_topo_id FROM acl_topology_relations) granted
-                WHERE granted.topology_topology_id = new_page.topology_id AND granted.acl_topo_id = legacy_rights.acl_topo_id
-            )',
-            ['legacyPage' => self::LEGACY_GRAPHS_PAGE, 'newPage' => self::NEW_PAGE],
+            'DELETE FROM topology WHERE topology_page IN (:subPages)',
+            ['subPages' => array_keys(self::LEGACY_SUB_PAGES)],
+            ['subPages' => ArrayParameterType::INTEGER],
         );
     }
 
     public function revert(Schema $schema): void
     {
-        // its ACL menu rows go with it: acl_topology_relations cascades on delete
-        $this->addSql('DELETE FROM topology WHERE topology_page = :newPage', ['newPage' => self::NEW_PAGE]);
+        $this->addSql(
+            "UPDATE topology SET topology_url = :url, is_react = '0' WHERE topology_page = :page",
+            ['url' => self::LEGACY_URL, 'page' => self::GRAPHS_PAGE],
+        );
+        foreach (self::LEGACY_SUB_PAGES as $page => [$name, $url]) {
+            $this->addSql(
+                "INSERT INTO topology (topology_name, topology_parent, topology_page, topology_order, topology_group,
+                    topology_url, topology_popup, topology_modules, topology_show, readonly)
+                SELECT :name, :parent, :page, 1, 1, :url, '0', '0', '0', '1'
+                FROM DUAL
+                WHERE NOT EXISTS (SELECT 1 FROM topology WHERE topology_page = :page)",
+                ['name' => $name, 'parent' => self::GRAPHS_PAGE, 'page' => $page, 'url' => $url],
+            );
+        }
     }
 }

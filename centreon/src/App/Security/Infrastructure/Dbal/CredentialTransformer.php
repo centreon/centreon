@@ -67,9 +67,6 @@ final readonly class CredentialTransformer implements TransformerInterface
         // Monitoring > Performances > Graphs: the menu has no read-only mode, both rights grant the same reads.
         'ROLE_MONITORING_PERFORMANCES_GRAPHS_R' => PerformanceGraphPermissionEnum::CanRead->value,
         'ROLE_MONITORING_PERFORMANCES_GRAPHS_RW' => PerformanceGraphPermissionEnum::CanRead->value,
-        // Monitoring > Performances > Performance graphs, the React page shown behind the performance_graphs_v2 flag
-        'ROLE_MONITORING_PERFORMANCES_PERFORMANCE_GRAPHS_R' => PerformanceGraphPermissionEnum::CanRead->value,
-        'ROLE_MONITORING_PERFORMANCES_PERFORMANCE_GRAPHS_RW' => PerformanceGraphPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_POLLERS_GLOBAL_MACROS_RW' => GlobalMacroPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_COMMANDS_CONNECTORS_R' => ConnectorPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_COMMANDS_CONNECTORS_RW' => ConnectorPermissionEnum::CanReadAndWrite->value,
