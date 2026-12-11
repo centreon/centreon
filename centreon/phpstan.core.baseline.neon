@@ -43,6 +43,12 @@ parameters:
 			path: src/Core/AdditionalConnectorConfiguration/Domain/Model/NewAcc.php
 
 		-
+			message: '#^The enum Core\\AdditionalConnectorConfiguration\\Domain\\Model\\Type name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/AdditionalConnectorConfiguration/Domain/Model/Type.php
+
+		-
 			message: '#^Strict comparison using \=\=\= between Core\\AdditionalConnectorConfiguration\\Domain\\Model\\Type and Core\\AdditionalConnectorConfiguration\\Domain\\Model\\Type\:\:VMWARE_V6 will always evaluate to true\.$#'
 			identifier: identical.alwaysTrue
 			count: 1
@@ -61,6 +67,12 @@ parameters:
 			path: src/Core/AgentConfiguration/Domain/Model/AgentConfiguration.php
 
 		-
+			message: '#^The enum Core\\AgentConfiguration\\Domain\\Model\\Type name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/AgentConfiguration/Domain/Model/Type.php
+
+		-
 			message: '#^Strict comparison using \!\=\= between int and null will always evaluate to true\.$#'
 			identifier: notIdentical.alwaysTrue
 			count: 1
@@ -70,6 +82,12 @@ parameters:
 			message: '#^\[CENTREON\-RULE\]\: \(RepositoryNameValidationByInterfaceCustomRule\) Repository name should match the implemented Interface name with exception of data storage prefix and ''Interface'' mention\.$#'
 			count: 1
 			path: src/Core/Broker/Infrastructure/Repository/FileBrokerRepository.php
+
+		-
+			message: '#^The enum Core\\Command\\Domain\\Model\\CommandType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Command/Domain/Model/CommandType.php
 
 		-
 			message: '#^Method Core\\Common\\Infrastructure\\Repository\\AbstractRepositoryRDB@anonymous/centreon/src/Core/Command/Infrastructure/Repository/DbReadCommandRepository\.php\:305\:\:count\(\) should return int\<0, max\> but returns int\.$#'
@@ -90,16 +108,34 @@ parameters:
 			path: src/Core/Command/Infrastructure/Repository/DbReadCommandRepository.php
 
 		-
+			message: '#^The enum Core\\CommandMacro\\Domain\\Model\\CommandMacroType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/CommandMacro/Domain/Model/CommandMacroType.php
+
+		-
 			message: '#^Cannot call method jsonSerialize\(\) on \(class\-string&TItem of mixed\)\|\(object&TItem of mixed\)\.$#'
 			identifier: method.nonObject
 			count: 1
 			path: src/Core/Common/Domain/Collection/ObjectCollection.php
 
 		-
+			message: '#^The enum Core\\Common\\Domain\\HostType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Common/Domain/HostType.php
+
+		-
 			message: '#^Unsafe usage of new static\(\)\.$#'
 			identifier: new.static
 			count: 5
 			path: src/Core/Common/Domain/ValueObject/LiteralString.php
+
+		-
+			message: '#^The enum Core\\Common\\Domain\\YesNoDefault name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Common/Domain/YesNoDefault.php
 
 		-
 			message: '#^Class Core\\Common\\Infrastructure\\Repository\\ApiCallIterator implements generic interface IteratorAggregate but does not specify its types\: TKey, TValue$#'
@@ -159,6 +195,12 @@ parameters:
 			identifier: throws.unusedType
 			count: 1
 			path: src/Core/Common/Infrastructure/Upload/ZipFileIterator.php
+
+		-
+			message: '#^The enum Core\\Contact\\Domain\\Model\\ContactGroupType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Contact/Domain/Model/ContactGroupType.php
 
 		-
 			message: '#^PHPDoc tag @var with type array\<string, string\> is not subtype of native type non\-empty\-array\|false\.$#'
@@ -231,6 +273,24 @@ parameters:
 			identifier: property.readOnlyByPhpDocDefaultValue
 			count: 3
 			path: src/Core/Dashboard/Domain/Model/Dashboard.php
+
+		-
+			message: '#^The enum Core\\Dashboard\\Domain\\Model\\Refresh\\RefreshType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Dashboard/Domain/Model/Refresh/RefreshType.php
+
+		-
+			message: '#^The enum Core\\Dashboard\\Domain\\Model\\Role\\DashboardGlobalRole name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Dashboard/Domain/Model/Role/DashboardGlobalRole.php
+
+		-
+			message: '#^The enum Core\\Dashboard\\Domain\\Model\\Role\\DashboardSharingRole name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Dashboard/Domain/Model/Role/DashboardSharingRole.php
 
 		-
 			message: '#^Method Core\\Dashboard\\Infrastructure\\API\\PartialUpdateDashboard\\PartialUpdateDashboardInput\:\:__construct\(\) has Symfony\\Component\\Validator\\Exception\\ConstraintDefinitionException in PHPDoc @throws tag but it''s not thrown\.$#'
@@ -309,6 +369,18 @@ parameters:
 			identifier: notIdentical.alwaysTrue
 			count: 1
 			path: src/Core/Host/Application/UseCase/PartialUpdateHost/PartialUpdateHostValidation.php
+
+		-
+			message: '#^The enum Core\\Host\\Domain\\Model\\HostEvent name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Host/Domain/Model/HostEvent.php
+
+		-
+			message: '#^The enum Core\\Host\\Domain\\Model\\SnmpVersion name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Host/Domain/Model/SnmpVersion.php
 
 		-
 			message: '#^Instanceof between Psr\\Log\\LoggerInterface and Psr\\Log\\LoggerInterface will always evaluate to true\.$#'
@@ -431,6 +503,30 @@ parameters:
 			path: src/Core/Notification/Application/UseCase/FindNotifiableRule/FindNotifiableRule.php
 
 		-
+			message: '#^The enum Core\\Notification\\Domain\\Model\\Channel name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Notification/Domain/Model/Channel.php
+
+		-
+			message: '#^The enum Core\\Notification\\Domain\\Model\\HostEvent name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Notification/Domain/Model/HostEvent.php
+
+		-
+			message: '#^The enum Core\\Notification\\Domain\\Model\\ResponseCode name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Notification/Domain/Model/ResponseCode.php
+
+		-
+			message: '#^The enum Core\\Notification\\Domain\\Model\\ServiceEvent name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Notification/Domain/Model/ServiceEvent.php
+
+		-
 			message: '#^Call to function method_exists\(\) with Core\\Notification\\Domain\\Model\\NotificationResource and ''getServiceEvents'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -486,6 +582,12 @@ parameters:
 			identifier: varTag.nativeType
 			count: 1
 			path: src/Core/ResourceAccess/Application/UseCase/UpdateRule/UpdateRule.php
+
+		-
+			message: '#^The enum Core\\ResourceAccess\\Domain\\Model\\ResponseCode name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/ResourceAccess/Domain/Model/ResponseCode.php
 
 		-
 			message: '#^\[CENTREON\-RULE\]\: \(RepositoryNameValidationByInterfaceCustomRule\) Repository name should match the implemented Interface name with exception of data storage prefix and ''Interface'' mention\.$#'
@@ -745,6 +847,12 @@ parameters:
 			path: src/Core/Service/Domain/Model/NewService.php
 
 		-
+			message: '#^The enum Core\\Service\\Domain\\Model\\NotificationType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Service/Domain/Model/NotificationType.php
+
+		-
 			message: '#^Parameter \#3 \$subject of function preg_replace expects array\<float\|int\|string\>\|string, string\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -931,6 +1039,12 @@ parameters:
 			path: src/Core/ServiceTemplate/Domain/Model/NewServiceTemplate.php
 
 		-
+			message: '#^The enum Core\\ServiceTemplate\\Domain\\Model\\NotificationType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/ServiceTemplate/Domain/Model/NotificationType.php
+
+		-
 			message: '#^Parameter \#2 \$values of method Utility\\SqlConcatenator\:\:storeBindValueMultiple\(\) expects list\<int\|string\>, non\-empty\-array\<int\> given\.$#'
 			identifier: argument.type
 			count: 2
@@ -1002,3 +1116,14 @@ parameters:
 			count: 1
 			path: src/Core/User/Application/UseCase/FindUserPermissions/FindUserPermissions.php
 
+		-
+			message: '#^The enum Core\\User\\Domain\\Model\\UserInterfaceDensity name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/User/Domain/Model/UserInterfaceDensity.php
+
+		-
+			message: '#^The enum Core\\User\\Domain\\Model\\UserTheme name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/User/Domain/Model/UserTheme.php
