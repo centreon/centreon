@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
@@ -212,7 +213,7 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
             'sg_name' => $serviceGroup->name->value,
             'sg_alias' => $serviceGroup->alias?->value,
             'sg_comment' => $serviceGroup->comment?->value,
-            'geo_coords' => $serviceGroup->geoCoordinates,
+            'geo_coords' => $serviceGroup->geoCoordinates instanceof GeoCoordinates ? (string) $serviceGroup->geoCoordinates : null,
             'sg_activate' => $serviceGroup->isActivated ? '1' : '0',
         ]);
 
@@ -265,7 +266,7 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
             'sg_name' => $serviceGroup->name->value,
             'sg_alias' => $serviceGroup->alias?->value,
             'sg_comment' => $serviceGroup->comment?->value,
-            'geo_coords' => $serviceGroup->geoCoordinates,
+            'geo_coords' => $serviceGroup->geoCoordinates instanceof GeoCoordinates ? (string) $serviceGroup->geoCoordinates : null,
             'sg_activate' => $serviceGroup->isActivated ? '1' : '0',
         ]);
         if ($changedValues !== []) {

@@ -85,7 +85,7 @@ final class PatchServiceGroupCommandHandlerTest extends TestCase
             id: new ServiceGroupId(12),
             name: new ServiceGroupName('web_sg'),
             alias: new ServiceGroupAlias('Web'),
-            geoCoordinates: 'stored as is',
+            geoCoordinates: new GeoCoordinates('45.76', '4.83'),
             comment: new ServiceGroupComment('Front'),
         );
     }
@@ -122,7 +122,7 @@ final class PatchServiceGroupCommandHandlerTest extends TestCase
 
         self::assertCount(1, $this->repository->updated);
         $group = $this->repository->updated[0];
-        self::assertSame(['db_sg', 'Web', '48.85,2.35', null, true], [$group->name->value, $group->alias?->value, $group->geoCoordinates, $group->comment, $group->isActivated]);
+        self::assertSame(['db_sg', 'Web', '48.85,2.35', null, true], [$group->name->value, $group->alias?->value, (string) $group->geoCoordinates, $group->comment, $group->isActivated]);
         $events = $this->eventBus->getDispatchedEvents(ServiceGroupUpdated::class);
         self::assertCount(1, $events);
         self::assertSame([[1, 2], [2, 3]], [$this->pollerIdValues($events[0]->previousPollerIds), $this->pollerIdValues($events[0]->pollerIds)]);
@@ -138,7 +138,7 @@ final class PatchServiceGroupCommandHandlerTest extends TestCase
         $this->handler()(new PatchServiceGroupCommand(new ServiceGroupId(12), TestActingUsers::unrestricted(), alias: new ServiceGroupAlias('Web front')));
 
         $group = $this->repository->updated[0];
-        self::assertSame(['web_sg', 'Web front', 'stored as is', 'Front', true], [$group->name->value, $group->alias?->value, $group->geoCoordinates, $group->comment?->value, $group->isActivated]);
+        self::assertSame(['web_sg', 'Web front', '45.76,4.83', 'Front', true], [$group->name->value, $group->alias?->value, (string) $group->geoCoordinates, $group->comment?->value, $group->isActivated]);
     }
 
     public function testDisablingWithOtherChangesAlsoFlagsThePollersOfTheGroupWhateverItsStatus(): void

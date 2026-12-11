@@ -74,13 +74,13 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
 
     public function testItChangesTheValuesSentAndLeavesTheOthersAsStored(): void
     {
-        $id = $this->insertRow('servicegroup', ['sg_name' => "web-{$this->tag}", 'sg_alias' => 'Web', 'sg_comment' => 'Front', 'geo_coords' => 'not checked', 'sg_activate' => '1']);
+        $id = $this->insertRow('servicegroup', ['sg_name' => "web-{$this->tag}", 'sg_alias' => 'Web', 'sg_comment' => 'Front', 'geo_coords' => '45.76,4.83', 'sg_activate' => '1']);
         $this->login();
 
         $this->patchOk($id, ['name' => "  db front {$this->tag} ", 'comment' => null]);
 
         self::assertSame(
-            ['sg_name' => "db_front_{$this->tag}", 'sg_alias' => 'Web', 'sg_comment' => null, 'geo_coords' => 'not checked', 'sg_activate' => '1'],
+            ['sg_name' => "db_front_{$this->tag}", 'sg_alias' => 'Web', 'sg_comment' => null, 'geo_coords' => '45.76,4.83', 'sg_activate' => '1'],
             $this->connection->fetchAssociative('SELECT sg_name, sg_alias, sg_comment, geo_coords, sg_activate FROM servicegroup WHERE sg_id = ?', [$id]),
         );
 

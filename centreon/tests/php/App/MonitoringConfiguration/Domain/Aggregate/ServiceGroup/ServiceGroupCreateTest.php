@@ -74,7 +74,7 @@ final class ServiceGroupCreateTest extends TestCase
             geoCoordinates: GeoCoordinates::fromString(' 48.8566139 , 2.3522219 '),
         );
 
-        self::assertSame('48.856613,2.352221', $group->geoCoordinates);
+        self::assertSame('48.856613,2.352221', (string) $group->geoCoordinates);
     }
 
     public function testANewGroupIsEnabledWithoutCoordinatesNorComment(): void

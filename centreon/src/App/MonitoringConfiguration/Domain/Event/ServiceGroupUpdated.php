@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Event;
 
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
@@ -55,7 +56,7 @@ final readonly class ServiceGroupUpdated implements EventInterface
         public ServiceGroupId $id,
         public ServiceGroupName $name,
         public ?ServiceGroupAlias $alias,
-        public ?string $geoCoordinates,
+        public ?GeoCoordinates $geoCoordinates,
         public ?ServiceGroupComment $comment,
         public bool $activated,
         public Collection $services,

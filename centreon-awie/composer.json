@@ -1,6 +1,6 @@
 {
   "name": "centreon/centreon-awie",
-  "version": "27.01",
+  "version": "27.02",
   "type": "project",
   "license": "Apache-2.0",
   "require": {

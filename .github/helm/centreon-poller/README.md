@@ -322,10 +322,12 @@ published: pre-releases (`-rc.<n>`, `-<branch>.<n>`) may break. The CI sets
 | Published as | Where | Default images |
 |---|---|---|
 | `<version>` | ghcr.io (`oci://ghcr.io/centreon/charts/centreon-poller`) | ghcr.io, tag `appVersion` |
-| `<version>-rc.<n>` | Harbor | Harbor release/hotfix candidates |
-| `<version>-<branch>.<n>` | Harbor | Harbor development images |
+| `<version>-rc.<n>` | Harbor | Harbor, tag `release-XX.YY-next` / `hotfix-XX.YY-next`: latest validated image of the line |
+| `<version>-<branch>.<n>` | Harbor | Harbor development images (`develop`, `<major>`) |
 
-Pre-release charts need a pull secret for Harbor (`imagePullSecrets`).
+Pre-release charts need a pull secret for Harbor (`imagePullSecrets`). Their
+image tags float and are pulled at every pod start (`pullPolicy: Always`):
+`kubectl rollout restart statefulset/<release>` picks up the latest images.
 
 ## Known limitations
 

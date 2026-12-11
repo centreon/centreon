@@ -34,7 +34,6 @@ use App\Shared\Domain\Collection;
 final class ServiceGroup extends AggregateRoot
 {
     /**
-     * @param ?string $geoCoordinates as stored: a stored value may predate the coordinates rules
      * @param Collection<HostServicePair> $services the regular services on regular hosts
      * @param Collection<ServiceTemplatePair> $serviceTemplates
      */
@@ -42,7 +41,7 @@ final class ServiceGroup extends AggregateRoot
         ?ServiceGroupId $id,
         public ServiceGroupName $name,
         public ?ServiceGroupAlias $alias = null,
-        public ?string $geoCoordinates = null,
+        public ?GeoCoordinates $geoCoordinates = null,
         public ?ServiceGroupComment $comment = null,
         public bool $isActivated = true,
         public Collection $services = new Collection([], HostServicePair::class),
@@ -70,7 +69,7 @@ final class ServiceGroup extends AggregateRoot
             id: null,
             name: $name,
             alias: $alias,
-            geoCoordinates: $geoCoordinates instanceof GeoCoordinates ? (string) $geoCoordinates : null,
+            geoCoordinates: $geoCoordinates,
             comment: $comment,
             isActivated: $isActivated,
             services: self::distinctServices($services),
@@ -107,7 +106,7 @@ final class ServiceGroup extends AggregateRoot
 
     public function changeGeoCoordinates(?GeoCoordinates $geoCoordinates): void
     {
-        $this->geoCoordinates = $geoCoordinates instanceof GeoCoordinates ? (string) $geoCoordinates : null;
+        $this->geoCoordinates = $geoCoordinates;
     }
 
     public function changeComment(?ServiceGroupComment $comment): void
