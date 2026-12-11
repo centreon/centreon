@@ -39,7 +39,7 @@ on:
         required: false
         default: "centreon-collect centreon centreon-modules"
       replace_unrecorded_tag:
-        description: "Wrong inputs on the last run here: tag the same commit again with these inputs. Only while that run recorded nothing and started no build (cancelled before its job 2 recorded); otherwise start bundle N+1 from the opener"
+        description: "Wrong inputs on the last run here: tag the same commit again with these inputs. Only while that run recorded nothing and started no build (cancelled before its job 2 recorded); otherwise start bundle N+1 from the opener. Never re-run the replaced run afterwards"
         required: false
         type: boolean
         default: false
