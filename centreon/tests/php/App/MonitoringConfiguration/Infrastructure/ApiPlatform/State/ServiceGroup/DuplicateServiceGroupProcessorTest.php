@@ -55,7 +55,7 @@ final class DuplicateServiceGroupProcessorTest extends ApiTestCase
 
     public function testEachCallMakesOneCopyWithTheFirstFreeSuffixAndEveryValue(): void
     {
-        $id = $this->insertRow('servicegroup', ['sg_name' => "web-{$this->tag}", 'sg_alias' => 'Web', 'sg_comment' => 'Front', 'geo_coords' => 'not checked', 'sg_activate' => '1']);
+        $id = $this->insertRow('servicegroup', ['sg_name' => "web-{$this->tag}", 'sg_alias' => 'Web', 'sg_comment' => 'Front', 'geo_coords' => '45.76,4.83', 'sg_activate' => '1']);
         $this->login();
 
         $this->duplicateOk($id);
@@ -63,8 +63,8 @@ final class DuplicateServiceGroupProcessorTest extends ApiTestCase
 
         self::assertSame(
             [
-                ['sg_name' => "web-{$this->tag}_1", 'sg_alias' => 'Web', 'sg_comment' => 'Front', 'geo_coords' => 'not checked', 'sg_activate' => '1'],
-                ['sg_name' => "web-{$this->tag}_2", 'sg_alias' => 'Web', 'sg_comment' => 'Front', 'geo_coords' => 'not checked', 'sg_activate' => '1'],
+                ['sg_name' => "web-{$this->tag}_1", 'sg_alias' => 'Web', 'sg_comment' => 'Front', 'geo_coords' => '45.76,4.83', 'sg_activate' => '1'],
+                ['sg_name' => "web-{$this->tag}_2", 'sg_alias' => 'Web', 'sg_comment' => 'Front', 'geo_coords' => '45.76,4.83', 'sg_activate' => '1'],
             ],
             $this->connection->fetchAllAssociative(
                 'SELECT sg_name, sg_alias, sg_comment, geo_coords, sg_activate FROM servicegroup WHERE sg_name LIKE ? ORDER BY sg_id',

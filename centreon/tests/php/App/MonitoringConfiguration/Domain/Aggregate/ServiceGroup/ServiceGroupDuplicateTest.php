@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup;
 
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
@@ -46,7 +47,7 @@ final class ServiceGroupDuplicateTest extends TestCase
             id: new ServiceGroupId(1),
             name: new ServiceGroupName('web'),
             alias: new ServiceGroupAlias('Web'),
-            geoCoordinates: 'not checked',
+            geoCoordinates: new GeoCoordinates('45.76', '4.83'),
             comment: new ServiceGroupComment('Front'),
             isActivated: false,
             services: new Collection([
@@ -60,8 +61,8 @@ final class ServiceGroupDuplicateTest extends TestCase
 
         self::assertNotSame($source, $copy);
         self::assertSame(
-            ['web_1', 'Web', 'not checked', 'Front', false],
-            [$copy->name->value, $copy->alias?->value, $copy->geoCoordinates, $copy->comment?->value, $copy->isActivated],
+            ['web_1', 'Web', '45.76,4.83', 'Front', false],
+            [$copy->name->value, $copy->alias?->value, (string) $copy->geoCoordinates, $copy->comment?->value, $copy->isActivated],
         );
         self::assertSame(
             [[9, 90], [8, 90]],

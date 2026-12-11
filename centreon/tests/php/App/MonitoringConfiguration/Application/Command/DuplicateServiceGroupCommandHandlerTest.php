@@ -25,6 +25,7 @@ namespace Tests\App\MonitoringConfiguration\Application\Command;
 
 use App\MonitoringConfiguration\Application\Command\DuplicateServiceGroupCommand;
 use App\MonitoringConfiguration\Application\Command\DuplicateServiceGroupCommandHandler;
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
@@ -68,7 +69,7 @@ final class DuplicateServiceGroupCommandHandlerTest extends TestCase
             id: new ServiceGroupId(12),
             name: new ServiceGroupName('web_sg'),
             alias: new ServiceGroupAlias('Web'),
-            geoCoordinates: 'stored as is',
+            geoCoordinates: new GeoCoordinates('45.76', '4.83'),
             comment: new ServiceGroupComment('Front'),
             isActivated: false,
             services: new Collection([new HostServicePair(new HostId(3), new ServiceId(10))], HostServicePair::class),
@@ -105,8 +106,8 @@ final class DuplicateServiceGroupCommandHandlerTest extends TestCase
         self::assertCount(1, $this->repository->added);
         $copy = $this->repository->added[0];
         self::assertSame(
-            [40, 'web_sg_2', 'Web', 'stored as is', 'Front', false],
-            [$copy->id()->value, $copy->name->value, $copy->alias?->value, $copy->geoCoordinates, $copy->comment?->value, $copy->isActivated],
+            [40, 'web_sg_2', 'Web', '45.76,4.83', 'Front', false],
+            [$copy->id()->value, $copy->name->value, $copy->alias?->value, (string) $copy->geoCoordinates, $copy->comment?->value, $copy->isActivated],
         );
         self::assertSame([[3, 10]], array_map(static fn (HostServicePair $pair): array => [$pair->hostId->value, $pair->serviceId->value], $copy->services->toArray()));
         self::assertSame([[5, 50]], array_map(static fn (ServiceTemplatePair $pair): array => [$pair->hostTemplateId->value, $pair->serviceTemplateId->value], $copy->serviceTemplates->toArray()));
