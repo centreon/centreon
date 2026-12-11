@@ -23,10 +23,14 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 
+use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplatePairChoice\ServiceTemplatePairChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceTemplatePairChoiceCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalServiceTemplatePairChoiceRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\ServiceTemplatePairChoiceTransformer;
+use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -91,6 +95,47 @@ final class DbalServiceTemplatePairChoiceRepositoryTest extends KernelTestCase
         self::assertSame(["{$this->tag}-50% / Ping"], $this->labels($this->repository->findAll($this->search("{$this->tag}-50%"))));
         self::assertSame(["{$this->tag}-500 / {$this->tag}-a_b"], $this->labels($this->repository->findAll($this->search("{$this->tag}-a_b"))));
         self::assertSame(["{$this->tag}-500 / {$this->tag}-c\\d"], $this->labels($this->repository->findAll($this->search("{$this->tag}-c\\d"))));
+    }
+
+    public function testThePairsFilterKeepsTheOfferedPairsAmongThem(): void
+    {
+        $webId = $this->insertHostTemplate("web-{$this->tag}");
+        $dbId = $this->insertHostTemplate("db-{$this->tag}");
+        $pingId = $this->insertServiceTemplate('Ping');
+        $httpId = $this->insertServiceTemplate('HTTP');
+        $this->link($webId, $pingId);
+        $this->link($webId, $pingId);
+        $this->link($dbId, $httpId);
+        $this->link($webId, $httpId);
+
+        $choices = $this->repository->findAll(ServiceTemplatePairChoiceCriteria::unscoped()->withPairs($this->pairs(
+            [$webId, $pingId],
+            [$dbId, $httpId],
+            // not linked
+            [$dbId, $pingId],
+        )));
+
+        self::assertSame(["db-{$this->tag} / HTTP", "web-{$this->tag} / Ping"], $this->labels($choices));
+    }
+
+    public function testAnEmptyPairsFilterOffersNothing(): void
+    {
+        $this->link($this->insertHostTemplate("web-{$this->tag}"), $this->insertServiceTemplate('Ping'));
+
+        self::assertCount(0, $this->repository->findAll(ServiceTemplatePairChoiceCriteria::unscoped()->withPairs($this->pairs())));
+    }
+
+    /**
+     * @param array{int, int} ...$pairs
+     *
+     * @return Collection<ServiceTemplatePair>
+     */
+    private function pairs(array ...$pairs): Collection
+    {
+        return new Collection(
+            array_map(static fn (array $pair): ServiceTemplatePair => new ServiceTemplatePair(new HostTemplateId($pair[0]), new ServiceTemplateId($pair[1])), $pairs),
+            ServiceTemplatePair::class,
+        );
     }
 
     private function search(string $value): ServiceTemplatePairChoiceCriteria

@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplatePairChoice\ServiceTemplatePairChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceTemplatePairChoiceCriteria;
 use App\MonitoringConfiguration\Domain\Repository\ServiceTemplatePairChoiceRepository;
@@ -32,6 +33,7 @@ use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -61,8 +63,12 @@ final readonly class DbalServiceTemplatePairChoiceRepository extends DbalReposit
 
     public function findAll(ServiceTemplatePairChoiceCriteria $criteria): Collection
     {
-        $qb = $this->matching($criteria)
-            ->select('ht.host_id', 'ht.host_name', 'st.service_id', 'st.service_description')
+        $qb = $this->matching($criteria);
+        if (! $qb instanceof QueryBuilder) {
+            return new Collection([], ServiceTemplatePairChoice::class);
+        }
+
+        $qb->select('ht.host_id', 'ht.host_name', 'st.service_id', 'st.service_description')
             // A link row may be duplicated: a pair is offered once.
             ->groupBy('ht.host_id', 'st.service_id')
             // The ids make the page order deterministic between two equal names.
@@ -85,14 +91,16 @@ final readonly class DbalServiceTemplatePairChoiceRepository extends DbalReposit
 
     public function countAll(ServiceTemplatePairChoiceCriteria $criteria): int
     {
+        $qb = $this->matching($criteria);
+
         // A link row may be duplicated: a pair counts once.
-        return $this->countMatching($this->matching($criteria), 'COUNT(DISTINCT ht.host_id, st.service_id)');
+        return $qb instanceof QueryBuilder ? $this->countMatching($qb, 'COUNT(DISTINCT ht.host_id, st.service_id)') : 0;
     }
 
     /**
-     * The query of the offered pairs, without its selection, grouping, order or page.
+     * The query of the offered pairs, without its selection, grouping, order or page; null when it can match nothing.
      */
-    private function matching(ServiceTemplatePairChoiceCriteria $criteria): QueryBuilder
+    private function matching(ServiceTemplatePairChoiceCriteria $criteria): ?QueryBuilder
     {
         $qb = $this->connection->createQueryBuilder();
         $qb->from('host_service_relation', 'hsr')
@@ -108,6 +116,19 @@ final readonly class DbalServiceTemplatePairChoiceRepository extends DbalReposit
                 $qb->expr()->like('ht.host_name', $pattern),
                 $qb->expr()->like('st.service_description', $pattern),
             ));
+        }
+
+        if (($pairs = $criteria->getPairs()) instanceof Collection) {
+            if (count($pairs) === 0) {
+                return null;
+            }
+            $qb->andWhere($qb->expr()->or(...array_map(
+                static fn (ServiceTemplatePair $pair): string => (string) $qb->expr()->and(
+                    $qb->expr()->eq('ht.host_id', $qb->createNamedParameter($pair->hostTemplateId->value, ParameterType::INTEGER)),
+                    $qb->expr()->eq('st.service_id', $qb->createNamedParameter($pair->serviceTemplateId->value, ParameterType::INTEGER)),
+                ),
+                array_values($pairs->toArray()),
+            )));
         }
 
         return $qb;

@@ -68,4 +68,16 @@ final class ServiceGroupNameTest extends TestCase
     {
         self::assertSame(' a name ', (new ServiceGroupName(' a name '))->value);
     }
+
+    public function testFromUserInputTrimsThenTurnsEverySpaceIntoAnUnderscore(): void
+    {
+        self::assertSame('web_front__sg', ServiceGroupName::fromUserInput("  web front  sg\t")->value);
+    }
+
+    public function testFromUserInputRejectsABlankValue(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        ServiceGroupName::fromUserInput('   ');
+    }
 }

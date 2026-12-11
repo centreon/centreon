@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceChoice\ServiceChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceChoiceCriteria;
 use App\MonitoringConfiguration\Domain\Repository\ServiceChoiceRepository;
@@ -102,7 +103,7 @@ final readonly class DbalServiceChoiceRepository extends DbalRepository implemen
     }
 
     /**
-     * The query of the offered choices, without its selection, order or page; null when the actor can see nothing.
+     * The query of the offered choices, without its selection, order or page; null when it can match nothing.
      */
     private function matching(ServiceChoiceCriteria $criteria): ?QueryBuilder
     {
@@ -133,6 +134,17 @@ final readonly class DbalServiceChoiceRepository extends DbalRepository implemen
                 ->andWhere('acl.host_id = hsr.host_host_id')
                 ->andWhere('acl.service_id = hsr.service_service_id');
             $hosts->where('EXISTS (' . $granted->getSQL() . ')');
+        }
+
+        if (($serviceIds = $criteria->getServiceIds()) instanceof Collection) {
+            $idValues = array_values(array_map(static fn (ServiceId $id): int => $id->value, $serviceIds->toArray()));
+            if ($idValues === []) {
+                return null;
+            }
+            $hosts->andWhere($hosts->expr()->in(
+                'hsr.service_service_id',
+                $qb->createNamedParameter($idValues, ArrayParameterType::INTEGER),
+            ));
         }
 
         $qb->from('(' . $hosts->getSQL() . ')', 'offered')

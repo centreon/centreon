@@ -711,6 +711,47 @@ final readonly class DbalResourceAccessRepository implements ResourceAccessRepos
         ));
     }
 
+    public function findExistingRuleIds(Collection $ids): Collection
+    {
+        $idValues = array_values(array_map(static fn (AccessGroupId $id): int => $id->value, $ids->toArray()));
+        if ($idValues === []) {
+            return new Collection([], AccessGroupId::class);
+        }
+
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('ag.acl_group_id')
+            ->from('acl_groups', 'ag')
+            ->where('ag.cloud_specific = 1')
+            ->andWhere($qb->expr()->in('ag.acl_group_id', $qb->createNamedParameter($idValues, ArrayParameterType::INTEGER)))
+            ->orderBy('ag.acl_group_id');
+
+        /** @var list<int|string> $existingIds */
+        $existingIds = $qb->executeQuery()->fetchFirstColumn();
+
+        return new Collection(
+            array_map(static fn (int|string $id): AccessGroupId => new AccessGroupId((int) $id), $existingIds),
+            AccessGroupId::class,
+        );
+    }
+
+    public function grantServiceGroupAccess(ServiceGroupId $serviceGroupId, Collection $accessGroupIds): void
+    {
+        $groupIds = array_values(array_map(static fn (AccessGroupId $id): int => $id->value, $accessGroupIds->toArray()));
+        if ($groupIds === []) {
+            return;
+        }
+
+        $this->connection->executeStatement(
+            "INSERT INTO acl_resources_sg_relations (acl_res_id, sg_id)
+                SELECT DISTINCT ar.acl_res_id, :serviceGroupId
+                FROM acl_resources ar
+                INNER JOIN acl_res_group_relations argr ON argr.acl_res_id = ar.acl_res_id
+                WHERE ar.acl_res_activate = '1' AND argr.acl_group_id IN (:groupIds)",
+            ['serviceGroupId' => $serviceGroupId->value, 'groupIds' => $groupIds],
+            ['serviceGroupId' => ParameterType::INTEGER, 'groupIds' => ArrayParameterType::INTEGER],
+        );
+    }
+
     /**
      * @param Collection<AccessGroupId> $accessGroupIds
      */

@@ -110,6 +110,12 @@ final class FakeResourceAccessRepository implements ResourceAccessRepository
     /** @var array<int, list<ResourceAccessRule>> service group id => its rules, in name order */
     public array $serviceGroupRules = [];
 
+    /** @var list<int> the ids of the existing resource access rules */
+    public array $ruleIds = [];
+
+    /** @var list<array{serviceGroupId: int, accessGroupIds: list<int>}> */
+    public array $grantedServiceGroupAccess = [];
+
     /** @var AccessScope<AccessGroupId> the rules the user is a member of */
     public AccessScope $resourceAccessRuleScope;
 
@@ -301,5 +307,21 @@ final class FakeResourceAccessRepository implements ResourceAccessRepository
         $this->lookups[__FUNCTION__] = ($this->lookups[__FUNCTION__] ?? 0) + 1;
 
         return $this->resourceAccessRuleScope;
+    }
+
+    public function findExistingRuleIds(Collection $ids): Collection
+    {
+        return new Collection(
+            array_values(array_filter($ids->toArray(), fn (AccessGroupId $id): bool => in_array($id->value, $this->ruleIds, true))),
+            AccessGroupId::class,
+        );
+    }
+
+    public function grantServiceGroupAccess(ServiceGroupId $serviceGroupId, Collection $accessGroupIds): void
+    {
+        $this->grantedServiceGroupAccess[] = [
+            'serviceGroupId' => $serviceGroupId->value,
+            'accessGroupIds' => array_values(array_map(static fn (AccessGroupId $id): int => $id->value, $accessGroupIds->toArray())),
+        ];
     }
 }

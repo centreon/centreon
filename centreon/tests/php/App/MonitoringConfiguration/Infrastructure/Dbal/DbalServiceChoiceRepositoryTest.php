@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceChoice\ServiceChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceChoiceCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalServiceChoiceRepository;
@@ -234,6 +235,72 @@ final class DbalServiceChoiceRepositoryTest extends KernelTestCase
 
         self::assertSame(["web-{$this->tag} / Ping"], $this->labels($choices));
         self::assertArrayNotHasKey('findServiceAccessGroupScope', $this->resourceAccess->lookups);
+    }
+
+    public function testTheServiceIdsFilterKeepsTheOfferedServicesAmongThemOnTheirOfferedHost(): void
+    {
+        $webId = $this->insertHost("web-{$this->tag}");
+        $dbId = $this->insertHost("db-{$this->tag}");
+        $pingId = $this->insertService('Ping');
+        $this->link($dbId, $pingId);
+        $this->link($webId, $pingId);
+        // a service with a host group link too is offered on its direct host
+        $this->connection->insert('hostgroup', ['hg_name' => "hg-{$this->tag}", 'hg_alias' => "hg-{$this->tag}"]);
+        $hostGroupId = (int) $this->connection->lastInsertId();
+        $httpId = $this->insertService('HTTP');
+        $this->link($webId, $httpId);
+        $this->connection->insert('host_service_relation', ['hostgroup_hg_id' => $hostGroupId, 'service_service_id' => $httpId]);
+        $hostGroupOnlyId = $this->insertService('Disk');
+        $this->connection->insert('host_service_relation', ['hostgroup_hg_id' => $hostGroupId, 'service_service_id' => $hostGroupOnlyId]);
+        $unlistedId = $this->insertService('Load');
+        $this->link($webId, $unlistedId);
+
+        $choices = $this->repository->findAll($this->criteria()->withServiceIds($this->serviceIds($pingId, $httpId, $hostGroupOnlyId)));
+
+        $offered = [];
+        foreach ($choices as $choice) {
+            $offered[$choice->id->value] = $choice->hostId->value;
+        }
+        ksort($offered);
+        self::assertSame([$pingId => min($webId, $dbId), $httpId => $webId], $offered);
+    }
+
+    public function testTheServiceIdsFilterKeepsTheActorsScope(): void
+    {
+        $webId = $this->insertHost("web-{$this->tag}");
+        $dbId = $this->insertHost("db-{$this->tag}");
+        $pingId = $this->insertService('Ping');
+        $httpId = $this->insertService('HTTP');
+        $this->link($webId, $pingId);
+        $this->link($dbId, $pingId);
+        $this->link($webId, $httpId);
+        $this->resourceAccess->activeAccessGroupIds = new Collection([new AccessGroupId(910001)], AccessGroupId::class);
+        $this->grant(910001, max($webId, $dbId), $pingId);
+
+        $choices = $this->repository->findAll(
+            ServiceChoiceCriteria::forActor(TestActingUsers::restricted(7))->withServiceIds($this->serviceIds($pingId, $httpId)),
+        );
+
+        $offered = [];
+        foreach ($choices as $choice) {
+            $offered[] = [$choice->id->value, $choice->hostId->value];
+        }
+        self::assertSame([[$pingId, max($webId, $dbId)]], $offered);
+    }
+
+    public function testAnEmptyServiceIdsFilterOffersNothing(): void
+    {
+        $this->link($this->insertHost("web-{$this->tag}"), $this->insertService('Ping'));
+
+        self::assertCount(0, $this->repository->findAll($this->criteria()->withServiceIds($this->serviceIds())));
+    }
+
+    /**
+     * @return Collection<ServiceId>
+     */
+    private function serviceIds(int ...$ids): Collection
+    {
+        return new Collection(array_map(static fn (int $id): ServiceId => new ServiceId($id), $ids), ServiceId::class);
     }
 
     private function criteria(): ServiceChoiceCriteria
