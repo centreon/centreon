@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
@@ -53,12 +54,13 @@ final readonly class ServiceGroupTransformer implements TransformerInterface
     {
         $alias = $this->nullIfEmpty($from['sg_alias'] ?? null);
         $comment = $this->nullIfEmpty($from['sg_comment'] ?? null);
+        $geoCoordinates = $this->nullIfEmpty($from['geo_coords'] ?? null);
 
         return new ServiceGroup(
             id: new ServiceGroupId($from['sg_id']),
             name: new ServiceGroupName($from['sg_name']),
             alias: $alias !== null ? new ServiceGroupAlias($alias) : null,
-            geoCoordinates: $this->nullIfEmpty($from['geo_coords'] ?? null),
+            geoCoordinates: $geoCoordinates !== null ? GeoCoordinates::fromString($geoCoordinates) : null,
             comment: $comment !== null ? new ServiceGroupComment($comment) : null,
             isActivated: ($from['sg_activate'] ?? '1') === '1',
             services: new Collection(

@@ -726,7 +726,7 @@ function insertMetaService($ret = [])
             QueryParameter::string('critical', getParamValue($ret, 'critical', sanitize: true)),
             QueryParameter::string('graph_id', getParamValue($ret, 'graph_id')),
             QueryParameter::string('meta_comment', getParamValue($ret, 'meta_comment', sanitize: true)),
-            QueryParameter::string('geo_coords', getParamValue($ret, 'geo_coords', sanitize: true)),
+            QueryParameter::string('geo_coords', CentreonUtils::normalizeGeoCoords($ret['geo_coords'] ?? null)),
             QueryParameter::string('meta_activate', getParamValue($ret, 'meta_activate', 'meta_activate')),
         ];
         $pearDB->insert($query, QueryParameters::create($params));
@@ -814,7 +814,7 @@ function updateMetaService($metaId = null)
             QueryParameter::string('critical', getParamValue($ret, 'critical', sanitize: true)),
             QueryParameter::string('graph_id', getParamValue($ret, 'graph_id')),
             QueryParameter::string('meta_comment', getParamValue($ret, 'meta_comment', sanitize: true)),
-            QueryParameter::string('geo_coords', getParamValue($ret, 'geo_coords', sanitize: true)),
+            QueryParameter::string('geo_coords', CentreonUtils::normalizeGeoCoords($ret['geo_coords'] ?? null)),
             QueryParameter::string('meta_activate', getParamValue($ret, 'meta_activate', 'meta_activate')),
             QueryParameter::int('meta_id', (int) $metaId),
         ];

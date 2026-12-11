@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Domain\Event;
 
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
@@ -62,7 +63,7 @@ final class ServiceGroupEvents
             id: new ServiceGroupId($id),
             name: new ServiceGroupName('web_sg'),
             alias: new ServiceGroupAlias('Web'),
-            geoCoordinates: '48.85,2.35',
+            geoCoordinates: new GeoCoordinates('48.85', '2.35'),
             comment: new ServiceGroupComment('Front'),
             activated: true,
             services: new Collection([

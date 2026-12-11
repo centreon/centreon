@@ -103,7 +103,7 @@ final class CreateServiceGroupCommandHandlerTest extends TestCase
         self::assertSame([$group], $this->repository->added);
         self::assertSame(12, $group->id()->value);
         self::assertSame(['web_sg', 'Web', '48.85,2.35', 'Front', false], [
-            $group->name->value, $group->alias?->value, $group->geoCoordinates, $group->comment?->value, $group->isActivated,
+            $group->name->value, $group->alias?->value, (string) $group->geoCoordinates, $group->comment?->value, $group->isActivated,
         ]);
         self::assertSame([[3, 10]], $this->pairs($group->services));
         self::assertSame([[4, 40]], array_map(

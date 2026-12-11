@@ -204,6 +204,15 @@ jobs:
           helm push "/tmp/charts/${{ matrix.chart }}-$VERSION.tgz" "oci://$CHART_REPOSITORY"
         shell: bash
 
+      - name: Check the line tags of the pre-release images
+        if: needs.get-environment.outputs.stability == 'testing'
+        continue-on-error: true
+        env:
+          CHART_REF: /tmp/charts/${{ matrix.chart }}-${{ steps.package.outputs.prerelease }}.tgz
+          HARBOR_REGISTRY: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
+        run: bash .github/scripts/helm-chart-line-tags.sh
+        shell: bash
+
       - name: Push the release candidate
         if: steps.package.outputs.candidate != ''
         id: candidate
