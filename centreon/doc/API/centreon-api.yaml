@@ -159,6 +159,26 @@ tags:
   -
     name: HostAddressResolution
     description: "Resource 'HostAddressResolution' operations."
+  -
+    name: PerformanceData
+    description: 'The series of up to 300 metrics over one time window, in the shape the @centreon/ui LineChart draws.'
+  -
+    name: PerformanceHost
+    description: "Resource 'PerformanceHost' operations."
+  -
+    name: PerformanceMetric
+    description: "Resource 'PerformanceMetric' operations."
+  -
+    name: PerformanceSavedGraph
+    description: |-
+      A graph the logged-in user saved. Every operation only ever sees the user's own graphs: the id of someone
+      else's graph answers 404, as an unknown id does.
+  -
+    name: PerformanceService
+    description: "Resource 'PerformanceService' operations."
+  -
+    name: PerformanceStatusHistory
+    description: 'The hard states of up to 300 services over one time window, to draw under their chart.'
 security:
   -
     Token: []
@@ -7229,6 +7249,556 @@ paths:
             type: string
           style: simple
           explode: false
+  /api/monitoring/performance/data:
+    get:
+      operationId: api_monitoringperformancedata_get
+      tags:
+        - PerformanceData
+      responses:
+        '403':
+          description: 'Not allowed to see performance graphs'
+        '422':
+          description: 'Invalid time window, or unknown metrics'
+        '503':
+          description: 'Performance data is temporarily unavailable'
+        '200':
+          description: 'PerformanceData resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/PerformanceData.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PerformanceData'
+        '404':
+          description: 'Not found'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Get the series of metrics over a time window'
+      description: 'The query is validated as a whole by the provider. A metric the user may not see is reported exactly as a metric that does not exist.'
+      parameters:
+        -
+          name: 'metric_id[]'
+          in: query
+          description: 'Ids of the metrics to draw, as /monitoring/performance/metrics lists them'
+          required: true
+          deprecated: false
+          schema:
+            type: array
+            items:
+              type: integer
+              minimum: 1
+            maxItems: 300
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'Start of the time window, ISO 8601'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+            format: date-time
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'End of the time window, ISO 8601, at most 400 days after the start'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+            format: date-time
+          style: form
+          explode: true
+        -
+          name: interval
+          in: query
+          description: 'Width of the time buckets the series are resampled to; auto keeps the resolution rrdtool returns, as does a bucket no wider than it'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - auto
+              - 5m
+              - 15m
+              - 30m
+              - 1h
+              - 3h
+              - 6h
+              - 12h
+              - 1d
+              - 1w
+            default: auto
+          style: form
+          explode: true
+        -
+          name: aggregation
+          in: query
+          description: 'How the values of a bucket are combined. The statistics of each metric stay those of the full resolution.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - avg
+              - min
+              - max
+            default: avg
+          style: form
+          explode: true
+        -
+          name: timezone
+          in: query
+          description: 'IANA time zone in which buckets of a day start at midnight and buckets of a week on Monday'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            default: UTC
+            example: Europe/Paris
+          style: form
+          explode: true
+  /api/monitoring/performance/hosts:
+    get:
+      operationId: api_monitoringperformancehosts_get_collection
+      tags:
+        - PerformanceHost
+      responses:
+        '403':
+          description: 'Not allowed to see performance graphs'
+        '200':
+          description: 'PerformanceHost collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'PerformanceHost.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/PerformanceHost.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PerformanceHost'
+      summary: 'List the hosts that have graphed metrics'
+      description: 'Only hosts with at least one metric the user may see, through their resource access. Filters: name[lk], hostgroup_id[in][], servicegroup_id[in][].'
+      parameters:
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+  /api/monitoring/performance/metrics:
+    get:
+      operationId: api_monitoringperformancemetrics_get_collection
+      tags:
+        - PerformanceMetric
+      responses:
+        '403':
+          description: 'Not allowed to see performance graphs'
+        '200':
+          description: 'PerformanceMetric collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'PerformanceMetric.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/PerformanceMetric.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PerformanceMetric'
+      summary: 'List graphed metrics'
+      description: 'Filters: id[in][], performance_service_id[in][] (the "id" of /monitoring/performance/services), host_id[in][], name[lk], host_name[lk], service_name[lk], hostgroup_id[in][], servicegroup_id[in][].'
+      parameters:
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+  /api/monitoring/performance/saved_graphs:
+    get:
+      operationId: api_monitoringperformancesaved_graphs_get_collection
+      tags:
+        - PerformanceSavedGraph
+      responses:
+        '403':
+          description: 'Not allowed to see performance graphs'
+        '200':
+          description: 'PerformanceSavedGraph collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'PerformanceSavedGraph.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchemaNoPagination' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/PerformanceSavedGraph.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PerformanceSavedGraph'
+      summary: 'List my saved graphs'
+      description: 'Ordered by name. A user keeps at most 200 saved graphs.'
+      parameters: []
+    post:
+      operationId: api_monitoringperformancesaved_graphs_post
+      tags:
+        - PerformanceSavedGraph
+      responses:
+        '403':
+          description: 'Not allowed to see performance graphs'
+        '409':
+          description: 'Name already used by one of my graphs, or too many saved graphs'
+        '201':
+          description: 'PerformanceSavedGraph resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/PerformanceSavedGraph.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PerformanceSavedGraph'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '422':
+          description: 'An error occurred'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+      summary: 'Save a graph'
+      description: 'Every metric must be one the user may see.'
+      parameters: []
+      requestBody:
+        description: 'The new PerformanceSavedGraph resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/PerformanceSavedGraph'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PerformanceSavedGraph'
+        required: true
+  '/api/monitoring/performance/saved_graphs/{id}':
+    get:
+      operationId: api_monitoringperformancesaved_graphs_id_get
+      tags:
+        - PerformanceSavedGraph
+      responses:
+        '403':
+          description: 'Not allowed to see performance graphs'
+        '404':
+          description: 'No such saved graph among mine'
+        '200':
+          description: 'PerformanceSavedGraph resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/PerformanceSavedGraph.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PerformanceSavedGraph'
+      summary: 'Get one of my saved graphs'
+      description: 'Get one of my saved graphs'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'PerformanceSavedGraph identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    delete:
+      operationId: api_monitoringperformancesaved_graphs_id_delete
+      tags:
+        - PerformanceSavedGraph
+      responses:
+        '403':
+          description: 'Not allowed to see performance graphs'
+        '404':
+          description: 'No such saved graph among mine'
+        '204':
+          description: 'PerformanceSavedGraph resource deleted'
+      summary: 'Delete one of my saved graphs'
+      description: 'Delete one of my saved graphs'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'PerformanceSavedGraph identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    patch:
+      operationId: api_monitoringperformancesaved_graphs_id_patch
+      tags:
+        - PerformanceSavedGraph
+      responses:
+        '403':
+          description: 'Not allowed to see performance graphs'
+        '404':
+          description: 'No such saved graph among mine'
+        '409':
+          description: 'Name already used by another of my graphs'
+        '200':
+          description: 'PerformanceSavedGraph resource updated'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/PerformanceSavedGraph.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PerformanceSavedGraph'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '422':
+          description: 'An error occurred'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+      summary: 'Change one of my saved graphs'
+      description: 'Change one of my saved graphs'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'PerformanceSavedGraph identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated PerformanceSavedGraph resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/PerformanceSavedGraph.jsonMergePatch'
+        required: true
+  /api/monitoring/performance/services:
+    get:
+      operationId: api_monitoringperformanceservices_get_collection
+      tags:
+        - PerformanceService
+      responses:
+        '403':
+          description: 'Not allowed to see performance graphs'
+        '200':
+          description: 'PerformanceService collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'PerformanceService.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/PerformanceService.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PerformanceService'
+      summary: 'List the host and service pairs that have graphed metrics'
+      description: 'Each item is one service on one host: "id" identifies the pair, "host_id" and "service_id" are the monitoring ids. Filters: host_id[in][], name[lk], host_name[lk], hostgroup_id[in][], servicegroup_id[in][].'
+      parameters:
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+  /api/monitoring/performance/status_history:
+    get:
+      operationId: api_monitoringperformancestatus_history_get
+      tags:
+        - PerformanceStatusHistory
+      responses:
+        '403':
+          description: 'Not allowed to see performance graphs'
+        '422':
+          description: 'Invalid time window, unknown services, or too many status changes'
+        '200':
+          description: 'PerformanceStatusHistory resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/PerformanceStatusHistory.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PerformanceStatusHistory'
+        '404':
+          description: 'Not found'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Get the status history of services over a time window'
+      description: 'A service the user may not see is reported exactly as a service that does not exist.'
+      parameters:
+        -
+          name: 'performance_service_id[]'
+          in: query
+          description: 'Ids of the services, as /monitoring/performance/services lists them'
+          required: true
+          deprecated: false
+          schema:
+            type: array
+            items:
+              type: integer
+              minimum: 1
+            maxItems: 300
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'Start of the time window, ISO 8601'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+            format: date-time
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'End of the time window, ISO 8601, at most 400 days after the start'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+            format: date-time
+          style: form
+          explode: true
 components:
   securitySchemes:
     Token:
@@ -16856,3 +17426,812 @@ components:
           type:
             - boolean
             - 'null'
+    PerformanceData:
+      type: object
+      description: 'The series of up to 300 metrics over one time window, in the shape the @centreon/ui LineChart draws.'
+      properties:
+        base:
+          type: integer
+        step:
+          description: |-
+            seconds between two time steps (nominal for buckets of a day or a week), null with fewer
+            than two
+          type:
+            - integer
+            - 'null'
+        times:
+          description: 'ISO 8601 time steps, shared by every series'
+          type: array
+          items:
+            type: string
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/PerformanceDataMetricOutput_noid'
+    PerformanceData.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            base:
+              type: integer
+            step:
+              description: |-
+                seconds between two time steps (nominal for buckets of a day or a week), null with fewer
+                than two
+              type:
+                - integer
+                - 'null'
+            times:
+              description: 'ISO 8601 time steps, shared by every series'
+              type: array
+              items:
+                type: string
+            metrics:
+              type: array
+              items:
+                $ref: '#/components/schemas/PerformanceDataMetricOutput.jsonld_noid'
+      description: 'The series of up to 300 metrics over one time window, in the shape the @centreon/ui LineChart draws.'
+    PerformanceDataMetricOutput.jsonld_noid:
+      type: object
+      properties:
+        metric_id:
+          type: integer
+        metric:
+          type: string
+        legend:
+          type: string
+        unit:
+          type: string
+        host_id:
+          type: integer
+        host_name:
+          type: string
+        service_id:
+          type: integer
+        service_name:
+          type: string
+        ds_data:
+          $ref: '#/components/schemas/PerformanceDataSourceOutput.jsonld_noid'
+        data:
+          type: array
+          items:
+            type:
+              - number
+              - 'null'
+        minimum_value:
+          type:
+            - number
+            - 'null'
+        maximum_value:
+          type:
+            - number
+            - 'null'
+        average_value:
+          type:
+            - number
+            - 'null'
+        last_value:
+          type:
+            - number
+            - 'null'
+        warning_high_threshold:
+          type:
+            - number
+            - 'null'
+        warning_low_threshold:
+          type:
+            - number
+            - 'null'
+        critical_high_threshold:
+          type:
+            - number
+            - 'null'
+        critical_low_threshold:
+          type:
+            - number
+            - 'null'
+    PerformanceDataMetricOutput_noid:
+      type: object
+      properties:
+        metric_id:
+          type: integer
+        metric:
+          type: string
+        legend:
+          type: string
+        unit:
+          type: string
+        host_id:
+          type: integer
+        host_name:
+          type: string
+        service_id:
+          type: integer
+        service_name:
+          type: string
+        ds_data:
+          $ref: '#/components/schemas/PerformanceDataSourceOutput_noid'
+        data:
+          type: array
+          items:
+            type:
+              - number
+              - 'null'
+        minimum_value:
+          type:
+            - number
+            - 'null'
+        maximum_value:
+          type:
+            - number
+            - 'null'
+        average_value:
+          type:
+            - number
+            - 'null'
+        last_value:
+          type:
+            - number
+            - 'null'
+        warning_high_threshold:
+          type:
+            - number
+            - 'null'
+        warning_low_threshold:
+          type:
+            - number
+            - 'null'
+        critical_high_threshold:
+          type:
+            - number
+            - 'null'
+        critical_low_threshold:
+          type:
+            - number
+            - 'null'
+    PerformanceDataSourceOutput.jsonld_noid:
+      type: object
+      properties:
+        ds_color_line:
+          type:
+            - string
+            - 'null'
+        ds_color_area:
+          type:
+            - string
+            - 'null'
+        ds_filled:
+          type: boolean
+        ds_invert:
+          type: boolean
+        ds_stack:
+          type: boolean
+        ds_order:
+          type:
+            - integer
+            - 'null'
+        ds_transparency:
+          type: integer
+        ds_legend:
+          type:
+            - string
+            - 'null'
+    PerformanceDataSourceOutput_noid:
+      type: object
+      properties:
+        ds_color_line:
+          type:
+            - string
+            - 'null'
+        ds_color_area:
+          type:
+            - string
+            - 'null'
+        ds_filled:
+          type: boolean
+        ds_invert:
+          type: boolean
+        ds_stack:
+          type: boolean
+        ds_order:
+          type:
+            - integer
+            - 'null'
+        ds_transparency:
+          type: integer
+        ds_legend:
+          type:
+            - string
+            - 'null'
+    PerformanceHost:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    PerformanceHost.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+    PerformanceMetric:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        unit:
+          type: string
+        performance_service_id:
+          type: integer
+        host_id:
+          type: integer
+        host_name:
+          type: string
+        service_id:
+          type: integer
+        service_name:
+          type: string
+    PerformanceMetric.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            unit:
+              type: string
+            performance_service_id:
+              type: integer
+            host_id:
+              type: integer
+            host_name:
+              type: string
+            service_id:
+              type: integer
+            service_name:
+              type: string
+    PerformanceSavedGraph:
+      type: object
+      description: |-
+        A graph the logged-in user saved. Every operation only ever sees the user's own graphs: the id of someone
+        else's graph answers 404, as an unknown id does.
+      properties:
+        id:
+          type:
+            - integer
+            - 'null'
+        name:
+          maxLength: 255
+          description: 'Unique among the graphs of the user'
+          type: string
+          example: 'Web front latency'
+        metric_ids:
+          minItems: 1
+          maxItems: 300
+          uniqueItems: true
+          description: 'The metrics drawn, in drawing order: ids of /monitoring/performance/metrics'
+          type: array
+          items:
+            type: integer
+          example:
+            - 1201
+            - 1202
+        time_period:
+          pattern: '^([a-z0-9_]{1,32})$'
+          description: 'The relative period shown, as the page names it; null, with no "custom_period", shows the default period'
+          type:
+            - string
+            - 'null'
+          example: last_24_h
+        custom_period:
+          description: 'The fixed range of dates shown, for a graph saved on a custom or zoomed period. Either this or "time_period", not both: on a change, the one sent last replaces the other.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/SavedGraphCustomPeriod_noid'
+            -
+              type: 'null'
+        display:
+          description: 'How the graph is drawn: sampling, the way of the whole chart, and the metrics drawn another way. Every metric of "series" must be one of "metric_ids". Null draws it the default way.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/SavedGraphDisplay_noid'
+            -
+              type: 'null'
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        updated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+      required:
+        - name
+    PerformanceSavedGraph.jsonMergePatch:
+      type: object
+      description: |-
+        A graph the logged-in user saved. Every operation only ever sees the user's own graphs: the id of someone
+        else's graph answers 404, as an unknown id does.
+      properties:
+        id:
+          type:
+            - integer
+            - 'null'
+        name:
+          maxLength: 255
+          description: 'Unique among the graphs of the user'
+          type: string
+          example: 'Web front latency'
+        metric_ids:
+          minItems: 1
+          maxItems: 300
+          uniqueItems: true
+          description: 'The metrics drawn, in drawing order: ids of /monitoring/performance/metrics'
+          type: array
+          items:
+            type: integer
+          example:
+            - 1201
+            - 1202
+        time_period:
+          pattern: '^([a-z0-9_]{1,32})$'
+          description: 'The relative period shown, as the page names it; null, with no "custom_period", shows the default period'
+          type:
+            - string
+            - 'null'
+          example: last_24_h
+        custom_period:
+          description: 'The fixed range of dates shown, for a graph saved on a custom or zoomed period. Either this or "time_period", not both: on a change, the one sent last replaces the other.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/SavedGraphCustomPeriod_noid'
+            -
+              type: 'null'
+        display:
+          description: 'How the graph is drawn: sampling, the way of the whole chart, and the metrics drawn another way. Every metric of "series" must be one of "metric_ids". Null draws it the default way.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/SavedGraphDisplay_noid'
+            -
+              type: 'null'
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        updated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    PerformanceSavedGraph.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type:
+                - integer
+                - 'null'
+            name:
+              maxLength: 255
+              description: 'Unique among the graphs of the user'
+              type: string
+              example: 'Web front latency'
+            metric_ids:
+              minItems: 1
+              maxItems: 300
+              uniqueItems: true
+              description: 'The metrics drawn, in drawing order: ids of /monitoring/performance/metrics'
+              type: array
+              items:
+                type: integer
+              example:
+                - 1201
+                - 1202
+            time_period:
+              pattern: '^([a-z0-9_]{1,32})$'
+              description: 'The relative period shown, as the page names it; null, with no "custom_period", shows the default period'
+              type:
+                - string
+                - 'null'
+              example: last_24_h
+            custom_period:
+              description: 'The fixed range of dates shown, for a graph saved on a custom or zoomed period. Either this or "time_period", not both: on a change, the one sent last replaces the other.'
+              anyOf:
+                -
+                  $ref: '#/components/schemas/SavedGraphCustomPeriod.jsonld_noid'
+                -
+                  type: 'null'
+            display:
+              description: 'How the graph is drawn: sampling, the way of the whole chart, and the metrics drawn another way. Every metric of "series" must be one of "metric_ids". Null draws it the default way.'
+              anyOf:
+                -
+                  $ref: '#/components/schemas/SavedGraphDisplay.jsonld_noid'
+                -
+                  type: 'null'
+            created_at:
+              type:
+                - string
+                - 'null'
+              format: date-time
+            updated_at:
+              type:
+                - string
+                - 'null'
+              format: date-time
+          required:
+            - name
+      description: |-
+        A graph the logged-in user saved. Every operation only ever sees the user's own graphs: the id of someone
+        else's graph answers 404, as an unknown id does.
+    PerformanceService:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        host_id:
+          type: integer
+        host_name:
+          type: string
+        service_id:
+          type: integer
+    PerformanceService.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            host_id:
+              type: integer
+            host_name:
+              type: string
+            service_id:
+              type: integer
+    PerformanceStatusHistory:
+      type: object
+      description: 'The hard states of up to 300 services over one time window, to draw under their chart.'
+      properties:
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceStatusHistoryOutput_noid'
+    PerformanceStatusHistory.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            services:
+              type: array
+              items:
+                $ref: '#/components/schemas/ServiceStatusHistoryOutput.jsonld_noid'
+      description: 'The hard states of up to 300 services over one time window, to draw under their chart.'
+    SavedGraphCustomPeriod.jsonld_noid:
+      type: object
+      required:
+        - start
+        - end
+      properties:
+        start:
+          pattern: '^(.*(^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$).*)$'
+          type:
+            - string
+            - 'null'
+          example: '2026-12-10T08:00:00+00:00'
+        end:
+          pattern: '^(.*(^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$).*)$'
+          type:
+            - string
+            - 'null'
+          example: '2026-12-10T20:00:00+00:00'
+    SavedGraphCustomPeriod_noid:
+      type: object
+      required:
+        - start
+        - end
+      properties:
+        start:
+          pattern: '^(.*(^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$).*)$'
+          type:
+            - string
+            - 'null'
+          example: '2026-12-10T08:00:00+00:00'
+        end:
+          pattern: '^(.*(^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$).*)$'
+          type:
+            - string
+            - 'null'
+          example: '2026-12-10T20:00:00+00:00'
+    SavedGraphDisplay.jsonld_noid:
+      type: object
+      required:
+        - interval
+        - aggregation
+        - type
+        - curve
+        - series
+      properties:
+        interval:
+          enum:
+            - auto
+            - 5m
+            - 15m
+            - 30m
+            - 1h
+            - 3h
+            - 6h
+            - 12h
+            - 1d
+            - 1w
+          description: 'Width of the time buckets the series are resampled to'
+          type:
+            - string
+            - 'null'
+        bar_interval:
+          enum:
+            - auto
+            - 5m
+            - 15m
+            - 30m
+            - 1h
+            - 3h
+            - 6h
+            - 12h
+            - 1d
+            - 1w
+          description: 'Width of the time buckets the bar curves are resampled to; "auto", the default, leaves it to the client to fit the period'
+          type:
+            - string
+            - 'null'
+        aggregation:
+          enum:
+            - avg
+            - min
+            - max
+          description: 'How the values of a bucket are combined'
+          type:
+            - string
+            - 'null'
+        type:
+          enum:
+            - template
+            - line
+            - area
+            - bar
+            - stacked-bar
+          description: 'How every metric is drawn, unless "series" says otherwise; "template" follows the curve templates'
+          type:
+            - string
+            - 'null'
+        curve:
+          enum:
+            - natural
+            - linear
+            - step
+          type:
+            - string
+            - 'null'
+        series:
+          maxItems: 300
+          description: 'The metrics of the graph drawn another way, at most one entry per metric'
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedGraphSeriesDisplay.jsonld_noid'
+        show_thresholds:
+          description: 'Whether the warning and critical thresholds are drawn; false when left out'
+          type:
+            - boolean
+            - 'null'
+    SavedGraphDisplay_noid:
+      type: object
+      required:
+        - interval
+        - aggregation
+        - type
+        - curve
+        - series
+      properties:
+        interval:
+          enum:
+            - auto
+            - 5m
+            - 15m
+            - 30m
+            - 1h
+            - 3h
+            - 6h
+            - 12h
+            - 1d
+            - 1w
+          description: 'Width of the time buckets the series are resampled to'
+          type:
+            - string
+            - 'null'
+        bar_interval:
+          enum:
+            - auto
+            - 5m
+            - 15m
+            - 30m
+            - 1h
+            - 3h
+            - 6h
+            - 12h
+            - 1d
+            - 1w
+          description: 'Width of the time buckets the bar curves are resampled to; "auto", the default, leaves it to the client to fit the period'
+          type:
+            - string
+            - 'null'
+        aggregation:
+          enum:
+            - avg
+            - min
+            - max
+          description: 'How the values of a bucket are combined'
+          type:
+            - string
+            - 'null'
+        type:
+          enum:
+            - template
+            - line
+            - area
+            - bar
+            - stacked-bar
+          description: 'How every metric is drawn, unless "series" says otherwise; "template" follows the curve templates'
+          type:
+            - string
+            - 'null'
+        curve:
+          enum:
+            - natural
+            - linear
+            - step
+          type:
+            - string
+            - 'null'
+        series:
+          maxItems: 300
+          description: 'The metrics of the graph drawn another way, at most one entry per metric'
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedGraphSeriesDisplay_noid'
+        show_thresholds:
+          description: 'Whether the warning and critical thresholds are drawn; false when left out'
+          type:
+            - boolean
+            - 'null'
+    SavedGraphSeriesDisplay.jsonld_noid:
+      type: object
+      required:
+        - metric_id
+        - type
+        - curve
+      properties:
+        metric_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        type:
+          enum:
+            - line
+            - area
+            - bar
+            - stacked-bar
+          type:
+            - string
+            - 'null'
+        curve:
+          enum:
+            - natural
+            - linear
+            - step
+          type:
+            - string
+            - 'null'
+    SavedGraphSeriesDisplay_noid:
+      type: object
+      required:
+        - metric_id
+        - type
+        - curve
+      properties:
+        metric_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        type:
+          enum:
+            - line
+            - area
+            - bar
+            - stacked-bar
+          type:
+            - string
+            - 'null'
+        curve:
+          enum:
+            - natural
+            - linear
+            - step
+          type:
+            - string
+            - 'null'
+    ServiceStatusHistoryOutput.jsonld_noid:
+      type: object
+      properties:
+        performance_service_id:
+          type: integer
+        host_name:
+          type: string
+        service_name:
+          type: string
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusSegmentOutput.jsonld_noid'
+    ServiceStatusHistoryOutput_noid:
+      type: object
+      properties:
+        performance_service_id:
+          type: integer
+        host_name:
+          type: string
+        service_name:
+          type: string
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusSegmentOutput_noid'
+    StatusSegmentOutput.jsonld_noid:
+      type: object
+      properties:
+        status:
+          type: string
+        start:
+          type: string
+        end:
+          type: string
+    StatusSegmentOutput_noid:
+      type: object
+      properties:
+        status:
+          type: string
+        start:
+          type: string
+        end:
+          type: string

@@ -24344,3 +24344,6 @@ msgstr ""
 
 msgid "1 wk"
 msgstr ""
+
+msgid "{{metrics}} metrics on {{hosts}} hosts"
+msgstr ""

@@ -25003,3 +25003,6 @@ msgstr "1 j"
 
 msgid "1 wk"
 msgstr "1 sem."
+
+msgid "{{metrics}} metrics on {{hosts}} hosts"
+msgstr "{{metrics}} métriques sur {{hosts}} hôtes"
