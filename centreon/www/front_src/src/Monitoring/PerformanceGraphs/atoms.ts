@@ -1,5 +1,5 @@
 import { atom } from 'jotai';
-import { equals, isNotNil, uniqBy } from 'ramda';
+import { equals, uniqBy } from 'ramda';
 
 import { defaultDisplay, type GraphDisplay } from './Display/models';
 import {
@@ -138,41 +138,6 @@ export const clearServicesDerivedAtom = atom(null, (_get, set): void => {
 export const clearMetricsDerivedAtom = atom(null, (_get, set): void => {
   set(selectedMetricsAtom, []);
 });
-
-/**
- * Selects a whole service at once, as a link naming a host and a service asks:
- * its host, itself and every metric given.
- */
-export const selectServiceWithMetricsDerivedAtom = atom(
-  null,
-  (
-    get,
-    set,
-    {
-      service,
-      metrics
-    }: { metrics: Array<PerformanceMetric>; service: PerformanceService }
-  ): void => {
-    const host = { id: service.hostId, name: service.hostName };
-    const hosts = get(selectedHostsAtom);
-    const services = get(selectedServicesAtom);
-
-    if (!hosts.some(({ id }) => equals(id, host.id))) {
-      set(selectedHostsAtom, [...hosts, host]);
-    }
-    if (!services.some(({ id }) => equals(id, service.id))) {
-      set(selectedServicesAtom, [...services, service]);
-    }
-
-    const selected = get(selectedMetricsAtom);
-    const selectedIds = selected.map(({ id }) => id);
-    const added = metrics
-      .filter(({ id }) => !selectedIds.includes(id))
-      .slice(0, Math.max(0, maxSelectedMetrics - selected.length));
-
-    set(selectedMetricsAtom, [...selected, ...added].filter(isNotNil));
-  }
-);
 
 /**
  * Replaces the whole selection with the given metrics, as opening a saved graph does: their hosts and services

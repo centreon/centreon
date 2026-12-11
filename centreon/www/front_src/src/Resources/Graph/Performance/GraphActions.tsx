@@ -24,7 +24,12 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { makeStyles } from 'tss-react/mui';
 
+import { useIsPageAllowed } from '../../../Configuration/useIsPageAllowed';
 import FederatedComponent from '../../../components/FederatedComponents';
+import {
+  getPerformanceGraphsUrl,
+  performanceGraphsPath
+} from '../../../Monitoring/PerformanceGraphs/deepLink';
 import { selectedResourceDetailsEndpointDerivedAtom } from '../../Details/detailsAtoms';
 import type { ResourceDetails } from '../../Details/models';
 import type { TimelineEvent } from '../../Details/tabs/Timeline/models';
@@ -92,6 +97,7 @@ const GraphActions = ({
   const { format } = useLocaleDateTimeFormat();
   const navigate = useNavigate();
 
+  const isNewPerformancePageAllowed = useIsPageAllowed(performanceGraphsPath);
   const resourceDetailsEndPoint = useAtomValue(
     selectedResourceDetailsEndpointDerivedAtom
   );
@@ -110,6 +116,23 @@ const GraphActions = ({
   };
 
   const goToPerformancePage = (): void => {
+    // The React page draws regular services; meta services are left to the legacy page.
+    if (
+      isNewPerformancePageAllowed &&
+      resource?.type !== ResourceType.metaservice
+    ) {
+      navigate(
+        getPerformanceGraphsUrl({
+          end: new Date(end),
+          hostName: resource?.parent?.name,
+          serviceName: resource?.name,
+          start: new Date(start)
+        })
+      );
+
+      return;
+    }
+
     const startTimestamp = format({
       date: start,
       formatString: 'X'

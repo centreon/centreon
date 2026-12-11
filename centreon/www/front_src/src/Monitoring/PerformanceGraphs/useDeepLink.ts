@@ -1,8 +1,11 @@
-import { type ListingModel, useFetchQuery } from '@centreon/ui';
+import {
+  customFetch,
+  type ListingModel,
+  type ResponseError
+} from '@centreon/ui';
 
 import { useSetAtom } from 'jotai';
-import { isNil } from 'ramda';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { metricsDecoder, servicesDecoder } from './api/decoders';
 import {
@@ -10,72 +13,75 @@ import {
   getServicesByNameEndpoint,
   performanceBaseEndpoint
 } from './api/endpoints';
-import { selectServiceWithMetricsDerivedAtom } from './atoms';
+import {
+  clearSelectionDerivedAtom,
+  replaceSelectionDerivedAtom
+} from './atoms';
+import type { DeepLink, ServiceName } from './deepLink';
 import {
   maxSelectedMetrics,
   type PerformanceMetric,
   type PerformanceService
 } from './models';
 
-/**
- * "?host=<name>&service=<name>" selects that service and draws every metric of
- * it the user may see. Names are matched exactly; an unknown or hidden service
- * selects nothing, as the API answers alike for both.
- */
-const useDeepLink = (): void => {
-  // Pages are routed on the pathname alone: the query string is only in window.location.
-  const searchParams = useMemo(
-    () => new URLSearchParams(window.location.search),
-    []
-  );
-  const hostName = searchParams.get('host') ?? '';
-  const serviceName = searchParams.get('service') ?? '';
-  const isRequested = hostName !== '' && serviceName !== '';
-  const isApplied = useRef(false);
-  const selectServiceWithMetrics = useSetAtom(
-    selectServiceWithMetricsDerivedAtom
-  );
+const isError = <T>(value: T | ResponseError): value is ResponseError =>
+  (value as ResponseError).isError === true;
 
-  const { data: services } = useFetchQuery<ListingModel<PerformanceService>>({
+/**
+ * Every metric of the service of that exact name the user may see. An unknown or hidden service has none, as the
+ * API answers alike for both.
+ */
+const fetchMetricsOfService = async ({
+  hostName,
+  serviceName
+}: ServiceName): Promise<Array<PerformanceMetric>> => {
+  const services = await customFetch<ListingModel<PerformanceService>>({
     baseEndpoint: performanceBaseEndpoint,
     decoder: servicesDecoder,
-    getEndpoint: () => getServicesByNameEndpoint({ hostName, serviceName }),
-    getQueryKey: () => [
-      'performance-graphs',
-      'deep-link',
-      hostName,
-      serviceName
-    ],
-    queryOptions: { enabled: isRequested }
+    endpoint: getServicesByNameEndpoint({ hostName, serviceName })
   });
+  const service = isError(services)
+    ? undefined
+    : services.result.find(
+        (item) => item.hostName === hostName && item.name === serviceName
+      );
+  if (!service) {
+    return [];
+  }
 
-  const service = services?.result.find(
-    ({ hostName: host, name }) => host === hostName && name === serviceName
-  );
-
-  const { data: metrics } = useFetchQuery<ListingModel<PerformanceMetric>>({
+  const metrics = await customFetch<ListingModel<PerformanceMetric>>({
     baseEndpoint: performanceBaseEndpoint,
     decoder: metricsDecoder,
-    getEndpoint: () =>
-      getMetricsEndpoint({
-        itemsPerPage: 100,
-        search: '',
-        serviceIds: service ? [service.id] : []
-      }),
-    getQueryKey: () => ['performance-graphs', 'deep-link-metrics', service?.id],
-    queryOptions: { enabled: !isNil(service) }
+    endpoint: getMetricsEndpoint({
+      itemsPerPage: 100,
+      search: '',
+      serviceIds: [service.id]
+    })
   });
 
+  return isError(metrics) ? [] : metrics.result;
+};
+
+/**
+ * Draws the services a link names, in place of the selection, with every metric of them the user may see: see
+ * parseDeepLink for the parameters taken. The period of the link is set by the page.
+ */
+const useDeepLink = ({ services }: DeepLink): void => {
+  const isApplied = useRef(false);
+  const clearSelection = useSetAtom(clearSelectionDerivedAtom);
+  const replaceSelection = useSetAtom(replaceSelectionDerivedAtom);
+
   useEffect(() => {
-    if (isApplied.current || isNil(service) || isNil(metrics)) {
+    if (isApplied.current || services.length === 0) {
       return;
     }
     isApplied.current = true;
-    selectServiceWithMetrics({
-      metrics: metrics.result.slice(0, maxSelectedMetrics),
-      service
+
+    Promise.all(services.map(fetchMetricsOfService)).then((metrics) => {
+      clearSelection();
+      replaceSelection(metrics.flat().slice(0, maxSelectedMetrics));
     });
-  }, [service, metrics, selectServiceWithMetrics]);
+  }, [services, clearSelection, replaceSelection]);
 };
 
 export default useDeepLink;
