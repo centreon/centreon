@@ -49,6 +49,22 @@ class CentreonModuleServiceTest extends TestCase
         $this->assertSame([], $this->service($source)->getOutdated('unknown'));
     }
 
+    public function testUpdatesAModuleOnlyWhileItIsOutdated(): void
+    {
+        $source = $this->createMock(ModuleSource::class);
+        $source->method('getDetail')->willReturnMap([
+            ['bam', $this->module('bam', updated: false)],
+            ['license-manager', $this->module('license-manager', updated: true)],
+            ['removed', null],
+        ]);
+        $source->expects($this->once())->method('update')->with('bam')->willReturn($this->module('bam', updated: true));
+        $service = $this->service($source);
+
+        $this->assertSame('bam', $service->updateIfOutdated('bam', ModuleSource::TYPE)?->getId());
+        $this->assertNull($service->updateIfOutdated('license-manager', ModuleSource::TYPE));
+        $this->assertNull($service->updateIfOutdated('removed', ModuleSource::TYPE));
+    }
+
     public function testUpdateAllSkipsTheModulesAlreadyUpdatedAsADependency(): void
     {
         $source = $this->createMock(ModuleSource::class);
@@ -63,6 +79,23 @@ class CentreonModuleServiceTest extends TestCase
         $updated = $this->service($source)->updateAll(ModuleSource::TYPE);
 
         $this->assertSame(['bam'], array_map(static fn (Module $module): string => $module->getId(), $updated));
+    }
+
+    public function testUpdateAllSkipsADependencyUpdatedByAModuleThatThenFailed(): void
+    {
+        $source = $this->createMock(ModuleSource::class);
+        $source->method('getList')->willReturn([$this->module('bam', updated: false), $this->module('license-manager', updated: false)]);
+        $source->method('getDetail')->willReturnMap([
+            ['license-manager', $this->module('license-manager', updated: true)],
+        ]);
+        $source->expects($this->once())->method('update')->with('bam')->willThrowException(new \Exception('upgrade.sql failed'));
+
+        try {
+            $this->service($source)->updateAll(ModuleSource::TYPE);
+            $this->fail('The failure must be reported');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Some updates failed. bam: upgrade.sql failed', $exception->getMessage());
+        }
     }
 
     public function testUpdateAllReadsAModuleAgainOnlyOnceAnotherWasAttempted(): void

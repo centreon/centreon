@@ -29,6 +29,14 @@ namespace App\Upgrade\Domain\Model;
 final class UpgradeTargetVersion
 {
     /**
+     * @param string[] $pendingUpdates the versions of the pending legacy scripts, in ascending order
+     */
+    public static function reachedByLegacyScripts(string $currentVersion, array $pendingUpdates): string
+    {
+        return $pendingUpdates === [] ? $currentVersion : $pendingUpdates[array_key_last($pendingUpdates)];
+    }
+
+    /**
      * @param string $platformVersion the version of the installed code
      * @param string $legacyVersion the version reached by the legacy update scripts
      * @param bool $nextUpdatePending whether Update-next.php exists (development build)

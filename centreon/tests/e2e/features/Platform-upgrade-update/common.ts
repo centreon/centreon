@@ -8,6 +8,7 @@ import { checkIfConfigurationIsExported, insertFixture } from '../../commons';
 const dateBeforeLogin = new Date();
 
 const localPackageDirectory = 'fixtures/packages';
+const outdatedModule = 'centreon-e2e-outdated';
 const containerPackageDirectory = '/tmp/packages-update-centreon';
 
 const updateScriptDirectory = '../../www/install/php';
@@ -147,8 +148,19 @@ const getDatabaseClient = (): string =>
   getDatabaseEngine().type === 'mysql' ? 'mysql' : 'mariadb';
 
 // The database runs inside the web container installed by the scenario.
+const databaseQueryCommand = (database: string, query: string): string =>
+  `${getDatabaseClient()} -u root -pcentreon ${database} -N -e "${query}"`;
+
 const centreonQueryCommand = (query: string): string =>
-  `${getDatabaseClient()} -u root -pcentreon centreon -N -e "${query}"`;
+  databaseQueryCommand('centreon', query);
+
+// The client's password warning is merged into the command output.
+const getQueryResult = (output: string): string =>
+  output
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.includes('[Warning]'))
+    .join('\n');
 
 const setCentralBrokerDaemonCommand = (daemon: string): string =>
   centreonQueryCommand(
@@ -721,6 +733,20 @@ When('administrator updates packages to current version', () => {
   updatePlatformPackages();
 });
 
+When('a module is outdated', () => {
+  cy.copyToContainer({
+    destination: `/usr/share/centreon/www/modules/${outdatedModule}`,
+    source: `./fixtures/modules/${outdatedModule}`,
+    type: CopyToContainerContentType.Directory
+  });
+  cy.execInContainer({
+    command: centreonQueryCommand(
+      `INSERT INTO modules_informations (name, rname, mod_release, is_removeable, infos, author, svc_tools, host_tools) VALUES ('${outdatedModule}', 'E2E outdated module', '1.0.0', '1', '', 'Centreon', '0', '0')`
+    ),
+    name: 'web'
+  });
+});
+
 When('administrator runs the update procedure', () => {
   prepareUpdateFileForUpgrade().then(() => {
     cy.visit('/');
@@ -836,6 +862,59 @@ Then(
     );
   }
 );
+
+Then('every database migration should be executed', () => {
+  const webUser = isAlma() ? 'apache' : 'www-data';
+
+  // Exits non-zero when a set cannot be read, is ignored or is refused.
+  cy.execInContainer({
+    command: `su ${webUser} -s /bin/bash -c "/usr/share/centreon/bin/console.new centreon:migrations:status"`,
+    name: 'web'
+  }).then(({ output }) => {
+    const pending = [...output.matchAll(/Pending\s+(\S+)/g)].map(
+      ([, value]) => value
+    );
+    // One Pending row per set: the core ones and those of the modules shipping migrations.
+    expect(pending).not.to.be.empty;
+    for (const value of pending) {
+      expect(value).to.equal('-');
+    }
+  });
+
+  [
+    { database: 'centreon_storage', set: 'realtime' },
+    { database: 'centreon', set: 'configuration' }
+  ].forEach(({ database, set }) => {
+    cy.execInContainer({
+      command: `find /usr/share/centreon/migrations/${set} -name 'Version*.php' | wc -l`,
+      name: 'web'
+    }).then(({ output: shipped }) => {
+      // The table is created by the wizard: a missing one means the migrations never ran.
+      cy.execInContainer({
+        command: databaseQueryCommand(
+          database,
+          'SELECT COUNT(*) FROM doctrine_migration_versions'
+        ),
+        name: 'web'
+      }).then(({ output: executed }) => {
+        expect(Number(getQueryResult(executed))).to.equal(
+          Number(shipped.trim())
+        );
+      });
+    });
+  });
+});
+
+Then('the outdated module should be upgraded', () => {
+  cy.execInContainer({
+    command: centreonQueryCommand(
+      `SELECT mod_release FROM modules_informations WHERE name = '${outdatedModule}'`
+    ),
+    name: 'web'
+  }).then(({ output }) => {
+    expect(getQueryResult(output)).to.equal('1.0.1');
+  });
+});
 
 Then('legacy services grid page should still work', () => {
   cy.visit(PAGES.configuration.servicesGridLegacy).wait('@getTimeZone');
