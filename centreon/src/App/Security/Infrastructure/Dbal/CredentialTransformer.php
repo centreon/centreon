@@ -35,7 +35,9 @@ use App\MonitoringConfiguration\Domain\Security\HostSeverityPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostTemplatePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\NotificationContactPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\PollerPermissionEnum;
+use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServiceCategoryPermissionEnum;
+use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\TimePeriodPermissionEnum;
 use App\Performance\Domain\Security\PerformanceGraphPermissionEnum;
@@ -67,6 +69,9 @@ final readonly class CredentialTransformer implements TransformerInterface
         // Monitoring > Performances > Graphs: the menu has no read-only mode, both rights grant the same reads.
         'ROLE_MONITORING_PERFORMANCES_GRAPHS_R' => PerformanceGraphPermissionEnum::CanRead->value,
         'ROLE_MONITORING_PERFORMANCES_GRAPHS_RW' => PerformanceGraphPermissionEnum::CanRead->value,
+        'ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_R' => ServiceGroupPermissionEnum::CanRead->value,
+        'ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_RW' => ServiceGroupPermissionEnum::CanReadAndWrite->value,
+        'ROLE_ADMINISTRATION_ACL_RESOURCE_ACCESS_MANAGEMENT_RW' => ResourceAccessRulePermissionEnum::CanReadAndWrite->value,
         'ROLE_CONFIGURATION_POLLERS_GLOBAL_MACROS_RW' => GlobalMacroPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_COMMANDS_CONNECTORS_R' => ConnectorPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_COMMANDS_CONNECTORS_RW' => ConnectorPermissionEnum::CanReadAndWrite->value,

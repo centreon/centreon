@@ -39,6 +39,7 @@ final class FindUserPermissions
         'configuration_host_write' => Contact::ROLE_CONFIGURATION_HOSTS_WRITE,
         'configuration_host_template_write' => Contact::ROLE_CONFIGURATION_HOSTS_TEMPLATES_READ_WRITE,
         'configuration_service_write' => Contact::ROLE_CONFIGURATION_SERVICES_WRITE,
+        'configuration_service_group_write' => Contact::ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_READ_WRITE,
         'see_check_commands' => Contact::ROLE_SEE_CHECK_COMMANDS,
         'manage_check_commands' => Contact::ROLE_MANAGE_CHECK_COMMANDS,
         'see_notification_commands' => Contact::ROLE_SEE_NOTIFICATION_COMMANDS,
