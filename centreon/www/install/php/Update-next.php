@@ -36,11 +36,26 @@ $errorMessage = '';
 
 // TODO add your functions here
 
-$nullifyInvalidHostSnmpVersions = function () use ($pearDB, &$errorMessage, $version): void {
+$cleanHostSnmpVersions = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to normalize the SNMP versions of hosts and host templates';
+    LoggerUpgrade::create()->info($version, 'Normalizing the case and spaces of host and host template SNMP versions');
+
+    // BINARY: the column collation ignores case and trailing spaces, which SnmpVersionEnum does not.
+    // Configuration generation passes the value verbatim, so a '2C' host is SNMP v2c today and must stay so.
+    $updatedRows = $pearDB->update(
+        <<<'SQL'
+            UPDATE `host`
+            SET `host_snmp_version` = LOWER(TRIM(`host_snmp_version`))
+            WHERE BINARY `host_snmp_version` NOT IN ('1', '2c', '3')
+                AND LOWER(TRIM(`host_snmp_version`)) IN ('1', '2c', '3')
+            SQL
+    );
+
+    LoggerUpgrade::create()->info($version, "Normalized the SNMP version of {$updatedRows} hosts and host templates");
+
     $errorMessage = 'Unable to reset the invalid SNMP versions of hosts and host templates';
     LoggerUpgrade::create()->info($version, 'Resetting the invalid SNMP versions of hosts and host templates to NULL');
 
-    // BINARY: the column collation ignores case and trailing spaces, which SnmpVersionEnum does not.
     $updatedRows = $pearDB->update(
         <<<'SQL'
             UPDATE `host`
@@ -69,7 +84,7 @@ try {
     }
 
     // TODO add your function calls to update the configuration database data here
-    $nullifyInvalidHostSnmpVersions();
+    $cleanHostSnmpVersions();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();
