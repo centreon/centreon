@@ -31,14 +31,7 @@ use App\ActivityLogging\Domain\Aggregate\TargetName;
 use App\ActivityLogging\Domain\Aggregate\TargetTypeEnum;
 
 /**
- * Names the parents of a logged service.
- *
- * - Only a service has parents; every other target is returned as logged.
- * - With exactly one parent host, the logged name is split at its first slash, like the legacy page:
- *   the part before becomes the parent's name and the target keeps the part after. It is split when
- *   the name contains "<host name>/" anywhere, or when the host's name is not known any more and the
- *   name contains a slash. A name starting with a slash leaves nothing for the parent: it has none.
- * - A parent whose name is not known is dropped; a service left without any named parent has none.
+ * Names the parents of a logged service; a parent whose name is unknown is dropped.
  */
 final readonly class ServiceParentResolver
 {

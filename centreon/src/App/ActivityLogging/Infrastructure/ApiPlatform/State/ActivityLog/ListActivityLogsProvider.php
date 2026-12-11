@@ -160,7 +160,6 @@ final readonly class ListActivityLogsProvider implements ProviderInterface
                 throw new BadRequestHttpException($actionMessage);
             }
             $actions[] = ActionEnum::from($value);
-            // a mass change is shown as an update, so filtering on updates also finds the mass changes
             if ($value === ActionEnum::Update->value) {
                 $actions[] = ActionEnum::MassChange;
             }
