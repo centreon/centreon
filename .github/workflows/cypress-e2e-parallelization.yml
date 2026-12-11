@@ -301,9 +301,15 @@ jobs:
         shell: bash
 
       - name: Cypress end-to-end testing
+        uses: centreon/github-actions/cypress/run@9b4aaecc7c7d7945f1e5ed1992eb5c4d064a8513 # MON-219734-cypress-run
+        with:
+          working_directory: ${{ inputs.module_name }}/tests/e2e
+          feature: ${{ matrix.feature }}
+          artifact_prefix: ${{ inputs.name }}-${{ inputs.os }}-${{ needs.cypress-e2e-test-list.outputs.db_id }}
+          test_tags: ${{ inputs.test_tags }}
+          # the longest feature runs about 37 minutes
+          timeout_minutes: "60"
         env:
-          FEATURE: ${{ matrix.feature }}
-          TEST_TAGS: ${{ inputs.test_tags }}
           CYPRESS_VERIFY_TIMEOUT: "60000"
           CYPRESS_DATABASE_IMAGE: ${{ inputs.database_image }}
           CYPRESS_WEB_IMAGE_OS: ${{ inputs.os }}
@@ -313,77 +319,6 @@ jobs:
           CYPRESS_STABILITY: ${{ inputs.stability }}
           CYPRESS_TARGET_STABILITY: ${{ inputs.target_stability }}
           CYPRESS_IS_CLOUD: ${{ inputs.is_cloud }}
-        run: |
-          pnpm run cypress:run --browser electron --spec "features/**/$FEATURE.feature" --env tags="$TEST_TAGS" --expose tags="$TEST_TAGS"
-
-      - name: Ensure logs directory exists
-        env:
-          MODULE_NAME: ${{ inputs.module_name }}
-        run: mkdir -p "$MODULE_NAME/tests/e2e/results/cucumber-logs/"
-        shell: bash
-
-      - name: Replace / with - in the feature path
-        id: feature-path
-        if: ${{ ! cancelled() }}
-        env:
-          FEATURE_NAME: ${{ matrix.feature }}
-        run: |
-          feature_name_with_dash="${FEATURE_NAME//\//-}"
-          echo "Modified Feature Name: $feature_name_with_dash"
-          echo "feature_name_with_dash=$feature_name_with_dash" >> $GITHUB_OUTPUT
-
-      - name: Upload test results
-        if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: ${{ inputs.name }}-${{ inputs.os }}-${{ needs.cypress-e2e-test-list.outputs.db_id }}-test-results-${{ steps.feature-path.outputs.feature_name_with_dash }}
-          path: ${{ inputs.module_name }}/tests/e2e/results/
-          retention-days: 1
-
-      - name: Move retries.json to reports directory and display warnings
-        if: ${{ ! cancelled() }}
-        env:
-          MODULE_NAME: ${{ inputs.module_name }}
-          FEATURE_NAME_WITH_DASH: ${{ steps.feature-path.outputs.feature_name_with_dash }}
-        run: |
-            retriesFile="$MODULE_NAME/tests/e2e/results/retries.json"
-            if [ -f "$retriesFile" ]; then
-              jq -r 'to_entries | .[].key' "$retriesFile" | while read -r testName; do
-                echo "::warning::Following test was retried during execution: $testName (retries: $(jq --arg name "$testName" '.[$name]' "$retriesFile"))"
-              done
-              mv "$retriesFile" "$MODULE_NAME/tests/e2e/results/reports/$FEATURE_NAME_WITH_DASH-retries.json"
-            fi
-        shell: bash
-
-      - name: Upload test reports
-        if: ${{ ! cancelled() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: ${{ inputs.name }}-${{ inputs.os }}-${{ needs.cypress-e2e-test-list.outputs.db_id }}-test-reports-${{ steps.feature-path.outputs.feature_name_with_dash }}
-          path: ${{ inputs.module_name }}/tests/e2e/results/reports/*.json
-          retention-days: 1
-
-      # The cucumber preprocessor always writes report.json, so every feature would
-      # upload the same file name and they would overwrite each other once merged.
-      - name: Rename the cucumber report with the feature name
-        if: ${{ ! cancelled() }}
-        env:
-          MODULE_NAME: ${{ inputs.module_name }}
-          FEATURE_NAME_WITH_DASH: ${{ steps.feature-path.outputs.feature_name_with_dash }}
-        run: |
-          cucumberLogs="$MODULE_NAME/tests/e2e/results/cucumber-logs"
-          if [ -f "$cucumberLogs/report.json" ]; then
-            mv "$cucumberLogs/report.json" "$cucumberLogs/$FEATURE_NAME_WITH_DASH-report.json"
-          fi
-        shell: bash
-
-      - name: Upload xray reports
-        if: ${{ ! cancelled() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: ${{ inputs.name }}-${{ inputs.os }}-${{ needs.cypress-e2e-test-list.outputs.db_id }}-xray-reports-${{ steps.feature-path.outputs.feature_name_with_dash }}
-          path: ${{ inputs.module_name }}/tests/e2e/results/cucumber-logs/*.json
-          retention-days: 1
 
   # Import the cucumber results into Xray and link them to the Test Plan. Skipped for
   # callers still on the legacy flow (those that do not pass jira_test_plan_key).
