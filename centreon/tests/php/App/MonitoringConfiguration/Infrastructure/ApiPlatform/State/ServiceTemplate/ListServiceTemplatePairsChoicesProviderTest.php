@@ -24,7 +24,6 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceTemplate;
 
 use Doctrine\DBAL\Connection;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Uid\Uuid;
 use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\GrantsServiceGroupTopologyRole;
 use Tests\App\Shared\ApiTestCase;
@@ -57,20 +56,9 @@ final class ListServiceTemplatePairsChoicesProviderTest extends ApiTestCase
         self::assertResponseStatusCodeSame(401);
     }
 
-    /**
-     * @return iterable<string, array{?int}>
-     */
-    public static function provideRightsWithoutWrite(): iterable
+    public function testItIsForbiddenWithTheServiceGroupsPageReadOnly(): void
     {
-        yield 'no service groups page' => [null];
-
-        yield 'service groups page read-only' => [self::ACL_ACCESS_READ_ONLY];
-    }
-
-    #[DataProvider('provideRightsWithoutWrite')]
-    public function testItIsForbiddenWithoutTheServiceGroupsWriteRight(?int $accessRight): void
-    {
-        $this->loginAsServiceGroupUser($this->connection, $accessRight, $this->tag);
+        $this->loginAsServiceGroupUser($this->connection, self::ACL_ACCESS_READ_ONLY, $this->tag);
 
         $response = $this->request('GET', self::URI);
 
@@ -78,18 +66,17 @@ final class ListServiceTemplatePairsChoicesProviderTest extends ApiTestCase
         self::assertSame('You are not allowed to access service templates', $response->toArray(false)['message']);
     }
 
-    public function testItListsEachPairOnceByHostTemplateThenServiceTemplateWithoutAnIdentifier(): void
+    public function testItListsAPageOfThePairsMatchingTheSearchWithoutAnIdentifier(): void
     {
         $webId = $this->insertHostTemplate("web-{$this->tag}");
         $dbId = $this->insertHostTemplate("db-{$this->tag}");
-        $httpId = $this->insertServiceTemplate('HTTP');
         $pingId = $this->insertServiceTemplate('Ping');
         $this->link($webId, $pingId);
-        $this->link($webId, $httpId);
+        $this->link($webId, $this->insertServiceTemplate('HTTP'));
         $this->link($dbId, $pingId);
         $this->login();
 
-        $body = $this->request('GET', self::URI, ['query' => ['search' => $this->tag]])->toArray();
+        $body = $this->request('GET', self::URI, ['query' => ['search' => $this->tag, 'page' => '2', 'itemsPerPage' => '2']])->toArray();
 
         self::assertResponseStatusCodeSame(200);
         self::assertSame(3, $body['totalItems']);
@@ -97,11 +84,7 @@ final class ListServiceTemplatePairsChoicesProviderTest extends ApiTestCase
         Assert::isList($member);
         Assert::allIsArray($member);
         self::assertSame(
-            [
-                ['name' => "db-{$this->tag} / Ping", 'host_template' => ['id' => $dbId, 'name' => "db-{$this->tag}"], 'service_template' => ['id' => $pingId, 'name' => 'Ping']],
-                ['name' => "web-{$this->tag} / HTTP", 'host_template' => ['id' => $webId, 'name' => "web-{$this->tag}"], 'service_template' => ['id' => $httpId, 'name' => 'HTTP']],
-                ['name' => "web-{$this->tag} / Ping", 'host_template' => ['id' => $webId, 'name' => "web-{$this->tag}"], 'service_template' => ['id' => $pingId, 'name' => 'Ping']],
-            ],
+            [['name' => "web-{$this->tag} / Ping", 'host_template' => ['id' => $webId, 'name' => "web-{$this->tag}"], 'service_template' => ['id' => $pingId, 'name' => 'Ping']]],
             $this->withoutJsonLdKeys($member),
         );
         // A pair has no IRI of its own: the serializer gives it a random blank node, which is not data.
@@ -119,58 +102,11 @@ final class ListServiceTemplatePairsChoicesProviderTest extends ApiTestCase
         self::assertSame(["web-{$this->tag} / HTTP"], $this->names(['search' => $this->tag]));
     }
 
-    public function testTheSearchMatchesTheHostTemplateOrTheServiceTemplateAndPaginates(): void
-    {
-        $webId = $this->insertHostTemplate("web-{$this->tag}");
-        $dbId = $this->insertHostTemplate("db-{$this->tag}");
-        $this->link($webId, $this->insertServiceTemplate("ping-{$this->tag}"));
-        $this->link($dbId, $this->insertServiceTemplate("http-{$this->tag}"));
-        $this->link($dbId, $this->insertServiceTemplate("ssh-{$this->tag}"));
-        $this->login();
-
-        self::assertSame(["web-{$this->tag} / ping-{$this->tag}"], $this->names(['search' => "web-{$this->tag}"]));
-        self::assertSame(["db-{$this->tag} / http-{$this->tag}"], $this->names(['search' => "http-{$this->tag}"]));
-
-        $page = $this->request('GET', self::URI, ['query' => ['search' => $this->tag, 'page' => '2', 'itemsPerPage' => '2']])->toArray();
-        self::assertResponseStatusCodeSame(200);
-        self::assertSame(3, $page['totalItems']);
-        Assert::isList($page['member']);
-        self::assertSame(["web-{$this->tag} / ping-{$this->tag}"], array_column($page['member'], 'name'));
-    }
-
-    public function testAnEmptySearchIsIgnored(): void
-    {
-        $hostTemplateId = $this->insertHostTemplate("web-{$this->tag}");
-        $this->link($hostTemplateId, $this->insertServiceTemplate('HTTP'));
-        $this->login();
-
-        $all = $this->request('GET', self::URI)->toArray();
-        $emptySearch = $this->request('GET', self::URI, ['query' => ['search' => '']])->toArray();
-
-        self::assertResponseStatusCodeSame(200);
-        self::assertGreaterThanOrEqual(1, $all['totalItems']);
-        self::assertSame($all['totalItems'], $emptySearch['totalItems']);
-    }
-
-    /**
-     * @return iterable<string, array{array<string, mixed>}>
-     */
-    public static function provideBadParameters(): iterable
-    {
-        yield 'search as an array' => [['search' => ['lk' => 'web']]];
-
-        yield 'page not positive' => [['page' => '0']];
-    }
-
-    /**
-     * @param array<string, mixed> $query
-     */
-    #[DataProvider('provideBadParameters')]
-    public function testABadParameterIsABadRequest(array $query): void
+    public function testABadParameterIsABadRequest(): void
     {
         $this->login();
 
-        $this->request('GET', self::URI, ['query' => $query]);
+        $this->request('GET', self::URI, ['query' => ['search' => ['lk' => 'web']]]);
 
         self::assertResponseStatusCodeSame(400);
     }

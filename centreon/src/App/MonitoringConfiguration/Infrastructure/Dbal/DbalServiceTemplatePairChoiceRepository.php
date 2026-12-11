@@ -23,14 +23,13 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
-use App\MonitoringConfiguration\Domain\Model\ServiceTemplatePairChoice;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplatePairChoice\ServiceTemplatePairChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceTemplatePairChoiceCriteria;
 use App\MonitoringConfiguration\Domain\Repository\ServiceTemplatePairChoiceRepository;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
-use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\QueryBuilder;
@@ -60,7 +59,40 @@ final readonly class DbalServiceTemplatePairChoiceRepository extends DbalReposit
     ) {
     }
 
-    public function findAll(ServiceTemplatePairChoiceCriteria $criteria): \IteratorAggregate&\Countable
+    public function findAll(ServiceTemplatePairChoiceCriteria $criteria): Collection
+    {
+        $qb = $this->matching($criteria)
+            ->select('ht.host_id', 'ht.host_name', 'st.service_id', 'st.service_description')
+            // A link row may be duplicated: a pair is offered once.
+            ->groupBy('ht.host_id', 'st.service_id')
+            // The ids make the page order deterministic between two equal names.
+            ->orderBy('ht.host_name')
+            ->addOrderBy('st.service_description')
+            ->addOrderBy('ht.host_id')
+            ->addOrderBy('st.service_id');
+        if (($pagination = $criteria->getPagination()) instanceof Pagination) {
+            $this->applyPagination($qb, $pagination);
+        }
+
+        /** @var list<RowTypeAlias> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        return new Collection(
+            array_map(fn (array $row): ServiceTemplatePairChoice => $this->transformer->transform($row), $rows),
+            ServiceTemplatePairChoice::class,
+        );
+    }
+
+    public function countAll(ServiceTemplatePairChoiceCriteria $criteria): int
+    {
+        // A link row may be duplicated: a pair counts once.
+        return $this->countMatching($this->matching($criteria), 'COUNT(DISTINCT ht.host_id, st.service_id)');
+    }
+
+    /**
+     * The query of the offered pairs, without its selection, grouping, order or page.
+     */
+    private function matching(ServiceTemplatePairChoiceCriteria $criteria): QueryBuilder
     {
         $qb = $this->connection->createQueryBuilder();
         $qb->from('host_service_relation', 'hsr')
@@ -78,46 +110,6 @@ final readonly class DbalServiceTemplatePairChoiceRepository extends DbalReposit
             ));
         }
 
-        $pagination = $criteria->getPagination();
-        if (! $pagination instanceof Pagination) {
-            return $this->createChoices($this->selectAndSort($qb));
-        }
-
-        // A link row may be duplicated: a pair counts once.
-        $count = $this->countMatching($qb, 'COUNT(DISTINCT ht.host_id, st.service_id)');
-        $this->selectAndSort($qb);
-        $this->applyPagination($qb, $pagination);
-
-        return new InMemoryPaginator(
-            items: $this->createChoices($qb),
-            totalItems: $count,
-            currentPage: $pagination->page,
-            itemsPerPage: $pagination->itemsPerPage,
-        );
-    }
-
-    private function selectAndSort(QueryBuilder $qb): QueryBuilder
-    {
-        return $qb->select('ht.host_id', 'ht.host_name', 'st.service_id', 'st.service_description')
-            ->groupBy('ht.host_id', 'st.service_id')
-            // The ids make the page order deterministic between two equal names.
-            ->orderBy('ht.host_name')
-            ->addOrderBy('st.service_description')
-            ->addOrderBy('ht.host_id')
-            ->addOrderBy('st.service_id');
-    }
-
-    /**
-     * @return Collection<ServiceTemplatePairChoice>
-     */
-    private function createChoices(QueryBuilder $qb): Collection
-    {
-        /** @var list<RowTypeAlias> $rows */
-        $rows = $qb->executeQuery()->fetchAllAssociative();
-
-        return new Collection(
-            array_map(fn (array $row): ServiceTemplatePairChoice => $this->transformer->transform($row), $rows),
-            ServiceTemplatePairChoice::class,
-        );
+        return $qb;
     }
 }
