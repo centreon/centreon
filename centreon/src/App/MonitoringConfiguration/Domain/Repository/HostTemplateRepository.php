@@ -42,23 +42,14 @@ interface HostTemplateRepository
 
     /**
      * Every requested id's name, for bulk display purposes (e.g. a sibling aggregate that only
-     * references a host template by id). An id absent from the result no longer exists.
+     * references a host template by id), exactly as stored. An id absent from the result no longer exists, or is
+     * a host template without a name.
      *
      * @param Collection<HostTemplateId> $ids
      *
      * @return Collection<HostTemplateName> indexed by host template id
      */
     public function findNamesByIds(Collection $ids): Collection;
-
-    /**
-     * The names exactly as stored, for display. Never returns a host; a host template without a name is absent. Not
-     * scoped by ACL.
-     *
-     * @param Collection<HostTemplateId> $ids
-     *
-     * @return array<int, string> indexed by id
-     */
-    public function findStoredNamesByIds(Collection $ids): array;
 
     /**
      * Every requested host's icon inherited from its template chain, resolved like legacy
