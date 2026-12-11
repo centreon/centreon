@@ -27,6 +27,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Command\CommandId;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplate;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateName;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostTemplateCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalHostTemplateRepository;
@@ -435,7 +436,7 @@ final class DbalHostTemplateRepositoryTest extends KernelTestCase
         self::assertCount(0, $names);
     }
 
-    public function testFindStoredNamesByIdsReturnsTheTemplateNamesAsStoredAndLeavesOutTheNamelessOnes(): void
+    public function testFindNamesByIdsReturnsTheTemplateNamesAsStoredAndLeavesOutTheNamelessOnes(): void
     {
         $templateId = $this->insertHostTemplate(" tpl {$this->tag}");
         $emptyId = $this->insertHostTemplate('');
@@ -445,16 +446,14 @@ final class DbalHostTemplateRepositoryTest extends KernelTestCase
 
         self::assertSame(
             [$templateId => " tpl {$this->tag}"],
-            $this->repository->findStoredNamesByIds(new Collection(
-                array_map(static fn (int $id): HostTemplateId => new HostTemplateId($id), [$templateId, $emptyId, $nullId, $regularHostId]),
-                HostTemplateId::class,
-            )),
+            array_map(
+                static fn (HostTemplateName $name): string => $name->value,
+                $this->repository->findNamesByIds(new Collection(
+                    array_map(static fn (int $id): HostTemplateId => new HostTemplateId($id), [$templateId, $emptyId, $nullId, $regularHostId]),
+                    HostTemplateId::class,
+                ))->toArray(),
+            ),
         );
-    }
-
-    public function testFindStoredNamesByIdsReturnsNothingForNoIds(): void
-    {
-        self::assertSame([], $this->repository->findStoredNamesByIds(new Collection([], HostTemplateId::class)));
     }
 
     public function testFindAllRestrictsToAccessibleSeveritiesForARestrictedActor(): void

@@ -648,12 +648,21 @@ final readonly class DbalResourceAccessRepository implements ResourceAccessRepos
 
     public function findRulesByServiceGroup(ServiceGroupId $serviceGroupId): Collection
     {
+        // A rule holds the group through a dataset listing it, or through a dataset granting all service groups:
+        // that one carries the acl_resources.all_servicegroups flag and no relation row.
         $qb = $this->connection->createQueryBuilder();
+        $serviceGroupIdParameter = $qb->createNamedParameter($serviceGroupId->value, ParameterType::INTEGER);
         $qb->select('DISTINCT ag.acl_group_id', 'ag.acl_group_name')
-            ->from('acl_resources_sg_relations', 'arsr')
-            ->innerJoin('arsr', 'acl_res_group_relations', 'argr', 'argr.acl_res_id = arsr.acl_res_id')
+            ->from('acl_res_group_relations', 'argr')
             ->innerJoin('argr', 'acl_groups', 'ag', 'ag.acl_group_id = argr.acl_group_id AND ag.cloud_specific = 1')
-            ->where($qb->expr()->eq('arsr.sg_id', $qb->createNamedParameter($serviceGroupId->value, ParameterType::INTEGER)))
+            ->innerJoin('argr', 'acl_resources', 'res', 'res.acl_res_id = argr.acl_res_id')
+            ->where($qb->expr()->or(
+                "res.all_servicegroups = '1'",
+                "EXISTS (
+                    SELECT 1 FROM acl_resources_sg_relations arsr
+                    WHERE arsr.acl_res_id = argr.acl_res_id AND arsr.sg_id = {$serviceGroupIdParameter}
+                )",
+            ))
             ->andWhere("ag.acl_group_name IS NOT NULL AND ag.acl_group_name != ''")
             ->orderBy('ag.acl_group_name')
             ->addOrderBy('ag.acl_group_id');
