@@ -61,7 +61,10 @@ import {
 } from '../translatedLabels';
 import { toGraphWidget } from './toGraphWidget';
 
-/** Beyond this many metrics of one name on the selected hosts, the exact selection is not worked out. */
+/**
+ * Beyond this many metrics of one name on the selected hosts, listing them for the exclusions of toGraphWidget would
+ * take too many requests: the user is asked to narrow the selection instead.
+ */
 const maxMetricsPerName = 2000;
 
 interface Props {
@@ -69,9 +72,11 @@ interface Props {
   title: string;
 }
 
+/** The mutation resolves, rather than rejects, with a ResponseError when the request fails. */
 const isError = <T,>(value: T | ResponseError): value is ResponseError =>
   (value as ResponseError).isError === true;
 
+/** The payload creating an empty dashboard, refreshed with the global setting. */
 interface NewDashboard {
   description: null;
   name: string;
@@ -80,9 +85,10 @@ interface NewDashboard {
 }
 
 /**
- * Picks a dashboard the user may edit, or names a new one, then opens it in
- * edit mode with the chart on display added as a graph widget: the user saves
- * the dashboard to keep it.
+ * The "Add to dashboard" dialog: picks a dashboard the user may edit, or names a new one (created at once, empty),
+ * then opens it in edit mode with the chart on display added as a graph widget; the user saves the dashboard to keep
+ * the widget. The widget is handed over through session storage (requestWidgetAddition), since the dashboard page
+ * cannot receive router state. Warns first when the widget cannot look like the chart.
  */
 const AddToDashboardDialog = ({ onClose, title }: Props): JSX.Element => {
   const { t } = useTranslation();
@@ -95,7 +101,7 @@ const AddToDashboardDialog = ({ onClose, title }: Props): JSX.Element => {
   const display = useAtomValue(displayAtom);
   const metricIds = metrics.map(({ id }) => id);
   const mainType = getMainType(display, metricIds);
-  // the widget has neither per-curve styles nor intervals
+  // the widget has neither per-curve styles nor sampling intervals, while bars here are always sampled
   const looksDifferent =
     mainType.isMixed ||
     display.interval !== 'auto' ||
@@ -133,7 +139,7 @@ const AddToDashboardDialog = ({ onClose, title }: Props): JSX.Element => {
     editableDashboards.length > 0 || debouncedSearch !== '';
   const actualTarget = hasEditableDashboard ? target : 'new';
 
-  // the payload is the new dashboard, the response its id
+  // useMutationQuery types the payload and the response alike: the payload is the new dashboard, the response its id
   const createDashboard = useMutationQuery<
     { id: number } | NewDashboard,
     undefined
@@ -159,7 +165,7 @@ const AddToDashboardDialog = ({ onClose, title }: Props): JSX.Element => {
       }
     });
 
-    // the request reported its error itself; decoded, a response holds the id
+    // a failed request has shown its error in a snackbar; a successful one was decoded by createdDashboardDecoder
     return isError(created) ? null : (created as { id: number }).id;
   };
 
@@ -171,6 +177,7 @@ const AddToDashboardDialog = ({ onClose, title }: Props): JSX.Element => {
     setIsWorking(true);
 
     try {
+      // the metrics of the same names on the same hosts, which the widget would draw too unless excluded
       const candidates = await fetchMetricsOnHostsByName({
         hostIds: [...new Set(metrics.map(({ hostId }) => hostId))],
         limit: maxMetricsPerName,

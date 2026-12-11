@@ -30,6 +30,7 @@ interface TrendChartProps {
   unit: dayjs.ManipulateType;
 }
 
+/** One period of the trends view: its own request, chart and status bars, read-only (no zoom, no time shift). */
 const TrendChart = ({
   amount,
   unit,
@@ -41,7 +42,7 @@ const TrendChart = ({
   const { format } = useLocaleDateTimeFormat();
   const showThresholds = useAtomValue(showThresholdsAtom);
 
-  // as of the moment the view opened: the four charts stay comparable
+  // Resolved once, when the view opens: the four charts end at the same moment and do not move as time passes.
   const { start, end } = useMemo(() => {
     const now = dayjs();
 
@@ -85,9 +86,9 @@ const TrendChart = ({
 };
 
 /**
- * The chart on display over four periods, one under the other, to compare
- * the short term with the long term. "Back" returns to the chart and the
- * period it had.
+ * "Analyze trends": the selected metrics over four fixed periods, one under the other, to compare the short term with
+ * the long term, with the current display and thresholds switch. "Back" returns to the chart and its period, which
+ * this view leaves untouched.
  */
 const TrendsView = (): JSX.Element => {
   const { t } = useTranslation();
@@ -132,7 +133,7 @@ const TrendsView = (): JSX.Element => {
             <TrendChart
               {...period}
               metricIds={metricIds}
-              // the four charts draw the same metrics: one tells those no longer available
+              // the four charts draw the same metrics: only the first deselects and reports those no longer available
               reportsMissingMetrics={index === 0}
             />
           </Fragment>

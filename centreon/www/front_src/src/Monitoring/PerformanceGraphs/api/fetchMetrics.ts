@@ -1,3 +1,7 @@
+/**
+ * Metric lookups that are not tied to a component render, so plain promises over customFetch rather than
+ * useFetchQuery: they run once, on a click, and may span several pages.
+ */
 import {
   customFetch,
   type ListingModel,
@@ -12,10 +16,12 @@ import {
   performanceBaseEndpoint
 } from './endpoints';
 
+/** customFetch resolves, rather than rejects, with a ResponseError when the request fails. */
 const isError = (
   value: ListingModel<PerformanceMetric> | ResponseError
 ): value is ResponseError => (value as ResponseError).isError === true;
 
+/** One page of metrics; a failed request throws MetricsRequestError with the message of the API. */
 const fetchPage = async ({
   hostIds,
   metricIds,
@@ -46,9 +52,8 @@ const chunk = <T>(items: Array<T>, size: number): Array<Array<T>> =>
   );
 
 /**
- * The metrics of the given ids the user may still see, in the order of the
- * ids: the others are left out, as the API answers alike for a metric that
- * is gone and one that is no longer granted.
+ * The metrics of the given ids the user may still see, in the order of the ids, asked for in batches of a page. The
+ * others are left out without telling why: the API answers alike for a metric deleted and one no longer granted.
  */
 export const fetchMetricsByIds = async (
   metricIds: Array<number>
@@ -69,11 +74,13 @@ export const fetchMetricsByIds = async (
   });
 };
 
+/** More metrics match than the caller's limit: working out the exact list would take too many requests. */
 export class TooManyMetricsError extends Error {}
 
 /** The API refused to list the metrics: its message says why, for the user. */
 export class MetricsRequestError extends Error {}
 
+/** Every page of the metrics of the hosts whose name contains `name`, or TooManyMetricsError past `limit`. */
 const fetchAllPages = async ({
   hostIds,
   name,
@@ -101,10 +108,9 @@ const fetchAllPages = async ({
 };
 
 /**
- * The metrics of the given hosts the user may see that bear one of the given
- * names, up to `limit` per name: beyond it, TooManyMetricsError, rather than
- * an endless series of requests. The API searches names by "contains": the
- * exact ones are kept.
+ * The metrics of the given hosts the user may see that bear exactly one of the given names, up to `limit` per name:
+ * past it, TooManyMetricsError rather than an open-ended series of requests. The API filters names with "contains",
+ * so "cpu" also returns "cpu_steal": only exact matches are kept.
  */
 export const fetchMetricsOnHostsByName = async ({
   hostIds,

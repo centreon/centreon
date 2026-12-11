@@ -1,4 +1,4 @@
-/** How long one point of the chart lasts: 'auto' draws the data as stored. */
+/** How long one point of the chart lasts: 'auto' draws the data as stored, at the step of the RRD files. */
 export type SamplingInterval =
   | 'auto'
   | '5m'
@@ -14,21 +14,23 @@ export type SamplingInterval =
 /** How the stored values of one interval are summed up into one point. */
 export type SamplingAggregation = 'avg' | 'min' | 'max';
 
+/** How one curve is drawn. */
 export type SeriesType = 'line' | 'area' | 'bar' | 'stacked-bar';
 
-/** 'template' draws each curve as its curve template says. */
+/** How every curve is drawn by default; 'template' draws each one as its curve template says (line, area, stack). */
 export type ChartType = 'template' | SeriesType;
 
+/** How lines join their points: smooth, straight or in steps; ignored by bars. */
 export type CurveShape = 'natural' | 'linear' | 'step';
 
-/** A curve drawn differently from the rest of the chart. */
+/** A curve drawn differently from the rest of the chart, set from the display menu or by right-clicking its legend. */
 export interface SeriesDisplay {
   curve: CurveShape;
   metricId: number;
   type: SeriesType;
 }
 
-/** How the chart is drawn, as saved with a graph. */
+/** How the chart is drawn, Grafana-like; saved with a graph and mapped as closely as possible to a dashboard widget. */
 export interface GraphDisplay {
   aggregation: SamplingAggregation;
   /** The interval of the bar curves: Auto fits it to the period. */
@@ -42,6 +44,7 @@ export interface GraphDisplay {
   type: ChartType;
 }
 
+/** The chart as the curve templates and the stored data draw it; "Reset" comes back to it. */
 export const defaultDisplay: GraphDisplay = {
   aggregation: 'avg',
   barInterval: 'auto',
@@ -52,6 +55,7 @@ export const defaultDisplay: GraphDisplay = {
   type: 'template'
 };
 
+/** The fixed intervals, finest first: getBarInterval relies on that order. */
 export const fixedIntervals: Array<Exclude<SamplingInterval, 'auto'>> = [
   '5m',
   '15m',

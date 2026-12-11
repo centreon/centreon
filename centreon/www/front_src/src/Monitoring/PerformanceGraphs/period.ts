@@ -30,17 +30,22 @@ export interface Period {
   start: string;
 }
 
+/** A period ending now, offered as a button above the chart. */
 export interface RelativePeriod {
+  /** With `unit`, how far back from now the period starts, in dayjs terms. */
   amount: number;
   /** The closest "time period" option of the dashboard graph widget, in hours. */
   dashboardHours: number;
+  /** Stable key, stored in saved graphs as `time_period`. */
   id: string;
+  /** Full label, for tooltips and the saved graphs list. */
   largeName: string;
+  /** Short label of the button. */
   name: string;
   unit: ManipulateType;
 }
 
-/** The relative periods offered, as on the former PHP Graphs page. The API accepts up to 400 days. */
+/** The relative periods offered, as on the former PHP Graphs page; all fit within maxPeriodDays. */
 export const relativePeriods: Array<RelativePeriod> = [
   {
     amount: 3,
@@ -100,14 +105,19 @@ export const relativePeriods: Array<RelativePeriod> = [
   }
 ];
 
+/** The period the page opens on the first time, and the fallback for an unknown id. */
 export const defaultRelativePeriodId = 'last_24_h';
 
+/** The relative period of the given id, if it is one; undefined for null, which marks a fixed range. */
 export const findRelativePeriod = (
   id: string | null | undefined
 ): RelativePeriod | undefined =>
   relativePeriods.find((period) => period.id === id);
 
-/** A relative period as of now; an unknown id gives the default period. */
+/**
+ * The dates of a relative period ending at `now`. An unknown id, such as one saved by a later version, gives the
+ * default period rather than an error.
+ */
 export const resolveRelativePeriod = (
   id: string | null | undefined,
   now: Date = new Date()
@@ -124,6 +134,7 @@ export const resolveRelativePeriod = (
   };
 };
 
+/** A fixed range, as picked in the calendar, zoomed into or reached by a deep link: `id` is null. */
 export const toCustomPeriod = ({
   start,
   end
@@ -136,7 +147,7 @@ export const toCustomPeriod = ({
   start: start.toISOString()
 });
 
-/** The periods "Analyze trends" stacks, shortest first. */
+/** The periods "Analyze trends" stacks, shortest first, to compare the short term with the long term. */
 export const trendPeriods: Array<
   Pick<RelativePeriod, 'amount' | 'largeName' | 'unit'>
 > = [

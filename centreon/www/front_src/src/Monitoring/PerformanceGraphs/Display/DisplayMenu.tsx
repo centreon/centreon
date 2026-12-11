@@ -66,6 +66,7 @@ interface Props {
   periodSeconds: number;
 }
 
+/** A titled block of the menu, with an optional hint below. */
 const Section = ({
   title,
   children,
@@ -88,7 +89,7 @@ const Section = ({
   </section>
 );
 
-/** Selected as the period buttons are: in the primary colour. */
+/** Selected options filled with the primary colour, like the period buttons, rather than the faint MUI default. */
 const selectedSx = {
   '& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover':
     {
@@ -110,6 +111,10 @@ const toggleGroupSx = {
   width: '100%'
 };
 
+/**
+ * Auto and every fixed interval; those that do not suit the period are disabled, with the reason as tooltip, rather
+ * than hidden, so that the list stays the same from one period to another.
+ */
 const IntervalPicker = ({
   value,
   onChange,
@@ -176,8 +181,9 @@ const IntervalPicker = ({
 };
 
 /**
- * How the chart is drawn, Grafana-like: one style for every curve, overridden curve by curve, and the points
- * summed up per interval, the lines and the bars each at their own.
+ * The "Display" popover, Grafana-like: one chart type and line shape for every curve, overridden curve by curve, and
+ * the sampling interval and aggregation, lines and bars each at their own interval. Writes displayAtom; the chart
+ * redraws as options change, without an apply button.
  */
 const DisplayMenu = ({ periodSeconds }: Props): JSX.Element => {
   const { t } = useTranslation();
@@ -190,11 +196,13 @@ const DisplayMenu = ({ periodSeconds }: Props): JSX.Element => {
 
   const lineInterval = getLineInterval(display, periodSeconds);
   const showsBars = hasBars(display, metricIds);
+  // computed as the chart does, to name the interval Auto resolves to
   const barInterval = getBarSamplingInterval(
     display,
     periodSeconds,
     getMaxBars(window.innerWidth)
   );
+  // the aggregation only matters when some points are summed up: disabled otherwise, with a hint saying why
   const isSampled = lineInterval !== 'auto' || showsBars;
   const isCustomized =
     JSON.stringify(display) !== JSON.stringify(defaultDisplay);
@@ -361,6 +369,7 @@ const DisplayMenu = ({ periodSeconds }: Props): JSX.Element => {
                       <ToggleButtonGroup
                         aria-label={label}
                         exclusive
+                        // clicking the selected type again unselects it: the curve goes back to the chart style
                         onChange={(_event, type: SeriesType | null): void => {
                           setDisplay(
                             type

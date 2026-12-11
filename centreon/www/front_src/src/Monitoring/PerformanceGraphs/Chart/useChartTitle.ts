@@ -8,8 +8,9 @@ import { labelMetaServices, labelMetricsOnHosts } from '../translatedLabels';
 import { getChartTitle } from './toLineChartData';
 
 /**
- * The name of the saved graph on display, else "host · service" for the
- * metrics of a single service, else how many metrics on how many hosts.
+ * The title of the chart, also the default name when saving it or adding it to a dashboard: the name of the saved
+ * graph on display, else "host · service" for the metrics of a single service, else how many metrics on how many
+ * hosts.
  */
 const useChartTitle = (data?: PerformanceData): string => {
   const { t } = useTranslation();

@@ -9,7 +9,10 @@ import {
 } from '../api/endpoints';
 import type { PerformanceData } from '../models';
 
-/** The ids the API reports in "[metric_id] Metrics not found: 12, 13." */
+/**
+ * The ids of the 422 "Metrics not found: 12, 13." the API returns when some requested metrics were deleted or are no
+ * longer granted; empty for any other error.
+ */
 export const getMissingMetricIds = (message?: string): Array<number> => {
   const ids = /Metrics not found: ([\d, ]+)\./.exec(message ?? '')?.[1];
 
@@ -33,10 +36,16 @@ interface ChartData {
   missingMetricIds: Array<number>;
 }
 
-/** The errors shown in place of the chart rather than in a snackbar. */
+/**
+ * The errors shown in place of the chart rather than in the default snackbar: the chart is left empty, so its reason
+ * belongs where the chart would be. 422 is also how missing metrics come back, which the caller reports itself.
+ */
 const errorsShownInChart = [400, 403, 404, 422, 500, 502, 503, 504];
 
-/** The series of the given metrics over a period, sampled as asked; nothing is asked for without a metric. */
+/**
+ * The series of the given metrics over a period, sampled as asked; nothing is requested without a metric or a period.
+ * While a new request runs, the previous data stays drawn (placeholderData) so that the chart does not flash empty.
+ */
 const useChartData = ({
   metricIds,
   start,
@@ -67,8 +76,8 @@ const useChartData = ({
 
   const missingMetricIds = getMissingMetricIds(error?.message);
 
-  // A failed request draws nothing rather than the chart of the previous request. Metrics no longer available are
-  // deselected, which asks again: that is no error to show.
+  // A failed request draws nothing rather than the chart of the previous request. Missing metrics are not an error
+  // to show: the caller deselects them, which sends a new request for the others.
   const shownError =
     canDraw && error && missingMetricIds.length === 0
       ? error.message

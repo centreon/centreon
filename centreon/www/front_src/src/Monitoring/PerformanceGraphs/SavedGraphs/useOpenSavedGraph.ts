@@ -21,8 +21,10 @@ import {
 import { getSavedGraphPeriod } from './savedGraphState';
 
 /**
- * Draws a saved graph: its metrics are looked up again, and the ones the user
- * may no longer see are left out, with a warning.
+ * Returns a function that draws a saved graph in place of the current chart: selection, period, display, and
+ * currentSavedGraphAtom so that "Save" updates it. Its metrics are looked up again, since some may have been deleted
+ * or no longer granted: those are left out with a warning, and the graph is flagged incomplete so that it can only be
+ * saved as a new one.
  */
 const useOpenSavedGraph = (): ((graph: SavedGraph) => Promise<void>) => {
   const { t } = useTranslation();

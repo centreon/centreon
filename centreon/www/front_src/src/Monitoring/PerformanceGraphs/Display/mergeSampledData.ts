@@ -1,6 +1,6 @@
 import type { PerformanceData, PerformanceMetric } from '../models';
 
-/** The index of the time closest to the given one, among times in ascending order. */
+/** The index of the time closest to the given one, by binary search among times in ascending order. */
 const closestIndex = (times: Array<number>, time: number): number => {
   let low = 0;
   let high = times.length - 1;
@@ -17,9 +17,10 @@ const closestIndex = (times: Array<number>, time: number): number => {
 };
 
 /**
- * One chart out of the lines, drawn at their own interval, and the bars, drawn at a coarser one: the chart shares
- * one time axis between its curves, so each bar is placed at the time of the lines closest to the middle of its
- * interval, and the curves keep the order the user picked them in.
+ * Merges the lines, sampled at their own interval, and the bars, sampled at a coarser one, into one PerformanceData.
+ * LineChart has a single time axis, so the axis of the lines is kept and each bar is placed at the line time closest
+ * to the middle of its interval, the other slots of the bar series being null. The curves keep the order the user
+ * picked them in. Either side alone is returned as is.
  */
 export const mergeSampledData = ({
   lines,
@@ -49,7 +50,7 @@ export const mergeSampledData = ({
   const positions = bars.times.map((time) => {
     const middle = Date.parse(time) + halfBar;
 
-    // an interval whose middle is off the period of the lines is not drawn
+    // a bar whose middle falls more than a step outside the lines has no slot to go to: it is not drawn
     return middle < first || middle > last
       ? null
       : closestIndex(lineTimes, middle);
@@ -77,7 +78,10 @@ export const mergeSampledData = ({
   };
 };
 
-/** The metrics drawn that the chart has no series for: no data is stored for them yet. */
+/**
+ * The selected metrics the response has no series for, as the API leaves out a metric with no data stored yet, to
+ * tell the user rather than leave them looking for a curve.
+ */
 export const getMetricsWithoutData = (
   metrics: Array<PerformanceMetric>,
   data?: PerformanceData

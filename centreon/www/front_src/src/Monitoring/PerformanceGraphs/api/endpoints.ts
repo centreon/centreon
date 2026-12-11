@@ -2,7 +2,7 @@ import { buildListingEndpoint } from '@centreon/ui';
 
 import type { SamplingAggregation, SamplingInterval } from '../Display/models';
 
-/** The Performance graphs operations are served by API Platform, under /api. */
+/** The Performance graphs operations are served by API Platform, under /api rather than the legacy /api/latest. */
 export const performanceBaseEndpoint = './api';
 
 export const hostsEndpoint = '/monitoring/performance/hosts';
@@ -15,6 +15,10 @@ interface QueryParameter {
   value: string | number;
 }
 
+/**
+ * Builds the query string by hand: API Platform filters repeat a key per value (`host_id[in][]=1&host_id[in][]=2`),
+ * which the Centreon listing helpers, built for the legacy `search` JSON parameter, do not produce.
+ */
 const toQueryString = (parameters: Array<QueryParameter>): string =>
   parameters
     .map(
@@ -23,9 +27,11 @@ const toQueryString = (parameters: Array<QueryParameter>): string =>
     )
     .join('&');
 
+/** An `in` filter on ids, one parameter per id. */
 const idList = (name: string, ids: Array<number>): Array<QueryParameter> =>
   ids.map((id) => ({ name: `${name}[in][]`, value: id }));
 
+/** A "contains" filter on a name, sent only when the search holds something. */
 const nameFilter = (name: string, search: string): Array<QueryParameter> =>
   search.trim() === '' ? [] : [{ name: `${name}[lk]`, value: search.trim() }];
 
@@ -34,6 +40,7 @@ interface ListParameters {
   search: string;
 }
 
+/** First page of the hosts the user may draw metrics of, filtered by name. */
 export const getHostsEndpoint = ({
   search,
   itemsPerPage
@@ -44,6 +51,7 @@ export const getHostsEndpoint = ({
     { name: 'itemsPerPage', value: itemsPerPage }
   ])}`;
 
+/** First page of the services of the selected hosts, filtered by name. */
 export const getServicesEndpoint = ({
   search,
   itemsPerPage,
@@ -56,6 +64,7 @@ export const getServicesEndpoint = ({
     { name: 'itemsPerPage', value: itemsPerPage }
   ])}`;
 
+/** First page of the metrics of the selected services (performance service ids), filtered by name. */
 export const getMetricsEndpoint = ({
   search,
   itemsPerPage,
@@ -68,20 +77,7 @@ export const getMetricsEndpoint = ({
     { name: 'itemsPerPage', value: itemsPerPage }
   ])}`;
 
-export const getServicesByNameEndpoint = ({
-  hostName,
-  serviceName
-}: {
-  hostName: string;
-  serviceName: string;
-}): string =>
-  `${servicesEndpoint}?${toQueryString([
-    ...nameFilter('host_name', hostName),
-    ...nameFilter('name', serviceName),
-    { name: 'page', value: 1 },
-    { name: 'itemsPerPage', value: 100 }
-  ])}`;
-
+/** How the API cuts the period into intervals and sums each one up into one point. */
 export interface Sampling {
   aggregation: SamplingAggregation;
   interval: SamplingInterval;
@@ -89,6 +85,10 @@ export interface Sampling {
   timezone: string;
 }
 
+/**
+ * The series of the given metrics over a period. 'auto', the data as stored, is the default of the API: the sampling
+ * parameters are sent only for a fixed interval.
+ */
 export const getDataEndpoint = ({
   metricIds,
   start,
@@ -118,9 +118,13 @@ export const savedGraphsEndpoint = '/monitoring/performance/saved_graphs';
 export const getSavedGraphEndpoint = (id: number): string =>
   `${savedGraphsEndpoint}/${id}`;
 
-/** The most items one page of the API holds. */
+/** The most items API Platform returns in one page; larger lists are read page by page. */
 export const maxItemsPerPage = 100;
 
+/**
+ * One page of metrics filtered by ids, hosts, resource names or metric name, used to look metrics up outside the
+ * picker: opening a saved graph, a deep link, adding to a dashboard.
+ */
 export const getMetricsPageEndpoint = ({
   metricIds = [],
   hostIds = [],
@@ -144,10 +148,10 @@ export const getMetricsPageEndpoint = ({
     { name: 'itemsPerPage', value: maxItemsPerPage }
   ])}`;
 
-/** Dashboards are served by the legacy API, under /api/latest. */
+/** Dashboards are served by the legacy API, under /api/latest, with its own listing format. */
 export const dashboardsEndpoint = './api/latest/configuration/dashboards';
 
-/** The dashboards whose name contains the search, the first 100 by name. */
+/** The dashboards whose name matches the search, the first 100 by name: enough for an autocomplete. */
 export const getDashboardsEndpoint = (search: string): string =>
   buildListingEndpoint({
     baseEndpoint: dashboardsEndpoint,
@@ -164,6 +168,7 @@ export const getDashboardsEndpoint = (search: string): string =>
 
 export const statusHistoryEndpoint = '/monitoring/performance/status_history';
 
+/** The hard states of the given services (performance service ids) over the chart period. */
 export const getStatusHistoryEndpoint = ({
   serviceIds,
   start,

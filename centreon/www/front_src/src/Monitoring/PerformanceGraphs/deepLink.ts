@@ -1,7 +1,11 @@
+/**
+ * URLs that open the Performance graphs page on given resources and dates: parsed by the page, built by other pages
+ * such as the graph tab of Resource Status.
+ */
 import routeMap from '../../reactRoutes/routeMap';
 import { maxPeriodDays } from './models';
 
-/** The route of the page, as the menu and links name it. */
+/** The route of the page, also used to check that the user may open it before linking to it. */
 export const performanceGraphsPath = routeMap.performanceGraphs;
 
 /** A host, every service of it, or one service of it. */
@@ -10,16 +14,17 @@ export interface ResourceName {
   serviceName?: string;
 }
 
+/** What a link asks the page to draw. */
 export interface DeepLink {
-  /** A fixed range to draw, if the link names one. */
+  /** A fixed range to draw, if the link names a valid one. */
   period: { end: Date; start: Date } | null;
   resources: Array<ResourceName>;
 }
 
-/** The most hosts and services a link may name, as the API takes them. */
+/** Kept in sync with MetricCatalogCriteria::MAX_RESOURCE_NAMES: the most resource names the API filters on. */
 export const maxLinkedResources = 50;
 
-/** An ISO 8601 date, or a Unix timestamp in seconds as old main.php links pass it. */
+/** An ISO 8601 date, or a Unix timestamp in seconds as old main.php links pass it; null if unreadable. */
 const toDate = (value: string | null): Date | null => {
   if (!value) {
     return null;
@@ -31,7 +36,10 @@ const toDate = (value: string | null): Date | null => {
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
-/** "host" or "host;service", the svc_id format of old main.php links: a service name may itself hold a ";". */
+/**
+ * Reads one "host" or "host;service" of an old main.php svc_id. Only the first ";" separates, since a service name may
+ * itself hold one.
+ */
 const fromSvcId = (value: string): ResourceName | null => {
   const separator = value.indexOf(';');
   if (separator === -1) {
@@ -50,14 +58,15 @@ const isSame = (first: ResourceName, second: ResourceName): boolean =>
   first.serviceName === second.serviceName;
 
 /**
- * What a link asks the page to draw:
- * - host=<host>&service=<service>, that service of each host named; host=<host> alone, every service of the host
- *   (repeat host for several hosts);
- * - start and end, ISO 8601 dates.
+ * Reads what a link asks the page to draw. Two formats are accepted, and may be mixed:
+ * - canonical, as getPerformanceGraphsUrl builds it: host=<host>&service=<service> draws that service on each host
+ *   named, host=<host> alone every service of the host (repeat host for several hosts); start and end are ISO 8601;
+ * - legacy, from links to the former PHP page (main.php?p=204 or 20401), which LegacyRoute redirects here with their
+ *   parameters: svc_id=<host>[;<service>], several separated by commas, start and end as Unix timestamps in seconds;
+ *   mode is ignored.
  *
- * Old main.php?p=204/20401 links are redirected here with their parameters, which are taken too:
- * svc_id=<host>[;<service>], several separated by commas, and start and end as Unix timestamps in seconds; mode is
- * ignored. At most 50 hosts and services are taken; a range the API would refuse is left out.
+ * Duplicates are dropped and at most maxLinkedResources names are kept. A range the API would refuse (reversed, before
+ * 1970 or longer than maxPeriodDays) is ignored, so the link still draws its resources over the default period.
  */
 export const parseDeepLink = (search: string): DeepLink => {
   const parameters = new URLSearchParams(search);
@@ -96,7 +105,7 @@ export const parseDeepLink = (search: string): DeepLink => {
   };
 };
 
-/** The link to this page drawing one service over a range. */
+/** The canonical link to this page drawing one service over a range, as the graph tab of Resource Status opens it. */
 export const getPerformanceGraphsUrl = ({
   hostName,
   serviceName,
@@ -110,7 +119,7 @@ export const getPerformanceGraphsUrl = ({
     start: start.toISOString()
   }).toString()}`;
 
-/** A resource as the API filters on it: "<host>" or "<host>;<service>". */
+/** A resource as the `resource` filter of the metrics endpoint takes it: "<host>" or "<host>;<service>". */
 export const toResourceFilter = ({
   hostName,
   serviceName

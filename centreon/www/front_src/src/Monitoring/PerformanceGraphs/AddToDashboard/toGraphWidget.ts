@@ -5,14 +5,16 @@ import type { ChartType, CurveShape, GraphDisplay } from '../Display/models';
 import type { PerformanceMetric } from '../models';
 import { findRelativePeriod, type Period } from '../period';
 
-/** The dashboard widget that draws metrics over time. */
+/** The module name of the dashboard graph widget, which draws metrics over time. */
 export const graphWidgetModuleName = 'centreon-widget-graph';
 
+/** A resource filter of the widget: hosts by id, services by name. */
 interface WidgetResource {
   resourceType: 'host' | 'service';
   resources: Array<{ id: number | string; name: string }>;
 }
 
+/** A metric name the widget draws; thresholds left null use the defaults of the widget. */
 interface WidgetMetric {
   criticalHighThreshold: null;
   criticalLowThreshold: null;
@@ -25,6 +27,7 @@ interface WidgetMetric {
   warningLowThreshold: null;
 }
 
+/** The panel data and options of a graph widget, as useAddWidgetFromNavigation adds it to a dashboard. */
 export interface GraphWidget {
   data: {
     metrics: Array<WidgetMetric>;
@@ -46,6 +49,7 @@ export interface GraphWidget {
     timeperiod: {
       end: string | null;
       start: string | null;
+      /** Hours of a relative period, or -1 for the fixed range given by start and end. */
       timePeriodType: number;
     };
   };
@@ -66,11 +70,9 @@ interface Props {
 }
 
 /**
- * The graph widget drawing exactly the selected metrics. The widget selects
- * hosts, service names and metric names, which spans every combination of
- * them: the combinations that were not selected are excluded.
+ * The widget options for a chart type. The widget draws every curve alike, so this is the type most curves have;
+ * 'template' leaves the area to the curve templates ('auto').
  */
-/** The widget draws every curve alike: as most curves of the chart are. */
 const widgetStyle = (
   type: ChartType
 ): Pick<GraphWidget['options'], 'displayType' | 'showArea'> => {
@@ -88,6 +90,15 @@ const widgetStyle = (
   }
 };
 
+/**
+ * The graph widget drawing exactly the selected metrics, as far as the widget can:
+ * - it selects hosts, service names and metric names, which spans every combination of them: the metrics of those
+ *   combinations that were not selected are excluded by id, hence `candidates`;
+ * - it draws every curve alike (see getMainType), with no sampling interval nor per-curve style;
+ * - a relative period becomes the closest "time period" option of the widget (`dashboardHours`), a fixed range a
+ *   custom period;
+ * - thresholds are the defaults of each metric, on or off as on the chart.
+ */
 export const toGraphWidget = ({
   display,
   metrics,

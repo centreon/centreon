@@ -1,3 +1,8 @@
+/**
+ * Decoders of every response the page reads. They are strict on purpose: an unexpected value fails the request,
+ * shown as an error, rather than being drawn wrong. Fields the API omits because they are null (API Platform skips
+ * null values) are decoded with `nullable`, never by loosening the type of the field.
+ */
 import { buildListingDecoder } from '@centreon/ui';
 
 import { JsonDecoder } from 'ts.data.json';
@@ -70,6 +75,7 @@ const metricDecoder = JsonDecoder.object<PerformanceMetric>(
   }
 );
 
+// The picker lists are JSON-LD collections of API Platform, read into the usual ListingModel.
 export const hostsDecoder = buildListingDecoder({
   apiFormat: 'JSON-LD',
   entityDecoder: hostDecoder,
@@ -91,6 +97,7 @@ export const metricsDecoder = buildListingDecoder({
   listingDecoderName: 'PerformanceMetrics'
 });
 
+/** Exactly one of the given strings: an unknown enum value fails rather than falling back silently. */
 const oneOf = <T extends string>(
   values: ReadonlyArray<T>,
   name: string
@@ -110,6 +117,7 @@ const seriesDisplayDecoder = JsonDecoder.object<SeriesDisplay>(
   { metricId: 'metric_id' }
 );
 
+/** How a saved graph is drawn; snake_case keys of the API mapped to the camelCase of GraphDisplay. */
 export const displayDecoder = JsonDecoder.object<GraphDisplay>(
   {
     aggregation: oneOf<SamplingAggregation>(aggregations, 'aggregation'),
@@ -132,7 +140,7 @@ const customPeriodDecoder = JsonDecoder.object<{ end: string; start: string }>(
   'CustomPeriod'
 );
 
-/** A value the API leaves out when null. */
+/** A value the API may send as null or, more often, leave out because it is null. */
 const nullable = <T>(
   decoder: JsonDecoder.Decoder<T>
 ): JsonDecoder.Decoder<T | null | undefined> =>
@@ -147,7 +155,10 @@ interface SavedGraphResponse {
   timePeriod?: string | null;
 }
 
-/** A saved graph as the API returns it: a value that is there but malformed fails, rather than being dropped. */
+/**
+ * A saved graph, its `time_period` or `custom_period` folded into the single `period` union of SavedGraph. A value
+ * that is present but malformed fails, rather than being dropped.
+ */
 const savedGraphDecoder = JsonDecoder.object<SavedGraphResponse>(
   {
     customPeriod: nullable(customPeriodDecoder),
@@ -167,7 +178,7 @@ const savedGraphDecoder = JsonDecoder.object<SavedGraphResponse>(
   ({ customPeriod, display, timePeriod, ...graph }): SavedGraph => ({
     ...graph,
     display: display ?? null,
-    // the API never sends both
+    // the API stores one or the other, never both
     period: timePeriod
       ? { id: timePeriod, kind: 'relative' }
       : customPeriod
@@ -193,6 +204,7 @@ const statusNames: Array<ServiceStatusName> = [
   'unknown'
 ];
 
+/** The hard state of a service over a span of time; any other status name fails. */
 const statusSegmentDecoder = JsonDecoder.object<StatusSegment>(
   {
     end: JsonDecoder.string,
@@ -205,6 +217,7 @@ const statusSegmentDecoder = JsonDecoder.object<StatusSegment>(
   'StatusSegment'
 );
 
+/** The status bars under the chart, one entry per service, from /monitoring/performance/status_history. */
 export const statusHistoryDecoder = JsonDecoder.object<{
   services: Array<ServiceStatusHistory>;
 }>(
@@ -233,6 +246,7 @@ export const statusHistoryDecoder = JsonDecoder.object<{
 const optionalNumber = nullable(JsonDecoder.number);
 const optionalString = nullable(JsonDecoder.string);
 
+/** The curve template of a metric; the field names stay snake_case, as the LineChart expects them. */
 const dataSourceDecoder = JsonDecoder.object<PerformanceDataSource>(
   {
     ds_color_area: optionalString,
@@ -252,6 +266,7 @@ const dataMetricDecoder = JsonDecoder.object<PerformanceDataMetric>(
     average_value: optionalNumber,
     critical_high_threshold: optionalNumber,
     critical_low_threshold: optionalNumber,
+    // a gap in the data is an explicit null, kept so that every series stays aligned on `times`
     data: JsonDecoder.array(JsonDecoder.nullable(JsonDecoder.number), 'values'),
     ds_data: dataSourceDecoder,
     host_id: JsonDecoder.number,
@@ -271,7 +286,7 @@ const dataMetricDecoder = JsonDecoder.object<PerformanceDataMetric>(
   'PerformanceDataMetric'
 );
 
-/** The series of a chart, as /monitoring/performance/data returns them: the fields that are null are left out. */
+/** The series of a chart, as /monitoring/performance/data returns them; the fields that are null are left out. */
 export const performanceDataDecoder = JsonDecoder.object<PerformanceData>(
   {
     base: JsonDecoder.oneOf<1000 | 1024>(
@@ -285,7 +300,10 @@ export const performanceDataDecoder = JsonDecoder.object<PerformanceData>(
   'PerformanceData'
 );
 
-/** The dashboards the user may see, as /api/latest/configuration/dashboards lists them. */
+/**
+ * The dashboards the user may see, as the legacy /api/latest/configuration/dashboards lists them: `own_role` tells
+ * which ones the user may edit.
+ */
 export const dashboardsDecoder = JsonDecoder.object<{
   result: Array<{ id: number; name: string; own_role: string }>;
 }>(
@@ -305,7 +323,7 @@ export const dashboardsDecoder = JsonDecoder.object<{
   'Dashboards'
 );
 
-/** A dashboard created: only its id is used. */
+/** A dashboard just created: only its id is read, to open it. */
 export const createdDashboardDecoder = JsonDecoder.object<{ id: number }>(
   { id: JsonDecoder.number },
   'CreatedDashboard'

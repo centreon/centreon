@@ -36,6 +36,7 @@ import type {
   SamplingInterval
 } from './models';
 
+/** Label keys and icons of the display choices, shared by the display menu, the legend menu and the dialogs. */
 export const chartTypeOptions: Record<
   ChartType,
   {

@@ -23,13 +23,18 @@ import { curveShapes, seriesTypes } from './models';
 import { chartTypeOptions, curveShapeLabels } from './options';
 
 interface Props {
+  /** The legend of the curve, as the menu title. */
   legend: string;
   metricId: number;
   onClose: () => void;
+  /** Where the legend was right-clicked, in viewport coordinates. */
   position: { left: number; top: number };
 }
 
-/** How one curve is drawn, apart from the rest of the chart: opened by right-clicking it in the legend. */
+/**
+ * The context menu of a legend item: sets the type and line shape of that curve alone, or resets it to the chart
+ * style. Each choice is applied at once and closes the menu.
+ */
 const SeriesStyleMenu = ({
   metricId,
   legend,

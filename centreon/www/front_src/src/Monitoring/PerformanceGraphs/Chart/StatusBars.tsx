@@ -34,6 +34,7 @@ import {
   labelWarning
 } from '../translatedLabels';
 
+/** Maps the API statuses to the severity codes whose colours Resource Status uses. */
 const severityCodes: Record<ServiceStatusName, SeverityCode> = {
   critical: SeverityCode.High,
   ok: SeverityCode.OK,
@@ -59,8 +60,9 @@ interface Props {
 }
 
 /**
- * Under the chart, the hard states of each service of the chart over the same
- * period, one bar per service, drawn by the Timeline of @centreon/ui.
+ * Under the chart, the hard states of each service of the selected metrics over the same period, one bar per
+ * service, drawn by the Timeline of @centreon/ui, to relate a change of the curves to a change of state. A 422 (for
+ * instance too many state changes over the period) is said in place of the bars, not in a snackbar.
  */
 const StatusBars = ({ start, end }: Props): JSX.Element | null => {
   const { t } = useTranslation();
@@ -137,6 +139,7 @@ const StatusBars = ({ start, end }: Props): JSX.Element | null => {
                     }))}
                     endDate={end}
                     startDate={start}
+                    // Timeline only passes the colour of the segment hovered: the status is found back from it
                     TooltipContent={({
                       color,
                       duration,

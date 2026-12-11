@@ -106,7 +106,8 @@ const LegacyRoute = (): JSX.Element => {
 
   const { search, hash } = location;
 
-  // A legacy link to a page rewritten in React goes to its React route, with its parameters.
+  // A legacy link to a page rewritten in React goes to its React route, with its parameters. The menu, which the user's
+  // ACLs filter, tells the route and whether the user may open it.
   const navigation = useAtomValue(navigationAtom);
   const isRedirectedPage = isRedirectedLegacyPage(search || '');
   const reactRedirection =
