@@ -164,9 +164,6 @@ msgstr "Aucun résultat"
 msgid "Performance graph"
 msgstr "Graphique de performance"
 
-#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "Performance graphs"
-msgstr "Graphiques de performance"
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "Pick hosts, then services, then the metrics to compare. Metrics of several services can share one chart."

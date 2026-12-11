@@ -1,4 +1,4 @@
-export const labelPerformanceGraphs = 'Performance graphs';
+export const labelPerformanceGraphs = 'Graphs';
 export const labelHosts = 'Hosts';
 export const labelServices = 'Services';
 export const labelMetrics = 'Metrics';
