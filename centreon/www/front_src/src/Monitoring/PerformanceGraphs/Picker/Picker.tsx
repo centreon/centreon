@@ -1,6 +1,6 @@
 import { Divider } from '@mui/material';
 
-import { type ListingModel, useFetchQuery, useSnackbar } from '@centreon/ui';
+import { useSnackbar } from '@centreon/ui';
 
 import { useAtomValue, useSetAtom } from 'jotai';
 import { useState } from 'react';
@@ -10,8 +10,7 @@ import { hostsDecoder, metricsDecoder, servicesDecoder } from '../api/decoders';
 import {
   getHostsEndpoint,
   getMetricsEndpoint,
-  getServicesEndpoint,
-  performanceBaseEndpoint
+  getServicesEndpoint
 } from '../api/endpoints';
 import {
   clearMetricsDerivedAtom,
@@ -43,9 +42,7 @@ import {
 } from '../translatedLabels';
 import PickerList from './PickerList';
 import useDebouncedValue from './useDebouncedValue';
-
-/** What a list shows while its first response is pending or its request is disabled. */
-const emptyListing = { meta: { limit: 0, page: 1, total: 0 }, result: [] };
+import useInfiniteList from './useInfiniteList';
 
 /**
  * The left column of the page: hosts, then the services of the selected hosts, then the metrics of the selected
@@ -79,56 +76,42 @@ const Picker = (): JSX.Element => {
   const hostIds = selectedHosts.map(({ id }) => id).sort((a, b) => a - b);
   const serviceIds = selectedServices.map(({ id }) => id).sort((a, b) => a - b);
 
-  const hosts = useFetchQuery<ListingModel<PerformanceHost>>({
-    baseEndpoint: performanceBaseEndpoint,
+  const hosts = useInfiniteList<PerformanceHost>({
     decoder: hostsDecoder,
-    getEndpoint: () =>
+    getEndpoint: (page) =>
       getHostsEndpoint({
         itemsPerPage: pickerPageSize,
+        page,
         search: debouncedHostSearch
       }),
-    getQueryKey: () => ['performance-graphs', 'hosts', debouncedHostSearch]
+    queryKey: ['hosts', debouncedHostSearch]
   });
 
-  const services = useFetchQuery<ListingModel<PerformanceService>>({
-    baseEndpoint: performanceBaseEndpoint,
+  const services = useInfiniteList<PerformanceService>({
     decoder: servicesDecoder,
-    getEndpoint: () =>
+    enabled: hostIds.length > 0,
+    getEndpoint: (page) =>
       getServicesEndpoint({
         hostIds,
         itemsPerPage: pickerPageSize,
+        page,
         search: debouncedServiceSearch
       }),
-    getQueryKey: () => [
-      'performance-graphs',
-      'services',
-      hostIds,
-      debouncedServiceSearch
-    ],
-    queryOptions: { enabled: hostIds.length > 0 }
+    queryKey: ['services', hostIds, debouncedServiceSearch]
   });
 
-  const metrics = useFetchQuery<ListingModel<PerformanceMetric>>({
-    baseEndpoint: performanceBaseEndpoint,
+  const metrics = useInfiniteList<PerformanceMetric>({
     decoder: metricsDecoder,
-    getEndpoint: () =>
+    enabled: serviceIds.length > 0,
+    getEndpoint: (page) =>
       getMetricsEndpoint({
         itemsPerPage: pickerPageSize,
+        page,
         search: debouncedMetricSearch,
         serviceIds
       }),
-    getQueryKey: () => [
-      'performance-graphs',
-      'metrics',
-      serviceIds,
-      debouncedMetricSearch
-    ],
-    queryOptions: { enabled: serviceIds.length > 0 }
+    queryKey: ['metrics', serviceIds, debouncedMetricSearch]
   });
-
-  const hostListing = hosts.data ?? emptyListing;
-  const serviceListing = services.data ?? emptyListing;
-  const metricListing = metrics.data ?? emptyListing;
 
   const onToggleMetric = (metric: PerformanceMetric): void => {
     if (!toggleMetric(metric)) {
@@ -143,16 +126,17 @@ const Picker = (): JSX.Element => {
     <div className="flex h-full min-h-0 flex-col gap-3">
       <PickerList<PerformanceHost>
         getPrimary={({ name }) => toHostLabel(name, t(labelMetaServices))}
+        isFetchingMore={hosts.isFetchingMore}
         isLoading={hosts.isLoading}
         isSelected={({ id }) => hostIds.includes(id)}
-        items={hostListing.result}
+        items={hosts.items}
+        lastItemRef={hosts.lastItemRef}
         onClear={clearSelection}
         onSearchChange={setHostSearch}
         onToggle={toggleHost}
         search={hostSearch}
         selectedCount={selectedHosts.length}
         title={labelHosts}
-        total={hostListing.meta.total}
       />
       <Divider />
       <PickerList<PerformanceService>
@@ -165,16 +149,17 @@ const Picker = (): JSX.Element => {
             : undefined
         }
         isDisabled={!hasHosts}
+        isFetchingMore={services.isFetchingMore}
         isLoading={services.isLoading}
         isSelected={({ id }) => serviceIds.includes(id)}
-        items={hasHosts ? serviceListing.result : []}
+        items={services.items}
+        lastItemRef={services.lastItemRef}
         onClear={clearServices}
         onSearchChange={setServiceSearch}
         onToggle={toggleService}
         search={serviceSearch}
         selectedCount={selectedServices.length}
         title={labelServices}
-        total={hasHosts ? serviceListing.meta.total : 0}
       />
       <Divider />
       <PickerList<PerformanceMetric>
@@ -186,11 +171,13 @@ const Picker = (): JSX.Element => {
             : undefined
         }
         isDisabled={!hasServices}
+        isFetchingMore={metrics.isFetchingMore}
         isLoading={metrics.isLoading}
         isSelected={({ id }) =>
           selectedMetrics.some((metric) => metric.id === id)
         }
-        items={hasServices ? metricListing.result : []}
+        items={metrics.items}
+        lastItemRef={metrics.lastItemRef}
         onClear={clearMetrics}
         onSearchChange={setMetricSearch}
         onToggle={onToggleMetric}
@@ -204,7 +191,6 @@ const Picker = (): JSX.Element => {
         search={metricSearch}
         selectedCount={selectedMetrics.length}
         title={labelMetrics}
-        total={hasServices ? metricListing.meta.total : 0}
       />
     </div>
   );

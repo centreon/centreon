@@ -159,9 +159,6 @@ msgstr "Les graphiques à nombreuses courbes sont difficiles à lire : masquez d
 msgid "No result"
 msgstr "Aucun résultat"
 
-#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "Only the first results are listed: refine the search to find others"
-msgstr "Seuls les premiers résultats sont listés : affinez la recherche pour trouver les autres"
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "Performance graph"

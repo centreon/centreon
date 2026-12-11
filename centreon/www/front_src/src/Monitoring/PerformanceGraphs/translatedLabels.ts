@@ -6,8 +6,6 @@ export const labelSearch = 'Search';
 export const labelSelectHostsFirst = 'Select at least one host';
 export const labelSelectServicesFirst = 'Select at least one service';
 export const labelNoResult = 'No result';
-export const labelRefineSearch =
-  'Only the first results are listed: refine the search to find others';
 export const labelSelectMetricsTitle = 'Select metrics to draw a chart';
 export const labelSelectMetricsDescription =
   'Pick hosts, then services, then the metrics to compare. Metrics of several services can share one chart.';

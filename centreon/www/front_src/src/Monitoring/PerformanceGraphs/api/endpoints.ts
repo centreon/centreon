@@ -37,43 +37,48 @@ const nameFilter = (name: string, search: string): Array<QueryParameter> =>
 
 interface ListParameters {
   itemsPerPage: number;
+  /** From 1. */
+  page: number;
   search: string;
 }
 
-/** First page of the hosts the user may draw metrics of, filtered by name. */
+/** A page of the hosts the user may draw metrics of, filtered by name. */
 export const getHostsEndpoint = ({
   search,
-  itemsPerPage
+  itemsPerPage,
+  page
 }: ListParameters): string =>
   `${hostsEndpoint}?${toQueryString([
     ...nameFilter('name', search),
-    { name: 'page', value: 1 },
+    { name: 'page', value: page },
     { name: 'itemsPerPage', value: itemsPerPage }
   ])}`;
 
-/** First page of the services of the selected hosts, filtered by name. */
+/** A page of the services of the selected hosts, filtered by name. */
 export const getServicesEndpoint = ({
   search,
   itemsPerPage,
-  hostIds
+  hostIds,
+  page
 }: ListParameters & { hostIds: Array<number> }): string =>
   `${servicesEndpoint}?${toQueryString([
     ...idList('host_id', hostIds),
     ...nameFilter('name', search),
-    { name: 'page', value: 1 },
+    { name: 'page', value: page },
     { name: 'itemsPerPage', value: itemsPerPage }
   ])}`;
 
-/** First page of the metrics of the selected services (performance service ids), filtered by name. */
+/** A page of the metrics of the selected services (performance service ids), filtered by name. */
 export const getMetricsEndpoint = ({
   search,
   itemsPerPage,
-  serviceIds
+  serviceIds,
+  page
 }: ListParameters & { serviceIds: Array<number> }): string =>
   `${metricsEndpoint}?${toQueryString([
     ...idList('performance_service_id', serviceIds),
     ...nameFilter('name', search),
-    { name: 'page', value: 1 },
+    { name: 'page', value: page },
     { name: 'itemsPerPage', value: itemsPerPage }
   ])}`;
 
