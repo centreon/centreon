@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,9 @@ namespace App\Performance\Infrastructure\ApiPlatform\Resource\StatusHistory;
 
 use ApiPlatform\Metadata\ApiProperty;
 
+/**
+ * The status history of one host and service pair, as the segments drawn under its chart.
+ */
 final readonly class ServiceStatusHistoryOutput
 {
     /**
@@ -34,6 +37,7 @@ final readonly class ServiceStatusHistoryOutput
         public int $performanceServiceId,
         public string $hostName,
         public string $serviceName,
+        // embedded as plain objects: without genId false, JSON-LD would give each one a generated @id
         #[ApiProperty(genId: false)]
         public array $segments,
     ) {

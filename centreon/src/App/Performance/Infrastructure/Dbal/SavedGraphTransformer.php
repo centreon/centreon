@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,8 +36,8 @@ use Webmozart\Assert\Assert;
 
 /**
  * A row of performance_saved_graph as a saved graph. A row that cannot be read, in any of its columns, throws: the
- * graph is unreadable as a whole. The display keys added after the first ones (bar_interval, show_thresholds) are
- * optional and default to Auto bars and hidden thresholds.
+ * graph is unreadable as a whole. In the display, bar_interval and show_thresholds may be absent, as in a display
+ * stored without them: they default to Auto bars and hidden thresholds.
  *
  * @implements TransformerInterface<array<string, mixed>, SavedGraph>
  */
@@ -73,6 +73,7 @@ final readonly class SavedGraphTransformer implements TransformerInterface
             timePeriod: $timePeriod,
             createdAt: new \DateTimeImmutable('@' . $from['created_at']),
             updatedAt: new \DateTimeImmutable('@' . $from['updated_at']),
+            // a stored display that still names a metric the graph no longer has is read without it, not refused
             display: $display === null ? null : $this->display($display)->keepingSeriesOf($metricIds),
             customPeriod: $this->customPeriod($from['period_start'] ?? null, $from['period_end'] ?? null),
         );
@@ -80,6 +81,7 @@ final readonly class SavedGraphTransformer implements TransformerInterface
 
     private function display(string $json): GraphDisplay
     {
+        // depth 4: the display, its series, one series, and its values
         $stored = json_decode($json, true, 4, JSON_THROW_ON_ERROR);
         Assert::isArray($stored);
         Assert::isList($stored['series'] ?? null);

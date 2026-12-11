@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace App\Performance\Domain\Model;
 
 /**
- * The state of a service, as the monitoring engine logs it.
+ * The state of a service, as the monitoring engine logs it: backed by the engine's own code, which the logs store.
  */
 enum ServiceStatusEnum: int
 {
@@ -34,6 +34,8 @@ enum ServiceStatusEnum: int
     case Unknown = 3;
 
     /**
+     * The name the API gives the state.
+     *
      * @return 'ok'|'warning'|'critical'|'unknown'
      */
     public function label(): string

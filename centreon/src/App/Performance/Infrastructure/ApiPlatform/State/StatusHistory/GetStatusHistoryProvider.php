@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -120,7 +120,7 @@ final readonly class GetStatusHistoryProvider implements ProviderInterface
     }
 
     /**
-     * "x[3]=1" arrives as an array with keys of its own: only its values matter.
+     * "x[3]=1" arrives as an array with keys of its own: only its values matter, so a keyed list counts as a list.
      */
     private function listOrValue(mixed $value): mixed
     {

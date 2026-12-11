@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,6 +44,9 @@ final readonly class Sampling
     ) {
     }
 
+    /**
+     * No resampling: the chart keeps the resolution rrdtool returned.
+     */
     public static function none(): self
     {
         return new self(SamplingIntervalEnum::Auto, SamplingAggregationEnum::Average, new \DateTimeZone('UTC'));
@@ -60,6 +63,10 @@ final readonly class Sampling
         return $bucketLength !== null && $nativeStep !== null && $bucketLength > $nativeStep;
     }
 
+    /**
+     * One point per bucket holding at least one time step, at the start of the bucket; a bucket whose values are all
+     * missing is null.
+     */
     public function resample(MetricChart $chart): MetricChart
     {
         if (! $this->appliesTo($chart)) {
@@ -134,6 +141,9 @@ final readonly class Sampling
 
         $length = $this->interval->seconds();
         Assert::notNull($length);
+        // Counted from local midnight, not from the Unix epoch: in a zone off the hour, such as Asia/Kolkata (+05:30),
+        // epoch-aligned buckets would start at hh:30. setTime() then reads the bucket start on the local clock, so
+        // across a daylight saving change the bucket covers what the clock shows, one hour more or less.
         $clock = (int) $local->format('G') * 3600 + (int) $local->format('i') * 60 + (int) $local->format('s');
         $bucket = $clock - $clock % $length;
 

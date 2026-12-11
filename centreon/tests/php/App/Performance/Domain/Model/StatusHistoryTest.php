@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,6 +30,9 @@ use App\Performance\Domain\Model\StatusSegment;
 use App\Performance\Domain\Model\TimeWindow;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * How status changes are cut into segments, bounded by the first known state and by now.
+ */
 final class StatusHistoryTest extends TestCase
 {
     private const START = 1_000_000;

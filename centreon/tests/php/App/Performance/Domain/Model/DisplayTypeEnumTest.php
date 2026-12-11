@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,9 @@ namespace Tests\App\Performance\Domain\Model;
 use App\Performance\Domain\Model\DisplayTypeEnum;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Which ways of drawing apply to one curve and which to the whole chart only.
+ */
 final class DisplayTypeEnumTest extends TestCase
 {
     public function testOneCurveIsDrawnAnyWayButAsTheTemplateSays(): void

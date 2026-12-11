@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,8 +31,9 @@ use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
 /**
- * Grants the Performance graphs operations to users holding the Graphs menu right. The API realtime role is not
- * enough: every browser session holds it.
+ * Grants the Performance graphs operations to users holding the Monitoring > Performances > Graphs menu right, which
+ * CredentialTransformer turns into PerformanceGraphPermissionEnum::CanRead. The API realtime role is not enough:
+ * every browser session holds it. What each user may then see is scoped by their resource ACL, in the repositories.
  *
  * @extends Voter<value-of<PerformanceGraphPermissionEnum>, mixed>
  */

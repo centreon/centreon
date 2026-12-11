@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,6 +37,10 @@ final class QueryTimeWindow
     /** ISO 8601 with seconds, optional fraction and a mandatory offset: what Date.prototype.toISOString() sends. */
     public const DATE_TIME_PATTERN = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/';
 
+    /**
+     * A window the TimeWindow invariants reject is reported on "end": they are mostly about the end relative to the
+     * start, an end before it or too far after it.
+     */
     public static function fromQuery(string $start, string $end): TimeWindow
     {
         try {
@@ -57,6 +61,10 @@ final class QueryTimeWindow
         }
     }
 
+    /**
+     * A 422 on one field, in the same shape as the validator's violations: used for the checks the constraints cannot
+     * express.
+     */
     public static function invalid(string $propertyPath, string $message): ValidationException
     {
         return new ValidationException(new ConstraintViolationList([

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,6 +30,9 @@ use App\Performance\Infrastructure\ApiPlatform\Resource\SavedGraph\SavedGraphRes
 use Psr\Log\LoggerInterface;
 
 /**
+ * Lists the user's graphs. One that cannot be read is logged here, as the repository does not log, and left out so
+ * that it does not hide the others; it can still be deleted.
+ *
  * @implements ProviderInterface<SavedGraphResource>
  */
 final readonly class ListSavedGraphsProvider implements ProviderInterface

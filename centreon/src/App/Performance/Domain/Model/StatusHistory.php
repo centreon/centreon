@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,6 +41,9 @@ final readonly class StatusHistory
     }
 
     /**
+     * Cuts the changes into segments: a change to the state already held does not start a new segment, and a change
+     * at the very start of the window replaces the state before it.
+     *
      * @param ServiceStatusEnum|null $initial the last state before the window, if any
      * @param list<array{int, ServiceStatusEnum}> $changes timestamps and states inside the window, in time order
      */
@@ -52,6 +55,7 @@ final readonly class StatusHistory
         \DateTimeImmutable $now,
     ): self {
         $start = $window->start->getTimestamp();
+        // the current state lasts until now, not until the end of a window that runs into the future
         $end = min($window->end->getTimestamp(), $now->getTimestamp());
 
         $segments = [];
@@ -68,6 +72,7 @@ final readonly class StatusHistory
                 $segments[] = self::segment($current, $from, $time);
                 $from = $time;
             } elseif ($current === null) {
+                // the first known state: the history starts there, not at the start of the window
                 $from = max($from, $time);
             }
             $current = $status;

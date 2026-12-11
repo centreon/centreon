@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,6 +29,9 @@ use App\Performance\Infrastructure\Dbal\SavedGraphTransformer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Reading a stored graph: optional display keys default, and any unreadable column makes the row unreadable.
+ */
 final class SavedGraphTransformerTest extends TestCase
 {
     public function testARowIsReadWithItsDisplayAndItsRange(): void

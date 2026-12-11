@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,7 +35,11 @@ final readonly class CurveStyle
     /**
      * @param ?string $lineColor #RRGGBB, or null to let the chart pick one
      * @param ?string $areaColor #RRGGBB, or null when the curve is not filled
+     * @param bool $inverted whether the curve is drawn upside down, below the axis
+     * @param bool $stacked whether the curve is drawn on top of the stacked curves before it
+     * @param ?int $order the position the template gives the curve among the others, if any
      * @param int<0, 100> $transparency percent of transparency of the filled area
+     * @param ?string $legend the label the template gives the curve, instead of the metric name
      */
     public function __construct(
         public ?string $lineColor,
@@ -52,6 +56,9 @@ final readonly class CurveStyle
         Assert::range($transparency, 0, 100);
     }
 
+    /**
+     * Lets an adapter drop a malformed stored color instead of failing the whole curve.
+     */
     public static function isHexColor(mixed $value): bool
     {
         return is_string($value) && preg_match(self::HEX_COLOR, $value) === 1;

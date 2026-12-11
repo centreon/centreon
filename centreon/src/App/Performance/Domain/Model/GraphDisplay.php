@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,6 +35,7 @@ final readonly class GraphDisplay
      * @param SamplingIntervalEnum $interval the sampling of the curves drawn as lines or areas
      * @param SamplingIntervalEnum $barInterval the sampling of the curves drawn as bars, Auto meaning one fit for the
      *                                          period on display
+     * @param DisplayTypeEnum $type how every metric is drawn, unless $series says otherwise
      * @param list<SeriesDisplay> $series at most one per metric
      * @param bool $showThresholds whether the warning and critical thresholds are drawn
      */
@@ -48,6 +49,7 @@ final readonly class GraphDisplay
         public bool $showThresholds = false,
     ) {
         Assert::isList($series);
+        // no more entries than a graph has metrics
         Assert::maxCount($series, MetricCatalogCriteria::MAX_IDS_PER_FILTER);
         Assert::uniqueValues($this->metricIds(), 'A metric is drawn one way only.');
     }

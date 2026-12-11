@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,6 +37,7 @@ use App\Shared\Infrastructure\TransformerInterface;
  */
 final readonly class MetricChartTransformer implements TransformerInterface
 {
+    /** For a curve template that sets none. */
     private const DEFAULT_TRANSPARENCY = 80;
 
     /**
@@ -61,6 +62,7 @@ final readonly class MetricChartTransformer implements TransformerInterface
             if (! is_array($rawMetric)) {
                 continue;
             }
+            // a virtual metric is computed from stored ones by CentreonGraphNg: never one the user asked for
             if (($rawMetric['virtual'] ?? null) !== 0) {
                 continue;
             }

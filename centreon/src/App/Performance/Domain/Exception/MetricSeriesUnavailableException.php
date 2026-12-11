@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,8 +24,9 @@ declare(strict_types=1);
 namespace App\Performance\Domain\Exception;
 
 /**
- * The stored values of metrics could not be read, for a reason the user cannot fix: the cause is logged,
- * never returned.
+ * The stored values of metrics could not be read, for a reason the user cannot fix. It is answered 503 with a
+ * generic message; the cause, chained as previous, reaches the logs, never the client. The reader that throws it
+ * does not log: the failure is logged once, where it is handled.
  */
 final class MetricSeriesUnavailableException extends \RuntimeException
 {

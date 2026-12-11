@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,9 @@ use Webmozart\Assert\Assert;
 
 /**
  * The values of one metric over a time window, with its statistics and thresholds.
+ *
+ * The statistics (minimum, maximum, average, last) are those of the full resolution of the window, whatever the
+ * sampling of the values. The thresholds are those stored with the metric, null when it has none.
  */
 final readonly class MetricSeries
 {

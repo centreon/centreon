@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,8 @@ declare(strict_types=1);
 namespace App\Performance\Domain\Exception;
 
 /**
- * The services changed state more often over the window than one response may hold.
+ * The services changed state more often over the window than one response may hold. The request is refused rather
+ * than cut short: a truncated history would draw the last state as lasting until the end of the window.
  */
 final class TooManyStatusChangesException extends \RuntimeException
 {

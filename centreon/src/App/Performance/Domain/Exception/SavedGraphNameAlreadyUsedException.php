@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,10 @@ namespace App\Performance\Domain\Exception;
 
 use App\Shared\Domain\Exception\AggregateAlreadyExistsException;
 
+/**
+ * The owner already has a graph of that name. Names are unique per owner, case aside, as the unique key of the
+ * table compares them: the database enforces it, so two concurrent saves cannot both get through.
+ */
 final class SavedGraphNameAlreadyUsedException extends AggregateAlreadyExistsException
 {
     public function __construct(string $name, ?\Throwable $previous = null)

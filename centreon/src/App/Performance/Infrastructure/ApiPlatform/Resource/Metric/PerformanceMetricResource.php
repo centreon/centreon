@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,6 +31,10 @@ use ApiPlatform\OpenApi\Model;
 use App\Performance\Domain\Security\PerformanceGraphPermissionEnum;
 use App\Performance\Infrastructure\ApiPlatform\State\Metric\ListPerformanceMetricsProvider;
 
+/**
+ * A metric the user may draw, with the host and service pair it belongs to. Its id is what the data and saved graph
+ * operations take.
+ */
 #[ApiResource(
     shortName: 'PerformanceMetric',
     operations: [

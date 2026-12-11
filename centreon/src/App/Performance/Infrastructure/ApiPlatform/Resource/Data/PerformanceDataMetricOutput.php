@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,9 @@ use ApiPlatform\Metadata\ApiProperty;
 
 /**
  * One series, with the field names the @centreon/ui chart reads.
+ *
+ * A null statistic or threshold is left out of the JSON, as API Platform skips null properties; a null inside
+ * "data" is kept, as a time step with no value.
  */
 final readonly class PerformanceDataMetricOutput
 {
@@ -42,6 +45,7 @@ final readonly class PerformanceDataMetricOutput
         public string $hostName,
         public int $serviceId,
         public string $serviceName,
+        // embedded as a plain object: without genId false, JSON-LD would give it a generated @id
         #[ApiProperty(genId: false)]
         public PerformanceDataSourceOutput $dsData,
         public array $data,

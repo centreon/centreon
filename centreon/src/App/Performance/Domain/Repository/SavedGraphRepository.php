@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,6 +31,8 @@ use App\Performance\Domain\Model\SavedGraph;
 /**
  * Saved graphs, always read through their owner: a graph that belongs to someone else is never found, exactly as
  * if it did not exist.
+ *
+ * It does not log: a graph that cannot be read is reported to the caller, which logs it.
  */
 interface SavedGraphRepository
 {

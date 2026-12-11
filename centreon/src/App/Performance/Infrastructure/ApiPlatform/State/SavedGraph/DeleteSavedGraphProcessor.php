@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,7 +44,7 @@ final readonly class DeleteSavedGraphProcessor implements ProcessorInterface
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): void
     {
-        // not read first, the id may come as it is in the URI
+        // with read: false, API Platform has not converted the id: it is the raw segment of the URI
         $id = filter_var($uriVariables['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $ownerId = $this->owner->id();
         if (! is_int($id) || ! $this->repository->isOwnedBy($id, $ownerId)) {

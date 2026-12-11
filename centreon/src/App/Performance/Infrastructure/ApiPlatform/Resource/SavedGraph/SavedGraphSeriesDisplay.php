@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,6 +30,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * How one metric of a saved graph is drawn, instead of the way of the whole chart.
+ * Its fields are nullable with a NotNull constraint so that a missing one is a 422 on its own path, not a
+ * deserialization error.
  */
 final class SavedGraphSeriesDisplay
 {
@@ -53,6 +55,9 @@ final class SavedGraphSeriesDisplay
         return new self($series->metricId, $series->type->value, $series->curve->value);
     }
 
+    /**
+     * Only once validated.
+     */
     public function toModel(): SeriesDisplay
     {
         return new SeriesDisplay(

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -155,6 +155,8 @@ final class SavedGraphResource
         #[Assert\Regex(pattern: SavedGraph::TIME_PERIOD_PATTERN)]
         public ?string $timePeriod = null,
 
+        // customPeriod and display are embedded as plain objects: without genId false, JSON-LD would give them a
+        // generated @id
         #[ApiProperty(
             description: 'The fixed range of dates shown, for a graph saved on a custom or zoomed period. '
                 . 'Either this or "time_period", not both: on a change, the one sent last replaces the other.',

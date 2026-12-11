@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,6 +32,9 @@ use App\Performance\Infrastructure\ApiPlatform\Resource\Metric\PerformanceMetric
 use App\Performance\Infrastructure\ApiPlatform\State\MetricCatalogQuery;
 
 /**
+ * Lists the metrics the user may draw, scoped to their resource ACL by the repository. It alone takes exact
+ * resource names, as a link to the page sends them.
+ *
  * @implements ProviderInterface<PerformanceMetricResource>
  */
 final readonly class ListPerformanceMetricsProvider implements ProviderInterface

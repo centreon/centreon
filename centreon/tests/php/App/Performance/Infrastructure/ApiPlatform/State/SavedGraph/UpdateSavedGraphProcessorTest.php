@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,9 @@ namespace Tests\App\Performance\Infrastructure\ApiPlatform\State\SavedGraph;
 use Tests\App\Performance\Infrastructure\ApiPlatform\PerformanceApiTestCase;
 use Webmozart\Assert\Assert;
 
+/**
+ * Changing a graph through the HTTP API: what a PATCH keeps, replaces or refuses.
+ */
 final class UpdateSavedGraphProcessorTest extends PerformanceApiTestCase
 {
     public function testTheOwnerChangesTheirGraph(): void

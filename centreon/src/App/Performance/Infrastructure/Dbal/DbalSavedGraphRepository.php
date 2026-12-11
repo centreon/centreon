@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,8 +38,11 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
 /**
+ * Saved graphs in the performance_saved_graph table of the configuration database, with the metric ids and the
+ * display as JSON.
+ *
  * Every query filters on the owner, so that no id, guessed or not, reaches another user's graph. A row that cannot
- * be read is reported to the caller, never dropped silently.
+ * be read is reported to the caller, never dropped silently; nothing is logged here, the caller logs it.
  */
 final readonly class DbalSavedGraphRepository implements SavedGraphRepository
 {
@@ -97,8 +100,10 @@ final readonly class DbalSavedGraphRepository implements SavedGraphRepository
 
     public function add(SavedGraph $graph): SavedGraph
     {
+        // No command bus runs this write, so the repository owns the transaction the count and the insert share.
         return $this->connection->transactional(function () use ($graph): SavedGraph {
-            // Locks the owner: their other saves wait until this one is counted and inserted.
+            // Locks the owner's contact row: their other saves wait until this one is counted and inserted. Locking
+            // their graph rows alone would not serialise the first saves of an owner who has none yet.
             $this->connection->executeQuery(
                 'SELECT contact_id FROM contact WHERE contact_id = :ownerId FOR UPDATE',
                 ['ownerId' => $graph->ownerId],
@@ -202,6 +207,9 @@ final readonly class DbalSavedGraphRepository implements SavedGraphRepository
     }
 
     /**
+     * Whatever makes a row unreadable (bad JSON, a broken invariant, an unknown enum value) becomes one exception that
+     * names the graph.
+     *
      * @param array<string, mixed> $row
      *
      * @throws UnreadableSavedGraphException
