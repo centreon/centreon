@@ -40,8 +40,8 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\ServiceGroup
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\ServiceGroup\ServiceGroupResourceAccessRuleOutput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\ServiceGroup\ServiceGroupServiceOutput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\ServiceGroup\ServiceGroupServiceTemplateOutput;
-use App\Security\Domain\Aggregate\AccessScope;
 use App\Security\Domain\Aggregate\ActingUser;
+use App\Security\Domain\Aggregate\ResourceAccessRule;
 use App\Security\Domain\Repository\ResourceAccessRepository;
 use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Domain\Collection;
@@ -76,23 +76,23 @@ final readonly class ServiceGroupResourceBuilder
     public function build(ServiceGroup $serviceGroup, ActingUser $actor): ServiceGroupResource
     {
         $resource = $this->transformer->transform($serviceGroup);
-        $resource->services = $this->services($serviceGroup, $actor);
-        $resource->serviceTemplates = $this->serviceTemplates($serviceGroup);
+        $resource->services = array_values($this->services($serviceGroup, $actor)->toArray());
+        $resource->serviceTemplates = array_values($this->serviceTemplates($serviceGroup)->toArray());
         if ($this->isCloudPlatform) {
-            $resource->resourceAccessRules = $this->resourceAccessRules($serviceGroup, $actor);
+            $resource->resourceAccessRules = array_values($this->resourceAccessRules($serviceGroup, $actor)->toArray());
         }
 
         return $resource;
     }
 
     /**
-     * @return list<ServiceGroupServiceOutput>
+     * @return Collection<ServiceGroupServiceOutput>
      */
-    private function services(ServiceGroup $serviceGroup, ActingUser $actor): array
+    private function services(ServiceGroup $serviceGroup, ActingUser $actor): Collection
     {
         $pairs = $this->serviceRepository->findVisiblePairs($serviceGroup->services, $actor);
         if (count($pairs) === 0) {
-            return [];
+            return new Collection([], ServiceGroupServiceOutput::class);
         }
 
         $hostIds = [];
@@ -128,16 +128,16 @@ final readonly class ServiceGroupResourceBuilder
                 <=> [mb_strtolower($right->host->name), mb_strtolower($right->name), $right->id],
         );
 
-        return $outputs;
+        return new Collection($outputs, ServiceGroupServiceOutput::class);
     }
 
     /**
-     * @return list<ServiceGroupServiceTemplateOutput>
+     * @return Collection<ServiceGroupServiceTemplateOutput>
      */
-    private function serviceTemplates(ServiceGroup $serviceGroup): array
+    private function serviceTemplates(ServiceGroup $serviceGroup): Collection
     {
         if (count($serviceGroup->serviceTemplates) === 0) {
-            return [];
+            return new Collection([], ServiceGroupServiceTemplateOutput::class);
         }
 
         $hostTemplateIds = [];
@@ -177,32 +177,28 @@ final readonly class ServiceGroupResourceBuilder
             ],
         );
 
-        return $outputs;
+        return new Collection($outputs, ServiceGroupServiceTemplateOutput::class);
     }
 
     /**
      * Every rule for a user allowed to manage them all, otherwise the ones they are a member of.
      *
-     * @return list<ServiceGroupResourceAccessRuleOutput>
+     * @return Collection<ServiceGroupResourceAccessRuleOutput>
      */
-    private function resourceAccessRules(ServiceGroup $serviceGroup, ActingUser $actor): array
+    private function resourceAccessRules(ServiceGroup $serviceGroup, ActingUser $actor): Collection
     {
-        $rules = $this->resourceAccessRepository->findRulesByServiceGroup($serviceGroup->id());
-        if (count($rules) === 0) {
-            return [];
+        $rules = $this->resourceAccessRepository->findRulesByServiceGroup($serviceGroup->id())->toArray();
+        if ($rules !== [] && ! $this->authorizationChecker->isGranted(ResourceAccessRulePermissionEnum::CanReadAndWrite->value)) {
+            $scope = $this->accessScopes->resourceAccessRules($actor);
+            $rules = array_filter($rules, static fn (ResourceAccessRule $rule): bool => $scope->allows($rule->id));
         }
 
-        $scope = $this->authorizationChecker->isGranted(ResourceAccessRulePermissionEnum::CanReadAndWrite->value)
-            ? null
-            : $this->accessScopes->resourceAccessRules($actor);
-
-        $outputs = [];
-        foreach ($rules as $rule) {
-            if (! $scope instanceof AccessScope || $scope->allows($rule->id)) {
-                $outputs[] = new ServiceGroupResourceAccessRuleOutput($rule->id->value, $rule->name);
-            }
-        }
-
-        return $outputs;
+        return new Collection(
+            array_values(array_map(
+                static fn (ResourceAccessRule $rule): ServiceGroupResourceAccessRuleOutput => new ServiceGroupResourceAccessRuleOutput($rule->id->value, $rule->name),
+                $rules,
+            )),
+            ServiceGroupResourceAccessRuleOutput::class,
+        );
     }
 }
