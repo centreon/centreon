@@ -106,7 +106,7 @@ const StatusBars = ({ start, end }: Props): JSX.Element | null => {
       </Typography>
       {error && (
         <Typography color="text.secondary" variant="body2">
-          {`${t(labelStatusUnavailable)}: ${error.message}`}
+          {t(labelStatusUnavailable, { reason: error.message })}
         </Typography>
       )}
       <div className="flex max-h-[200px] flex-col gap-1 overflow-y-auto">

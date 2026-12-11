@@ -1,5 +1,6 @@
 import { useFetchQuery } from '@centreon/ui';
 
+import { performanceDataDecoder } from '../api/decoders';
 import {
   dataEndpoint,
   getDataEndpoint,
@@ -47,6 +48,7 @@ const useChartData = ({
   const { data, error, isLoading, isFetching } = useFetchQuery<PerformanceData>(
     {
       baseEndpoint: performanceBaseEndpoint,
+      decoder: performanceDataDecoder,
       getEndpoint: () =>
         getDataEndpoint({
           end: end ?? '',

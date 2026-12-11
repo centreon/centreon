@@ -23,14 +23,17 @@ import { useAtomValue } from 'jotai';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import type { JsonDecoder } from 'ts.data.json';
 
 import {
   getDashboardEditionPath,
   requestWidgetAddition
 } from '../../../Dashboards/SingleInstancePage/Dashboard/widgetFromNavigation';
+import { createdDashboardDecoder, dashboardsDecoder } from '../api/decoders';
 import { dashboardsEndpoint, getDashboardsEndpoint } from '../api/endpoints';
 import {
   fetchMetricsOnHostsByName,
+  MetricsRequestError,
   TooManyMetricsError
 } from '../api/fetchMetrics';
 import {
@@ -60,10 +63,6 @@ import { toGraphWidget } from './toGraphWidget';
 
 /** Beyond this many metrics of one name on the selected hosts, the exact selection is not worked out. */
 const maxMetricsPerName = 2000;
-
-interface DashboardListing {
-  result: Array<{ id: number; name: string; own_role: string }>;
-}
 
 interface Props {
   onClose: () => void;
@@ -109,7 +108,10 @@ const AddToDashboardDialog = ({ onClose, title }: Props): JSX.Element => {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search);
 
-  const { data, isLoading } = useFetchQuery<DashboardListing>({
+  const { data, isLoading } = useFetchQuery<{
+    result: Array<{ id: number; name: string; own_role: string }>;
+  }>({
+    decoder: dashboardsDecoder,
     getEndpoint: () => getDashboardsEndpoint(debouncedSearch),
     getQueryKey: () => [
       'performance-graphs',
@@ -136,6 +138,9 @@ const AddToDashboardDialog = ({ onClose, title }: Props): JSX.Element => {
     { id: number } | NewDashboard,
     undefined
   >({
+    decoder: createdDashboardDecoder as JsonDecoder.Decoder<
+      { id: number } | NewDashboard
+    >,
     getEndpoint: () => dashboardsEndpoint,
     method: Method.POST
   });
@@ -154,17 +159,8 @@ const AddToDashboardDialog = ({ onClose, title }: Props): JSX.Element => {
       }
     });
 
-    if (isError(created)) {
-      // the request reported its error itself
-      return null;
-    }
-    if (!('id' in created)) {
-      showErrorMessage(t(labelSomethingWentWrong));
-
-      return null;
-    }
-
-    return created.id;
+    // the request reported its error itself; decoded, a response holds the id
+    return isError(created) ? null : (created as { id: number }).id;
   };
 
   const submit = async (event: FormEvent): Promise<void> => {
@@ -201,14 +197,16 @@ const AddToDashboardDialog = ({ onClose, title }: Props): JSX.Element => {
       });
       navigate(getDashboardEditionPath(dashboardId));
     } catch (error) {
-      // the API tells why the metrics could not be listed
-      showErrorMessage(
-        error instanceof TooManyMetricsError
-          ? t(labelTooManyMetricsForDashboard)
-          : error instanceof Error && error.message !== ''
-            ? error.message
-            : t(labelSomethingWentWrong)
-      );
+      // the API tells why the metrics could not be listed; anything else is a bug
+      if (error instanceof TooManyMetricsError) {
+        showErrorMessage(t(labelTooManyMetricsForDashboard));
+      } else if (error instanceof MetricsRequestError) {
+        showErrorMessage(error.message);
+      } else {
+        // biome-ignore lint/suspicious/noConsole: a bug, logged for whoever reports it
+        console.error(error);
+        showErrorMessage(t(labelSomethingWentWrong));
+      }
       setIsWorking(false);
     }
   };

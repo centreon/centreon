@@ -124,8 +124,8 @@ msgid "The widget has been added: save the dashboard to keep it"
 msgstr "Le widget a été ajouté : enregistrez le tableau de bord pour le conserver"
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "The status history could not be loaded"
-msgstr "L'historique des statuts n'a pas pu être chargé"
+msgid "The status history could not be loaded: {{reason}}"
+msgstr "L'historique des statuts n'a pas pu être chargé : {{reason}}"
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "Some metrics of this saved graph are no longer available to you: it is saved as a new graph, the original is kept"
@@ -25030,3 +25030,6 @@ msgstr "Aucune donnée n'est encore stockée pour : {{metrics}}"
 
 msgid "The chart could not be drawn"
 msgstr "Le graphique n'a pas pu être tracé"
+
+msgid "This link names {{total}} metrics: the first {{count}} are drawn"
+msgstr "Ce lien nomme {{total}} métriques : les {{count}} premières sont tracées"

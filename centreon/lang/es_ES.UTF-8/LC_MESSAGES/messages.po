@@ -122,7 +122,7 @@ msgid "The widget has been added: save the dashboard to keep it"
 msgstr ""
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "The status history could not be loaded"
+msgid "The status history could not be loaded: {{reason}}"
 msgstr ""
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
@@ -25814,4 +25814,7 @@ msgid "No data is stored yet for: {{metrics}}"
 msgstr ""
 
 msgid "The chart could not be drawn"
+msgstr ""
+
+msgid "This link names {{total}} metrics: the first {{count}} are drawn"
 msgstr ""

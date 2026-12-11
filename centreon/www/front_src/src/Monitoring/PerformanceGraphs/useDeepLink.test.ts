@@ -30,6 +30,15 @@ describe('getUnresolvedResources', () => {
     ]);
   });
 
+  it('compares names as the database does: regardless of case and accents', () => {
+    expect(
+      getUnresolvedResources(
+        [{ hostName: 'WEB-01', serviceName: 'Mémoire ' }],
+        [metric('web-01', 'memoire')]
+      )
+    ).toEqual([]);
+  });
+
   it('cannot tell for meta services, found by name or by meta_<id>', () => {
     expect(
       getUnresolvedResources(
