@@ -1019,8 +1019,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    outputs:
-      image_tag: ${{ steps.image_tag.outputs.tag }}
     if: |
       needs.changes.outputs.trigger_packaging == 'true' &&
       needs.get-environment.outputs.skip_workflow == 'false' &&
@@ -1092,6 +1090,14 @@ jobs:
           username: ${{ secrets.HARBOR_CENTREON_PUSH_USERNAME }}
           password: ${{ secrets.HARBOR_CENTREON_PUSH_TOKEN }}
 
+      - name: Login to ghcr.io
+        if: ${{ github.event.pull_request.head.repo.fork != true }}
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Get FROM image tag
         id: from_image_version
         uses: ./.github/actions/get-docker-from-image-version
@@ -1130,12 +1136,11 @@ jobs:
         id: meta
         uses: docker/metadata-action@030e881283bb7a6894de51c315a6bfe6a94e05cf # v6.0.0
         with:
-          # -slim: deprecated alias of the same image, for consumers of the published
-          # @centreon/js-config / @centreon/e2e-config, whose startContainers() defaults to useSlim = true.
-          # Remove once no consumer pins a version with useSlim.
+          # fork PRs cannot push: their image is only named for the local archive
           images: |
-            docker.centreon.com/centreon/${{ env.project }}-${{ matrix.operating_system }}
-            docker.centreon.com/centreon/${{ env.project }}-slim-${{ matrix.operating_system }}
+            name=docker.centreon.com/centreon/${{ env.project }}-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork != true }}
+            name=ghcr.io/centreon/${{ env.project }}-${{ matrix.operating_system }}-test,enable=${{ github.event.pull_request.head.repo.fork != true }}
+            name=${{ env.project }}-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork == true }}
           tags: |
             type=raw,value=${{ steps.image_tag.outputs.tag }}
             type=raw,value=${{ steps.image_tag.outputs.additional_tag }},enable=${{ steps.image_tag.outputs.additional_tag != '' }}
@@ -1157,36 +1162,24 @@ jobs:
             "IS_CLOUD=${{ needs.get-environment.outputs.is_cloud }}"
             "PHP_VERSION=${{ needs.get-environment.outputs.php_version }}"
           pull: true
-          # zstd layers for the pushed image; load keeps a copy in the local daemon for the ghcr.io push and the fork archive below.
-          outputs: type=image,push=${{ github.event.pull_request.head.repo.fork != true }},oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true
-          load: true
+          # one export: zstd layers pushed to both registries, or an archive for fork PRs (they cannot push)
+          outputs: ${{ github.event.pull_request.head.repo.fork == true && format('type=docker,dest=./docker-image/{0}-{1}.tar', env.project, matrix.operating_system) || 'type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true' }}
+          # no attestation: each tag is a single-platform manifest, one ghcr version per tag
+          provenance: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-      # single-platform push (no index, no attestation): one ghcr version per tag; fatal, the tags are mutable
-      - name: Push web image to ghcr.io
+      # fatal: the ghcr tags are mutable, an index would leave untagged versions behind
+      - name: Check ghcr.io image manifest
         if: ${{ github.event.pull_request.head.repo.fork != true }}
         env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPERATING_SYSTEM: ${{ matrix.operating_system }}
           IMAGE_TAG: ${{ steps.image_tag.outputs.tag }}
           ADDITIONAL_TAG: ${{ steps.image_tag.outputs.additional_tag }}
         run: |
           set -euo pipefail
-          SRC="docker.centreon.com/centreon/$project-$OPERATING_SYSTEM"
           DST="ghcr.io/centreon/$project-$OPERATING_SYSTEM-test"
           for tag in "$IMAGE_TAG" $ADDITIONAL_TAG; do
-            docker tag "$SRC:$IMAGE_TAG" "$DST:$tag"
-            pushed=false
-            for attempt in 1 2 3; do
-              if printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u github-actions --password-stdin && docker push "$DST:$tag"; then
-                pushed=true
-                break
-              fi
-              echo "Push of $DST:$tag failed (attempt $attempt/3)"
-              sleep $((attempt * 10))
-            done
-            [[ "$pushed" == "true" ]] || { echo "::error::Could not push $DST:$tag"; exit 1; }
             MEDIA_TYPE=$(docker buildx imagetools inspect --raw "$DST:$tag" | jq -r '.mediaType')
             echo "$DST:$tag: $MEDIA_TYPE"
             if [[ "$MEDIA_TYPE" == *index* || "$MEDIA_TYPE" == *list* ]]; then
@@ -1197,85 +1190,12 @@ jobs:
         shell: bash
 
       # fork PRs only: they cannot push to ghcr.io (run_id in the key: never a stale image)
-      - name: Store web image in local archive
-        if: ${{ github.event.pull_request.head.repo.fork == true }}
-        env:
-          OPERATING_SYSTEM: ${{ matrix.operating_system }}
-          IMAGE_VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          docker tag "docker.centreon.com/centreon/$project-$OPERATING_SYSTEM:$IMAGE_VERSION" "$project-$OPERATING_SYSTEM:$IMAGE_VERSION"
-          mkdir -p docker-image
-          docker save --output "./docker-image/$project-$OPERATING_SYSTEM.tar" "$project-$OPERATING_SYSTEM:$IMAGE_VERSION"
-        shell: bash
-
       - name: Store web image in cache
         if: ${{ github.event.pull_request.head.repo.fork == true }}
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: ./docker-image
           key: docker-image-${{ env.project }}-${{ matrix.operating_system }}-${{ steps.meta.outputs.version }}-${{ github.run_id }}
-
-  # safety net: copies the image from the internal registry if its tag is missing on ghcr.io
-  web-image-to-ghcr:
-    runs-on: ubuntu-26.04
-    needs: [get-environment, dockerize]
-    if: |
-      ! cancelled() &&
-      needs.dockerize.result == 'success' &&
-      github.event.pull_request.head.repo.fork != true
-    permissions:
-      contents: read
-      packages: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
-    name: web-image-to-ghcr ${{ matrix.operating_system }}
-    steps:
-      - name: Publish image to ghcr.io if missing
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REGISTRY_URL: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
-          REGISTRY_USERNAME: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
-          IMAGE_NAME: centreon-web-${{ matrix.operating_system }}
-          IMAGE_TAG: ${{ needs.dockerize.outputs.image_tag }}
-        run: |
-          set -euo pipefail
-          GHCR_REF="ghcr.io/centreon/$IMAGE_NAME-test:$IMAGE_TAG"
-          SRC_REF="$REGISTRY_URL/$IMAGE_NAME:$IMAGE_TAG"
-
-          for attempt in 1 2 3; do
-            printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u github-actions --password-stdin && break
-            [[ $attempt -lt 3 ]] || exit 1
-            echo "Login failed (attempt $attempt/3)"
-            sleep $((attempt * 10))
-          done
-
-          if docker buildx imagetools inspect "$GHCR_REF" > /dev/null 2>&1; then
-            echo "$GHCR_REF already exists, nothing to push"
-            exit 0
-          fi
-
-          printf '%s' "$REGISTRY_PASSWORD" | docker login "$REGISTRY_URL" -u "$REGISTRY_USERNAME" --password-stdin
-
-          # single-platform manifest (no index, no attestation): one ghcr version per tag
-          RAW=$(docker buildx imagetools inspect --raw "$SRC_REF")
-          if echo "$RAW" | jq -e '.manifests' > /dev/null; then
-            DIGEST=$(echo "$RAW" | jq -r '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64")][0].digest // empty')
-            [[ -n "$DIGEST" ]] || { echo "No linux/amd64 manifest in $SRC_REF"; exit 1; }
-            SRC_REF="$REGISTRY_URL/$IMAGE_NAME@$DIGEST"
-          fi
-
-          docker pull "$SRC_REF"
-          docker tag "$SRC_REF" "$GHCR_REF"
-          for attempt in 1 2 3; do
-            docker push "$GHCR_REF" && exit 0
-            echo "Push failed (attempt $attempt/3)"
-            sleep $((attempt * 10))
-          done
-          exit 1
-        shell: bash
 
   xray-prepare-test-plan:
     name: xray-prepare-test-plan
@@ -1301,7 +1221,7 @@ jobs:
     permissions:
       contents: read
       packages: read
-    needs: [get-environment, changes, xray-prepare-test-plan, dockerize, web-image-to-ghcr]
+    needs: [get-environment, changes, xray-prepare-test-plan, dockerize]
     if: |
       needs.changes.outputs.trigger_api_testing == 'true' &&
       needs.get-environment.outputs.skip_workflow == 'false' &&
@@ -1344,7 +1264,6 @@ jobs:
         get-environment,
         changes,
         dockerize,
-        web-image-to-ghcr,
         xray-prepare-test-plan,
         gherkin-lint,
         e2e-lint,
