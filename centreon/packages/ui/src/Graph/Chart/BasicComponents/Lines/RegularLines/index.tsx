@@ -72,22 +72,16 @@ const RegularLine = ({
   };
 
   if (filled) {
-    // The area is filled without an outline: only its top is drawn, as a line. Outlined, its base and sides would
-    // draw over the axes.
     return (
-      <g>
-        <Shape.AreaClosed<TimeValue>
-          fill={getFillColor({ areaColor, transparency })}
-          fillRule="nonzero"
-          key={metric_id}
-          y0={Math.min(yScale(0), graphHeight)}
-          yScale={yScale}
-          {...props}
-          stroke="none"
-          strokeWidth={0}
-        />
-        <Shape.LinePath<TimeValue> data-metric={metric_id} {...props} />
-      </g>
+      <Shape.AreaClosed<TimeValue>
+        data-metric={metric_id}
+        fill={getFillColor({ areaColor, transparency })}
+        fillRule="nonzero"
+        key={metric_id}
+        y0={Math.min(yScale(0), graphHeight)}
+        yScale={yScale}
+        {...props}
+      />
     );
   }
 
