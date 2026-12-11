@@ -31,7 +31,8 @@ use Doctrine\DBAL\Schema\Schema;
  * (on delete cascade). The unique key on the owner and the name makes names unique per owner, case aside, under
  * concurrent saves too.
  *
- * Idempotent: the table is also part of createTables.sql for new platforms.
+ * Idempotent: the table is also part of createTables.sql for new platforms, with the same columns: a later change
+ * to them needs a migration of its own.
  */
 final class Version20261210200000 extends DdlMigration
 {
@@ -49,6 +50,9 @@ final class Version20261210200000 extends DdlMigration
                 `name` VARCHAR(255) NOT NULL,
                 `metric_ids` TEXT NOT NULL COMMENT 'JSON list of metric ids, in drawing order',
                 `time_period` VARCHAR(32) DEFAULT NULL,
+                `period_start` INT UNSIGNED DEFAULT NULL COMMENT 'Start of the range shown, when not a relative period',
+                `period_end` INT UNSIGNED DEFAULT NULL COMMENT 'End of the range shown, when not a relative period',
+                `display` TEXT DEFAULT NULL COMMENT 'JSON: sampling and drawing of the chart and of its metrics',
                 `created_at` INT UNSIGNED NOT NULL,
                 `updated_at` INT UNSIGNED NOT NULL,
                 PRIMARY KEY (`id`),
