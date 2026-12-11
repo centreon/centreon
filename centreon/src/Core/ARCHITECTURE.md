@@ -38,10 +38,9 @@ Controller (`Infrastructure/API/<UseCase>/`) → use case (`Application/UseCase/
 
 ## Guides
 
-<!-- Work in progress: the guides are being reworked; this list is incomplete. -->
-
 - [Database access](../../doc/php/guide/database.md): applying the database ADRs outside `src/App`.
 - [Logging](../../doc/php/guide/logging.md): which logger, channel and level; authentication events.
+- [Authentication providers](../../doc/php/guide/auth-provider.md): SAML, OpenID Connect, Web SSO and LDAP configuration and logout.
 - [Testing](../../doc/php/guide/testing.md): framework, placement, doubles, which test proves what.
 
 ## Tests
