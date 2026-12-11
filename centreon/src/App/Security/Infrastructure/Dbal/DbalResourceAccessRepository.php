@@ -679,6 +679,25 @@ final readonly class DbalResourceAccessRepository implements ResourceAccessRepos
         );
     }
 
+    public function findRuleIdsByServiceGroup(ServiceGroupId $serviceGroupId): Collection
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('DISTINCT ag.acl_group_id')
+            ->from('acl_resources_sg_relations', 'arsr')
+            ->innerJoin('arsr', 'acl_res_group_relations', 'argr', 'argr.acl_res_id = arsr.acl_res_id')
+            ->innerJoin('argr', 'acl_groups', 'ag', 'ag.acl_group_id = argr.acl_group_id AND ag.cloud_specific = 1')
+            ->where($qb->expr()->eq('arsr.sg_id', $qb->createNamedParameter($serviceGroupId->value, ParameterType::INTEGER)))
+            ->orderBy('ag.acl_group_id');
+
+        /** @var list<int|string> $ids */
+        $ids = $qb->executeQuery()->fetchFirstColumn();
+
+        return new Collection(
+            array_map(static fn (int|string $id): AccessGroupId => new AccessGroupId((int) $id), $ids),
+            AccessGroupId::class,
+        );
+    }
+
     public function findResourceAccessRuleScope(UserId $userId): AccessScope
     {
         $qb = $this->connection->createQueryBuilder();

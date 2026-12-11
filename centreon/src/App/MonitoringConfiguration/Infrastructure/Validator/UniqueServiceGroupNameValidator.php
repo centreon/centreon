@@ -23,20 +23,24 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\Validator;
 
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
 use App\MonitoringConfiguration\Domain\Repository\ServiceGroupRepository;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 
 /**
  * Early mirror of the handler's check, on the name as stored. Runs last in an Assert\Sequentially, after the bounds,
- * since ServiceGroupName throws on a value out of them.
+ * since ServiceGroupName throws on a value out of them. Without a route `{id}` to ignore, a rename is left to the
+ * handler.
  */
 final class UniqueServiceGroupNameValidator extends ConstraintValidator
 {
     public function __construct(
         private readonly ServiceGroupRepository $repository,
+        private readonly RequestStack $requestStack,
     ) {
     }
 
@@ -56,7 +60,20 @@ final class UniqueServiceGroupNameValidator extends ConstraintValidator
             return;
         }
 
-        if ($this->repository->isNameUsed($name)) {
+        if (! $constraint->ignoresTheRouteGroup) {
+            if ($this->repository->isNameUsed($name)) {
+                $this->context->buildViolation($constraint->message)->addViolation();
+            }
+
+            return;
+        }
+
+        $routeId = $this->requestStack->getCurrentRequest()?->attributes->get('id');
+        if (! is_string($routeId) || ! ctype_digit($routeId) || (int) $routeId < 1) {
+            return;
+        }
+
+        if ($this->repository->isNameUsedByAnotherGroup($name, new ServiceGroupId((int) $routeId))) {
             $this->context->buildViolation($constraint->message)->addViolation();
         }
     }

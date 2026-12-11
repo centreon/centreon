@@ -77,4 +77,23 @@ interface ServiceGroupRepository
      * @return Collection<PollerId>
      */
     public function findPollerIdsToFlag(ServiceGroupId $id): Collection;
+
+    /**
+     * Whether a service group other than the given one has this name, compared with the column's collation.
+     */
+    public function isNameUsedByAnotherGroup(ServiceGroupName $name, ServiceGroupId $id): bool;
+
+    /**
+     * Persists the group's values, a stored empty value kept for an unset one, and makes its service and service
+     * template rows match it: every copy of a row it no longer has is deleted, a row it gained is inserted, and its
+     * other rows are left as they are.
+     */
+    public function update(ServiceGroup $serviceGroup): void;
+
+    /**
+     * The pollers of {@see findPollerIdsToFlag()}, computed as if the group were enabled.
+     *
+     * @return Collection<PollerId>
+     */
+    public function findPollerIdsToFlagWhateverItsStatus(ServiceGroupId $id): Collection;
 }

@@ -7446,6 +7446,70 @@ paths:
             type: string
           style: simple
           explode: false
+    patch:
+      operationId: api_configurationservice_groups_id_patch
+      tags:
+        - ServiceGroup
+      responses:
+        '204':
+          description: 'Service group updated'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to update service groups'
+        '404':
+          description: 'Service group not found'
+        '409':
+          description: 'Another service group took this name while the request was processed'
+        '415':
+          description: 'The body is not sent as application/merge-patch+json'
+        '422':
+          description: 'Invalid value, a name already used, two keys of one relation, or a reference that does not exist or cannot be used'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Update, enable or disable a service group'
+      description: 'A key left out leaves its value untouched; `geo_coords` and `comment` sent as null are unset. `{"activated": true}` or `{"activated": false}` alone enables or disables the group. A relation change only touches what the user can see of the group.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'ServiceGroup identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated ServiceGroup resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/ServiceGroup.PatchServiceGroupInput.jsonMergePatch'
+        required: true
 components:
   securitySchemes:
     Token:
@@ -17285,3 +17349,83 @@ components:
           type:
             - integer
             - 'null'
+    ServiceGroup.PatchServiceGroupInput.jsonMergePatch:
+      type: object
+      properties:
+        name:
+          maxLength: 200
+          description: 'Trimmed; spaces become underscores. Unique among service groups, case-insensitively.'
+          type:
+            - string
+            - 'null'
+        alias:
+          maxLength: 200
+          description: Trimmed.
+          type:
+            - string
+            - 'null'
+        geo_coords:
+          description: '"latitude,longitude"; each part is truncated to 6 decimals. Empty or null unsets it.'
+          type:
+            - string
+            - 'null'
+        comment:
+          maxLength: 65535
+          description: 'At most 65535 bytes. Empty or null unsets it.'
+          type:
+            - string
+            - 'null'
+        activated:
+          description: 'Sent alone, enables or disables the group.'
+          type:
+            - boolean
+            - 'null'
+        service_ids:
+          description: 'Replaces the services the user can see in the group; the others are kept. A service the group shows is kept as is. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: integer
+        service_ids_to_add:
+          description: 'Each new service is linked on the lowest host the user can see it on.'
+          type: array
+          items:
+            type: integer
+        service_ids_to_remove:
+          description: 'Services the user can see in the group.'
+          type: array
+          items:
+            type: integer
+        service_templates:
+          description: 'Replaces the service templates the group shows; a new one must be linked to its host template. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGroupServiceTemplateInput'
+        service_templates_to_add:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGroupServiceTemplateInput'
+        service_templates_to_remove:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGroupServiceTemplateInput'
+        resource_access_rule_ids:
+          description: 'Cloud platform only, ignored otherwise. Replaces the rules the user can see; the others are kept, and at least one remains. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        resource_access_rule_ids_to_add:
+          description: 'Cloud platform only, ignored otherwise.'
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        resource_access_rule_ids_to_remove:
+          description: 'Cloud platform only, ignored otherwise. Rules the user can see in the group.'
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer

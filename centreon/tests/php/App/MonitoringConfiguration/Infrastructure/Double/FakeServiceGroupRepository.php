@@ -58,6 +58,15 @@ final class FakeServiceGroupRepository implements ServiceGroupRepository
     /** @var array<int, list<int>> poller ids indexed by service group id, what findPollerIdsToFlag() knows */
     public array $pollerIdsToFlag = [];
 
+    /** @var array<int, list<int>> poller ids indexed by service group id, what findPollerIdsToFlagWhateverItsStatus() knows */
+    public array $pollerIdsToFlagWhateverItsStatus = [];
+
+    /** @var array<int, list<int>> poller ids indexed by service group id, what findPollerIdsToFlag() knows once update() ran */
+    public array $pollerIdsToFlagAfterUpdate = [];
+
+    /** @var list<ServiceGroup> what update() stored, in order */
+    public array $updated = [];
+
     public function __construct()
     {
         $this->result = new Collection([], ServiceGroup::class);
@@ -115,6 +124,38 @@ final class FakeServiceGroupRepository implements ServiceGroupRepository
     {
         return new Collection(
             array_map(static fn (int $pollerId): PollerId => new PollerId($pollerId), $this->pollerIdsToFlag[$id->value] ?? []),
+            PollerId::class,
+        );
+    }
+
+    /**
+     * Case-insensitive, as the column's collation.
+     */
+    public function isNameUsedByAnotherGroup(ServiceGroupName $name, ServiceGroupId $id): bool
+    {
+        $names = $this->names;
+        foreach ($this->stored as $storedId => $group) {
+            $names[$storedId] = $group->name->value;
+        }
+        unset($names[$id->value]);
+
+        return in_array(mb_strtolower($name->value), array_map(mb_strtolower(...), array_values($names)), true);
+    }
+
+    public function update(ServiceGroup $serviceGroup): void
+    {
+        $id = $serviceGroup->id()->value;
+        $this->updated[] = $serviceGroup;
+        $this->stored[$id] = $serviceGroup;
+        if (isset($this->pollerIdsToFlagAfterUpdate[$id])) {
+            $this->pollerIdsToFlag[$id] = $this->pollerIdsToFlagAfterUpdate[$id];
+        }
+    }
+
+    public function findPollerIdsToFlagWhateverItsStatus(ServiceGroupId $id): Collection
+    {
+        return new Collection(
+            array_map(static fn (int $pollerId): PollerId => new PollerId($pollerId), $this->pollerIdsToFlagWhateverItsStatus[$id->value] ?? []),
             PollerId::class,
         );
     }

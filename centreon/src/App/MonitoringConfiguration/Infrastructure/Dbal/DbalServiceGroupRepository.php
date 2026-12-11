@@ -246,6 +246,55 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
         return $this->findPollerIds($id, whateverItsStatus: false);
     }
 
+    public function isNameUsedByAnotherGroup(ServiceGroupName $name, ServiceGroupId $id): bool
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('1')
+            ->from(self::TABLE_NAME, 'sg')
+            ->where($qb->expr()->eq('sg.sg_name', $qb->createNamedParameter($name->value)))
+            ->andWhere($qb->expr()->neq('sg.sg_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)))
+            ->setMaxResults(1);
+
+        return $qb->executeQuery()->fetchOne() !== false;
+    }
+
+    public function update(ServiceGroup $serviceGroup): void
+    {
+        $id = $serviceGroup->id();
+        $changedValues = $this->changedValues($id, [
+            'sg_name' => $serviceGroup->name->value,
+            'sg_alias' => $serviceGroup->alias?->value,
+            'sg_comment' => $serviceGroup->comment?->value,
+            'geo_coords' => $serviceGroup->geoCoordinates instanceof GeoCoordinates ? (string) $serviceGroup->geoCoordinates : null,
+            'sg_activate' => $serviceGroup->isActivated ? '1' : '0',
+        ]);
+        if ($changedValues !== []) {
+            $this->connection->update(self::TABLE_NAME, $changedValues, ['sg_id' => $id->value]);
+        }
+
+        $this->syncRelationRows(
+            $id,
+            $this->findRelationRows($id, hostRegister: '1', serviceRegister: '1'),
+            array_map(
+                static fn (HostServicePair $pair): array => ['host_id' => $pair->hostId->value, 'service_id' => $pair->serviceId->value],
+                array_values($serviceGroup->services->toArray()),
+            ),
+        );
+        $this->syncRelationRows(
+            $id,
+            $this->findRelationRows($id, hostRegister: '0', serviceRegister: '0'),
+            array_map(
+                static fn (ServiceTemplatePair $pair): array => ['host_id' => $pair->hostTemplateId->value, 'service_id' => $pair->serviceTemplateId->value],
+                array_values($serviceGroup->serviceTemplates->toArray()),
+            ),
+        );
+    }
+
+    public function findPollerIdsToFlagWhateverItsStatus(ServiceGroupId $id): Collection
+    {
+        return $this->findPollerIds($id, whateverItsStatus: true);
+    }
+
     /**
      * @return Collection<PollerId>
      */
@@ -344,6 +393,76 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
             static fn (array $row): array => ['host_id' => (int) $row['host_id'], 'service_id' => (int) $row['service_id']],
             $rows,
         );
+    }
+
+    /**
+     * The values that differ from the stored ones; an empty and an unset value are the same, so a stored empty value
+     * stays as stored.
+     *
+     * @param array<string, ?string> $values by column
+     *
+     * @return array<string, ?string>
+     */
+    private function changedValues(ServiceGroupId $id, array $values): array
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select(...array_keys($values))
+            ->from(self::TABLE_NAME)
+            ->where($qb->expr()->eq('sg_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
+
+        /** @var array<string, int|string|null>|false $stored */
+        $stored = $qb->executeQuery()->fetchAssociative();
+        if ($stored === false) {
+            return $values;
+        }
+
+        return array_filter(
+            $values,
+            static fn (?string $value, string $column): bool => ($value ?? '') !== (string) ($stored[$column] ?? ''),
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
+    /**
+     * Deletes every copy of a stored row the group no longer has, and inserts the rows it gained.
+     *
+     * @param list<array{host_id: int, service_id: int}> $storedRows
+     * @param list<array{host_id: int, service_id: int}> $rows
+     */
+    private function syncRelationRows(ServiceGroupId $id, array $storedRows, array $rows): void
+    {
+        foreach (array_diff_key($this->keyedRows($storedRows), $this->keyedRows($rows)) as $row) {
+            $qb = $this->connection->createQueryBuilder();
+            $qb->delete('servicegroup_relation')
+                ->where($qb->expr()->eq('servicegroup_sg_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)))
+                ->andWhere($qb->expr()->eq('host_host_id', $qb->createNamedParameter($row['host_id'], ParameterType::INTEGER)))
+                ->andWhere($qb->expr()->eq('service_service_id', $qb->createNamedParameter($row['service_id'], ParameterType::INTEGER)))
+                ->andWhere($qb->expr()->isNull('hostgroup_hg_id'))
+                ->executeStatement();
+        }
+
+        foreach (array_diff_key($this->keyedRows($rows), $this->keyedRows($storedRows)) as $row) {
+            $this->connection->insert('servicegroup_relation', [
+                'servicegroup_sg_id' => $id->value,
+                'host_host_id' => $row['host_id'],
+                'service_service_id' => $row['service_id'],
+            ]);
+        }
+    }
+
+    /**
+     * @param list<array{host_id: int, service_id: int}> $rows
+     *
+     * @return array<string, array{host_id: int, service_id: int}>
+     */
+    private function keyedRows(array $rows): array
+    {
+        $keyed = [];
+        foreach ($rows as $row) {
+            $keyed[$row['host_id'] . '-' . $row['service_id']] = $row;
+        }
+
+        return $keyed;
     }
 
     /**

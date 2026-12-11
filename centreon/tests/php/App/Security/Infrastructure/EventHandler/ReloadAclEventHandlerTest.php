@@ -48,8 +48,12 @@ use App\MonitoringConfiguration\Domain\Event\ServiceCreated;
 use App\MonitoringConfiguration\Domain\Event\ServiceDeleted;
 use App\MonitoringConfiguration\Domain\Event\ServiceDisabled;
 use App\MonitoringConfiguration\Domain\Event\ServiceEnabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDisabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupEnabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
 use App\MonitoringConfiguration\Domain\Event\ServiceMassChanged;
 use App\MonitoringConfiguration\Domain\Event\ServiceUpdated;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\CredentialIdentifier;
 use App\Security\Domain\Aggregate\Role;
@@ -58,12 +62,15 @@ use App\Security\Infrastructure\EventHandler\ReloadAclEventHandler;
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Collection;
+use App\Shared\Domain\Event\EventInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\Security;
 use Tests\App\MonitoringConfiguration\Domain\Event\ServiceGroupEvents;
 use Tests\App\Security\Infrastructure\Double\FakeAccessGroupRepository;
 use Tests\App\Security\Infrastructure\Double\FakeResourceAccessRepository;
 use Tests\App\Security\Infrastructure\Double\TestActingUsers;
+use Webmozart\Assert\Assert;
 
 final class ReloadAclEventHandlerTest extends TestCase
 {
@@ -522,6 +529,57 @@ final class ReloadAclEventHandlerTest extends TestCase
         self::assertSame([], $resourceAccessRepository->grantedServiceGroupAccess);
         self::assertSame([], $accessGroupRepository->flaggedGroupIds);
         self::assertFalse($resourceAccessRepository->allResourcesFlaggedAsChanged);
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(ActingUser): EventInterface}>
+     */
+    public static function provideServiceGroupChanges(): iterable
+    {
+        yield 'update' => [static fn (ActingUser $actor): EventInterface => ServiceGroupEvents::updated(id: 12, actor: $actor)];
+
+        yield 'enabling' => [static fn (ActingUser $actor): EventInterface => ServiceGroupEvents::enabled(id: 12, actor: $actor)];
+
+        yield 'disabling' => [static fn (ActingUser $actor): EventInterface => ServiceGroupEvents::disabled(id: 12, actor: $actor)];
+    }
+
+    /**
+     * @param \Closure(ActingUser): EventInterface $event
+     */
+    #[DataProvider('provideServiceGroupChanges')]
+    public function testOnPremiseANonAdminsServiceGroupChangeOnlyFlagsTheirGroups(\Closure $event): void
+    {
+        $accessGroupRepository = new FakeAccessGroupRepository();
+        $accessGroupRepository->groupIdsByUserId[7] = [10, 20];
+        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 7, isAdmin: false);
+
+        $changed = $event(TestActingUsers::restricted(7));
+        Assert::isInstanceOfAny($changed, [ServiceGroupUpdated::class, ServiceGroupEnabled::class, ServiceGroupDisabled::class]);
+        $handler($changed);
+
+        self::assertSame([], $resourceAccessRepository->grantedServiceGroupAccess);
+        self::assertSame([10, 20], $accessGroupRepository->flaggedGroupIds);
+        self::assertFalse($resourceAccessRepository->allResourcesFlaggedAsChanged);
+    }
+
+    /**
+     * @param \Closure(ActingUser): EventInterface $event
+     */
+    #[DataProvider('provideServiceGroupChanges')]
+    public function testAnAdminsServiceGroupChangeFlagsAllResources(\Closure $event): void
+    {
+        $accessGroupRepository = new FakeAccessGroupRepository();
+        $accessGroupRepository->groupIdsByUserId[1] = [10];
+        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 1, isAdmin: true, isCloudPlatform: true);
+
+        $changed = $event(TestActingUsers::unrestricted(1));
+        Assert::isInstanceOfAny($changed, [ServiceGroupUpdated::class, ServiceGroupEnabled::class, ServiceGroupDisabled::class]);
+        $handler($changed);
+
+        self::assertTrue($resourceAccessRepository->allResourcesFlaggedAsChanged);
+        self::assertSame([], $accessGroupRepository->flaggedGroupIds);
     }
 
     private function createService(): Service

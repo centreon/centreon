@@ -59,4 +59,45 @@ final class ServiceGroupActivityLogFactoryTest extends TestCase
 
         self::assertSame('20,21', $log->details['resource_access_rules'] ?? null);
     }
+
+    public function testAnUpdateIsAChangeOfTheGroupWithTheFormFieldsAsStored(): void
+    {
+        $event = ServiceGroupEvents::updated(id: 12, actor: TestActingUsers::restricted(7), ruleIds: [20]);
+
+        $log = (new ServiceGroupActivityLogFactory())->createForUpdate($event);
+
+        self::assertSame(
+            [ActionEnum::Update, 12, 'db_sg', TargetTypeEnum::ServiceGroup, 7, $event->firedAt],
+            [$log->action, $log->target->id->value, $log->target->name->value, $log->target->type, $log->actor->id->value, $log->performedAt],
+        );
+        self::assertSame([
+            'sg_name' => 'db_sg',
+            'sg_alias' => '',
+            'sg_comment' => '',
+            'geo_coords' => '',
+            'sg_activate' => '0',
+            'sg_hServices' => '3-10,4-11',
+            'sg_tServices' => '5-50',
+            'resource_access_rules' => '20',
+        ], $log->details);
+    }
+
+    public function testAnEnablingAndADisablingCarryNoField(): void
+    {
+        $factory = new ServiceGroupActivityLogFactory();
+        $enabled = ServiceGroupEvents::enabled(id: 12, actor: TestActingUsers::restricted(7));
+        $disabled = ServiceGroupEvents::disabled(id: 12, actor: TestActingUsers::restricted(7));
+
+        $enabling = $factory->createForEnabling($enabled);
+        $disabling = $factory->createForDisabling($disabled);
+
+        self::assertSame(
+            [ActionEnum::Enable, 12, 'web_sg', TargetTypeEnum::ServiceGroup, 7, $enabled->firedAt, []],
+            [$enabling->action, $enabling->target->id->value, $enabling->target->name->value, $enabling->target->type, $enabling->actor->id->value, $enabling->performedAt, $enabling->details],
+        );
+        self::assertSame(
+            [ActionEnum::Disable, 12, $disabled->firedAt, []],
+            [$disabling->action, $disabling->target->id->value, $disabling->performedAt, $disabling->details],
+        );
+    }
 }

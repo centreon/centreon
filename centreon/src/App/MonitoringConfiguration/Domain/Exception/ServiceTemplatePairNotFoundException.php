@@ -30,8 +30,8 @@ final class ServiceTemplatePairNotFoundException extends AggregateNotFoundExcept
     /**
      * @param list<array{hostTemplateId: int, serviceTemplateId: int}> $pairs
      */
-    public function __construct(array $pairs)
+    public function __construct(array $pairs, string $criterion = 'serviceTemplates')
     {
-        parent::__construct(['serviceTemplates' => $pairs], 'One or more service templates are not linked to their host template.');
+        parent::__construct([$criterion => $pairs], 'One or more service templates are not linked to their host template.');
     }
 }
