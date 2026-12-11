@@ -63,6 +63,7 @@ msgstr "Ajouter à un tableau de bord"
 msgid "Explore the metrics of your hosts and services over time"
 msgstr "Explorez dans le temps les métriques de vos hôtes et services"
 
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "Saved graphs"
 msgstr "Graphiques enregistrés"
 
@@ -162,11 +163,9 @@ msgstr "Les graphiques à nombreuses courbes sont difficiles à lire : masquez d
 msgid "No result"
 msgstr "Aucun résultat"
 
-
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "Performance graph"
 msgstr "Graphique de performance"
-
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "Pick hosts, then services, then the metrics to compare. Metrics of several services can share one chart."
