@@ -92,7 +92,7 @@ use App\Performance\Infrastructure\ApiPlatform\State\Data\GetPerformanceDataProv
                 responses: [
                     403 => new Model\Response('Not allowed to see performance graphs'),
                     422 => new Model\Response('Invalid time window, or unknown metrics'),
-                    503 => new Model\Response('Performance data is temporarily unavailable'),
+                    503 => new Model\Response('The stored performance data could not be read: rrdtool failed'),
                 ],
             ),
             security: 'is_granted("' . PerformanceGraphPermissionEnum::CanRead->value . '")',
