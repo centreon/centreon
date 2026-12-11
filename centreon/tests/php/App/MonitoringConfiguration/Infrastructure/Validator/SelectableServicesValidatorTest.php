@@ -25,7 +25,7 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Validator;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
-use App\MonitoringConfiguration\Domain\Model\ServiceChoice;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceChoice\ServiceChoice;
 use App\MonitoringConfiguration\Infrastructure\Validator\SelectableServices;
 use App\MonitoringConfiguration\Infrastructure\Validator\SelectableServicesValidator;
 use App\Security\Domain\Aggregate\Credential;

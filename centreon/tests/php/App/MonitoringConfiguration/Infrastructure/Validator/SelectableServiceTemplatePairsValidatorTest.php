@@ -25,7 +25,7 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Validator;
 
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplateId;
-use App\MonitoringConfiguration\Domain\Model\ServiceTemplatePairChoice;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplatePairChoice\ServiceTemplatePairChoice;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\ServiceGroup\ServiceGroupServiceTemplateInput;
 use App\MonitoringConfiguration\Infrastructure\Validator\SelectableServiceTemplatePairs;
 use App\MonitoringConfiguration\Infrastructure\Validator\SelectableServiceTemplatePairsValidator;

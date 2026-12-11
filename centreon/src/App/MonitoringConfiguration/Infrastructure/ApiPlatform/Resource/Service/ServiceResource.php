@@ -317,6 +317,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\PutServ
             security: "is_granted('" . ServicePermissionEnum::CanReadAndWrite->value . "')",
             securityMessage: 'You are not allowed to update services',
         ),
+        // Selector of the service group form: kept out of the API doc, with no stability guarantee.
         new GetCollection(
             uriTemplate: '/configuration/service_groups/services',
             openapi: false,

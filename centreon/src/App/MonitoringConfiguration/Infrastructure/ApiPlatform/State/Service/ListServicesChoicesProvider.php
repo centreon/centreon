@@ -26,13 +26,13 @@ namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
-use App\MonitoringConfiguration\Domain\Model\ServiceChoice;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceChoice\ServiceChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceChoiceCriteria;
 use App\MonitoringConfiguration\Domain\Repository\ServiceChoiceRepository;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Service\ServiceChoicesOutput;
 use App\Security\Infrastructure\Security\CredentialUser;
+use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
-use App\Shared\Domain\Repository\Paginator;
 use App\Shared\Infrastructure\ApiPlatform\State\FilterAwareProviderTrait;
 use App\Shared\Infrastructure\ApiPlatform\State\PaginationResolver;
 use App\Shared\Infrastructure\TransformerInterface;
@@ -54,7 +54,7 @@ final readonly class ListServicesChoicesProvider implements ProviderInterface
      * @param TransformerInterface<ServiceChoice, ServiceChoicesOutput> $transformer
      */
     public function __construct(
-        #[Autowire(service: ServiceChoicesTransformer::class)]
+        #[Autowire(service: ServiceChoicesOutputTransformer::class)]
         private TransformerInterface $transformer,
         private ServiceChoiceRepository $repository,
         private PaginationResolver $paginationResolver,
@@ -81,21 +81,14 @@ final readonly class ListServicesChoicesProvider implements ProviderInterface
             $criteria = $criteria->withHostOrServiceName($search);
         }
 
-        $services = $this->repository->findAll($criteria);
-        $resources = [];
-        foreach ($services as $service) {
-            $resources[] = $this->transformer->transform($service);
-        }
-
-        if (! $services instanceof Paginator) {
-            return $resources;
-        }
-
-        return new TraversablePaginator(
-            new \ArrayIterator($resources),
-            $services->getCurrentPage(),
-            $services->getItemsPerPage(),
-            $services->getTotalItems()
+        $outputs = new Collection(
+            array_map($this->transformer->transform(...), $this->repository->findAll($criteria)->toArray()),
+            ServiceChoicesOutput::class,
         );
+        if (! $pagination instanceof Pagination) {
+            return $outputs;
+        }
+
+        return new TraversablePaginator($outputs->getIterator(), $pagination->page, $pagination->itemsPerPage, $this->repository->countAll($criteria));
     }
 }
