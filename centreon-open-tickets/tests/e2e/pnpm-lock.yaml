@@ -18,8 +18,8 @@ importers:
         specifier: 2.5.14
         version: 2.5.14
       '@centreon/e2e-config':
-        specifier: 1.0.0-MON-218294-e2e-cypress-16.2
-        version: 1.0.0-MON-218294-e2e-cypress-16.2(@types/node@24.10.0)(mocha@12.0.3)
+        specifier: 27.2.0
+        version: 27.2.0(@types/node@24.10.0)(mocha@12.0.3)
       '@cypress/webpack-batteries-included-preprocessor':
         specifier: ^4.0.2
         version: 4.0.2(@cypress/webpack-preprocessor@6.0.4(@babel/core@7.28.5)(@babel/preset-env@7.28.5(@babel/core@7.28.5))(babel-loader@10.0.0(@babel/core@7.28.5)(webpack@5.102.1(@swc/core@1.9.3)(esbuild@0.28.1)))(webpack@5.102.1(@swc/core@1.9.3)(esbuild@0.28.1)))(@swc/core@1.9.3)(esbuild@0.28.1)(typescript@5.9.3)
@@ -698,8 +698,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@centreon/e2e-config@1.0.0-MON-218294-e2e-cypress-16.2':
-    resolution: {integrity: sha512-jC+b7C/mPzwaOg8AMOuCalURg+Ydbkn6d4W0AVTLqxOE2g+NxiOLXYZ50vvuLnHQ3d8HHctJGKN5Y6wxjsH0Bg==}
+  '@centreon/e2e-config@27.2.0':
+    resolution: {integrity: sha512-HsjdsdORuiP97Uq9XG+ex87t7ayv6W8QdzBBV25KtzLSgsxYA/3mls+Hx8HeklQoHF9RDsUk5HTQFQTQNCuOug==}
 
   '@colors/colors@1.5.0':
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
@@ -4236,7 +4236,7 @@ snapshots:
   '@biomejs/cli-win32-x64@2.5.14':
     optional: true
 
-  '@centreon/e2e-config@1.0.0-MON-218294-e2e-cypress-16.2(@types/node@24.10.0)(mocha@12.0.3)':
+  '@centreon/e2e-config@27.2.0(@types/node@24.10.0)(mocha@12.0.3)':
     dependencies:
       '@badeball/cypress-cucumber-preprocessor': 28.0.1(cypress@16.5.1)
       '@bahmutov/cypress-esbuild-preprocessor': 2.2.7(esbuild@0.21.5)
