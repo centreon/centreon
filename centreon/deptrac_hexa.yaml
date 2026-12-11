@@ -2,6 +2,7 @@ parameters:
     paths:
         - ./src/App/ActivityLogging
         - ./src/App/MonitoringConfiguration
+        - ./src/App/Performance
         - ./src/App/Security
         - ./src/App/Shared
         - ./src/App/Upgrade
@@ -47,6 +48,7 @@ parameters:
               - { type: classNameRegex, value: '#^Adaptation\\(?!Log\\)#' } # Adaptation\Log has its own AdaptationLog layer
               - { type: classNameRegex, value: '#^Centreon*\\#' }
               - { type: classNameRegex, value: '#^CentreonDB#' } # legacy global classes
+              - { type: classNameRegex, value: '#^CentreonGraphNg$#' } # legacy global class drawing graphs with rrdtool
               - { type: classNameRegex, value: '#^Core\\#' }
               - { type: classNameRegex, value: '#^EventSubscriber\\#' }
               - { type: classNameRegex, value: '#^Security\\#' }
@@ -81,3 +83,5 @@ parameters:
         App\Upgrade\Infrastructure\Legacy\LegacyConnectionFactory:
             - CentreonDB
             - Adaptation\Database\Connection\Model\ConnectionConfig
+        App\Performance\Infrastructure\Legacy\LegacyRrdMetricSeriesReader:
+            - CentreonGraphNg

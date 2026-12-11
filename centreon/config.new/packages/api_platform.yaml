@@ -21,6 +21,8 @@ api_platform:
         App\MonitoringConfiguration\Domain\Exception\VaultPurgeFailedException: 502 # the change is committed, only the vault (an upstream dependency) failed
         App\MonitoringConfiguration\Domain\Exception\VaultWriteFailedException: 502 # nothing was saved, the vault (an upstream dependency) failed first
         App\Security\Domain\Exception\CredentialDisabledException: 401
+        App\Performance\Domain\Exception\MetricSeriesUnavailableException: 503 # rrdtool could not be run; the cause is logged, never returned
+        App\Performance\Domain\Exception\TooManyStatusChangesException: 422 # the period asked for is too long for the services asked for
         App\Upgrade\Domain\Exception\MigrationSetBusyException: 409
 
     defaults:
@@ -35,6 +37,7 @@ api_platform:
     mapping:
         paths:
             - '%kernel.project_dir%/src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/Resource/'
+            - '%kernel.project_dir%/src/App/Performance/Infrastructure/ApiPlatform/Resource/'
             - '%kernel.project_dir%/src/App/Upgrade/Infrastructure/ApiPlatform/Resource/'
 
     swagger:

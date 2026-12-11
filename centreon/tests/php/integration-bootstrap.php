@@ -88,4 +88,15 @@ if ($censtorageTables === []) {
     $censtoragePdo->exec(file_get_contents($projectDir . '/www/install/installBroker.sql'));
 }
 
+// On a platform, the partitioning tool creates these tables; the tests use them unpartitioned.
+foreach (glob($projectDir . '/config/partition.d/partitioning-*.xml') ?: [] as $partitioningFile) {
+    $partitioning = simplexml_load_file($partitioningFile);
+    $partitionedTable = $partitioning !== false ? (string) $partitioning->table['name'] : '';
+    $statement = $censtoragePdo->prepare('SHOW TABLES LIKE ?');
+    $statement->execute([$partitionedTable]);
+    if ($partitionedTable !== '' && $statement->fetchColumn() === false) {
+        $censtoragePdo->exec((string) $partitioning->table->createstmt);
+    }
+}
+
 unset($centreonPdo, $censtoragePdo);
