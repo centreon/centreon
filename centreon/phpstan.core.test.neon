@@ -31,3 +31,10 @@ parameters:
                 - '#^Access to private property PHPUnit\\Framework\\TestCase::\$\w+\.$#'
                 - '#^Call to an undefined method PHPUnit\\Framework\\TestCase::\w+\(\)\.$#'
                 - '#^Method PHPUnit\\Framework\\TestCase::\w+\(\) invoked with \d+ parameters?, \d+ required\.$#'
+
+services:
+    - class: Tools\PhpStan\CustomRules\TestRules\ForbiddenNamespaceRule
+      arguments:
+          namespaces:
+              - Centreon\Test\Mock
+      tags: [phpstan.rules.rule]
