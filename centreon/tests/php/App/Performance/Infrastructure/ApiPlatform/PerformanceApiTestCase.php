@@ -33,8 +33,8 @@ use Webmozart\Assert\Assert;
  * the real stack.
  *
  * Fixtures: host A has "ping" (granted) and "disk" (not granted); host B has the same "ping" service id, not
- * granted, as a service attached through a host group would; a meta service and a hidden service must never
- * be listed.
+ * granted, as a service attached through a host group would; a meta service, listed by its name to whom it is
+ * granted; a business activity and a hidden service, never listed.
  */
 abstract class PerformanceApiTestCase extends ApiTestCase
 {
@@ -51,9 +51,12 @@ abstract class PerformanceApiTestCase extends ApiTestCase
     protected const HOST_B = 990102;
     protected const HOST_META = 990103;
     protected const HOST_HIDDEN = 990104;
+    protected const HOST_BAM = 990105;
+    protected const INSTANCE = 990001;
     protected const SERVICE_PING = 990201;
     protected const SERVICE_DISK = 990202;
     protected const SERVICE_META = 990203;
+    protected const SERVICE_BA = 990204;
     protected const START = '2026-12-09T08:00:00.000Z';
     protected const END = '2026-12-10T08:00:00.000Z';
 
@@ -190,6 +193,7 @@ abstract class PerformanceApiTestCase extends ApiTestCase
             'b-ping' => [self::HOST_B, "perf-b-{$this->tag}", self::SERVICE_PING, 'ping', '0'],
             'meta' => [self::HOST_META, '_Module_Meta', self::SERVICE_META, "meta-{$this->tag}", '0'],
             'hidden' => [self::HOST_HIDDEN, "perf-hidden-{$this->tag}", self::SERVICE_PING, 'ping', '1'],
+            'bam' => [self::HOST_BAM, '_Module_BAM_1', self::SERVICE_BA, "ba-{$this->tag}", '0'],
         ];
         foreach ($services as $key => [$hostId, $hostName, $serviceId, $description, $hidden]) {
             $this->realTimeConnection->insert('index_data', [
@@ -210,6 +214,7 @@ abstract class PerformanceApiTestCase extends ApiTestCase
             'b-ping-rta' => ['b-ping', 'rta', 'ms', '0'],
             'meta-value' => ['meta', 'value', '', '0'],
             'hidden-rta' => ['hidden', 'rta', 'ms', '0'],
+            'bam-value' => ['bam', 'value', '', '0'],
         ];
         foreach ($metrics as $key => [$service, $name, $unit, $hidden]) {
             $this->realTimeConnection->insert('metrics', [
@@ -220,6 +225,16 @@ abstract class PerformanceApiTestCase extends ApiTestCase
             ]);
             $this->metricIds[$key] = (int) $this->realTimeConnection->lastInsertId();
         }
+
+        // the name a meta service is given, its description being meta_<id>, kept on its real-time service
+        $this->realTimeConnection->insert('instances', ['instance_id' => self::INSTANCE, 'name' => "perf-{$this->tag}"]);
+        $this->realTimeConnection->insert('hosts', ['host_id' => self::HOST_META, 'name' => '_Module_Meta', 'instance_id' => self::INSTANCE]);
+        $this->realTimeConnection->insert('services', [
+            'host_id' => self::HOST_META,
+            'service_id' => self::SERVICE_META,
+            'description' => "meta-{$this->tag}",
+            'display_name' => "Meta {$this->tag}",
+        ]);
     }
 
     /**

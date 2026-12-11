@@ -30,6 +30,7 @@ use App\Performance\Domain\Model\StatusHistory;
 use App\Performance\Domain\Model\TimeWindow;
 use App\Performance\Domain\Repository\StatusHistoryReader;
 use Doctrine\DBAL\Connection;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
@@ -44,9 +45,14 @@ final readonly class DbalStatusHistoryReader implements StatusHistoryReader
     private const CURRENT_SERVICE_STATE = 8;
     private const HARD_STATE = 1;
 
+    /**
+     * @param positive-int $maxChanges see StatusHistoryReader::MAX_CHANGES
+     */
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.realtime_connection')]
         private Connection $connection,
+        private ClockInterface $clock,
+        private int $maxChanges = self::MAX_CHANGES,
     ) {
     }
 
@@ -56,6 +62,8 @@ final readonly class DbalStatusHistoryReader implements StatusHistoryReader
         [$pairs, $parameters] = $this->pairCondition($services);
         $parameters['start'] = $window->start->getTimestamp();
         $parameters['end'] = $window->end->getTimestamp();
+        // the state before the window is looked for no further back than the longest window
+        $parameters['lookback'] = $window->start->getTimestamp() - TimeWindow::MAX_DAYS * 86400;
         $states = sprintf('l.msg_type IN (%d, %d) AND l.type = %d', self::SERVICE_ALERT, self::CURRENT_SERVICE_STATE, self::HARD_STATE);
 
         /** @var array<string, ServiceStatusEnum> $initial last state before the window, by pair */
@@ -66,7 +74,7 @@ final readonly class DbalStatusHistoryReader implements StatusHistoryReader
             INNER JOIN (
                 SELECT l.host_id, l.service_id, MAX(l.ctime) AS ctime
                 FROM logs l
-                WHERE ({$pairs}) AND {$states} AND l.ctime < :start
+                WHERE ({$pairs}) AND {$states} AND l.ctime >= :lookback AND l.ctime < :start
                 GROUP BY l.host_id, l.service_id
             ) last_change ON last_change.host_id = l.host_id AND last_change.service_id = l.service_id
                 AND last_change.ctime = l.ctime
@@ -85,11 +93,11 @@ final readonly class DbalStatusHistoryReader implements StatusHistoryReader
             FROM logs l
             WHERE ({$pairs}) AND {$states} AND l.ctime >= :start AND l.ctime < :end
             ORDER BY l.ctime, l.log_id
-            LIMIT " . (self::MAX_CHANGES + 1),
+            LIMIT " . ($this->maxChanges + 1),
             $parameters,
         );
-        if (count($rows) > self::MAX_CHANGES) {
-            throw new TooManyStatusChangesException(self::MAX_CHANGES);
+        if (count($rows) > $this->maxChanges) {
+            throw new TooManyStatusChangesException($this->maxChanges);
         }
 
         /** @var array<string, list<array{int, ServiceStatusEnum}>> $changes */
@@ -101,7 +109,7 @@ final readonly class DbalStatusHistoryReader implements StatusHistoryReader
             }
         }
 
-        $now = new \DateTimeImmutable();
+        $now = $this->clock->now();
 
         return array_map(
             function (GraphService $service) use ($initial, $changes, $window, $now): StatusHistory {

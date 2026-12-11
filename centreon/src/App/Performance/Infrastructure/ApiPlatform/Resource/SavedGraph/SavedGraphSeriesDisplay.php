@@ -39,20 +39,11 @@ final class SavedGraphSeriesDisplay
         public ?int $metricId = null,
 
         #[Assert\NotNull]
-        #[Assert\Choice(choices: [
-            DisplayTypeEnum::Line->value,
-            DisplayTypeEnum::Area->value,
-            DisplayTypeEnum::Bar->value,
-            DisplayTypeEnum::StackedBar->value,
-        ])]
+        #[Assert\Choice(callback: [DisplayTypeEnum::class, 'seriesValues'])]
         public ?string $type = null,
 
         #[Assert\NotNull]
-        #[Assert\Choice(choices: [
-            CurveInterpolationEnum::Natural->value,
-            CurveInterpolationEnum::Linear->value,
-            CurveInterpolationEnum::Step->value,
-        ])]
+        #[Assert\Choice(callback: [CurveInterpolationEnum::class, 'values'])]
         public ?string $curve = null,
     ) {
     }

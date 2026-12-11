@@ -164,8 +164,6 @@ INSERT INTO `topology` (`topology_id` ,`topology_name` ,`topology_parent` ,`topo
 
 -- Add backup configuration page
 INSERT INTO `topology` (`topology_id`, `topology_name`, `topology_parent`, `topology_page`, `topology_order`, `topology_group`, `topology_url`, `topology_url_opt`, `topology_popup`, `topology_modules`, `topology_show`, `topology_style_class`, `topology_style_id`, `topology_OnClick`, `readonly`) VALUES (NULL,'Backup',501,50165,90,1,'./include/Administration/parameters/parameters.php','&o=backup','0','0','1',NULL,NULL,NULL,'1');
--- Chart split page
-
 -- Insert Extensions Manager entry
 INSERT INTO `topology` (`topology_name`, `topology_url`, `readonly`, `is_react`, `topology_parent`, `topology_page`, `topology_group`) VALUES ('Manager', '/administration/extensions/manager', '1', '1', 507, 50709, 1);
 

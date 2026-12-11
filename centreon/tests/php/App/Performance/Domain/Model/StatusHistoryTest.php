@@ -73,6 +73,13 @@ final class StatusHistoryTest extends TestCase
         );
     }
 
+    public function testTheChangesComeInTimeOrder(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->segments(ServiceStatusEnum::Ok, [[200, ServiceStatusEnum::Critical], [100, ServiceStatusEnum::Ok]]);
+    }
+
     /**
      * @param list<array{int, ServiceStatusEnum}> $changes offsets from the start of the window
      *

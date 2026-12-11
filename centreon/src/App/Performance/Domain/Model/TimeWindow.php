@@ -30,7 +30,7 @@ use Webmozart\Assert\Assert;
  */
 final readonly class TimeWindow
 {
-    /** A little over a year: the longest preset is one year, and a custom range may straddle it. */
+    /** A little over a year: the longest preset is one year, and a custom range may run slightly longer. */
     public const MAX_DAYS = 400;
 
     public function __construct(

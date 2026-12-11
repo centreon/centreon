@@ -53,4 +53,14 @@ final class DeleteSavedGraphProcessorTest extends PerformanceApiTestCase
 
         self::assertEquals(1, $this->connection->fetchOne('SELECT COUNT(*) FROM performance_saved_graph WHERE id = ?', [$id]));
     }
+
+    public function testDeletingAGraphThatDoesNotExistAnswersNotFound(): void
+    {
+        $this->loginAsUser(withGraphsMenu: true, grantedPairs: [[self::HOST_A, self::SERVICE_PING]]);
+
+        $this->request('DELETE', self::SAVED_GRAPHS . '/2147483647');
+        self::assertResponseStatusCodeSame(404);
+        $this->request('DELETE', self::SAVED_GRAPHS . '/0');
+        self::assertResponseStatusCodeSame(404);
+    }
 }

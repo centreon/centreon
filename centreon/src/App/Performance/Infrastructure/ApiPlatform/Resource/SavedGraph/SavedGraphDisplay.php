@@ -35,7 +35,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
- * How a saved graph is drawn. Sent as a whole: every key is required, but for bar_interval and show_thresholds.
+ * How a saved graph is drawn. Sent as a whole: every key is required except bar_interval and show_thresholds.
  */
 final class SavedGraphDisplay
 {
@@ -45,39 +45,25 @@ final class SavedGraphDisplay
     public function __construct(
         #[ApiProperty(description: 'Width of the time buckets the series are resampled to')]
         #[Assert\NotNull]
-        #[Assert\Choice(choices: SamplingIntervalEnum::VALUES)]
+        #[Assert\Choice(callback: [SamplingIntervalEnum::class, 'values'])]
         public ?string $interval = null,
 
         #[ApiProperty(description: 'Width of the time buckets the bar curves are resampled to; "auto", the default, leaves it to the client to fit the period')]
-        #[Assert\Choice(choices: SamplingIntervalEnum::VALUES)]
+        #[Assert\Choice(callback: [SamplingIntervalEnum::class, 'values'])]
         public ?string $barInterval = null,
 
         #[ApiProperty(description: 'How the values of a bucket are combined')]
         #[Assert\NotNull]
-        #[Assert\Choice(choices: [
-            SamplingAggregationEnum::Average->value,
-            SamplingAggregationEnum::Minimum->value,
-            SamplingAggregationEnum::Maximum->value,
-        ])]
+        #[Assert\Choice(callback: [SamplingAggregationEnum::class, 'values'])]
         public ?string $aggregation = null,
 
         #[ApiProperty(description: 'How every metric is drawn, unless "series" says otherwise; "template" follows the curve templates')]
         #[Assert\NotNull]
-        #[Assert\Choice(choices: [
-            DisplayTypeEnum::Template->value,
-            DisplayTypeEnum::Line->value,
-            DisplayTypeEnum::Area->value,
-            DisplayTypeEnum::Bar->value,
-            DisplayTypeEnum::StackedBar->value,
-        ])]
+        #[Assert\Choice(callback: [DisplayTypeEnum::class, 'values'])]
         public ?string $type = null,
 
         #[Assert\NotNull]
-        #[Assert\Choice(choices: [
-            CurveInterpolationEnum::Natural->value,
-            CurveInterpolationEnum::Linear->value,
-            CurveInterpolationEnum::Step->value,
-        ])]
+        #[Assert\Choice(callback: [CurveInterpolationEnum::class, 'values'])]
         public ?string $curve = null,
 
         #[ApiProperty(description: 'The metrics of the graph drawn another way, at most one entry per metric', genId: false)]
@@ -115,7 +101,7 @@ final class SavedGraphDisplay
     {
         return new GraphDisplay(
             SamplingIntervalEnum::from((string) $this->interval),
-            // optional: clients that know nothing of it leave the bars to an interval fit for the period
+            // optional: a client that leaves it out gets bars at an interval fit for the period
             $this->barInterval === null ? SamplingIntervalEnum::Auto : SamplingIntervalEnum::from($this->barInterval),
             SamplingAggregationEnum::from((string) $this->aggregation),
             DisplayTypeEnum::from((string) $this->type),
@@ -124,7 +110,7 @@ final class SavedGraphDisplay
                 static fn (SavedGraphSeriesDisplay $series): SeriesDisplay => $series->toModel(),
                 array_values($this->series ?? []),
             ),
-            // optional: displays saved before thresholds were kept leave them hidden
+            // optional: a client that leaves it out gets thresholds hidden
             $this->showThresholds ?? false,
         );
     }

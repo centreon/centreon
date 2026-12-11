@@ -43,6 +43,11 @@ final readonly class MetricChart
         public array $series,
     ) {
         Assert::oneOf($base, [1000, 1024]);
+        Assert::isList($times);
+        foreach ($times as $index => $time) {
+            Assert::true($index === 0 || $time > $times[$index - 1], 'The time steps of a chart are in ascending order.');
+        }
+        Assert::isList($series);
         foreach ($series as $oneSeries) {
             Assert::count($oneSeries->values, count($times), 'Each series must have one value per time step.');
         }

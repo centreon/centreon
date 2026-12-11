@@ -34,11 +34,10 @@ final readonly class StatusHistory
     /**
      * @param list<StatusSegment> $segments ordered, not overlapping
      */
-    public function __construct(
+    private function __construct(
         public GraphService $service,
         public array $segments,
     ) {
-        Assert::isList($segments);
     }
 
     /**
@@ -58,7 +57,10 @@ final readonly class StatusHistory
         $segments = [];
         $current = $initial;
         $from = $start;
+        $previousTime = null;
         foreach ($changes as [$time, $status]) {
+            Assert::true($previousTime === null || $time >= $previousTime, 'The changes of a status history come in time order.');
+            $previousTime = $time;
             if ($time >= $end) {
                 break;
             }

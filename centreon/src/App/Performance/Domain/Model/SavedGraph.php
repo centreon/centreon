@@ -31,7 +31,7 @@ use Webmozart\Assert\Assert;
  * them. It belongs to the user who saved it and to nobody else.
  *
  * The period is either relative, such as the last 24 hours, and moves with time, or a fixed range of dates: never
- * both. Neither shows the default period of the page.
+ * both. With neither, the graph opens on the default period.
  *
  * Only metric ids are kept: what each one is, and whether its owner may still see it, is looked up again every
  * time the graph is opened.
@@ -72,6 +72,11 @@ final readonly class SavedGraph
         Assert::allPositiveInteger($metricIds);
         Assert::uniqueValues($metricIds);
         Assert::nullOrRegex($timePeriod, self::TIME_PERIOD_PATTERN);
+        Assert::greaterThanEq(
+            $updatedAt->getTimestamp(),
+            $createdAt->getTimestamp(),
+            'A saved graph cannot be updated before it was created.',
+        );
         Assert::false(
             $timePeriod !== null && $customPeriod instanceof TimeWindow,
             'A saved graph shows a relative period or a range of dates, not both.',

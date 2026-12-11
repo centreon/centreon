@@ -40,7 +40,9 @@ use App\Performance\Infrastructure\ApiPlatform\State\Metric\ListPerformanceMetri
                 summary: 'List graphed metrics',
                 description: 'Filters: id[in][], performance_service_id[in][] (the "id" of /monitoring/performance/services), '
                     . 'host_id[in][], name[lk], host_name[lk], service_name[lk], hostgroup_id[in][], '
-                    . 'servicegroup_id[in][].',
+                    . 'servicegroup_id[in][], resource[in][] (at most 50 exact names: "<host>" for every service of the '
+                    . 'host, or "<host>;<service>", split on the first ";"; a meta service is named by its host '
+                    . '_Module_Meta and either its name or its description meta_<id>).',
                 responses: [403 => new Model\Response('Not allowed to see performance graphs')],
             ),
             security: 'is_granted("' . PerformanceGraphPermissionEnum::CanRead->value . '")',

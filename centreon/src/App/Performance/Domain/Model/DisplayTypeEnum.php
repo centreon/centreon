@@ -35,4 +35,22 @@ enum DisplayTypeEnum: string
     case Area = 'area';
     case Bar = 'bar';
     case StackedBar = 'stacked-bar';
+
+    /**
+     * @return list<string>
+     */
+    public static function values(): array
+    {
+        return array_map(static fn (self $case): string => $case->value, self::cases());
+    }
+
+    /**
+     * The ways of drawing one curve: Template is for the whole chart only.
+     *
+     * @return list<string>
+     */
+    public static function seriesValues(): array
+    {
+        return array_values(array_diff(self::values(), [self::Template->value]));
+    }
 }

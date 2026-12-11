@@ -28,6 +28,7 @@ use ApiPlatform\State\ProcessorInterface;
 use App\Performance\Domain\Repository\SavedGraphRepository;
 use App\Performance\Infrastructure\ApiPlatform\Resource\SavedGraph\SavedGraphResource;
 use App\Performance\Infrastructure\ApiPlatform\State\VisibleMetrics;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -49,6 +50,7 @@ final readonly class UpdateSavedGraphProcessor implements ProcessorInterface
         private SavedGraphOwner $owner,
         private VisibleMetrics $visibleMetrics,
         private RequestStack $requestStack,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -72,7 +74,7 @@ final readonly class UpdateSavedGraphProcessor implements ProcessorInterface
             $metricIds,
             $timePeriod,
             $display,
-            new \DateTimeImmutable(),
+            $this->clock->now(),
             $customPeriod,
         );
         $this->repository->update($graph);

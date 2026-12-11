@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Performance\Infrastructure\ApiPlatform\State\SavedGraph;
 
+use App\Performance\Domain\Model\SavedGraph;
 use Tests\App\Performance\Infrastructure\ApiPlatform\PerformanceApiTestCase;
 use Webmozart\Assert\Assert;
 
@@ -167,6 +168,50 @@ final class CreateSavedGraphProcessorTest extends PerformanceApiTestCase
 
         self::assertResponseIsSuccessful();
         self::assertNull($this->displayOf($graph));
+    }
+
+    public function testAUserKeepsABoundedNumberOfGraphs(): void
+    {
+        $this->loginAsUser(withGraphsMenu: true, grantedPairs: [[self::HOST_A, self::SERVICE_PING]]);
+        $graph = ['metric_ids' => [$this->metricIds['a-ping-rta']]];
+        $id = $this->saveGraph(['name' => 'Graph 1'] + $graph)['id'] ?? null;
+        Assert::integer($id);
+        $ownerId = $this->connection->fetchOne('SELECT contact_id FROM performance_saved_graph WHERE id = ?', [$id]);
+        Assert::numeric($ownerId);
+        for ($index = 2; $index <= SavedGraph::MAX_PER_OWNER; $index++) {
+            $this->connection->insert('performance_saved_graph', [
+                'contact_id' => (int) $ownerId,
+                'name' => "Graph {$index}",
+                'metric_ids' => "[{$this->metricIds['a-ping-rta']}]",
+                'created_at' => 1796900000,
+                'updated_at' => 1796900000,
+            ]);
+        }
+
+        $response = $this->saveGraph(['name' => 'One too many'] + $graph, false);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('You cannot keep more than 200 saved graphs: delete one first.', $response['message'] ?? null);
+        self::assertCount(SavedGraph::MAX_PER_OWNER, $this->savedGraphs());
+    }
+
+    public function testAGraphThatCannotBeReadIsLeftOutAndCanStillBeDeleted(): void
+    {
+        $this->loginAsUser(withGraphsMenu: true, grantedPairs: [[self::HOST_A, self::SERVICE_PING]]);
+        $graph = ['metric_ids' => [$this->metricIds['a-ping-rta']]];
+        $broken = $this->saveGraph(['name' => 'Broken'] + $graph)['id'] ?? null;
+        Assert::integer($broken);
+        $kept = $this->saveGraph(['name' => 'Kept'] + $graph)['id'] ?? null;
+        Assert::integer($kept);
+        $this->connection->update('performance_saved_graph', ['metric_ids' => 'not json'], ['id' => $broken]);
+
+        self::assertSame([$kept], array_column($this->savedGraphs(), 'id'));
+        $this->request('GET', self::SAVED_GRAPHS . "/{$broken}");
+        self::assertResponseStatusCodeSame(404);
+
+        $this->request('DELETE', self::SAVED_GRAPHS . "/{$broken}");
+        self::assertResponseStatusCodeSame(204);
+        self::assertEquals(0, $this->connection->fetchOne('SELECT COUNT(*) FROM performance_saved_graph WHERE id = ?', [$broken]));
     }
 
     public function testAGraphHoldsOnlyMetricsTheUserMaySee(): void
