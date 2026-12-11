@@ -78,6 +78,35 @@ final class DbalResourceAccessRepositoryServiceGroupTest extends KernelTestCase
         self::assertSame([], $this->resourcesOf($serviceGroupId));
     }
 
+    public function testTheCopyJoinsEveryResourceHoldingItsSourceOnce(): void
+    {
+        $sourceId = $this->insertServiceGroup();
+        $copyId = $this->insertServiceGroup();
+        $otherId = $this->insertServiceGroup();
+        $accessGroupId = $this->insertAccessGroup();
+        $active = $this->insertResource([$accessGroupId]);
+        $inactive = $this->insertResource([$accessGroupId], active: false);
+        $otherResource = $this->insertResource([$accessGroupId]);
+        foreach ([$active, $inactive, $active] as $resourceId) {
+            $this->connection->insert('acl_resources_sg_relations', ['acl_res_id' => $resourceId, 'sg_id' => $sourceId]);
+        }
+        $this->connection->insert('acl_resources_sg_relations', ['acl_res_id' => $otherResource, 'sg_id' => $otherId]);
+
+        $this->repository->duplicateServiceGroupAccess(new ServiceGroupId($sourceId), new ServiceGroupId($copyId));
+
+        self::assertSame([$active, $inactive], $this->resourcesOf($copyId));
+        self::assertSame([$active, $active, $inactive], $this->resourcesOf($sourceId));
+    }
+
+    public function testASourceHeldByNoResourceGivesTheCopyNone(): void
+    {
+        $copyId = $this->insertServiceGroup();
+
+        $this->repository->duplicateServiceGroupAccess(new ServiceGroupId($this->insertServiceGroup()), new ServiceGroupId($copyId));
+
+        self::assertSame([], $this->resourcesOf($copyId));
+    }
+
     /**
      * @return Collection<AccessGroupId>
      */

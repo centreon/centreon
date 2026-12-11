@@ -82,4 +82,41 @@ final class LinkServiceGroupRulesEventHandlerTest extends TestCase
         self::assertSame([[$datasetId, 12]], $datasets->serviceGroupLinks);
         self::assertCount(1, $datasets->datasets);
     }
+
+    public function testOnCloudACopyReplacesItsLinksWithTheDatasetsOfTheRulesOfItsSource(): void
+    {
+        $datasets = new FakeDatasetRepository();
+        $copiedDatasetId = $datasets->seedDataset(30, 'not a rule dataset');
+        $datasets->serviceGroupLinks[] = [$copiedDatasetId, 13];
+        $datasetId = $datasets->seedDataset(20, 'dataset_for_rule_20_1');
+        $filterId = $datasets->seedFilter($datasetId, DatasetFilter::SERVICE_GROUP_TYPE, '12');
+        $handler = new LinkServiceGroupRulesEventHandler(new ServiceGroupRulesLinker($datasets, isCloudPlatform: true));
+
+        $handler(ServiceGroupEvents::duplicated(id: 13, sourceId: 12, ruleIds: [20]));
+
+        self::assertSame([[$datasetId, 13]], $datasets->serviceGroupLinks);
+        self::assertSame('12,13', $datasets->filters[$filterId]['resourceIds']);
+    }
+
+    public function testOnPremiseACopyKeepsItsLinks(): void
+    {
+        $datasets = new FakeDatasetRepository();
+        $datasets->serviceGroupLinks[] = [40, 13];
+        $handler = new LinkServiceGroupRulesEventHandler(new ServiceGroupRulesLinker($datasets, isCloudPlatform: false));
+
+        $handler(ServiceGroupEvents::duplicated(id: 13));
+
+        self::assertSame([[40, 13]], $datasets->serviceGroupLinks);
+    }
+
+    public function testOnCloudACopyOfASourceWithoutRuleKeepsItsLinks(): void
+    {
+        $datasets = new FakeDatasetRepository();
+        $datasets->serviceGroupLinks[] = [40, 13];
+        $handler = new LinkServiceGroupRulesEventHandler(new ServiceGroupRulesLinker($datasets, isCloudPlatform: true));
+
+        $handler(ServiceGroupEvents::duplicated(id: 13));
+
+        self::assertSame([[40, 13]], $datasets->serviceGroupLinks);
+    }
 }

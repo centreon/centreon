@@ -100,4 +100,38 @@ final class ServiceGroupActivityLogFactoryTest extends TestCase
             [$disabling->action, $disabling->target->id->value, $disabling->performedAt, $disabling->details],
         );
     }
+
+    public function testADeletionCarriesNoField(): void
+    {
+        $event = ServiceGroupEvents::deleted(id: 12, actor: TestActingUsers::restricted(7));
+
+        $log = (new ServiceGroupActivityLogFactory())->createForDeletion($event);
+
+        self::assertSame(
+            [ActionEnum::Delete, 12, 'web_sg', TargetTypeEnum::ServiceGroup, 7, $event->firedAt, []],
+            [$log->action, $log->target->id->value, $log->target->name->value, $log->target->type, $log->actor->id->value, $log->performedAt, $log->details],
+        );
+    }
+
+    public function testADuplicationIsAnAdditionOfTheCopyWithItsFormFields(): void
+    {
+        $event = ServiceGroupEvents::duplicated(id: 13, sourceId: 12, actor: TestActingUsers::restricted(7), ruleIds: [20]);
+
+        $log = (new ServiceGroupActivityLogFactory())->createForDuplication($event);
+
+        self::assertSame(
+            [ActionEnum::Add, 13, 'web_sg_1', TargetTypeEnum::ServiceGroup, 7, $event->firedAt],
+            [$log->action, $log->target->id->value, $log->target->name->value, $log->target->type, $log->actor->id->value, $log->performedAt],
+        );
+        self::assertSame([
+            'sg_name' => 'web_sg_1',
+            'sg_alias' => 'Web',
+            'sg_comment' => 'Front',
+            'geo_coords' => '48.85,2.35',
+            'sg_activate' => '1',
+            'sg_hServices' => '3-10,4-11',
+            'sg_tServices' => '5-50',
+            'resource_access_rules' => '20',
+        ], $log->details);
+    }
 }

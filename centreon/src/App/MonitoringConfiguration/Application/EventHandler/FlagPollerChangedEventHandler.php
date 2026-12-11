@@ -27,7 +27,9 @@ use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Event\HostMassChanged;
 use App\MonitoringConfiguration\Domain\Event\HostUpdated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDeleted;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupDisabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDuplicated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupEnabled;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
 use App\MonitoringConfiguration\Domain\Event\ServiceMassChanged;
@@ -59,13 +61,29 @@ final readonly class FlagPollerChangedEventHandler
     }
 
     /**
-     * @param AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated<covariant AggregateRoot<AggregateRootId>>|ServiceMassChanged|ServiceGroupCreated|ServiceGroupUpdated|ServiceGroupEnabled|ServiceGroupDisabled $event
+     * @param AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated<covariant AggregateRoot<AggregateRootId>>|ServiceMassChanged|ServiceGroupCreated|ServiceGroupUpdated|ServiceGroupEnabled|ServiceGroupDisabled|ServiceGroupDeleted|ServiceGroupDuplicated $event
      */
     public function __invoke(
-        AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated|ServiceMassChanged|ServiceGroupCreated|ServiceGroupUpdated|ServiceGroupEnabled|ServiceGroupDisabled $event,
+        AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated|ServiceMassChanged|ServiceGroupCreated|ServiceGroupUpdated|ServiceGroupEnabled|ServiceGroupDisabled|ServiceGroupDeleted|ServiceGroupDuplicated $event,
     ): void {
         if ($event instanceof ServiceGroupCreated || $event instanceof ServiceGroupEnabled || $event instanceof ServiceGroupDisabled) {
             foreach ($event->pollerIds as $pollerId) {
+                $this->pollerRepository->flagIdAsChanged($pollerId);
+            }
+
+            return;
+        }
+
+        if ($event instanceof ServiceGroupDuplicated) {
+            foreach ($event->pollerIds as $pollerId) {
+                $this->pollerRepository->flagIdAsChanged($pollerId);
+            }
+
+            return;
+        }
+
+        if ($event instanceof ServiceGroupDeleted) {
+            foreach ($event->previousPollerIds as $pollerId) {
                 $this->pollerRepository->flagIdAsChanged($pollerId);
             }
 

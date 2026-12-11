@@ -59,4 +59,18 @@ final class LogServiceGroupEventHandlerTest extends TestCase
             array_map(static fn (ActivityLog $line): array => [$line->action, $line->target->id->value], array_values($repository->activityLogs)),
         );
     }
+
+    public function testItWritesOneLineForACopyAndOneForADeletion(): void
+    {
+        $repository = new FakeActivityLogRepository();
+        $handler = new LogServiceGroupEventHandler($repository, new ServiceGroupActivityLogFactory());
+
+        $handler(ServiceGroupEvents::duplicated(id: 13, sourceId: 12));
+        $handler(ServiceGroupEvents::deleted(id: 12));
+
+        self::assertSame(
+            [[ActionEnum::Add, 13], [ActionEnum::Delete, 12]],
+            array_map(static fn (ActivityLog $line): array => [$line->action, $line->target->id->value], array_values($repository->activityLogs)),
+        );
+    }
 }

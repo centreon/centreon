@@ -96,4 +96,10 @@ interface ServiceGroupRepository
      * @return Collection<PollerId>
      */
     public function findPollerIdsToFlagWhateverItsStatus(ServiceGroupId $id): Collection;
+
+    /**
+     * Deletes the group with every row relating to it, and every service dependency it was the last parent service
+     * group of.
+     */
+    public function remove(ServiceGroup $serviceGroup): void;
 }

@@ -7510,6 +7510,88 @@ paths:
             schema:
               $ref: '#/components/schemas/ServiceGroup.PatchServiceGroupInput.jsonMergePatch'
         required: true
+    delete:
+      operationId: api_configurationservice_groups_id_delete
+      tags:
+        - ServiceGroup
+      responses:
+        '204':
+          description: 'Service group deleted'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to delete service groups'
+        '404':
+          description: 'Service group not found'
+      summary: 'Delete a service group'
+      description: 'Also deletes every service dependency left without a parent service group.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'ServiceGroup identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+  '/api/configuration/service_groups/{id}/_duplicate':
+    post:
+      operationId: api_configurationservice_groups_id_duplicate_post
+      tags:
+        - ServiceGroup
+      responses:
+        '204':
+          description: 'Service group duplicated'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to duplicate service groups'
+        '404':
+          description: 'Service group not found'
+        '409':
+          description: 'Every suffixed name is already used by a service group'
+        '422':
+          description: 'The generated name would exceed the maximum length'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Duplicate a service group'
+      description: 'Makes one copy, named after the source with the first free "_<n>" suffix, with its values, services, template pairs and ACL resources; on a Cloud platform, the rules of the source give access to the copy. The links of host group services are not copied.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'ServiceGroup identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
 components:
   securitySchemes:
     Token:
