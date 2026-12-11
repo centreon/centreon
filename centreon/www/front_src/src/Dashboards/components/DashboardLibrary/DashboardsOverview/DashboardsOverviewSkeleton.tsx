@@ -6,11 +6,11 @@ import { DataTable } from '@centreon/ui/components';
 
 import { ReactElement } from 'react';
 
-const tiles = [0, 1, 2];
+const tiles = [0, 1, 2, 3, 4];
 
 const DashboardsOverviewSkeleton = (): ReactElement => {
   return (
-    <DataTable>
+    <DataTable variant="grid">
       {tiles.map((tile) => (
         <DataTable.ItemSkeleton key={`tile-${tile}`} />
       ))}
