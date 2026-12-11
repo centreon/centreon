@@ -147,7 +147,7 @@ final readonly class ServiceGroupResourceBuilder
             $serviceTemplateIds[$pair->serviceTemplateId->value] = $pair->serviceTemplateId;
         }
         $hostTemplateNames = $this->hostTemplateRepository
-            ->findStoredNamesByIds(new Collection(array_values($hostTemplateIds), HostTemplateId::class));
+            ->findNamesByIds(new Collection(array_values($hostTemplateIds), HostTemplateId::class))->toArray();
         $serviceTemplateNames = $this->serviceTemplateRepository
             ->findNamesByIds(new Collection(array_values($serviceTemplateIds), ServiceTemplateId::class))->toArray();
 
@@ -163,7 +163,7 @@ final readonly class ServiceGroupResourceBuilder
             }
 
             $outputs[] = new ServiceGroupServiceTemplateOutput(
-                hostTemplate: new HostTemplateOutput($pair->hostTemplateId->value, $hostTemplateName),
+                hostTemplate: new HostTemplateOutput($pair->hostTemplateId->value, $hostTemplateName->value),
                 serviceTemplate: new ServiceTemplateOutput($pair->serviceTemplateId->value, $serviceTemplateName->value),
             );
         }
