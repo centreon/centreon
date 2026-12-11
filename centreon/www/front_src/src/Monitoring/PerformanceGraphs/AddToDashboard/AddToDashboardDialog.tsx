@@ -1,0 +1,293 @@
+import {
+  Alert,
+  FormControlLabel,
+  Radio,
+  RadioGroup,
+  Typography
+} from '@mui/material';
+
+import {
+  Method,
+  type ResponseError,
+  type SelectEntry,
+  SingleAutocompleteField,
+  TextField,
+  useFetchQuery,
+  useMutationQuery,
+  useSnackbar
+} from '@centreon/ui';
+import { Button, Modal } from '@centreon/ui/components';
+import { userAtom } from '@centreon/ui-context';
+
+import { useAtomValue } from 'jotai';
+import { type FormEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+
+import {
+  getDashboardEditionPath,
+  requestWidgetAddition
+} from '../../../Dashboards/SingleInstancePage/Dashboard/widgetFromNavigation';
+import { dashboardsEndpoint, getDashboardsEndpoint } from '../api/endpoints';
+import {
+  fetchMetricsOnHostsByName,
+  TooManyMetricsError
+} from '../api/fetchMetrics';
+import {
+  displayAtom,
+  periodAtom,
+  selectedMetricsAtom,
+  showThresholdsAtom
+} from '../atoms';
+import { getMainType, hasBars } from '../Display/display';
+import { chartTypeOptions } from '../Display/options';
+import useDebouncedValue from '../Picker/useDebouncedValue';
+import {
+  labelAdd,
+  labelAddToDashboard,
+  labelAddToDashboardDescription,
+  labelCancel,
+  labelDashboard,
+  labelDashboardDrawsAlike,
+  labelExistingDashboard,
+  labelName,
+  labelNewDashboard,
+  labelNoEditableDashboard,
+  labelSomethingWentWrong,
+  labelTooManyMetricsForDashboard
+} from '../translatedLabels';
+import { toGraphWidget } from './toGraphWidget';
+
+/** Beyond this many metrics of one name on the selected hosts, the exact selection is not worked out. */
+const maxMetricsPerName = 2000;
+
+interface DashboardListing {
+  result: Array<{ id: number; name: string; own_role: string }>;
+}
+
+interface Props {
+  onClose: () => void;
+  title: string;
+}
+
+const isError = <T,>(value: T | ResponseError): value is ResponseError =>
+  (value as ResponseError).isError === true;
+
+interface NewDashboard {
+  description: null;
+  name: string;
+  panels: [];
+  refresh: { interval: null; type: 'global' };
+}
+
+/**
+ * Picks a dashboard the user may edit, or names a new one, then opens it in
+ * edit mode with the chart on display added as a graph widget: the user saves
+ * the dashboard to keep it.
+ */
+const AddToDashboardDialog = ({ onClose, title }: Props): JSX.Element => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { showErrorMessage } = useSnackbar();
+  const { dashboard: rights } = useAtomValue(userAtom);
+  const metrics = useAtomValue(selectedMetricsAtom);
+  const period = useAtomValue(periodAtom);
+  const showThresholds = useAtomValue(showThresholdsAtom);
+  const display = useAtomValue(displayAtom);
+  const metricIds = metrics.map(({ id }) => id);
+  const mainType = getMainType(display, metricIds);
+  // the widget has neither per-curve styles nor intervals
+  const looksDifferent =
+    mainType.isMixed ||
+    display.interval !== 'auto' ||
+    hasBars(display, metricIds);
+
+  const [target, setTarget] = useState<'existing' | 'new'>('existing');
+  const [dashboard, setDashboard] = useState<SelectEntry | null>(null);
+  const [newName, setNewName] = useState(title);
+  const [isWorking, setIsWorking] = useState(false);
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search);
+
+  const { data, isLoading } = useFetchQuery<DashboardListing>({
+    getEndpoint: () => getDashboardsEndpoint(debouncedSearch),
+    getQueryKey: () => [
+      'performance-graphs',
+      'editable-dashboards',
+      debouncedSearch
+    ]
+  });
+
+  // the rule of the dashboard library: an editor of the dashboard, or a manager of all of them
+  const editableDashboards = (data?.result ?? [])
+    .filter(
+      ({ own_role }) =>
+        rights?.manageAllDashboards ||
+        (rights?.createDashboards && own_role === 'editor')
+    )
+    .map(({ id, name }) => ({ id, name }));
+  // a search that finds nothing still leaves the choice of an existing dashboard
+  const hasEditableDashboard =
+    editableDashboards.length > 0 || debouncedSearch !== '';
+  const actualTarget = hasEditableDashboard ? target : 'new';
+
+  // the payload is the new dashboard, the response its id
+  const createDashboard = useMutationQuery<
+    { id: number } | NewDashboard,
+    undefined
+  >({
+    getEndpoint: () => dashboardsEndpoint,
+    method: Method.POST
+  });
+
+  const getDashboardId = async (): Promise<number | null> => {
+    if (actualTarget === 'existing') {
+      return dashboard ? Number(dashboard.id) : null;
+    }
+
+    const created = await createDashboard.mutateAsync({
+      payload: {
+        description: null,
+        name: newName.trim(),
+        panels: [],
+        refresh: { interval: null, type: 'global' }
+      }
+    });
+
+    return isError(created) || !('id' in created) ? null : created.id;
+  };
+
+  const submit = async (event: FormEvent): Promise<void> => {
+    event.preventDefault();
+    if (!period) {
+      return;
+    }
+    setIsWorking(true);
+
+    try {
+      const candidates = await fetchMetricsOnHostsByName({
+        hostIds: [...new Set(metrics.map(({ hostId }) => hostId))],
+        limit: maxMetricsPerName,
+        names: metrics.map(({ name }) => name)
+      });
+      const dashboardId = await getDashboardId();
+
+      if (dashboardId === null) {
+        setIsWorking(false);
+
+        return;
+      }
+
+      requestWidgetAddition({
+        dashboardId,
+        widget: toGraphWidget({
+          candidates,
+          display,
+          metrics,
+          period,
+          showThresholds,
+          title
+        })
+      });
+      navigate(getDashboardEditionPath(dashboardId));
+    } catch (error) {
+      showErrorMessage(
+        t(
+          error instanceof TooManyMetricsError
+            ? labelTooManyMetricsForDashboard
+            : labelSomethingWentWrong
+        )
+      );
+      setIsWorking(false);
+    }
+  };
+
+  const canSubmit =
+    !isWorking &&
+    (actualTarget === 'existing' ? dashboard !== null : newName.trim() !== '');
+
+  return (
+    <Modal onClose={onClose} open size="medium">
+      <Modal.Header>{t(labelAddToDashboard)}</Modal.Header>
+      <form onSubmit={submit}>
+        <Modal.Body>
+          <div className="flex flex-col gap-4 pt-2">
+            <Typography color="text.secondary" variant="body2">
+              {t(labelAddToDashboardDescription)}
+            </Typography>
+            {looksDifferent && (
+              <Alert severity="info">
+                {t(labelDashboardDrawsAlike, {
+                  type: t(chartTypeOptions[mainType.type].label)
+                })}
+              </Alert>
+            )}
+            {!isLoading && !hasEditableDashboard && (
+              <Typography variant="body2">
+                {t(labelNoEditableDashboard)}
+              </Typography>
+            )}
+            {hasEditableDashboard && (
+              <RadioGroup
+                onChange={(_event, value): void =>
+                  setTarget(value as 'existing' | 'new')
+                }
+                row
+                value={actualTarget}
+              >
+                <FormControlLabel
+                  control={<Radio size="small" />}
+                  label={t(labelExistingDashboard)}
+                  value="existing"
+                />
+                <FormControlLabel
+                  control={<Radio size="small" />}
+                  label={t(labelNewDashboard)}
+                  value="new"
+                />
+              </RadioGroup>
+            )}
+            {actualTarget === 'existing' ? (
+              <SingleAutocompleteField
+                dataTestId="target-dashboard"
+                label={t(labelDashboard)}
+                loading={isLoading}
+                onChange={(_event, value): void =>
+                  setDashboard(value as SelectEntry | null)
+                }
+                onTextChange={(event): void => setSearch(event.target.value)}
+                options={editableDashboards}
+                value={dashboard}
+              />
+            ) : (
+              <TextField
+                dataTestId="new-dashboard-name"
+                fullWidth
+                label={t(labelName)}
+                onChange={(event): void => setNewName(event.target.value)}
+                required
+                slotProps={{ htmlInput: { maxLength: 200 } }}
+                value={newName}
+              />
+            )}
+          </div>
+        </Modal.Body>
+        <Modal.Actions>
+          <Button onClick={onClose} size="small" variant="ghost">
+            {t(labelCancel)}
+          </Button>
+          <Button
+            disabled={!canSubmit}
+            size="small"
+            type="submit"
+            variant="primary"
+          >
+            {t(labelAdd)}
+          </Button>
+        </Modal.Actions>
+      </form>
+    </Modal>
+  );
+};
+
+export default AddToDashboardDialog;

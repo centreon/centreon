@@ -38,6 +38,158 @@ msgstr " The timezone used is configured on your user settings"
 msgid " to "
 msgstr " to "
 
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Dashboard"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Trends"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Something went wrong"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "New dashboard"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Add to dashboard"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Saved graphs"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Analyze trends"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Save the graph"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "No saved graph yet: draw a chart, then save it to find it here"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Graph saved"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Saved graph deleted"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Delete the saved graph"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Delete \"{{name}}\"? This cannot be undone."
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "You already have a saved graph with this name"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "{{count}} metrics of this graph are no longer available to you"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "{{count}} metrics"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Existing dashboard"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The dashboard opens in edit mode with this graph added: save the dashboard to keep it."
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "There is no dashboard you can edit: create one"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "These hosts have too many metrics to add this exact selection to a dashboard: select fewer hosts"
+msgstr ""
+
+#: centreon/www/front_src/src/Dashboards/SingleInstancePage/Dashboard/translatedLabels.ts
+msgid "The widget has been added: save the dashboard to keep it"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The status history could not be loaded"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Some metrics of this saved graph are no longer available to you: it is saved as a new graph, the original is kept"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Some selected metrics are no longer available to you: they were deselected"
+msgstr ""
+
+#: centreon/www/front_src/src/Dashboards/SingleInstancePage/Dashboard/translatedLabels.ts
+msgid "You cannot edit this dashboard: the widget was not added"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "1 year"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "3 hours"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "3 months"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Charts with many curves are hard to read: hide curves from the legend to focus on some"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "No result"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Only the first results are listed: refine the search to find others"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Performance graph"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Performance graphs"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Pick hosts, then services, then the metrics to compare. Metrics of several services can share one chart."
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Select at least one host"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Select at least one service"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Select metrics to draw a chart"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "You can draw up to 300 metrics at once: deselect some to add others"
+msgstr ""
+
 #: centreon/www/install/front_translate.php
 msgid "\"None\" can't be combined with other options. Set this list to Replace, or services with other options won't be updated."
 msgstr ""
@@ -20420,3 +20572,102 @@ msgstr "and"
 #: unknown
 msgid "the community"
 msgstr "the community"
+
+msgid "Chart type"
+msgstr ""
+
+msgid "As templates"
+msgstr ""
+
+msgid "Bars"
+msgstr ""
+
+msgid "Stacked bars"
+msgstr ""
+
+msgid "Line shape"
+msgstr ""
+
+msgid "Straight"
+msgstr ""
+
+msgid "Steps"
+msgstr ""
+
+msgid "5 min"
+msgstr ""
+
+msgid "1 hour"
+msgstr ""
+
+msgid "1 week"
+msgstr ""
+
+msgid "Aggregation"
+msgstr ""
+
+msgid "Reset display"
+msgstr ""
+
+msgid "Too many points for this period"
+msgstr ""
+
+msgid "Longer than the period"
+msgstr ""
+
+msgid "Auto: {{interval}} per bar over this period"
+msgstr ""
+
+msgid "Auto: the data as stored"
+msgstr ""
+
+msgid "Centreon stores averages: the max of an interval is its highest stored average, not an instantaneous peak."
+msgstr ""
+
+msgid "Choose an interval to aggregate the points."
+msgstr ""
+
+msgid "Tip: right-click a curve in the legend to style it alone."
+msgstr ""
+
+msgid "As the chart"
+msgstr ""
+
+msgid "{{aggregation}} per {{interval}}"
+msgstr ""
+
+msgid "The dashboard widget draws every curve alike ({{type}}) and has no interval setting: the chart may look different there."
+msgstr ""
+
+msgid "Lines: {{sampling}}"
+msgstr ""
+
+msgid "Bars: {{sampling}}"
+msgstr ""
+
+msgid "Lines and areas"
+msgstr ""
+
+msgid "15 min"
+msgstr ""
+
+msgid "30 min"
+msgstr ""
+
+msgid "1 h"
+msgstr ""
+
+msgid "3 h"
+msgstr ""
+
+msgid "6 h"
+msgstr ""
+
+msgid "12 h"
+msgstr ""
+
+msgid "1 d"
+msgstr ""
+
+msgid "1 wk"
+msgstr ""
