@@ -1,0 +1,164 @@
+import { Typography, useTheme } from '@mui/material';
+
+import {
+  getStatusColors,
+  SeverityCode,
+  Timeline,
+  useFetchQuery
+} from '@centreon/ui';
+
+import { useAtomValue } from 'jotai';
+import { uniqBy } from 'ramda';
+import type { ComponentProps } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { statusHistoryDecoder } from '../api/decoders';
+import {
+  getStatusHistoryEndpoint,
+  performanceBaseEndpoint,
+  statusHistoryEndpoint
+} from '../api/endpoints';
+import { selectedMetricsAtom } from '../atoms';
+import type { ServiceStatusHistory, ServiceStatusName } from '../models';
+import {
+  labelCritical,
+  labelOk,
+  labelStatus,
+  labelStatusUnavailable,
+  labelUnknown,
+  labelWarning
+} from '../translatedLabels';
+
+const severityCodes: Record<ServiceStatusName, SeverityCode> = {
+  critical: SeverityCode.High,
+  ok: SeverityCode.OK,
+  unknown: SeverityCode.Low,
+  warning: SeverityCode.Medium
+};
+
+const statusLabels: Record<ServiceStatusName, string> = {
+  critical: labelCritical,
+  ok: labelOk,
+  unknown: labelUnknown,
+  warning: labelWarning
+};
+
+/** Timeline draws its own content: the children its ParentSize type asks for are not needed. */
+const StatusTimeline = Timeline as (
+  props: Omit<ComponentProps<typeof Timeline>, 'children'>
+) => JSX.Element;
+
+interface Props {
+  end: string;
+  start: string;
+}
+
+/**
+ * Under the chart, the hard states of each service of the chart over the same
+ * period, one bar per service, drawn by the Timeline of @centreon/ui.
+ */
+const StatusBars = ({ start, end }: Props): JSX.Element | null => {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const selectedMetrics = useAtomValue(selectedMetricsAtom);
+
+  const services = uniqBy(
+    ({ performanceServiceId }) => performanceServiceId,
+    selectedMetrics
+  );
+  const serviceIds = services.map(
+    ({ performanceServiceId }) => performanceServiceId
+  );
+
+  const { data, isError } = useFetchQuery<{
+    services: Array<ServiceStatusHistory>;
+  }>({
+    baseEndpoint: performanceBaseEndpoint,
+    decoder: statusHistoryDecoder,
+    getEndpoint: () => getStatusHistoryEndpoint({ end, serviceIds, start }),
+    getQueryKey: () => [statusHistoryEndpoint, serviceIds, start, end],
+    httpCodesBypassErrorSnackbar: [422],
+    queryOptions: {
+      enabled: serviceIds.length > 0,
+      placeholderData: (previous) => previous,
+      suspense: false
+    }
+  });
+
+  if (serviceIds.length === 0) {
+    return null;
+  }
+
+  const colorOf = (status: ServiceStatusName): string =>
+    getStatusColors({ severityCode: severityCodes[status], theme })
+      .backgroundColor;
+  const isSeveralHosts = new Set(services.map(({ hostId }) => hostId)).size > 1;
+
+  return (
+    <section aria-label={t(labelStatus)} className="flex shrink-0 flex-col">
+      <Typography className="font-medium" variant="body2">
+        {t(labelStatus)}
+      </Typography>
+      {isError && (
+        <Typography color="text.secondary" variant="body2">
+          {t(labelStatusUnavailable)}
+        </Typography>
+      )}
+      <div className="flex max-h-[200px] flex-col gap-1 overflow-y-auto">
+        {(data?.services ?? []).map(
+          ({ performanceServiceId, hostName, serviceName, segments }) => {
+            const label = isSeveralHosts
+              ? `${hostName} · ${serviceName}`
+              : serviceName;
+
+            return (
+              <div className="flex flex-col pb-4" key={performanceServiceId}>
+                <Typography
+                  color="text.secondary"
+                  noWrap
+                  title={`${hostName} · ${serviceName}`}
+                  variant="caption"
+                >
+                  {label}
+                </Typography>
+                {/* the time axis is drawn below the bar, past the height of the svg */}
+                <div className="h-[36px] [&_svg]:overflow-visible">
+                  <StatusTimeline
+                    data={segments.map(({ start: from, end: to, status }) => ({
+                      color: colorOf(status),
+                      end: to,
+                      start: from
+                    }))}
+                    endDate={end}
+                    startDate={start}
+                    TooltipContent={({
+                      color,
+                      duration,
+                      start: from,
+                      end: to
+                    }) => {
+                      const status = segments.find(
+                        (segment) => colorOf(segment.status) === color
+                      )?.status;
+
+                      return (
+                        <div className="flex flex-col gap-1">
+                          <Typography className="font-medium" variant="body2">
+                            {`${label} · ${status ? t(statusLabels[status]) : ''}`}
+                          </Typography>
+                          <Typography variant="caption">{`${from} – ${to} (${duration})`}</Typography>
+                        </div>
+                      );
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          }
+        )}
+      </div>
+    </section>
+  );
+};
+
+export default StatusBars;
