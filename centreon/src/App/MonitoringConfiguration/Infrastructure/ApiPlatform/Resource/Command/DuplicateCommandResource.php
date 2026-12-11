@@ -118,7 +118,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Command\Duplica
                         schema: new \ArrayObject([
                             'type' => 'object',
                             'properties' => [
-                                'code' => ['type' => 'integer', 'example' => 0],
+                                'code' => ['type' => 'integer', 'example' => 403],
                                 'message' => ['type' => 'string', 'example' => 'You are not allowed to duplicate commands'],
                             ],
                             'required' => ['code', 'message'],
