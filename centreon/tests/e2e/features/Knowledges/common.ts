@@ -26,7 +26,7 @@ const configureKb = (url, account, password): void => {
 
 const getMediaWikiContainerPort = () => {
   return cy
-    .exec('docker ps --format "{{.Names}}: {{.Ports}}"')
+    .execOnHost('docker ps --format "{{.Names}}: {{.Ports}}"')
     .then((result) => {
       const containers = result.stdout.split('\n');
       const mediawikiContainer = containers.find((line) =>

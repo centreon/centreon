@@ -6,6 +6,7 @@ import './commands/configuration';
 import './commands/monitoring';
 
 import { CopyToContainerContentType, PatternType } from './enums';
+import type { ExecOnHostResult } from './exec-on-host';
 
 import installLogsCollector from 'cypress-terminal-report/src/installLogsCollector';
 
@@ -22,11 +23,7 @@ const apiLoginV2 = '/centreon/authentication/providers/configurations/local';
 
 const artifactIllegalCharactersMatcher = /[,\s/|<>*?:"]/g;
 
-// Consumers still on Cypress < 15.10, or keeping these values in env, fall
-// back to Cypress.env(). Remove once every consumer reads them from expose.
-const exposedValue = (name: string) =>
-  (typeof Cypress.expose === 'function' ? Cypress.expose(name) : undefined) ??
-  Cypress.env(name);
+const exposedValue = (name: string) => Cypress.expose(name);
 
 interface GetByLabelProps {
   label: string;
@@ -62,9 +59,27 @@ Cypress.Commands.add(
   }
 );
 
+Cypress.Commands.add(
+  'execOnHost',
+  (command: string, options?: ExecOnHostOptions): Cypress.Chainable<ExecOnHostResult> => {
+    const timeout = options?.timeout ?? Cypress.config('taskTimeout');
+
+    // The task kills the command first, so its error reaches the test.
+    return cy.task(
+      'execOnHost',
+      {
+        command,
+        failOnNonZeroExit: options?.failOnNonZeroExit ?? true,
+        timeout
+      },
+      { timeout: timeout + 5000 }
+    );
+  }
+);
+
 Cypress.Commands.add('getWebVersion', (): Cypress.Chainable => {
   return cy
-    .exec(
+    .execOnHost(
       `bash -c "grep version ../../www/install/insertBaseConf.sql | cut -d \\' -f 4 | awk 'NR==2'"`
     )
     .then(({ stdout }) => {
@@ -638,7 +653,7 @@ Cypress.Commands.add(
 
     return cy
       .createDirectory(logDirectory)
-      .exec(`chmod -R 755 "${logDirectory}"`)
+      .execOnHost(`chmod -R 755 "${logDirectory}"`)
       .wrap(logDirectory);
   }
 );
@@ -695,7 +710,7 @@ Cypress.Commands.add(
           name,
           source: sourceApacheLogs,
         })
-        .exec(`chmod -R 755 "${logDirectory}"`);
+        .execOnHost(`chmod -R 755 "${logDirectory}"`);
       });
 });
 
@@ -767,7 +782,7 @@ Cypress.Commands.add('stopContainers', (): Cypress.Chainable => {
           });
         })
         .copyWebContainerLogs({ name })
-        .exec(`chmod -R 755 "${logDirectory}"`)
+        .execOnHost(`chmod -R 755 "${logDirectory}"`)
         .task(
           'stopContainers',
           {},
@@ -1034,21 +1049,30 @@ Cypress.Commands.add('insertDashboardWithDoubleWidget', (dashboardBody, patchBod
   });
 });
 
+interface ExecOnHostOptions {
+  failOnNonZeroExit?: boolean;
+  timeout?: number;
+}
+
 declare global {
   namespace Cypress {
     interface Chainable {
       clickSubRootMenuItem: (page: string) => Cypress.Chainable;
       copyFromContainer: (
         props: CopyFromContainerProps,
-        options?: Partial<Cypress.ExecOptions>
+        options?: Partial<Cypress.Timeoutable>
       ) => Cypress.Chainable;
       copyToContainer: (
         props: CopyToContainerProps,
-        options?: Partial<Cypress.ExecOptions>
+        options?: Partial<Cypress.Timeoutable>
       ) => Cypress.Chainable;
       copyWebContainerLogs: (props: CopyWebContainerLogsProps) => Cypress.Chainable;
       createDirectory: (directoryPath: string) => Cypress.Chainable;
       ensureUserTokenApiV1: () => Cypress.Chainable;
+      execOnHost: (
+        command: string,
+        options?: ExecOnHostOptions
+      ) => Cypress.Chainable<ExecOnHostResult>;
       execInContainer: (
         props: ExecInContainerProps,
         options?: ExecInContainerOptions
