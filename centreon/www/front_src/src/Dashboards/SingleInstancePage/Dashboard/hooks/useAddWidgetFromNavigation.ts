@@ -1,0 +1,111 @@
+import { useSnackbar } from '@centreon/ui';
+import { federatedWidgetsAtom } from '@centreon/ui-context';
+
+import { useAtomValue, useSetAtom } from 'jotai';
+import { isEmpty, toPairs } from 'ramda';
+import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { federatedWidgetsPropertiesAtom } from '../../../../federatedModules/atoms';
+import type { FederatedWidgetProperties } from '../../../../federatedModules/models';
+import type { Dashboard } from '../../../api/models';
+import { useDashboardUserPermissions } from '../../../components/DashboardLibrary/DashboardUserPermissions/useDashboardUserPermissions';
+import { getDefaultValues } from '../AddEditWidget/WidgetProperties/useWidgetSelection';
+import {
+  addPanelDerivedAtom,
+  hasEditPermissionAtom,
+  isEditingAtom
+} from '../atoms';
+import type { PanelConfiguration, WidgetOptions } from '../models';
+import {
+  labelWidgetAddedSaveToKeep,
+  labelWidgetNotAddedNoEditRight
+} from '../translatedLabels';
+import { takeWidgetToAdd } from '../widgetFromNavigation';
+
+/** The options a widget starts with when added from the "Add a widget" panel. */
+const getDefaultOptions = (
+  properties: FederatedWidgetProperties
+): WidgetOptions => ({
+  ...getDefaultValues(properties.options),
+  ...toPairs(properties.categories || {}).reduce(
+    (acc, [, value]) => ({
+      ...acc,
+      // a category lists its options, or groups them under elements
+      ...getDefaultValues(
+        (isEmpty(value?.groups)
+          ? value
+          : (value as { elements: unknown }).elements) as Parameters<
+          typeof getDefaultValues
+        >[0]
+      )
+    }),
+    {}
+  )
+});
+
+/**
+ * Adds the widget another page handed over for this dashboard, once the
+ * dashboard is loaded and in edit mode, as if the user had added it: nothing
+ * is saved until they save the dashboard.
+ */
+const useAddWidgetFromNavigation = (dashboard?: Dashboard): void => {
+  const { t } = useTranslation();
+  const { showSuccessMessage, showWarningMessage } = useSnackbar();
+  const { hasEditPermission } = useDashboardUserPermissions();
+
+  const federatedWidgets = useAtomValue(federatedWidgetsAtom);
+  const widgetsProperties = useAtomValue(federatedWidgetsPropertiesAtom);
+  const isEditing = useAtomValue(isEditingAtom);
+  // set for this dashboard once it is loaded: only then is the edit mode its own, not a previous dashboard's
+  const isEditable = useAtomValue(hasEditPermissionAtom);
+  const addPanel = useSetAtom(addPanelDerivedAtom);
+  const isHandled = useRef(false);
+
+  useEffect(() => {
+    // federatedWidgets also holds the internal widgets, once they are loaded
+    if (isHandled.current || !dashboard || !federatedWidgets) {
+      return;
+    }
+
+    if (!hasEditPermission(dashboard)) {
+      isHandled.current = true;
+      if (takeWidgetToAdd(Number(dashboard.id))) {
+        showWarningMessage(t(labelWidgetNotAddedNoEditRight));
+      }
+
+      return;
+    }
+
+    if (!isEditing || !isEditable) {
+      return;
+    }
+    isHandled.current = true;
+
+    const widgetToAdd = takeWidgetToAdd(Number(dashboard.id));
+    if (!widgetToAdd) {
+      return;
+    }
+
+    const federatedWidget = federatedWidgets.find(
+      ({ moduleName }) => moduleName === widgetToAdd.moduleName
+    );
+    const properties = widgetsProperties.find(
+      ({ moduleName }) => moduleName === widgetToAdd.moduleName
+    );
+    if (!federatedWidget || !properties) {
+      return;
+    }
+
+    addPanel({
+      data: widgetToAdd.data,
+      moduleName: widgetToAdd.moduleName,
+      options: { ...getDefaultOptions(properties), ...widgetToAdd.options },
+      panelConfiguration: federatedWidget
+        .federatedComponentsConfiguration[0] as PanelConfiguration
+    });
+    showSuccessMessage(t(labelWidgetAddedSaveToKeep));
+  }, [dashboard, isEditing, isEditable, federatedWidgets, widgetsProperties]);
+};
+
+export default useAddWidgetFromNavigation;
