@@ -3,11 +3,12 @@ import { Paper } from '@mui/material';
 import { PageHeader, PageLayout } from '@centreon/ui/components';
 
 import { useAtom } from 'jotai';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isTrendsViewAtom, periodAtom } from './atoms';
 import PerformanceChart, { type ChartInterval } from './Chart/PerformanceChart';
+import { parseDeepLink } from './deepLink';
 import PeriodSelector from './PeriodSelector';
 import Picker from './Picker/Picker';
 import { resolveRelativePeriod, toCustomPeriod } from './period';
@@ -26,12 +27,16 @@ const PerformanceGraphsPage = (): JSX.Element => {
   const [isTrendsView, setIsTrendsView] = useAtom(isTrendsViewAtom);
   const [isPeriodResolved, setIsPeriodResolved] = useState(false);
 
-  useDeepLink();
+  // Pages are routed on the pathname alone: the query string is only in window.location.
+  const deepLink = useMemo(() => parseDeepLink(window.location.search), []);
+  useDeepLink(deepLink);
 
   useEffect(() => {
-    // The selection outlives the page, its moment does not: a relative period is resolved again as of now, a
-    // range picked is kept, and the page opens on the chart.
-    if (!period || period.id !== null) {
+    // A link naming a range draws it. Otherwise the selection outlives the page, its moment does not: a relative
+    // period is resolved again as of now, a range picked is kept, and the page opens on the chart.
+    if (deepLink.period) {
+      setPeriod(toCustomPeriod(deepLink.period));
+    } else if (!period || period.id !== null) {
       setPeriod(resolveRelativePeriod(period?.id));
     }
     setIsTrendsView(false);
