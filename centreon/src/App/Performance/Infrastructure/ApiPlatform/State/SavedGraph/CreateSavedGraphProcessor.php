@@ -25,11 +25,11 @@ namespace App\Performance\Infrastructure\ApiPlatform\State\SavedGraph;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
-use App\Performance\Domain\Exception\SavedGraphLimitReachedException;
 use App\Performance\Domain\Model\SavedGraph;
 use App\Performance\Domain\Repository\SavedGraphRepository;
 use App\Performance\Infrastructure\ApiPlatform\Resource\SavedGraph\SavedGraphResource;
 use App\Performance\Infrastructure\ApiPlatform\State\VisibleMetrics;
+use Psr\Clock\ClockInterface;
 use Webmozart\Assert\Assert;
 
 /**
@@ -43,6 +43,7 @@ final readonly class CreateSavedGraphProcessor implements ProcessorInterface
         private SavedGraphRepository $repository,
         private SavedGraphOwner $owner,
         private VisibleMetrics $visibleMetrics,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -57,17 +58,13 @@ final readonly class CreateSavedGraphProcessor implements ProcessorInterface
         [$timePeriod, $customPeriod] = SavedGraphInput::period($data);
         $this->visibleMetrics->require($credentialUser->credential->actingUser(), $metricIds, 'metricIds');
 
-        if ($this->repository->countOwnedBy($ownerId) >= SavedGraph::MAX_PER_OWNER) {
-            throw new SavedGraphLimitReachedException();
-        }
-
         $graph = $this->repository->add(SavedGraph::create(
             ownerId: $ownerId,
             name: trim($data->name),
             metricIds: $metricIds,
             timePeriod: $timePeriod,
             display: $display,
-            now: new \DateTimeImmutable(),
+            now: $this->clock->now(),
             customPeriod: $customPeriod,
         ));
 

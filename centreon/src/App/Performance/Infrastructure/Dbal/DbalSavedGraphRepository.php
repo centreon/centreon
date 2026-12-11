@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Performance\Infrastructure\Dbal;
 
+use App\Performance\Domain\Exception\SavedGraphLimitReachedException;
 use App\Performance\Domain\Exception\SavedGraphNameAlreadyUsedException;
 use App\Performance\Domain\Model\CurveInterpolationEnum;
 use App\Performance\Domain\Model\DisplayTypeEnum;
@@ -64,7 +65,15 @@ final readonly class DbalSavedGraphRepository implements SavedGraphRepository
             ['ownerId' => $ownerId],
         );
 
-        return array_map($this->createSavedGraph(...), $rows);
+        $graphs = [];
+        foreach ($rows as $row) {
+            $graph = $this->readSavedGraph($row);
+            if ($graph instanceof SavedGraph) {
+                $graphs[] = $graph;
+            }
+        }
+
+        return $graphs;
     }
 
     public function findOneOwnedBy(int $id, int $ownerId): ?SavedGraph
@@ -74,42 +83,36 @@ final readonly class DbalSavedGraphRepository implements SavedGraphRepository
             ['id' => $id, 'ownerId' => $ownerId],
         );
 
-        return $row === false ? null : $this->createSavedGraph($row);
+        return $row === false ? null : $this->readSavedGraph($row);
     }
 
-    public function countOwnedBy(int $ownerId): int
+    public function isOwnedBy(int $id, int $ownerId): bool
     {
-        $count = $this->connection->fetchOne(
-            'SELECT COUNT(*) FROM ' . self::TABLE . ' WHERE contact_id = :ownerId',
-            ['ownerId' => $ownerId],
-        );
-        Assert::numeric($count);
-
-        return (int) $count;
+        return $this->connection->fetchOne(
+            'SELECT 1 FROM ' . self::TABLE . ' WHERE id = :id AND contact_id = :ownerId',
+            ['id' => $id, 'ownerId' => $ownerId],
+        ) !== false;
     }
 
     public function add(SavedGraph $graph): SavedGraph
     {
-        try {
-            $this->connection->insert(self::TABLE, [
-                'contact_id' => $graph->ownerId,
-                'name' => $graph->name,
-                'metric_ids' => $this->encodeMetricIds($graph->metricIds),
-                'time_period' => $graph->timePeriod,
-                'period_start' => $graph->customPeriod?->start->getTimestamp(),
-                'period_end' => $graph->customPeriod?->end->getTimestamp(),
-                'display' => $this->encodeDisplay($graph->display),
-                'created_at' => $graph->createdAt->getTimestamp(),
-                'updated_at' => $graph->updatedAt->getTimestamp(),
-            ]);
-        } catch (UniqueConstraintViolationException $exception) {
-            throw new SavedGraphNameAlreadyUsedException($graph->name, $exception);
-        }
+        return $this->connection->transactional(function () use ($graph): SavedGraph {
+            // Locks the owner: their other saves wait until this one is counted and inserted.
+            $this->connection->executeQuery(
+                'SELECT contact_id FROM contact WHERE contact_id = :ownerId FOR UPDATE',
+                ['ownerId' => $graph->ownerId],
+            );
+            $count = $this->connection->fetchOne(
+                'SELECT COUNT(*) FROM ' . self::TABLE . ' WHERE contact_id = :ownerId',
+                ['ownerId' => $graph->ownerId],
+            );
+            Assert::numeric($count);
+            if ((int) $count >= SavedGraph::MAX_PER_OWNER) {
+                throw new SavedGraphLimitReachedException();
+            }
 
-        $id = $this->connection->lastInsertId();
-        Assert::numeric($id);
-
-        return $graph->withId((int) $id);
+            return $this->insert($graph);
+        });
     }
 
     public function update(SavedGraph $graph): void
@@ -135,11 +138,33 @@ final readonly class DbalSavedGraphRepository implements SavedGraphRepository
         }
     }
 
-    public function delete(SavedGraph $graph): void
+    public function deleteOwnedBy(int $id, int $ownerId): void
     {
-        Assert::notNull($graph->id, 'Only a stored graph can be deleted.');
+        $this->connection->delete(self::TABLE, ['id' => $id, 'contact_id' => $ownerId]);
+    }
 
-        $this->connection->delete(self::TABLE, ['id' => $graph->id, 'contact_id' => $graph->ownerId]);
+    private function insert(SavedGraph $graph): SavedGraph
+    {
+        try {
+            $this->connection->insert(self::TABLE, [
+                'contact_id' => $graph->ownerId,
+                'name' => $graph->name,
+                'metric_ids' => $this->encodeMetricIds($graph->metricIds),
+                'time_period' => $graph->timePeriod,
+                'period_start' => $graph->customPeriod?->start->getTimestamp(),
+                'period_end' => $graph->customPeriod?->end->getTimestamp(),
+                'display' => $this->encodeDisplay($graph->display),
+                'created_at' => $graph->createdAt->getTimestamp(),
+                'updated_at' => $graph->updatedAt->getTimestamp(),
+            ]);
+        } catch (UniqueConstraintViolationException $exception) {
+            throw new SavedGraphNameAlreadyUsedException($graph->name, $exception);
+        }
+
+        $id = $this->connection->lastInsertId();
+        Assert::numeric($id);
+
+        return $graph->withId((int) $id);
     }
 
     /**
@@ -191,10 +216,9 @@ final readonly class DbalSavedGraphRepository implements SavedGraphRepository
             Assert::string($stored['aggregation'] ?? null);
             Assert::string($stored['type'] ?? null);
             Assert::string($stored['curve'] ?? null);
-            // displays stored before bars had an interval of their own
+            // optional keys: default to Auto bars and hidden thresholds
             $barInterval = $stored['bar_interval'] ?? SamplingIntervalEnum::Auto->value;
             Assert::string($barInterval);
-            // and before thresholds were kept
             $showThresholds = $stored['show_thresholds'] ?? false;
             Assert::boolean($showThresholds);
 
@@ -225,6 +249,25 @@ final readonly class DbalSavedGraphRepository implements SavedGraphRepository
         } catch (\JsonException|\InvalidArgumentException|\ValueError $exception) {
             $this->logger->warning('The display of a saved graph cannot be read: it is drawn the default way', [
                 'saved_graph_id' => $graphId,
+                'exception' => $exception,
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
+     * A row that cannot be read is logged and left out: one broken graph does not hide the others.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function readSavedGraph(array $row): ?SavedGraph
+    {
+        try {
+            return $this->createSavedGraph($row);
+        } catch (\JsonException|\InvalidArgumentException|\ValueError $exception) {
+            $this->logger->error('A saved graph cannot be read: it is left out', [
+                'saved_graph_id' => is_numeric($row['id'] ?? null) ? (int) $row['id'] : null,
                 'exception' => $exception,
             ]);
 

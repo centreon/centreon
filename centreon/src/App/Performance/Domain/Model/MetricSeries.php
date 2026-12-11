@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace App\Performance\Domain\Model;
 
+use Webmozart\Assert\Assert;
+
 /**
  * The values of one metric over a time window, with its statistics and thresholds.
  */
@@ -44,5 +46,6 @@ final readonly class MetricSeries
         public ?float $criticalHigh,
         public ?float $criticalLow,
     ) {
+        Assert::isList($values);
     }
 }

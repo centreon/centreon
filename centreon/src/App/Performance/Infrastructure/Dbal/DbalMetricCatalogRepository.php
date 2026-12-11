@@ -57,6 +57,17 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
     private const HOST_RESOURCE_TYPE = 1;
     private const SERVICE_RESOURCE_TYPE = 0;
 
+    /** The host meta services are attached to. */
+    private const META_HOST = '_Module_Meta';
+
+    /**
+     * The name a service is shown by: its description, but a meta service's is "meta_<id>", so it goes by the name
+     * given to it, kept as the display name of its real-time service.
+     */
+    private const SERVICE_NAME = "CASE WHEN i.host_name = '" . self::META_HOST . "'
+        THEN COALESCE(NULLIF(s.display_name, ''), i.service_description)
+        ELSE i.service_description END";
+
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.realtime_connection')]
         private Connection $connection,
@@ -93,10 +104,10 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
             return $this->emptyResult($criteria, GraphService::class);
         }
 
-        $qb->select('i.id AS index_id', 'i.host_id', 'i.host_name', 'i.service_id', 'i.service_description')
+        $qb->select('i.id AS index_id', 'i.host_id', 'i.host_name', 'i.service_id', self::SERVICE_NAME . ' AS service_name')
             ->groupBy('i.id')
             ->orderBy('i.host_name')
-            ->addOrderBy('i.service_description')
+            ->addOrderBy('service_name')
             ->addOrderBy('i.id');
 
         return $this->fetch(
@@ -122,10 +133,10 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
             'i.host_id',
             'i.host_name',
             'i.service_id',
-            'i.service_description',
+            self::SERVICE_NAME . ' AS service_name',
         )
             ->orderBy('i.host_name')
-            ->addOrderBy('i.service_description')
+            ->addOrderBy('service_name')
             ->addOrderBy('m.metric_name')
             ->addOrderBy('m.metric_id');
 
@@ -168,6 +179,8 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
         $qb = $this->connection->createQueryBuilder();
         $qb->from('index_data', 'i')
             ->innerJoin('i', 'metrics', 'm', 'm.index_id = i.id')
+            // one row at most (unique host_id, service_id): the name of a meta service
+            ->leftJoin('i', 'services', 's', 's.host_id = i.host_id AND s.service_id = i.service_id')
             ->where('i.to_delete = 0')
             ->andWhere("i.hidden = '0'")
             ->andWhere('m.to_delete = 0')
@@ -177,8 +190,13 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
             ->andWhere("i.host_name IS NOT NULL AND i.host_name != ''")
             ->andWhere("i.service_description IS NOT NULL AND i.service_description != ''")
             ->andWhere("m.metric_name IS NOT NULL AND m.metric_name != ''")
-            // Meta services and module resources (_Module_Meta, _Module_BAM_*) follow their own ACL rules.
-            ->andWhere($qb->expr()->notLike('i.host_name', $qb->createNamedParameter('\_Module\_%')));
+            // Meta services are granted in centreon_acl like any service; the other module resources (_Module_BAM_*,
+            // …) are not graphs a user picks.
+            ->andWhere(sprintf(
+                '(i.host_name NOT LIKE %s OR i.host_name = %s)',
+                $qb->createNamedParameter('\_Module\_%'),
+                $qb->createNamedParameter(self::META_HOST),
+            ));
 
         if (! $scope->isUnrestricted()) {
             $qb->andWhere(sprintf(
@@ -233,7 +251,10 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
             $qb->andWhere($qb->expr()->like('i.host_name', $qb->createNamedParameter($this->contains($hostName))));
         }
         if (($serviceName = $criteria->getServiceName()) !== null) {
-            $qb->andWhere($qb->expr()->like('i.service_description', $qb->createNamedParameter($this->contains($serviceName))));
+            $qb->andWhere($qb->expr()->like(self::SERVICE_NAME, $qb->createNamedParameter($this->contains($serviceName))));
+        }
+        if (($resourceNames = $criteria->getResourceNames()) !== []) {
+            $qb->andWhere($this->resourceNameCondition($qb, $resourceNames));
         }
         if (($metricName = $criteria->getMetricName()) !== null) {
             // metric_name has a binary collation: compare case-insensitively, as the other names are.
@@ -272,6 +293,30 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
     }
 
     /**
+     * Hosts named exactly, with every service of them, or host and service pairs named exactly. A meta service
+     * answers to its name and to its description (meta_<id>).
+     *
+     * @param non-empty-list<array{string, string|null}> $resourceNames
+     */
+    private function resourceNameCondition(QueryBuilder $qb, array $resourceNames): string
+    {
+        $conditions = [];
+        foreach ($resourceNames as [$hostName, $serviceName]) {
+            $host = $qb->createNamedParameter($hostName);
+            if ($serviceName === null) {
+                $conditions[] = "i.host_name = {$host}";
+
+                continue;
+            }
+            $service = $qb->createNamedParameter($serviceName);
+            $conditions[] = "(i.host_name = {$host} AND (i.service_description = {$service} OR "
+                . self::SERVICE_NAME . " = {$service}))";
+        }
+
+        return '(' . implode(' OR ', $conditions) . ')';
+    }
+
+    /**
      * A LIKE pattern matching the value anywhere, the value's own wildcards taken literally.
      */
     private function contains(string $value): string
@@ -289,7 +334,7 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
             hostId: $this->intColumn($row, 'host_id'),
             hostName: $this->stringColumn($row, 'host_name'),
             serviceId: $this->intColumn($row, 'service_id'),
-            name: $this->stringColumn($row, 'service_description'),
+            name: $this->stringColumn($row, 'service_name'),
         );
     }
 

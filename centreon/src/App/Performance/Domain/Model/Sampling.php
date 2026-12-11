@@ -26,11 +26,12 @@ namespace App\Performance\Domain\Model;
 use Webmozart\Assert\Assert;
 
 /**
- * Turns a chart into one point per time bucket, for bars of an hour, a day or a week.
+ * Turns a chart into one point per time bucket, from 5 minutes to a week.
  *
- * Buckets of 5 minutes and of an hour start on multiples of their length since the Unix epoch; buckets of a day
- * start at midnight in the time zone, and buckets of a week on Monday at midnight, daylight saving changes
- * included. A bucket keeps its true start, even before the start of the time window.
+ * Buckets follow the clock of the time zone: shorter than a day, they start at midnight and every interval after it
+ * (03:00, 06:00… for 3 hours, whatever the offset of the zone); a day starts at midnight and a week on Monday at
+ * midnight. On a daylight saving change, a bucket covers the hours the clock shows. A bucket keeps its true start,
+ * even before the start of the time window.
  *
  * Only the drawn values are resampled: the statistics of each series stay those of the full resolution.
  */
@@ -120,27 +121,23 @@ final readonly class Sampling
 
     private function bucketStart(int $time): int
     {
-        $length = $this->interval->seconds();
-        Assert::notNull($length);
+        $local = (new \DateTimeImmutable('@' . $time))->setTimezone($this->timezone);
 
-        if (! $this->interval->alignsOnLocalDay()) {
-            return $time - $time % $length;
-        }
-
-        $day = (new \DateTimeImmutable('@' . $time))->setTimezone($this->timezone)->setTime(0, 0);
         if ($this->interval === SamplingIntervalEnum::OneWeek) {
-            $daysSinceMonday = (int) $day->format('N') - 1;
+            $daysSinceMonday = (int) $local->format('N') - 1;
 
-            return $day->modify("-{$daysSinceMonday} days")->setTime(0, 0)->getTimestamp();
+            return $local->modify("-{$daysSinceMonday} days")->setTime(0, 0)->getTimestamp();
         }
         if ($this->interval === SamplingIntervalEnum::OneDay) {
-            return $day->getTimestamp();
+            return $local->setTime(0, 0)->getTimestamp();
         }
 
-        // a few hours from local midnight
-        $sinceMidnight = $time - $day->getTimestamp();
+        $length = $this->interval->seconds();
+        Assert::notNull($length);
+        $clock = (int) $local->format('G') * 3600 + (int) $local->format('i') * 60 + (int) $local->format('s');
+        $bucket = $clock - $clock % $length;
 
-        return $day->getTimestamp() + $sinceMidnight - $sinceMidnight % $length;
+        return $local->setTime(intdiv($bucket, 3600), intdiv($bucket % 3600, 60))->getTimestamp();
     }
 
     /**

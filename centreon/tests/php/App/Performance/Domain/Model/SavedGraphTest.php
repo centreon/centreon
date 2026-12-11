@@ -50,6 +50,21 @@ final class SavedGraphTest extends TestCase
         self::assertNull($relativeAgain->customPeriod);
     }
 
+    public function testAGraphIsNotUpdatedBeforeItWasCreated(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new SavedGraph(
+            7,
+            1,
+            'Latency',
+            [1],
+            'last_24_h',
+            new \DateTimeImmutable('2026-12-10T08:00:00Z'),
+            new \DateTimeImmutable('2026-12-10T07:59:59Z'),
+        );
+    }
+
     private function range(): TimeWindow
     {
         return new TimeWindow(new \DateTimeImmutable('2026-12-10T08:00:00Z'), new \DateTimeImmutable('2026-12-10T20:00:00Z'));

@@ -25,15 +25,14 @@ namespace App\Performance\Infrastructure\ApiPlatform\State\SavedGraph;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
-use App\Performance\Domain\Model\SavedGraph;
 use App\Performance\Domain\Repository\SavedGraphRepository;
-use App\Performance\Infrastructure\ApiPlatform\Resource\SavedGraph\SavedGraphResource;
-use Webmozart\Assert\Assert;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Deletes one of the user's graphs; FindSavedGraphProvider already answered 404 for anyone else's.
+ * Deletes one of the user's graphs, by id: 404 for anyone else's. The graph is not read first, so one that can no
+ * longer be read can still be deleted.
  *
- * @implements ProcessorInterface<SavedGraphResource, void>
+ * @implements ProcessorInterface<mixed, void>
  */
 final readonly class DeleteSavedGraphProcessor implements ProcessorInterface
 {
@@ -45,12 +44,13 @@ final readonly class DeleteSavedGraphProcessor implements ProcessorInterface
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): void
     {
-        Assert::isInstanceOf($data, SavedGraphResource::class);
-        Assert::integer($data->id);
-
-        $graph = $this->repository->findOneOwnedBy($data->id, $this->owner->id());
-        if ($graph instanceof SavedGraph) {
-            $this->repository->delete($graph);
+        // not read first, the id may come as it is in the URI
+        $id = filter_var($uriVariables['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $ownerId = $this->owner->id();
+        if (! is_int($id) || ! $this->repository->isOwnedBy($id, $ownerId)) {
+            throw new NotFoundHttpException('Not Found');
         }
+
+        $this->repository->deleteOwnedBy($id, $ownerId);
     }
 }

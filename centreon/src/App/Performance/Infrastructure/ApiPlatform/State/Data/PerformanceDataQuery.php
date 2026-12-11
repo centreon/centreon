@@ -57,22 +57,18 @@ final class PerformanceDataQuery
         #[Assert\Regex(QueryTimeWindow::DATE_TIME_PATTERN, message: 'The end must be an ISO 8601 date and time.')]
         public mixed $end,
         #[Assert\Sequentially([
-            new Assert\Type('string', message: 'The interval must be one of auto, 5m, 15m, 30m, 1h, 3h, 6h, 12h, 1d, 1w.'),
+            new Assert\Type('string', message: 'The interval must be one interval name, such as 1h.'),
             new Assert\Choice(
-                choices: SamplingIntervalEnum::VALUES,
-                message: 'The interval must be one of auto, 5m, 15m, 30m, 1h, 3h, 6h, 12h, 1d, 1w.',
+                callback: [SamplingIntervalEnum::class, 'values'],
+                message: 'The interval must be one of {{ choices }}.',
             ),
         ])]
         public mixed $interval = null,
         #[Assert\Sequentially([
-            new Assert\Type('string', message: 'The aggregation must be one of avg, min, max.'),
+            new Assert\Type('string', message: 'The aggregation must be one aggregation name, such as avg.'),
             new Assert\Choice(
-                choices: [
-                    SamplingAggregationEnum::Average->value,
-                    SamplingAggregationEnum::Minimum->value,
-                    SamplingAggregationEnum::Maximum->value,
-                ],
-                message: 'The aggregation must be one of avg, min, max.',
+                callback: [SamplingAggregationEnum::class, 'values'],
+                message: 'The aggregation must be one of {{ choices }}.',
             ),
         ])]
         public mixed $aggregation = null,

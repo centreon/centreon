@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Performance\Infrastructure\ApiPlatform;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Webmozart\Assert\Assert;
 
 /**
@@ -49,7 +50,7 @@ final class PerformanceGraphsApiTest extends PerformanceApiTestCase
         self::assertResponseStatusCodeSame(403);
     }
 
-    public function testAnAdminSeesEveryGraphedServiceButModuleAndHiddenOnes(): void
+    public function testAnAdminSeesEveryGraphedServiceButBusinessActivitiesAndHiddenOnes(): void
     {
         $this->login();
 
@@ -61,8 +62,134 @@ final class PerformanceGraphsApiTest extends PerformanceApiTestCase
             [$this->serviceIds['a-disk'], $this->serviceIds['a-ping'], $this->serviceIds['b-ping']],
             array_column($this->members(self::SERVICES, ['host_name' => ['lk' => $this->tag]]), 'id'),
         );
-        // the meta service matches the name filter, yet is never listed
-        self::assertSame([], $this->members(self::SERVICES, ['name' => ['lk' => "meta-{$this->tag}"]]));
+        // a business activity matches the name filter, yet is never listed
+        self::assertSame([], $this->members(self::SERVICES, ['name' => ['lk' => "ba-{$this->tag}"]]));
+    }
+
+    public function testAMetaServiceIsListedByItsNameToWhomItIsGranted(): void
+    {
+        $byName = ['name' => ['lk' => "Meta {$this->tag}"]];
+        $expected = [[
+            'id' => $this->serviceIds['meta'],
+            'name' => "Meta {$this->tag}",
+            'host_id' => self::HOST_META,
+            'host_name' => '_Module_Meta',
+            'service_id' => self::SERVICE_META,
+        ]];
+
+        $this->login();
+        self::assertSame($expected, $this->withoutJsonLd($this->members(self::SERVICES, $byName)));
+        $metrics = $this->members(self::METRICS, ['service_name' => ['lk' => "Meta {$this->tag}"]]);
+        self::assertSame([$this->metricIds['meta-value']], array_column($metrics, 'id'));
+        self::assertSame(["Meta {$this->tag}"], array_column($metrics, 'service_name'));
+
+        $this->loginAsUser(withGraphsMenu: true, grantedPairs: [[self::HOST_META, self::SERVICE_META]]);
+        self::assertSame($expected, $this->withoutJsonLd($this->members(self::SERVICES, $byName)));
+
+        $this->loginAsUser(withGraphsMenu: true, grantedPairs: [[self::HOST_A, self::SERVICE_PING]]);
+        self::assertSame([], $this->members(self::SERVICES, $byName));
+    }
+
+    public function testResourcesAreNamedExactly(): void
+    {
+        $hostA = "perf-a-{$this->tag}";
+        $metricsOf = fn (string ...$resources): array => array_column(
+            $this->members(self::METRICS, ['resource' => ['in' => $resources]]),
+            'id',
+        );
+
+        $this->login();
+        // a host alone stands for every service of it
+        self::assertSame(
+            [$this->metricIds['a-disk-used'], $this->metricIds['a-ping-pl'], $this->metricIds['a-ping-rta']],
+            $metricsOf($hostA),
+        );
+        self::assertSame(
+            [$this->metricIds['a-ping-pl'], $this->metricIds['a-ping-rta']],
+            $metricsOf("{$hostA};ping"),
+        );
+        // names are not searched for: part of a name matches nothing
+        self::assertSame([], $metricsOf('perf-a', "{$hostA};pin"));
+        // a meta service answers to its name and to its description
+        self::assertSame([$this->metricIds['meta-value']], $metricsOf("_Module_Meta;Meta {$this->tag}"));
+        self::assertSame([$this->metricIds['meta-value']], $metricsOf("_Module_Meta;meta-{$this->tag}"));
+        self::assertSame(
+            [$this->metricIds['a-ping-pl'], $this->metricIds['a-ping-rta'], $this->metricIds['b-ping-rta']],
+            $metricsOf("{$hostA};ping", "perf-b-{$this->tag};ping"),
+        );
+
+        // only what the user may see: a resource they may not see is answered as an unknown one
+        $this->loginAsUser(withGraphsMenu: true, grantedPairs: [[self::HOST_A, self::SERVICE_PING]]);
+        self::assertSame([$this->metricIds['a-ping-pl'], $this->metricIds['a-ping-rta']], $metricsOf($hostA));
+        self::assertSame([], $metricsOf("perf-b-{$this->tag};ping", "{$hostA};disk"));
+    }
+
+    /**
+     * @param array<string, mixed> $resource
+     */
+    #[DataProvider('provideInvalidResourceFilters')]
+    public function testAnInvalidResourceFilterIsRejected(mixed $resource): void
+    {
+        $this->login();
+
+        $this->request('GET', self::METRICS, ['query' => ['resource' => $resource]]);
+        self::assertResponseStatusCodeSame(400);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function provideInvalidResourceFilters(): iterable
+    {
+        yield 'not an operator filter' => ['web-01'];
+
+        yield 'no host' => [['in' => [';ping']]];
+
+        yield 'no service after the separator' => [['in' => ['web-01;']]];
+
+        yield 'too many resources' => [['in' => array_map(static fn (int $index): string => "host-{$index}", range(1, 51))]];
+    }
+
+    public function testAServiceGroupTheUserMayNotSeeFiltersOnNothing(): void
+    {
+        $serviceGroupId = 990302;
+        // ping on host A is in the group; the same service id on host B is not
+        $this->realTimeConnection->insert('resources', ['id' => self::SERVICE_PING, 'parent_id' => self::HOST_A, 'type' => 0, 'poller_id' => 1]);
+        $resourceId = (int) $this->realTimeConnection->lastInsertId();
+        $this->realTimeConnection->insert('tags', ['id' => $serviceGroupId, 'type' => 0, 'name' => "perf-sg-{$this->tag}"]);
+        $this->realTimeConnection->insert('resources_tags', ['tag_id' => (int) $this->realTimeConnection->lastInsertId(), 'resource_id' => $resourceId]);
+
+        $filter = ['host_name' => ['lk' => $this->tag], 'servicegroup_id' => ['in' => [$serviceGroupId]]];
+
+        $this->login();
+        self::assertSame([$this->serviceIds['a-ping']], array_column($this->members(self::SERVICES, $filter), 'id'));
+
+        // ping on host A is granted, the service group is not: membership must not show through the filter
+        $this->loginAsUser(withGraphsMenu: true, grantedPairs: [[self::HOST_A, self::SERVICE_PING]]);
+        self::assertSame([], $this->members(self::SERVICES, $filter));
+        self::assertSame(
+            [$this->serviceIds['a-ping']],
+            array_column($this->members(self::SERVICES, ['host_name' => ['lk' => $this->tag]]), 'id'),
+        );
+    }
+
+    public function testListingsArePagedWithTheTotalOfAllPages(): void
+    {
+        $this->login();
+        $pages = [
+            [self::HOSTS, ['name' => ['lk' => $this->tag]], 2, self::HOST_B],
+            [self::SERVICES, ['host_name' => ['lk' => $this->tag]], 3, $this->serviceIds['a-ping']],
+            [self::METRICS, ['host_name' => ['lk' => $this->tag]], 4, $this->metricIds['a-ping-pl']],
+        ];
+
+        foreach ($pages as [$endpoint, $filter, $total, $secondId]) {
+            $response = $this->request('GET', $endpoint, ['query' => $filter + ['page' => 2, 'itemsPerPage' => 1]]);
+            self::assertResponseIsSuccessful();
+            $body = $response->toArray();
+            self::assertSame($total, $body['totalItems'], $endpoint);
+            Assert::isList($body['member']);
+            self::assertSame([$secondId], array_column($body['member'], 'id'), $endpoint);
+        }
     }
 
     /**
@@ -226,6 +353,9 @@ final class PerformanceGraphsApiTest extends PerformanceApiTestCase
         // JSON has a single number type: 128.0 is sent as 128
         self::assertEquals([$this->metricIds['a-ping-pl'], null, $this->metricIds['a-ping-pl']], $first['data']);
         self::assertEquals(80, $first['warning_high_threshold']);
+        // null values are left out of the output, not sent as null
+        self::assertArrayNotHasKey('warning_low_threshold', $first);
+        self::assertArrayNotHasKey('critical_low_threshold', $first);
         Assert::isArray($first['ds_data']);
         self::assertSame('#2E68AA', $first['ds_data']['ds_color_line']);
     }
@@ -310,7 +440,7 @@ final class PerformanceGraphsApiTest extends PerformanceApiTestCase
     /**
      * @param array<string, mixed> $query
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('invalidDataQueries')]
+    #[DataProvider('invalidDataQueries')]
     public function testAnInvalidDataQueryIsRejected(array $query, string $propertyPath): void
     {
         $this->login();

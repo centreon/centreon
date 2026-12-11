@@ -40,6 +40,9 @@ final class MetricCatalogCriteria implements PaginableCriteria
     /** Enough for every series of a chart, small enough to keep one query's IN list bounded. */
     public const MAX_IDS_PER_FILTER = 300;
 
+    /** Hosts and services named at once, as a link does: each one is a condition of the query. */
+    public const MAX_RESOURCE_NAMES = 50;
+
     /** @var list<int> */
     private array $hostIds = [];
 
@@ -60,6 +63,9 @@ final class MetricCatalogCriteria implements PaginableCriteria
     private ?string $serviceName = null;
 
     private ?string $metricName = null;
+
+    /** @var list<array{string, string|null}> exact host names, each with an exact service name or null for all */
+    private array $resourceNames = [];
 
     private function __construct(
         public readonly ActingUser $actor,
@@ -136,6 +142,33 @@ final class MetricCatalogCriteria implements PaginableCriteria
         $new->metricName = $metricName;
 
         return $new;
+    }
+
+    /**
+     * Hosts and services named exactly, as a link names them: a host alone stands for every service of it.
+     *
+     * @param list<array{string, string|null}> $resourceNames host name, and service name or null
+     */
+    public function withResourceNames(array $resourceNames): self
+    {
+        Assert::notEmpty($resourceNames);
+        Assert::maxCount($resourceNames, self::MAX_RESOURCE_NAMES);
+        foreach ($resourceNames as [$hostName, $serviceName]) {
+            Assert::stringNotEmpty($hostName);
+            Assert::nullOrStringNotEmpty($serviceName);
+        }
+        $new = clone $this;
+        $new->resourceNames = array_values(array_unique($resourceNames, SORT_REGULAR));
+
+        return $new;
+    }
+
+    /**
+     * @return list<array{string, string|null}>
+     */
+    public function getResourceNames(): array
+    {
+        return $this->resourceNames;
     }
 
     /**

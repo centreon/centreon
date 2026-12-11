@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Performance\Domain\Repository;
 
+use App\Performance\Domain\Exception\SavedGraphLimitReachedException;
 use App\Performance\Domain\Exception\SavedGraphNameAlreadyUsedException;
 use App\Performance\Domain\Model\SavedGraph;
 
@@ -33,18 +34,28 @@ use App\Performance\Domain\Model\SavedGraph;
 interface SavedGraphRepository
 {
     /**
-     * The graphs of one owner, ordered by name.
+     * The graphs of one owner, ordered by name. A graph that cannot be read is left out (and logged).
      *
      * @return list<SavedGraph>
      */
     public function findOwnedBy(int $ownerId): array;
 
+    /**
+     * Null for a graph of another owner, and for one that cannot be read (logged).
+     */
     public function findOneOwnedBy(int $id, int $ownerId): ?SavedGraph;
 
-    public function countOwnedBy(int $ownerId): int;
+    /**
+     * Whether the owner has that graph, readable or not.
+     */
+    public function isOwnedBy(int $id, int $ownerId): bool;
 
     /**
+     * Adds the graph unless its owner already keeps SavedGraph::MAX_PER_OWNER graphs: the count and the insert are
+     * one transaction, so saving many graphs at once cannot get past the bound.
+     *
      * @throws SavedGraphNameAlreadyUsedException
+     * @throws SavedGraphLimitReachedException
      */
     public function add(SavedGraph $graph): SavedGraph;
 
@@ -53,5 +64,8 @@ interface SavedGraphRepository
      */
     public function update(SavedGraph $graph): void;
 
-    public function delete(SavedGraph $graph): void;
+    /**
+     * Deletes the graph of that owner, if any: readable or not.
+     */
+    public function deleteOwnedBy(int $id, int $ownerId): void;
 }

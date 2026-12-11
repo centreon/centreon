@@ -40,6 +40,13 @@ final class MetricChartTest extends TestCase
         new MetricChart(1000, [1, 2, 3], [$this->series([1.0, 2.0])]);
     }
 
+    public function testTheTimeStepsAreInAscendingOrder(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new MetricChart(1000, [2, 1], [$this->series([1.0, 2.0])]);
+    }
+
     public function testOnlyTheTwoUnitPrefixBasesAreAccepted(): void
     {
         $this->expectException(InvalidArgumentException::class);

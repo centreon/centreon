@@ -41,8 +41,16 @@ enum SamplingIntervalEnum: string
     case OneDay = '1d';
     case OneWeek = '1w';
 
-    /** Every value, for the constraints of the API. */
+    /** Every value, for the OpenAPI schema, which takes constants only: a test keeps it in line with the cases. */
     public const VALUES = ['auto', '5m', '15m', '30m', '1h', '3h', '6h', '12h', '1d', '1w'];
+
+    /**
+     * @return list<string>
+     */
+    public static function values(): array
+    {
+        return array_map(static fn (self $interval): string => $interval->value, self::cases());
+    }
 
     /**
      * The nominal length of a bucket: a day or a week across a daylight saving change is an hour shorter or longer.
@@ -63,14 +71,5 @@ enum SamplingIntervalEnum: string
             self::OneDay => 86400,
             self::OneWeek => 604800,
         };
-    }
-
-    /**
-     * Whether the buckets start at local midnight, and every few hours after it, rather than at multiples of their
-     * length since the epoch: 3 hours from midnight in the user's time zone, not from midnight UTC.
-     */
-    public function alignsOnLocalDay(): bool
-    {
-        return in_array($this, [self::ThreeHours, self::SixHours, self::TwelveHours, self::OneDay, self::OneWeek], true);
     }
 }

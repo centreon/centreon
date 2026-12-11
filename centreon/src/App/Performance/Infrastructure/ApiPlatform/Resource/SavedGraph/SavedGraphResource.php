@@ -113,7 +113,8 @@ use Symfony\Component\Validator\Constraints as Assert;
             ),
             security: self::SECURITY,
             securityMessage: self::SECURITY_MESSAGE,
-            provider: FindSavedGraphProvider::class,
+            // the processor deletes by id and owner: a graph that cannot be read is still deleted
+            read: false,
             processor: DeleteSavedGraphProcessor::class,
         ),
     ],

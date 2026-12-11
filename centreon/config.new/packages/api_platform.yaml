@@ -16,12 +16,13 @@ api_platform:
         App\Shared\Domain\Exception\AggregateNotFoundException: 404
         App\MonitoringConfiguration\Domain\Exception\UnlicensedHostTemplatesException: 403 # duplicating a host the license no longer allows; before AggregateConflictException, as the first match wins. A payload's template_ids stays a 422, see InvalidReferenceExceptionListener
         App\MonitoringConfiguration\Domain\Exception\UnlicensedServiceTemplatesException: 403 # duplicating a service or a host the license no longer allows; a payload's service_template_id stays a 422, see InvalidReferenceExceptionListener
+        App\Performance\Domain\Exception\SavedGraphLimitReachedException: 422 # a bound on saved graphs, not a conflict with one of them; before AggregateConflictException, as the first match wins
         App\Shared\Domain\Exception\AggregateConflictException: 409 # unless the failed criteria name an input field, see InvalidReferenceExceptionListener
         App\Shared\Domain\Exception\EngineSecretsUnavailableException: 503
         App\MonitoringConfiguration\Domain\Exception\VaultPurgeFailedException: 502 # the change is committed, only the vault (an upstream dependency) failed
         App\MonitoringConfiguration\Domain\Exception\VaultWriteFailedException: 502 # nothing was saved, the vault (an upstream dependency) failed first
         App\Security\Domain\Exception\CredentialDisabledException: 401
-        App\Performance\Domain\Exception\MetricSeriesUnavailableException: 503 # rrdtool could not be run; the cause is logged, never returned
+        App\Performance\Domain\Exception\MetricSeriesUnavailableException: 503 # the stored values could not be read; the cause is logged, never returned
         App\Performance\Domain\Exception\TooManyStatusChangesException: 422 # the period asked for is too long for the services asked for
         App\Upgrade\Domain\Exception\MigrationSetBusyException: 409
 

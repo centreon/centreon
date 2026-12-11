@@ -24,7 +24,6 @@ declare(strict_types=1);
 namespace App\Performance\Infrastructure\Legacy;
 
 use App\Performance\Domain\Exception\MetricSeriesUnavailableException;
-use App\Performance\Domain\Model\CurveStyle;
 use App\Performance\Domain\Model\GraphMetric;
 use App\Performance\Domain\Model\MetricChart;
 use App\Performance\Domain\Model\MetricSeries;
@@ -34,19 +33,16 @@ use App\Security\Domain\Aggregate\ActingUser;
 use Psr\Log\LoggerInterface;
 
 /**
- * Temporary bridge, kept isolated under Infrastructure/Legacy so it stays easy to trace and replace.
+ * Bridge to the legacy CentreonGraphNg, isolated under Infrastructure/Legacy so a native RRD reader can replace it.
  *
- * Reads the series through the legacy CentreonGraphNg, the code Resource Status and dashboards draw from: it
- * applies the curve templates and asks rrdtool for every metric in one run, so all series share the same time
- * steps and a metric looks the same on every page.
+ * CentreonGraphNg is what Resource Status and dashboards draw from: it applies the curve templates and asks rrdtool
+ * for every metric in one run, so all series share the same time steps and a metric looks the same on every page.
  *
- * Only metric ids already scoped to the acting user reach CentreonGraphNg, which loads a metric by its id alone.
- * Its output is then matched back to those metrics: a series that was not asked for is never returned.
+ * Only metric ids already scoped to the acting user reach CentreonGraphNg, which loads a metric by its id alone. Its
+ * output is then matched back to those metrics, see CentreonGraphNgOutput.
  */
 final readonly class LegacyRrdMetricSeriesReader implements MetricSeriesReader
 {
-    private const DEFAULT_TRANSPARENCY = 80;
-
     public function __construct(
         private LoggerInterface $logger,
     ) {
@@ -59,131 +55,54 @@ final readonly class LegacyRrdMetricSeriesReader implements MetricSeriesReader
         foreach ($metrics as $metric) {
             $requested[$metric->id] = $metric;
         }
+        $context = [
+            'metric_ids' => array_keys($requested),
+            'start' => $window->start->getTimestamp(),
+            'end' => $window->end->getTimestamp(),
+        ];
 
         try {
             $graph = new \CentreonGraphNg($actor->userId->value);
-            // Metrics of several services: no single graph template applies to the chart.
+            // The metrics may come from several services: no single graph template is applied.
             $graph->setMultipleServices(1);
             foreach (array_keys($requested) as $metricId) {
                 $graph->addMetric($metricId);
             }
             $raw = $graph->getGraph($window->start->getTimestamp(), $window->end->getTimestamp());
         } catch (\Throwable $exception) {
-            $this->logger->error('Reading performance data through rrdtool failed', [
-                'exception' => $exception,
-                'metric_ids' => array_keys($requested),
-            ]);
+            $this->logger->error('Reading performance data through rrdtool failed', $context + ['exception' => $exception]);
 
             throw new MetricSeriesUnavailableException($exception);
         }
 
         if (! is_array($raw)) {
+            $this->logger->error('rrdtool returned no performance data', $context + ['result_type' => get_debug_type($raw)]);
+
             throw new MetricSeriesUnavailableException();
         }
 
-        $times = [];
-        foreach (is_array($raw['times'] ?? null) ? $raw['times'] : [] as $time) {
-            if (is_numeric($time)) {
-                $times[] = (int) $time;
-            }
+        try {
+            $chart = CentreonGraphNgOutput::toChart($raw, $requested);
+        } catch (\InvalidArgumentException $exception) {
+            $this->logger->error('rrdtool returned performance data that cannot be read', $context + ['exception' => $exception]);
+
+            throw new MetricSeriesUnavailableException($exception);
         }
 
-        $series = [];
-        foreach (is_array($raw['metrics'] ?? null) ? $raw['metrics'] : [] as $rawMetric) {
-            if (! is_array($rawMetric)) {
-                continue;
-            }
-            if (($rawMetric['virtual'] ?? null) !== 0) {
-                continue;
-            }
-            $metric = $requested[$this->toInt($rawMetric['metric_id'] ?? null)] ?? null;
-            if (! $metric instanceof GraphMetric) {
-                continue;
-            }
-            $series[] = $this->createSeries($metric, $rawMetric, count($times));
+        // rrdtool always returns the time steps of the window: none means it failed without saying so.
+        if ($chart->times === []) {
+            $this->logger->error('rrdtool returned no time steps for the window', $context);
+
+            throw new MetricSeriesUnavailableException();
         }
 
-        $global = is_array($raw['global'] ?? null) ? $raw['global'] : [];
-
-        return new MetricChart(
-            base: $this->toInt($global['base'] ?? null) === 1024 ? 1024 : MetricChart::DEFAULT_BASE,
-            times: $times,
-            series: $series,
-        );
-    }
-
-    /**
-     * @param array<mixed> $raw a metric as CentreonGraphNg returns it
-     */
-    private function createSeries(GraphMetric $metric, array $raw, int $steps): MetricSeries
-    {
-        $values = [];
-        $rawValues = is_array($raw['data'] ?? null) ? array_values($raw['data']) : [];
-        for ($step = 0; $step < $steps; $step++) {
-            $values[] = $this->toFloat($rawValues[$step] ?? null);
+        $returned = array_map(static fn (MetricSeries $series): int => $series->metric->id, $chart->series);
+        $missing = array_values(array_diff(array_keys($requested), $returned));
+        if ($missing !== []) {
+            // typically a metric without an RRD file yet: it is left out of the chart
+            $this->logger->warning('Some metrics have no performance data', $context + ['missing_metric_ids' => $missing]);
         }
 
-        return new MetricSeries(
-            metric: $metric,
-            style: $this->createStyle(is_array($raw['ds_data'] ?? null) ? $raw['ds_data'] : []),
-            values: $values,
-            minimum: $this->toFloat($raw['minimum_value'] ?? null),
-            maximum: $this->toFloat($raw['maximum_value'] ?? null),
-            average: $this->toFloat($raw['average_value'] ?? null),
-            last: $this->toFloat($raw['last_value'] ?? null),
-            warningHigh: $this->toFloat($raw['warn'] ?? null),
-            warningLow: $this->toFloat($raw['warn_low'] ?? null),
-            criticalHigh: $this->toFloat($raw['crit'] ?? null),
-            criticalLow: $this->toFloat($raw['crit_low'] ?? null),
-        );
-    }
-
-    /**
-     * @param array<mixed> $dsData the curve template applied to the metric
-     */
-    private function createStyle(array $dsData): CurveStyle
-    {
-        $filled = $this->isFlagSet($dsData['ds_filled'] ?? null);
-        $transparency = $this->toInt($dsData['ds_transparency'] ?? null) ?? self::DEFAULT_TRANSPARENCY;
-        $legend = $dsData['ds_legend'] ?? null;
-
-        return new CurveStyle(
-            lineColor: $this->toHexColor($dsData['ds_color_line'] ?? null),
-            areaColor: $filled ? $this->toHexColor($dsData['ds_color_area'] ?? null) : null,
-            filled: $filled,
-            inverted: $this->isFlagSet($dsData['ds_invert'] ?? null),
-            stacked: $this->isFlagSet($dsData['ds_stack'] ?? null),
-            order: $this->toInt($dsData['ds_order'] ?? null),
-            transparency: max(0, min(100, $transparency)),
-            legend: is_string($legend) && trim($legend) !== '' ? trim($legend) : null,
-        );
-    }
-
-    /**
-     * Curve template flags are '0' / '1' strings in the database, but CentreonGraphNg's defaults may be integers.
-     */
-    private function isFlagSet(mixed $value): bool
-    {
-        return in_array($value, ['1', 1, true], true);
-    }
-
-    private function toHexColor(mixed $value): ?string
-    {
-        return is_string($value) && CurveStyle::isHexColor($value) ? $value : null;
-    }
-
-    private function toFloat(mixed $value): ?float
-    {
-        if (! is_numeric($value)) {
-            return null;
-        }
-        $float = (float) $value;
-
-        return is_finite($float) ? $float : null;
-    }
-
-    private function toInt(mixed $value): ?int
-    {
-        return is_numeric($value) ? (int) $value : null;
+        return $chart;
     }
 }

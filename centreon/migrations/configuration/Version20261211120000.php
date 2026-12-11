@@ -27,9 +27,9 @@ use App\Upgrade\Infrastructure\Migration\DdlMigration;
 use Doctrine\DBAL\Schema\Schema;
 
 /**
- * Keeps how each saved graph is drawn: its sampling, the way of the whole chart and of each metric.
+ * Keeps the fixed range of dates a saved graph shows, when it is not a relative period.
  *
- * Idempotent: the column is also part of createTables.sql for new platforms.
+ * Idempotent: the columns are also part of createTables.sql for new platforms.
  */
 final class Version20261211120000 extends DdlMigration
 {

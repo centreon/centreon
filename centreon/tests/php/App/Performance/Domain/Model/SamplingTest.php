@@ -124,12 +124,64 @@ final class SamplingTest extends TestCase
         self::assertSame([1.0, 4.0, 8.0], $resampled->series[0]->values);
     }
 
-    public function testEveryIntervalIsAcceptedByTheApi(): void
+    public function testTheIntervalsOfTheOpenApiSchemaAreTheCasesOfTheEnum(): void
     {
-        self::assertSame(
-            array_map(static fn (SamplingIntervalEnum $interval): string => $interval->value, SamplingIntervalEnum::cases()),
-            SamplingIntervalEnum::VALUES,
+        self::assertSame(SamplingIntervalEnum::values(), SamplingIntervalEnum::VALUES);
+    }
+
+    /**
+     * Kolkata is 5:30 ahead of UTC, Kathmandu 5:45: buckets follow their clock, not UTC's.
+     */
+    /**
+     * @param list<string> $buckets
+     */
+    #[DataProvider('zonesOffTheHour')]
+    public function testBucketsShorterThanADayFollowTheClockOfTheZone(
+        string $zone,
+        SamplingIntervalEnum $interval,
+        array $buckets,
+    ): void {
+        $timeZone = new \DateTimeZone($zone);
+        $localTime = static fn (string $time): int => (new \DateTimeImmutable($time, $timeZone))->getTimestamp();
+        $chart = $this->chart(
+            [$localTime('2026-12-10 09:55'), $localTime('2026-12-10 10:00'), $localTime('2026-12-10 10:35')],
+            [1.0, 2.0, 4.0],
         );
+
+        $resampled = (new Sampling($interval, SamplingAggregationEnum::Maximum, $timeZone))->resample($chart);
+
+        self::assertSame(array_map($localTime, $buckets), $resampled->times);
+    }
+
+    /**
+     * @return iterable<string, array{string, SamplingIntervalEnum, list<string>}>
+     */
+    public static function zonesOffTheHour(): iterable
+    {
+        yield 'an hour in Kolkata' => ['Asia/Kolkata', SamplingIntervalEnum::OneHour, ['2026-12-10 09:00', '2026-12-10 10:00']];
+
+        yield '30 minutes in Kathmandu' => [
+            'Asia/Kathmandu',
+            SamplingIntervalEnum::ThirtyMinutes,
+            ['2026-12-10 09:30', '2026-12-10 10:00', '2026-12-10 10:30'],
+        ];
+    }
+
+    public function testThreeHourBucketsFollowTheClockAcrossADaylightSavingChange(): void
+    {
+        // Paris moves from 02:00 to 03:00 on 28 March 2027: the 00:00 bucket only lasts two hours
+        $paris = new \DateTimeZone('Europe/Paris');
+        $localTime = static fn (string $time): int => (new \DateTimeImmutable($time, $paris))->getTimestamp();
+        $chart = $this->chart(
+            [$localTime('2027-03-28 00:30'), $localTime('2027-03-28 01:30'), $localTime('2027-03-28 03:10')],
+            [1.0, 2.0, 4.0],
+        );
+
+        $resampled = (new Sampling(SamplingIntervalEnum::ThreeHours, SamplingAggregationEnum::Average, $paris))->resample($chart);
+
+        self::assertSame([$localTime('2027-03-28 00:00'), $localTime('2027-03-28 03:00')], $resampled->times);
+        self::assertSame(2 * self::HOUR, $resampled->times[1] - $resampled->times[0]);
+        self::assertSame([1.5, 4.0], $resampled->series[0]->values);
     }
 
     public function testWeeksStartOnMondayAtMidnightInTheTimeZone(): void

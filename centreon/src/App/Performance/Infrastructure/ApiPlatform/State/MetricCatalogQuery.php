@@ -31,6 +31,7 @@ use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
 use App\Shared\Infrastructure\ApiPlatform\State\PaginationResolver;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Webmozart\Assert\Assert;
 
 /**
@@ -50,9 +51,14 @@ final readonly class MetricCatalogQuery
     /**
      * @param array<string, mixed> $context
      * @param array<string, 'host'|'service'|'metric'> $nameFilters the "[lk]" filters this listing accepts, and the name each one searches
+     * @param bool $acceptsResourceNames whether the listing takes "resource[in][]", see resourceNames()
      */
-    public function criteria(Operation $operation, array $context, array $nameFilters): MetricCatalogCriteria
-    {
+    public function criteria(
+        Operation $operation,
+        array $context,
+        array $nameFilters,
+        bool $acceptsResourceNames = false,
+    ): MetricCatalogCriteria {
         $credentialUser = $this->security->getUser();
         Assert::isInstanceOf($credentialUser, CredentialUser::class);
 
@@ -88,7 +94,10 @@ final readonly class MetricCatalogQuery
             $criteria = $criteria->withHostGroupIds($ids);
         }
         if (($ids = $this->handleIdListFilter($filters['servicegroup_id'] ?? null, 'servicegroup_id')) !== []) {
-            return $criteria->withServiceGroupIds($ids);
+            $criteria = $criteria->withServiceGroupIds($ids);
+        }
+        if ($acceptsResourceNames && ($names = $this->resourceNames($filters['resource'] ?? null)) !== []) {
+            return $criteria->withResourceNames($names);
         }
 
         return $criteria;
@@ -120,5 +129,34 @@ final readonly class MetricCatalogQuery
             $found->getItemsPerPage(),
             $found->getTotalItems(),
         );
+    }
+
+    /**
+     * "resource[in][]=<host>" or "resource[in][]=<host>;<service>": names matched exactly, split on the first ";"
+     * as a service name may hold one.
+     *
+     * @return list<array{string, string|null}> empty when the filter is absent
+     */
+    private function resourceNames(mixed $value): array
+    {
+        $values = $this->handleOperatorFilter($value, 'resource', ['in'])['in'] ?? [];
+        if (count($values) > MetricCatalogCriteria::MAX_RESOURCE_NAMES) {
+            throw new BadRequestHttpException(
+                sprintf('The "resource" filter accepts at most %d hosts or services.', MetricCatalogCriteria::MAX_RESOURCE_NAMES)
+            );
+        }
+
+        $names = [];
+        foreach ($values as $resource) {
+            $parts = explode(';', $resource, 2);
+            $hostName = $parts[0];
+            $serviceName = $parts[1] ?? null;
+            if ($hostName === '' || $serviceName === '') {
+                throw new BadRequestHttpException('The "resource" filter lists "<host>" or "<host>;<service>" names.');
+            }
+            $names[] = [$hostName, $serviceName];
+        }
+
+        return $names;
     }
 }

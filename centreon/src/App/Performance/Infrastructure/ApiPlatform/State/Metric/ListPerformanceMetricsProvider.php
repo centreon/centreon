@@ -51,6 +51,7 @@ final readonly class ListPerformanceMetricsProvider implements ProviderInterface
             $operation,
             $context,
             ['name' => 'metric', 'host_name' => 'host', 'service_name' => 'service'],
+            acceptsResourceNames: true,
         );
 
         return $this->query->output(
