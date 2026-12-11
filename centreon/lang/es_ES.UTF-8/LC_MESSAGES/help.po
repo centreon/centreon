@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Centreon web\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2026-12-10 14:34+0000\n"
+"PO-Revision-Date: 2026-12-11 17:34+0000\n"
 "Last-Translator: admin <noreply@centreon.com>\n"
 "Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/26-10/web-help-26-10/es/>\n"
 "Language: es_ES\n"
@@ -365,7 +365,7 @@ msgstr "Elija el estado del servicio que se enviará al motor de supervisión co
 #: centreon/www/include/configuration/configObject/service/help.php
 #: centreon/www/include/monitoring/recurrentDowntime/help.php
 msgid "Choose the update mode for the below field: incremental adds the selected values, replacement overwrites the original values."
-msgstr "Elija el método de actualización para los campos a continuación: incremental (agrega valores seleccionados), anular (reemplaza valores originales)."
+msgstr "Elija el modo de actualización para el campo a continuación: incremental agrega los valores seleccionados, reemplazo sobrescribe los valores originales."
 
 #: centreon/www/include/configuration/configObject/traps/help.php
 msgid "Choose whether or not a special command should be run by centreontrapd when this trap was received."
@@ -563,14 +563,12 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Define an optional URL that can be used to provide more actions to be performed on the service. You will see the link to the action URL in the service details."
-msgstr ""
-"Define una URL opcional que proporciona acciones adicionales en el servicio. \n"
-"Podrías ver un enlace a la URL en los detalles del servicio."
+msgstr "Defina una URL opcional que se puede usar para proporcionar más acciones a realizar en el servicio. Verá el enlace a la URL de acción en los detalles del servicio."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Define an optional string that is used in the alternative description of the icon image."
-msgstr "Define una cadena opcional que se utilizará en la descripción alternativa de la imagen."
+msgstr "Defina una cadena opcional que se usará como descripción alternativa de la imagen del icono."
 
 #: centreon/www/include/Administration/parameters/gorgone/help.php
 msgid "Define if SSL/TLS must be used to connect to API. It must match Gorgone httpserver module definition (Default: no)."
@@ -662,10 +660,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Define the image that should be associated with this service here. This image will be displayed in the various places. The image will look best if it is 40x40 pixels in size."
-msgstr ""
-"Aquí se define la imagen que debe asociarse con el servicio. \n"
-"La imagen se mostrará en diferentes lugares. \n"
-"La imagen tendrá una mejor representación si su tamaño es de 40x40 píxeles."
+msgstr "Defina aquí la imagen que debe asociarse con este servicio. Esta imagen se mostrará en varios lugares. La imagen se verá mejor si mide 40x40 píxeles."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "Define the number of \"time units\" between regularly scheduled checks of the host. With the default time unit of 60s, this number will mean multiples of 1 minute."
@@ -675,9 +670,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Define the number of \"time units\" between regularly scheduled checks of the service. With the default time unit of 60s, this number will mean multiples of 1 minute. \"Regular\" checks are those that occur when the service is in an OK state or when the service is in a non-OK state, but has already been rechecked max_check_attempts number of times. (default value: 5)"
-msgstr ""
-"Establece el número de \"unidad de tiempo\" entre las comprobaciones de servicio programadas. \n"
-"Con la unidad predeterminada de 60, este número significará un múltiplo de 1 minuto."
+msgstr "Defina el número de \"unidades de tiempo\" entre cada control programado regularmente del servicio. La unidad de tiempo predeterminada es de 60 s, este número significará múltiplos de 1 minuto. Los controles \"regulares\" son los que ocurren cuando el servicio está en estado OK o cuando está en un estado no OK, pero ya ha sido recontrolado el número de veces correspondiente a max_check_attempts. (valor predeterminado: 5)"
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "Define the number of \"time units\" to wait before re-notifying a contact that this host is still down or unreachable. With the default time unit of 60s, this number will mean multiples of 1 minute. A value of 0 disables re-notifications of contacts about problems for this host - only one problem notification will be sent out."
@@ -1295,7 +1288,7 @@ msgstr "Si esta opción está habilitada, los comentarios se mostrarán en el gr
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "If this option is enabled, use host's notification parameters instead of service or from  template of service parameters inherited"
-msgstr "Si esta opción está habilitada, la configuración de notificación utilizada será la del host en lugar de la establecida en el nivel de servicio o modelo de servicio."
+msgstr "Si esta opción está habilitada, se usarán los parámetros de notificación del host en lugar de los del servicio o los heredados del modelo de servicio"
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "If you specify a number with an \"s\" appended to it (i.e. 30s), this is the number of seconds to wait between external command checks. If you leave off the \"s\", this is the number of \"time units\" to wait between external command checks. Unless you've changed the interval_length value (as defined below) from the default value of 60, this number will mean minutes. By setting this value to -1, Monitoring Engine will check for external commands as often as possible. Each time Monitoring Engine checks for external commands it will read and process all commands present in the command file before continuing on with its other duties."
@@ -1436,9 +1429,7 @@ msgstr "Límite bajo de la rejilla."
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Macros are used as object-specific variables/properties, which can be referenced in commands and extended infos. A Macro named TECHCONTACT can be referenced as $_SERVICETECHCONTACT$."
-msgstr ""
-"Las macros se utilizan como variables / propiedades específicas, que se pueden usar en comandos e información adicional. \n"
-"Una macro llamada TECHCONTACT puede ser referenciada como $ _SERVICETECHCONTACT $."
+msgstr "Las macros se usan como variables/propiedades específicas de objetos, que pueden referenciarse en comandos e informaciones extendidas. Una macro llamada TECHCONTACT puede referenciarse como $_SERVICETECHCONTACT$."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "Macros are used as object-specific variables/properties, which can be referenced in commands and extended infos. Example: a macro named MACADDRESS can be referenced as $_HOSTMACADDRESS$."
@@ -1548,7 +1539,7 @@ msgstr "Nombre utilizado para identificar este meta servicio."
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Name used for service in auto-deploy by template."
-msgstr "Nombre utilizado para el servicio de auto despliegue por modelo."
+msgstr "Nombre utilizado para el servicio en el despliegue automático por plantilla."
 
 #: centreon/www/include/configuration/configObject/connector/help.php
 msgid "Name which will be used for identifying the connector."
@@ -2090,7 +2081,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify the command that monitoring engine will run in order to check the status of the service."
-msgstr "Especifica el comando que ejecutará el motor de administración para verificar el estado del servicio."
+msgstr "Especifique el comando que el motor de monitoreo ejecutará para comprobar el estatus del servicio."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "Specify the command that should be used to check if the host is up or down. Typically, this command would try and ping the host to see if it is \"alive\". On a non-OK state monitoring engine will assume the host is down. A blank argument disables active checks for the host status and Monitoring Engine will always assume the host is up. This is useful if you are monitoring printers or other devices that are frequently turned off."
@@ -2110,10 +2101,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify the high state change threshold used in flap detection for this service. A service with a state change rate above or equal to this threshold is marked as flapping. By setting the value to 0, the program-wide value will be used."
-msgstr ""
-"Especifique el umbral de detección alto de cambio de estado para este servicio. \n"
-"Un servicio con una tasa mayor o igual a este umbral se marca como aleteo. \n"
-"Al establecer el valor en 0, el valor se utilizará en todo el programa."
+msgstr "Especifique el umbral alto de cambio de estatus utilizado en la detección de fluctuación para este servicio. Un servicio con una tasa de cambio de estado por encima o igual a este umbral se marca como fluctuante. Al establecer el valor en 0, se usará el valor del programa."
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify the hostgroup(s) that this service \"runs\" on or is associated with. One or more hostgroup(s) may be used instead of, or in addition to, specifying hosts."
@@ -3828,10 +3816,7 @@ msgstr ""
 
 #: unknown
 msgid "Define an optional URL that can be used to provide more information about the service. Any valid URL can be used. This can be very useful if you want to make detailed information on the service, emergency contact methods, etc. available to other support staff."
-msgstr ""
-"Defina una dirección web que pueda usarse para proporcionar más información sobre el servicio. \n"
-"Se puede utilizar cualquier dirección web válida. \n"
-"Esta opción puede ser muy útil si desea agregar información detallada al servicio, a los procedimientos y a las personas con quienes contactar en caso de emergencia, etc."
+msgstr "Defina una URL opcional que se puede usar para proporcionar más información sobre el servicio. Se puede usar cualquier URL válida. Esto puede ser útil si desea tener información detallada sobre el servicio, métodos de contacto de emergencia, etc. a disposición del personal de soporte."
 
 #: unknown
 msgid "Define an optional string of notes pertaining to the host group."
@@ -3843,7 +3828,7 @@ msgstr "Establece notas opcionales para este host."
 
 #: unknown
 msgid "Define an optional string of notes pertaining to the service."
-msgstr "Especifica una nota de información opcional adjunta al servicio."
+msgstr "Defina una cadena opcional de notas relacionadas con el servicio."
 
 #: unknown
 msgid "Define categories in which this host belongs to. You can add this later by editing the host or the category you want to add it to."
@@ -3866,10 +3851,7 @@ msgstr ""
 
 #: unknown
 msgid "Define the description of the service. It may contain spaces, dashes, and colons (semicolons, apostrophes, and quotation marks should be avoided). Services must have a unique description on a per host basis."
-msgstr ""
-"Define la descripción del servicio. \n"
-"Puede contener espacios, guiones y dos puntos (se deben evitar los puntos y comas, comillas simples y comillas). \n"
-"Los servicios deben tener una descripción única por host en el que se basan."
+msgstr "Defina la descripción del servicio. Puede contener espacios, guiones y dos puntos (evitar los puntos y comas, los apóstrofes y las comillas). Los servicios de un mismo host deben tener una descripción única entre ellos."
 
 #: unknown
 msgid "Define the hostgroup(s) that this host belongs to. This directive may be used as an alternative to (or in addition to) defining the members in hostgroup definitions."
@@ -4064,13 +4046,11 @@ msgstr "Puerto SSH del colector remoto."
 
 #: unknown
 msgid "Select the categories this service should be linked to. Categories are used for finer control in service ACL definitions."
-msgstr ""
-"Seleccione la categoría en la que debe ubicarse este servicio. \n"
-"Las categorías se pueden usar para refinar las ACL de un servicio."
+msgstr "Seleccione las categorías a las que debe estar vinculado este servicio. Las categorías se utilizan para un control más preciso en las definiciones de ACL de servicios."
 
 #: unknown
 msgid "Severity level use to sort issue in Monitoring menu."
-msgstr "Criticidad, utilizada para ordenar objetos en el menú Supervisión."
+msgstr "Nivel de criticidad utilizado para ordenar problemas en el menú de Monitoreo."
 
 #: unknown
 msgid "Severity level, must be a number. The items displayed will be sorted in ascending order. Thus the lowest severity is considered than the highest priority."
@@ -4081,13 +4061,11 @@ msgstr ""
 
 #: unknown
 msgid "Specify one or multiple host templates, that should be linked to this template. A service, that uses this service template, will complete the missing host relation and result in a full service definition."
-msgstr ""
-"Especifica una o más plantillas de host, que deben estar vinculadas a esta plantilla. \n"
-"Un servicio que utiliza este modelo de servicio completará la relación de host faltante y dará como resultado una definición de servicio completa."
+msgstr "Especifique una o varias plantillas de host que deben estar vinculados a esta plantilla. Un servicio que use esta plantilla de servicio completará la relación de host faltante para una definición de servicio completa."
 
 #: unknown
 msgid "Specify the host(s) that this service \"runs\" on or is associated with."
-msgstr "Especifica que este servicio \"se ejecuta\" en o está asociado con el host (s)."
+msgstr "Especifique el/los host(s) en los que este servicio \"se ejecuta\" o con el/los que está asociado."
 
 #: unknown
 msgid "Storage Type."
