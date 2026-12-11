@@ -59,7 +59,6 @@ before(() => {
   }).as('resourceRequest');
   cy.startContainers({
     moduleName: 'centreon-open-tickets',
-    useSlim: false,
     profiles: ['glpi']
   });
   cy.executeCommandsViaClapi(
