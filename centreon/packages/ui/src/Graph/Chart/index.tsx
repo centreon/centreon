@@ -70,6 +70,7 @@ const WrapperChart = ({
   },
   header,
   lineStyle,
+  barPadding,
   barStyle,
   thresholds,
   thresholdUnit,
@@ -128,6 +129,7 @@ const WrapperChart = ({
           additionalLines={additionalLines}
           annotationEvent={annotationEvent}
           axis={axis}
+          barPadding={barPadding}
           barStyle={barStyle}
           boundariesUnit={boundariesUnit}
           displayAnchor={displayAnchor}

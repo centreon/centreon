@@ -108,6 +108,8 @@ export interface LineStyle {
 export interface LineChartProps {
   annotationEvent?: AnnotationEvent;
   axis?: ChartAxis;
+  /** The share of each time step left empty around its bars, between 0 and 1: the higher, the thinner the bars. */
+  barPadding?: number;
   barStyle?: BarStyle | Array<BarStyle & { metricId: number }>;
   displayAnchor?: DisplayAnchor;
   header?: LineChartHeader;

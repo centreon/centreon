@@ -104,6 +104,7 @@ const Chart = ({
   graphRef,
   header,
   lineStyle,
+  barPadding,
   barStyle = {
     opacity: 1,
     radius: 0.2
@@ -184,9 +185,10 @@ const Chart = ({
     () =>
       getXScaleBand({
         dataTime: timeSeries,
+        padding: barPadding,
         valueWidth: graphWidth
       }),
-    [timeSeries, graphWidth]
+    [timeSeries, graphWidth, barPadding]
   );
 
   const yScalesPerUnit = useMemo(
