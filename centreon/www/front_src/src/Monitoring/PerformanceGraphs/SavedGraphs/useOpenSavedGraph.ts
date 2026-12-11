@@ -52,8 +52,13 @@ const useOpenSavedGraph = (): ((graph: SavedGraph) => Promise<void>) => {
           t(labelMetricsNoLongerAvailable, { count: missing })
         );
       }
-    } catch {
-      showErrorMessage(t(labelSomethingWentWrong));
+    } catch (error) {
+      // the API tells why the metrics could not be listed
+      showErrorMessage(
+        error instanceof Error && error.message !== ''
+          ? error.message
+          : t(labelSomethingWentWrong)
+      );
     }
   };
 };

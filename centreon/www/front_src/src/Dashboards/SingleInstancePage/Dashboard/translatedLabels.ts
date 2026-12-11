@@ -163,3 +163,5 @@ export const labelWidgetAddedSaveToKeep =
   'The widget has been added: save the dashboard to keep it';
 export const labelWidgetNotAddedNoEditRight =
   'You cannot edit this dashboard: the widget was not added';
+export const labelWidgetNotAddedUnavailable =
+  'The widget could not be added: this type of widget is not available';

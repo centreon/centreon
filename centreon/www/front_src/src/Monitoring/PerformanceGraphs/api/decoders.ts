@@ -110,16 +110,14 @@ const seriesDisplayDecoder = JsonDecoder.object<SeriesDisplay>(
 export const displayDecoder = JsonDecoder.object<GraphDisplay>(
   {
     aggregation: oneOf<SamplingAggregation>(aggregations, 'aggregation'),
-    // absent from a display saved before bars had an interval of their own
-    barInterval: JsonDecoder.failover(
-      'auto',
-      oneOf<SamplingInterval>(['auto', ...fixedIntervals], 'bar interval')
+    barInterval: oneOf<SamplingInterval>(
+      ['auto', ...fixedIntervals],
+      'bar interval'
     ),
     curve: oneOf<CurveShape>(curveShapes, 'curve'),
     interval: oneOf<SamplingInterval>(['auto', ...fixedIntervals], 'interval'),
     series: JsonDecoder.array(seriesDisplayDecoder, 'series'),
-    // absent from a display saved before thresholds were kept
-    showThresholds: JsonDecoder.failover(false, JsonDecoder.boolean),
+    showThresholds: JsonDecoder.boolean,
     type: oneOf<ChartType>(chartTypes, 'type')
   },
   'GraphDisplay',
@@ -131,17 +129,30 @@ const customPeriodDecoder = JsonDecoder.object<{ end: string; start: string }>(
   'CustomPeriod'
 );
 
-const savedGraphDecoder = JsonDecoder.object<SavedGraph>(
+/** A value the API leaves out when null. */
+const nullable = <T>(
+  decoder: JsonDecoder.Decoder<T>
+): JsonDecoder.Decoder<T | null | undefined> =>
+  JsonDecoder.optional(JsonDecoder.nullable(decoder));
+
+interface SavedGraphResponse {
+  customPeriod?: { end: string; start: string } | null;
+  display?: GraphDisplay | null;
+  id: number;
+  metricIds: Array<number>;
+  name: string;
+  timePeriod?: string | null;
+}
+
+/** A saved graph as the API returns it: a value that is there but malformed fails, rather than being dropped. */
+const savedGraphDecoder = JsonDecoder.object<SavedGraphResponse>(
   {
-    // null values are left out of the output
-    customPeriod: JsonDecoder.failover(null, customPeriodDecoder),
-    // absent for a graph saved before styles existed; unreadable, the chart is drawn as by default
-    display: JsonDecoder.failover(null, displayDecoder),
+    customPeriod: nullable(customPeriodDecoder),
+    display: nullable(displayDecoder),
     id: JsonDecoder.number,
     metricIds: JsonDecoder.array(JsonDecoder.number, 'metric ids'),
     name: JsonDecoder.string,
-    // null values are left out of the output
-    timePeriod: JsonDecoder.failover(null, JsonDecoder.string)
+    timePeriod: nullable(JsonDecoder.string)
   },
   'PerformanceSavedGraph',
   {
@@ -149,11 +160,22 @@ const savedGraphDecoder = JsonDecoder.object<SavedGraph>(
     metricIds: 'metric_ids',
     timePeriod: 'time_period'
   }
+).map(
+  ({ customPeriod, display, timePeriod, ...graph }): SavedGraph => ({
+    ...graph,
+    display: display ?? null,
+    // the API never sends both
+    period: timePeriod
+      ? { id: timePeriod, kind: 'relative' }
+      : customPeriod
+        ? { ...customPeriod, kind: 'range' }
+        : null
+  })
 );
 
 export { savedGraphDecoder };
 
-/** The saved graphs are not paginated: a user keeps at most 200. */
+/** Not paginated: a user keeps at most SavedGraph::MAX_PER_OWNER (200) graphs. */
 export const savedGraphsDecoder = JsonDecoder.object<{
   member: Array<SavedGraph>;
 }>(

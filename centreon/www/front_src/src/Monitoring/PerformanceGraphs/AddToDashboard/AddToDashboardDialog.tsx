@@ -154,7 +154,17 @@ const AddToDashboardDialog = ({ onClose, title }: Props): JSX.Element => {
       }
     });
 
-    return isError(created) || !('id' in created) ? null : created.id;
+    if (isError(created)) {
+      // the request reported its error itself
+      return null;
+    }
+    if (!('id' in created)) {
+      showErrorMessage(t(labelSomethingWentWrong));
+
+      return null;
+    }
+
+    return created.id;
   };
 
   const submit = async (event: FormEvent): Promise<void> => {
@@ -191,12 +201,13 @@ const AddToDashboardDialog = ({ onClose, title }: Props): JSX.Element => {
       });
       navigate(getDashboardEditionPath(dashboardId));
     } catch (error) {
+      // the API tells why the metrics could not be listed
       showErrorMessage(
-        t(
-          error instanceof TooManyMetricsError
-            ? labelTooManyMetricsForDashboard
-            : labelSomethingWentWrong
-        )
+        error instanceof TooManyMetricsError
+          ? t(labelTooManyMetricsForDashboard)
+          : error instanceof Error && error.message !== ''
+            ? error.message
+            : t(labelSomethingWentWrong)
       );
       setIsWorking(false);
     }

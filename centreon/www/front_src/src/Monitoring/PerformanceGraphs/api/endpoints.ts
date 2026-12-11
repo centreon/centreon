@@ -124,6 +124,7 @@ export const maxItemsPerPage = 100;
 export const getMetricsPageEndpoint = ({
   metricIds = [],
   hostIds = [],
+  resources = [],
   name = '',
   page
 }: {
@@ -131,10 +132,13 @@ export const getMetricsPageEndpoint = ({
   metricIds?: Array<number>;
   name?: string;
   page: number;
+  /** "<host>" or "<host>;<service>", names matched exactly. */
+  resources?: Array<string>;
 }): string =>
   `${metricsEndpoint}?${toQueryString([
     ...idList('id', metricIds),
     ...idList('host_id', hostIds),
+    ...resources.map((value) => ({ name: 'resource[in][]', value })),
     ...nameFilter('name', name),
     { name: 'page', value: page },
     { name: 'itemsPerPage', value: maxItemsPerPage }

@@ -13,7 +13,12 @@ import {
   getMaxBars,
   withSeriesStyle
 } from './display';
-import { defaultDisplay, type GraphDisplay } from './models';
+import {
+  defaultDisplay,
+  fixedIntervals,
+  type GraphDisplay,
+  intervalSeconds
+} from './models';
 
 const hour = 3_600;
 const day = 24 * hour;
@@ -226,5 +231,18 @@ describe('getMainType', () => {
       isMixed: false,
       type: 'bar'
     });
+  });
+});
+
+describe('fixedIntervals', () => {
+  it('lists every interval, from the shortest to the longest', () => {
+    expect([...fixedIntervals].sort()).toEqual(
+      Object.keys(intervalSeconds).sort()
+    );
+    expect(fixedIntervals.map((interval) => intervalSeconds[interval])).toEqual(
+      [...fixedIntervals.map((interval) => intervalSeconds[interval])].sort(
+        (first, second) => first - second
+      )
+    );
   });
 });

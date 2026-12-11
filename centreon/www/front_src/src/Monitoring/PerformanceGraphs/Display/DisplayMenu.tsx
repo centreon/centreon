@@ -10,10 +10,11 @@ import {
 import { Button } from '@centreon/ui/components';
 
 import { useAtom, useAtomValue } from 'jotai';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { displayAtom, metricColorsAtom, selectedMetricsAtom } from '../atoms';
+import { toHostLabel } from '../models';
 import {
   labelAggregation,
   labelAggregationHint,
@@ -29,6 +30,7 @@ import {
   labelIntervalTooFine,
   labelLineShape,
   labelLinesAndAreas,
+  labelMetaServices,
   labelResetDisplay,
   labelRightClickLegend
 } from '../translatedLabels';
@@ -179,8 +181,8 @@ const IntervalPicker = ({
  */
 const DisplayMenu = ({ periodSeconds }: Props): JSX.Element => {
   const { t } = useTranslation();
-  const anchorRef = useRef<HTMLDivElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const isOpen = Boolean(anchor);
   const [display, setDisplay] = useAtom(displayAtom);
   const selectedMetrics = useAtomValue(selectedMetricsAtom);
   const metricColors = useAtomValue(metricColorsAtom);
@@ -199,13 +201,13 @@ const DisplayMenu = ({ periodSeconds }: Props): JSX.Element => {
 
   return (
     <>
-      <div ref={anchorRef}>
+      <div>
         <Button
           aria-expanded={isOpen}
           aria-haspopup="dialog"
           icon={<TuneOutlinedIcon />}
           iconVariant="start"
-          onClick={(): void => setIsOpen(true)}
+          onClick={(event): void => setAnchor(event.currentTarget)}
           size="small"
           variant="secondary"
         >
@@ -213,9 +215,9 @@ const DisplayMenu = ({ periodSeconds }: Props): JSX.Element => {
         </Button>
       </div>
       <Popover
-        anchorEl={anchorRef.current}
+        anchorEl={anchor}
         anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-        onClose={(): void => setIsOpen(false)}
+        onClose={(): void => setAnchor(null)}
         open={isOpen}
         slotProps={{
           paper: {
@@ -339,7 +341,7 @@ const DisplayMenu = ({ periodSeconds }: Props): JSX.Element => {
               <ul className="m-0 flex max-h-[220px] list-none flex-col gap-1 overflow-y-auto p-0">
                 {selectedMetrics.map((metric) => {
                   const style = getSeriesStyle(display, metric.id);
-                  const label = `${metric.hostName} · ${metric.serviceName} · ${metric.name}`;
+                  const label = `${toHostLabel(metric.hostName, t(labelMetaServices))} · ${metric.serviceName} · ${metric.name}`;
 
                   return (
                     <li

@@ -4,7 +4,7 @@ import { useLocaleDateTimeFormat } from '@centreon/ui';
 
 import dayjs from 'dayjs';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -66,7 +66,10 @@ const PerformanceChart = ({
   const showThresholds = useAtomValue(showThresholdsAtom);
   const setMetricColors = useSetAtom(metricColorsAtom);
 
-  const metricIds = selectedMetrics.map(({ id }) => id);
+  const metricIds = useMemo(
+    () => selectedMetrics.map(({ id }) => id),
+    [selectedMetrics]
+  );
   const display = useAtomValue(displayAtom);
   const { chartData, data, isLoading, lineInterval, barInterval, hasLines } =
     useDisplayedChartData({ end, metricIds, start });

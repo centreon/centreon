@@ -4,6 +4,7 @@ import { userAtom } from '@centreon/ui-context';
 import dayjs from 'dayjs';
 import { useAtomValue } from 'jotai';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { Sampling } from '../api/endpoints';
 import { displayAtom } from '../atoms';
@@ -17,6 +18,7 @@ import {
 import { mergeSampledData } from '../Display/mergeSampledData';
 import type { SamplingInterval } from '../Display/models';
 import type { PerformanceData } from '../models';
+import { labelMetaServices } from '../translatedLabels';
 import { toLineChartData } from './toLineChartData';
 import useChartData from './useChartData';
 
@@ -46,6 +48,7 @@ const useDisplayedChartData = ({
   start,
   end
 }: Props): DisplayedChartData => {
+  const { t } = useTranslation();
   const display = useAtomValue(displayAtom);
   const { timezone } = useAtomValue(userAtom);
   const periodSeconds = start && end ? dayjs(end).diff(start, 'second') : 0;
@@ -93,18 +96,20 @@ const useDisplayedChartData = ({
     start
   });
 
+  const linesData = lines.data;
+  const barsData = bars.data;
   const data = useMemo(
     () =>
       isSingleRequest
-        ? lines.data
-        : lines.data && bars.data
-          ? mergeSampledData({ bars: bars.data, lines: lines.data, metricIds })
+        ? linesData
+        : linesData && barsData
+          ? mergeSampledData({ bars: barsData, lines: linesData, metricIds })
           : undefined,
-    [isSingleRequest, lines.data, bars.data, metricIds.join(',')]
+    [isSingleRequest, linesData, barsData, metricIds]
   );
   const chartData = useMemo(
-    () => (data ? toLineChartData(data) : undefined),
-    [data]
+    () => (data ? toLineChartData(data, t(labelMetaServices)) : undefined),
+    [data, t]
   );
 
   return {

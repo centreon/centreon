@@ -54,6 +54,32 @@ describe('getReactRedirection', () => {
     );
   });
 
+  it('leaves the other pages served by React to the legacy route', () => {
+    const commands: Array<Page> = [
+      {
+        children: [
+          {
+            is_react: true,
+            label: 'Commands',
+            page: '608',
+            url: '/configuration/commands'
+          }
+        ],
+        is_react: false,
+        label: 'Configuration',
+        page: '6'
+      }
+    ];
+
+    // the command help popup of the host and service forms
+    expect(
+      getReactRedirection({
+        menu: commands,
+        search: '?p=608&command_id=3&min=1'
+      })
+    ).toBeNull();
+  });
+
   it('leaves legacy pages, and pages out of the menu, to the legacy page', () => {
     expect(getReactRedirection({ menu, search: '?p=20404' })).toBeNull();
     expect(getReactRedirection({ menu, search: '?p=60101' })).toBeNull();

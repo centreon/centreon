@@ -1,18 +1,12 @@
-import {
-  customFetch,
-  type ListingModel,
-  type ResponseError
-} from '@centreon/ui';
+import { type ListingModel, useFetchQuery, useSnackbar } from '@centreon/ui';
 
 import { useSetAtom } from 'jotai';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { hostsDecoder, metricsDecoder, servicesDecoder } from './api/decoders';
+import { metricsDecoder } from './api/decoders';
 import {
-  getHostsEndpoint,
-  getMetricsEndpoint,
   getMetricsPageEndpoint,
-  getServicesByNameEndpoint,
   maxItemsPerPage,
   performanceBaseEndpoint
 } from './api/endpoints';
@@ -20,120 +14,128 @@ import {
   clearSelectionDerivedAtom,
   replaceSelectionDerivedAtom
 } from './atoms';
-import type { DeepLink, ResourceName } from './deepLink';
+import { type DeepLink, type ResourceName, toResourceFilter } from './deepLink';
 import {
   maxSelectedMetrics,
-  type PerformanceHost,
-  type PerformanceMetric,
-  type PerformanceService
+  metaServicesHostName,
+  type PerformanceMetric
 } from './models';
+import {
+  labelLinkNothingFound,
+  labelLinkPartlyFound
+} from './translatedLabels';
 
-const isError = <T>(value: T | ResponseError): value is ResponseError =>
-  (value as ResponseError).isError === true;
+/** The resources a link names that none of the metrics found belongs to. */
+export const getUnresolvedResources = (
+  resources: Array<ResourceName>,
+  metrics: Array<PerformanceMetric>
+): Array<ResourceName> =>
+  resources.filter(
+    ({ hostName, serviceName }) =>
+      // a meta service is found by its name or by meta_<id>: the metrics cannot tell which was asked
+      hostName !== metaServicesHostName &&
+      !metrics.some(
+        (metric) =>
+          metric.hostName === hostName &&
+          (serviceName === undefined || metric.serviceName === serviceName)
+      )
+  );
 
-/**
- * Every metric of the service of that exact name the user may see. An unknown or hidden service has none, as the
- * API answers alike for both.
- */
-const fetchMetricsOfService = async ({
-  hostName,
-  serviceName
-}: Required<ResourceName>): Promise<Array<PerformanceMetric>> => {
-  const services = await customFetch<ListingModel<PerformanceService>>({
-    baseEndpoint: performanceBaseEndpoint,
-    decoder: servicesDecoder,
-    endpoint: getServicesByNameEndpoint({ hostName, serviceName })
-  });
-  const service = isError(services)
-    ? undefined
-    : services.result.find(
-        (item) => item.hostName === hostName && item.name === serviceName
-      );
-  if (!service) {
-    return [];
-  }
-
-  const metrics = await customFetch<ListingModel<PerformanceMetric>>({
+/** One page of the metrics of the resources named, asked for only when needed. */
+const useResourceMetricsPage = ({
+  filters,
+  page,
+  isNeeded
+}: {
+  filters: Array<string>;
+  isNeeded: boolean;
+  page: number;
+}): {
+  data?: ListingModel<PerformanceMetric>;
+  error?: unknown;
+} => {
+  const { data, error } = useFetchQuery<ListingModel<PerformanceMetric>>({
     baseEndpoint: performanceBaseEndpoint,
     decoder: metricsDecoder,
-    endpoint: getMetricsEndpoint({
-      itemsPerPage: 100,
-      search: '',
-      serviceIds: [service.id]
-    })
+    getEndpoint: () => getMetricsPageEndpoint({ page, resources: filters }),
+    getQueryKey: () => ['performance-graphs', 'deep-link', filters, page],
+    queryOptions: { enabled: filters.length > 0 && isNeeded }
   });
 
-  return isError(metrics) ? [] : metrics.result;
+  return { data, error };
 };
-
-/** Every metric of the host of that exact name the user may see, as many as a chart draws. */
-const fetchMetricsOfHost = async (
-  hostName: string
-): Promise<Array<PerformanceMetric>> => {
-  const hosts = await customFetch<ListingModel<PerformanceHost>>({
-    baseEndpoint: performanceBaseEndpoint,
-    decoder: hostsDecoder,
-    endpoint: getHostsEndpoint({ itemsPerPage: 100, search: hostName })
-  });
-  const host = isError(hosts)
-    ? undefined
-    : hosts.result.find(({ name }) => name === hostName);
-  if (!host) {
-    return [];
-  }
-
-  const metrics: Array<PerformanceMetric> = [];
-  for (
-    let page = 1;
-    metrics.length < maxSelectedMetrics &&
-    page <= Math.ceil(maxSelectedMetrics / maxItemsPerPage);
-    page += 1
-  ) {
-    const listing = await customFetch<ListingModel<PerformanceMetric>>({
-      baseEndpoint: performanceBaseEndpoint,
-      decoder: metricsDecoder,
-      endpoint: getMetricsPageEndpoint({ hostIds: [host.id], page })
-    });
-    if (isError(listing)) {
-      break;
-    }
-    metrics.push(...listing.result);
-    if (listing.result.length < maxItemsPerPage) {
-      break;
-    }
-  }
-
-  return metrics;
-};
-
-const fetchMetricsOf = ({
-  hostName,
-  serviceName
-}: ResourceName): Promise<Array<PerformanceMetric>> =>
-  serviceName
-    ? fetchMetricsOfService({ hostName, serviceName })
-    : fetchMetricsOfHost(hostName);
 
 /**
- * Draws the hosts and services a link names, in place of the selection, with every metric of them the user may see: see
- * parseDeepLink for the parameters taken. The period of the link is set by the page.
+ * Draws the hosts and services a link names, in place of the selection: their metrics the user may see, found by
+ * exact name, up to maxSelectedMetrics. A link naming nothing the user may see, or whose lookup fails, leaves the
+ * selection as it was; one naming resources that cannot be found says which.
  */
 const useDeepLink = ({ resources }: DeepLink): void => {
-  const isApplied = useRef(false);
+  const { t } = useTranslation();
+  const { showWarningMessage } = useSnackbar();
   const clearSelection = useSetAtom(clearSelectionDerivedAtom);
   const replaceSelection = useSetAtom(replaceSelectionDerivedAtom);
+  const isApplied = useRef(false);
+
+  const filters = useMemo(() => resources.map(toResourceFilter), [resources]);
+
+  // up to maxSelectedMetrics: three pages at most
+  const first = useResourceMetricsPage({ filters, isNeeded: true, page: 1 });
+  const total = first.data?.meta.total ?? 0;
+  const second = useResourceMetricsPage({
+    filters,
+    isNeeded: total > maxItemsPerPage,
+    page: 2
+  });
+  const third = useResourceMetricsPage({
+    filters,
+    isNeeded: total > 2 * maxItemsPerPage,
+    page: 3
+  });
+  const neededPages = Math.min(
+    Math.ceil(maxSelectedMetrics / maxItemsPerPage),
+    Math.max(1, Math.ceil(total / maxItemsPerPage))
+  );
+  const pages = [first, second, third].slice(0, neededPages);
+
+  const hasFailed = pages.some(({ error }) => Boolean(error));
+  const isLoaded = pages.every(({ data }) => Boolean(data));
 
   useEffect(() => {
-    if (isApplied.current || resources.length === 0) {
+    if (
+      filters.length === 0 ||
+      isApplied.current ||
+      (!isLoaded && !hasFailed)
+    ) {
       return;
     }
     isApplied.current = true;
+    // the request reported its error itself: the selection is left as it was
+    if (hasFailed) {
+      return;
+    }
 
-    Promise.all(resources.map(fetchMetricsOf)).then((metrics) => {
-      clearSelection();
-      replaceSelection(metrics.flat().slice(0, maxSelectedMetrics));
-    });
-  }, [resources, clearSelection, replaceSelection]);
+    const metrics = pages
+      .flatMap(({ data }) => data?.result ?? [])
+      .slice(0, maxSelectedMetrics);
+    if (metrics.length === 0) {
+      showWarningMessage(t(labelLinkNothingFound));
+
+      return;
+    }
+
+    clearSelection();
+    replaceSelection(metrics);
+
+    const unresolved = getUnresolvedResources(resources, metrics);
+    if (unresolved.length > 0) {
+      showWarningMessage(
+        t(labelLinkPartlyFound, {
+          names: unresolved.map(toResourceFilter).join(', ')
+        })
+      );
+    }
+  }, [filters, isLoaded, hasFailed]);
 };
 
 export default useDeepLink;

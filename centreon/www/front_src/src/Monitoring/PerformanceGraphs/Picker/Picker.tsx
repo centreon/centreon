@@ -29,10 +29,12 @@ import {
   type PerformanceHost,
   type PerformanceMetric,
   type PerformanceService,
-  pickerPageSize
+  pickerPageSize,
+  toHostLabel
 } from '../models';
 import {
   labelHosts,
+  labelMetaServices,
   labelMetrics,
   labelSelectHostsFirst,
   labelSelectServicesFirst,
@@ -137,7 +139,7 @@ const Picker = (): JSX.Element => {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       <PickerList<PerformanceHost>
-        getPrimary={({ name }) => name}
+        getPrimary={({ name }) => toHostLabel(name, t(labelMetaServices))}
         isLoading={hosts.isLoading}
         isSelected={({ id }) => hostIds.includes(id)}
         items={hostListing.result}
@@ -154,7 +156,9 @@ const Picker = (): JSX.Element => {
         disabledLabel={labelSelectHostsFirst}
         getPrimary={({ name }) => name}
         getSecondary={({ hostName }) =>
-          selectedHosts.length > 1 ? hostName : undefined
+          selectedHosts.length > 1
+            ? toHostLabel(hostName, t(labelMetaServices))
+            : undefined
         }
         isDisabled={!hasHosts}
         isLoading={services.isLoading}
@@ -174,7 +178,7 @@ const Picker = (): JSX.Element => {
         getPrimary={({ name, unit }) => (unit ? `${name} (${unit})` : name)}
         getSecondary={({ hostName, serviceName }) =>
           selectedServices.length > 1
-            ? `${hostName} · ${serviceName}`
+            ? `${toHostLabel(hostName, t(labelMetaServices))} · ${serviceName}`
             : undefined
         }
         isDisabled={!hasServices}

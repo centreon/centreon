@@ -26,6 +26,7 @@ import type { SavedGraph } from '../models';
 import { findRelativePeriod } from '../period';
 import {
   labelCancel,
+  labelCustomPeriod,
   labelDelete,
   labelDeleteSavedGraph,
   labelDeleteSavedGraphDescription,
@@ -67,9 +68,15 @@ const SavedGraphsMenu = (): JSX.Element => {
     }
   });
 
-  const describe = ({ metricIds, timePeriod }: SavedGraph): string => {
-    const period = findRelativePeriod(timePeriod);
+  const describe = ({ metricIds, period: saved }: SavedGraph): string => {
+    const period = findRelativePeriod(
+      saved?.kind === 'relative' ? saved.id : null
+    );
     const count = t(labelMetricCount, { count: metricIds.length });
+
+    if (saved?.kind === 'range') {
+      return `${count} · ${t(labelCustomPeriod)}`;
+    }
 
     return period ? `${count} · ${t(period.largeName)}` : count;
   };

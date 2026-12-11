@@ -26,6 +26,7 @@ import {
   getPerformanceGraphsUrl,
   performanceGraphsPath
 } from '../../../Monitoring/PerformanceGraphs/deepLink';
+import { metaServicesHostName } from '../../../Monitoring/PerformanceGraphs/models';
 import { selectedResourceDetailsEndpointDerivedAtom } from '../../Details/detailsAtoms';
 import type { ResourceDetails } from '../../Details/models';
 import type { TimelineEvent } from '../../Details/tabs/Timeline/models';
@@ -110,15 +111,16 @@ const GraphActions = ({
     window.open(graphToCsvEndpoint, 'noopener', 'noreferrer');
   };
 
-  // The page draws the services of hosts; meta services have no performance page.
-  const canGoToPerformancePage =
-    isPerformancePageAllowed && resource?.type !== ResourceType.metaservice;
+  const isMetaService = resource?.type === ResourceType.metaservice;
 
   const goToPerformancePage = (): void => {
     navigate(
       getPerformanceGraphsUrl({
         end: new Date(end),
-        hostName: resource?.parent?.name ?? '',
+        // meta services belong to a host of their own, and are found by their name
+        hostName: isMetaService
+          ? metaServicesHostName
+          : (resource?.parent?.name ?? ''),
         serviceName: resource?.name ?? '',
         start: new Date(start)
       })
@@ -148,7 +150,7 @@ const GraphActions = ({
         loading={exporting}
         loadingIndicatorSize={16}
       >
-        {canGoToPerformancePage && (
+        {isPerformancePageAllowed && (
           <IconButton
             ariaLabel={t(labelPerformancePage) as string}
             color="primary"

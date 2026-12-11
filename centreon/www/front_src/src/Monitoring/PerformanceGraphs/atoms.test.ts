@@ -124,12 +124,11 @@ describe('clearSelectionDerivedAtom', () => {
   it('forgets the saved graph on display', () => {
     const store = createStore();
     store.set(currentSavedGraphAtom, {
-      customPeriod: null,
       display: null,
       id: 1,
       metricIds: [110],
       name: 'Saved',
-      timePeriod: null
+      period: null
     });
 
     store.set(clearSelectionDerivedAtom);

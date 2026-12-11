@@ -89,7 +89,10 @@ const TrendsView = (): JSX.Element => {
   const { t } = useTranslation();
   const selectedMetrics = useAtomValue(selectedMetricsAtom);
   const setIsTrendsView = useSetAtom(isTrendsViewAtom);
-  const metricIds = selectedMetrics.map(({ id }) => id);
+  const metricIds = useMemo(
+    () => selectedMetrics.map(({ id }) => id),
+    [selectedMetrics]
+  );
   const title = useChartTitle();
 
   // nothing left to compare: back to the chart and its empty state

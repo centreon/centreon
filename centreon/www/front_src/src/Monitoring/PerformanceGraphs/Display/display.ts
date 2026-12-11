@@ -97,8 +97,8 @@ export const getBarSamplingInterval = (
 export const maxBarWidth = 12;
 
 /**
- * The share of each time step left empty around its bars: thin bars, at most 12 pixels per curve drawn side by side,
- * never more than 80% of the step.
+ * The share of each time step left empty around its bars: bars at most 12 pixels wide per curve side by side, and
+ * at most 80% of the step; clamped to [0.2, 0.95].
  */
 export const getBarPadding = ({
   chartWidth,
