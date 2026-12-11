@@ -96,8 +96,8 @@ export const maxSelectedMetrics = 300;
 /** Above this many curves, the page suggests focusing on some. */
 export const largeChartThreshold = 20;
 
-/** How many items a picker list loads: the lists are not paginated, the search narrows them down instead. */
-export const pickerPageSize = 100;
+/** How many items a picker list loads at a time: the next ones as the list is scrolled to its end. */
+export const pickerPageSize = 25;
 
 /**
  * The period a graph was saved with. A relative period (`id` of `relativePeriods`) is resolved again each time the

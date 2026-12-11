@@ -11,17 +11,23 @@ describe('endpoints', () => {
         getServicesEndpoint({
           hostIds: [3, 7],
           itemsPerPage: 100,
+          page: 2,
           search: ' ping '
         })
       )
     ).toBe(
-      '/monitoring/performance/services?host_id[in][]=3&host_id[in][]=7&name[lk]=ping&page=1&itemsPerPage=100'
+      '/monitoring/performance/services?host_id[in][]=3&host_id[in][]=7&name[lk]=ping&page=2&itemsPerPage=100'
     );
   });
 
   it('leaves the search out when it is blank', () => {
     expect(
-      getMetricsEndpoint({ itemsPerPage: 50, search: '  ', serviceIds: [9] })
+      getMetricsEndpoint({
+        itemsPerPage: 50,
+        page: 1,
+        search: '  ',
+        serviceIds: [9]
+      })
     ).not.toContain('name');
   });
 

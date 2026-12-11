@@ -158,9 +158,6 @@ msgstr ""
 msgid "No result"
 msgstr ""
 
-#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "Only the first results are listed: refine the search to find others"
-msgstr ""
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "Performance graph"

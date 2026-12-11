@@ -13,12 +13,7 @@ import { Button } from '@centreon/ui/components';
 import type { ChangeEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import {
-  labelClear,
-  labelNoResult,
-  labelRefineSearch,
-  labelSearch
-} from '../translatedLabels';
+import { labelClear, labelNoResult, labelSearch } from '../translatedLabels';
 
 export interface PickerListProps<T extends { id: number }> {
   /** Label key shown instead of the list while it is disabled, to say what to select first. */
@@ -28,9 +23,13 @@ export interface PickerListProps<T extends { id: number }> {
   getSecondary?: (item: T) => string | undefined;
   /** Disabled until the column before has a selection. */
   isDisabled?: boolean;
+  /** The next page is being loaded: a placeholder row shows it under the items. */
+  isFetchingMore: boolean;
   isLoading: boolean;
   isSelected: (item: T) => boolean;
   items: Array<T>;
+  /** Put on the last item: once it scrolls into view, the next page is loaded. */
+  lastItemRef: (node: Element | null) => void;
   onClear: () => void;
   onSearchChange: (search: string) => void;
   onToggle: (item: T) => void;
@@ -41,20 +40,18 @@ export interface PickerListProps<T extends { id: number }> {
   selectedCount: number;
   /** Label key, translated here. */
   title: string;
-  /** How many items match, beyond the page listed: when larger, the user is asked to refine the search. */
-  total: number;
 }
 
 /**
  * One column of the picker: a title with the selected count and a "Clear" button, a search, and the matching items
- * as compact checkbox rows. Only the first page is listed, with a hint to refine the search when there are more:
- * thousands of hosts or metrics would not be browsed by scrolling anyway.
+ * as compact checkbox rows, loaded a page at a time as the list is scrolled.
  */
 const PickerList = <T extends { id: number }>({
   title,
   items,
-  total,
   isLoading,
+  isFetchingMore,
+  lastItemRef,
   isSelected,
   onToggle,
   onClear,
@@ -124,7 +121,7 @@ const PickerList = <T extends { id: number }>({
         )}
         {!isDisabled && items.length > 0 && (
           <List dense disablePadding>
-            {items.map((item) => {
+            {items.map((item, index) => {
               const primary = getPrimary(item);
               const secondary = getSecondary?.(item);
               const checked = isSelected(item);
@@ -135,6 +132,7 @@ const PickerList = <T extends { id: number }>({
                   dense
                   key={item.id}
                   onClick={(): void => onToggle(item)}
+                  ref={index === items.length - 1 ? lastItemRef : undefined}
                   role="checkbox"
                   sx={{
                     '&:hover': {
@@ -187,14 +185,8 @@ const PickerList = <T extends { id: number }>({
             })}
           </List>
         )}
-        {!isDisabled && total > items.length && (
-          <Typography
-            className="block px-2 py-1"
-            color="text.secondary"
-            variant="caption"
-          >
-            {t(labelRefineSearch)}
-          </Typography>
+        {!isDisabled && isFetchingMore && (
+          <LoadingSkeleton height={26} variant="rectangular" width="100%" />
         )}
       </div>
     </section>
