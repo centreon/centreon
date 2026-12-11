@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Double;
 
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
-use App\MonitoringConfiguration\Domain\Model\ServiceTemplatePairChoice;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplatePairChoice\ServiceTemplatePairChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceTemplatePairChoiceCriteria;
 use App\MonitoringConfiguration\Domain\Repository\ServiceTemplatePairChoiceRepository;
 use App\Shared\Domain\Collection;
@@ -34,7 +34,7 @@ final class FakeServiceTemplatePairChoiceRepository implements ServiceTemplatePa
     /** @var list<ServiceTemplatePairChoice> */
     public array $choices = [];
 
-    public function findAll(ServiceTemplatePairChoiceCriteria $criteria): \IteratorAggregate&\Countable
+    public function findAll(ServiceTemplatePairChoiceCriteria $criteria): Collection
     {
         $pairs = $criteria->getPairs() instanceof Collection
             ? array_map(
@@ -51,5 +51,10 @@ final class FakeServiceTemplatePairChoiceRepository implements ServiceTemplatePa
             )),
             ServiceTemplatePairChoice::class,
         );
+    }
+
+    public function countAll(ServiceTemplatePairChoiceCriteria $criteria): int
+    {
+        return count($this->findAll($criteria));
     }
 }

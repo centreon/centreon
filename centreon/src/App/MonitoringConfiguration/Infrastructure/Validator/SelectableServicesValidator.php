@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Infrastructure\Validator;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
-use App\MonitoringConfiguration\Domain\Model\ServiceChoice;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceChoice\ServiceChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceChoiceCriteria;
 use App\MonitoringConfiguration\Domain\Repository\ServiceChoiceRepository;
 use App\Security\Infrastructure\Security\CredentialUser;

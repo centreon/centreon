@@ -69,6 +69,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceTemplate
         ),
         // temporary, to make itemUriTemplate work
         new NotExposed(uriTemplate: '/configuration/service_templates/{id}'),
+        // Selector of the service group form: kept out of the API doc, with no stability guarantee.
         new GetCollection(
             uriTemplate: '/configuration/service_groups/service_templates',
             openapi: false,

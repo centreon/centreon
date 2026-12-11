@@ -21,33 +21,19 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State;
+namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceTemplate;
 
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
-use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplateId;
-use App\MonitoringConfiguration\Domain\Model\ServiceChoice;
-use App\MonitoringConfiguration\Domain\Model\ServiceTemplatePairChoice;
-use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\ServiceChoicesTransformer;
-use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceTemplate\ServiceTemplatePairChoicesTransformer;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplatePairChoice\ServiceTemplatePairChoice;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceTemplate\ServiceTemplatePairChoicesOutputTransformer;
 use PHPUnit\Framework\TestCase;
 
-final class ServiceGroupSelectorTransformersTest extends TestCase
+final class ServiceTemplatePairChoicesOutputTransformerTest extends TestCase
 {
-    public function testAServiceChoiceIsLabelledHostSlashService(): void
-    {
-        $output = (new ServiceChoicesTransformer())->transform(new ServiceChoice(new ServiceId(340), 'HTTP', new HostId(12), 'srv-web-01'));
-
-        self::assertSame(
-            [340, 'srv-web-01 / HTTP', 12, 'srv-web-01'],
-            [$output->id, $output->name, $output->host->id, $output->host->name],
-        );
-    }
-
     public function testATemplatePairChoiceIsLabelledHostTemplateSlashServiceTemplate(): void
     {
-        $output = (new ServiceTemplatePairChoicesTransformer())->transform(
+        $output = (new ServiceTemplatePairChoicesOutputTransformer())->transform(
             new ServiceTemplatePairChoice(new HostTemplateId(3), 'generic-host', new ServiceTemplateId(10), 'generic-active-service'),
         );
 
