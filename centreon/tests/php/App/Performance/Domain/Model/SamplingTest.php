@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,6 +34,10 @@ use App\Performance\Domain\Model\SamplingIntervalEnum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Resampling to time buckets: aggregation, missing values, and bucket alignment on the clock of the time zone,
+ * across daylight saving changes and in zones off the hour.
+ */
 final class SamplingTest extends TestCase
 {
     private const HOUR = 3600;
@@ -131,8 +135,7 @@ final class SamplingTest extends TestCase
 
     /**
      * Kolkata is 5:30 ahead of UTC, Kathmandu 5:45: buckets follow their clock, not UTC's.
-     */
-    /**
+     *
      * @param list<string> $buckets
      */
     #[DataProvider('zonesOffTheHour')]

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,8 @@ declare(strict_types=1);
 namespace App\Performance\Domain\Exception;
 
 /**
- * A stored graph whose row cannot be read any more: its id and the reason, chained, tell which one and why.
+ * A stored graph whose row cannot be read any more: its id and the reason, chained, tell which one and why. The
+ * repository throws it without logging; the caller, which decides what the user gets, logs it.
  */
 final class UnreadableSavedGraphException extends \RuntimeException
 {

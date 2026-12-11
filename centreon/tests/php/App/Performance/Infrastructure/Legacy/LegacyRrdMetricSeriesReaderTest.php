@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,6 +34,10 @@ use App\Performance\Infrastructure\Legacy\RrdGraphSource;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 
+/**
+ * What the reader makes of the output of CentreonGraphNg, faked: metrics without an RRD file are left out,
+ * anything else unexpected is a failure that keeps its cause.
+ */
 final class LegacyRrdMetricSeriesReaderTest extends TestCase
 {
     public function testTheMetricsWithAnRrdFileAreDrawn(): void

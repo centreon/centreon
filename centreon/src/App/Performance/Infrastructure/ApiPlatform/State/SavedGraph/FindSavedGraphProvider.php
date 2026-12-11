@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,7 +33,7 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Finds a graph among the user's own only: null, hence 404, for anyone else's, and for one that cannot be read,
- * which is logged.
+ * which is logged here as the repository does not log. It also loads the graph a PATCH merges into.
  *
  * @implements ProviderInterface<SavedGraphResource>
  */

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,7 +30,8 @@ use App\Performance\Infrastructure\ApiPlatform\State\QueryTimeWindow;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * The query string of a chart data request, as received: every value is checked here before any is used.
+ * The query string of a chart data request, as received: every value is checked here before any is used. The
+ * properties are mixed on purpose, so that a value of the wrong type is a 422 on its field rather than a TypeError.
  */
 final class PerformanceDataQuery
 {

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -87,6 +87,8 @@ final readonly class SavedGraph
     }
 
     /**
+     * A graph not stored yet: no id, and created and updated at the same instant.
+     *
      * @param list<int> $metricIds
      */
     public static function create(
@@ -101,6 +103,9 @@ final readonly class SavedGraph
         return new self(null, $ownerId, $name, $metricIds, $timePeriod, $now, $now, $display, $customPeriod);
     }
 
+    /**
+     * The graph once stored, with the id the storage gave it.
+     */
     public function withId(int $id): self
     {
         Assert::null($this->id, 'A saved graph keeps the id it was stored with.');
@@ -119,7 +124,8 @@ final readonly class SavedGraph
     }
 
     /**
-     * The ways of drawing metrics the graph no longer has are dropped with them.
+     * The graph changed by its owner: its id, owner and creation date are kept. The ways of drawing metrics the graph
+     * no longer has are dropped with them.
      *
      * @param list<int> $metricIds
      */

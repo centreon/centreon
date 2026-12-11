@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,13 +45,16 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * Reads the graphed hosts, services and metrics from the real-time storage, where the metrics, the services
  * they belong to and the ACL cache live together.
  *
- * Every query is restricted to the host and service pairs of the acting user's Access Groups in the ACL cache,
- * on the host AND the service: a service attached through a host group shares its service id with the other
- * hosts of the group, so the service id alone would leak them. A user with no Access Group sees nothing.
+ * Every query is restricted to the host and service pairs of the acting user's Access Groups in the ACL cache
+ * (centreon_acl), on the host AND the service: a service attached through a host group shares its service id with
+ * the other hosts of the group, so the service id alone would leak them. A user with no Access Group sees nothing.
+ * What is out of scope is filtered in SQL, so it is absent from the counts and pages too.
  */
 final readonly class DbalMetricCatalogRepository implements MetricCatalogRepository
 {
     use DbalCriteriaApplierTrait;
+
+    // type codes of the real-time resources and tags tables, which hold the host and service group memberships
     private const HOST_GROUP_TAG_TYPE = 1;
     private const SERVICE_GROUP_TAG_TYPE = 0;
     private const HOST_RESOURCE_TYPE = 1;
@@ -92,6 +95,8 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
             return $this->emptyResult($criteria, GraphHost::class);
         }
 
+        // one row per host, whatever its number of services and metrics; ONLY_FULL_GROUP_BY wants an aggregate
+        // for the name, MIN() picks the one its rows share
         $qb->select('i.host_id', 'MIN(i.host_name) AS host_name')
             ->groupBy('i.host_id')
             ->orderBy('host_name')
@@ -112,6 +117,7 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
             return $this->emptyResult($criteria, GraphService::class);
         }
 
+        // one row per host and service pair, whatever its number of metrics
         $qb->select('i.id AS index_id', 'i.host_id', 'i.host_name', 'i.service_id', self::SERVICE_NAME . ' AS service_name')
             ->groupBy('i.id')
             ->orderBy('i.host_name')
@@ -193,14 +199,15 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
             ->andWhere("i.host_name IS NOT NULL AND i.host_name != ''")
             ->andWhere("i.service_description IS NOT NULL AND i.service_description != ''")
             ->andWhere("m.metric_name IS NOT NULL AND m.metric_name != ''")
-            // Meta services are granted in centreon_acl like any service; the other module resources (_Module_BAM_*,
-            // …) are not graphs a user picks.
+            // centAcl writes meta services into centreon_acl like any service, so they are scoped as such; the other
+            // module resources (_Module_BAM_*, …) are not graphs a user picks.
             ->andWhere(sprintf(
                 '(i.host_name NOT LIKE %s OR i.host_name = :metaHost)',
                 $qb->createNamedParameter('\_Module\_%'),
             ))
             ->setParameter('metaHost', self::META_HOST);
 
+        // A row for a host alone (a NULL service_id) matches no service: it grants none of them.
         if (! $scope->isUnrestricted()) {
             $qb->andWhere(sprintf(
                 'EXISTS (

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,6 +31,7 @@ final readonly class CentreonGraphNgSource implements RrdGraphSource
 {
     public function read(int $userId, array $metricIds, int $start, int $end): mixed
     {
+        // CentreonGraphNg runs as the user but checks no ACL: the metric ids are scoped before they get here.
         $graph = new \CentreonGraphNg($userId);
         // The metrics may come from several services: no single graph template is applied.
         $graph->setMultipleServices(1);

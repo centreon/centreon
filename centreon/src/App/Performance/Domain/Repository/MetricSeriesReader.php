@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,6 +36,9 @@ use App\Security\Domain\Aggregate\ActingUser;
 interface MetricSeriesReader
 {
     /**
+     * The values of the metrics over the window, on time steps they all share. A metric with nothing stored yet may
+     * be missing from the chart: that is not a failure.
+     *
      * @param non-empty-list<GraphMetric> $metrics
      *
      * @throws MetricSeriesUnavailableException when the stored values cannot be read

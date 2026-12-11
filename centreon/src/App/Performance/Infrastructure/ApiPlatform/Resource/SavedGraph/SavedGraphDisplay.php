@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,6 +36,8 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
  * How a saved graph is drawn. Sent as a whole: every key is required except bar_interval and show_thresholds.
+ * Its fields are nullable with a NotNull constraint so that a missing one is a 422 on its own path, not a
+ * deserialization error.
  */
 final class SavedGraphDisplay
 {
@@ -66,6 +68,7 @@ final class SavedGraphDisplay
         #[Assert\Choice(callback: [CurveInterpolationEnum::class, 'values'])]
         public ?string $curve = null,
 
+        // embedded as plain objects: without genId false, JSON-LD would give each one a generated @id
         #[ApiProperty(description: 'The metrics of the graph drawn another way, at most one entry per metric', genId: false)]
         #[Assert\NotNull]
         #[Assert\Count(max: MetricCatalogCriteria::MAX_IDS_PER_FILTER)]
@@ -106,6 +109,7 @@ final class SavedGraphDisplay
             SamplingAggregationEnum::from((string) $this->aggregation),
             DisplayTypeEnum::from((string) $this->type),
             CurveInterpolationEnum::from((string) $this->curve),
+            // a JSON object with numeric keys arrives as a keyed array: only its values make the list
             array_map(
                 static fn (SavedGraphSeriesDisplay $series): SeriesDisplay => $series->toModel(),
                 array_values($this->series ?? []),
@@ -115,6 +119,9 @@ final class SavedGraphDisplay
         );
     }
 
+    /**
+     * Reported on the duplicate entry, so the client knows which one to fix; GraphDisplay asserts the same rule.
+     */
     #[Assert\Callback]
     public function validateOneEntryPerMetric(ExecutionContextInterface $context): void
     {

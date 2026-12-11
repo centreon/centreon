@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,10 +29,13 @@ use Doctrine\DBAL\Schema\Schema;
 
 /**
  * Monitoring > Performances > Graphs becomes the React page: the topology row of the legacy page is kept, its id,
- * its page number and so every ACL menu rule granting it, and now points at the React route. The hidden sub-pages of
- * the legacy page ("Chart split", "Chart periods") go with it, their ACL menu rows with them (on delete cascade).
+ * its page number and so every ACL menu rule granting it, and now points at the React route. Keeping page 20401
+ * also keeps old links working: main.php?p=20401 sends a page marked is_react to its React route. The hidden
+ * sub-pages of the legacy page ("Chart split", "Chart periods") go with it, their ACL menu rows with them (on delete
+ * cascade).
  *
- * Idempotent; new platforms get the same from insertTopology.sql.
+ * Idempotent; new platforms get the same from insertTopology.sql. The revert restores the rows, not the ACL menu
+ * rules that granted the sub-pages.
  */
 final class Version20261210190000 extends DmlMigration
 {

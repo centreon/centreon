@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,9 @@ use App\Performance\Domain\Model\SavedGraph;
 use Tests\App\Performance\Infrastructure\ApiPlatform\PerformanceApiTestCase;
 use Webmozart\Assert\Assert;
 
+/**
+ * Saving and listing graphs through the HTTP API: ownership, display, period, limit and unreadable rows.
+ */
 final class CreateSavedGraphProcessorTest extends PerformanceApiTestCase
 {
     public function testAGraphIsSavedForTheUserAndListedBackToThemOnly(): void

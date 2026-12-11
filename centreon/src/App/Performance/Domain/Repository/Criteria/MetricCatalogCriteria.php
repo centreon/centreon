@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,6 +32,8 @@ use Webmozart\Assert\Assert;
  * What to look up among the graphed hosts, services and metrics. It is always built for an acting user,
  * whose resource ACL the repository applies: there is no unscoped variant, so a forgotten scoping cannot
  * expose every metric of the platform.
+ *
+ * Each with*() returns a narrowed copy; the filters set apply together.
  */
 final class MetricCatalogCriteria implements PaginableCriteria
 {
@@ -72,6 +74,9 @@ final class MetricCatalogCriteria implements PaginableCriteria
     ) {
     }
 
+    /**
+     * The only way in: no filter yet, scoped to what the actor may see.
+     */
     public static function forActor(ActingUser $actor): self
     {
         return new self($actor);
@@ -117,6 +122,9 @@ final class MetricCatalogCriteria implements PaginableCriteria
         return $this->withIds('serviceGroupIds', $serviceGroupIds);
     }
 
+    /**
+     * Hosts whose name contains it, case aside.
+     */
     public function withHostName(string $hostName): self
     {
         Assert::stringNotEmpty($hostName);
@@ -126,6 +134,9 @@ final class MetricCatalogCriteria implements PaginableCriteria
         return $new;
     }
 
+    /**
+     * Services whose name contains it, case aside.
+     */
     public function withServiceName(string $serviceName): self
     {
         Assert::stringNotEmpty($serviceName);
@@ -135,6 +146,9 @@ final class MetricCatalogCriteria implements PaginableCriteria
         return $new;
     }
 
+    /**
+     * Metrics whose name contains it, case aside.
+     */
     public function withMetricName(string $metricName): self
     {
         Assert::stringNotEmpty($metricName);

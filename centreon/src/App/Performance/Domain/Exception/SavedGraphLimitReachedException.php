@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,10 @@ namespace App\Performance\Domain\Exception;
 use App\Performance\Domain\Model\SavedGraph;
 use App\Shared\Domain\Exception\AggregateConflictException;
 
+/**
+ * The owner already keeps SavedGraph::MAX_PER_OWNER graphs. Answered 422 rather than the 409 of
+ * AggregateConflictException: it is a bound on the owner's graphs, not a conflict with one of them.
+ */
 final class SavedGraphLimitReachedException extends AggregateConflictException
 {
     public function __construct()

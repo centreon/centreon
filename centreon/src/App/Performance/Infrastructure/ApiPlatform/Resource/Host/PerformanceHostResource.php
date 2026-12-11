@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,6 +31,9 @@ use ApiPlatform\OpenApi\Model;
 use App\Performance\Domain\Security\PerformanceGraphPermissionEnum;
 use App\Performance\Infrastructure\ApiPlatform\State\Host\ListPerformanceHostsProvider;
 
+/**
+ * A host offered by the graph picker: one with at least one metric the user may see.
+ */
 #[ApiResource(
     shortName: 'PerformanceHost',
     operations: [

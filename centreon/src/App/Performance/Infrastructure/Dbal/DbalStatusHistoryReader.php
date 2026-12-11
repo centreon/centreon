@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,12 +41,13 @@ use Webmozart\Assert\Assert;
  */
 final readonly class DbalStatusHistoryReader implements StatusHistoryReader
 {
+    // logs.msg_type and logs.type codes
     private const SERVICE_ALERT = 0;
     private const CURRENT_SERVICE_STATE = 8;
     private const HARD_STATE = 1;
 
     /**
-     * @param positive-int $maxChanges see StatusHistoryReader::MAX_CHANGES
+     * @param positive-int $maxChanges see StatusHistoryReader::MAX_CHANGES; a test lowers it to reach the bound
      */
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.realtime_connection')]
@@ -62,10 +63,13 @@ final readonly class DbalStatusHistoryReader implements StatusHistoryReader
         [$pairs, $parameters] = $this->pairCondition($services);
         $parameters['start'] = $window->start->getTimestamp();
         $parameters['end'] = $window->end->getTimestamp();
-        // the state before the window is looked for no further back than the longest window
+        // the state before the window is looked for no further back than the longest window, to bound the scan of
+        // the logs table: a service with no state logged in that time starts with no known state
         $parameters['lookback'] = $window->start->getTimestamp() - TimeWindow::MAX_DAYS * 86400;
         $states = sprintf('l.msg_type IN (%d, %d) AND l.type = %d', self::SERVICE_ALERT, self::CURRENT_SERVICE_STATE, self::HARD_STATE);
 
+        // Several logs of a pair may share the last second before the window: they come in the order they were
+        // written, so the last one written wins.
         /** @var array<string, ServiceStatusEnum> $initial last state before the window, by pair */
         $initial = [];
         $rows = $this->connection->fetchAllAssociative(
@@ -88,6 +92,7 @@ final readonly class DbalStatusHistoryReader implements StatusHistoryReader
             }
         }
 
+        // one row more than allowed tells too many changes from exactly enough
         $rows = $this->connection->fetchAllAssociative(
             "SELECT l.host_id, l.service_id, l.status, l.ctime
             FROM logs l
@@ -151,6 +156,8 @@ final readonly class DbalStatusHistoryReader implements StatusHistoryReader
     }
 
     /**
+     * Null for a code that is not a service state, such as pending: that log is not drawn.
+     *
      * @param array<string, mixed> $row
      */
     private function status(array $row): ?ServiceStatusEnum

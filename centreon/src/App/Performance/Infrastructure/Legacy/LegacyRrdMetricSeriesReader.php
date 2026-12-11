@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,7 +37,8 @@ use App\Security\Domain\Aggregate\ActingUser;
  * Its output is then matched back to those metrics: a series that was not asked for is never returned.
  *
  * A metric without an RRD file yet is left out by CentreonGraphNg: it is missing from the chart, and a chart of such
- * metrics only is empty. Anything else rrdtool does not answer is a 503, whose cause is chained for the logs.
+ * metrics only is empty. Anything else rrdtool does not answer is a 503, whose cause is chained for the logs: this
+ * reader does not log, the failure is logged once where it is handled.
  */
 final readonly class LegacyRrdMetricSeriesReader implements MetricSeriesReader
 {
@@ -57,6 +58,7 @@ final readonly class LegacyRrdMetricSeriesReader implements MetricSeriesReader
         $metricIds = array_keys($requested);
         $start = $window->start->getTimestamp();
         $end = $window->end->getTimestamp();
+        // names the metrics and the window in the chained causes, for the logs
         $about = sprintf('metrics %s from %d to %d', implode(', ', $metricIds), $start, $end);
 
         try {

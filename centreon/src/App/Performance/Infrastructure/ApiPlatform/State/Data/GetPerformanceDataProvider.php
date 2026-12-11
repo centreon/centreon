@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,7 +44,9 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Webmozart\Assert\Assert;
 
 /**
- * Draws metrics only after looking every one of them up again among those the user may see, see VisibleMetrics.
+ * Serves the series of the metrics asked for: validates the query string, looks every metric up again among those
+ * the user may see (see VisibleMetrics), reads their values, then resamples them as asked. Only scoped metrics
+ * reach the reader, since the legacy code behind it loads a metric by its id alone.
  *
  * @implements ProviderInterface<PerformanceDataResource>
  */
@@ -101,6 +103,7 @@ final readonly class GetPerformanceDataProvider implements ProviderInterface
         );
         $chart = $this->reader->read($actor, $metrics, $window);
 
+        // the step is worked out from the chart as read, which tells whether it was resampled at all
         return $this->transform($sampling->resample($chart), $sampling->stepAfterResampling($chart), $metricIds);
     }
 
@@ -165,7 +168,7 @@ final readonly class GetPerformanceDataProvider implements ProviderInterface
     }
 
     /**
-     * "x[3]=1" arrives as an array with keys of its own: only its values matter.
+     * "x[3]=1" arrives as an array with keys of its own: only its values matter, so a keyed list counts as a list.
      */
     private function listOrValue(mixed $value): mixed
     {

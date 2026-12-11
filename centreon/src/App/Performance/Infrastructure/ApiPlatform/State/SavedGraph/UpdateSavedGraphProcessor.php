@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -66,6 +66,7 @@ final readonly class UpdateSavedGraphProcessor implements ProcessorInterface
         try {
             $stored = $this->repository->findOneOwnedBy($data->id, $credentialUser->credential->userId->value);
         } catch (UnreadableSavedGraphException $exception) {
+            // the repository does not log: the failure is logged here, where it becomes a 404
             $this->logger->error('A saved graph cannot be read: it cannot be changed', [
                 'saved_graph_id' => $exception->savedGraphId,
                 'exception' => $exception,

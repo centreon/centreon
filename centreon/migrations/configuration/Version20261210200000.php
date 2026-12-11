@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,7 +27,9 @@ use App\Upgrade\Infrastructure\Migration\DdlMigration;
 use Doctrine\DBAL\Schema\Schema;
 
 /**
- * Stores the graphs users save on the Performance graphs page. A graph belongs to one user and goes with them.
+ * Stores the graphs users save on the Performance graphs page. A graph belongs to one user and goes with them
+ * (on delete cascade). The unique key on the owner and the name makes names unique per owner, case aside, under
+ * concurrent saves too.
  *
  * Idempotent: the table is also part of createTables.sql for new platforms.
  */

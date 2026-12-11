@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,6 @@ declare(strict_types=1);
 namespace App\Performance\Infrastructure\ApiPlatform\Resource\Data;
 
 use ApiPlatform\Metadata\ApiProperty;
-
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\OpenApi\Model;
@@ -33,7 +32,8 @@ use App\Performance\Domain\Security\PerformanceGraphPermissionEnum;
 use App\Performance\Infrastructure\ApiPlatform\State\Data\GetPerformanceDataProvider;
 
 /**
- * The series of up to 300 metrics over one time window, in the shape the @centreon/ui LineChart draws.
+ * The series of up to 300 metrics over one time window, in the shape the @centreon/ui LineChart draws. Its query
+ * string is read and validated as a whole by the provider, so every parameter is checked before any is used.
  */
 #[ApiResource(
     shortName: 'PerformanceData',
@@ -114,6 +114,7 @@ final readonly class PerformanceDataResource
         public int $base,
         public ?int $step,
         public array $times,
+        // embedded as plain objects: without genId false, JSON-LD would give each one a generated @id
         #[ApiProperty(genId: false)]
         public array $metrics,
     ) {

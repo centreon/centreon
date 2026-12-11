@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -82,6 +82,7 @@ final readonly class StatusHistoryResource
      * @param list<ServiceStatusHistoryOutput> $services
      */
     public function __construct(
+        // embedded as plain objects: without genId false, JSON-LD would give each one a generated @id
         #[ApiProperty(genId: false)]
         public array $services,
     ) {

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -49,6 +49,8 @@ final readonly class MetricCatalogQuery
     }
 
     /**
+     * The criteria of a listing, from its query string; a malformed filter is a 400.
+     *
      * @param array<string, mixed> $context
      * @param array<string, 'host'|'service'|'metric'> $nameFilters the "[lk]" filters this listing accepts, and the name each one searches
      * @param bool $acceptsResourceNames whether the listing takes "resource[in][]", see resourceNames()
@@ -104,6 +106,8 @@ final readonly class MetricCatalogQuery
     }
 
     /**
+     * The items found as resources: a page keeps the total of all pages, an unpaginated result is a plain list.
+     *
      * @template T of object
      * @template U of object
      *

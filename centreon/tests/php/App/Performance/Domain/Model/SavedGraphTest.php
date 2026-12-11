@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,6 +28,9 @@ use App\Performance\Domain\Model\TimeWindow;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * The invariants of a saved graph: one kind of period at a time, and consistent dates.
+ */
 final class SavedGraphTest extends TestCase
 {
     public function testAGraphShowsARelativePeriodOrARangeOfDatesNotBoth(): void

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -48,6 +48,7 @@ trait IdListFilterTrait
 
         $ids = [];
         foreach ($values as $id) {
+            // within a signed INT, the type of the id columns: a larger id cannot exist
             if (preg_match('/^[1-9]\d{0,9}$/', (string) $id) !== 1 || (int) $id > 2147483647) {
                 throw new BadRequestHttpException(sprintf('The "%s" filter must list positive integers.', $filterName));
             }

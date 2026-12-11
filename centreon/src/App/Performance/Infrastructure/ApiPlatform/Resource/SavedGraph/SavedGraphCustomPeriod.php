@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2026 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,12 @@ use App\Performance\Infrastructure\ApiPlatform\State\QueryTimeWindow;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * The fixed range of dates a saved graph shows, for a graph saved on a custom or zoomed period.
+ * The fixed range of dates a saved graph shows, for a graph saved on a custom or zoomed period. The dates stay
+ * strings here, checked against a pattern; SavedGraphInput turns them into a TimeWindow and reports an impossible
+ * range on its field.
+ *
+ * Its fields are nullable with a NotNull constraint so that a missing one is a 422 on its own path, not a
+ * deserialization error.
  */
 final class SavedGraphCustomPeriod
 {
@@ -46,6 +51,9 @@ final class SavedGraphCustomPeriod
     ) {
     }
 
+    /**
+     * Null for a graph that shows a relative period, or the default one.
+     */
     public static function fromModel(?TimeWindow $period): ?self
     {
         if (! $period instanceof TimeWindow) {
