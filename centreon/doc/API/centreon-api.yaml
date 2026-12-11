@@ -159,6 +159,9 @@ tags:
   -
     name: HostAddressResolution
     description: "Resource 'HostAddressResolution' operations."
+  -
+    name: ServiceGroup
+    description: "Resource 'ServiceGroup' operations."
 security:
   -
     Token: []
@@ -7223,6 +7226,160 @@ paths:
           name: id
           in: path
           description: 'Service identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+  /api/configuration/service_groups:
+    get:
+      operationId: api_configurationservice_groups_get_collection
+      tags:
+        - ServiceGroup
+      responses:
+        '400':
+          description: 'Invalid filter, sort or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list service groups'
+        '200':
+          description: 'ServiceGroup collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'ServiceGroup.ServiceGroupCollectionOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/ServiceGroup.ServiceGroupCollectionOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceGroup.ServiceGroupCollectionOutput'
+      summary: 'List service groups'
+      description: 'List service groups'
+      parameters:
+        -
+          name: search
+          in: query
+          description: 'Plain text: keeps the service groups whose name or alias contains it'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'name[lk]'
+          in: query
+          description: 'Keeps the service groups whose name contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'alias[lk]'
+          in: query
+          description: 'Keeps the service groups whose alias contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: activated
+          in: query
+          description: 'Keeps the enabled (true) or the disabled (false) service groups'
+          required: false
+          deprecated: false
+          schema:
+            type: boolean
+          style: form
+          explode: true
+        -
+          name: 'sort[name]'
+          in: query
+          description: 'Sort by name (default: name ascending)'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[activated]'
+          in: query
+          description: 'Sort by status'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+  '/api/configuration/service_groups/{id}':
+    get:
+      operationId: api_configurationservice_groups_id_get
+      tags:
+        - ServiceGroup
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view service groups'
+        '404':
+          description: 'Service group not found'
+        '200':
+          description: 'ServiceGroup resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ServiceGroup.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceGroup'
+      summary: 'Get a service group'
+      description: 'Services and resource access rules list only what the user can see. `resource_access_rules` is returned on Cloud only.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'ServiceGroup identifier'
           required: true
           deprecated: false
           schema:
@@ -16856,3 +17013,151 @@ components:
           type:
             - boolean
             - 'null'
+    ServiceGroup:
+      type: object
+      properties:
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGroupServiceOutput'
+        service_templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGroupServiceTemplateOutput'
+        resource_access_rules:
+          description: 'Cloud only'
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGroupResourceAccessRuleOutput'
+        id:
+          type: integer
+        name:
+          type: string
+        alias:
+          type:
+            - string
+            - 'null'
+        geo_coords:
+          type:
+            - string
+            - 'null'
+        comment:
+          type:
+            - string
+            - 'null'
+        activated:
+          type: boolean
+    ServiceGroup.ServiceGroupCollectionOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        alias:
+          type:
+            - string
+            - 'null'
+        activated:
+          type: boolean
+    ServiceGroup.ServiceGroupCollectionOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            alias:
+              type:
+                - string
+                - 'null'
+            activated:
+              type: boolean
+    ServiceGroup.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            services:
+              type: array
+              items:
+                $ref: '#/components/schemas/ServiceGroupServiceOutput.jsonld'
+            service_templates:
+              type: array
+              items:
+                $ref: '#/components/schemas/ServiceGroupServiceTemplateOutput.jsonld'
+            resource_access_rules:
+              description: 'Cloud only'
+              type: array
+              items:
+                $ref: '#/components/schemas/ServiceGroupResourceAccessRuleOutput.jsonld'
+            id:
+              type: integer
+            name:
+              type: string
+            alias:
+              type:
+                - string
+                - 'null'
+            geo_coords:
+              type:
+                - string
+                - 'null'
+            comment:
+              type:
+                - string
+                - 'null'
+            activated:
+              type: boolean
+    ServiceGroupResourceAccessRuleOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceGroupResourceAccessRuleOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceGroupServiceOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        host:
+          $ref: '#/components/schemas/ServiceHostOutput'
+    ServiceGroupServiceOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        host:
+          $ref: '#/components/schemas/ServiceHostOutput.jsonld'
+    ServiceGroupServiceTemplateOutput:
+      type: object
+      properties:
+        host_template:
+          $ref: '#/components/schemas/HostTemplateOutput'
+        service_template:
+          $ref: '#/components/schemas/ServiceTemplateOutput'
+    ServiceGroupServiceTemplateOutput.jsonld:
+      type: object
+      properties:
+        host_template:
+          $ref: '#/components/schemas/HostTemplateOutput.jsonld'
+        service_template:
+          $ref: '#/components/schemas/ServiceTemplateOutput.jsonld'

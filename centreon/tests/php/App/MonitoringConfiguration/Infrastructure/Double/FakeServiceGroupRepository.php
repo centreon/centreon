@@ -24,9 +24,11 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Double;
 
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceGroupCriteria;
 use App\MonitoringConfiguration\Domain\Repository\ServiceGroupRepository;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\Collection;
 
 final class FakeServiceGroupRepository implements ServiceGroupRepository
@@ -39,6 +41,12 @@ final class FakeServiceGroupRepository implements ServiceGroupRepository
 
     /** @var array<int, string> names indexed by service group id, what findNamesByIds() knows */
     public array $names = [];
+
+    /** @var array<int, ServiceGroup> what findOne() knows, indexed by id */
+    public array $stored = [];
+
+    /** @var list<int> ids of stored groups findOne() hides from an actor whose access is restricted */
+    public array $outOfRestrictedScopeIds = [];
 
     public function __construct()
     {
@@ -62,5 +70,14 @@ final class FakeServiceGroupRepository implements ServiceGroupRepository
         }
 
         return new Collection($names, ServiceGroupName::class);
+    }
+
+    public function findOne(ServiceGroupId $id, ActingUser $actor): ?ServiceGroup
+    {
+        if (! $actor->hasUnrestrictedResourceAccess() && in_array($id->value, $this->outOfRestrictedScopeIds, true)) {
+            return null;
+        }
+
+        return $this->stored[$id->value] ?? null;
     }
 }

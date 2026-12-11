@@ -76,6 +76,8 @@ final class AccessScopeResolverTest extends TestCase
 
         // Services are scoped in SQL by the real-time ACL cache of the actor's active Access Groups.
         yield 'service access groups' => ['serviceAccessGroups', 'findServiceAccessGroupScope', AccessGroupId::class];
+
+        yield 'resource access rules' => ['resourceAccessRules', 'findResourceAccessRuleScope', AccessGroupId::class];
     }
 
     /**
