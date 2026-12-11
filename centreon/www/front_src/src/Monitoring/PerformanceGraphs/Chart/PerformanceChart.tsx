@@ -4,7 +4,7 @@ import { useLocaleDateTimeFormat } from '@centreon/ui';
 
 import dayjs from 'dayjs';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -33,6 +33,7 @@ import MetricsChart, { type ChartInterval } from './MetricsChart';
 import StatusBars from './StatusBars';
 import useChartTitle from './useChartTitle';
 import useDisplayedChartData from './useDisplayedChartData';
+import usePlotInsets from './usePlotInsets';
 
 export type { ChartInterval };
 
@@ -89,6 +90,8 @@ const PerformanceChart = ({
     hasLines
   } = useDisplayedChartData({ end, metricIds, start });
   const title = useChartTitle(data);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const plotInsets = usePlotInsets(chartRef);
   const metricsWithoutData = isLoading
     ? []
     : getMetricsWithoutData(selectedMetrics, data);
@@ -162,7 +165,7 @@ const PerformanceChart = ({
       {metricIds.length > largeChartThreshold && (
         <Alert severity="info">{t(labelLargeChart)}</Alert>
       )}
-      <div className="min-h-[360px] flex-1">
+      <div className="min-h-[360px] flex-1" ref={chartRef}>
         <MetricsChart
           chartData={chartData}
           data={data}
@@ -174,7 +177,7 @@ const PerformanceChart = ({
           start={start}
         />
       </div>
-      <StatusBars end={end} start={start} />
+      <StatusBars end={end} plotInsets={plotInsets} start={start} />
     </section>
   );
 };
