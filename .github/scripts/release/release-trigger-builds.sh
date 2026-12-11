@@ -527,6 +527,19 @@ validate() {
       elif (( rc_record != 3 )); then
         soft_fail "Cannot read the record of $repo in $tag (bucket unreachable?)"
       fi
+      # the global section can be written before repos/<repo>.json: both count as a record
+      rc_record=0
+      read_global "$RUNNER_TEMP/replaced-global.json" "$root/$scope/$major/$type/$number/$latest/global-build-status.json" || rc_record=$?
+      if (( rc_record == 0 )); then
+        jq -e --arg r "$repo" '(.repos // {}) | has($r)' "$RUNNER_TEMP/replaced-global.json" > /dev/null || rc_record=$?
+        if (( rc_record == 0 )); then
+          errors+=("replace_unrecorded_tag: $tag is already recorded for $repo in the bundle status: its builds may have started, start bundle $((latest + 1)) from $opener_repo")
+        elif (( rc_record != 1 )); then
+          soft_fail "Cannot read the status of $tag (not a valid status file)"
+        fi
+      elif (( rc_record != 3 )); then
+        soft_fail "Cannot read the status of $tag (bucket unreachable?)"
+      fi
       tagged_sha=$(remote_git ls-remote "$(remote_url "$repo")" "refs/tags/$tag" "refs/tags/$tag^{}" \
                      | awk -v t="refs/tags/$tag" '$2 == t { p = $1 } $2 == t "^{}" { c = $1 } END { print (c != "" ? c : p) }') \
         || tagged_sha=""
@@ -534,6 +547,16 @@ validate() {
         soft_fail "Cannot read the commit of $tag in $repo"
       elif [[ "$tagged_sha" != "$HEAD_SHA" ]]; then
         errors+=("replace_unrecorded_tag: $tag is on $tagged_sha, $BRANCH is now at $HEAD_SHA: a replaced tag stays on its commit, start bundle $((latest + 1)) from $opener_repo")
+      fi
+      # the branch may have moved since this run read it: the replacement would build a commit already left behind
+      local head_now rc_head=0
+      head_now=$(remote_git ls-remote "$(remote_url "$repo")" "refs/heads/$BRANCH" | cut -f1) || rc_head=$?
+      if (( rc_head != 0 )); then
+        soft_fail "Cannot read the head of $BRANCH in $repo"
+      elif [[ -z "$head_now" ]]; then
+        errors+=("replace_unrecorded_tag: $BRANCH no longer exists in $repo: start bundle $((latest + 1)) from $opener_repo")
+      elif [[ "$head_now" != "$HEAD_SHA" ]]; then
+        errors+=("replace_unrecorded_tag: $BRANCH moved to $head_now since this run started: a replaced tag stays on its commit, start bundle $((latest + 1)) from $opener_repo")
       fi
     fi
   fi
@@ -689,6 +712,8 @@ validate() {
 # out: tagged (true|false), stopped (true|false), tag_object (the annotated tag object this run created)
 # shellcheck disable=SC2153 # inputs come from the environment
 tag() {
+  # the run in the message: each run creates its own tag object, record() compares it (TAG_OBJECT)
+  local message="$TAG"$'\n\n'"release-trigger-builds run ${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/${GITHUB_RUN_ID:-0}"
   if [[ "$BRANCH_EXISTS" != "true" ]]; then
     create_branch "$BRANCH" "$BRANCH_BASE" "$HEAD_SHA"
     if [[ "$STOP_AFTER_BRANCH" == "true" ]]; then
@@ -708,7 +733,7 @@ tag() {
     fi
     # one ref update: the tag is never missing, a failure leaves the old one in place
     object=$(GH_TOKEN=$BRANCH_TOKEN gh api -X POST "repos/$GITHUB_REPOSITORY/git/tags" \
-      -f tag="$TAG" -f message="$TAG" -f object="$HEAD_SHA" -f type=commit --jq .sha) \
+      -f tag="$TAG" -f message="$message" -f object="$HEAD_SHA" -f type=commit --jq .sha) \
       || fail "Cannot create the tag object $TAG: the old tag is unchanged, dispatch again"
     GH_TOKEN=$BRANCH_TOKEN gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$object" -F force=true > /dev/null \
       || fail "Cannot move refs/tags/$TAG to the new tag object: the old tag is unchanged, dispatch again"
@@ -725,7 +750,7 @@ tag() {
     return 0
   fi
   object=$(GH_TOKEN=$BRANCH_TOKEN gh api -X POST "repos/$GITHUB_REPOSITORY/git/tags" \
-    -f tag="$TAG" -f message="$TAG" -f object="$HEAD_SHA" -f type=commit --jq .sha) \
+    -f tag="$TAG" -f message="$message" -f object="$HEAD_SHA" -f type=commit --jq .sha) \
     || fail "Cannot create the tag object $TAG"
   ref=$(GH_TOKEN=$BRANCH_TOKEN gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
     -f ref="refs/tags/$TAG" -f sha="$object" --jq .ref) \
