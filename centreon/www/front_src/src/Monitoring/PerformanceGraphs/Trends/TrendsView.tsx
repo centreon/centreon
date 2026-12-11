@@ -26,6 +26,7 @@ interface TrendChartProps {
   amount: number;
   largeName: string;
   metricIds: Array<number>;
+  reportsMissingMetrics: boolean;
   unit: dayjs.ManipulateType;
 }
 
@@ -33,7 +34,8 @@ const TrendChart = ({
   amount,
   unit,
   largeName,
-  metricIds
+  metricIds,
+  reportsMissingMetrics
 }: TrendChartProps): JSX.Element => {
   const { t } = useTranslation();
   const { format } = useLocaleDateTimeFormat();
@@ -49,9 +51,10 @@ const TrendChart = ({
     };
   }, [amount, unit]);
 
-  const { chartData, data, isLoading } = useDisplayedChartData({
+  const { chartData, data, error, isLoading } = useDisplayedChartData({
     end,
     metricIds,
+    reportsMissingMetrics,
     start
   });
 
@@ -70,6 +73,7 @@ const TrendChart = ({
           chartData={chartData}
           data={data}
           end={end}
+          error={error}
           isLoading={isLoading}
           showThresholds={showThresholds}
           start={start}
@@ -125,7 +129,12 @@ const TrendsView = (): JSX.Element => {
         {trendPeriods.map((period, index) => (
           <Fragment key={period.largeName}>
             {index > 0 && <Divider />}
-            <TrendChart {...period} metricIds={metricIds} />
+            <TrendChart
+              {...period}
+              metricIds={metricIds}
+              // the four charts draw the same metrics: one tells those no longer available
+              reportsMissingMetrics={index === 0}
+            />
           </Fragment>
         ))}
       </div>

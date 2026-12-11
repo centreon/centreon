@@ -1,3 +1,5 @@
+import { Alert, AlertTitle } from '@mui/material';
+
 import { LineChart, type LineChartData } from '@centreon/ui';
 
 import dayjs from 'dayjs';
@@ -13,7 +15,11 @@ import {
 } from '../Display/display';
 import SeriesStyleMenu from '../Display/SeriesStyleMenu';
 import type { PerformanceData } from '../models';
-import { labelCritical, labelWarning } from '../translatedLabels';
+import {
+  labelChartUnavailable,
+  labelCritical,
+  labelWarning
+} from '../translatedLabels';
 import { getThresholds } from './toLineChartData';
 import useWidth from './useWidth';
 
@@ -26,6 +32,8 @@ interface Props {
   chartData?: LineChartData;
   data?: PerformanceData;
   end: string;
+  /** Why the chart could not be drawn: shown in its place. */
+  error?: string;
   isLoading: boolean;
   /** Dragging over the chart zooms, the side zones shift the period: both call this. */
   onIntervalChange?: (interval: ChartInterval) => void;
@@ -43,6 +51,7 @@ const MetricsChart = ({
   data,
   start,
   end,
+  error,
   isLoading,
   showThresholds,
   onIntervalChange
@@ -89,6 +98,17 @@ const MetricsChart = ({
   const interaction = onIntervalChange
     ? { enable: true, getInterval: onIntervalChange }
     : undefined;
+
+  if (error && !isLoading) {
+    return (
+      <div className="flex h-full items-center justify-center p-6">
+        <Alert className="max-w-[640px]" severity="error">
+          <AlertTitle>{t(labelChartUnavailable)}</AlertTitle>
+          {error}
+        </Alert>
+      </div>
+    );
+  }
 
   return (
     // measured to keep the bars thin, whatever their number

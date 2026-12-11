@@ -1,8 +1,4 @@
-import { useFetchQuery, useSnackbar } from '@centreon/ui';
-
-import { useSetAtom } from 'jotai';
-import { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useFetchQuery } from '@centreon/ui';
 
 import {
   dataEndpoint,
@@ -10,9 +6,7 @@ import {
   performanceBaseEndpoint,
   type Sampling
 } from '../api/endpoints';
-import { deselectMetricsDerivedAtom } from '../atoms';
 import type { PerformanceData } from '../models';
-import { labelMetricsRemoved } from '../translatedLabels';
 
 /** The ids the API reports in "[metric_id] Metrics not found: 12, 13." */
 export const getMissingMetricIds = (message?: string): Array<number> => {
@@ -31,8 +25,15 @@ interface Props {
 
 interface ChartData {
   data?: PerformanceData;
+  /** Why the series could not be drawn, to show in place of the chart. */
+  error?: string;
   isLoading: boolean;
+  /** The metrics the API no longer draws for the user: deleted, or no longer granted. */
+  missingMetricIds: Array<number>;
 }
+
+/** The errors shown in place of the chart rather than in a snackbar. */
+const errorsShownInChart = [400, 403, 404, 422, 500, 502, 503, 504];
 
 /** The series of the given metrics over a period, sampled as asked; nothing is asked for without a metric. */
 const useChartData = ({
@@ -42,10 +43,6 @@ const useChartData = ({
   sampling
 }: Props): ChartData => {
   const canDraw = metricIds.length > 0 && Boolean(start) && Boolean(end);
-
-  const { t } = useTranslation();
-  const { showErrorMessage, showWarningMessage } = useSnackbar();
-  const deselectMetrics = useSetAtom(deselectMetricsDerivedAtom);
 
   const { data, error, isLoading, isFetching } = useFetchQuery<PerformanceData>(
     {
@@ -58,7 +55,7 @@ const useChartData = ({
           start: start ?? ''
         }),
       getQueryKey: () => [dataEndpoint, metricIds, start, end, sampling],
-      httpCodesBypassErrorSnackbar: [422],
+      httpCodesBypassErrorSnackbar: errorsShownInChart,
       queryOptions: {
         enabled: canDraw,
         placeholderData: (previous) => previous
@@ -66,28 +63,20 @@ const useChartData = ({
     }
   );
 
-  // A metric deleted, or no longer granted, since it was selected: the others are still drawn. Any other refusal
-  // is told; other errors are told by the request itself.
   const missingMetricIds = getMissingMetricIds(error?.message);
-  useEffect(() => {
-    if (error?.statusCode !== 422) {
-      return;
-    }
-    if (missingMetricIds.length === 0) {
-      showErrorMessage(error.message);
 
-      return;
-    }
-    deselectMetrics(missingMetricIds);
-    showWarningMessage(t(labelMetricsRemoved));
-  }, [error?.message]);
-
-  // a failed request draws nothing rather than the chart of the previous request
-  const isDrawn = canDraw && !error;
+  // A failed request draws nothing rather than the chart of the previous request. Metrics no longer available are
+  // deselected, which asks again: that is no error to show.
+  const shownError =
+    canDraw && error && missingMetricIds.length === 0
+      ? error.message
+      : undefined;
 
   return {
-    data: isDrawn ? data : undefined,
-    isLoading: isDrawn && (isLoading || isFetching || !data)
+    data: canDraw && !error ? data : undefined,
+    error: isFetching ? undefined : shownError,
+    isLoading: canDraw && (isFetching || (!error && (isLoading || !data))),
+    missingMetricIds: canDraw ? missingMetricIds : []
   };
 };
 
