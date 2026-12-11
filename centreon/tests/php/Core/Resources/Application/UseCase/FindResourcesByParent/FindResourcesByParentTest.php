@@ -32,34 +32,52 @@ use Core\Resources\Application\Repository\ReadResourceRepositoryInterface;
 use Core\Resources\Application\UseCase\FindResourcesByParent\FindResourcesByParent;
 use Core\Resources\Application\UseCase\FindResourcesByParent\FindResourcesByParentResponse;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
-use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
 
-beforeEach(function (): void {
-    $this->presenter = new FindResourcesByParentPresenterStub();
-    $this->requestParameters = new RequestParameters();
-    $this->contact = Mockery::mock(ContactInterface::class);
-    $this->contact->shouldReceive('isAdmin')->andReturn(true);
-    $accessGroupRepository = Mockery::mock(ReadAccessGroupRepositoryInterface::class);
-    $this->resourcesRepository = Mockery::mock(ReadResourceRepositoryInterface::class);
-    $this->useCase = new FindResourcesByParent(
-        $this->resourcesRepository,
-        $this->contact,
-        $this->requestParameters,
-        $accessGroupRepository,
-        new \ArrayObject([]),
-        new AdminResolver($accessGroupRepository, isCloudPlatform: false),
-    );
-});
+final class FindResourcesByParentTest extends TestCase
+{
+    private FindResourcesByParentPresenterStub $presenter;
 
-it(
-    'should page the services by host name, then by the requested sort',
-    function (string $providedSort, array $expectedChildrenSort): void {
+    private RequestParameters $requestParameters;
+
+    private ReadResourceRepositoryInterface&MockObject $resourcesRepository;
+
+    private FindResourcesByParent $useCase;
+
+    protected function setUp(): void
+    {
+        $this->presenter = new FindResourcesByParentPresenterStub();
+        $this->requestParameters = new RequestParameters();
+        $contact = $this->createStub(ContactInterface::class);
+        $contact->method('isAdmin')->willReturn(true);
+        $accessGroupRepository = $this->createStub(ReadAccessGroupRepositoryInterface::class);
+        $this->resourcesRepository = $this->createMock(ReadResourceRepositoryInterface::class);
+        $this->useCase = new FindResourcesByParent(
+            $this->resourcesRepository,
+            $contact,
+            $this->requestParameters,
+            $accessGroupRepository,
+            new \ArrayObject([]),
+            new AdminResolver($accessGroupRepository, isCloudPlatform: false),
+        );
+    }
+
+    /**
+     * @param array<string, string> $expectedChildrenSort
+     */
+    #[DataProvider('provideSorts')]
+    public function testServicesArePagedByHostNameThenByRequestedSort(
+        string $providedSort,
+        array $expectedChildrenSort,
+    ): void {
         $this->requestParameters->setSort($providedSort);
         $childrenSort = null;
         $this->resourcesRepository
-            ->shouldReceive('findResources')
-            ->once()
-            ->andReturnUsing(function () use (&$childrenSort): FindResourcesResult {
+            ->expects($this->once())
+            ->method('findResources')
+            ->willReturnCallback(function () use (&$childrenSort): FindResourcesResult {
                 $childrenSort = $this->requestParameters->getSort();
 
                 return new FindResourcesResult(resources: [], isApproximate: false);
@@ -67,20 +85,28 @@ it(
 
         ($this->useCase)($this->presenter, new ResourceFilter());
 
-        expect($this->presenter->data)->toBeInstanceOf(FindResourcesByParentResponse::class)
-            ->and($childrenSort)->toBe($expectedChildrenSort);
+        $this->assertInstanceOf(FindResourcesByParentResponse::class, $this->presenter->data);
+        $this->assertSame($expectedChildrenSort, $childrenSort);
     }
-)->with([
-    'name ascending' => [
-        '{"name":"asc","last_status_change":"desc"}',
-        ['parent_name' => 'ASC', 'parent_id' => 'ASC', 'name' => 'ASC', 'last_status_change' => 'DESC'],
-    ],
-    'name descending' => [
-        '{"name":"desc"}',
-        ['parent_name' => 'DESC', 'parent_id' => 'ASC', 'name' => 'DESC'],
-    ],
-    'no name' => [
-        '{"status_severity_code":"desc"}',
-        ['parent_name' => 'ASC', 'parent_id' => 'ASC', 'status_severity_code' => 'DESC'],
-    ],
-]);
+
+    /**
+     * @return iterable<string, array{providedSort: string, expectedChildrenSort: array<string, string>}>
+     */
+    public static function provideSorts(): iterable
+    {
+        yield 'name ascending' => [
+            'providedSort' => '{"name":"asc","last_status_change":"desc"}',
+            'expectedChildrenSort' => ['parent_name' => 'ASC', 'parent_id' => 'ASC', 'name' => 'ASC', 'last_status_change' => 'DESC'],
+        ];
+
+        yield 'name descending' => [
+            'providedSort' => '{"name":"desc"}',
+            'expectedChildrenSort' => ['parent_name' => 'DESC', 'parent_id' => 'ASC', 'name' => 'DESC'],
+        ];
+
+        yield 'no name' => [
+            'providedSort' => '{"status_severity_code":"desc"}',
+            'expectedChildrenSort' => ['parent_name' => 'ASC', 'parent_id' => 'ASC', 'status_severity_code' => 'DESC'],
+        ];
+    }
+}
