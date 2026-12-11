@@ -222,7 +222,7 @@ interface ResourceAccessRepository
 
     /**
      * The resource access rules giving access to a service group: the Cloud Access Groups linked to an ACL resource
-     * that holds the group, active or not, ordered by name. A rule without a name is left out.
+     * that holds the group or grants all service groups, active or not, ordered by name. A rule without a name is left out.
      *
      * @return Collection<ResourceAccessRule>
      */

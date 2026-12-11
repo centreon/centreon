@@ -116,7 +116,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\Li
             provider: GetServiceGroupProvider::class,
             openapi: new Model\Operation(
                 summary: 'Get a service group',
-                description: 'Relations list only what the user can see. `resource_access_rules` is returned on Cloud only.',
+                description: 'Services and resource access rules list only what the user can see. `resource_access_rules` is returned on Cloud only.',
                 responses: [
                     401 => new Model\Response('Authentication required'),
                     403 => new Model\Response('You are not allowed to view service groups'),
@@ -157,7 +157,7 @@ final class ServiceGroupResource
     /** @var list<ServiceGroupServiceTemplateOutput> */
     public array $serviceTemplates = [];
 
-    /** @var ?list<ServiceGroupResourceAccessRuleOutput> null, so left out, on-premise */
+    /** @var ?list<ServiceGroupResourceAccessRuleOutput> Cloud only */
     public ?array $resourceAccessRules = null;
 
     public function __construct(
