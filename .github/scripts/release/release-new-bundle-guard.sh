@@ -186,7 +186,7 @@ check() {
   fi
 
   [[ -n "$BUNDLE_COMMIT" ]] \
-    || refuse 6 "$repo is not part of the latest bundle \`$BUNDLE\` (repositories: $(jq -r '.repos // {} | keys | join(", ")' <<< "$global")). Nothing of this repository was built to promote: check the repository and the release number."
+    || refuse 6 "$repo is not part of the latest bundle \`$BUNDLE\` (repositories: $(jq -r '.repos // {} | keys | join(", ")' <<< "$global")). Nothing of this repository was built to promote: check the repository and the release number. A repository refused by a bundle that was complete needs a new bundle from the opener, with it in bundle_repositories."
 
   [[ "$BUNDLE_COMMIT" == "$HEAD_SHA" ]] \
     || refuse 2 "\`$BUNDLE\` was built from ${BUNDLE_COMMIT:0:10}, but $RELEASE_BRANCH is now at ${HEAD_SHA:0:10}: commits were merged after the bundle (any commit counts, even one that changes no package). Run a new bundle, then release."
