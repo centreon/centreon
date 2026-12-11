@@ -31,7 +31,8 @@ $template = getTemplate('templates');
 ** Should be >= 2.8.0-beta1.
 */
 $current = $_SESSION['CURRENT_VERSION'];
-if (version_compare($current, '2.8.0-beta1') < 0) {
+$supported = version_compare($current, '2.8.0-beta1') >= 0;
+if (! $supported) {
     $troubleshootTxt1 = _('Upgrade to this release requires Centreon >= 2.8.0-beta1.');
     $troubleshootTxt2 = sprintf(_('Your current version is %s.'), $current);
     $troubleshootTxt3 = _('Please upgrade to an intermediate release (ie. 2.8.x) first.');
@@ -113,6 +114,9 @@ $template->display('content.tpl');
         myCurrent = '<?php echo $current; ?>';
         myNext = '<?php echo $next; ?>';
         jQuery("input[type=button]").hide();
+        if (! <?php echo json_encode($supported); ?>) {
+            return;
+        }
         if (myCurrent !== '' && myNext !== '') {
             nextStep(myCurrent, myNext);
         } else {
