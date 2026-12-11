@@ -28,6 +28,7 @@ use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Core\User\Application\UseCase\FindUserPermissions\FindUserPermissions;
 use Core\User\Application\UseCase\FindUserPermissions\FindUserPermissionsResponse;
 use Core\User\Domain\Model\Permission;
+use Tests\Core\User\Double\FakeContact;
 
 beforeEach(function (): void {
     $this->useCase = new FindUserPermissions();
@@ -123,7 +124,7 @@ it('should return the permission when the user has the corresponding topology ro
 });
 
 it('should not return the service group write permission for the read-only service groups topology role', function (): void {
-    $user = (new Contact())->setAdmin(false)->setTopologyRules([Contact::ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_READ]);
+    $user = new FakeContact(topologyRoles: [Contact::ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_READ]);
 
     $response = ($this->useCase)($user);
 
@@ -131,7 +132,7 @@ it('should not return the service group write permission for the read-only servi
 });
 
 it('should return the service group write permission for the read-write service groups topology role', function (): void {
-    $user = (new Contact())->setAdmin(false)->setTopologyRules([Contact::ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_READ_WRITE]);
+    $user = new FakeContact(topologyRoles: [Contact::ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_READ_WRITE]);
 
     $response = ($this->useCase)($user);
 
