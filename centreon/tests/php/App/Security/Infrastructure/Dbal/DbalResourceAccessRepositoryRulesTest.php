@@ -82,6 +82,26 @@ final class DbalResourceAccessRepositoryRulesTest extends KernelTestCase
         );
     }
 
+    public function testARuleGrantingAllServiceGroupsHoldsEveryGroup(): void
+    {
+        $serviceGroupId = $this->insertServiceGroup();
+        $allGroupsRuleId = $this->insertRule("all-groups-{$this->tag}");
+        $otherRuleId = $this->insertRule("other-{$this->tag}");
+        $onPremiseGroupId = $this->insertRule("on-premise-{$this->tag}", cloudSpecific: false);
+
+        // a dataset granting all service groups has no relation row, only the flag
+        $this->insertDataset($allGroupsRuleId, allServiceGroups: true);
+        $this->insertDataset($onPremiseGroupId, allServiceGroups: true);
+        $this->linkToServiceGroup($this->insertDataset($otherRuleId), $this->insertServiceGroup());
+
+        $rules = $this->repository->findRulesByServiceGroup(new ServiceGroupId($serviceGroupId));
+
+        self::assertSame(
+            [[$allGroupsRuleId, "all-groups-{$this->tag}"]],
+            array_map(static fn (ResourceAccessRule $rule): array => [$rule->id->value, $rule->name], $rules->toArray()),
+        );
+    }
+
     public function testAServiceGroupWithoutRuleHasNone(): void
     {
         self::assertCount(0, $this->repository->findRulesByServiceGroup(new ServiceGroupId($this->insertServiceGroup())));
@@ -176,10 +196,16 @@ final class DbalResourceAccessRepositoryRulesTest extends KernelTestCase
         return (int) $this->connection->lastInsertId();
     }
 
-    private function insertDataset(int $ruleId): int
+    private function insertDataset(int $ruleId, bool $allServiceGroups = false): int
     {
         $name = 'dataset-' . Uuid::v4()->toRfc4122();
-        $this->connection->insert('acl_resources', ['acl_res_name' => $name, 'acl_res_alias' => $name, 'acl_res_activate' => '1', 'cloud_specific' => 1]);
+        $this->connection->insert('acl_resources', [
+            'acl_res_name' => $name,
+            'acl_res_alias' => $name,
+            'acl_res_activate' => '1',
+            'cloud_specific' => 1,
+            'all_servicegroups' => $allServiceGroups ? '1' : '0',
+        ]);
         $datasetId = (int) $this->connection->lastInsertId();
         $this->connection->insert('acl_res_group_relations', ['acl_res_id' => $datasetId, 'acl_group_id' => $ruleId]);
 
