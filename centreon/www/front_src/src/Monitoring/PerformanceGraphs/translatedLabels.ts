@@ -135,3 +135,4 @@ export const labelPeriodEndsBeforeStart =
   'The end of the period must be after its start';
 export const labelPeriodTooLong =
   'A period cannot be longer than {{days}} days';
+export const labelMetricsWithoutData = 'No data is stored yet for: {{metrics}}';

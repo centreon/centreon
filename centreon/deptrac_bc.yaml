@@ -97,7 +97,7 @@ parameters:
             - Centreon\Domain\Gorgone\Command\NodesSync
             - Centreon\Domain\Gorgone\GorgoneException
             - Centreon\Domain\Gorgone\Interfaces\GorgoneServiceInterface
-        App\Performance\Infrastructure\Legacy\LegacyRrdMetricSeriesReader:
+        App\Performance\Infrastructure\Legacy\CentreonGraphNgSource:
             - CentreonGraphNg
         App\Upgrade\Infrastructure\Legacy\LegacyConnectionFactory:
             - CentreonDB

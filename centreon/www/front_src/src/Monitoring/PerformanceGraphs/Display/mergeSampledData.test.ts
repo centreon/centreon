@@ -1,5 +1,9 @@
-import type { PerformanceData, PerformanceDataMetric } from '../models';
-import { mergeSampledData } from './mergeSampledData';
+import type {
+  PerformanceData,
+  PerformanceDataMetric,
+  PerformanceMetric
+} from '../models';
+import { getMetricsWithoutData, mergeSampledData } from './mergeSampledData';
 
 const metric = (
   metricId: number,
@@ -52,5 +56,30 @@ describe('mergeSampledData', () => {
 
   it('draws the bars alone when there are no lines', () => {
     expect(mergeSampledData({ bars, metricIds: [2] })).toBe(bars);
+  });
+});
+
+describe('getMetricsWithoutData', () => {
+  const selected = (id: number): PerformanceMetric => ({
+    hostId: 1,
+    hostName: 'web-01',
+    id,
+    name: `metric-${id}`,
+    performanceServiceId: 1,
+    serviceId: 1,
+    serviceName: 'Ping',
+    unit: 'ms'
+  });
+
+  it('names the metrics the chart has no series for', () => {
+    expect(
+      getMetricsWithoutData([selected(1), selected(2)], lines).map(
+        ({ id }) => id
+      )
+    ).toEqual([2]);
+  });
+
+  it('names none before the chart is loaded', () => {
+    expect(getMetricsWithoutData([selected(2)])).toEqual([]);
   });
 });

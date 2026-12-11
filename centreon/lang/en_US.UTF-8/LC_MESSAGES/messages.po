@@ -20692,3 +20692,6 @@ msgstr ""
 
 msgid "The widget could not be added: this type of widget is not available"
 msgstr ""
+
+msgid "No data is stored yet for: {{metrics}}"
+msgstr ""

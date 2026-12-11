@@ -7260,7 +7260,7 @@ paths:
         '422':
           description: 'Invalid time window, or unknown metrics'
         '503':
-          description: 'Performance data is temporarily unavailable'
+          description: 'The stored performance data could not be read: rrdtool failed'
         '200':
           description: 'PerformanceData resource'
           content:

@@ -13,13 +13,16 @@ import {
   selectedMetricsAtom,
   showThresholdsAtom
 } from '../atoms';
+import { getMetricsWithoutData } from '../Display/mergeSampledData';
 import type { SamplingInterval } from '../Display/models';
 import { aggregationLabels, intervalLabels } from '../Display/options';
-import { largeChartThreshold } from '../models';
+import { largeChartThreshold, toHostLabel } from '../models';
 import {
   labelBarsSampling,
   labelLargeChart,
   labelLinesSampling,
+  labelMetaServices,
+  labelMetricsWithoutData,
   labelPerformanceGraph,
   labelPerInterval,
   labelSelectMetricsDescription,
@@ -74,6 +77,9 @@ const PerformanceChart = ({
   const { chartData, data, isLoading, lineInterval, barInterval, hasLines } =
     useDisplayedChartData({ end, metricIds, start });
   const title = useChartTitle(data);
+  const metricsWithoutData = isLoading
+    ? []
+    : getMetricsWithoutData(selectedMetrics, data);
   const perInterval = (interval: SamplingInterval): string =>
     t(labelPerInterval, {
       aggregation: t(aggregationLabels[display.aggregation]),
@@ -127,6 +133,18 @@ const PerformanceChart = ({
           title={title}
         />
       </header>
+      {metricsWithoutData.length > 0 && (
+        <Alert severity="info">
+          {t(labelMetricsWithoutData, {
+            metrics: metricsWithoutData
+              .map(
+                ({ hostName, serviceName, name }) =>
+                  `${toHostLabel(hostName, t(labelMetaServices))} · ${serviceName} · ${name}`
+              )
+              .join(', ')
+          })}
+        </Alert>
+      )}
       {metricIds.length > largeChartThreshold && (
         <Alert severity="info">{t(labelLargeChart)}</Alert>
       )}

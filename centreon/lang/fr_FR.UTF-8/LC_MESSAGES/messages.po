@@ -25024,3 +25024,6 @@ msgstr "Une période ne peut pas dépasser {{days}} jours"
 
 msgid "The widget could not be added: this type of widget is not available"
 msgstr "Le widget n'a pas pu être ajouté : ce type de widget n'est pas disponible"
+
+msgid "No data is stored yet for: {{metrics}}"
+msgstr "Aucune donnée n'est encore stockée pour : {{metrics}}"

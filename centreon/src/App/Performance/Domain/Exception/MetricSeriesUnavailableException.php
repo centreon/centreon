@@ -31,6 +31,6 @@ final class MetricSeriesUnavailableException extends \RuntimeException
 {
     public function __construct(?\Throwable $previous = null)
     {
-        parent::__construct('Performance data is temporarily unavailable.', 0, $previous);
+        parent::__construct('The stored performance data could not be read.', 0, $previous);
     }
 }

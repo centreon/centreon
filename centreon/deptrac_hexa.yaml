@@ -97,5 +97,5 @@ parameters:
             - CentreonModule\Infrastructure\Service\CentreonModuleService
             - CentreonModule\Infrastructure\Source\ModuleSource
             - CentreonModule\ServiceProvider
-        App\Performance\Infrastructure\Legacy\LegacyRrdMetricSeriesReader:
+        App\Performance\Infrastructure\Legacy\CentreonGraphNgSource:
             - CentreonGraphNg

@@ -1,4 +1,4 @@
-import type { PerformanceData } from '../models';
+import type { PerformanceData, PerformanceMetric } from '../models';
 
 /** The index of the time closest to the given one, among times in ascending order. */
 const closestIndex = (times: Array<number>, time: number): number => {
@@ -76,3 +76,14 @@ export const mergeSampledData = ({
     )
   };
 };
+
+/** The metrics drawn that the chart has no series for: no data is stored for them yet. */
+export const getMetricsWithoutData = (
+  metrics: Array<PerformanceMetric>,
+  data?: PerformanceData
+): Array<PerformanceMetric> =>
+  data
+    ? metrics.filter(
+        ({ id }) => !data.metrics.some(({ metric_id }) => metric_id === id)
+      )
+    : [];
