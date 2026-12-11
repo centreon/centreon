@@ -526,11 +526,14 @@ const getXScale = ({
 
 export const getXScaleBand = ({
   dataTime,
-  valueWidth
-}: Xscale): ReturnType<typeof Scale.scaleBand<number>> => {
+  valueWidth,
+  padding = 0.2
+}: Xscale & { padding?: number }): ReturnType<
+  typeof Scale.scaleBand<number>
+> => {
   return Scale.scaleBand({
     domain: dataTime.map(getTime),
-    padding: 0.2,
+    padding,
     range: [0, valueWidth]
   });
 };
