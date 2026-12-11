@@ -22,8 +22,15 @@ import {
 } from './models';
 import {
   labelLinkNothingFound,
-  labelLinkPartlyFound
+  labelLinkPartlyFound,
+  labelLinkTooManyMetrics
 } from './translatedLabels';
+
+/** Names as the database compares them: regardless of case, accents and trailing spaces. */
+const isSameName = (first: string, second: string): boolean =>
+  first.trimEnd().localeCompare(second.trimEnd(), undefined, {
+    sensitivity: 'base'
+  }) === 0;
 
 /** The resources a link names that none of the metrics found belongs to. */
 export const getUnresolvedResources = (
@@ -36,8 +43,9 @@ export const getUnresolvedResources = (
       hostName !== metaServicesHostName &&
       !metrics.some(
         (metric) =>
-          metric.hostName === hostName &&
-          (serviceName === undefined || metric.serviceName === serviceName)
+          isSameName(metric.hostName, hostName) &&
+          (serviceName === undefined ||
+            isSameName(metric.serviceName, serviceName))
       )
   );
 
@@ -126,6 +134,16 @@ const useDeepLink = ({ resources }: DeepLink): void => {
 
     clearSelection();
     replaceSelection(metrics);
+
+    // beyond maxSelectedMetrics, a resource left out may well exist: only the cut is told
+    const total = first.data?.meta.total ?? 0;
+    if (total > maxSelectedMetrics) {
+      showWarningMessage(
+        t(labelLinkTooManyMetrics, { count: maxSelectedMetrics, total })
+      );
+
+      return;
+    }
 
     const unresolved = getUnresolvedResources(resources, metrics);
     if (unresolved.length > 0) {

@@ -61,6 +61,22 @@ const readRequest = (): unknown => {
   }
 };
 
+/** The widget waiting for this dashboard, if any, left in the storage: to check it can be added before taking it. */
+export const peekWidgetToAdd = (
+  dashboardId: number,
+  now: number = Date.now()
+): WidgetToAdd | null => {
+  const request = readRequest();
+  const isForThisDashboard =
+    isObject(request) &&
+    request.dashboardId === dashboardId &&
+    typeof request.requestedAt === 'number' &&
+    now - request.requestedAt >= 0 &&
+    now - request.requestedAt <= maxAgeInMs;
+
+  return isForThisDashboard ? toWidgetToAdd(request.widget) : null;
+};
+
 /**
  * The widget waiting for this dashboard, if any, removed from the storage so
  * that it is added once. A request for another dashboard is left for it,

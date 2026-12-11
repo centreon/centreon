@@ -1,5 +1,6 @@
 import {
   getDashboardEditionPath,
+  peekWidgetToAdd,
   requestWidgetAddition,
   takeWidgetToAdd
 } from './widgetFromNavigation';
@@ -22,6 +23,15 @@ describe('widget handed over to a dashboard', () => {
     expect(takeWidgetToAdd(7, now)).toBeNull();
     expect(takeWidgetToAdd(4, now + 1000)).toEqual(widget);
     expect(takeWidgetToAdd(4, now + 1000)).toBeNull();
+  });
+
+  it('can be looked at without being taken', () => {
+    requestWidgetAddition({ dashboardId: 4, now, widget });
+
+    expect(peekWidgetToAdd(7, now)).toBeNull();
+    expect(peekWidgetToAdd(4, now)).toEqual(widget);
+    expect(peekWidgetToAdd(4, now + 61_000)).toBeNull();
+    expect(takeWidgetToAdd(4, now)).toEqual(widget);
   });
 
   it('is dropped once too old', () => {

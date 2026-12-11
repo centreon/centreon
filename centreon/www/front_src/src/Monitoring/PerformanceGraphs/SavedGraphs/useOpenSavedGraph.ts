@@ -3,7 +3,7 @@ import { useSnackbar } from '@centreon/ui';
 import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 
-import { fetchMetricsByIds } from '../api/fetchMetrics';
+import { fetchMetricsByIds, MetricsRequestError } from '../api/fetchMetrics';
 import {
   currentSavedGraphAtom,
   displayAtom,
@@ -53,12 +53,15 @@ const useOpenSavedGraph = (): ((graph: SavedGraph) => Promise<void>) => {
         );
       }
     } catch (error) {
-      // the API tells why the metrics could not be listed
-      showErrorMessage(
-        error instanceof Error && error.message !== ''
-          ? error.message
-          : t(labelSomethingWentWrong)
-      );
+      // the API tells why the metrics could not be listed; anything else is a bug
+      if (error instanceof MetricsRequestError) {
+        showErrorMessage(error.message);
+
+        return;
+      }
+      // biome-ignore lint/suspicious/noConsole: a bug, logged for whoever reports it
+      console.error(error);
+      showErrorMessage(t(labelSomethingWentWrong));
     }
   };
 };

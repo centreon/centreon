@@ -76,7 +76,8 @@ export const labelCustomPeriod = 'Custom';
 export const labelStatus = 'Status';
 export const labelOk = 'OK';
 export const labelUnknown = 'Unknown';
-export const labelStatusUnavailable = 'The status history could not be loaded';
+export const labelStatusUnavailable =
+  'The status history could not be loaded: {{reason}}';
 export const labelSaveIncompleteGraphAsNew =
   'Some metrics of this saved graph are no longer available to you: it is saved as a new graph, the original is kept';
 export const labelMetricsRemoved =
@@ -137,3 +138,5 @@ export const labelPeriodTooLong =
   'A period cannot be longer than {{days}} days';
 export const labelMetricsWithoutData = 'No data is stored yet for: {{metrics}}';
 export const labelChartUnavailable = 'The chart could not be drawn';
+export const labelLinkTooManyMetrics =
+  'This link names {{total}} metrics: the first {{count}} are drawn';

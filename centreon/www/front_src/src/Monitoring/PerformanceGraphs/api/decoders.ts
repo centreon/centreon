@@ -17,6 +17,9 @@ import {
   seriesTypes
 } from '../Display/models';
 import type {
+  PerformanceData,
+  PerformanceDataMetric,
+  PerformanceDataSource,
   PerformanceHost,
   PerformanceMetric,
   PerformanceService,
@@ -225,4 +228,85 @@ export const statusHistoryDecoder = JsonDecoder.object<{
     )
   },
   'PerformanceStatusHistory'
+);
+
+const optionalNumber = nullable(JsonDecoder.number);
+const optionalString = nullable(JsonDecoder.string);
+
+const dataSourceDecoder = JsonDecoder.object<PerformanceDataSource>(
+  {
+    ds_color_area: optionalString,
+    ds_color_line: optionalString,
+    ds_filled: JsonDecoder.boolean,
+    ds_invert: JsonDecoder.boolean,
+    ds_legend: optionalString,
+    ds_order: optionalNumber,
+    ds_stack: JsonDecoder.boolean,
+    ds_transparency: JsonDecoder.number
+  },
+  'PerformanceDataSource'
+);
+
+const dataMetricDecoder = JsonDecoder.object<PerformanceDataMetric>(
+  {
+    average_value: optionalNumber,
+    critical_high_threshold: optionalNumber,
+    critical_low_threshold: optionalNumber,
+    data: JsonDecoder.array(JsonDecoder.nullable(JsonDecoder.number), 'values'),
+    ds_data: dataSourceDecoder,
+    host_id: JsonDecoder.number,
+    host_name: JsonDecoder.string,
+    last_value: optionalNumber,
+    legend: JsonDecoder.string,
+    maximum_value: optionalNumber,
+    metric: JsonDecoder.string,
+    metric_id: JsonDecoder.number,
+    minimum_value: optionalNumber,
+    service_id: JsonDecoder.number,
+    service_name: JsonDecoder.string,
+    unit: JsonDecoder.string,
+    warning_high_threshold: optionalNumber,
+    warning_low_threshold: optionalNumber
+  },
+  'PerformanceDataMetric'
+);
+
+/** The series of a chart, as /monitoring/performance/data returns them: the fields that are null are left out. */
+export const performanceDataDecoder = JsonDecoder.object<PerformanceData>(
+  {
+    base: JsonDecoder.oneOf<1000 | 1024>(
+      [JsonDecoder.isExactly(1000), JsonDecoder.isExactly(1024)],
+      'base'
+    ),
+    metrics: JsonDecoder.array(dataMetricDecoder, 'metrics'),
+    step: optionalNumber,
+    times: JsonDecoder.array(JsonDecoder.string, 'times')
+  },
+  'PerformanceData'
+);
+
+/** The dashboards the user may see, as /api/latest/configuration/dashboards lists them. */
+export const dashboardsDecoder = JsonDecoder.object<{
+  result: Array<{ id: number; name: string; own_role: string }>;
+}>(
+  {
+    result: JsonDecoder.array(
+      JsonDecoder.object<{ id: number; name: string; own_role: string }>(
+        {
+          id: JsonDecoder.number,
+          name: JsonDecoder.string,
+          own_role: JsonDecoder.string
+        },
+        'Dashboard'
+      ),
+      'dashboards'
+    )
+  },
+  'Dashboards'
+);
+
+/** A dashboard created: only its id is used. */
+export const createdDashboardDecoder = JsonDecoder.object<{ id: number }>(
+  { id: JsonDecoder.number },
+  'CreatedDashboard'
 );

@@ -22,7 +22,7 @@ import {
   labelWidgetNotAddedNoEditRight,
   labelWidgetNotAddedUnavailable
 } from '../translatedLabels';
-import { takeWidgetToAdd } from '../widgetFromNavigation';
+import { peekWidgetToAdd, takeWidgetToAdd } from '../widgetFromNavigation';
 
 /** The options a widget starts with when added from the "Add a widget" panel. */
 export const getDefaultOptions = (
@@ -79,19 +79,31 @@ const useAddWidgetFromNavigation = (dashboard?: Dashboard): void => {
     if (!isEditing || !isEditable) {
       return;
     }
-    isHandled.current = true;
+    const waiting = peekWidgetToAdd(Number(dashboard.id));
+    if (!waiting) {
+      isHandled.current = true;
+      // drops a request too old, or that cannot be read
+      takeWidgetToAdd(Number(dashboard.id));
 
-    const widgetToAdd = takeWidgetToAdd(Number(dashboard.id));
-    if (!widgetToAdd) {
       return;
     }
 
     const federatedWidget = federatedWidgets.find(
-      ({ moduleName }) => moduleName === widgetToAdd.moduleName
+      ({ moduleName }) => moduleName === waiting.moduleName
     );
     const properties = widgetsProperties.find(
-      ({ moduleName }) => moduleName === widgetToAdd.moduleName
+      ({ moduleName }) => moduleName === waiting.moduleName
     );
+    // the properties of the widgets are loaded apart from the widgets: the widget waits for its own
+    if (federatedWidget && !properties) {
+      return;
+    }
+
+    isHandled.current = true;
+    const widgetToAdd = takeWidgetToAdd(Number(dashboard.id));
+    if (!widgetToAdd) {
+      return;
+    }
     if (!federatedWidget || !properties) {
       showWarningMessage(t(labelWidgetNotAddedUnavailable));
 

@@ -34,7 +34,7 @@ const fetchPage = async ({
   });
 
   if (isError(result)) {
-    throw new Error(result.message);
+    throw new MetricsRequestError(result.message);
   }
 
   return result;
@@ -70,6 +70,9 @@ export const fetchMetricsByIds = async (
 };
 
 export class TooManyMetricsError extends Error {}
+
+/** The API refused to list the metrics: its message says why, for the user. */
+export class MetricsRequestError extends Error {}
 
 const fetchAllPages = async ({
   hostIds,
