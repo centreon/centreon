@@ -69,7 +69,7 @@ final class ServiceGroup extends AggregateRoot
             id: null,
             name: $name,
             alias: $alias,
-            geoCoordinates: $geoCoordinates instanceof GeoCoordinates ? (string) $geoCoordinates : null,
+            geoCoordinates: $geoCoordinates,
             comment: $comment,
             isActivated: $isActivated,
             services: self::distinctServices($services),
