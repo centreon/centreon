@@ -1,4 +1,5 @@
 name: open-tickets
+# temporary: triggers the e2e suites, reverted before review
 run-name: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.nightly_manual_trigger == 'true')) && format('open-tickets nightly {0}', github.ref_name) || '' }}
 
 concurrency:
