@@ -26,6 +26,7 @@
   },
   "autoload-dev": {
     "psr-4": {
+      "Tools\\PhpStan\\Tests\\": "phpstan/tests/",
       "Tools\\Rector\\Tests\\": "rector/tests/"
     }
   },
