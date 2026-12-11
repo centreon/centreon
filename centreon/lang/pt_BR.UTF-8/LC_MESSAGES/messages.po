@@ -59,6 +59,7 @@ msgstr ""
 msgid "Explore the metrics of your hosts and services over time"
 msgstr ""
 
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "Saved graphs"
 msgstr ""
 
@@ -158,11 +159,9 @@ msgstr ""
 msgid "No result"
 msgstr ""
 
-
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "Performance graph"
 msgstr ""
-
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "Pick hosts, then services, then the metrics to compare. Metrics of several services can share one chart."
