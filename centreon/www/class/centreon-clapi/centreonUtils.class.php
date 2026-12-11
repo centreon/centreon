@@ -114,7 +114,7 @@ class CentreonUtils
      *
      * @throws CentreonClapiException
      *
-     * @return string|null null when the value is empty, to clear the coordinates
+     * @return string|null null when the value is empty or whitespace only, to clear the coordinates
      */
     public static function normalizeGeoCoords(string $coords): ?string
     {

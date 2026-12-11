@@ -49,8 +49,9 @@ final readonly class GeoCoordinates implements \Stringable
     }
 
     /**
-     * Parses a raw `"latitude,longitude"` string, truncating each part to
-     * {@see self::MAX_DECIMALS} decimals before validating it.
+     * Parses a `"latitude,longitude"` string: each part must be a decimal number, truncated to {@see self::MAX_DECIMALS} decimals.
+     *
+     * @throws \InvalidArgumentException
      */
     public static function fromString(string $value): self
     {

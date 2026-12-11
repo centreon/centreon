@@ -178,9 +178,7 @@ function multipleServiceGroupInDB($serviceGroups = [], $nbrDup = [])
                         break;
                     case 'geo_coords':
                         $value2 = CentreonUtils::normalizeStoredGeoCoords($value2);
-                        $bindParams[':geo_coords'] = $value2 === null
-                            ? [PDO::PARAM_NULL => null]
-                            : [PDO::PARAM_STR => $value2];
+                        $bindParams[':geo_coords'] = [PDO::PARAM_STR => $value2];
                         break;
                     case 'sg_activate':
                         $value2 = filter_var($value2, FILTER_VALIDATE_REGEXP, [
@@ -581,10 +579,7 @@ function insertServiceGroup($submittedValues = [])
                     : $bindParams[':sg_comment'] = [PDO::PARAM_NULL => null];
                 break;
             case 'geo_coords':
-                $geoCoords = CentreonUtils::normalizeGeoCoords($value);
-                $bindParams[':geo_coords'] = $geoCoords === null
-                    ? [PDO::PARAM_NULL => null]
-                    : [PDO::PARAM_STR => $geoCoords];
+                $bindParams[':geo_coords'] = [PDO::PARAM_STR => CentreonUtils::normalizeGeoCoords($value)];
                 break;
             case 'sg_activate':
                 $value = filter_var($value['sg_activate'], FILTER_VALIDATE_REGEXP, [
@@ -655,10 +650,7 @@ function updateServiceGroup($serviceGroupId, $submittedValues = [])
                     : $bindParams[':sg_comment'] = [PDO::PARAM_NULL => null];
                 break;
             case 'geo_coords':
-                $geoCoords = CentreonUtils::normalizeGeoCoords($value);
-                $bindParams[':geo_coords'] = $geoCoords === null
-                    ? [PDO::PARAM_NULL => null]
-                    : [PDO::PARAM_STR => $geoCoords];
+                $bindParams[':geo_coords'] = [PDO::PARAM_STR => CentreonUtils::normalizeGeoCoords($value)];
                 break;
             case 'sg_activate':
                 $value = filter_var($value['sg_activate'], FILTER_VALIDATE_REGEXP, [

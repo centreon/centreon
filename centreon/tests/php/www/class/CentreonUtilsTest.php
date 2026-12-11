@@ -33,6 +33,7 @@ final class CentreonUtilsTest extends TestCase
     public function testNormalizeGeoCoordsGivesTheStoredForm(string $coords, string $expectedCoords): void
     {
         self::assertSame($expectedCoords, CentreonUtils::normalizeGeoCoords($coords));
+        self::assertSame($expectedCoords, CentreonUtils::normalizeGeoCoords($expectedCoords));
     }
 
     /**
