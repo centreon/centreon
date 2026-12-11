@@ -4,7 +4,7 @@ import {
   useIntersectionObserver
 } from '@centreon/ui';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { JsonDecoder } from 'ts.data.json';
 
 import { performanceBaseEndpoint } from '../api/endpoints';
@@ -42,8 +42,10 @@ interface Pages<T> {
  * view. useInfiniteScrollListing of @centreon/ui is not used: it builds the parameters of the legacy API (limit,
  * search), where this API takes itemsPerPage and filters.
  *
- * useFetchQuery keeps returning the data of the previous request until the next one has answered: a page is only
- * stored once its request is done, so that no page of another search or selection ends up in the list.
+ * useFetchQuery keeps returning the last data it received, whatever the request, while the next one is pending, has
+ * failed or is disabled: a page is only stored once its own request has succeeded, so that no page of another search
+ * or selection, nor a page twice, ends up in the list. A page that failed is requested again, rather than skipped,
+ * the next time the end of the list scrolls into view.
  */
 const useInfiniteList = <T>({
   queryKey,
@@ -66,7 +68,9 @@ const useInfiniteList = <T>({
     setState(current);
   }
 
-  const { data, isFetching } = useFetchQuery<ListingModel<T>>({
+  const { data, error, isFetching, isSuccess, refetch } = useFetchQuery<
+    ListingModel<T>
+  >({
     baseEndpoint: performanceBaseEndpoint,
     decoder,
     getEndpoint: () => getEndpoint(current.page),
@@ -74,8 +78,11 @@ const useInfiniteList = <T>({
     queryOptions: { enabled }
   });
 
+  // the request of this key and page has answered, and not with an error: data is its answer
+  const answer = enabled && isSuccess && !error ? data : undefined;
+
   useEffect(() => {
-    if (!data || isFetching) {
+    if (!answer) {
       return;
     }
     setState((previous) => {
@@ -83,17 +90,30 @@ const useInfiniteList = <T>({
         return previous;
       }
       const pages = [...previous.pages];
-      pages[previous.page - 1] = data.result;
+      pages[previous.page - 1] = answer.result;
 
-      return { ...previous, pages, total: data.meta.total };
+      return { ...previous, pages, total: answer.meta.total };
     });
-  }, [data, isFetching, key]);
+  }, [answer, key]);
+
+  const isPageMissing = current.pages.length < current.page;
+
+  const loadMore = useCallback((): void => {
+    if (isPageMissing) {
+      refetch();
+
+      return;
+    }
+    setState((previous) => ({ ...previous, page: previous.page + 1 }));
+  }, [isPageMissing, refetch]);
 
   const lastItemRef = useIntersectionObserver({
-    action: () =>
-      setState((previous) => ({ ...previous, page: previous.page + 1 })),
+    action: loadMore,
     loading: isFetching,
-    maxPage: Math.ceil(current.total / pickerPageSize),
+    // while the current page is missing, the observer must be let to ask for it again
+    maxPage: isPageMissing
+      ? current.page + 1
+      : Math.ceil(current.total / pickerPageSize),
     page: current.page
   });
 
