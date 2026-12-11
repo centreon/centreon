@@ -810,7 +810,7 @@ record() {
   # written before; a re-run of this job overwrites its own section
   local status
   status=$(bundle_s3_update_global "$prefix/global-build-status.json" "$TAG" repos "$repo" "$work/section.json") \
-    || fail "$repo not recorded in $TAG: nothing written, nothing dispatched"
+    || fail "$repo not recorded in $TAG (see the error above): no repos/$repo.json, no event, nothing dispatched"
   aws s3api put-object --bucket "$BUCKET" --key "$prefix/repos/$repo.json" --body "$work/repo.json" \
     --content-type application/json > /dev/null || fail "Cannot write s3://$BUCKET/$prefix/repos/$repo.json"
   bundle_s3_put_event "$prefix/events/$(date -u +%Y%m%dT%H%M%SZ)_${repo}_trigger_${GITHUB_RUN_ID:-0}-${GITHUB_RUN_ATTEMPT:-1}.json" \
