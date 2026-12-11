@@ -1,4 +1,5 @@
 name: awie
+# temporary: triggers the e2e suites, reverted before review
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
