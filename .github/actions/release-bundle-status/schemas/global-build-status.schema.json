@@ -13,6 +13,7 @@
     "iteration": {"type": "integer", "minimum": 1},
     "status": {"enum": ["incomplete", "complete"]},
     "updated_at": {"type": "string", "format": "date-time"},
+    "completed_at": {"type": ["string", "null"], "format": "date-time", "description": "first time the bundle was complete, never cleared: from then on it takes no new repository"},
     "repos": {
       "type": "object",
       "additionalProperties": {
