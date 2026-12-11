@@ -74,7 +74,7 @@ $normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &
                 QueryParameter::int('id', (int) $id),
             ])
         );
-        if ($normalizedCoords === null) {
+        if ($normalizedCoords === null && trim($coords) !== '') {
             $clearedIds[] = $id;
         } else {
             $normalizedCount++;
@@ -87,17 +87,25 @@ $normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &
         return;
     }
 
-    LoggerUpgrade::create()->info(
-        $version,
-        sprintf(
-            'Normalized %d and cleared %d invalid geographic coordinates of the %s table (cleared %s: [%s])',
-            $normalizedCount,
-            count($clearedIds),
-            $table,
-            $idColumn,
-            implode(', ', $clearedIds)
-        )
-    );
+    if ($normalizedCount > 0) {
+        LoggerUpgrade::create()->info(
+            $version,
+            sprintf('Normalized %d geographic coordinates of the %s table', $normalizedCount, $table)
+        );
+    }
+
+    if ($clearedIds !== []) {
+        LoggerUpgrade::create()->warning(
+            $version,
+            sprintf(
+                'Cleared %d invalid geographic coordinates of the %s table (%s: [%s])',
+                count($clearedIds),
+                $table,
+                $idColumn,
+                implode(', ', $clearedIds)
+            )
+        );
+    }
 };
 
 try {
