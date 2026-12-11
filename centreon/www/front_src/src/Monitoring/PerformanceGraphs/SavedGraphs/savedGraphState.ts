@@ -1,5 +1,12 @@
 import { forMetrics } from '../Display/display';
-import type { GraphDisplay } from '../Display/models';
+import type {
+  ChartType,
+  CurveShape,
+  GraphDisplay,
+  SamplingAggregation,
+  SamplingInterval,
+  SeriesType
+} from '../Display/models';
 import type { SavedGraph } from '../models';
 import { type Period, resolveRelativePeriod } from '../period';
 
@@ -7,13 +14,13 @@ import { type Period, resolveRelativePeriod } from '../period';
 export interface SavedGraphPayload {
   custom_period: { end: string; start: string } | null;
   display: {
-    aggregation: string;
-    bar_interval: string;
-    curve: string;
-    interval: string;
-    series: Array<{ curve: string; metric_id: number; type: string }>;
+    aggregation: SamplingAggregation;
+    bar_interval: SamplingInterval;
+    curve: CurveShape;
+    interval: SamplingInterval;
+    series: Array<{ curve: CurveShape; metric_id: number; type: SeriesType }>;
     show_thresholds: boolean;
-    type: string;
+    type: ChartType;
   };
   metric_ids: Array<number>;
   name: string;
@@ -62,9 +69,9 @@ export const toSavedGraphPayload = ({
 
 /** The period a saved graph opens on: its fixed range, else its relative period as of now. */
 export const getSavedGraphPeriod = (
-  graph: Pick<SavedGraph, 'customPeriod' | 'timePeriod'>,
+  { period }: Pick<SavedGraph, 'period'>,
   now: Date = new Date()
 ): Period =>
-  graph.customPeriod
-    ? { end: graph.customPeriod.end, id: null, start: graph.customPeriod.start }
-    : resolveRelativePeriod(graph.timePeriod, now);
+  period?.kind === 'range'
+    ? { end: period.end, id: null, start: period.start }
+    : resolveRelativePeriod(period?.id, now);

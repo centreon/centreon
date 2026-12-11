@@ -44,7 +44,7 @@ const useChartData = ({
   const canDraw = metricIds.length > 0 && Boolean(start) && Boolean(end);
 
   const { t } = useTranslation();
-  const { showWarningMessage } = useSnackbar();
+  const { showErrorMessage, showWarningMessage } = useSnackbar();
   const deselectMetrics = useSetAtom(deselectMetricsDerivedAtom);
 
   const { data, error, isLoading, isFetching } = useFetchQuery<PerformanceData>(
@@ -66,19 +66,28 @@ const useChartData = ({
     }
   );
 
-  // A metric deleted, or no longer granted, since it was selected: the others are still drawn.
+  // A metric deleted, or no longer granted, since it was selected: the others are still drawn. Any other refusal
+  // is told; other errors are told by the request itself.
   const missingMetricIds = getMissingMetricIds(error?.message);
   useEffect(() => {
+    if (error?.statusCode !== 422) {
+      return;
+    }
     if (missingMetricIds.length === 0) {
+      showErrorMessage(error.message);
+
       return;
     }
     deselectMetrics(missingMetricIds);
     showWarningMessage(t(labelMetricsRemoved));
-  }, [missingMetricIds.join(',')]);
+  }, [error?.message]);
+
+  // a failed request draws nothing rather than the chart of the previous request
+  const isDrawn = canDraw && !error;
 
   return {
-    data: canDraw ? data : undefined,
-    isLoading: canDraw && (isLoading || isFetching || !data)
+    data: isDrawn ? data : undefined,
+    isLoading: isDrawn && (isLoading || isFetching || !data)
   };
 };
 

@@ -25006,3 +25006,21 @@ msgstr "1 sem."
 
 msgid "{{metrics}} metrics on {{hosts}} hosts"
 msgstr "{{metrics}} métriques sur {{hosts}} hôtes"
+
+msgid "Nothing this link names could be found among the resources you may see"
+msgstr "Rien de ce que nomme ce lien n'a été trouvé parmi les ressources que vous pouvez voir"
+
+msgid "Not found among the resources you may see: {{names}}"
+msgstr "Introuvable parmi les ressources que vous pouvez voir : {{names}}"
+
+msgid "Meta services"
+msgstr "Méta-services"
+
+msgid "The end of the period must be after its start"
+msgstr "La fin de la période doit être après son début"
+
+msgid "A period cannot be longer than {{days}} days"
+msgstr "Une période ne peut pas dépasser {{days}} jours"
+
+msgid "The widget could not be added: this type of widget is not available"
+msgstr "Le widget n'a pas pu être ajouté : ce type de widget n'est pas disponible"

@@ -22,8 +22,7 @@ import {
 
 /**
  * The period a chart shows. `id` names the relative period it was resolved
- * from, null for a range picked or zoomed into: only a relative period is kept
- * when a graph is saved.
+ * from, null for a range picked or zoomed into.
  */
 export interface Period {
   end: string;
@@ -41,7 +40,7 @@ export interface RelativePeriod {
   unit: ManipulateType;
 }
 
-/** The periods of the legacy Graphs page. The API accepts up to 400 days. */
+/** The relative periods offered, as on the former PHP Graphs page. The API accepts up to 400 days. */
 export const relativePeriods: Array<RelativePeriod> = [
   {
     amount: 3,

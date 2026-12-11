@@ -6,20 +6,15 @@ import {
   toLineChartData
 } from './toLineChartData';
 
+// Shaped as the API sends it: the fields that are null are left out.
 const metric = (
   overrides: Partial<PerformanceDataMetric> = {}
 ): PerformanceDataMetric => ({
   average_value: 1,
-  critical_high_threshold: null,
-  critical_low_threshold: null,
   data: [1, null, 2],
   ds_data: {
-    ds_color_area: null,
-    ds_color_line: null,
     ds_filled: false,
     ds_invert: false,
-    ds_legend: null,
-    ds_order: null,
     ds_stack: false,
     ds_transparency: 80
   },
@@ -34,8 +29,6 @@ const metric = (
   service_id: 5,
   service_name: 'Ping',
   unit: 'ms',
-  warning_high_threshold: null,
-  warning_low_threshold: null,
   ...overrides
 });
 
@@ -169,5 +162,31 @@ describe('getThresholds', () => {
       )
     ).toBeUndefined();
     expect(getThresholds(performanceData([metric()]), labels)).toBeUndefined();
+  });
+});
+
+describe('fields the API leaves out', () => {
+  it('draws only the thresholds that are set', () => {
+    expect(
+      getThresholds(
+        performanceData([
+          metric({ critical_high_threshold: 400, warning_high_threshold: 200 })
+        ]),
+        { critical: 'Critical', warning: 'Warning' }
+      )
+    ).toEqual({
+      critical: [{ label: 'Critical', value: 400 }],
+      enabled: true,
+      warning: [{ label: 'Warning', value: 200 }]
+    });
+  });
+
+  it('gives them as null to the chart', () => {
+    const [line] = toLineChartData(performanceData([metric()])).metrics;
+
+    expect(line.ds_data?.ds_order).toBeNull();
+    expect(line.ds_data?.ds_legend).toBeNull();
+    expect(line.warning_low_threshold).toBeNull();
+    expect(line.minimum_value).toBe(1);
   });
 });

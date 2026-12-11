@@ -19,9 +19,14 @@ import {
   statusHistoryEndpoint
 } from '../api/endpoints';
 import { selectedMetricsAtom } from '../atoms';
-import type { ServiceStatusHistory, ServiceStatusName } from '../models';
+import {
+  type ServiceStatusHistory,
+  type ServiceStatusName,
+  toHostLabel
+} from '../models';
 import {
   labelCritical,
+  labelMetaServices,
   labelOk,
   labelStatus,
   labelStatusUnavailable,
@@ -70,7 +75,7 @@ const StatusBars = ({ start, end }: Props): JSX.Element | null => {
     ({ performanceServiceId }) => performanceServiceId
   );
 
-  const { data, isError } = useFetchQuery<{
+  const { data, error } = useFetchQuery<{
     services: Array<ServiceStatusHistory>;
   }>({
     baseEndpoint: performanceBaseEndpoint,
@@ -99,16 +104,17 @@ const StatusBars = ({ start, end }: Props): JSX.Element | null => {
       <Typography className="font-medium" variant="body2">
         {t(labelStatus)}
       </Typography>
-      {isError && (
+      {error && (
         <Typography color="text.secondary" variant="body2">
-          {t(labelStatusUnavailable)}
+          {`${t(labelStatusUnavailable)}: ${error.message}`}
         </Typography>
       )}
       <div className="flex max-h-[200px] flex-col gap-1 overflow-y-auto">
-        {(data?.services ?? []).map(
+        {/* the bars of another period would be drawn under this one */}
+        {(error ? [] : (data?.services ?? [])).map(
           ({ performanceServiceId, hostName, serviceName, segments }) => {
             const label = isSeveralHosts
-              ? `${hostName} · ${serviceName}`
+              ? `${toHostLabel(hostName, t(labelMetaServices))} · ${serviceName}`
               : serviceName;
 
             return (
@@ -116,7 +122,7 @@ const StatusBars = ({ start, end }: Props): JSX.Element | null => {
                 <Typography
                   color="text.secondary"
                   noWrap
-                  title={`${hostName} · ${serviceName}`}
+                  title={`${toHostLabel(hostName, t(labelMetaServices))} · ${serviceName}`}
                   variant="caption"
                 >
                   {label}

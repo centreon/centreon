@@ -80,11 +80,11 @@ describe('getSavedGraphPeriod', () => {
     expect(
       getSavedGraphPeriod(
         {
-          customPeriod: {
+          period: {
             end: '2026-12-10T14:30:00+00:00',
+            kind: 'range',
             start: '2026-12-10T13:00:00+00:00'
-          },
-          timePeriod: null
+          }
         },
         now
       )
@@ -98,7 +98,7 @@ describe('getSavedGraphPeriod', () => {
   it('opens a relative period as of now', () => {
     expect(
       getSavedGraphPeriod(
-        { customPeriod: null, timePeriod: 'last_7_days' },
+        { period: { id: 'last_7_days', kind: 'relative' } },
         now
       )
     ).toEqual({

@@ -126,3 +126,12 @@ export const labelIntervalSixHours = '6 h';
 export const labelIntervalTwelveHours = '12 h';
 export const labelIntervalOneDay = '1 d';
 export const labelIntervalOneWeek = '1 wk';
+export const labelLinkNothingFound =
+  'Nothing this link names could be found among the resources you may see';
+export const labelLinkPartlyFound =
+  'Not found among the resources you may see: {{names}}';
+export const labelMetaServices = 'Meta services';
+export const labelPeriodEndsBeforeStart =
+  'The end of the period must be after its start';
+export const labelPeriodTooLong =
+  'A period cannot be longer than {{days}} days';

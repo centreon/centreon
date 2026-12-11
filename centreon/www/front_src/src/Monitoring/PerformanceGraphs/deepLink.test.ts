@@ -1,4 +1,8 @@
-import { getPerformanceGraphsUrl, parseDeepLink } from './deepLink';
+import {
+  getPerformanceGraphsUrl,
+  parseDeepLink,
+  toResourceFilter
+} from './deepLink';
 
 describe('parseDeepLink', () => {
   it('takes a service and a range', () => {
@@ -47,6 +51,23 @@ describe('parseDeepLink', () => {
     ]);
   });
 
+  it('takes a service on each host named', () => {
+    expect(
+      parseDeepLink('?host=web-01&host=web-02&service=Ping').resources
+    ).toEqual([
+      { hostName: 'web-01', serviceName: 'Ping' },
+      { hostName: 'web-02', serviceName: 'Ping' }
+    ]);
+  });
+
+  it('takes at most 50 hosts and services', () => {
+    const hosts = Array.from({ length: 60 }, (_, index) => `host-${index}`);
+
+    expect(parseDeepLink(`?svc_id=${hosts.join(',')}`).resources).toHaveLength(
+      50
+    );
+  });
+
   it('names each resource once', () => {
     expect(
       parseDeepLink('?host=web-01&service=Ping&svc_id=web-01;Ping').resources
@@ -55,6 +76,15 @@ describe('parseDeepLink', () => {
 
   it('takes no range that ends before it starts, or that is not a date', () => {
     expect(parseDeepLink('?start=200&end=100').period).toBeNull();
+    // longer than the 400 days the API draws, or before 1970
+    expect(
+      parseDeepLink('?start=2025-01-01T00:00:00Z&end=2026-12-01T00:00:00Z')
+        .period
+    ).toBeNull();
+    expect(
+      parseDeepLink('?start=1969-12-01T00:00:00Z&end=1970-01-02T00:00:00Z')
+        .period
+    ).toBeNull();
     expect(parseDeepLink('?start=abc&end=100').period).toBeNull();
     expect(parseDeepLink('').period).toBeNull();
   });
@@ -79,5 +109,14 @@ describe('getPerformanceGraphsUrl', () => {
       },
       resources: [{ hostName: 'central', serviceName: 'Ping' }]
     });
+  });
+});
+
+describe('toResourceFilter', () => {
+  it('names a host, or a service of a host, as the API filters on it', () => {
+    expect(toResourceFilter({ hostName: 'web-01' })).toBe('web-01');
+    expect(
+      toResourceFilter({ hostName: 'db-01', serviceName: 'Disk;C:' })
+    ).toBe('db-01;Disk;C:');
   });
 });

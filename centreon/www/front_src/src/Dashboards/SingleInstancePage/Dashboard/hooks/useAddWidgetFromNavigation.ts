@@ -2,7 +2,7 @@ import { useSnackbar } from '@centreon/ui';
 import { federatedWidgetsAtom } from '@centreon/ui-context';
 
 import { useAtomValue, useSetAtom } from 'jotai';
-import { isEmpty, toPairs } from 'ramda';
+import { toPairs } from 'ramda';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -19,12 +19,13 @@ import {
 import type { PanelConfiguration, WidgetOptions } from '../models';
 import {
   labelWidgetAddedSaveToKeep,
-  labelWidgetNotAddedNoEditRight
+  labelWidgetNotAddedNoEditRight,
+  labelWidgetNotAddedUnavailable
 } from '../translatedLabels';
 import { takeWidgetToAdd } from '../widgetFromNavigation';
 
 /** The options a widget starts with when added from the "Add a widget" panel. */
-const getDefaultOptions = (
+export const getDefaultOptions = (
   properties: FederatedWidgetProperties
 ): WidgetOptions => ({
   ...getDefaultValues(properties.options),
@@ -33,11 +34,9 @@ const getDefaultOptions = (
       ...acc,
       // a category lists its options, or groups them under elements
       ...getDefaultValues(
-        (isEmpty(value?.groups)
-          ? value
-          : (value as { elements: unknown }).elements) as Parameters<
-          typeof getDefaultValues
-        >[0]
+        ('elements' in value
+          ? (value as { elements: unknown }).elements
+          : value) as Parameters<typeof getDefaultValues>[0]
       )
     }),
     {}
@@ -94,6 +93,8 @@ const useAddWidgetFromNavigation = (dashboard?: Dashboard): void => {
       ({ moduleName }) => moduleName === widgetToAdd.moduleName
     );
     if (!federatedWidget || !properties) {
+      showWarningMessage(t(labelWidgetNotAddedUnavailable));
+
       return;
     }
 

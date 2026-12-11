@@ -1,7 +1,7 @@
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
 import { Button, ButtonGroup, Popover, Tooltip } from '@mui/material';
 
-import { SimpleCustomTimePeriod } from '@centreon/ui';
+import { SimpleCustomTimePeriod, useSnackbar } from '@centreon/ui';
 
 import dayjs from 'dayjs';
 import 'dayjs/locale/en';
@@ -18,13 +18,18 @@ import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { periodAtom } from './atoms';
+import { maxPeriodDays } from './models';
 import {
   type Period,
   relativePeriods,
   resolveRelativePeriod,
   toCustomPeriod
 } from './period';
-import { labelCustomPeriod } from './translatedLabels';
+import {
+  labelCustomPeriod,
+  labelPeriodEndsBeforeStart,
+  labelPeriodTooLong
+} from './translatedLabels';
 
 // what TimePeriods of @centreon/ui loads for the same date pickers
 dayjs.extend(isSameOrAfter);
@@ -47,6 +52,7 @@ const PeriodSelector = ({ period }: Props): JSX.Element => {
   const { t } = useTranslation();
   const [, setPeriod] = useAtom(periodAtom);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const { showWarningMessage } = useSnackbar();
 
   const changeDate: ChangeDate = ({ date, property }): void => {
     const range = {
@@ -56,6 +62,13 @@ const PeriodSelector = ({ period }: Props): JSX.Element => {
     };
 
     if (range.start >= range.end) {
+      showWarningMessage(t(labelPeriodEndsBeforeStart));
+
+      return;
+    }
+    if (dayjs(range.end).diff(range.start, 'day', true) > maxPeriodDays) {
+      showWarningMessage(t(labelPeriodTooLong, { days: maxPeriodDays }));
+
       return;
     }
     setPeriod(toCustomPeriod(range));

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { currentSavedGraphAtom, selectedMetricsAtom } from '../atoms';
 import type { PerformanceData } from '../models';
-import { labelMetricsOnHosts } from '../translatedLabels';
+import { labelMetaServices, labelMetricsOnHosts } from '../translatedLabels';
 import { getChartTitle } from './toLineChartData';
 
 /**
@@ -23,7 +23,7 @@ const useChartTitle = (data?: PerformanceData): string => {
   const hostCount = uniq(selectedMetrics.map(({ hostId }) => hostId)).length;
 
   return (
-    (data && getChartTitle(data)) ??
+    (data && getChartTitle(data, t(labelMetaServices))) ??
     t(labelMetricsOnHosts, {
       hosts: hostCount,
       metrics: selectedMetrics.length

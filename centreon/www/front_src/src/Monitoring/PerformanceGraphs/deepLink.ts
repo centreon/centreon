@@ -1,4 +1,5 @@
 import routeMap from '../../reactRoutes/routeMap';
+import { maxPeriodDays } from './models';
 
 /** The route of the page, as the menu and links name it. */
 export const performanceGraphsPath = routeMap.performanceGraphs;
@@ -15,7 +16,10 @@ export interface DeepLink {
   resources: Array<ResourceName>;
 }
 
-/** An ISO 8601 date, or a Unix timestamp in seconds as the legacy page took it. */
+/** The most hosts and services a link may name, as the API takes them. */
+export const maxLinkedResources = 50;
+
+/** An ISO 8601 date, or a Unix timestamp in seconds as old main.php links pass it. */
 const toDate = (value: string | null): Date | null => {
   if (!value) {
     return null;
@@ -27,7 +31,7 @@ const toDate = (value: string | null): Date | null => {
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
-/** "host" or "host;service", as the legacy page took them: a service name may itself hold a ";". */
+/** "host" or "host;service", the svc_id format of old main.php links: a service name may itself hold a ";". */
 const fromSvcId = (value: string): ResourceName | null => {
   const separator = value.indexOf(';');
   if (separator === -1) {
@@ -47,23 +51,22 @@ const isSame = (first: ResourceName, second: ResourceName): boolean =>
 
 /**
  * What a link asks the page to draw:
- * - host=<host>&service=<service>, one service; host=<host> alone, every service of the host (repeat host for
- *   several hosts);
+ * - host=<host>&service=<service>, that service of each host named; host=<host> alone, every service of the host
+ *   (repeat host for several hosts);
  * - start and end, ISO 8601 dates.
  *
- * Links to the legacy Graphs page are redirected here with their parameters, which are taken too:
+ * Old main.php?p=204/20401 links are redirected here with their parameters, which are taken too:
  * svc_id=<host>[;<service>], several separated by commas, and start and end as Unix timestamps in seconds; mode is
- * ignored.
+ * ignored. At most 50 hosts and services are taken; a range the API would refuse is left out.
  */
 export const parseDeepLink = (search: string): DeepLink => {
   const parameters = new URLSearchParams(search);
 
   const hosts = parameters.getAll('host').filter((host) => host !== '');
   const service = parameters.get('service');
-  const fromNames: Array<ResourceName> =
-    service && hosts.length > 0
-      ? [{ hostName: hosts[0], serviceName: service }]
-      : hosts.map((hostName) => ({ hostName }));
+  const fromNames: Array<ResourceName> = hosts.map((hostName) =>
+    service ? { hostName, serviceName: service } : { hostName }
+  );
 
   const fromLegacy = parameters
     .getAll('svc_id')
@@ -71,16 +74,24 @@ export const parseDeepLink = (search: string): DeepLink => {
     .map((value) => fromSvcId(value.trim()))
     .filter((resource): resource is ResourceName => resource !== null);
 
-  const resources = [...fromNames, ...fromLegacy].filter(
-    (resource, index, all) =>
-      all.findIndex((other) => isSame(other, resource)) === index
-  );
+  const resources = [...fromNames, ...fromLegacy]
+    .filter(
+      (resource, index, all) =>
+        all.findIndex((other) => isSame(other, resource)) === index
+    )
+    .slice(0, maxLinkedResources);
 
   const start = toDate(parameters.get('start'));
   const end = toDate(parameters.get('end'));
+  const isValidRange =
+    start &&
+    end &&
+    start.getTime() >= 0 &&
+    end > start &&
+    end.getTime() - start.getTime() <= maxPeriodDays * 86_400_000;
 
   return {
-    period: start && end && end > start ? { end, start } : null,
+    period: isValidRange ? { end, start } : null,
     resources
   };
 };
@@ -98,3 +109,10 @@ export const getPerformanceGraphsUrl = ({
     service: serviceName,
     start: start.toISOString()
   }).toString()}`;
+
+/** A resource as the API filters on it: "<host>" or "<host>;<service>". */
+export const toResourceFilter = ({
+  hostName,
+  serviceName
+}: ResourceName): string =>
+  serviceName ? `${hostName};${serviceName}` : hostName;

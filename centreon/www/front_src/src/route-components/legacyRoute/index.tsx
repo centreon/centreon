@@ -8,7 +8,10 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import navigationAtom from '../../Navigation/navigationAtoms';
-import { getReactRedirection } from './getReactRedirection';
+import {
+  getReactRedirection,
+  isRedirectedLegacyPage
+} from './getReactRedirection';
 
 const LegacyRoute = (): JSX.Element => {
   const [loading, setLoading] = useState(true);
@@ -25,6 +28,11 @@ const LegacyRoute = (): JSX.Element => {
 
   const load = (): void => {
     setLoading(false);
+
+    // each page the iframe loads is a new document: the shortcut is listened to on each
+    document
+      .getElementById('main-content')
+      ?.contentWindow?.addEventListener('keypress', toggle, false);
 
     document
       .getElementById('main-content')
@@ -87,9 +95,6 @@ const LegacyRoute = (): JSX.Element => {
 
   useEffect(() => {
     window.addEventListener('react.href.update', handleHref, false);
-    document
-      .getElementById('main-content')
-      ?.contentWindow?.addEventListener('keypress', toggle, false);
 
     return () => {
       window.removeEventListener('react.href.update', handleHref);
@@ -101,11 +106,13 @@ const LegacyRoute = (): JSX.Element => {
 
   const { search, hash } = location;
 
-  // A legacy link to a page now served by React goes to its React route, with its parameters.
+  // A legacy link to a page rewritten in React goes to its React route, with its parameters.
   const navigation = useAtomValue(navigationAtom);
-  const reactRedirection = navigation
-    ? getReactRedirection({ menu: navigation.result, search: search || '' })
-    : null;
+  const isRedirectedPage = isRedirectedLegacyPage(search || '');
+  const reactRedirection =
+    isRedirectedPage && navigation
+      ? getReactRedirection({ menu: navigation.result, search: search || '' })
+      : null;
 
   useEffect(() => {
     if (reactRedirection) {
@@ -115,8 +122,8 @@ const LegacyRoute = (): JSX.Element => {
 
   const params = (search || '') + (hash || '');
 
-  // the menu tells which pages React serves: the legacy page waits for it
-  if (!navigation || reactRedirection) {
+  // only a page rewritten in React waits for the menu, which tells whether the user may open it
+  if ((isRedirectedPage && !navigation) || reactRedirection) {
     return <PageSkeleton />;
   }
 

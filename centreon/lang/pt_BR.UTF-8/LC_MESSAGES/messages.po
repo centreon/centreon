@@ -24347,3 +24347,21 @@ msgstr ""
 
 msgid "{{metrics}} metrics on {{hosts}} hosts"
 msgstr ""
+
+msgid "Nothing this link names could be found among the resources you may see"
+msgstr ""
+
+msgid "Not found among the resources you may see: {{names}}"
+msgstr ""
+
+msgid "Meta services"
+msgstr ""
+
+msgid "The end of the period must be after its start"
+msgstr ""
+
+msgid "A period cannot be longer than {{days}} days"
+msgstr ""
+
+msgid "The widget could not be added: this type of widget is not available"
+msgstr ""

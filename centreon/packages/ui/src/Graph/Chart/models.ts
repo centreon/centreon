@@ -113,7 +113,7 @@ export interface LineChartProps {
   annotationEvent?: AnnotationEvent;
   timeAreas?: Array<TimeArea>;
   axis?: ChartAxis;
-  /** The share of each time step left empty around its bars, between 0 and 1: the higher, the thinner the bars. */
+  /** The share of each time step left empty around its bars, between 0 and 1: the higher, the thinner the bars. Defaults to 0.2. */
   barPadding?: number;
   barStyle?: BarStyle | Array<BarStyle & { metricId: number }>;
   displayAnchor?: DisplayAnchor;
