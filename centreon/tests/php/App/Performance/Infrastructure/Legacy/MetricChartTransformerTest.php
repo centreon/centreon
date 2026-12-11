@@ -25,15 +25,15 @@ namespace Tests\App\Performance\Infrastructure\Legacy;
 
 use App\Performance\Domain\Model\GraphMetric;
 use App\Performance\Domain\Model\GraphService;
-use App\Performance\Infrastructure\Legacy\CentreonGraphNgOutput;
+use App\Performance\Infrastructure\Legacy\MetricChartTransformer;
 use PHPUnit\Framework\TestCase;
 
-final class CentreonGraphNgOutputTest extends TestCase
+final class MetricChartTransformerTest extends TestCase
 {
     public function testOnlyTheMetricsAskedForComeOutWithOneValuePerTimeStep(): void
     {
-        $chart = CentreonGraphNgOutput::toChart(
-            [
+        $chart = (new MetricChartTransformer())->transform([
+            'raw' => [
                 'global' => ['base' => 1024],
                 'times' => [100, '200', 300],
                 'metrics' => [
@@ -45,8 +45,8 @@ final class CentreonGraphNgOutputTest extends TestCase
                     'not a metric',
                 ],
             ],
-            [1 => $this->metric(1), 3 => $this->metric(3)],
-        );
+            'requested' => [1 => $this->metric(1), 3 => $this->metric(3)],
+        ]);
 
         self::assertSame(1024, $chart->base);
         self::assertSame([100, 200, 300], $chart->times);
@@ -60,8 +60,8 @@ final class CentreonGraphNgOutputTest extends TestCase
 
     public function testTheCurveTemplateIsReadWhateverTheTypeOfItsFlags(): void
     {
-        $chart = CentreonGraphNgOutput::toChart(
-            [
+        $chart = (new MetricChartTransformer())->transform([
+            'raw' => [
                 'times' => [100],
                 'metrics' => [
                     $this->rawMetric(1, [1.0], [
@@ -75,8 +75,8 @@ final class CentreonGraphNgOutputTest extends TestCase
                     ]),
                 ],
             ],
-            [1 => $this->metric(1)],
-        );
+            'requested' => [1 => $this->metric(1)],
+        ]);
 
         $style = $chart->series[0]->style;
         self::assertTrue($style->filled);
@@ -93,7 +93,7 @@ final class CentreonGraphNgOutputTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        CentreonGraphNgOutput::toChart(['times' => [200, 100], 'metrics' => []], []);
+        (new MetricChartTransformer())->transform(['raw' => ['times' => [200, 100], 'metrics' => []], 'requested' => []]);
     }
 
     /**

@@ -80,7 +80,8 @@ use Symfony\Component\Validator\Constraints as Assert;
                 description: 'Every metric must be one the user may see.',
                 responses: [
                     403 => new Model\Response('Not allowed to see performance graphs'),
-                    409 => new Model\Response('Name already used by one of my graphs, or too many saved graphs'),
+                    409 => new Model\Response('Name already used by one of my graphs'),
+                    422 => new Model\Response('Invalid graph, or too many saved graphs (at most 200): delete one first'),
                 ],
             ),
             security: self::SECURITY,
@@ -95,6 +96,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                     403 => new Model\Response('Not allowed to see performance graphs'),
                     404 => new Model\Response('No such saved graph among mine'),
                     409 => new Model\Response('Name already used by another of my graphs'),
+                    422 => new Model\Response('Invalid graph'),
                 ],
             ),
             security: self::SECURITY,

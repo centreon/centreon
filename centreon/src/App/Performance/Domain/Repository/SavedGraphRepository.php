@@ -25,6 +25,7 @@ namespace App\Performance\Domain\Repository;
 
 use App\Performance\Domain\Exception\SavedGraphLimitReachedException;
 use App\Performance\Domain\Exception\SavedGraphNameAlreadyUsedException;
+use App\Performance\Domain\Exception\UnreadableSavedGraphException;
 use App\Performance\Domain\Model\SavedGraph;
 
 /**
@@ -34,14 +35,14 @@ use App\Performance\Domain\Model\SavedGraph;
 interface SavedGraphRepository
 {
     /**
-     * The graphs of one owner, ordered by name. A graph that cannot be read is left out (and logged).
-     *
-     * @return list<SavedGraph>
+     * The graphs of one owner, ordered by name, apart from those that cannot be read, whose ids it gives instead.
      */
-    public function findOwnedBy(int $ownerId): array;
+    public function findOwnedBy(int $ownerId): OwnedSavedGraphs;
 
     /**
-     * Null for a graph of another owner, and for one that cannot be read (logged).
+     * Null for a graph of another owner, or none.
+     *
+     * @throws UnreadableSavedGraphException when the stored graph cannot be read
      */
     public function findOneOwnedBy(int $id, int $ownerId): ?SavedGraph;
 

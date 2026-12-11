@@ -29,6 +29,7 @@ use App\Performance\Domain\Model\GraphService;
 use App\Performance\Domain\Model\MetricSeries;
 use App\Performance\Domain\Model\TimeWindow;
 use App\Performance\Infrastructure\Legacy\LegacyRrdMetricSeriesReader;
+use App\Performance\Infrastructure\Legacy\MetricChartTransformer;
 use App\Performance\Infrastructure\Legacy\RrdGraphSource;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Security\Infrastructure\Double\TestActingUsers;
@@ -85,7 +86,7 @@ final class LegacyRrdMetricSeriesReaderTest extends TestCase
         };
 
         try {
-            (new LegacyRrdMetricSeriesReader($source))->read(TestActingUsers::restricted(7), $this->metrics(), $this->window());
+            new LegacyRrdMetricSeriesReader($source, new MetricChartTransformer())->read(TestActingUsers::restricted(7), $this->metrics(), $this->window());
             self::fail('The failure is not reported.');
         } catch (MetricSeriesUnavailableException $exception) {
             $cause = $exception->getPrevious();
@@ -108,7 +109,7 @@ final class LegacyRrdMetricSeriesReaderTest extends TestCase
             }
         };
 
-        return (new LegacyRrdMetricSeriesReader($source))->read(TestActingUsers::restricted(7), $this->metrics(), $this->window());
+        return new LegacyRrdMetricSeriesReader($source, new MetricChartTransformer())->read(TestActingUsers::restricted(7), $this->metrics(), $this->window());
     }
 
     /**

@@ -144,30 +144,44 @@ final class CreateSavedGraphProcessorTest extends PerformanceApiTestCase
         self::assertArrayNotHasKey('custom_period', $relative);
     }
 
-    public function testAStoredRangeThatCannotBeShownIsDroppedAndTheGraphStillOpens(): void
+    /**
+     * @param array<string, mixed> $broken
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('provideUnreadableColumns')]
+    public function testAGraphThatCannotBeReadIsLeftOutAndCanStillBeDeleted(array $broken): void
     {
         $this->loginAsUser(withGraphsMenu: true, grantedPairs: [[self::HOST_A, self::SERVICE_PING]]);
-        $id = $this->saveGraph(['name' => 'Latency', 'metric_ids' => [$this->metricIds['a-ping-rta']]])['id'] ?? null;
-        Assert::integer($id);
-        $this->connection->update('performance_saved_graph', ['period_start' => 2000, 'period_end' => 1000], ['id' => $id]);
+        $graph = ['metric_ids' => [$this->metricIds['a-ping-rta']]];
+        $unreadable = $this->saveGraph(['name' => 'Broken'] + $graph)['id'] ?? null;
+        Assert::integer($unreadable);
+        $kept = $this->saveGraph(['name' => 'Kept'] + $graph)['id'] ?? null;
+        Assert::integer($kept);
+        $this->connection->update('performance_saved_graph', $broken, ['id' => $unreadable]);
 
-        $graph = $this->request('GET', self::SAVED_GRAPHS . "/{$id}")->toArray();
+        self::assertSame([$kept], array_column($this->savedGraphs(), 'id'));
+        $this->request('GET', self::SAVED_GRAPHS . "/{$unreadable}");
+        self::assertResponseStatusCodeSame(404);
+        $this->request('PATCH', self::SAVED_GRAPHS . "/{$unreadable}", [
+            'headers' => ['Content-Type' => 'application/merge-patch+json'],
+            'json' => ['name' => 'Repaired'],
+        ]);
+        self::assertResponseStatusCodeSame(404);
 
-        self::assertResponseIsSuccessful();
-        self::assertArrayNotHasKey('custom_period', $graph);
+        $this->request('DELETE', self::SAVED_GRAPHS . "/{$unreadable}");
+        self::assertResponseStatusCodeSame(204);
+        self::assertEquals(0, $this->connection->fetchOne('SELECT COUNT(*) FROM performance_saved_graph WHERE id = ?', [$unreadable]));
     }
 
-    public function testAStoredDisplayThatCannotBeReadIsDroppedAndTheGraphStillOpens(): void
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function provideUnreadableColumns(): iterable
     {
-        $this->loginAsUser(withGraphsMenu: true, grantedPairs: [[self::HOST_A, self::SERVICE_PING]]);
-        $id = $this->saveGraph(['name' => 'Latency', 'metric_ids' => [$this->metricIds['a-ping-rta']]])['id'] ?? null;
-        Assert::integer($id);
-        $this->connection->update('performance_saved_graph', ['display' => '{"interval":"3h"}'], ['id' => $id]);
+        yield 'metric ids' => [['metric_ids' => 'not json']];
 
-        $graph = $this->request('GET', self::SAVED_GRAPHS . "/{$id}")->toArray();
+        yield 'display' => [['display' => '{"interval":"3h"}']];
 
-        self::assertResponseIsSuccessful();
-        self::assertNull($this->displayOf($graph));
+        yield 'range of dates' => [['time_period' => null, 'period_start' => 2000, 'period_end' => 1000]];
     }
 
     public function testAUserKeepsABoundedNumberOfGraphs(): void
@@ -193,25 +207,6 @@ final class CreateSavedGraphProcessorTest extends PerformanceApiTestCase
         self::assertResponseStatusCodeSame(422);
         self::assertSame('You cannot keep more than 200 saved graphs: delete one first.', $response['message'] ?? null);
         self::assertCount(SavedGraph::MAX_PER_OWNER, $this->savedGraphs());
-    }
-
-    public function testAGraphThatCannotBeReadIsLeftOutAndCanStillBeDeleted(): void
-    {
-        $this->loginAsUser(withGraphsMenu: true, grantedPairs: [[self::HOST_A, self::SERVICE_PING]]);
-        $graph = ['metric_ids' => [$this->metricIds['a-ping-rta']]];
-        $broken = $this->saveGraph(['name' => 'Broken'] + $graph)['id'] ?? null;
-        Assert::integer($broken);
-        $kept = $this->saveGraph(['name' => 'Kept'] + $graph)['id'] ?? null;
-        Assert::integer($kept);
-        $this->connection->update('performance_saved_graph', ['metric_ids' => 'not json'], ['id' => $broken]);
-
-        self::assertSame([$kept], array_column($this->savedGraphs(), 'id'));
-        $this->request('GET', self::SAVED_GRAPHS . "/{$broken}");
-        self::assertResponseStatusCodeSame(404);
-
-        $this->request('DELETE', self::SAVED_GRAPHS . "/{$broken}");
-        self::assertResponseStatusCodeSame(204);
-        self::assertEquals(0, $this->connection->fetchOne('SELECT COUNT(*) FROM performance_saved_graph WHERE id = ?', [$broken]));
     }
 
     public function testAGraphHoldsOnlyMetricsTheUserMaySee(): void

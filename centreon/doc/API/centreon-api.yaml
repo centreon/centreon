@@ -7505,7 +7505,20 @@ paths:
         '403':
           description: 'Not allowed to see performance graphs'
         '409':
-          description: 'Name already used by one of my graphs, or too many saved graphs'
+          description: 'Name already used by one of my graphs'
+        '422':
+          description: 'Invalid graph, or too many saved graphs (at most 200): delete one first'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
         '201':
           description: 'PerformanceSavedGraph resource created'
           content:
@@ -7528,19 +7541,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          links: {}
-        '422':
-          description: 'An error occurred'
-          content:
-            application/ld+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation.jsonld'
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation'
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation'
           links: {}
       summary: 'Save a graph'
       description: 'Every metric must be one the user may see.'
@@ -7622,6 +7622,19 @@ paths:
           description: 'No such saved graph among mine'
         '409':
           description: 'Name already used by another of my graphs'
+        '422':
+          description: 'Invalid graph'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
         '200':
           description: 'PerformanceSavedGraph resource updated'
           content:
@@ -7644,19 +7657,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          links: {}
-        '422':
-          description: 'An error occurred'
-          content:
-            application/ld+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation.jsonld'
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation'
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation'
           links: {}
       summary: 'Change one of my saved graphs'
       description: 'Change one of my saved graphs'

@@ -35,11 +35,11 @@ use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
 use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
+use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Webmozart\Assert\Assert;
 
 /**
  * Reads the graphed hosts, services and metrics from the real-time storage, where the metrics, the services
@@ -62,16 +62,27 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
 
     /**
      * The name a service is shown by: its description, but a meta service's is "meta_<id>", so it goes by the name
-     * given to it, kept as the display name of its real-time service.
+     * given to it, kept as the display name of its real-time service. :metaHost is bound by scopedQuery().
      */
-    private const SERVICE_NAME = "CASE WHEN i.host_name = '" . self::META_HOST . "'
+    private const SERVICE_NAME = "CASE WHEN i.host_name = :metaHost
         THEN COALESCE(NULLIF(s.display_name, ''), i.service_description)
         ELSE i.service_description END";
 
+    /**
+     * @param TransformerInterface<array<string, mixed>, GraphHost> $hostTransformer
+     * @param TransformerInterface<array<string, mixed>, GraphService> $serviceTransformer
+     * @param TransformerInterface<array<string, mixed>, GraphMetric> $metricTransformer
+     */
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.realtime_connection')]
         private Connection $connection,
         private AccessScopeResolver $accessScopes,
+        #[Autowire(service: GraphHostTransformer::class)]
+        private TransformerInterface $hostTransformer,
+        #[Autowire(service: GraphServiceTransformer::class)]
+        private TransformerInterface $serviceTransformer,
+        #[Autowire(service: GraphMetricTransformer::class)]
+        private TransformerInterface $metricTransformer,
     ) {
     }
 
@@ -90,10 +101,7 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
             $qb,
             $criteria,
             'COUNT(DISTINCT i.host_id)',
-            fn (array $row): GraphHost => new GraphHost(
-                id: $this->intColumn($row, 'host_id'),
-                name: $this->stringColumn($row, 'host_name'),
-            ),
+            $this->hostTransformer->transform(...),
             GraphHost::class,
         );
     }
@@ -114,7 +122,7 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
             $qb,
             $criteria,
             'COUNT(DISTINCT i.id)',
-            fn (array $row): GraphService => $this->createService($row),
+            $this->serviceTransformer->transform(...),
             GraphService::class,
         );
     }
@@ -144,12 +152,7 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
             $qb,
             $criteria,
             'COUNT(m.metric_id)',
-            fn (array $row): GraphMetric => new GraphMetric(
-                id: $this->intColumn($row, 'metric_id'),
-                name: $this->stringColumn($row, 'metric_name'),
-                unit: is_string($row['unit_name'] ?? null) ? $row['unit_name'] : '',
-                service: $this->createService($row),
-            ),
+            $this->metricTransformer->transform(...),
             GraphMetric::class,
         );
     }
@@ -193,10 +196,10 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
             // Meta services are granted in centreon_acl like any service; the other module resources (_Module_BAM_*,
             // …) are not graphs a user picks.
             ->andWhere(sprintf(
-                '(i.host_name NOT LIKE %s OR i.host_name = %s)',
+                '(i.host_name NOT LIKE %s OR i.host_name = :metaHost)',
                 $qb->createNamedParameter('\_Module\_%'),
-                $qb->createNamedParameter(self::META_HOST),
-            ));
+            ))
+            ->setParameter('metaHost', self::META_HOST);
 
         if (! $scope->isUnrestricted()) {
             $qb->andWhere(sprintf(
@@ -322,40 +325,6 @@ final readonly class DbalMetricCatalogRepository implements MetricCatalogReposit
     private function contains(string $value): string
     {
         return '%' . addcslashes($value, '%_\\') . '%';
-    }
-
-    /**
-     * @param array<string, mixed> $row
-     */
-    private function createService(array $row): GraphService
-    {
-        return new GraphService(
-            id: $this->intColumn($row, 'index_id'),
-            hostId: $this->intColumn($row, 'host_id'),
-            hostName: $this->stringColumn($row, 'host_name'),
-            serviceId: $this->intColumn($row, 'service_id'),
-            name: $this->stringColumn($row, 'service_name'),
-        );
-    }
-
-    /**
-     * @param array<string, mixed> $row
-     */
-    private function intColumn(array $row, string $column): int
-    {
-        Assert::numeric($row[$column] ?? null, sprintf('Column "%s" must be numeric.', $column));
-
-        return (int) $row[$column];
-    }
-
-    /**
-     * @param array<string, mixed> $row
-     */
-    private function stringColumn(array $row, string $column): string
-    {
-        Assert::string($row[$column] ?? null, sprintf('Column "%s" must be a string.', $column));
-
-        return $row[$column];
     }
 
     /**

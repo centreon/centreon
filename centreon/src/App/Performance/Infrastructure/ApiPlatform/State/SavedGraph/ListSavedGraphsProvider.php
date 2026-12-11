@@ -27,6 +27,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\Performance\Domain\Repository\SavedGraphRepository;
 use App\Performance\Infrastructure\ApiPlatform\Resource\SavedGraph\SavedGraphResource;
+use Psr\Log\LoggerInterface;
 
 /**
  * @implements ProviderInterface<SavedGraphResource>
@@ -36,6 +37,7 @@ final readonly class ListSavedGraphsProvider implements ProviderInterface
     public function __construct(
         private SavedGraphRepository $repository,
         private SavedGraphOwner $owner,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -44,9 +46,11 @@ final readonly class ListSavedGraphsProvider implements ProviderInterface
      */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
-        return array_map(
-            SavedGraphResource::fromModel(...),
-            $this->repository->findOwnedBy($this->owner->id()),
-        );
+        $owned = $this->repository->findOwnedBy($this->owner->id());
+        foreach ($owned->unreadableIds as $id) {
+            $this->logger->error('A saved graph cannot be read: it is left out of the list', ['saved_graph_id' => $id]);
+        }
+
+        return array_map(SavedGraphResource::fromModel(...), $owned->graphs);
     }
 }
