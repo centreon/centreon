@@ -177,9 +177,8 @@ function multipleServiceGroupInDB($serviceGroups = [], $nbrDup = [])
                             : $bindParams[':sg_comment'] = [PDO::PARAM_NULL => null];
                         break;
                     case 'geo_coords':
-                        centreonUtils::validateGeoCoords($value2)
-                            ? $bindParams[':geo_coords'] = [PDO::PARAM_STR => $value2]
-                            : $bindParams[':geo_coords'] = [PDO::PARAM_NULL => null];
+                        $value2 = CentreonUtils::normalizeStoredGeoCoords($value2);
+                        $bindParams[':geo_coords'] = [PDO::PARAM_STR => $value2];
                         break;
                     case 'sg_activate':
                         $value2 = filter_var($value2, FILTER_VALIDATE_REGEXP, [
@@ -580,9 +579,7 @@ function insertServiceGroup($submittedValues = [])
                     : $bindParams[':sg_comment'] = [PDO::PARAM_NULL => null];
                 break;
             case 'geo_coords':
-                centreonUtils::validateGeoCoords($value)
-                    ? $bindParams[':geo_coords'] = [PDO::PARAM_STR => $value]
-                    : $bindParams[':geo_coords'] = [PDO::PARAM_NULL => null];
+                $bindParams[':geo_coords'] = [PDO::PARAM_STR => CentreonUtils::normalizeGeoCoords($value)];
                 break;
             case 'sg_activate':
                 $value = filter_var($value['sg_activate'], FILTER_VALIDATE_REGEXP, [
@@ -653,9 +650,7 @@ function updateServiceGroup($serviceGroupId, $submittedValues = [])
                     : $bindParams[':sg_comment'] = [PDO::PARAM_NULL => null];
                 break;
             case 'geo_coords':
-                centreonUtils::validateGeoCoords($value)
-                    ? $bindParams[':geo_coords'] = [PDO::PARAM_STR => $value]
-                    : $bindParams[':geo_coords'] = [PDO::PARAM_NULL => null];
+                $bindParams[':geo_coords'] = [PDO::PARAM_STR => CentreonUtils::normalizeGeoCoords($value)];
                 break;
             case 'sg_activate':
                 $value = filter_var($value['sg_activate'], FILTER_VALIDATE_REGEXP, [

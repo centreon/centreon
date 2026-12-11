@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup;
 
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\ServiceGroup\ServiceGroupResource;
 use App\Shared\Infrastructure\TransformerInterface;
@@ -40,7 +41,7 @@ final readonly class ServiceGroupResourceTransformer implements TransformerInter
             id: $from->id()->value,
             name: $from->name->value,
             alias: $from->alias?->value,
-            geoCoords: $from->geoCoordinates,
+            geoCoords: $from->geoCoordinates instanceof GeoCoordinates ? (string) $from->geoCoordinates : null,
             comment: $from->comment?->value,
             activated: $from->isActivated,
         );
