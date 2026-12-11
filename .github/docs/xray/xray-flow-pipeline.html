@@ -419,7 +419,7 @@
       <table>
         <thead><tr><th>Segment</th><th>Possible values</th><th>Comes from</th></tr></thead>
         <tbody>
-          <tr><td>Prefix</td><td><b>COMMON</b> (default — PR &amp; develop builds) · <b>NIGHTLY</b> (scheduled run) · <b>RELEASE</b> (release branch) · <b>HOTFIX</b> (hotfix branch)</td><td>trigger / branch</td></tr>
+          <tr><td>Prefix</td><td><b>COMMON</b> (default — PR &amp; develop builds) · <b>NIGHTLY</b> (scheduled run) · <b>RELEASE</b> (release branch or testing-*-release-* bundle tag) · <b>HOTFIX</b> (hotfix branch or testing-*-hotfix-* bundle tag)</td><td>trigger / branch</td></tr>
           <tr><td>Project type</td><td><b>OSS</b> (this repo) · MODULES · COLLECT · …</td><td>pipeline input</td></tr>
           <tr><td>Version</td><td>major version, e.g. <code>26.07</code></td><td>get-environment</td></tr>
         </tbody>
