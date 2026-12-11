@@ -33,6 +33,7 @@ import {
   labelUnknown,
   labelWarning
 } from '../translatedLabels';
+import type { PlotInsets } from './usePlotInsets';
 
 /** Maps the API statuses to the severity codes whose colours Resource Status uses. */
 const severityCodes: Record<ServiceStatusName, SeverityCode> = {
@@ -54,8 +55,13 @@ const StatusTimeline = Timeline as (
   props: Omit<ComponentProps<typeof Timeline>, 'children'>
 ) => JSX.Element;
 
+/** The margin Timeline (@centreon/ui) keeps on each side of its time axis. */
+const timelineMargin = 20;
+
 interface Props {
   end: string;
+  /** Where the chart above plots its values: the bars are aligned on it. */
+  plotInsets?: PlotInsets;
   start: string;
 }
 
@@ -64,7 +70,7 @@ interface Props {
  * service, drawn by the Timeline of @centreon/ui, to relate a change of the curves to a change of state. A 422 (for
  * instance too many state changes over the period) is said in place of the bars, not in a snackbar.
  */
-const StatusBars = ({ start, end }: Props): JSX.Element | null => {
+const StatusBars = ({ start, end, plotInsets }: Props): JSX.Element | null => {
   const { t } = useTranslation();
   const theme = useTheme();
   const selectedMetrics = useAtomValue(selectedMetricsAtom);
@@ -102,7 +108,15 @@ const StatusBars = ({ start, end }: Props): JSX.Element | null => {
   const isSeveralHosts = new Set(services.map(({ hostId }) => hostId)).size > 1;
 
   return (
-    <section aria-label={t(labelStatus)} className="flex shrink-0 flex-col">
+    <section
+      aria-label={t(labelStatus)}
+      className="flex shrink-0 flex-col"
+      // Timeline keeps margins of its own on both sides of its time axis: the rest aligns it on the chart's
+      style={{
+        paddingLeft: Math.max(0, (plotInsets?.left ?? 0) - timelineMargin),
+        paddingRight: Math.max(0, (plotInsets?.right ?? 0) - timelineMargin)
+      }}
+    >
       <Typography className="font-medium" variant="body2">
         {t(labelStatus)}
       </Typography>

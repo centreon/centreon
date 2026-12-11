@@ -6,7 +6,7 @@ import { Button } from '@centreon/ui/components';
 
 import dayjs from 'dayjs';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { Fragment, useEffect, useMemo } from 'react';
+import { Fragment, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -19,6 +19,7 @@ import MetricsChart from '../Chart/MetricsChart';
 import StatusBars from '../Chart/StatusBars';
 import useChartTitle from '../Chart/useChartTitle';
 import useDisplayedChartData from '../Chart/useDisplayedChartData';
+import usePlotInsets from '../Chart/usePlotInsets';
 import { trendPeriods } from '../period';
 import { labelBack, labelTrends } from '../translatedLabels';
 
@@ -52,6 +53,8 @@ const TrendChart = ({
     };
   }, [amount, unit]);
 
+  const chartRef = useRef<HTMLDivElement>(null);
+  const plotInsets = usePlotInsets(chartRef);
   const { chartData, data, error, isLoading } = useDisplayedChartData({
     end,
     metricIds,
@@ -69,7 +72,7 @@ const TrendChart = ({
           {`${format({ date: start, formatString: 'lll' })} – ${format({ date: end, formatString: 'lll' })}`}
         </Typography>
       </div>
-      <div className="h-[340px]">
+      <div className="h-[340px]" ref={chartRef}>
         <MetricsChart
           chartData={chartData}
           data={data}
@@ -80,7 +83,7 @@ const TrendChart = ({
           start={start}
         />
       </div>
-      <StatusBars end={end} start={start} />
+      <StatusBars end={end} plotInsets={plotInsets} start={start} />
     </section>
   );
 };

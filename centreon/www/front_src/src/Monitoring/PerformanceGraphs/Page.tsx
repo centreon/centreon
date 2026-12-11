@@ -67,7 +67,7 @@ const PerformanceGraphsPage = (): JSX.Element => {
         </PageHeader>
       </PageLayout.Header>
       <PageLayout.Body>
-        <div className="mt-4 grid h-[calc(100vh-186px)] min-h-[600px] grid-cols-[260px_minmax(0,1fr)] gap-4">
+        <div className="grid h-full min-h-[600px] grid-cols-[260px_minmax(0,1fr)] gap-4 pt-4">
           <Paper className="flex min-h-0 flex-col p-3" variant="outlined">
             <Picker />
           </Paper>
