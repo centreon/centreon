@@ -1,10 +1,12 @@
+import { isNil } from 'ramda';
 import { useTranslation } from 'react-i18next';
 
 import { labelCentreonLogo } from '../translatedLabels';
 
 interface Props {
   isMiniLogo: boolean;
-  onClick: () => void;
+  /** Without it, the logo is only an image. */
+  onClick?: () => void;
 }
 
 // The official logo provided by the UX team: glyph, wordmark and tagline. The
@@ -24,27 +26,42 @@ const viewBoxes = { full: '8 8 173.69 35', mini: '8 8 30 35' };
 const Logo = ({ onClick, isMiniLogo }: Props): JSX.Element => {
   const { t } = useTranslation();
 
+  const className =
+    'flex items-center border-0 bg-transparent p-0 pl-2.5 text-background-navigation dark:text-white';
+
+  const image = (
+    <svg
+      aria-hidden="true"
+      className={`h-7 fill-current ${isMiniLogo ? 'w-6' : 'w-[139px]'}`}
+      viewBox={isMiniLogo ? viewBoxes.mini : viewBoxes.full}
+    >
+      <path d={glyph} />
+      {!isMiniLogo && (
+        <>
+          <path d={wordmark} />
+          <path d={tagline} />
+        </>
+      )}
+    </svg>
+  );
+
+  if (isNil(onClick)) {
+    return (
+      <span aria-label={t(labelCentreonLogo)} className={className} role="img">
+        {image}
+      </span>
+    );
+  }
+
   return (
     <button
       aria-label={t(labelCentreonLogo)}
-      className="flex cursor-pointer items-center border-0 bg-transparent p-0 pl-2.5 text-background-navigation dark:text-white"
+      className={`${className} cursor-pointer`}
       onClick={onClick}
       title={t(labelCentreonLogo)}
       type="button"
     >
-      <svg
-        aria-hidden="true"
-        className={`h-7 fill-current ${isMiniLogo ? 'w-6' : 'w-[139px]'}`}
-        viewBox={isMiniLogo ? viewBoxes.mini : viewBoxes.full}
-      >
-        <path d={glyph} />
-        {!isMiniLogo && (
-          <>
-            <path d={wordmark} />
-            <path d={tagline} />
-          </>
-        )}
-      </svg>
+      {image}
     </button>
   );
 };

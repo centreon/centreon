@@ -12,6 +12,8 @@ type Translate = (label: string) => string;
 
 const isShown = (page: Page): boolean => page.show !== false;
 
+const isLegacyUrl = (url: string): boolean => url.startsWith('/main.php?');
+
 const getChildPages = ({ children = [], groups = [] }: Page): Array<Page> => [
   ...children,
   ...chain((group) => group.children ?? [], groups)
@@ -53,9 +55,10 @@ interface AdaptPageProps {
  * Maps the topology tree returned by the navigation endpoint (level 1
  * `children`, level 2 `groups`, level 3 `children`) to the menu hierarchy:
  * - hidden pages (`show: false`) become `nonDisplayedRoutes` of their parent,
- * - a parent's own URL is a non-displayed route of its first displayed
- *   leaf, as legacy pages such as `main.php?p=601` render that page without
- *   changing the URL: the leaf is highlighted,
+ * - a legacy parent's own URL is a non-displayed route of its first
+ *   displayed leaf, as `main.php?p=601` renders that page without changing
+ *   the URL: the leaf is highlighted. A React parent keeps its own URL, or
+ *   any unlisted page under its path would highlight that leaf,
  * - the default "Main Menu" group has no label, so no section header,
  * - empty groups and pages without any route are dropped,
  * - a parent leads to its first displayed leaf.
@@ -135,10 +138,15 @@ function adaptPage({ page, translate }: AdaptPageProps): RouteHierarchy | null {
     return null;
   }
 
-  const nonDisplayedRoutes = chain(
-    getPageRoutes,
-    getChildPages(page).filter((childPage) => !isShown(childPage))
-  );
+  const hasOwnRoute = !isNil(ownRoute) && ownRoute !== route;
+  const leadsToFirstLeaf = hasOwnRoute && isLegacyUrl(ownRoute);
+  const nonDisplayedRoutes = [
+    ...(hasOwnRoute && !leadsToFirstLeaf ? [ownRoute] : []),
+    ...chain(
+      getPageRoutes,
+      getChildPages(page).filter((childPage) => !isShown(childPage))
+    )
+  ];
   const Icon = getIcon(page);
   const badge = getBadge(page, translate);
 
@@ -153,7 +161,5 @@ function adaptPage({ page, translate }: AdaptPageProps): RouteHierarchy | null {
     ...(isEmpty(nonDisplayedRoutes) ? {} : { nonDisplayedRoutes })
   };
 
-  return isNil(ownRoute) || ownRoute === route
-    ? entry
-    : addRouteToFirstLeaf(entry, ownRoute);
+  return leadsToFirstLeaf ? addRouteToFirstLeaf(entry, ownRoute) : entry;
 }

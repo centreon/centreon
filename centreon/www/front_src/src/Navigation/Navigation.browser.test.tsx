@@ -1,3 +1,4 @@
+import { rs } from '@rstest/core';
 import { render } from '@test-setup/render';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -29,11 +30,38 @@ const Location = (): ReactElement => {
   return <output data-testid="location">{`${pathname}${search}`}</output>;
 };
 
+// The menu of a user allowed to see the About page.
+const menuDataWithAbout = {
+  ...menuData,
+  result: [
+    ...menuData.result,
+    {
+      children: [
+        {
+          groups: [],
+          is_react: true,
+          label: 'About',
+          options: null,
+          page: '506',
+          show: true,
+          url: '/administration/about'
+        }
+      ],
+      is_react: false,
+      label: 'Administration',
+      page: '5',
+      show: true,
+      url: null
+    }
+  ]
+};
+
 const renderNavigation = (
-  location = '/monitoring/resources'
+  location = '/monitoring/resources',
+  navigation: object = menuData
 ): ReturnType<typeof createStore> & { unmount: () => void } => {
   const store = createStore();
-  store.set(navigationAtom, menuData as unknown as NavigationModel);
+  store.set(navigationAtom, navigation as unknown as NavigationModel);
 
   const { unmount } = render(
     <Provider store={store}>
@@ -49,7 +77,7 @@ const renderNavigation = (
 
 const getLogoViewBox = (): string | null | undefined =>
   screen
-    .getByRole('button', { name: labelCentreonLogo })
+    .getByLabelText(labelCentreonLogo)
     .querySelector('svg')
     ?.getAttribute('viewBox');
 
@@ -108,7 +136,7 @@ describe('Navigation', () => {
   });
 
   it('opens the About page when the logo is clicked', async () => {
-    renderNavigation();
+    renderNavigation('/monitoring/resources', menuDataWithAbout);
 
     await userEvent.click(
       screen.getByRole('button', { name: labelCentreonLogo })
@@ -117,6 +145,42 @@ describe('Navigation', () => {
     expect(await screen.findByTestId('location')).toHaveTextContent(
       routeMap.about
     );
+  });
+
+  it('shows the logo as an image when the About page is not allowed', () => {
+    renderNavigation();
+
+    expect(screen.getByRole('img', { name: labelCentreonLogo })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: labelCentreonLogo })
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders and toggles the menu when the browser blocks the storage', async () => {
+    const blockStorage = (): never => {
+      throw new DOMException('The storage is blocked', 'SecurityError');
+    };
+    const getItem = rs
+      .spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(blockStorage);
+    const setItem = rs
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(blockStorage);
+
+    try {
+      renderNavigation();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: labelExpandMenu })
+      );
+
+      expect(
+        await screen.findByRole('button', { name: labelCollapseMenu })
+      ).toBeVisible();
+    } finally {
+      getItem.mockRestore();
+      setItem.mockRestore();
+    }
   });
 
   it('toggles the panel, with the full logo when open, and saves its state', async () => {

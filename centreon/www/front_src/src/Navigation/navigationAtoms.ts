@@ -1,14 +1,35 @@
 import { atom } from 'jotai';
-import { atomWithStorage, createJSONStorage } from 'jotai/utils';
+import { atomWithStorage } from 'jotai/utils';
 
 import Navigation from './models';
 
 const navigationAtom = atom<Navigation | null>(null);
 
-// Each tab keeps its own menu: the stored value is only read on load.
+// Each tab keeps its own menu: the stored value is only read on load. The
+// browser can block the storage (blocked cookies, private contexts) or have
+// it full: the menu then simply is not kept, and the app still renders.
 const navigationMenuStorage = {
-  ...createJSONStorage<boolean>(() => localStorage),
-  subscribe: undefined
+  getItem: (key: string, initialValue: boolean): boolean => {
+    try {
+      return window.localStorage.getItem(key) === 'true' || initialValue;
+    } catch {
+      return initialValue;
+    }
+  },
+  removeItem: (key: string): void => {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // Nothing was stored.
+    }
+  },
+  setItem: (key: string, value: boolean): void => {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // Kept for this visit only.
+    }
+  }
 };
 
 /** Whether the menu is expanded. Kept across reloads, reset on logout. */

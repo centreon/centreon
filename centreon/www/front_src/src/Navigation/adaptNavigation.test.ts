@@ -243,6 +243,33 @@ describe('getSelectedRoute', () => {
     );
   });
 
+  it.each([
+    [
+      'the entry with the same options',
+      '?p=20201&o=b',
+      '/main.php?p=20201&o=b'
+    ],
+    ['the first entry without options', '?p=20201', '/main.php?p=20201&o=a'],
+    [
+      'the first entry for other options',
+      '?p=20201&o=c',
+      '/main.php?p=20201&o=a'
+    ]
+  ])('finds %s among the entries of a legacy page', (_, search, expected) => {
+    const samePageRoutes = [
+      { label: 'A', route: '/main.php?p=20201&o=a' },
+      { label: 'B', route: '/main.php?p=20201&o=b' }
+    ];
+
+    expect(
+      getSelectedRoute({
+        pathname: '/main.php',
+        routes: samePageRoutes,
+        search
+      })
+    ).toBe(expected);
+  });
+
   it('prefers the longest menu path prefixing the location', () => {
     const nestedRoutes = [
       {
@@ -309,6 +336,43 @@ describe('adaptNavigation edge cases', () => {
       '/main.php?p=502',
       '/main.php?p=50201'
     ]);
+  });
+
+  it('keeps the own URL of a React parent, so its unlisted pages do not highlight its first leaf', () => {
+    const [home] = adaptNavigation({
+      pages: [
+        {
+          children: [
+            {
+              groups: [],
+              is_react: true,
+              label: 'Dashboards',
+              options: null,
+              page: '104',
+              show: true,
+              url: '/home/dashboards'
+            }
+          ],
+          is_react: true,
+          label: 'Home',
+          options: null,
+          page: '1',
+          show: true,
+          url: '/home'
+        } as Page
+      ]
+    });
+    const [dashboards] = home.subRoutes ?? [];
+    const selectedRoute = getSelectedRoute({
+      pathname: '/home/unlisted-page',
+      routes: [home],
+      search: ''
+    });
+
+    expect(home.nonDisplayedRoutes).toEqual(['/home']);
+    expect(dashboards).not.toHaveProperty('nonDisplayedRoutes');
+    expect(selectedRoute).toBe('/home');
+    expect(containsRoute(dashboards, selectedRoute)).toBe(false);
   });
 
   it('omits the icon of an unknown icon key', () => {
