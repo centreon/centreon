@@ -2,6 +2,7 @@ parameters:
     paths:
         - ./src/App/ActivityLogging
         - ./src/App/MonitoringConfiguration
+        - ./src/App/Performance
         - ./src/App/Security
         - ./src/App/Shared
         - ./src/App/Upgrade
@@ -50,6 +51,7 @@ parameters:
               - { type: classNameRegex, value: '#^CentreonLegacy\\#' }
               - { type: classNameRegex, value: '#^CentreonModule\\#' }
               - { type: classNameRegex, value: '#^Pimple\\#' } # the legacy service container
+              - { type: classNameRegex, value: '#^CentreonGraphNg$#' } # legacy global class drawing graphs with rrdtool
               - { type: classNameRegex, value: '#^Core\\#' }
               - { type: classNameRegex, value: '#^EventSubscriber\\#' }
               - { type: classNameRegex, value: '#^Security\\#' }
@@ -95,3 +97,5 @@ parameters:
             - CentreonModule\Infrastructure\Service\CentreonModuleService
             - CentreonModule\Infrastructure\Source\ModuleSource
             - CentreonModule\ServiceProvider
+        App\Performance\Infrastructure\Legacy\LegacyRrdMetricSeriesReader:
+            - CentreonGraphNg
