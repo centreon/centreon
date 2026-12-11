@@ -240,7 +240,8 @@ function getUpgradeTargetVersion(string $lastLegacyVersion): string
 {
     try {
         $process = PhpConsole::process(['bin/console.new', 'centreon:upgrade:target-version']);
-        $process->setTimeout(30);
+        // First new-kernel call after the packages upgrade: a cold cache warmup, kept under Apache's ProxyTimeout (300 s).
+        $process->setTimeout(240);
         $process->run();
         $version = trim($process->getOutput());
         if ($process->isSuccessful() && preg_match('/^\d+\.\d+\.\d+$/D', $version) === 1) {

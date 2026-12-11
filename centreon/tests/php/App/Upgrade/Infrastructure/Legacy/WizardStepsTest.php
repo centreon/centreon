@@ -48,9 +48,6 @@ use Symfony\Component\Process\Process;
 /**
  * The install and upgrade wizard steps, run as the web server runs them: their JSON response drives the wizard.
  *
- * Covers www/install/steps/process/migrateDatabases.php, www/install/step_upgrade/process/process_migrations.php,
- * www/install/step_upgrade/process/process_modules.php and getUpgradeTargetVersion() of www/install/steps/functions.php.
- *
  * Kept under App: app_integration is the only suite with a database, and its configuration stays free of legacy paths.
  * The steps run in their own processes, outside the DAMA transaction: setUp() and tearDown() clean up what they write.
  */

@@ -336,6 +336,7 @@ $template->display('content.tpl');
       try {
         return jQuery.parseJSON(response);
       } catch (e) {
+        console.error(response);
         return fallback;
       }
     }
@@ -370,7 +371,7 @@ $template->display('content.tpl');
           const data = parseResponse(response, {'result': 1, 'msg': 'Unexpected response'});
           if (data['result'] === 0) {
             jQuery('td[name="api.cache"]').html("<span style='color:#88b917;'>" + data['msg'] + '</span>');
-            jQuery('#troubleshoot').hide();
+            jQuery('#troubleshoot').toggle(engineContextFailed);
             jQuery('#next').toggle(!engineContextFailed);
             jQuery('#refresh').toggle(engineContextFailed);
             result = !engineContextFailed;

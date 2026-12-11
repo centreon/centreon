@@ -21,6 +21,9 @@
 
 declare(strict_types=1);
 
+// The bootstrap may print: keep the JSON response clean.
+ob_start();
+
 require_once __DIR__ . '/../../steps/functions.php';
 
 use Adaptation\Log\LoggerUpgrade;
@@ -57,6 +60,7 @@ $logOutput = static function (string $context): void {
         );
     }
 };
+$logOutput('Loading the module services');
 $format = static fn (string $message): string => HtmlSanitizer::createFromString((string) preg_replace('/\s+/', ' ', $message))
     ->sanitize()
     ->getString();
