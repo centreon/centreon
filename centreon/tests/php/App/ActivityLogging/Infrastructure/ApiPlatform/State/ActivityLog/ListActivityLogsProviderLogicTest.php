@@ -67,12 +67,7 @@ use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeHostRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeNotificationContactRepository;
 use Tests\App\Shared\Double\FakeOptionRepository;
 
-/**
- * The provider's own logic, with fakes: how the query parameters become a criteria (or a 400), and the
- * names a listed log shows besides its own (actor, service parents), looked up once per page. The wiring
- * and the wire format are pinned by {@see ListActivityLogsProviderTest}, the SQL by the repositories'
- * integration tests.
- */
+/** Provider logic with fakes: query parameters to criteria, and per-page name lookups. */
 final class ListActivityLogsProviderLogicTest extends TestCase
 {
     private const TYPE_VALUES = '"Command", "TimePeriod", "Contact", "ContactGroup", "Host", "HostGroup", "Service", "ServiceGroup", '
