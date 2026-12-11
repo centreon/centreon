@@ -7374,7 +7374,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ServiceGroup'
       summary: 'Get a service group'
-      description: 'Relations list only what the user can see. `resource_access_rules` is returned on Cloud only.'
+      description: 'Services and resource access rules list only what the user can see. `resource_access_rules` is returned on Cloud only.'
       parameters:
         -
           name: id
@@ -17025,7 +17025,7 @@ components:
           items:
             $ref: '#/components/schemas/ServiceGroupServiceTemplateOutput'
         resource_access_rules:
-          description: 'null, so left out, on-premise'
+          description: 'Cloud only'
           type: array
           items:
             $ref: '#/components/schemas/ServiceGroupResourceAccessRuleOutput'
@@ -17093,7 +17093,7 @@ components:
               items:
                 $ref: '#/components/schemas/ServiceGroupServiceTemplateOutput.jsonld'
             resource_access_rules:
-              description: 'null, so left out, on-premise'
+              description: 'Cloud only'
               type: array
               items:
                 $ref: '#/components/schemas/ServiceGroupResourceAccessRuleOutput.jsonld'
