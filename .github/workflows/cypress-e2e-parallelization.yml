@@ -301,7 +301,7 @@ jobs:
         shell: bash
 
       - name: Cypress end-to-end testing
-        uses: centreon/github-actions/cypress/run@9b4aaecc7c7d7945f1e5ed1992eb5c4d064a8513 # MON-219734-cypress-run
+        uses: centreon/github-actions/cypress-e2e/run@db0a9132c8e4448b140196a6d6d8bf8e44e32f2a # MON-219734-cypress-run
         with:
           working_directory: ${{ inputs.module_name }}/tests/e2e
           feature: ${{ matrix.feature }}
