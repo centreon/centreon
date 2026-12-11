@@ -35,4 +35,4 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 
 ## Relates to
 
-- [logging.md — 14. Logging from Core](../guide/logging.md#14-logging-from-core)
+- [logging.md — Rules](../guide/logging.md#rules)

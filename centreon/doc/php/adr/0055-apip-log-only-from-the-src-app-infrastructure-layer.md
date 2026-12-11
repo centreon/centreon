@@ -55,5 +55,5 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 
 ## Relates to
 
-- [logging.md — 12. Writing authentication events](../guide/logging.md#12-writing-authentication-events)
+- [logging.md — Rules](../guide/logging.md#rules)
 - [vault.md — Vault writes in command handlers](../guide/vault.md)

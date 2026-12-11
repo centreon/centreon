@@ -1,6 +1,6 @@
 # Authentication providers
 
-Centreon ships five authentication providers. This doc gives each one's configuration keys and flow, then digs into the SAML logout behavior every dev trips on. For how auth events are logged, see [`logging.md`](./logging.md).
+Centreon ships five authentication providers. This doc gives each one's configuration keys and flow, then digs into the SAML logout behavior every dev trips on. For how auth events are logged, see [`logging.md`](./logging.md#authentication-events).
 
 ## Table of contents
 

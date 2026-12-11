@@ -33,6 +33,8 @@ plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
 <!-- Work in progress: the guides are being reworked; this list is incomplete. -->
 
 - [HTML escaping](../doc/php/guide/html-escaping.md): escaping values in `www/` output, per context.
+- [Logging](../doc/php/guide/logging.md): which logger, channel and level; upgrade scripts.
+- [Logging pipeline](../doc/php/guide/logging-pipeline.md): the `Adaptation\Log` bridge.
 
 ## Tests
 
