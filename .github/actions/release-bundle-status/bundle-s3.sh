@@ -87,7 +87,8 @@ bundle_s3_update_global() {
     # nothing counts as reported, so a bundle with nothing to build is complete after the last record
     jq --arg kind "$kind" --arg name "$name" --slurpfile section "$section_file" \
        --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
-      .[$kind][$name] = $section[0]
+      (.status == "complete") as $was_complete
+      | .[$kind][$name] = $section[0]
       | .updated_at = $now
       | ([.repos[]?.expected[]?] | unique) as $expected
       | ([.repos[]?.bundle_repos[]?] | unique) as $bundle_repos
@@ -96,7 +97,7 @@ bundle_s3_update_global() {
                      and ($bundle_repos - $reported | length) == 0
                      and ([$expected[] as $c | .components[$c].state] | all(. == "success"))
                    then "complete" else "incomplete" end)
-      | if .status == "complete" and .completed_at == null then .completed_at = $now else . end
+      | if (.status == "complete" or $was_complete) and .completed_at == null then .completed_at = $now else . end
     ' "$work/global.json" > "$work/global.new.json" && jq -e '.status' "$work/global.new.json" > /dev/null \
       || { rm -rf "$work"; echo "::error::Cannot update the $kind.$name section of s3://$BUCKET/$key" >&2; return 1; }
 
