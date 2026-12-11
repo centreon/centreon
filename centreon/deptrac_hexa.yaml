@@ -83,20 +83,5 @@ parameters:
         App\Upgrade\Infrastructure\Legacy\LegacyConnectionFactory:
             - CentreonDB
             - Adaptation\Database\Connection\Model\ConnectionConfig
-<<<<<<< HEAD
-        App\Performance\Infrastructure\Legacy\LegacyRrdMetricSeriesReader:
-=======
-        App\Upgrade\Infrastructure\Legacy\LegacyCacheClearer:
-            - Pimple\Container
-            - CentreonLegacy\Core\Cache\CacheClearer
-            - CentreonLegacy\ServiceProvider
-        App\Upgrade\Infrastructure\Legacy\LegacyModuleRepository:
-            - Pimple\Container
-            - CentreonLegacy\Core\Cache\CacheClearer
-            - CentreonLegacy\ServiceProvider
-            - CentreonModule\Infrastructure\Service\CentreonModuleService
-            - CentreonModule\Infrastructure\Source\ModuleSource
-            - CentreonModule\ServiceProvider
         App\Performance\Infrastructure\Legacy\CentreonGraphNgSource:
->>>>>>> ce8abb9e68 (fix(web): draw charts of metrics with no stored data yet)
             - CentreonGraphNg
