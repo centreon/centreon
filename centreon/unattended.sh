@@ -1635,6 +1635,46 @@ function test_api_connection () {
 }
 #========= end of function test_api_connection()
 
+#========= begin of function export_central_configuration()
+# Generate and move the configuration of the monitoring servers (no reload), so that the
+# restart that follows loads the exported Broker module configuration. Best-effort.
+#
+function export_central_configuration() {
+	log "INFO" "Export the initial monitoring configuration"
+
+	local schemes="http" scheme api_body http_code="000" token=""
+	local -a curl_opts=(--silent --insecure --connect-timeout 10 --max-time 300)
+	# HTTPS first when requested; HTTP stays the fallback when the HTTPS setup was skipped.
+	[[ "$tls" == "enabled" ]] && schemes="https http"
+	api_body=$(mktemp)
+
+	for scheme in $schemes; do
+		http_code=$(curl "${curl_opts[@]}" --output "$api_body" --write-out '%{http_code}' \
+			"${scheme}://${central_ip}/centreon/api/latest/login" \
+			--request POST \
+			--header 'Content-Type: application/json' \
+			--data "{\"security\": {\"credentials\": {\"login\": \"admin\",\"password\": \"${centreon_admin_password}\"}}}") || http_code="000"
+		[ "$http_code" != "000" ] && break
+	done
+	if [ "$http_code" = "200" ]; then
+		token=$(sed -n 's/.*"token":"\([^"]*\)".*/\1/p' "$api_body")
+	fi
+	if [ -z "$token" ]; then
+		rm -f "$api_body"
+		log "WARN" "Could not log in to the Centreon API (HTTP ${http_code}): initial configuration not exported, export it from the web interface with the Restart method"
+		return 0
+	fi
+
+	http_code=$(curl "${curl_opts[@]}" --output "$api_body" --write-out '%{http_code}' \
+		"${scheme}://${central_ip}/centreon/api/latest/configuration/monitoring-servers/generate" \
+		--header "X-AUTH-TOKEN: ${token}") || http_code="000"
+	if [ "$http_code" != "204" ]; then
+		log "WARN" "Initial configuration export failed (HTTP ${http_code}: $(head -c 400 "$api_body" 2>/dev/null | tr -d '\n')), export it from the web interface with the Restart method"
+	fi
+	rm -f "$api_body"
+}
+#========= end of function export_central_configuration()
+
 #========= begin of function play_update_api()
 function play_update_api () {
 	log "INFO" "Install jq binary"
@@ -2300,6 +2340,8 @@ install)
 	if [ "$topology" == "central" ] && [ "$wizard_autoplay" == "true" ]; then
 		# Services started during the package install never read the conf.pm and gorgone
 		# files the wizard wrote; restart the centreon target (cbd, centengine, gorgoned, centreontrapd).
+		# The first export goes before it: an engine reload does not load the Broker module configuration.
+		export_central_configuration
 		restart_centreon_process
 		if [[ "$tls" == "enabled" ]]; then
 			log "INFO" "Log in to Centreon web interface via the URL: https://$central_ip/centreon"
