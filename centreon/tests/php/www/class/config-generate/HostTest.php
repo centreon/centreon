@@ -141,3 +141,38 @@ it('writes each attribute of a host on a single line', function (): void {
         . "}\n"
     );
 });
+
+it('keeps the hosts and names read at the start of the export when loading a batch', function (): void {
+    // Host 2 was renamed and host 3 disabled during the export, host 4 was deleted.
+    $statement = $this->createMock(PDOStatement::class);
+    $statement->method('fetchAll')->willReturn([
+        1 => ['host_name' => 'alpha', 'host_address' => '10.0.0.1'],
+        2 => ['host_name' => 'renamed', 'host_address' => '10.0.0.2'],
+        3 => ['host_name' => 'gamma', 'host_address' => '10.0.0.3', 'host_activate' => '0'],
+    ]);
+    $db = $this->createMock(PDO::class);
+    $db->expects($this->once())
+        ->method('prepare')
+        ->with($this->logicalNot($this->logicalOr(
+            $this->stringContains('host_activate'),
+            $this->stringContains('nagios_server_id')
+        )))
+        ->willReturn($statement);
+    $backend = (new ReflectionClass(Backend::class))->newInstanceWithoutConstructor();
+    $backend->db = $db;
+    (new ReflectionProperty(Host::class, 'backend_instance'))->setValue($this->host, $backend);
+    (new ReflectionProperty(Host::class, 'hosts'))->setValue($this->host, [
+        1 => ['host_id' => 1, 'host_name' => 'alpha'],
+        2 => ['host_id' => 2, 'host_name' => 'beta'],
+        3 => ['host_id' => 3, 'host_name' => 'gamma'],
+        4 => ['host_id' => 4, 'host_name' => 'delta'],
+    ]);
+
+    $keptHostIds = ($this->callPrivate)('loadHostRows', [1, 2, 3, 4]);
+
+    $hosts = (new ReflectionProperty(Host::class, 'hosts'))->getValue($this->host);
+    expect($keptHostIds)->toBe([1, 2, 3])
+        ->and(array_keys($hosts))->toBe([1, 2, 3])
+        ->and(array_column($hosts, 'host_name'))->toBe(['alpha', 'beta', 'gamma'])
+        ->and($hosts[2]['host_address'])->toBe('10.0.0.2');
+});
