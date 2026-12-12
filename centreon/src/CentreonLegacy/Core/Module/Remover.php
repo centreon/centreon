@@ -21,6 +21,9 @@
 
 namespace CentreonLegacy\Core\Module;
 
+use Adaptation\Log\LoggerUpgrade;
+use Composer\InstalledVersions;
+
 class Remover extends Module
 {
     /**
@@ -32,6 +35,17 @@ class Remover extends Module
         $this->removeSqlFiles();
         $this->removePhpFiles(false);
         $this->removeModuleConfiguration();
+        // Only once the row is gone: a module still installed keeps its history.
+        try {
+            $this->forgetUpgradeHistory();
+        } catch (\Throwable $exception) {
+            // Removed anyway: the next installation forgets this history.
+            LoggerUpgrade::create()->error(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                \sprintf('Cannot forget the upgrade history of the removed "%s" module', $this->moduleName),
+                $exception
+            );
+        }
 
         return true;
     }
