@@ -15,6 +15,7 @@ const routeMap = {
   install: '/install/install.php',
   login: '/login',
   logout: '/logout',
+  monitoringComments: '/monitoring/comments',
   notAllowedPage: '/not-allowed',
   pollerList: '/main.php?p=60901',
   pollerWizard: '/poller-wizard/1',

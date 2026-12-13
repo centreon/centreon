@@ -1,0 +1,256 @@
+import { getRequestCalls, waitForRequest } from '@test-setup/api';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import {
+  labelAdd,
+  labelAddComment,
+  labelCommentAdditionRequested,
+  labelCommentText,
+  labelDiscard,
+  labelDiscardChangesTitle,
+  labelInvalidCommentLink,
+  labelKeepOnRestart,
+  labelNotAllowedToComment,
+  labelSelectHosts,
+  labelSelectServices
+} from '../translatedLabels';
+import initialize, { addRefusedMessage } from './initialize';
+
+const openForm = async (
+  props: Parameters<typeof initialize>[0] = {}
+): Promise<void> => {
+  initialize(props);
+  await waitForRequest('@getComments');
+
+  await userEvent.click(await screen.findByRole('button', { name: labelAdd }));
+  await screen.findByText(labelAddComment);
+};
+
+const pickHost = async (name: string): Promise<void> => {
+  await userEvent.click(screen.getByLabelText(labelSelectHosts));
+  await waitForRequest('@getHostChoices');
+  await userEvent.click(await screen.findByRole('option', { name }));
+  // A multiple selection keeps its options open: closed to reach the next field.
+  await userEvent.click(screen.getByText(labelAddComment));
+};
+
+// Resolves with the search the selector sent for what was typed.
+const pickService = async (name: string): Promise<string | null> => {
+  await userEvent.type(screen.getByLabelText(labelSelectServices), 'http');
+  // The first request may leave on focus, before anything is typed.
+  await waitFor(() => {
+    expect(
+      getRequestCalls('@getServiceChoices').some(({ request }) =>
+        request.url.searchParams.has('name[lk]')
+      )
+    ).toBe(true);
+  });
+  await userEvent.click(await screen.findByRole('option', { name }));
+  await userEvent.click(screen.getByText(labelAddComment));
+
+  return (
+    getRequestCalls('@getServiceChoices')
+      .map(({ request }) => request.url.searchParams.get('name[lk]'))
+      .findLast((value) => value !== null) ?? null
+  );
+};
+
+const getSubmitButton = (): HTMLElement => screen.getByTestId('submit-comment');
+
+export default () => {
+  describe('Add form: ', () => {
+    it('adds the comment to the resources picked, on one line', async () => {
+      await openForm();
+
+      await pickHost('web-01');
+      await userEvent.type(
+        screen.getByLabelText(labelCommentText),
+        'Disk replaced{enter}by the vendor'
+      );
+      await userEvent.click(getSubmitButton());
+
+      const { request } = await waitForRequest('@addComments');
+      expect(request.body).toEqual({
+        persistent: true,
+        resources: [{ host_id: 10 }],
+        text: 'Disk replaced by the vendor'
+      });
+      expect(
+        await screen.findByText(labelCommentAdditionRequested)
+      ).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+      });
+    });
+
+    it('cannot be sent without a resource or without a text', async () => {
+      await openForm();
+
+      expect(getSubmitButton()).toBeDisabled();
+
+      await userEvent.type(screen.getByLabelText(labelCommentText), 'Note');
+      await waitFor(() => {
+        expect(getSubmitButton()).toBeDisabled();
+      });
+
+      await pickHost('web-01');
+      await waitFor(() => {
+        expect(getSubmitButton()).toBeEnabled();
+      });
+    });
+
+    it('offers only the kind of resource the user may comment', async () => {
+      await openForm({ canCommentServices: false });
+
+      expect(screen.getByLabelText(labelSelectHosts)).toBeInTheDocument();
+      expect(
+        screen.queryByLabelText(labelSelectServices)
+      ).not.toBeInTheDocument();
+    });
+
+    it('asks before discarding a started comment', async () => {
+      await openForm();
+
+      await userEvent.type(screen.getByLabelText(labelCommentText), 'Draft');
+      await userEvent.keyboard('{Escape}');
+
+      expect(
+        await screen.findByText(labelDiscardChangesTitle)
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: labelDiscard }));
+
+      await waitFor(() => {
+        expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+      });
+    });
+
+    it('opens on the service a deep link names', async () => {
+      initialize({
+        search: '?mode=add&host_id=10&service_id=20&name=web-01%20%2F%20HTTP'
+      });
+
+      expect(await screen.findByText(labelAddComment)).toBeInTheDocument();
+      expect(screen.getByText('web-01 / HTTP')).toBeInTheDocument();
+      // Read once: a reload does not open the form again.
+      expect(window.location.search).toBe('');
+
+      await userEvent.type(screen.getByLabelText(labelCommentText), 'Check');
+      await userEvent.click(getSubmitButton());
+
+      const { request } = await waitForRequest('@addComments');
+      expect(request.body).toEqual({
+        persistent: true,
+        resources: [{ host_id: 10, service_id: 20 }],
+        text: 'Check'
+      });
+    });
+    it('adds the comment to hosts and services alike, not persistent when unchecked', async () => {
+      await openForm();
+
+      await pickHost('web-01');
+      const typedSearch = await pickService('web-01 / HTTP');
+      await userEvent.click(screen.getByLabelText(labelKeepOnRestart));
+      await userEvent.type(screen.getByLabelText(labelCommentText), 'Check');
+      await userEvent.click(getSubmitButton());
+
+      // The selector filters with the operator the API takes.
+      expect(typedSearch).toBe('http');
+      const { request } = await waitForRequest('@addComments');
+      expect(request.body).toEqual({
+        persistent: false,
+        resources: [{ host_id: 10 }, { host_id: 10, service_id: 20 }],
+        text: 'Check'
+      });
+    });
+
+    it('keeps the form and what was typed when the add is refused', async () => {
+      await openForm({ addFailsWith: 422 });
+
+      await pickHost('web-01');
+      await userEvent.type(screen.getByLabelText(labelCommentText), 'Kept');
+      await userEvent.click(getSubmitButton());
+
+      await waitForRequest('@addComments');
+      expect(await screen.findByText(addRefusedMessage)).toBeInTheDocument();
+      expect(screen.getByText(labelAddComment)).toBeInTheDocument();
+      expect(screen.getByLabelText(labelCommentText)).toHaveValue('Kept');
+      expect(
+        screen.queryByText(labelCommentAdditionRequested)
+      ).not.toBeInTheDocument();
+    });
+
+    it('does not open on a deep link the user may not use', async () => {
+      initialize({
+        canWrite: false,
+        search: '?mode=add&host_id=10&name=web-01'
+      });
+      await waitForRequest('@getComments');
+      await screen.findByText('Disk replaced');
+
+      expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+      // Consumed all the same.
+      expect(window.location.search).toBe('');
+    });
+
+    it('does not open on a service for a user commenting only hosts', async () => {
+      initialize({
+        canCommentServices: false,
+        search: '?mode=add&host_id=10&service_id=20&name=web-01%20%2F%20HTTP'
+      });
+      await waitForRequest('@getComments');
+      await screen.findByText('Disk replaced');
+
+      expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+      expect(getRequestCalls('@addComments')).toHaveLength(0);
+    });
+    it('opens on the host a deep link names, once the rights have arrived', async () => {
+      const { grantPermissions } = initialize({
+        permissionsArriveLater: true,
+        search: '?mode=add&host_id=10&name=web-01'
+      });
+      await waitForRequest('@getComments');
+
+      // Kept until the rights are known.
+      expect(window.location.search).not.toBe('');
+      grantPermissions();
+
+      expect(await screen.findByText(labelAddComment)).toBeInTheDocument();
+      expect(window.location.search).toBe('');
+      await userEvent.type(screen.getByLabelText(labelCommentText), 'Check');
+      await userEvent.click(getSubmitButton());
+
+      const { request } = await waitForRequest('@addComments');
+      expect(request.body).toEqual({
+        persistent: true,
+        resources: [{ host_id: 10 }],
+        text: 'Check'
+      });
+    });
+
+    it('opens no form on a link whose service it cannot read', async () => {
+      // The service id a legacy page leaves empty for a service not monitored
+      // yet: the link must not become one to the host.
+      initialize({ search: '?mode=add&host_id=10&service_id=&name=web-01' });
+      await waitForRequest('@getComments');
+
+      expect(
+        await screen.findByText(labelInvalidCommentLink)
+      ).toBeInTheDocument();
+      expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+    });
+
+    it('tells a user following a deep link they may not use why no form opens', async () => {
+      initialize({
+        canCommentHosts: false,
+        search: '?mode=add&host_id=10&name=web-01'
+      });
+      await waitForRequest('@getComments');
+
+      expect(
+        await screen.findByText(labelNotAllowedToComment)
+      ).toBeInTheDocument();
+      expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+    });
+  });
+};
