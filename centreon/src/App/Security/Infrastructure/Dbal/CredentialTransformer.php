@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Dbal;
 
+use App\Monitoring\Domain\Security\CommentPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\AgentConfigurationPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\CommandPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ConnectorPermissionEnum;
@@ -96,6 +97,8 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_CONFIGURATION_USERS_CONTACTS__USERS_RW' => NotificationContactPermissionEnum::CanReadAndWrite->value,
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_R' => TimePeriodPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_RW' => TimePeriodPermissionEnum::CanReadAndWrite->value,
+        'ROLE_MONITORING_DOWNTIMES_COMMENTS_R' => CommentPermissionEnum::CanRead->value,
+        'ROLE_MONITORING_DOWNTIMES_COMMENTS_RW' => CommentPermissionEnum::CanReadAndWrite->value,
     ];
 
     /**
@@ -113,6 +116,9 @@ final readonly class CredentialTransformer implements TransformerInterface
         'manage_discovery_commands' => CommandPermissionEnum::CanReadAndWriteDiscovery->value,
         'see_miscellaneous_commands' => CommandPermissionEnum::CanReadMiscellaneous->value,
         'manage_miscellaneous_commands' => CommandPermissionEnum::CanReadAndWriteMiscellaneous->value,
+        // comments
+        'host_comment' => CommentPermissionEnum::CanCommentHosts->value,
+        'service_comment' => CommentPermissionEnum::CanCommentServices->value,
     ];
 
     /**

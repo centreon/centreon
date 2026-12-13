@@ -1,6 +1,7 @@
 parameters:
     paths:
         - ./src/App/ActivityLogging
+        - ./src/App/Monitoring
         - ./src/App/MonitoringConfiguration
         - ./src/App/Security
         - ./src/App/Shared

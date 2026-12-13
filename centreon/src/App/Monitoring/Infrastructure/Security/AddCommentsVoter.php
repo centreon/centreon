@@ -1,0 +1,77 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace App\Monitoring\Infrastructure\Security;
+
+use App\Monitoring\Domain\Security\CommentActionEnum;
+use App\Monitoring\Domain\Security\CommentPermissionEnum;
+use App\Monitoring\Infrastructure\ApiPlatform\Resource\Comment\AddCommentsInput;
+use App\Security\Domain\Aggregate\Permission;
+use App\Security\Infrastructure\Security\CredentialUser;
+use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Component\Security\Core\Authorization\Voter\Vote;
+use Symfony\Component\Security\Core\Authorization\Voter\Voter;
+use Webmozart\Assert\Assert;
+
+/**
+ * Commenting needs the comments menu in read and write mode, plus the action right of each kind of resource
+ * commented: commenting a host and a service at once needs both rights.
+ *
+ * @extends Voter<value-of<CommentActionEnum>, AddCommentsInput>
+ */
+final class AddCommentsVoter extends Voter
+{
+    protected function supports(string $attribute, mixed $subject): bool
+    {
+        return CommentActionEnum::tryFrom($attribute) === CommentActionEnum::Add && $subject instanceof AddCommentsInput;
+    }
+
+    protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
+    {
+        Assert::isInstanceOf($subject, AddCommentsInput::class);
+
+        $user = $token->getUser();
+        if (! $user instanceof CredentialUser) {
+            $vote?->addReason('The user is not logged in.');
+
+            return false;
+        }
+
+        $required = [CommentPermissionEnum::CanReadAndWrite];
+        foreach ($subject->resources as $resource) {
+            $required[] = $resource->serviceId === null
+                ? CommentPermissionEnum::CanCommentHosts
+                : CommentPermissionEnum::CanCommentServices;
+        }
+
+        foreach (array_unique($required, SORT_REGULAR) as $permission) {
+            if (! $user->credential->isPermissionGranted(new Permission($permission->value))) {
+                $vote?->addReason(sprintf('The user has not the "%s" permission.', $permission->value));
+
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

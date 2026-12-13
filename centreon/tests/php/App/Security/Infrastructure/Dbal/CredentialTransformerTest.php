@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Infrastructure\Dbal;
 
+use App\Monitoring\Domain\Security\CommentPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostSeverityPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum;
@@ -170,6 +171,61 @@ final class CredentialTransformerTest extends TestCase
         ];
     }
 
+    #[DataProvider('commentsTopologyProvider')]
+    public function testCommentsTopologyGrantsCommentPermissions(
+        string $topology,
+        CommentPermissionEnum $expectedPermission,
+        CommentPermissionEnum $notExpectedPermission,
+    ): void {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, topologyPermissions: [$topology]);
+
+        self::assertTrue($credential->isPermissionGranted(new Permission($expectedPermission->value)));
+        self::assertFalse($credential->isPermissionGranted(new Permission($notExpectedPermission->value)));
+    }
+
+    /**
+     * @return iterable<string, array{string, CommentPermissionEnum, CommentPermissionEnum}>
+     */
+    public static function commentsTopologyProvider(): iterable
+    {
+        yield 'read' => [
+            'ROLE_MONITORING_DOWNTIMES_COMMENTS_R',
+            CommentPermissionEnum::CanRead,
+            CommentPermissionEnum::CanReadAndWrite,
+        ];
+
+        yield 'read/write' => [
+            'ROLE_MONITORING_DOWNTIMES_COMMENTS_RW',
+            CommentPermissionEnum::CanReadAndWrite,
+            CommentPermissionEnum::CanRead,
+        ];
+    }
+
+    /**
+     * The legacy comment action rules grant the right to comment each kind of resource.
+     */
+    #[DataProvider('commentActionRuleProvider')]
+    public function testCommentActionRulesGrantTheRightOfTheirKindOfResource(
+        string $actionRule,
+        CommentPermissionEnum $expectedPermission,
+        CommentPermissionEnum $notExpectedPermission,
+    ): void {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, actionRules: [$actionRule]);
+
+        self::assertTrue($credential->isPermissionGranted(new Permission($expectedPermission->value)));
+        self::assertFalse($credential->isPermissionGranted(new Permission($notExpectedPermission->value)));
+    }
+
+    /**
+     * @return iterable<string, array{string, CommentPermissionEnum, CommentPermissionEnum}>
+     */
+    public static function commentActionRuleProvider(): iterable
+    {
+        yield 'hosts' => ['host_comment', CommentPermissionEnum::CanCommentHosts, CommentPermissionEnum::CanCommentServices];
+
+        yield 'services' => ['service_comment', CommentPermissionEnum::CanCommentServices, CommentPermissionEnum::CanCommentHosts];
+    }
+
     public function testResourceAccessManagementReadWriteTopologyGrantsTheRulePermission(): void
     {
         $granted = $this->transform(
@@ -195,8 +251,9 @@ final class CredentialTransformerTest extends TestCase
 
     /**
      * @param list<string> $topologyPermissions
+     * @param list<string> $actionRules
      */
-    private function transform(bool $contactAdmin, bool $isCloudAdmin, array $topologyPermissions = []): Credential
+    private function transform(bool $contactAdmin, bool $isCloudAdmin, array $topologyPermissions = [], array $actionRules = []): Credential
     {
         /** @var RowTypeAlias $row */
         $row = [
@@ -206,7 +263,7 @@ final class CredentialTransformerTest extends TestCase
             'c_active' => '1',
             'is_cloud_admin' => $isCloudAdmin,
             'topology_permissions' => $topologyPermissions,
-            'action_rules' => [],
+            'action_rules' => $actionRules,
         ];
 
         return (new CredentialTransformer())->transform($row);
