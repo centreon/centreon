@@ -15,7 +15,14 @@ import i18next from 'i18next';
 import { createStore, Provider } from 'jotai';
 import { HttpResponse } from 'msw';
 import { initReactI18next } from 'react-i18next';
-import { BrowserRouter as Router } from 'react-router';
+import {
+  createBrowserRouter,
+  type DataRouter,
+  Route,
+  RouterProvider,
+  Routes,
+  useLocation
+} from 'react-router';
 
 import Comments from '..';
 import {
@@ -71,6 +78,29 @@ interface Props {
   // The columns chosen, in the order they were chosen.
   selectedColumns?: Array<string>;
 }
+
+// As the application renders its pages (Main/Provider, components/ReactRouter):
+// in a data router, through routes given the pathname only, so the page sees
+// a router location without the query string.
+const PageRoutes = (): JSX.Element => {
+  const { pathname } = useLocation();
+
+  return (
+    <Routes location={pathname}>
+      <Route
+        element={
+          <div style={{ height: '100vh' }}>
+            <Comments />
+          </div>
+        }
+        path="*"
+      />
+    </Routes>
+  );
+};
+
+// The router of the previous test, which still listens to the history.
+let router: DataRouter | null = null;
 
 export const deleteRefusedMessage =
   'The commands could not be handed to the engines.';
@@ -225,18 +255,17 @@ const initialize = ({
     defaultOptions: { queries: { gcTime: 0, retry: false } }
   });
 
+  router?.dispose();
+  router = createBrowserRouter([{ Component: PageRoutes, path: '*' }]);
+
   const renderResult = render(
-    <Router>
-      <SnackbarProvider>
-        <QueryClientProvider client={queryClient}>
-          <Provider store={store}>
-            <div style={{ height: '100vh' }}>
-              <Comments />
-            </div>
-          </Provider>
-        </QueryClientProvider>
-      </SnackbarProvider>
-    </Router>
+    <SnackbarProvider>
+      <QueryClientProvider client={queryClient}>
+        <Provider store={store}>
+          <RouterProvider router={router} />
+        </Provider>
+      </QueryClientProvider>
+    </SnackbarProvider>
   );
 
   return { ...renderResult, grantPermissions };

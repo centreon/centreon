@@ -16,7 +16,14 @@ import type { RenderResult } from '@testing-library/react';
 import i18next from 'i18next';
 import { createStore, Provider } from 'jotai';
 import { initReactI18next } from 'react-i18next';
-import { BrowserRouter as Router } from 'react-router';
+import {
+  createBrowserRouter,
+  type DataRouter,
+  Route,
+  RouterProvider,
+  Routes,
+  useLocation
+} from 'react-router';
 
 import Downtimes from '..';
 import {
@@ -88,6 +95,29 @@ interface Props {
   // The time zone of the user.
   timezone?: string;
 }
+
+// As the application renders its pages (Main/Provider, components/ReactRouter):
+// in a data router, through routes given the pathname only, so the page sees
+// a router location without the query string.
+const PageRoutes = (): JSX.Element => {
+  const { pathname } = useLocation();
+
+  return (
+    <Routes location={pathname}>
+      <Route
+        element={
+          <div style={{ height: '100vh' }}>
+            <Downtimes />
+          </div>
+        }
+        path="*"
+      />
+    </Routes>
+  );
+};
+
+// The router of the previous test, which still listens to the history.
+let router: DataRouter | null = null;
 
 export const cancelRefusedMessages = {
   403: 'You are not allowed to cancel this downtime',
@@ -276,18 +306,17 @@ const initialize = ({
     defaultOptions: { queries: { gcTime: 0, retry: false, staleTime } }
   });
 
+  router?.dispose();
+  router = createBrowserRouter([{ Component: PageRoutes, path: '*' }]);
+
   const renderResult = render(
-    <Router>
-      <SnackbarProvider>
-        <QueryClientProvider client={queryClient}>
-          <Provider store={store}>
-            <div style={{ height: '100vh' }}>
-              <Downtimes />
-            </div>
-          </Provider>
-        </QueryClientProvider>
-      </SnackbarProvider>
-    </Router>
+    <SnackbarProvider>
+      <QueryClientProvider client={queryClient}>
+        <Provider store={store}>
+          <RouterProvider router={router} />
+        </Provider>
+      </QueryClientProvider>
+    </SnackbarProvider>
   );
 
   return { ...renderResult, grantPermissions, receiveDefaults };

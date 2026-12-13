@@ -226,6 +226,14 @@ Given('that you have to go to the downtime page', () => {
 const downtimeRowCheckbox = (name: string): Cypress.Chainable =>
   cy.contains('tr, [role="row"]', name).find('input[type="checkbox"]').first();
 
+// The listing selects a row on the click of its checkbox cell and prevents
+// the click's default: the native input stays unchecked, the checkbox shows
+// the selection.
+const selectDowntimeRow = (alias: string): void => {
+  cy.get(alias).click();
+  cy.get(alias).parent().should('have.class', 'Mui-checked');
+};
+
 // The engine applies a cancellation asynchronously: reload until the rows are
 // gone. Absence only counts on a loaded listing: rows that can be selected, or
 // the empty state.
@@ -263,8 +271,7 @@ When('I search for the resource currently "In Downtime" in the list', () => {
 });
 
 Then('the user starts downtime configuration on the resource', () => {
-  cy.get('@serviceInDT').check();
-  cy.get('@serviceInDT').should('be.checked');
+  selectDowntimeRow('@serviceInDT');
 });
 
 Then('the user cancels the downtime configuration', () => {
@@ -359,11 +366,8 @@ When('I search for the resources currently "In Downtime" in the list', () => {
 });
 
 Then('the user starts downtime configuration on the resources', () => {
-  cy.get('@serviceInDT').check();
-  cy.get('@serviceInDT').should('be.checked');
-
-  cy.get('@secondServiceInDT').check();
-  cy.get('@secondServiceInDT').should('be.checked');
+  selectDowntimeRow('@serviceInDT');
+  selectDowntimeRow('@secondServiceInDT');
 });
 
 Then('the lines disappears from the listing', () => {

@@ -8,7 +8,6 @@ import {
 
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
 
 import { namedChoicesDecoder, serviceChoicesDecoder } from '../api/decoders';
 import {
@@ -17,6 +16,7 @@ import {
 } from '../api/endpoints';
 import { labelRightsNotLoaded } from '../translatedLabels';
 import { type AddFormDeepLink, readAddFormDeepLink } from '../utils';
+import { useAddressSearchParams } from './useAddressSearchParams';
 
 const addFormParameters = ['mode', 'host_id', 'service_id', 'name'];
 
@@ -94,7 +94,7 @@ export const useAddFormDeepLink = ({
 }: Props): AddFormDeepLinkState => {
   const { t } = useTranslation();
   const { showWarningMessage } = useSnackbar();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useAddressSearchParams();
   // The address a link was last read from: until the router hands the
   // address without it, a render for another reason must not read it again.
   const handledRef = useRef<string | null>(null);
@@ -145,7 +145,7 @@ export const useAddFormDeepLink = ({
     }
 
     const timer = setTimeout(() => {
-      setSearchParams(withoutParameters(addFormParameters), { replace: true });
+      setSearchParams(withoutParameters(addFormParameters));
       showWarningMessage(t(labelRightsNotLoaded));
     }, rightsTimeoutMs);
 
@@ -181,8 +181,7 @@ export const useAddFormDeepLink = ({
       withoutParameters([
         ...filterKeys,
         ...(opensForm ? addFormParameters : [])
-      ]),
-      { replace: true }
+      ])
     );
 
     if (filterKeys.length > 0) {
