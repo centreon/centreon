@@ -25,8 +25,8 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaUsageKindEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\MediaFolderCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalMediaFolderRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\MediaFolderTransformer;
@@ -113,6 +113,39 @@ final class DbalMediaFolderRepositoryTest extends KernelTestCase
         self::assertNull($this->repository->findOneInUserFolders(new MediaDirectoryId($systemId), $restricted), 'A system folder is in every scope, never managed.');
         self::assertNull($this->repository->findOneInUserFolders(new MediaDirectoryId($systemId), TestActingUsers::unrestricted()));
         self::assertNull($this->repository->findOneInUserFolders(new MediaDirectoryId(2_100_000_000), TestActingUsers::unrestricted()));
+    }
+
+    public function testALegacyFolderKeepsItsDirectoryApartFromItsName(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => "Brand-{$this->tag}", 'dir_alias' => "brand_dir-{$this->tag}"]);
+        $folderId = (int) $this->connection->lastInsertId();
+
+        $folder = $this->repository->findOneInUserFolders(new MediaDirectoryId($folderId), TestActingUsers::unrestricted());
+
+        self::assertInstanceOf(MediaFolder::class, $folder);
+        self::assertSame("Brand-{$this->tag}", $folder->name->value);
+        self::assertSame("brand_dir-{$this->tag}", $folder->directory->value);
+        self::assertSame($folderId, $this->repository->findOneByName(new MediaDirectory("brand_dir-{$this->tag}"))?->id()->value);
+    }
+
+    public function testAFolderWhoseDirectoryIsASystemOneIsNotManaged(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => "Maps-{$this->tag}", 'dir_alias' => 'centreon-map']);
+        $folderId = (int) $this->connection->lastInsertId();
+
+        self::assertNull($this->repository->findOneInUserFolders(new MediaDirectoryId($folderId), TestActingUsers::unrestricted()));
+    }
+
+    public function testLockHoldsAnExistingOrUnknownFolderWithoutFailing(): void
+    {
+        $folderId = $this->insertFolder("locked-{$this->tag}");
+        $this->connection->beginTransaction();
+
+        $this->repository->lock(new MediaDirectoryId($folderId));
+        $this->repository->lock(new MediaDirectoryId(2_100_000_000));
+
+        $this->connection->rollBack();
+        self::assertSame($folderId, $this->repository->findOneByName(new MediaDirectory("locked-{$this->tag}"))?->id()->value);
     }
 
     public function testFindOneByNameComparesWithoutRegardToCase(): void

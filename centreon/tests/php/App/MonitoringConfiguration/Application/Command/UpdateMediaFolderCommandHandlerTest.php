@@ -27,7 +27,8 @@ use App\MonitoringConfiguration\Application\Command\UpdateMediaFolderCommand;
 use App\MonitoringConfiguration\Application\Command\UpdateMediaFolderCommandHandler;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
+use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
@@ -172,7 +173,7 @@ final class UpdateMediaFolderCommandHandlerTest extends TestCase
     {
         $this->storage->directories['brands'] = true;
 
-        $this->expectException(MediaFolderAlreadyExistsException::class);
+        $this->expectException(MediaDirectoryOnDiskException::class);
 
         try {
             ($this->handler)($this->command(name: 'brands'));

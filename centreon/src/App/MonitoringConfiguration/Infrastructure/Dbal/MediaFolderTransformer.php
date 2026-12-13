@@ -25,7 +25,7 @@ namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
@@ -44,6 +44,7 @@ final readonly class MediaFolderTransformer implements TransformerInterface
             id: new MediaDirectoryId((int) $from['id']),
             name: new MediaDirectory($from['name']),
             comment: $from['comment'],
+            directory: new MediaDirectory($from['directory'] ?? $from['name']),
         );
     }
 }

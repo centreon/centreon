@@ -35,7 +35,9 @@ final readonly class MediaName
 {
     public const MIN_LENGTH = 1;
     public const MAX_LENGTH = 255;
-    public const BASE_NAME_PATTERN = '/^[a-zA-Z0-9_-]+$/';
+
+    // D: "$" must not match before a trailing newline
+    public const BASE_NAME_PATTERN = '/^[a-zA-Z0-9_-]+$/D';
 
     /**
      * Letters with diacritics are replaced by their plain letter, as legacy did, so that `Écran.png` keeps
@@ -91,6 +93,17 @@ final readonly class MediaName
             && MediaExtensionEnum::fromFilename($filename) instanceof MediaExtensionEnum
             && preg_match(self::BASE_NAME_PATTERN, mb_substr($filename, 0, $position)) === 1
             && mb_strlen($filename) <= self::MAX_LENGTH;
+    }
+
+    /**
+     * Whether the stored name names a file of its folder, and nothing else: legacy let some through that hold a
+     * path, which no file operation may follow.
+     */
+    public function isPlainFileName(): bool
+    {
+        return basename(str_replace('\\', '/', $this->value)) === $this->value
+            && ! in_array($this->value, ['.', '..'], true)
+            && ! str_contains($this->value, "\0");
     }
 
     /**

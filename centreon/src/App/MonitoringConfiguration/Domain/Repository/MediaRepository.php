@@ -58,12 +58,13 @@ interface MediaRepository
 
     /**
      * The media of that file name in the folder, whoever asks. File names are compared as the file system
-     * compares them: with regard to case.
+     * compares them: with regard to case. Read as last committed, not as the transaction first saw it, so that a
+     * check made once the folder is locked sees what a concurrent write just stored.
      */
     public function findOneByName(MediaDirectoryId $folderId, MediaName $name): ?Media;
 
     /**
-     * What references each media, for the ids that exist.
+     * What references each media: every requested id is in the result, with no reference for an unused or unknown media.
      *
      * @param Collection<MediaId> $ids
      *

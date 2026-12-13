@@ -24,7 +24,8 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Application\Command;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
+use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\ReservedMediaFolderNameException;
@@ -34,7 +35,9 @@ use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\NoValue;
 
 /**
- * The directory is renamed last, so that a failure to rename it rolls the database back.
+ * The directory is renamed last, so that a failure to rename it rolls the database back. A failure of the commit
+ * itself, after this handler returns, is not covered: the folder keeps its former name while its directory has
+ * the new one, until it is renamed again.
  */
 #[AsCommandHandler]
 final readonly class UpdateMediaFolderCommandHandler
@@ -49,6 +52,7 @@ final readonly class UpdateMediaFolderCommandHandler
      * @throws MediaFolderNotFoundException
      * @throws ReservedMediaFolderNameException
      * @throws MediaFolderAlreadyExistsException
+     * @throws MediaDirectoryOnDiskException
      */
     public function __invoke(UpdateMediaFolderCommand $command): void
     {
@@ -58,6 +62,7 @@ final readonly class UpdateMediaFolderCommandHandler
         }
 
         $formerName = $folder->name;
+        $formerDirectory = $folder->directory;
         if ($command->name instanceof MediaDirectory && ! $command->name->equals($formerName)) {
             if ($command->name->isSystem()) {
                 throw new ReservedMediaFolderNameException($command->name);
@@ -77,8 +82,8 @@ final readonly class UpdateMediaFolderCommandHandler
 
         $this->folderRepository->update($folder);
 
-        if (! $folder->name->equals($formerName)) {
-            $this->storage->renameDirectory($formerName, $folder->name);
+        if (! $folder->directory->equals($formerDirectory)) {
+            $this->storage->renameDirectory($formerDirectory, $folder->directory);
         }
     }
 }

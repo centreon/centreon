@@ -26,10 +26,10 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaUsageKindEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\MediaCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalMediaRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\MediaTransformer;
@@ -225,6 +225,30 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         self::assertSame($this->defaultDirId, $media->directoryId->value);
         self::assertSame("dir-{$this->tag}", $media->directory->value);
         self::assertSame('A comment', $media->comment);
+    }
+
+    public function testALegacyFolderGivesItsDirectoryToTheFileAndItsNameToTheFolder(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => "Brand-{$this->tag}", 'dir_alias' => "brand_dir-{$this->tag}"]);
+        $dirId = (int) $this->connection->lastInsertId();
+        $imgId = $this->insertMedia("legacy-{$this->tag}.png", $dirId);
+
+        $media = $this->repository->findOneInUserFolders(new MediaId($imgId), TestActingUsers::unrestricted());
+
+        self::assertInstanceOf(Media::class, $media);
+        self::assertSame("brand_dir-{$this->tag}", $media->directory->value);
+        self::assertSame("Brand-{$this->tag}", $media->folderName->value);
+    }
+
+    public function testAFolderWithoutAliasKeepsItsNameAsDirectory(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => "noalias-{$this->tag}", 'dir_alias' => '']);
+        $dirId = (int) $this->connection->lastInsertId();
+        $imgId = $this->insertMedia("plain-{$this->tag}.png", $dirId);
+
+        $media = $this->repository->findOneInUserFolders(new MediaId($imgId), TestActingUsers::unrestricted());
+
+        self::assertSame("noalias-{$this->tag}", $media?->directory->value);
     }
 
     public function testFindOneInUserFoldersHidesAMediaOfAFolderNotGranted(): void

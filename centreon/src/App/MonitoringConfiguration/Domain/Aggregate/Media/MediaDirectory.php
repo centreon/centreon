@@ -33,6 +33,9 @@ final readonly class MediaDirectory
 {
     public const MAX_LENGTH = 255;
 
+    // D: "$" must not match before a trailing newline
+    public const PATTERN = '/^[a-zA-Z0-9_-]+$/D';
+
     /**
      * Folders holding the media shipped with Centreon (dashboards, MAP, connectors). A user subject to
      * ACL can always read them, whatever their image folder access, which is why the folder
@@ -47,7 +50,7 @@ final readonly class MediaDirectory
     ) {
         Assert::stringNotEmpty($value);
         Assert::maxLength($value, self::MAX_LENGTH);
-        Assert::regex($value, '/^[a-zA-Z0-9_-]+$/');
+        Assert::regex($value, self::PATTERN);
     }
 
     /**

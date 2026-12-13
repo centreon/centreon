@@ -26,7 +26,7 @@ namespace App\MonitoringConfiguration\Domain\Aggregate\Media;
 use App\Shared\Domain\Aggregate\AggregateRootId;
 
 /**
- * Identifies an image folder ({@see MediaFolder}). An {@see \App\Security\Domain\Aggregate\AccessScope} holds the
+ * Identifies an image folder ({@see \App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder}). An {@see \App\Security\Domain\Aggregate\AccessScope} holds the
  * folders a user may access.
  */
 final readonly class MediaDirectoryId extends AggregateRootId

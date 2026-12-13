@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Infrastructure\Validator;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Repository\MediaFolderRepository;
 use App\Security\Infrastructure\Security\CredentialUser;
 use Symfony\Bundle\SecurityBundle\Security;

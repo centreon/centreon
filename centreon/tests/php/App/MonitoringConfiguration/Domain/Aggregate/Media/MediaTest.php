@@ -26,9 +26,9 @@ namespace Tests\App\MonitoringConfiguration\Domain\Aggregate\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use PHPUnit\Framework\TestCase;
 
 final class MediaTest extends TestCase
@@ -92,6 +92,26 @@ final class MediaTest extends TestCase
         self::assertSame('logo.png', $media->name->value);
         self::assertTrue($media->isIn(new MediaDirectoryId(9)));
         self::assertFalse($media->isIn(new MediaDirectoryId(3)));
+    }
+
+    public function testItsFolderNameIsItsDirectoryUnlessToldOtherwise(): void
+    {
+        $plain = new Media(new MediaId(1), new MediaName('a.png'), new MediaDirectory('logos'), new MediaDirectoryId(3));
+        $legacy = new Media(new MediaId(2), new MediaName('a.png'), new MediaDirectory('brand_dir'), new MediaDirectoryId(4), null, new MediaDirectory('Brand'));
+
+        self::assertSame('logos', $plain->folderName->value);
+        self::assertSame('brand_dir', $legacy->directory->value);
+        self::assertSame('Brand', $legacy->folderName->value);
+    }
+
+    public function testMovingIntoALegacyFolderTakesItsDirectoryAndItsName(): void
+    {
+        $media = new Media(new MediaId(1), new MediaName('a.png'), new MediaDirectory('logos'), new MediaDirectoryId(3));
+
+        $media->moveTo(new MediaFolder(new MediaDirectoryId(4), new MediaDirectory('Brand'), null, new MediaDirectory('brand_dir')));
+
+        self::assertSame('brand_dir', $media->directory->value);
+        self::assertSame('Brand', $media->folderName->value);
     }
 
     public function testChangingTheCommentNormalizesItLikeTheConstructor(): void

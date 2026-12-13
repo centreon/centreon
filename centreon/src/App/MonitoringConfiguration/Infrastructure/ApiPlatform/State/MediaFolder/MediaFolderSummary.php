@@ -23,8 +23,8 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\MediaFolder;
 
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaUsage;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 
 /**
  * A folder with its image count and references, fetched before it is transformed.

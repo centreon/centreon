@@ -25,7 +25,8 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\FileSystem;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
-use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
+use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
+use App\MonitoringConfiguration\Domain\Exception\MediaRootUnavailableException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
 use App\MonitoringConfiguration\Infrastructure\FileSystem\MediaFileStorage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -197,7 +198,7 @@ final class MediaFileStorageTest extends TestCase
     {
         mkdir($this->mediaPath('logos'));
 
-        $this->expectException(MediaFolderAlreadyExistsException::class);
+        $this->expectException(MediaDirectoryOnDiskException::class);
 
         $this->storage->createDirectory(new MediaDirectory('logos'));
     }
@@ -219,7 +220,7 @@ final class MediaFileStorageTest extends TestCase
         try {
             $this->storage->renameDirectory(new MediaDirectory('logos'), new MediaDirectory('brands'));
             self::fail('An existing directory must not be replaced.');
-        } catch (MediaFolderAlreadyExistsException) {
+        } catch (MediaDirectoryOnDiskException) {
         }
 
         self::assertSame(['brands', 'logos', 'logos/logo.png'], $this->mediaRootEntries());
@@ -271,11 +272,52 @@ final class MediaFileStorageTest extends TestCase
         );
     }
 
-    public function testScanOfAMissingRootIsEmpty(): void
+    public function testScanOfAMissingRootIsRefused(): void
     {
-        $this->removeMediaRoot();
+        $this->expectException(MediaRootUnavailableException::class);
 
-        self::assertSame([], (new MediaFileStorage(sys_get_temp_dir() . '/centreon-missing-' . bin2hex(random_bytes(4))))->scan());
+        (new MediaFileStorage(sys_get_temp_dir() . '/centreon-missing-' . bin2hex(random_bytes(4))))->scan();
+    }
+
+    public function testScanOfARootThatIsAFileIsRefused(): void
+    {
+        $file = $this->writeMediaFile('logos', 'not-a-root', 'x');
+
+        $this->expectException(MediaRootUnavailableException::class);
+
+        (new MediaFileStorage($file))->scan();
+    }
+
+    public function testScanOfAnEmptyRootListsNothing(): void
+    {
+        self::assertSame([], $this->storage->scan());
+    }
+
+    public function testExistsFollowsSymbolicLinks(): void
+    {
+        $target = $this->writeMediaFile('elsewhere', 'target.png', 'png');
+        mkdir($this->mediaPath('logos'));
+        symlink($target, $this->mediaPath('logos', 'link.png'));
+        symlink($this->mediaPath('elsewhere'), $this->mediaPath('linked'));
+
+        self::assertTrue($this->storage->exists(new MediaDirectory('logos'), new MediaName('link.png')));
+        self::assertTrue($this->storage->exists(new MediaDirectory('linked'), new MediaName('target.png')));
+        self::assertSame(['elsewhere' => ['target.png'], 'logos' => []], $this->storage->scan(), 'Links are never listed.');
+    }
+
+    public function testAFailedWriteRaisesWithoutTheServerPathAndLeavesNoTemporaryFile(): void
+    {
+        // a directory in the way makes the final rename fail, whoever runs the test
+        mkdir($this->mediaPath('logos', 'logo.png'), 0o775, true);
+
+        try {
+            $this->storage->write(new MediaDirectory('logos'), new MediaName('logo.png'), 'content');
+            self::fail('The write must fail.');
+        } catch (MediaStorageFailedException $exception) {
+            self::assertSame('The file of the image "logos/logo.png" cannot be written.', $exception->getMessage());
+        }
+
+        self::assertSame(['logos', 'logos/logo.png'], $this->mediaRootEntries());
     }
 
     public function testFreeSpaceIsTheFreeSpaceOfTheDisk(): void
@@ -317,7 +359,8 @@ final class MediaFileStorageTest extends TestCase
             self::assertStringNotContainsString((string) $this->mediaRoot, $exception->getMessage());
         }
 
-        $this->expectException(MediaStorageFailedException::class);
+        // a legacy row holding such a name must still be deletable: its file step is skipped
         $this->storage->delete(new MediaDirectory('logos'), new MediaName($name));
+        self::assertFileExists($this->mediaPath('logos', 'x.png'));
     }
 }

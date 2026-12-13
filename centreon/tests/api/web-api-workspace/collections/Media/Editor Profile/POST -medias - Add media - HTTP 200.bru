@@ -1,0 +1,39 @@
+meta {
+  name: POST /configuration/medias - Add media - HTTP 200
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrlWeb}}/configuration/medias
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  data: @file(../../fixtures/images/quality-assurance/icon-assurance-qualite.png)
+  directory: bruno-editor
+}
+
+tests {
+  // The editor fixture grants Administration > Images in read and write mode, which the media writes follow.
+  test("Editor can add a media.", function () {
+    expect(res.status).to.eql(200);
+    const body = res.getBody();
+    expect(body).to.have.property("result");
+    expect(body).to.have.property("errors");
+    if (body.result.length > 0) {
+      expect(body.result[0].filename).to.eql("icon-assurance-qualite.png");
+      expect(body.result[0].directory).to.eql("bruno-editor");
+      bru.setVar("editorMediaId", body.result[0].id);
+    } else {
+      // left over by an interrupted run: the media is already there
+      expect(body.errors[0].filename).to.eql("icon-assurance-qualite.png");
+    }
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

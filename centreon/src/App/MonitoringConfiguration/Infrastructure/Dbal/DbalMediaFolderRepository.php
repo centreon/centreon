@@ -25,8 +25,8 @@ namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaUsage;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\MediaFolderCriteria;
 use App\MonitoringConfiguration\Domain\Repository\MediaFolderRepository;
 use App\Security\Domain\Aggregate\ActingUser;
@@ -44,13 +44,13 @@ use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Legacy keeps a folder's name in both dir_name and dir_alias, the directory being named after dir_alias:
- * both are written alike.
+ * Legacy keeps a folder's name in dir_name and its directory in dir_alias, which it usually writes alike.
  *
  * @phpstan-type RowTypeAlias = array{
  *   id: int,
  *   name: string,
  *   comment: string|null,
+ *   directory?: string,
  * }
  */
 final readonly class DbalMediaFolderRepository extends DbalRepository implements MediaFolderRepository
@@ -89,7 +89,7 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
         }
 
         if ($criteria->isInUserFoldersOnly()) {
-            self::excludeSystemFolders($qb, 'dir.dir_name');
+            self::excludeSystemFolders($qb, 'dir');
         }
 
         $qb->orderBy('dir.dir_name')->addOrderBy('dir.dir_id');
@@ -124,7 +124,7 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
 
         $qb = $this->selectFolders();
         $qb->where($qb->expr()->eq('dir.dir_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
-        self::excludeSystemFolders($qb, 'dir.dir_name');
+        self::excludeSystemFolders($qb, 'dir');
 
         /** @var RowTypeAlias|false $row */
         $row = $qb->executeQuery()->fetchAssociative();
@@ -198,11 +198,22 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
         return new Collection($result, MediaUsage::class);
     }
 
+    public function lock(MediaDirectoryId $id): void
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('dir.dir_id')
+            ->from(DbalMediaRepository::DIR_TABLE_NAME, 'dir')
+            ->where($qb->expr()->eq('dir.dir_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)))
+            ->forUpdate();
+
+        $qb->executeQuery()->fetchOne();
+    }
+
     public function add(MediaFolder $folder): void
     {
         $this->connection->insert(DbalMediaRepository::DIR_TABLE_NAME, [
             'dir_name' => $folder->name->value,
-            'dir_alias' => $folder->name->value,
+            'dir_alias' => $folder->directory->value,
             'dir_comment' => $folder->comment,
         ]);
 
@@ -213,7 +224,7 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
     {
         $this->connection->update(
             DbalMediaRepository::DIR_TABLE_NAME,
-            ['dir_name' => $folder->name->value, 'dir_alias' => $folder->name->value, 'dir_comment' => $folder->comment],
+            ['dir_name' => $folder->name->value, 'dir_alias' => $folder->directory->value, 'dir_comment' => $folder->comment],
             ['dir_id' => $folder->id()->value],
         );
     }
@@ -245,7 +256,7 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
     private function selectFolders(): QueryBuilder
     {
         return $this->connection->createQueryBuilder()
-            ->select('dir.dir_id AS id', 'dir.dir_name AS name', 'dir.dir_comment AS comment')
+            ->select('dir.dir_id AS id', 'dir.dir_name AS name', 'dir.dir_comment AS comment', self::directoryColumn('dir') . ' AS directory')
             ->from(DbalMediaRepository::DIR_TABLE_NAME, 'dir');
     }
 

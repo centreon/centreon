@@ -26,7 +26,7 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Media\PatchMediaInput;
 use App\MonitoringConfiguration\Infrastructure\Validator\AccessibleMediaFolderValidator;
 use App\Security\Domain\Aggregate\Credential;

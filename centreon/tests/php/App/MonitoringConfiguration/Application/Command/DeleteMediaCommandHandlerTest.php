@@ -146,6 +146,18 @@ final class DeleteMediaCommandHandlerTest extends TestCase
         }
     }
 
+    public function testAnImageWhoseStoredNameHoldsAPathIsDeletedWithoutTouchingAnyFile(): void
+    {
+        $this->mediaRepository->store(new Media(new MediaId(41), new MediaName('../secret.png'), new MediaDirectory('logos'), new MediaDirectoryId(3)));
+        $this->storage->addFile('logos', 'secret.png', 'bytes');
+
+        ($this->handler)(new DeleteMediaCommand(new MediaId(41), TestActingUsers::restricted(7)));
+
+        self::assertNull($this->mediaRepository->find(41));
+        self::assertSame(['logos/secret.png' => 'bytes'], $this->storage->files);
+        self::assertContains('delete-skipped:logos/../secret.png', $this->storage->calls);
+    }
+
     private function store(int $id, string $folderName, bool $inRestrictedScope = true): void
     {
         $this->mediaRepository->store(

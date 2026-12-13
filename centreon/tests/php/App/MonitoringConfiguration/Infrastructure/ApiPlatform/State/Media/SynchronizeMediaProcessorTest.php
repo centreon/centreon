@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Media;
 
+use App\Shared\Infrastructure\ApiPlatform\SameOriginRequestListener;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\ImagesApiTestTrait;
 use Tests\App\MonitoringConfiguration\Infrastructure\ImageFixtures;
@@ -35,6 +36,9 @@ use Tests\App\Shared\ApiTestCase;
 final class SynchronizeMediaProcessorTest extends ApiTestCase
 {
     use ImagesApiTestTrait;
+
+    /** The header a same-origin page sends, required by the writes a cross-site form could send. */
+    private const SAME_ORIGIN = ['headers' => [SameOriginRequestListener::HEADER => SameOriginRequestListener::HEADER_VALUE]];
     private const URI = '/api/administration/images/synchronization';
 
     protected function setUp(): void
@@ -51,7 +55,7 @@ final class SynchronizeMediaProcessorTest extends ApiTestCase
 
     public function testItRequiresAuthentication(): void
     {
-        $this->request('POST', self::URI);
+        $this->request('POST', self::URI, self::SAME_ORIGIN);
 
         self::assertResponseStatusCodeSame(401);
     }
@@ -73,7 +77,7 @@ final class SynchronizeMediaProcessorTest extends ApiTestCase
         $this->writeMediaFile('bad name', 'logo.png', ImageFixtures::png());
         $this->login();
 
-        $response = $this->request('POST', self::URI);
+        $response = $this->request('POST', self::URI, self::SAME_ORIGIN);
 
         self::assertResponseIsSuccessful();
         self::assertSame(
@@ -92,22 +96,136 @@ final class SynchronizeMediaProcessorTest extends ApiTestCase
         self::assertSame('0', $this->fetchString('SELECT COUNT(*) FROM view_img_dir_relation WHERE img_img_id = 2100000000'));
     }
 
+    public function testItIsRefusedWithoutTheSameOriginHeader(): void
+    {
+        $this->insertImage($this->insertFolder('logos'), 'gone.png', null);
+        $this->writeMediaFile('logos', 'new.png', ImageFixtures::png());
+        $this->login();
+
+        $response = $this->request('POST', self::URI);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame('This request must be sent with the "X-Requested-With: XMLHttpRequest" header.', $this->errorMessage($response));
+        self::assertSame(1, $this->countImagesNamed('gone.png'));
+        self::assertSame(0, $this->countImagesNamed('new.png'));
+    }
+
+    public function testAMissingMediaRootRemovesNothing(): void
+    {
+        $this->insertImage($this->insertFolder('logos'), 'logo.png', ImageFixtures::png());
+        $this->removeMediaRoot();
+        $this->login();
+
+        $response = $this->request('POST', self::URI, self::SAME_ORIGIN);
+
+        self::assertResponseStatusCodeSame(503);
+        self::assertSame('The images directory is missing or cannot be read: nothing was synchronized.', $this->errorMessage($response));
+        self::assertSame(1, $this->countImagesNamed('logo.png'));
+    }
+
+    public function testAMediaRootWithoutAnyFolderRemovesNothing(): void
+    {
+        $this->insertImage($this->insertFolder('logos', withDirectory: false), 'logo.png', null);
+        $this->login();
+
+        $this->request('POST', self::URI, self::SAME_ORIGIN);
+
+        self::assertResponseStatusCodeSame(503);
+        self::assertSame(1, $this->countImagesNamed('logo.png'));
+    }
+
+    public function testImagesBehindSymbolicLinksAreKept(): void
+    {
+        $outside = $this->writeMediaFile('elsewhere', 'target.png', ImageFixtures::png());
+        mkdir($this->mediaPath('elsewhere', 'linked'));
+        $this->writeMediaFile('elsewhere/linked', 'logo.png', ImageFixtures::png());
+        $logosId = $this->insertFolder('logos');
+        $linkedId = $this->insertFolder('linked', withDirectory: false);
+        symlink($this->mediaPath('elsewhere', 'linked'), $this->mediaPath('linked'));
+        symlink($outside, $this->mediaPath('logos', 'link.png'));
+        $this->insertImage($logosId, 'link.png', null);
+        $this->insertImage($linkedId, 'logo.png', null);
+        $this->login();
+
+        $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(0, $body['images_removed']);
+        self::assertSame(1, $this->countImagesNamed('link.png'));
+        self::assertSame(1, $this->countImagesNamed('logo.png'));
+    }
+
+    public function testAFileOverTheSizeLimitIsSkipped(): void
+    {
+        $this->insertFolder('logos');
+        $this->writeMediaFile('logos', 'huge.png', ImageFixtures::png() . str_repeat("\0", 2_000_001));
+        $this->login();
+
+        $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
+
+        self::assertSame(1, $body['files_skipped']);
+        self::assertSame(0, $this->countImagesNamed('huge.png'));
+    }
+
+    public function testAnUnreadableFileIsSkipped(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            self::markTestSkipped('Root reads any file.');
+        }
+
+        $this->insertFolder('logos');
+        $path = $this->writeMediaFile('logos', 'locked.png', ImageFixtures::png());
+        chmod($path, 0o000);
+        $this->login();
+
+        $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
+
+        chmod($path, 0o644);
+        self::assertSame(1, $body['files_skipped']);
+        self::assertSame(0, $this->countImagesNamed('locked.png'));
+    }
+
+    public function testAnSvgOfASystemFolderIsRegisteredWithoutBeingRewritten(): void
+    {
+        $shipped = ImageFixtures::svgWithScript();
+        $this->writeMediaFile('ppm', 'pack.svg', $shipped);
+        $this->login();
+
+        $this->request('POST', self::URI, self::SAME_ORIGIN);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame($shipped, file_get_contents($this->mediaPath('ppm', 'pack.svg')));
+        self::assertSame(1, $this->countImagesNamed('pack.svg'));
+    }
+
+    public function testALegacyFolderIsSynchronizedFromItsDirectory(): void
+    {
+        $this->insertFolder('Brand', directory: 'brand_dir');
+        $this->writeMediaFile('brand_dir', 'logo.png', ImageFixtures::png());
+        $this->login();
+
+        $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
+
+        self::assertSame([0, 1], [$body['folders_added'], $body['images_added']]);
+    }
+
     public function testASecondRunChangesNothing(): void
     {
         $this->writeMediaFile('logos', 'logo.png', ImageFixtures::png());
         $this->login();
 
-        $this->request('POST', self::URI);
-        $body = $this->request('POST', self::URI)->toArray();
+        $this->request('POST', self::URI, self::SAME_ORIGIN);
+        $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
 
         self::assertSame([0, 0, 0, 0], [$body['folders_added'], $body['images_added'], $body['images_removed'], $body['files_skipped']]);
     }
 
     public function testAUserWithAccessToAllFoldersMaySynchronize(): void
     {
+        $this->insertFolder('logos');
         $this->loginAsImagesUser(self::ACL_ACCESS_READ_WRITE, true);
 
-        $this->request('POST', self::URI);
+        $this->request('POST', self::URI, self::SAME_ORIGIN);
 
         self::assertResponseIsSuccessful();
     }
@@ -130,7 +248,7 @@ final class SynchronizeMediaProcessorTest extends ApiTestCase
         $this->writeMediaFile('logos', 'logo.png', ImageFixtures::png());
         $this->loginAsImagesUser($accessRight, $allFolders ? true : []);
 
-        $response = $this->request('POST', self::URI);
+        $response = $this->request('POST', self::URI, self::SAME_ORIGIN);
 
         self::assertResponseStatusCodeSame(403);
         self::assertSame('You are not allowed to synchronize images', $this->errorMessage($response));

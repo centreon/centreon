@@ -49,6 +49,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Media\Synchroni
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Media\UploadMediaInputProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Media\UploadMediaProcessor;
 use App\Shared\Infrastructure\ApiPlatform\Routing\PlatformCondition;
+use App\Shared\Infrastructure\ApiPlatform\SameOriginRequestListener;
 
 #[ApiResource(
     shortName: 'Media',
@@ -174,7 +175,11 @@ use App\Shared\Infrastructure\ApiPlatform\Routing\PlatformCondition;
             output: MediaImageOutput::class,
             provider: UploadMediaInputProvider::class,
             processor: UploadMediaProcessor::class,
+            extraProperties: [SameOriginRequestListener::EXTRA_PROPERTY => true],
             openapi: new Model\Operation(
+                parameters: [
+                    new Model\Parameter(SameOriginRequestListener::HEADER, 'header', 'Must be "' . SameOriginRequestListener::HEADER_VALUE . '": a request without it is refused (403), as a cross-site form cannot set it', required: true, schema: ['type' => 'string', 'enum' => [SameOriginRequestListener::HEADER_VALUE]]),
+                ],
                 summary: 'Upload an image',
                 description: 'One file per request. The image is named after the file: every character of its name that is not a letter, a digit, "_" or "-" becomes "_", and its extension, lower-cased, must be png, jpg, jpeg, gif or svg. The content must match the extension, a raster image must decode, and an SVG image is stored rid of scripts, event handlers and external references. Files of at most ' . Media::MAX_FILE_SIZE . ' bytes. An image of the same name in the folder is a conflict, unless "overwrite" is true: its file is then replaced and it keeps its id, so what references it keeps its image.',
                 requestBody: new Model\RequestBody(
@@ -198,7 +203,7 @@ use App\Shared\Infrastructure\ApiPlatform\Routing\PlatformCondition;
                 responses: [
                     201 => new Model\Response('Image stored, or replaced when "overwrite" is true'),
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to upload images, or to create folders'),
+                    403 => new Model\Response('You are not allowed to upload images, or to create folders, or the X-Requested-With header is missing'),
                     409 => new Model\Response('The folder already holds an image of that name: send it again with "overwrite" to replace it'),
                     415 => new Model\Response('The body is not sent as multipart/form-data'),
                     422 => new Model\Response('Invalid input: missing, oversized or invalid file, unknown or inaccessible folder'),
@@ -218,14 +223,19 @@ use App\Shared\Infrastructure\ApiPlatform\Routing\PlatformCondition;
             input: false,
             output: MediaSynchronizationOutput::class,
             processor: SynchronizeMediaProcessor::class,
+            extraProperties: [SameOriginRequestListener::EXTRA_PROPERTY => true],
             openapi: new Model\Operation(
+                parameters: [
+                    new Model\Parameter(SameOriginRequestListener::HEADER, 'header', 'Must be "' . SameOriginRequestListener::HEADER_VALUE . '": a request without it is refused (403), as a cross-site form cannot set it', required: true, schema: ['type' => 'string', 'enum' => [SameOriginRequestListener::HEADER_VALUE]]),
+                ],
                 summary: 'Synchronize the images with the disk',
                 description: 'Registers the folders and the images found on disk, system folders included, and forgets the images whose file is gone. A file is registered only when an upload would accept it; any other one is left on disk and counted as skipped.',
                 requestBody: new Model\RequestBody(content: new \ArrayObject()),
                 responses: [
                     200 => new Model\Response('What the synchronization changed'),
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to synchronize images'),
+                    403 => new Model\Response('You are not allowed to synchronize images, or the X-Requested-With header is missing'),
+                    503 => new Model\Response('The images directory is missing, unreadable or holds no folder: nothing was synchronized'),
                 ],
             ),
             security: 'is_granted("' . ImageActionEnum::ManageFolders->value . '")',

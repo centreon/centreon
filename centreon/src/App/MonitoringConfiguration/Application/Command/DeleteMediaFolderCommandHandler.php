@@ -23,14 +23,19 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Application\Command;
 
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Repository\MediaFolderRepository;
 use App\MonitoringConfiguration\Domain\Service\MediaFileStorageInterface;
 use App\Shared\Application\Command\AsCommandHandler;
 
 /**
- * The directory is deleted last, so that a failure to delete it rolls the database back.
+ * The directory is deleted last, so that a failure to delete it rolls the database back. The command bus commits
+ * after this handler returns: should the commit itself fail, the folder stays registered without its directory,
+ * which the next synchronization reconciles by forgetting its images.
+ *
+ * Deleting a folder deletes its images, a second aggregate (ADR-0014): they cannot outlive their directory, and
+ * deleting them through events would leave rows pointing to removed files between the two transactions.
  */
 #[AsCommandHandler]
 final readonly class DeleteMediaFolderCommandHandler
@@ -52,6 +57,6 @@ final readonly class DeleteMediaFolderCommandHandler
         }
 
         $this->folderRepository->delete($folder->id());
-        $this->storage->deleteDirectory($folder->name);
+        $this->storage->deleteDirectory($folder->directory);
     }
 }

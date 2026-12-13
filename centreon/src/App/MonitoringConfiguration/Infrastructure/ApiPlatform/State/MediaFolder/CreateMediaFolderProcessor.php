@@ -27,7 +27,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\MonitoringConfiguration\Application\Command\CreateMediaFolderCommand;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\MediaFolder\CreateMediaFolderInput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\MediaFolder\MediaFolderResource;
 use App\Shared\Application\Command\CommandBus;

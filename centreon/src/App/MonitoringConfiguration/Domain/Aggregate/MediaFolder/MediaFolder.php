@@ -21,13 +21,19 @@
 
 declare(strict_types=1);
 
-namespace App\MonitoringConfiguration\Domain\Aggregate\Media;
+namespace App\MonitoringConfiguration\Domain\Aggregate\MediaFolder;
+
+use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 
 use App\Shared\Domain\Aggregate\AggregateRoot;
 use Webmozart\Assert\Assert;
 
 /**
- * A folder of images, stored as a directory of the media root named after it.
+ * A folder of images, stored as a directory of the media root. Its directory is named after it, except for some
+ * legacy folders whose name was changed without their directory (dir_name and dir_alias differ): legacy serves the
+ * files from the directory, and so does this aggregate.
  *
  * @extends AggregateRoot<MediaDirectoryId>
  */
@@ -37,18 +43,31 @@ final class MediaFolder extends AggregateRoot
 
     public ?string $comment;
 
+    /** The directory of the media root holding its files, legacy's dir_alias. */
+    public MediaDirectory $directory;
+
+    /**
+     * @param MediaDirectory $name the name shown, legacy's dir_name
+     * @param ?MediaDirectory $directory the directory on disk; the name when null
+     */
     public function __construct(
         ?MediaDirectoryId $id,
         public MediaDirectory $name,
         ?string $comment = null,
+        ?MediaDirectory $directory = null,
     ) {
         parent::__construct($id);
         $this->comment = $this->normalizeComment($comment);
+        $this->directory = $directory ?? $name;
     }
 
+    /**
+     * Renames the folder and its directory alike, which also brings a legacy folder back in line.
+     */
     public function rename(MediaDirectory $name): void
     {
         $this->name = $name;
+        $this->directory = $name;
     }
 
     public function changeComment(?string $comment): void
@@ -58,7 +77,11 @@ final class MediaFolder extends AggregateRoot
 
     public function isSystem(): bool
     {
-        return $this->name->isSystem();
+        if ($this->name->isSystem()) {
+            return true;
+        }
+
+        return $this->directory->isSystem();
     }
 
     /**

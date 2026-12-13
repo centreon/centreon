@@ -7511,7 +7511,7 @@ paths:
         '401':
           description: 'Authentication required'
         '403':
-          description: 'You are not allowed to upload images, or to create folders'
+          description: 'You are not allowed to upload images, or to create folders, or the X-Requested-With header is missing'
         '409':
           description: 'The folder already holds an image of that name: send it again with "overwrite" to replace it'
         '415':
@@ -7544,7 +7544,19 @@ paths:
           links: {}
       summary: 'Upload an image'
       description: 'One file per request. The image is named after the file: every character of its name that is not a letter, a digit, "_" or "-" becomes "_", and its extension, lower-cased, must be png, jpg, jpeg, gif or svg. The content must match the extension, a raster image must decode, and an SVG image is stored rid of scripts, event handlers and external references. Files of at most 2000000 bytes. An image of the same name in the folder is a conflict, unless "overwrite" is true: its file is then replaced and it keeps its id, so what references it keeps its image.'
-      parameters: []
+      parameters:
+        -
+          name: X-Requested-With
+          in: header
+          description: 'Must be "XMLHttpRequest": a request without it is refused (403), as a cross-site form cannot set it'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - XMLHttpRequest
+          style: simple
+          explode: false
       requestBody:
         description: 'The new Media resource'
         content:
@@ -7624,7 +7636,9 @@ paths:
         '401':
           description: 'Authentication required'
         '403':
-          description: 'You are not allowed to synchronize images'
+          description: 'You are not allowed to synchronize images, or the X-Requested-With header is missing'
+        '503':
+          description: 'The images directory is missing, unreadable or holds no folder: nothing was synchronized'
         '400':
           description: 'Invalid input'
           content:
@@ -7653,7 +7667,19 @@ paths:
           links: {}
       summary: 'Synchronize the images with the disk'
       description: 'Registers the folders and the images found on disk, system folders included, and forgets the images whose file is gone. A file is registered only when an upload would accept it; any other one is left on disk and counted as skipped.'
-      parameters: []
+      parameters:
+        -
+          name: X-Requested-With
+          in: header
+          description: 'Must be "XMLHttpRequest": a request without it is refused (403), as a cross-site form cannot set it'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - XMLHttpRequest
+          style: simple
+          explode: false
       requestBody:
         content: {}
         required: false

@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\MediaFolder;
 
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\MediaFolder\PatchMediaFolderInput;
 use App\Shared\Infrastructure\ApiPlatform\CurrentRequestPayload;
 use App\Shared\Infrastructure\Validator\Constraints\NotNullWhenProvidedValidator;

@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Application\Command;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\InvalidMediaFileException;
 use App\MonitoringConfiguration\Domain\Exception\MediaAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
@@ -37,7 +37,9 @@ use Webmozart\Assert\Assert;
 
 /**
  * The file is written last: a failure before it leaves the disk untouched, and a failure of the write itself
- * rolls the database back, so the database and the media root stay consistent.
+ * rolls the database back, so the database and the media root stay consistent. The command bus commits after
+ * this handler returns: should the commit itself fail, the file stays on disk unregistered, until a
+ * synchronization registers it.
  */
 #[AsCommandHandler]
 final readonly class UploadMediaCommandHandler
@@ -57,6 +59,8 @@ final readonly class UploadMediaCommandHandler
      */
     public function __invoke(UploadMediaCommand $command): Media
     {
+        // Two uploads whose names end up alike would both find the name free: the second waits for the first here.
+        $this->folderRepository->lock($command->folderId);
         $folder = $this->folderRepository->findOneInUserFolders($command->folderId, $command->actor);
         if (! $folder instanceof MediaFolder) {
             throw new MediaFolderNotFoundException($command->folderId, 'folderId');
@@ -78,15 +82,15 @@ final readonly class UploadMediaCommandHandler
             }
         } else {
             // A file nobody registered, left there by hand: it is not replaced unasked either.
-            if (! $command->overwrite && $this->storage->exists($folder->name, $command->name)) {
+            if (! $command->overwrite && $this->storage->exists($folder->directory, $command->name)) {
                 throw new MediaAlreadyExistsException($command->name);
             }
 
-            $media = new Media(null, $command->name, $folder->name, $folder->id(), $command->comment);
+            $media = new Media(null, $command->name, $folder->directory, $folder->id(), $command->comment, $folder->name);
             $this->mediaRepository->add($media);
         }
 
-        $this->storage->write($folder->name, $command->name, $content);
+        $this->storage->write($folder->directory, $command->name, $content);
 
         return $media;
     }

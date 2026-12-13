@@ -28,9 +28,9 @@ use App\MonitoringConfiguration\Application\Command\UpdateMediaCommandHandler;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\MediaAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
@@ -266,6 +266,15 @@ final class UpdateMediaCommandHandlerTest extends TestCase
         } finally {
             self::assertSame(['db:update:40', 'disk:move:logos/logo.png>logos/brand.png'], $this->journal->entries);
         }
+    }
+
+    public function testItLocksTheTargetFolderBeforeCheckingTheName(): void
+    {
+        $this->folderRepository->journal = $this->journal;
+
+        ($this->handler)($this->command(folderId: self::ICONS));
+
+        self::assertSame('db:lock-folder:' . self::ICONS, $this->journal->entries[0]);
     }
 
     private function image(): Media

@@ -27,7 +27,8 @@ use App\MonitoringConfiguration\Application\Command\CreateMediaFolderCommand;
 use App\MonitoringConfiguration\Application\Command\CreateMediaFolderCommandHandler;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
+use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
 use App\MonitoringConfiguration\Domain\Exception\ReservedMediaFolderNameException;
@@ -112,7 +113,7 @@ final class CreateMediaFolderCommandHandlerTest extends TestCase
     {
         $this->storage->directories['logos'] = true;
 
-        $this->expectException(MediaFolderAlreadyExistsException::class);
+        $this->expectException(MediaDirectoryOnDiskException::class);
 
         try {
             ($this->handler)(new CreateMediaFolderCommand(new MediaDirectory('logos'), null));

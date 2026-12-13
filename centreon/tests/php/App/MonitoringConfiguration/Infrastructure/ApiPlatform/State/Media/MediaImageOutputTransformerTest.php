@@ -118,6 +118,16 @@ final class MediaImageOutputTransformerTest extends TestCase
         self::assertSame('a b#c', $output->name);
     }
 
+    public function testALegacyFolderShowsItsNameAndServesFromItsDirectory(): void
+    {
+        $media = new Media(new MediaId(1), new MediaName('logo.png'), new MediaDirectory('brand_dir'), new MediaDirectoryId(7), null, new MediaDirectory('Brand'));
+
+        $output = $this->transformer()->transform(new MediaImage($media, new MediaUsage(), null));
+
+        self::assertSame('Brand', $output->folder->name);
+        self::assertSame('/centreon/img/media/brand_dir/logo.png', $output->url);
+    }
+
     private function media(): Media
     {
         return new Media(new MediaId(42), new MediaName('Logo.png'), new MediaDirectory('logos'), new MediaDirectoryId(7), 'Company logo');

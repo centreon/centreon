@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Media;
 
+use App\Shared\Infrastructure\ApiPlatform\SameOriginRequestListener;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\ImagesApiTestTrait;
 use Tests\App\MonitoringConfiguration\Infrastructure\ImageFixtures;
@@ -35,6 +36,9 @@ use Tests\App\Shared\ApiTestCase;
 final class UploadMediaProcessorTest extends ApiTestCase
 {
     use ImagesApiTestTrait;
+
+    /** The header a same-origin page sends, required by the writes a cross-site form could send. */
+    private const SAME_ORIGIN = ['headers' => [SameOriginRequestListener::HEADER => SameOriginRequestListener::HEADER_VALUE]];
     private const URI = '/api/administration/images';
 
     protected function setUp(): void
@@ -300,6 +304,8 @@ final class UploadMediaProcessorTest extends ApiTestCase
 
         yield 'a folder name with a slash' => [['folder_id' => '', 'folder_name' => '../etc'], 'logo.png', 'png', 422, '[folder_name] The folder name may only contain letters, digits, "_" and "-".'];
 
+        yield 'a folder name with a trailing newline' => [['folder_id' => '', 'folder_name' => "logos\n"], 'logo.png', 'png', 422, '[folder_name] The folder name may only contain letters, digits, "_" and "-".'];
+
         yield 'an overwrite that is not a boolean' => [['overwrite' => 'maybe'], 'logo.png', 'png', 422, '[overwrite] The overwrite field must be true or false.'];
     }
 
@@ -330,12 +336,99 @@ final class UploadMediaProcessorTest extends ApiTestCase
         self::assertSame('0', $this->fetchString('SELECT COUNT(*) FROM view_img_dir_relation WHERE dir_dir_parent_id = ?', [$folderId]));
     }
 
+    public function testItIsRefusedWithoutTheSameOriginHeader(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $this->login();
+        $options = self::multipart(['folder_id' => (string) $folderId], ['file' => $this->uploadedFile('logo.png', ImageFixtures::png())]);
+        unset($options['headers'][SameOriginRequestListener::HEADER]);
+
+        $response = $this->request('POST', self::URI, $options);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame('This request must be sent with the "X-Requested-With: XMLHttpRequest" header.', $this->errorMessage($response));
+        self::assertSame(['logos'], $this->mediaRootEntries());
+        self::assertSame(0, $this->countImagesNamed('logo.png'));
+    }
+
+    public function testANewFolderNameTakenByADirectoryOnDiskIsAFieldError(): void
+    {
+        mkdir($this->mediaPath('stray'));
+        $this->login();
+
+        $response = $this->request('POST', self::URI, self::multipart(['folder_name' => 'stray'], ['file' => $this->uploadedFile('logo.png', ImageFixtures::png())]));
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('[folder_name] A directory named "stray" already exists on disk: synchronize the images first.', $this->errorMessage($response));
+        self::assertFalse($this->connection->fetchOne("SELECT dir_id FROM view_img_dir WHERE dir_name = 'stray'"));
+        self::assertSame(['stray'], $this->mediaRootEntries());
+    }
+
+    public function testAFolderNameDifferingByCaseFromASystemFolderIsAFieldError(): void
+    {
+        $this->insertFolder('dashboards');
+        $this->login();
+
+        $response = $this->request('POST', self::URI, self::multipart(['folder_name' => 'Dashboards'], ['file' => $this->uploadedFile('logo.png', ImageFixtures::png())]));
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('[folder_name] The folder name "dashboards" is reserved.', $this->errorMessage($response));
+        self::assertSame(['dashboards'], $this->mediaRootEntries());
+    }
+
+    public function testALegacyFolderReceivesTheFileInItsDirectory(): void
+    {
+        $folderId = $this->insertFolder('Brand', directory: 'brand_dir');
+        $this->login();
+
+        $response = $this->request('POST', self::URI, self::multipart(['folder_id' => (string) $folderId], ['file' => $this->uploadedFile('logo.png', ImageFixtures::png())]));
+
+        self::assertResponseStatusCodeSame(201);
+        /** @var array{url: string, folder: array{name: string}} $body */
+        $body = $response->toArray();
+        self::assertSame('/img/media/brand_dir/logo.png', $body['url']);
+        self::assertSame('Brand', $body['folder']['name']);
+        self::assertSame(['brand_dir', 'brand_dir/logo.png'], $this->mediaRootEntries());
+    }
+
+    public function testAFailedWriteRegistersNothingAndLeavesNoTemporaryFile(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        // a directory in the way makes the final rename fail, whoever runs the test
+        mkdir($this->mediaPath('logos', 'logo.png'));
+        $this->login();
+
+        $this->request('POST', self::URI, self::multipart(['folder_id' => (string) $folderId], ['file' => $this->uploadedFile('logo.png', ImageFixtures::png())]));
+
+        self::assertResponseStatusCodeSame(500);
+        self::assertSame(0, $this->countImagesNamed('logo.png'));
+        self::assertSame(['logos', 'logos/logo.png'], $this->mediaRootEntries());
+    }
+
+    public function testAFolderThatCannotBeWrittenRegistersNothing(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            self::markTestSkipped('Root writes into any directory.');
+        }
+
+        $folderId = $this->insertFolder('logos');
+        chmod($this->mediaPath('logos'), 0o555);
+        $this->login();
+
+        $this->request('POST', self::URI, self::multipart(['folder_id' => (string) $folderId], ['file' => $this->uploadedFile('logo.png', ImageFixtures::png())]));
+
+        chmod($this->mediaPath('logos'), 0o775);
+        self::assertResponseStatusCodeSame(500);
+        self::assertSame(0, $this->countImagesNamed('logo.png'));
+        self::assertSame(['logos'], $this->mediaRootEntries());
+    }
+
     public function testABodyThatIsNotAMultipartFormIsAnUnsupportedMediaType(): void
     {
         $this->insertFolder('logos');
         $this->login();
 
-        $this->request('POST', self::URI, ['json' => ['folder_id' => 1]]);
+        $this->request('POST', self::URI, self::SAME_ORIGIN + ['json' => ['folder_id' => 1]]);
 
         self::assertResponseStatusCodeSame(415);
         self::assertSame(['logos'], $this->mediaRootEntries());

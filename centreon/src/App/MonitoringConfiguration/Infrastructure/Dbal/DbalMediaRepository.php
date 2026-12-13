@@ -51,6 +51,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *   comment: string|null,
  *   directory_id: int,
  *   directory: string,
+ *   folder_name?: string,
  * }
  */
 final readonly class DbalMediaRepository extends DbalRepository implements MediaRepository
@@ -158,7 +159,7 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
         $scope = $this->accessScopes->imageFolders($actor);
         $qb = $this->selectMedia();
         $qb->where($qb->expr()->eq('img.img_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
-        self::excludeSystemFolders($qb, 'dir.dir_name');
+        self::excludeSystemFolders($qb, 'dir');
 
         /** @var RowTypeAlias|false $row */
         $row = $qb->executeQuery()->fetchAssociative();
@@ -178,7 +179,9 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
             // Binary comparison: the file system tells "Logo.png" from "logo.png", the column collation does not.
             ->andWhere('CAST(img.img_path AS BINARY) = CAST(' . $qb->createNamedParameter($name->value) . ' AS BINARY)')
             ->orderBy('img.img_id')
-            ->setMaxResults(1);
+            ->setMaxResults(1)
+            // a locking read sees the last committed rows, whatever the transaction read before
+            ->forUpdate();
 
         /** @var RowTypeAlias|false $row */
         $row = $qb->executeQuery()->fetchAssociative();
@@ -269,7 +272,8 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
                 'img.img_path AS name',
                 'img.img_comment AS comment',
                 'dir.dir_id AS directory_id',
-                'dir.dir_name AS directory',
+                self::directoryColumn('dir') . ' AS directory',
+                'dir.dir_name AS folder_name',
             )
             ->from(self::TABLE_NAME, 'img')
             ->innerJoin('img', self::DIR_RELATION_TABLE_NAME, 'rel', 'rel.img_img_id = img.img_id')
@@ -295,7 +299,7 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
         }
 
         if ($criteria->isInUserFoldersOnly()) {
-            self::excludeSystemFolders($qb, 'dir.dir_name');
+            self::excludeSystemFolders($qb, 'dir');
         }
     }
 

@@ -25,8 +25,8 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Double;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaUsage;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\MediaFolderCriteria;
 use App\MonitoringConfiguration\Domain\Repository\MediaFolderRepository;
 use App\Security\Domain\Aggregate\ActingUser;
@@ -49,6 +49,9 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
 
     /** @var list<int> ids passed to {@see delete()} */
     public array $deleted = [];
+
+    /** @var list<int> ids passed to {@see lock()} */
+    public array $locked = [];
 
     public ?OperationJournal $journal = null;
 
@@ -135,6 +138,12 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
         }
 
         return new Collection($usages, MediaUsage::class);
+    }
+
+    public function lock(MediaDirectoryId $id): void
+    {
+        $this->locked[] = $id->value;
+        $this->journal?->record("db:lock-folder:{$id->value}");
     }
 
     public function add(MediaFolder $folder): void

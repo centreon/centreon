@@ -49,7 +49,7 @@ final readonly class MediaImageOutputTransformer implements TransformerInterface
             name: $media->name->baseName(),
             path: $media->name->value,
             url: $this->urlGenerator->generate($media),
-            folder: new MediaImageFolderOutput($media->directoryId->value, $media->directory->value),
+            folder: new MediaImageFolderOutput($media->directoryId->value, $media->folderName->value),
             comment: $media->comment,
             size: $from->fileInfo?->size,
             updatedAt: $from->fileInfo?->modifiedAt,

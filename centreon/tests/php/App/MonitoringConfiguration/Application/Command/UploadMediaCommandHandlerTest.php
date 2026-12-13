@@ -29,9 +29,9 @@ use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaExtensionEnum;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\InvalidMediaFileException;
 use App\MonitoringConfiguration\Domain\Exception\MediaAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
@@ -268,6 +268,26 @@ final class UploadMediaCommandHandlerTest extends TestCase
         } finally {
             self::assertSame(['db:add:logos/logo.png', 'disk:write:logos/logo.png'], $this->journal->entries);
         }
+    }
+
+    public function testItLocksTheFolderBeforeCheckingTheName(): void
+    {
+        $this->folderRepository->journal = $this->journal;
+
+        ($this->handler)($this->command('logo.png'));
+
+        self::assertSame(['db:lock-folder:' . self::FOLDER_ID, 'db:add:logos/logo.png', 'disk:write:logos/logo.png'], $this->journal->entries);
+    }
+
+    public function testALegacyFolderWhoseDirectoryDiffersFromItsNameIsWrittenToItsDirectory(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(9), new MediaDirectory('Brand'), null, new MediaDirectory('brand_dir')));
+
+        $media = ($this->handler)($this->command('logo.png', folderId: 9));
+
+        self::assertSame('brand_dir', $media->directory->value);
+        self::assertSame('Brand', $media->folderName->value);
+        self::assertSame(['brand_dir/logo.png' => 'PNG bytes'], array_intersect_key($this->storage->files, ['brand_dir/logo.png' => true]));
     }
 
     private function storeImage(int $id, string $filename, ?string $comment = null): void

@@ -75,6 +75,13 @@ final class MediaDirectoryTest extends TestCase
         self::assertSame(['centreon-map', 'dashboards', 'ppm'], $systemNames);
     }
 
+    public function testRejectsATrailingNewline(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new MediaDirectory("logos\n");
+    }
+
     public function testRejectsASpace(): void
     {
         $this->expectException(\InvalidArgumentException::class);

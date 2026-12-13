@@ -55,7 +55,7 @@ final class UploadMediaInput
 
         #[Assert\Sequentially([
             new Assert\Length(min: 1, max: MediaDirectory::MAX_LENGTH),
-            new Assert\Regex(pattern: '/^[a-zA-Z0-9_-]+$/', message: 'The folder name may only contain letters, digits, "_" and "-".'),
+            new Assert\Regex(pattern: MediaDirectory::PATTERN, htmlPattern: '[a-zA-Z0-9_-]+', message: 'The folder name may only contain letters, digits, "_" and "-".'),
             new Assert\Choice(choices: MediaDirectory::SYSTEM_NAMES, match: false, message: 'This folder name is reserved.'),
         ])]
         public ?string $folderName = null,

@@ -26,7 +26,8 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Double;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFileInfo;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
-use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
+use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
+use App\MonitoringConfiguration\Domain\Exception\MediaRootUnavailableException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
 use App\MonitoringConfiguration\Domain\Service\MediaFileStorageInterface;
 
@@ -49,6 +50,21 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
 
     public ?int $freeSpace = 1_000_000;
 
+    /** Whether the media root can be read at all, as scan() needs. */
+    public bool $rootAvailable = true;
+
+    /** @var array<string, true> files that are symbolic links, by "directory/name": present, but never listed */
+    public array $links = [];
+
+    /** @var array<string, true> directories that are symbolic links: their files are present, but never listed */
+    public array $linkedDirectories = [];
+
+    /** @var array<string, true> files that cannot be read, by "directory/name" */
+    public array $unreadable = [];
+
+    /** @var list<string> files lying at the root of the media root, outside any folder: never listed */
+    public array $rootFiles = [];
+
     public ?OperationJournal $journal = null;
 
     public function addFile(string $directory, string $name, string $content): void
@@ -61,7 +77,8 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
     {
         $content = $this->files[$this->key($directory, $name)] ?? null;
 
-        return $content === null ? null : new MediaFileInfo(mb_strlen($content), new \DateTimeImmutable('@1700000000'));
+        // a byte count, as filesize() gives
+        return $content === null ? null : new MediaFileInfo(mb_strlen($content, '8bit'), new \DateTimeImmutable('@1700000000'));
     }
 
     public function exists(MediaDirectory $directory, MediaName $name): bool
@@ -72,6 +89,9 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
     public function read(MediaDirectory $directory, MediaName $name): string
     {
         $this->failIfAsked(__FUNCTION__);
+        if (isset($this->unreadable[$this->key($directory, $name)])) {
+            throw new MediaStorageFailedException('The file cannot be read.');
+        }
 
         return $this->files[$this->key($directory, $name)]
             ?? throw new MediaStorageFailedException('The file cannot be read.');
@@ -105,6 +125,13 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
 
     public function delete(MediaDirectory $directory, MediaName $name): void
     {
+        // as the real storage: a name holding a path names no file to delete
+        if (! $name->isPlainFileName()) {
+            $this->calls[] = "delete-skipped:{$directory->value}/{$name->value}";
+
+            return;
+        }
+
         $this->record(__FUNCTION__, $this->key($directory, $name));
         $this->failIfAsked(__FUNCTION__);
         unset($this->files[$this->key($directory, $name)]);
@@ -115,7 +142,7 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
         $this->record(__FUNCTION__, $directory->value);
         $this->failIfAsked(__FUNCTION__);
         if (isset($this->directories[$directory->value])) {
-            throw new MediaFolderAlreadyExistsException($directory);
+            throw new MediaDirectoryOnDiskException($directory);
         }
 
         $this->directories[$directory->value] = true;
@@ -126,7 +153,7 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
         $this->record(__FUNCTION__, "{$source->value}>{$target->value}");
         $this->failIfAsked(__FUNCTION__);
         if (isset($this->directories[$target->value])) {
-            throw new MediaFolderAlreadyExistsException($target);
+            throw new MediaDirectoryOnDiskException($target);
         }
 
         unset($this->directories[$source->value]);
@@ -151,15 +178,27 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
         }
     }
 
+    /**
+     * Lists what the real storage lists: no hidden entry, no index page, no symbolic link, nothing at the root.
+     */
     public function scan(): array
     {
+        if (! $this->rootAvailable) {
+            throw MediaRootUnavailableException::unreadable();
+        }
+
         $found = [];
         foreach (array_keys($this->directories) as $directory) {
-            $found[(string) $directory] = [];
+            $directory = (string) $directory;
+            if (! str_starts_with($directory, '.') && ! isset($this->linkedDirectories[$directory])) {
+                $found[$directory] = [];
+            }
         }
         foreach (array_keys($this->files) as $key) {
             [$directory, $name] = explode('/', $key, 2);
-            $found[$directory][] = $name;
+            if (isset($found[$directory]) && ! str_starts_with($name, '.') && $name !== 'index.html' && ! isset($this->links[$key])) {
+                $found[$directory][] = $name;
+            }
         }
         foreach ($found as &$names) {
             sort($names);
@@ -177,6 +216,11 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
 
     private function key(MediaDirectory $directory, MediaName $name): string
     {
+        // as the real storage: a stored name holding a path is refused by every file operation
+        if (! $name->isPlainFileName()) {
+            throw new MediaStorageFailedException(sprintf('The image name "%s" cannot name a file.', $name->value));
+        }
+
         return $directory->value . '/' . $name->value;
     }
 

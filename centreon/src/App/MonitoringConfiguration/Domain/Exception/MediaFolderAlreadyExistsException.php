@@ -27,7 +27,8 @@ use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\Shared\Domain\Exception\AggregateAlreadyExistsException;
 
 /**
- * A folder of that name exists, compared as the database compares names: without regard to case.
+ * A folder of that name is registered, compared as the database compares names: without regard to case. A
+ * directory found on disk without a folder is {@see MediaDirectoryOnDiskException}.
  */
 final class MediaFolderAlreadyExistsException extends AggregateAlreadyExistsException
 {

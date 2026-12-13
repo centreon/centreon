@@ -24,8 +24,10 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Domain\Aggregate\Media;
 
 /**
- * What may reference a media. Renaming, moving or replacing a media keeps the references; deleting it leaves
- * them without image.
+ * What may reference a media. Renaming, moving or replacing a media keeps the references. Deleting it clears the
+ * host and service icons and the host status map images (their foreign keys set them to null) and removes the
+ * dashboard thumbnails (cascade); the VRML images, the host group icons and the category and severity icons keep
+ * the id of an image that no longer exists.
  */
 enum MediaUsageKindEnum: string
 {

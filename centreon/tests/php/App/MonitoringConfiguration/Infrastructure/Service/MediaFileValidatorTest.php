@@ -119,8 +119,8 @@ final class MediaFileValidatorTest extends TestCase
         $this->expectException(InvalidMediaFileException::class);
         $this->expectExceptionMessage('The image could not be decoded.');
 
-        // 10,000 x 10,000 is above MAX_PIXELS: GD is never asked to allocate it
-        $this->validator->validateContent(ImageFixtures::pngHeader(10_000, 10_000), MediaExtensionEnum::Png);
+        // 5,000 x 4,000 is above MAX_PIXELS: GD is never asked to allocate it
+        $this->validator->validateContent(ImageFixtures::pngHeader(5_000, 4_000), MediaExtensionEnum::Png);
     }
 
     public function testAnEmptyContentIsRefused(): void
@@ -204,6 +204,61 @@ final class MediaFileValidatorTest extends TestCase
 
         self::assertStringNotContainsString('attacker.example', $content);
         self::assertStringContainsString('<svg', $content);
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function provideActiveSvgContent(): iterable
+    {
+        $svg = static fn (string $body, string $rootAttributes = ''): string => '<?xml version="1.0" encoding="UTF-8"?>'
+            . '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="4" height="4"' . $rootAttributes . '>'
+            . $body . '<rect width="4" height="4"/></svg>';
+
+        yield 'onload on the root' => [$svg('', ' onload="alert(1)"'), ['onload', 'alert(']];
+
+        yield 'a foreignObject body with onload' => [$svg('<foreignObject><body xmlns="http://www.w3.org/1999/xhtml" onload="alert(1)"/></foreignObject>'), ['onload', 'foreignObject', 'alert(']];
+
+        yield 'an xlink:href to javascript' => [$svg('<a xlink:href="javascript:alert(1)"><text>x</text></a>'), ['javascript:']];
+
+        yield 'a use href to data' => [$svg('<use href="data:image/svg+xml;base64,PHN2Zy8+"/>'), ['data:image']];
+
+        yield 'a style importing a remote sheet' => [$svg('<style>@import url(http://attacker.example/a.css);</style>'), ['attacker.example']];
+
+        yield 'a fill to a remote resource' => [$svg('<rect fill="url(http://attacker.example/#p)" width="1" height="1"/>'), ['attacker.example']];
+
+        yield 'a prefixed svg:script' => [
+            '<?xml version="1.0"?><svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="4" height="4"><svg:script>alert(1)</svg:script><svg:rect width="4" height="4"/></svg:svg>',
+            ['script', 'alert('],
+        ];
+
+        yield 'an upper-case SCRIPT' => [$svg('<SCRIPT>alert(1)</SCRIPT>'), ['alert(']];
+
+        yield 'an external entity reading a local file' => [
+            '<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>'
+            . '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><text>&xxe;</text></svg>',
+            ['root:', '/bin/'],
+        ];
+    }
+
+    /**
+     * @param list<string> $forbidden
+     */
+    #[DataProvider('provideActiveSvgContent')]
+    public function testActiveContentNeverSurvivesInAnSvgImage(string $svg, array $forbidden): void
+    {
+        try {
+            $content = $this->validator->validateContent($svg, MediaExtensionEnum::Svg);
+        } catch (InvalidMediaFileException) {
+            // refusing the image is as safe as cleaning it
+            self::addToAssertionCount(1);
+
+            return;
+        }
+
+        foreach ($forbidden as $needle) {
+            self::assertStringNotContainsStringIgnoringCase($needle, $content);
+        }
     }
 
     public function testAnXmlDocumentThatIsNotAnSvgImageIsRefused(): void

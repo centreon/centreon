@@ -26,7 +26,8 @@ namespace App\MonitoringConfiguration\Domain\Service;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFileInfo;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
-use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
+use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
+use App\MonitoringConfiguration\Domain\Exception\MediaRootUnavailableException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
 
 /**
@@ -40,6 +41,11 @@ interface MediaFileStorageInterface
      */
     public function findFileInfo(MediaDirectory $directory, MediaName $name): ?MediaFileInfo;
 
+    /**
+     * Whether the file is there, a symbolic link to a file included, as legacy's file_exists() told.
+     *
+     * @throws MediaStorageFailedException when the stored name is not a plain file name
+     */
     public function exists(MediaDirectory $directory, MediaName $name): bool;
 
     /**
@@ -62,7 +68,7 @@ interface MediaFileStorageInterface
     public function move(MediaDirectory $sourceDirectory, MediaName $sourceName, MediaDirectory $targetDirectory, MediaName $targetName): void;
 
     /**
-     * Deletes the file; a missing file is already deleted.
+     * Deletes the file; a missing file is already deleted, and a stored name holding a path names no file to delete.
      *
      * @throws MediaStorageFailedException
      */
@@ -71,7 +77,7 @@ interface MediaFileStorageInterface
     /**
      * Creates the directory of a new folder, with an empty index page so that the web server lists nothing.
      *
-     * @throws MediaFolderAlreadyExistsException when a directory of that name exists: a synchronization registers it
+     * @throws MediaDirectoryOnDiskException when a directory of that name exists: a synchronization registers it
      * @throws MediaStorageFailedException
      */
     public function createDirectory(MediaDirectory $directory): void;
@@ -79,7 +85,7 @@ interface MediaFileStorageInterface
     /**
      * Renames the directory of a folder, or creates the new one when the former is missing.
      *
-     * @throws MediaFolderAlreadyExistsException when a directory of the new name exists
+     * @throws MediaDirectoryOnDiskException when a directory of the new name exists
      * @throws MediaStorageFailedException
      */
     public function renameDirectory(MediaDirectory $source, MediaDirectory $target): void;
@@ -94,6 +100,10 @@ interface MediaFileStorageInterface
     /**
      * The image candidates found in the media root: every directory and the regular files it holds, by
      * name, as they are on disk. Hidden entries and the placeholder index page are left out.
+     *
+     * Symbolic links are not listed: a file is registered only when it really is in its folder.
+     *
+     * @throws MediaRootUnavailableException when the media root is missing, not a directory or unreadable
      *
      * @return array<string, list<string>> file names by directory name
      */

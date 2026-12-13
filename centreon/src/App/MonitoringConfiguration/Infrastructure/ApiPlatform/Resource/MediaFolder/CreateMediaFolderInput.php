@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\MediaFolder;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class CreateMediaFolderInput
@@ -33,7 +33,7 @@ final readonly class CreateMediaFolderInput
         #[Assert\Sequentially([
             new Assert\NotBlank(),
             new Assert\Length(max: MediaDirectory::MAX_LENGTH),
-            new Assert\Regex(pattern: '/^[a-zA-Z0-9_-]+$/', message: 'The folder name may only contain letters, digits, "_" and "-".'),
+            new Assert\Regex(pattern: MediaDirectory::PATTERN, htmlPattern: '[a-zA-Z0-9_-]+', message: 'The folder name may only contain letters, digits, "_" and "-".'),
             new Assert\Choice(choices: MediaDirectory::SYSTEM_NAMES, match: false, message: 'This folder name is reserved.'),
         ])]
         public string $name,

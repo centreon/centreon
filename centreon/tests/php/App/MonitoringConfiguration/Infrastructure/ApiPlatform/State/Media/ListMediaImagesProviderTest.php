@@ -103,6 +103,19 @@ final class ListMediaImagesProviderTest extends ApiTestCase
         self::assertArrayNotHasKey('usages', $logo);
     }
 
+    public function testALegacyFolderServesItsImagesFromItsDirectory(): void
+    {
+        $folderId = $this->insertFolder('Brand', directory: 'brand_dir');
+        $this->insertImage($folderId, 'logo.png', 'abc');
+        $this->login();
+
+        $image = $this->members($this->request('GET', self::URI))[0];
+
+        self::assertSame('/img/media/brand_dir/logo.png', $image['url']);
+        self::assertSame(['id' => $folderId, 'name' => 'Brand'], array_diff_key((array) $image['folder'], ['@type' => true]));
+        self::assertSame(3, $image['size']);
+    }
+
     public function testAnImageWhoseFileIsMissingHasNoSizeNorTime(): void
     {
         $this->insertImage($this->insertFolder('logos'), 'gone.png', null);

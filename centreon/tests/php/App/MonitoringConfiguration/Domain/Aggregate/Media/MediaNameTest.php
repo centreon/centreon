@@ -164,6 +164,8 @@ final class MediaNameTest extends TestCase
         yield 'a space' => ['my logo'];
 
         yield 'a backslash' => ['a\\b'];
+
+        yield 'a trailing newline' => ["logo\n"];
     }
 
     #[DataProvider('provideRefusedBaseNames')]
@@ -225,6 +227,37 @@ final class MediaNameTest extends TestCase
     public function testIsSafeTellsTheNamesAnUploadCouldHaveProduced(string $filename, bool $expected): void
     {
         self::assertSame($expected, MediaName::isSafe($filename));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideStoredNames(): iterable
+    {
+        yield 'a file name' => ['logo.png', true];
+
+        yield 'a name with spaces' => ['my logo.png', true];
+
+        yield 'a path' => ['sub/logo.png', false];
+
+        yield 'a parent path' => ['../logo.png', false];
+
+        yield 'a Windows path' => ['sub\\logo.png', false];
+
+        yield 'the parent directory' => ['..', false];
+
+        yield 'the directory itself' => ['.', false];
+    }
+
+    #[DataProvider('provideStoredNames')]
+    public function testIsPlainFileNameTellsTheNamesNamingAFileOfTheFolder(string $name, bool $expected): void
+    {
+        self::assertSame($expected, (new MediaName($name))->isPlainFileName());
+    }
+
+    public function testIsSafeRefusesATrailingNewline(): void
+    {
+        self::assertFalse(MediaName::isSafe("logo\n.png"));
     }
 
     public function testEqualsComparesWithRegardToCase(): void

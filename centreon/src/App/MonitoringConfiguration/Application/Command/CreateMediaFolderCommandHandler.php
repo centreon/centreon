@@ -23,7 +23,8 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Application\Command;
 
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
+use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\ReservedMediaFolderNameException;
 use App\MonitoringConfiguration\Domain\Repository\MediaFolderRepository;
@@ -31,7 +32,9 @@ use App\MonitoringConfiguration\Domain\Service\MediaFileStorageInterface;
 use App\Shared\Application\Command\AsCommandHandler;
 
 /**
- * The directory is created last, so that a failure to create it rolls the database back.
+ * The directory is created last, so that a failure to create it rolls the database back. A failure of the commit
+ * itself, after this handler returns, is not covered: the directory stays without its folder, and a synchronization
+ * registers it.
  */
 #[AsCommandHandler]
 final readonly class CreateMediaFolderCommandHandler
@@ -45,6 +48,7 @@ final readonly class CreateMediaFolderCommandHandler
     /**
      * @throws ReservedMediaFolderNameException
      * @throws MediaFolderAlreadyExistsException
+     * @throws MediaDirectoryOnDiskException
      */
     public function __invoke(CreateMediaFolderCommand $command): MediaFolder
     {

@@ -52,6 +52,16 @@ class CentreonACLMenu extends CentreonObject
     public const LEVEL_3 = 2;
     public const LEVEL_4 = 3;
 
+    /**
+     * Menus moved elsewhere in the tree, by their former path. Modules still import ACL menu files naming the
+     * former path (centreon-cloud-extensions, map, mbi, bam), which must keep granting the moved menu.
+     *
+     * @var array<string, list<string>>
+     */
+    private const MOVED_MENUS = [
+        'Administration;Parameters;Images' => ['Administration', 'Images'],
+    ];
+
     /** @var Centreon_Object_Relation_Acl_Group_Menu */
     protected $relObject;
 
@@ -322,6 +332,28 @@ class CentreonACLMenu extends CentreonObject
     }
 
     /**
+     * The path of a menu after it moved: a path starting with a former path gets the new one instead, the levels
+     * below it kept. Matched without regard to case, like the menu names in the database.
+     *
+     * @param array<int, string> $levels the menu names (or pages) by level, from the top
+     *
+     * @return array<int, string>
+     */
+    public static function resolveMovedMenuPath(array $levels): array
+    {
+        $path = array_values($levels);
+        foreach (self::MOVED_MENUS as $formerPath => $newPath) {
+            $former = explode(';', $formerPath);
+            $head = array_slice($path, 0, count($former));
+            if (array_map(mb_strtolower(...), $head) === array_map(mb_strtolower(...), $former)) {
+                return [...$newPath, ...array_slice($path, count($former))];
+            }
+        }
+
+        return $levels;
+    }
+
+    /**
      * Split params
      *
      * @param string $parameters
@@ -354,6 +386,7 @@ class CentreonACLMenu extends CentreonObject
         if (isset($params[5])) {
             $levels[self::LEVEL_4] = $params[5];
         }
+        $levels = self::resolveMovedMenuPath($levels);
         foreach ($levels as $level => $menu) {
             if ($menu) {
                 switch ($level) {

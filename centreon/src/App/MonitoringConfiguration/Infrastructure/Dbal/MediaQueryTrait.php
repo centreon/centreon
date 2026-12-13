@@ -104,10 +104,23 @@ trait MediaQueryTrait
         return '%' . addcslashes($value, '%_\\') . '%';
     }
 
-    private static function excludeSystemFolders(QueryBuilder $qb, string $nameColumn): void
+    /**
+     * The directory of a folder on disk: legacy serves the files from dir_alias, and only falls back on the
+     * name for a folder it never gave an alias.
+     */
+    private static function directoryColumn(string $alias): string
+    {
+        return "COALESCE(NULLIF({$alias}.dir_alias, ''), {$alias}.dir_name)";
+    }
+
+    /**
+     * Leaves out a folder whose name or directory is a system one.
+     */
+    private static function excludeSystemFolders(QueryBuilder $qb, string $alias): void
     {
         // Binary comparison: the names match exactly, as AccessScope's system folders do.
-        $qb->andWhere("CAST({$nameColumn} AS BINARY) NOT IN (:systemFolderNames)")
+        $qb->andWhere("CAST({$alias}.dir_name AS BINARY) NOT IN (:systemFolderNames)")
+            ->andWhere('CAST(' . self::directoryColumn($alias) . ' AS BINARY) NOT IN (:systemFolderNames)')
             ->setParameter('systemFolderNames', MediaDirectory::SYSTEM_NAMES, ArrayParameterType::STRING);
     }
 }

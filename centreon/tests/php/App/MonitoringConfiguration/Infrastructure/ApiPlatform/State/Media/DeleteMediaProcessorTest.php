@@ -84,6 +84,32 @@ final class DeleteMediaProcessorTest extends ApiTestCase
         self::assertNull($this->imageRow($imageId));
     }
 
+    public function testALegacyImageWhoseStoredNameHoldsAPathIsDeletedWithoutTouchingAnyFile(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $this->writeMediaFile('logos', 'kept.png', 'png');
+        $imageId = $this->insertImage($folderId, '../logos/kept.png', null);
+        $this->login();
+
+        $this->request('DELETE', self::URI . $imageId);
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertNull($this->imageRow($imageId));
+        self::assertSame(['logos', 'logos/kept.png'], $this->mediaRootEntries());
+    }
+
+    public function testALegacyFolderLosesTheFileOfItsDirectory(): void
+    {
+        $folderId = $this->insertFolder('Brand', directory: 'brand_dir');
+        $imageId = $this->insertImage($folderId, 'logo.png', 'png');
+        $this->login();
+
+        $this->request('DELETE', self::URI . $imageId);
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame(['brand_dir'], $this->mediaRootEntries());
+    }
+
     public function testARestrictedUserDeletesAnImageOfAFolderTheyAreGranted(): void
     {
         $folderId = $this->insertFolder('logos');

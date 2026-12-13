@@ -95,6 +95,8 @@ final class DeleteMediaFolderProcessorTest extends ApiTestCase
      */
     public static function provideMissingRights(): iterable
     {
+        yield 'without the page' => [null, true];
+
         yield 'with the page read-only' => [self::ACL_ACCESS_READ_ONLY, true];
 
         yield 'without access to all folders' => [self::ACL_ACCESS_READ_WRITE, false];

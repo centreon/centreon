@@ -70,6 +70,22 @@ final class PatchMediaFolderProcessorTest extends ApiTestCase
         self::assertSame(['brand', 'brand/logo.png'], $this->mediaRootEntries());
     }
 
+    public function testRenamingALegacyFolderRenamesItsDirectoryAndAlignsItsAlias(): void
+    {
+        $folderId = $this->insertFolder('Brand', directory: 'brand_dir');
+        $this->insertImage($folderId, 'logo.png', 'png');
+        $this->login();
+
+        $this->request('PATCH', self::URI . $folderId, self::PATCH + ['json' => ['name' => 'brand']]);
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame(
+            ['dir_name' => 'brand', 'dir_alias' => 'brand'],
+            $this->connection->fetchAssociative('SELECT dir_name, dir_alias FROM view_img_dir WHERE dir_id = ?', [$folderId]),
+        );
+        self::assertSame(['brand', 'brand/logo.png'], $this->mediaRootEntries());
+    }
+
     public function testItClearsTheComment(): void
     {
         $folderId = $this->insertFolder('logos', 'Brand');
@@ -121,6 +137,8 @@ final class PatchMediaFolderProcessorTest extends ApiTestCase
      */
     public static function provideMissingRights(): iterable
     {
+        yield 'without the page' => [null, true];
+
         yield 'with the page read-only' => [self::ACL_ACCESS_READ_ONLY, true];
 
         yield 'without access to all folders' => [self::ACL_ACCESS_READ_WRITE, false];

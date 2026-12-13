@@ -22,6 +22,7 @@ api_platform:
         App\MonitoringConfiguration\Domain\Exception\VaultWriteFailedException: 502 # nothing was saved, the vault (an upstream dependency) failed first
         App\Security\Domain\Exception\CredentialDisabledException: 401
         App\MonitoringConfiguration\Domain\Exception\InvalidMediaFileException: 422 # the uploaded or stored file is not a valid image: nothing was written
+        App\MonitoringConfiguration\Domain\Exception\MediaRootUnavailableException: 503 # the images directory is missing, unreadable or empty: nothing was synchronized
         App\Upgrade\Domain\Exception\MigrationSetBusyException: 409
 
     defaults:

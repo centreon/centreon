@@ -36,9 +36,11 @@ use enshrined\svgSanitize\Sanitizer;
 final readonly class MediaFileValidator implements MediaFileValidatorInterface
 {
     /**
-     * Beyond this, decoding the image would take more memory than any icon or picture of the platform needs.
+     * GD decodes into a truecolor image of about 4 bytes per pixel: 16 million pixels take some 64 MB, which fits
+     * the 256 MB memory limit of the web server with room for the request itself. No icon or picture of the
+     * platform needs more.
      */
-    public const MAX_PIXELS = 40_000_000;
+    public const MAX_PIXELS = 16_000_000;
 
     /**
      * libmagic tells an SVG image without an XML declaration or a namespace from plain XML or text only in its

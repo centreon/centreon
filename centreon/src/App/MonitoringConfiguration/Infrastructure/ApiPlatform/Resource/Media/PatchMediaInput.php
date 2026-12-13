@@ -37,6 +37,9 @@ use Symfony\Component\Validator\Constraints as Assert;
  */
 final readonly class PatchMediaInput
 {
+    /** Room left for the longest extension and its dot (".jpeg"). */
+    public const NAME_MAX_LENGTH = MediaName::MAX_LENGTH - 5;
+
     /**
      * @param ?string $name the new name, without extension: the extension never changes
      * @param ?int $folderId the folder to move the image to
@@ -45,8 +48,8 @@ final readonly class PatchMediaInput
     public function __construct(
         #[NotNullWhenProvided]
         #[Assert\Sequentially([
-            new Assert\Length(min: 1, max: MediaName::MAX_LENGTH - 5),
-            new Assert\Regex(pattern: MediaName::BASE_NAME_PATTERN, message: 'The name may only contain letters, digits, "_" and "-".'),
+            new Assert\Length(min: 1, max: self::NAME_MAX_LENGTH),
+            new Assert\Regex(pattern: MediaName::BASE_NAME_PATTERN, htmlPattern: '[a-zA-Z0-9_-]+', message: 'The name may only contain letters, digits, "_" and "-".'),
         ])]
         public ?string $name = null,
 

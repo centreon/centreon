@@ -129,6 +129,17 @@ final class ListMediaFoldersProviderTest extends ApiTestCase
         self::assertSame(['logos', 1, 0], [$body['name'], $body['image_count'], $body['used_by']]);
     }
 
+    public function testShowingAFolderIsForbiddenWithoutThePage(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $this->loginAsImagesUser(null, true);
+
+        $response = $this->request('GET', self::URI . '/' . $folderId);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame('You are not allowed to view image folders', $this->errorMessage($response));
+    }
+
     /**
      * @return iterable<string, array{string, bool}>
      */

@@ -48,6 +48,7 @@ final readonly class MediaTransformer implements TransformerInterface
             directory: new MediaDirectory($from['directory']),
             directoryId: new MediaDirectoryId((int) $from['directory_id']),
             comment: $from['comment'],
+            folderName: new MediaDirectory($from['folder_name'] ?? $from['directory']),
         );
     }
 }

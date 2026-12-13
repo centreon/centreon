@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Aggregate\Media;
 
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\Shared\Domain\Aggregate\AggregateRoot;
 use Webmozart\Assert\Assert;
 
@@ -42,15 +43,24 @@ final class Media extends AggregateRoot
 
     public ?string $comment;
 
+    /** The name of its folder as shown, which legacy may have let differ from the directory. */
+    public MediaDirectory $folderName;
+
+    /**
+     * @param MediaDirectory $directory the directory of its folder on disk, legacy's dir_alias, which builds its URL
+     * @param ?MediaDirectory $folderName the name of its folder as shown, legacy's dir_name; the directory when null
+     */
     public function __construct(
         ?MediaId $id,
         public MediaName $name,
         public MediaDirectory $directory,
         public MediaDirectoryId $directoryId,
         ?string $comment = null,
+        ?MediaDirectory $folderName = null,
     ) {
         parent::__construct($id);
         $this->comment = $this->normalizeComment($comment);
+        $this->folderName = $folderName ?? $directory;
     }
 
     public function rename(MediaName $name): void
@@ -61,7 +71,8 @@ final class Media extends AggregateRoot
     public function moveTo(MediaFolder $folder): void
     {
         $this->directoryId = $folder->id();
-        $this->directory = $folder->name;
+        $this->directory = $folder->directory;
+        $this->folderName = $folder->name;
     }
 
     public function changeComment(?string $comment): void

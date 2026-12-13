@@ -211,6 +211,8 @@ final class PatchMediaProcessorTest extends ApiTestCase
 
         yield 'a name with a path' => [['name' => '../logo'], '[name] The name may only contain letters, digits, "_" and "-".'];
 
+        yield 'a name with a trailing newline' => [['name' => "logo\n"], '[name] The name may only contain letters, digits, "_" and "-".'];
+
         yield 'a null name' => [['name' => null], '[name] This value cannot be null.'];
 
         yield 'a folder id of zero' => [['folder_id' => 0], '[folder_id] This value should be positive.'];

@@ -25,8 +25,8 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Med
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaUsage;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\MediaFolder\MediaFolderResourceTransformer;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\MediaFolder\MediaFolderSummary;
 use PHPUnit\Framework\TestCase;

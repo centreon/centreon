@@ -25,8 +25,8 @@ namespace App\MonitoringConfiguration\Domain\Repository;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaUsage;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\MediaFolderCriteria;
 use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\Collection;
@@ -50,7 +50,7 @@ interface MediaFolderRepository
     public function findOneByName(MediaDirectory $name): ?MediaFolder;
 
     /**
-     * How many media each folder holds, for the ids that exist.
+     * How many media each folder holds: every requested id is in the result, with zero for an empty or unknown folder.
      *
      * @param Collection<MediaDirectoryId> $ids
      *
@@ -59,13 +59,20 @@ interface MediaFolderRepository
     public function countMedia(Collection $ids): array;
 
     /**
-     * What references the media of each folder, summed per folder, for the ids that exist.
+     * What references the media of each folder, summed per folder: every requested id is in the result, with no
+     * reference for an empty or unknown folder.
      *
      * @param Collection<MediaDirectoryId> $ids
      *
      * @return Collection<MediaUsage> indexed by folder id
      */
     public function findUsages(Collection $ids): Collection;
+
+    /**
+     * Locks the folder until the current transaction ends, so that concurrent writes of names into it run one
+     * after the other. An unknown folder locks nothing.
+     */
+    public function lock(MediaDirectoryId $id): void;
 
     public function add(MediaFolder $folder): void;
 

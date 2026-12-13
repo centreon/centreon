@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform;
 
+use App\Shared\Infrastructure\ApiPlatform\SameOriginRequestListener;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Contracts\HttpClient\ResponseInterface;
@@ -139,11 +140,12 @@ trait ImagesApiTestTrait
     /**
      * A folder row, and its directory unless told otherwise.
      */
-    private function insertFolder(string $name, ?string $comment = null, bool $withDirectory = true): int
+    private function insertFolder(string $name, ?string $comment = null, bool $withDirectory = true, ?string $directory = null): int
     {
-        $this->connection->insert('view_img_dir', ['dir_name' => $name, 'dir_alias' => $name, 'dir_comment' => $comment]);
+        $directory ??= $name;
+        $this->connection->insert('view_img_dir', ['dir_name' => $name, 'dir_alias' => $directory, 'dir_comment' => $comment]);
         if ($withDirectory) {
-            mkdir($this->mediaPath($name), 0o775, true);
+            mkdir($this->mediaPath($directory), 0o775, true);
         }
 
         return (int) $this->connection->lastInsertId();
@@ -192,7 +194,7 @@ trait ImagesApiTestTrait
     private static function multipart(array $fields, array $files = []): array
     {
         return [
-            'headers' => ['Content-Type' => 'multipart/form-data'],
+            'headers' => ['Content-Type' => 'multipart/form-data', SameOriginRequestListener::HEADER => SameOriginRequestListener::HEADER_VALUE],
             'extra' => ['parameters' => $fields, 'files' => $files],
         ];
     }

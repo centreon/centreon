@@ -25,7 +25,7 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Validator;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Infrastructure\Validator\AccessibleMediaFolder;
 use App\MonitoringConfiguration\Infrastructure\Validator\AccessibleMediaFolderValidator;
 use App\Security\Domain\Aggregate\Credential;

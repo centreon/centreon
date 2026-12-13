@@ -26,9 +26,12 @@ namespace App\MonitoringConfiguration\Infrastructure\FileSystem;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFileInfo;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
-use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
+use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
+use App\MonitoringConfiguration\Domain\Exception\MediaRootUnavailableException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
 use App\MonitoringConfiguration\Domain\Service\MediaFileStorageInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
@@ -51,6 +54,7 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
     public function __construct(
         #[Autowire(param: 'monitoring_configuration.media_root_path')]
         string $rootPath,
+        private LoggerInterface $logger = new NullLogger(),
     ) {
         $this->rootPath = rtrim($rootPath, '/');
         $this->filesystem = new Filesystem();
@@ -153,6 +157,16 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
 
     public function delete(MediaDirectory $directory, MediaName $name): void
     {
+        // A name legacy stored with a path names no file of the folder: its row goes, whatever it pointed to stays.
+        if (! $name->isPlainFileName()) {
+            $this->logger->warning('Image file left on disk: its stored name is not a plain file name', [
+                'directory' => $directory->value,
+                'name' => $name->value,
+            ]);
+
+            return;
+        }
+
         $path = $this->filePath($directory, $name);
         if (! is_file($path)) {
             return;
@@ -169,7 +183,7 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
     {
         $path = $this->directoryPath($directory);
         if (file_exists($path)) {
-            throw new MediaFolderAlreadyExistsException($directory);
+            throw new MediaDirectoryOnDiskException($directory);
         }
 
         try {
@@ -189,7 +203,7 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
         }
 
         if (file_exists($targetPath)) {
-            throw new MediaFolderAlreadyExistsException($target);
+            throw new MediaDirectoryOnDiskException($target);
         }
 
         try {
@@ -219,12 +233,18 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
 
     public function scan(): array
     {
-        if (! is_dir($this->rootPath)) {
-            return [];
+        if (! is_dir($this->rootPath) || ! is_readable($this->rootPath)) {
+            throw MediaRootUnavailableException::unreadable();
         }
 
         $found = [];
-        foreach (new \DirectoryIterator($this->rootPath) as $directory) {
+        try {
+            $root = new \DirectoryIterator($this->rootPath);
+        } catch (\UnexpectedValueException $exception) {
+            throw new MediaRootUnavailableException(MediaRootUnavailableException::unreadable()->getMessage(), previous: $exception);
+        }
+
+        foreach ($root as $directory) {
             if ($directory->isDot()) {
                 continue;
             }
@@ -237,8 +257,17 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
             if (str_starts_with($directory->getFilename(), '.')) {
                 continue;
             }
+            try {
+                $files = new \DirectoryIterator($directory->getPathname());
+            } catch (\UnexpectedValueException) {
+                // an unreadable folder lists no new file; its registered images are judged one by one
+                $this->logger->warning('Image folder left out of the synchronization: it cannot be read', ['directory' => $directory->getFilename()]);
+
+                continue;
+            }
+
             $filenames = [];
-            foreach (new \DirectoryIterator($directory->getPathname()) as $file) {
+            foreach ($files as $file) {
                 $filename = $file->getFilename();
                 if ($file->isFile() && ! $file->isLink() && ! str_starts_with($filename, '.') && $filename !== self::INDEX_PAGE) {
                     $filenames[] = $filename;
@@ -273,7 +302,7 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
     private function filePath(MediaDirectory $directory, MediaName $name): string
     {
         // A stored name comes from legacy too: refuse anything but a plain file name.
-        if (basename($name->value) !== $name->value || in_array($name->value, ['.', '..'], true) || str_contains($name->value, "\0")) {
+        if (! $name->isPlainFileName()) {
             throw new MediaStorageFailedException(sprintf('The image name "%s" cannot name a file.', $name->value));
         }
 

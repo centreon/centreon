@@ -31,6 +31,7 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
+use Webmozart\Assert\Assert;
 use Webmozart\Assert\InvalidArgumentException;
 
 /**
@@ -73,10 +74,9 @@ final class ValidMediaFileValidator extends ConstraintValidator
             return;
         }
 
+        // fromUploadedFilename() only accepts an image extension
         $extension = $name->extension();
-        if (! $extension instanceof \App\MonitoringConfiguration\Domain\Aggregate\Media\MediaExtensionEnum) {
-            return;
-        }
+        Assert::notNull($extension);
 
         try {
             $this->fileValidator->validateUploadedFile($value->getPathname(), $extension);

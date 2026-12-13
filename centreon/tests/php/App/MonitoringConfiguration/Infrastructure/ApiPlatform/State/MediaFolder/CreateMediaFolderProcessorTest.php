@@ -113,7 +113,7 @@ final class CreateMediaFolderProcessorTest extends ApiTestCase
 
         yield 'a folder of the same name in another case' => ['LOGOS', true, 409];
 
-        yield 'a directory nobody registered' => ['stray', false, 409];
+        yield 'a directory nobody registered' => ['stray', false, 422];
     }
 
     #[DataProvider('provideConflicts')]
@@ -136,6 +136,8 @@ final class CreateMediaFolderProcessorTest extends ApiTestCase
         yield 'a reserved name' => [['name' => 'dashboards'], '[name] This folder name is reserved.'];
 
         yield 'a path' => [['name' => '../etc'], '[name] The folder name may only contain letters, digits, "_" and "-".'];
+
+        yield 'a name with a trailing newline' => [['name' => "logos\n"], '[name] The folder name may only contain letters, digits, "_" and "-".'];
 
         yield 'a blank name' => [['name' => ''], '[name] This value should not be blank.'];
     }

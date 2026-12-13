@@ -25,10 +25,13 @@ namespace App\MonitoringConfiguration\Application\Command;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFileInfo;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaSynchronizationSummary;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\InvalidMediaFileException;
+use App\MonitoringConfiguration\Domain\Exception\MediaRootUnavailableException;
+use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\MediaCriteria;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\MediaFolderCriteria;
 use App\MonitoringConfiguration\Domain\Repository\MediaFolderRepository;
@@ -39,8 +42,19 @@ use App\Shared\Application\Command\AsCommandHandler;
 use Webmozart\Assert\Assert;
 
 /**
- * A file found on disk is registered only when an upload would have accepted it: a safe name and a valid image
- * content. Any other file is left on disk, unregistered, and counted as skipped.
+ * Never empties the catalogue by mistake: a media root that cannot be read, or that holds no folder at all (an
+ * unmounted disk), stops the synchronization before anything is removed, and an image is forgotten only when its
+ * own file is checked missing, a symbolic link counting as present.
+ *
+ * A file found on disk is registered only when an upload would have accepted it: a safe name, a size within the
+ * limit and a valid image content. Any other file, or one that cannot be read, is left on disk, unregistered, and
+ * counted as skipped. An SVG image is sanitized in place before it is registered, except in a system folder: its
+ * files belong to the packages of Centreon and its modules, which would see them altered, and the web server serves
+ * them as they are whether they are registered or not; they are registered without being rewritten. The sanitizer
+ * also reformats a clean image, so "already clean" cannot be told from its output.
+ *
+ * Adding a folder and its images in one command changes two aggregates (ADR-0014): an image cannot be registered
+ * before its folder exists, and the summary must tell what one run did.
  */
 #[AsCommandHandler]
 final readonly class SynchronizeMediaCommandHandler
@@ -53,28 +67,39 @@ final readonly class SynchronizeMediaCommandHandler
     ) {
     }
 
+    /**
+     * @throws MediaRootUnavailableException
+     */
     public function __invoke(SynchronizeMediaCommand $command): MediaSynchronizationSummary
     {
-        /** @var array<string, MediaFolder> $folders */
+        $found = $this->storage->scan();
+        if ($found === []) {
+            throw MediaRootUnavailableException::empty();
+        }
+
+        /** @var array<string, MediaFolder> $folders by directory */
         $folders = [];
         foreach ($this->folderRepository->findAll(MediaFolderCriteria::unscoped()) as $folder) {
-            $folders[$folder->name->value] = $folder;
+            $folders[$folder->directory->value] ??= $folder;
         }
 
-        /** @var array<string, array<string, Media>> $registered */
+        /** @var array<string, array<string, true>> $registered */
         $registered = [];
+        $imagesRemoved = 0;
         foreach ($this->mediaRepository->findAll(MediaCriteria::unscoped()) as $media) {
-            $registered[$media->directory->value][$media->name->value] = $media;
+            $registered[$media->directory->value][$media->name->value] = true;
+            if ($this->isGone($media)) {
+                $this->mediaRepository->delete($media->id());
+                $imagesRemoved++;
+            }
         }
-
-        $found = $this->storage->scan();
         $foldersAdded = 0;
         $imagesAdded = 0;
         $filesSkipped = 0;
         foreach ($found as $directoryName => $filenames) {
             // a directory named with digits only comes back as an integer key
             $directoryName = (string) $directoryName;
-            if (preg_match('/^[a-zA-Z0-9_-]+$/', $directoryName) !== 1 || mb_strlen($directoryName) > MediaDirectory::MAX_LENGTH) {
+            if (preg_match(MediaDirectory::PATTERN, $directoryName) !== 1 || mb_strlen($directoryName) > MediaDirectory::MAX_LENGTH) {
                 $filesSkipped += count($filenames);
 
                 continue;
@@ -92,22 +117,10 @@ final readonly class SynchronizeMediaCommandHandler
                     continue;
                 }
 
-                if (! $this->register($folders[$directoryName], $filename)) {
+                if ($this->register($folders[$directoryName], $filename)) {
+                    $imagesAdded++;
+                } else {
                     $filesSkipped++;
-
-                    continue;
-                }
-
-                $imagesAdded++;
-            }
-        }
-
-        $imagesRemoved = 0;
-        foreach ($registered as $directoryName => $mediaByName) {
-            foreach ($mediaByName as $filename => $media) {
-                if (! in_array((string) $filename, $found[$directoryName] ?? [], true)) {
-                    $this->mediaRepository->delete($media->id());
-                    $imagesRemoved++;
                 }
             }
         }
@@ -115,6 +128,14 @@ final readonly class SynchronizeMediaCommandHandler
         $this->mediaRepository->deleteDanglingFolderLinks();
 
         return new MediaSynchronizationSummary($foldersAdded, $imagesAdded, $imagesRemoved, $filesSkipped);
+    }
+
+    /**
+     * A name legacy stored with a path is kept: no file check may follow it.
+     */
+    private function isGone(Media $media): bool
+    {
+        return $media->name->isPlainFileName() && ! $this->storage->exists($media->directory, $media->name);
     }
 
     private function register(MediaFolder $folder, string $filename): bool
@@ -127,17 +148,22 @@ final readonly class SynchronizeMediaCommandHandler
         $extension = $name->extension();
         Assert::notNull($extension);
 
-        $content = $this->storage->read($folder->name, $name);
-        try {
-            $validContent = $this->validator->validateContent($content, $extension);
-        } catch (InvalidMediaFileException) {
+        $fileInfo = $this->storage->findFileInfo($folder->directory, $name);
+        if (! $fileInfo instanceof MediaFileInfo || $fileInfo->size > Media::MAX_FILE_SIZE) {
             return false;
         }
 
-        $this->mediaRepository->add(new Media(null, $name, $folder->name, $folder->id()));
-        if ($validContent !== $content) {
-            $this->storage->write($folder->name, $name, $validContent);
+        try {
+            $content = $this->storage->read($folder->directory, $name);
+            $validContent = $this->validator->validateContent($content, $extension);
+            if ($validContent !== $content && ! $folder->isSystem()) {
+                $this->storage->write($folder->directory, $name, $validContent);
+            }
+        } catch (InvalidMediaFileException|MediaStorageFailedException) {
+            return false;
         }
+
+        $this->mediaRepository->add(new Media(null, $name, $folder->directory, $folder->id(), null, $folder->name));
 
         return true;
     }

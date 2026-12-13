@@ -27,7 +27,7 @@ use App\MonitoringConfiguration\Application\Command\DeleteMediaFolderCommand;
 use App\MonitoringConfiguration\Application\Command\DeleteMediaFolderCommandHandler;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
-use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
 use PHPUnit\Framework\TestCase;
