@@ -51,16 +51,34 @@ export const imagesListDecoder = buildListingDecoder({
 
 // How many objects show the image, by kind: an object of counts. Without
 // it, the image shows nowhere.
+// How many objects show the image, by kind: a nested JSON-LD object of
+// counts, its own `@type` and `@id` keys aside. Without it, the image shows
+// nowhere.
+const usagesDecoder = JsonDecoder.optional(
+  JsonDecoder.dictionary(
+    JsonDecoder.oneOf<number | string>(
+      [JsonDecoder.number, JsonDecoder.string],
+      'Usage count or JSON-LD key'
+    ),
+    'Usages'
+  )
+).chain((usages) => {
+  const counts = Object.entries(usages ?? {}).filter(
+    ([kind]) => !kind.startsWith('@')
+  );
+  const invalid = counts.find(([, count]) => typeof count !== 'number');
+
+  return invalid
+    ? JsonDecoder.fail<Array<ImageUsage>>(
+        `<Usages> decoder failed at key "${invalid[0]}": not a number`
+      )
+    : JsonDecoder.constant(
+        counts.map(([kind, count]) => ({ count: count as number, kind }))
+      );
+});
+
 export const imageDetailsDecoder = JsonDecoder.object<ImageDetails>(
-  {
-    ...imageFields,
-    usages: JsonDecoder.optional(
-      JsonDecoder.dictionary(JsonDecoder.number, 'Usages')
-    ).map(
-      (usages): Array<ImageUsage> =>
-        Object.entries(usages ?? {}).map(([kind, count]) => ({ count, kind }))
-    )
-  },
+  { ...imageFields, usages: usagesDecoder },
   'Image details',
   imageKeys
 );

@@ -31,7 +31,9 @@ const useFolderPage = (
     decoder: foldersListDecoder,
     getEndpoint: () => getFoldersEndpoint(page),
     getQueryKey: () => [foldersQueryKey, page],
-    queryOptions: { enabled: isNeeded, suspense: false }
+    // Each component reading the folders would otherwise read every page
+    // again as it mounts; the writes refresh them.
+    queryOptions: { enabled: isNeeded, staleTime: 30_000, suspense: false }
   });
 
   return {
@@ -45,6 +47,9 @@ interface FoldersState {
   folders: Array<Folder>;
   hasFailed: boolean;
   isLoading: boolean;
+  // More folders exist than the pages read hold: a folder missing from the
+  // list may still exist.
+  isTruncated: boolean;
 }
 
 // Every folder the user sees, sorted by name: they head the groups of the
@@ -78,6 +83,7 @@ export const useFolders = (): FoldersState => {
   return {
     folders: pages.flatMap(({ data }) => data?.result ?? []),
     hasFailed: pages.some(({ hasFailed }) => hasFailed),
-    isLoading: pages.some(({ isLoading }) => isLoading)
+    isLoading: pages.some(({ isLoading }) => isLoading),
+    isTruncated: (page1.data?.meta.total ?? 0) > pages.length * foldersPageSize
   };
 };

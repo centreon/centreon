@@ -26,7 +26,10 @@ import {
   labelSynchronize,
   labelSynchronizeTitle
 } from '../translatedLabels';
-import initialize, { type InitializeProps } from './initialize';
+import initialize, {
+  type InitializeProps,
+  syncRefusedMessage
+} from './initialize';
 import { folderRow, row } from './utils';
 
 const initializeListing = async (
@@ -276,6 +279,31 @@ export default () => {
             .replace('{{filesSkipped}}', '1')
         )
       ).toBeVisible();
+      await waitFor(() => {
+        expect(getRequestCalls('@getImages').length).toBeGreaterThan(
+          listingRequests
+        );
+      });
+    });
+
+    it('tells why the synchronization failed, and still refreshes the listing', async () => {
+      await initializeListing({ syncFails: true });
+
+      await userEvent.click(
+        screen.getByRole('button', { name: labelSynchronize })
+      );
+      const listingRequests = getRequestCalls('@getImages').length;
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelSynchronize
+        })
+      );
+
+      await waitForRequest('@synchronize');
+      expect(await screen.findByText(syncRefusedMessage)).toBeVisible();
+      expect(
+        screen.queryByText(/^Synchronization done/)
+      ).not.toBeInTheDocument();
       await waitFor(() => {
         expect(getRequestCalls('@getImages').length).toBeGreaterThan(
           listingRequests

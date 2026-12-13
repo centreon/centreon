@@ -253,6 +253,45 @@ export default () => {
       expect(screen.getByLabelText(labelFolder)).toHaveValue(labelAllFolders);
     });
 
+    it('keeps a folder filter on a folder of the last page of folders', async () => {
+      initialize({ manyFolders: true, storedFilters: { folderId: 198 } });
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(labelFolder)).toHaveValue('z_folder_099');
+      });
+      expect(
+        getRequestCalls('@getImages').every(
+          ({ request }) => request.url.searchParams.get('folder_id') === '198'
+        )
+      ).toBe(true);
+    });
+
+    it('keeps the folder filter when the folders cannot be loaded', async () => {
+      initialize({ foldersFail: true, storedFilters: { folderId: 2 } });
+      await waitForRequest('@getFolders');
+      await screen.findByText('logo.png');
+
+      expect(
+        getRequestCalls('@getImages').every(
+          ({ request }) => request.url.searchParams.get('folder_id') === '2'
+        )
+      ).toBe(true);
+    });
+
+    it('keeps the folder filter when there are more folders than it reads', async () => {
+      initialize({ storedFilters: { folderId: 99_999 }, tooManyFolders: true });
+
+      await waitFor(() => {
+        expect(getRequestCalls('@getFolders')).toHaveLength(10);
+      });
+      await waitForRequest('@getImages');
+      expect(
+        getRequestCalls('@getImages').every(
+          ({ request }) => request.url.searchParams.get('folder_id') === '99999'
+        )
+      ).toBe(true);
+    });
+
     it('reads every page of folders', async () => {
       await initializeListing({ manyFolders: true });
 

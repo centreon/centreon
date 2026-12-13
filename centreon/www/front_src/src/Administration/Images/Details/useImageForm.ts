@@ -83,8 +83,12 @@ const imageNameErrorLabels: Record<ImageNameError, string> = {
 };
 
 // What the API checks too: it stays the authority, this only spares a request
-// it would refuse.
-export const useImageValidationSchema = (): Schema<ImageFormValues> => {
+// it would refuse. The name is checked only once changed: an image named
+// before the rule, with dots or accents, keeps its name while its folder or
+// comment changes, as a rename alone is sent with the name.
+export const useImageValidationSchema = (
+  currentName: string
+): Schema<ImageFormValues> => {
   const { t } = useTranslation();
 
   return object({
@@ -94,6 +98,10 @@ export const useImageValidationSchema = (): Schema<ImageFormValues> => {
     ),
     folder: object().nullable().required(t(labelRequired)),
     name: string().test('image-name', (name, { createError }) => {
+      if ((name ?? '').trim() === currentName) {
+        return true;
+      }
+
       const error = getImageNameError(name ?? '');
 
       return error === null

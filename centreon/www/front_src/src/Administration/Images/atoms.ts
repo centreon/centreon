@@ -1,5 +1,6 @@
 import { atom } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
+import { equals } from 'ramda';
 
 import type {
   Filters,
@@ -96,6 +97,12 @@ const pendingPanelAtom = atom<PanelState>({ mode: 'closed' });
 // edited holds changes: those are confirmed first, then the panel goes where
 // it was asked.
 export const requestPanelAtom = atom(null, (get, set, target: PanelState) => {
+  // Asked for what it shows already, as by a click on the row of the image
+  // open: the panel stays as it is, changes included.
+  if (equals(get(panelAtom), target)) {
+    return;
+  }
+
   if (get(panelAtom).mode === 'details' && get(isImageFormDirtyAtom)) {
     set(pendingPanelAtom, target);
     set(isDiscardConfirmationOpenAtom, true);

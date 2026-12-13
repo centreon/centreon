@@ -41,15 +41,18 @@ const Page = (): JSX.Element => {
   const {
     folders,
     hasFailed: haveFoldersFailed,
-    isLoading: areFoldersLoading
+    isLoading: areFoldersLoading,
+    isTruncated: areFoldersTruncated
   } = useFolders();
 
   // A folder filter left by a previous visit names a folder gone since, or
-  // no longer granted: the listing goes back to every folder.
+  // no longer granted: the listing goes back to every folder. Not when the
+  // folders could not all be read: the folder may be among the others.
   const store = useStore();
   const isFolderFilterStale =
     !areFoldersLoading &&
     !haveFoldersFailed &&
+    !areFoldersTruncated &&
     filters.folderId !== null &&
     !folders.some(({ id }) => id === filters.folderId);
   useEffect(() => {

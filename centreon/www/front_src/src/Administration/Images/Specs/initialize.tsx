@@ -40,11 +40,13 @@ import {
   emptyImagesResponse,
   foldersResponse,
   imagesResponse,
+  legacyServerDetails,
   logoDetails,
   manyFoldersPages,
   manyImagesResponse,
   readMultipart,
-  synchronizationResponse
+  synchronizationResponse,
+  tooManyFoldersPage
 } from './utils';
 
 export interface InitializeProps {
@@ -64,6 +66,12 @@ export interface InitializeProps {
   noFolders?: boolean;
   // 102 folders, on two pages.
   manyFolders?: boolean;
+  // 1,500 folders: more than the pages read hold.
+  tooManyFolders?: boolean;
+  // The folders answer an error.
+  foldersFail?: boolean;
+  // The synchronization answers 503.
+  syncFails?: boolean;
   // The width the panel was left at.
   storedPanelWidth?: number;
   storedFilters?: Partial<Filters>;
@@ -91,6 +99,8 @@ export const uploadConflictMessage =
   'An image with this name already exists in this folder.';
 export const createdFolderId = 7;
 
+export const syncRefusedMessage =
+  'The image folders could not be read: try again later.';
 export const missingHeaderMessage = 'Cross-site request refused.';
 
 // A deletion or an edit answers 204, without a body.
@@ -107,6 +117,9 @@ const initialize = ({
   moveFails = [],
   noFolders = false,
   manyFolders = false,
+  tooManyFolders = false,
+  foldersFail = false,
+  syncFails = false,
   selectedColumns,
   storedFilters,
   storedPanelWidth,
@@ -170,8 +183,21 @@ const initialize = ({
     Method.GET,
     `**${foldersEndpoint}?**`,
     ({ request }) => {
+      if (foldersFail) {
+        return HttpResponse.json(
+          { code: 500, message: 'Internal error' },
+          { status: 500 }
+        );
+      }
+
       if (isEmpty || noFolders) {
         return HttpResponse.json(emptyFoldersResponse);
+      }
+
+      if (tooManyFolders) {
+        return HttpResponse.json(
+          tooManyFoldersPage(Number(request.url.searchParams.get('page')))
+        );
       }
 
       if (!manyFolders) {
@@ -196,6 +222,13 @@ const initialize = ({
     method: Method.GET,
     path: `**${getImageEndpoint({ id: 11 })}`,
     response: darkLogoDetails
+  });
+
+  interceptAPIRequest({
+    alias: 'getImage12',
+    method: Method.GET,
+    path: `**${getImageEndpoint({ id: 12 })}`,
+    response: legacyServerDetails
   });
 
   interceptRequest(
@@ -296,7 +329,15 @@ const initialize = ({
     path: `**${foldersEndpoint}`,
     response: folderConflict
       ? { code: 409, message: 'This folder already exists.' }
-      : { id: createdFolderId, image_count: 0, name: 'new_folder' },
+      : {
+          '@context': '/centreon/api/contexts/MediaFolder',
+          '@id': `/centreon/api/administration/images/folders/${createdFolderId}`,
+          '@type': 'MediaFolder',
+          id: createdFolderId,
+          image_count: 0,
+          name: 'new_folder',
+          used_by: 0
+        },
     statusCode: folderConflict ? 409 : 201
   });
 
@@ -325,7 +366,10 @@ const initialize = ({
     alias: 'synchronize',
     method: Method.POST,
     path: `**${synchronizationEndpoint}`,
-    response: synchronizationResponse
+    response: syncFails
+      ? { code: 503, message: syncRefusedMessage }
+      : synchronizationResponse,
+    statusCode: syncFails ? 503 : 200
   });
 
   // As the API: the upload and the synchronization are refused without the

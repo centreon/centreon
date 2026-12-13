@@ -1,10 +1,17 @@
 import { rs } from '@rstest/core';
-import { getRequestCalls, waitForRequest } from '@test-setup/api';
+import {
+  getRequestCalls,
+  interceptAPIRequest,
+  Method,
+  waitForRequest
+} from '@test-setup/api';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { getImageEndpoint } from '../api/endpoints';
 import {
   labelClose,
+  labelComment,
   labelCopyUrl,
   labelDelete,
   labelDeleteImageTitle,
@@ -15,12 +22,15 @@ import {
   labelImageDetails,
   labelImageUpdated,
   labelKeepEditing,
+  labelMove,
+  labelMoveImage,
   labelName,
   labelNamePattern,
   labelNameTaken,
   labelNotUsed,
   labelRequired,
   labelSave,
+  labelTargetFolder,
   labelUpload,
   labelUploadImages,
   labelUrlCopied,
@@ -28,7 +38,7 @@ import {
 } from '../translatedLabels';
 import { panelWidthStorageKey } from '../utils';
 import initialize, { type InitializeProps } from './initialize';
-import { row } from './utils';
+import { darkLogoDetails, dragImageOnto, row, xssName } from './utils';
 
 const panel = (): HTMLElement =>
   screen.getByRole('region', { name: labelImageDetails });
@@ -138,6 +148,28 @@ export default () => {
       // The image, the listing and the folders are loaded again.
       await waitForRequest('@getImage11');
       await waitForRequest('@getImages');
+    });
+
+    it('keeps the name of an image named before the rule while its comment changes', async () => {
+      await openImage('server.gif');
+      await waitForRequest('@getImage12');
+
+      expect(nameField()).toHaveValue('server (v1.2)');
+      expect(
+        within(panel()).queryByText(labelNamePattern)
+      ).not.toBeInTheDocument();
+
+      await userEvent.type(within(panel()).getByLabelText(labelComment), ' v2');
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: labelSave })
+      );
+
+      const { request } = await waitForRequest('@patchImage12');
+      expect(request.body).toEqual({ comment: `${xssName} v2` });
+
+      // Changed, the name follows the rule.
+      await userEvent.type(nameField(), ' 2');
+      expect(await within(panel()).findByText(labelNamePattern)).toBeVisible();
     });
 
     it('moves the image to another folder', async () => {
@@ -296,6 +328,104 @@ export default () => {
       expect(
         await screen.findByRole('region', { name: labelUploadImages })
       ).toBeInTheDocument();
+    });
+
+    it('keeps the changes when the row of the image open is clicked again', async () => {
+      await openImage('logo-dark.svg');
+
+      await userEvent.type(nameField(), '2');
+      await userEvent.click(row('logo-dark.svg'));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(nameField()).toHaveValue('logo-dark2');
+      expect(
+        within(panel()).getByRole('button', { name: labelSave })
+      ).toBeEnabled();
+    });
+
+    describe('changes not saved, while the open image changes elsewhere', () => {
+      // The image as the API answers it once moved to the icons.
+      const answerMovedImage = (): void => {
+        interceptAPIRequest({
+          alias: 'getMovedImage11',
+          method: Method.GET,
+          path: `**${getImageEndpoint({ id: 11 })}`,
+          response: {
+            ...darkLogoDetails,
+            folder: { '@type': 'MediaImageFolderOutput', id: 2, name: 'icons' }
+          }
+        });
+      };
+
+      const expectChangesKept = async (): Promise<void> => {
+        await waitForRequest('@getMovedImage11');
+        await waitFor(() => {
+          expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        });
+        await waitFor(() => {
+          expect(nameField()).toHaveValue('logo-dark2');
+        });
+
+        await userEvent.click(
+          within(panel()).getByRole('button', { name: labelSave })
+        );
+
+        // The rename alone: the move made meanwhile stays.
+        await waitFor(() => {
+          const calls = getRequestCalls('@patchImage11');
+
+          expect(calls[calls.length - 1].request.body).toEqual({
+            name: 'logo-dark2'
+          });
+        });
+      };
+
+      it('keeps them when the image is moved from its row', async () => {
+        await openImage('logo-dark.svg');
+        await userEvent.type(nameField(), '2');
+        answerMovedImage();
+
+        await userEvent.click(
+          within(row('logo-dark.svg')).getByRole('button', {
+            name: labelMoveImage
+          })
+        );
+        await userEvent.click(screen.getByLabelText(labelTargetFolder));
+        await userEvent.click(
+          await screen.findByRole('option', { name: 'icons' })
+        );
+        await userEvent.click(screen.getByRole('button', { name: labelMove }));
+
+        const { request } = await waitForRequest('@patchImage11');
+        expect(request.body).toEqual({ folder_id: 2 });
+        await expectChangesKept();
+      });
+
+      it('keeps them when the image is dragged onto another folder', async () => {
+        await openImage('logo-dark.svg');
+        await userEvent.type(nameField(), '2');
+        answerMovedImage();
+
+        dragImageOnto('logo-dark.svg', '(1 image)');
+
+        const { request } = await waitForRequest('@patchImage11');
+        expect(request.body).toEqual({ folder_id: 2 });
+        await expectChangesKept();
+      });
+
+      it('keeps them when the listing is narrowed to another folder', async () => {
+        await openImage('logo-dark.svg');
+        await userEvent.type(nameField(), '2');
+
+        await userEvent.click(screen.getAllByLabelText(labelFolder)[0]);
+        await userEvent.click(
+          await screen.findByRole('option', { name: 'icons' })
+        );
+
+        await waitForRequest('@getImages');
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(nameField()).toHaveValue('logo-dark2');
+      });
     });
 
     it('shows another image when another row is clicked', async () => {

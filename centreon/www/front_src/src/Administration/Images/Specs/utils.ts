@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, screen } from '@testing-library/react';
+import { createEvent, fireEvent, screen, within } from '@testing-library/react';
 
 import { imageDragType } from '../hooks/useImageDrag';
 
@@ -18,10 +18,40 @@ const toCollection = (
 
 export const xssName = '<img src=x onerror=alert(1)>';
 
+// As the API nests them in JSON-LD: every nested object carries its type.
+const imageFolder = (id: number, name: string) => ({
+  '@type': 'MediaImageFolderOutput',
+  id,
+  name
+});
+
+const folder = (fields: { id: number } & Record<string, unknown>) => ({
+  '@id': `/centreon/api/administration/images/folders/${fields.id}`,
+  '@type': 'MediaFolder',
+  ...fields
+});
+
+// Every kind of object the API counts, at zero but for those given.
+const usages = (counts: Record<string, number>) => ({
+  '@type': 'MediaUsagesOutput',
+  dashboard_thumbnail: 0,
+  host_category_icon: 0,
+  host_group_icon: 0,
+  host_icon: 0,
+  host_severity_icon: 0,
+  host_status_map_image: 0,
+  host_vrml_image: 0,
+  service_category_icon: 0,
+  service_icon: 0,
+  service_severity_icon: 0,
+  ...counts
+});
+
 export const logo = {
   '@id': '/centreon/api/administration/images/10',
+  '@type': 'Media',
   comment: 'Main logo',
-  folder: { id: 1, name: 'logos' },
+  folder: imageFolder(1, 'logos'),
   id: 10,
   name: 'logo',
   path: 'logo.png',
@@ -33,7 +63,8 @@ export const logo = {
 
 export const darkLogo = {
   '@id': '/centreon/api/administration/images/11',
-  folder: { id: 1, name: 'logos' },
+  '@type': 'Media',
+  folder: imageFolder(1, 'logos'),
   id: 11,
   name: 'logo-dark',
   path: 'logo-dark.svg',
@@ -45,8 +76,9 @@ export const darkLogo = {
 
 export const server = {
   '@id': '/centreon/api/administration/images/12',
+  '@type': 'Media',
   comment: xssName,
-  folder: { id: 2, name: 'icons' },
+  folder: imageFolder(2, 'icons'),
   id: 12,
   name: 'server',
   path: 'server.gif',
@@ -77,15 +109,15 @@ export const secondPageResponse = toCollection(
 
 export const foldersResponse = toCollection(
   [
-    {
+    folder({
       comment: 'Brand logos',
       id: 1,
       image_count: 2,
       name: 'logos',
       used_by: 3
-    },
-    { id: 3, image_count: 0, name: 'empty', used_by: 0 },
-    { id: 2, image_count: 1, name: 'icons', used_by: 1 }
+    }),
+    folder({ id: 3, image_count: 0, name: 'empty', used_by: 0 }),
+    folder({ id: 2, image_count: 1, name: 'icons', used_by: 1 })
   ],
   3,
   'Folder'
@@ -93,7 +125,7 @@ export const foldersResponse = toCollection(
 export const emptyFoldersResponse = toCollection([], 0, 'Folder');
 
 export const newFolderResponse = toCollection(
-  [{ id: 7, image_count: 1, name: 'new_folder', used_by: 0 }],
+  [folder({ id: 7, image_count: 1, name: 'new_folder', used_by: 0 })],
   1,
   'Folder'
 );
@@ -102,12 +134,12 @@ export const newFolderResponse = toCollection(
 const numberedFolders = Array.from({ length: 99 }, (_, index) => {
   const number = String(index + 1).padStart(3, '0');
 
-  return {
+  return folder({
     id: 100 + index,
     image_count: 0,
     name: `z_folder_${number}`,
     used_by: 0
-  };
+  });
 });
 export const manyFoldersPages = [
   toCollection(
@@ -118,23 +150,47 @@ export const manyFoldersPages = [
   toCollection(numberedFolders.slice(97), 102, 'Folder')
 ];
 
-// Every kind of object counted, at zero: shown nowhere.
+// A page of 1,500 folders: more than the front reads.
+export const tooManyFoldersPage = (page: number) =>
+  toCollection(
+    Array.from({ length: 100 }, (_, index) =>
+      folder({
+        id: 1000 + page * 100 + index,
+        image_count: 0,
+        name: `folder_${page}_${index}`,
+        used_by: 0
+      })
+    ),
+    1500,
+    'Folder'
+  );
+
+// Shown nowhere.
 export const darkLogoDetails = {
+  '@context': '/centreon/api/contexts/Media',
   ...darkLogo,
-  usages: { dashboard_thumbnail: 0, host_icon: 0, service_icon: 0 }
+  usages: usages({})
 };
 
 export const logoDetails = {
+  '@context': '/centreon/api/contexts/Media',
   ...logo,
-  usages: {
-    dashboard_thumbnail: 0,
-    host_group_icon: 1,
-    host_icon: 2,
-    service_icon: 0
-  }
+  usages: usages({ host_group_icon: 1, host_icon: 2 })
+};
+
+// An image named before the rule on names: dots and parentheses.
+export const legacyServerDetails = {
+  '@context': '/centreon/api/contexts/Media',
+  ...server,
+  name: 'server (v1.2)',
+  path: 'server (v1.2).gif',
+  usages: usages({ service_icon: 1 })
 };
 
 export const synchronizationResponse = {
+  '@context': '/centreon/api/contexts/Media',
+  '@id': '/centreon/api/administration/images/synchronization',
+  '@type': 'Media',
   files_skipped: 1,
   folders_added: 2,
   images_added: 5,
@@ -159,8 +215,12 @@ export const readMultipart = (body: unknown): Record<string, string> => {
   return fields;
 };
 
+// The row of the listing showing a text: the panel may show it too.
 export const row = (text: string): HTMLElement =>
-  screen.getByText(text).closest('[role="row"]') as HTMLElement;
+  screen
+    .getAllByText(text)
+    .map((element) => element.closest('[role="row"]'))
+    .find((element) => element !== null) as HTMLElement;
 
 export const folderRow = (name: string): HTMLElement =>
   screen.getByRole('rowheader', { name: new RegExp(`^${name}`) });
@@ -191,7 +251,7 @@ export const fireDrag = (name: DragEventName, element: Element): void => {
 
 // The drag of an image onto a folder.
 export const dragImageOnto = (image: string, folder: string): void => {
-  const source = screen.getByText(image);
+  const source = within(row(image)).getByText(image);
   const target = screen.getByText(folder);
 
   fireDrag('dragStart', source);
