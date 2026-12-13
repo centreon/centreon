@@ -1,5 +1,4 @@
 export const labelServiceGroups = 'Service groups';
-// Wording to confirm with PM / UX.
 export const labelServiceGroupsDescription =
   'Group services to filter, view and report on them together';
 
