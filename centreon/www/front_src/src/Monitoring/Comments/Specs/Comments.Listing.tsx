@@ -14,6 +14,8 @@ import {
   labelAuthor,
   labelClearFilters,
   labelComments,
+  labelDeleteComment,
+  labelEntryTime,
   labelFilters,
   labelHost,
   labelLoadingFailed,
@@ -162,14 +164,25 @@ export default () => {
         .getByText('Disk replaced')
         .closest('[role="row"]') as HTMLElement;
 
-      expect(centre(within(row).getByTitle('admin'))).toBeCloseTo(
-        centre(header(labelAuthor)),
-        0
-      );
-      expect(centre(within(row).getByText('Yes'))).toBeCloseTo(
-        centre(header(labelPersistent)),
-        0
-      );
+      // Off by less than 2 px: a pixel of rounding is not a misalignment.
+      const offCentre = (element: Element, label: string): number =>
+        Math.abs(centre(element) - centre(header(label)));
+
+      expect(
+        offCentre(within(row).getByTitle('admin'), labelAuthor)
+      ).toBeLessThan(2);
+      expect(
+        offCentre(row.querySelector('time') as Element, labelEntryTime)
+      ).toBeLessThan(2);
+      expect(
+        offCentre(within(row).getByText('Yes'), labelPersistent)
+      ).toBeLessThan(2);
+      expect(
+        offCentre(
+          within(row).getByRole('button', { name: labelDeleteComment }),
+          labelActions
+        )
+      ).toBeLessThan(2);
     });
 
     it('keeps the row actions at the end of the row', async () => {
@@ -253,14 +266,18 @@ export default () => {
         .getByPlaceholderText(labelSearch)
         .closest('.MuiFormControl-root') as HTMLElement;
       await waitFor(() => {
-        expect(panel.getBoundingClientRect().left).toBeCloseTo(
-          search.getBoundingClientRect().left,
-          0
-        );
-        expect(panel.getBoundingClientRect().width).toBeCloseTo(
-          search.getBoundingClientRect().width,
-          0
-        );
+        expect(
+          Math.abs(
+            panel.getBoundingClientRect().left -
+              search.getBoundingClientRect().left
+          )
+        ).toBeLessThan(2);
+        expect(
+          Math.abs(
+            panel.getBoundingClientRect().width -
+              search.getBoundingClientRect().width
+          )
+        ).toBeLessThan(2);
       });
       // Its fields span it, but for its padding.
       const field = within(filters)
@@ -303,6 +320,61 @@ export default () => {
       expect(link.parentElement).toHaveAttribute('title', xssText);
     });
 
+    it('links an address without the punctuation that follows it', async () => {
+      const texts = [
+        'See https://example.com/a.',
+        'Two: https://example.com/b, https://example.com/c; done',
+        'Is it https://example.com/d? Yes: https://example.com/e!',
+        'Runbook (https://example.com/f): read it',
+        'Kept: https://en.wikipedia.org/wiki/Mars_(planet)'
+      ];
+      initialize({ commentTexts: texts });
+      await waitForRequest('@getComments');
+      await screen.findByText(/See/);
+
+      const hrefsOf = (text: string): Array<string | null> =>
+        within(screen.getByTitle(text).closest('[role="row"]') as HTMLElement)
+          .queryAllByRole('link')
+          .map((link) => link.getAttribute('href'));
+
+      expect(hrefsOf(texts[0])).toEqual(['https://example.com/a']);
+      expect(hrefsOf(texts[1])).toEqual([
+        'https://example.com/b',
+        'https://example.com/c'
+      ]);
+      expect(hrefsOf(texts[2])).toEqual([
+        'https://example.com/d',
+        'https://example.com/e'
+      ]);
+      expect(hrefsOf(texts[3])).toEqual(['https://example.com/f']);
+      // A parenthesis opened in the address is part of it.
+      expect(hrefsOf(texts[4])).toEqual([
+        'https://en.wikipedia.org/wiki/Mars_(planet)'
+      ]);
+      // The punctuation still shows, as text after the link.
+      expect(screen.getByTitle(texts[0])).toHaveTextContent(texts[0]);
+      expect(screen.getByTitle(texts[3])).toHaveTextContent(texts[3]);
+    });
+
+    it('never links an address of another scheme', async () => {
+      const texts = [
+        'javascript:alert(1) http://a.b/c"onmouseover=x',
+        'JaVaScRiPt:alert(1)',
+        'data:text/html,<script>alert(1)</script>'
+      ];
+      const { container } = initialize({ commentTexts: texts });
+      await waitForRequest('@getComments');
+      await screen.findByTitle(texts[0]);
+
+      const links = screen.getAllByRole('link');
+      expect(links).toHaveLength(1);
+      expect(links[0]).toHaveAttribute('href', 'http://a.b/c');
+      expect(links[0]).not.toHaveAttribute('onmouseover');
+      expect(container.querySelector('script')).toBeNull();
+      expect(screen.getByTitle(texts[1])).toHaveTextContent(texts[1]);
+      expect(screen.getByTitle(texts[2])).toHaveTextContent(texts[2]);
+    });
+
     it('searches through the search parameter, from the first page', async () => {
       await initializeListing();
 
@@ -329,9 +401,8 @@ export default () => {
       await waitForRequest('@getComments');
 
       expect(await screen.findByText(labelNoComment)).toBeInTheDocument();
-      expect(screen.getByTestId('create-comment')).toHaveTextContent(
-        labelAddComment
-      );
+      // Found by its text: the empty state names its button "create".
+      expect(screen.getByText(labelAddComment).closest('button')).toBeEnabled();
     });
     it('narrows the listing with the advanced filters, from the first page', async () => {
       await initializeListing();

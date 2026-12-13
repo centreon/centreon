@@ -8,11 +8,12 @@ import {
 } from '@centreon/ui-context';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { interceptAPIRequest, Method } from '@test-setup/api';
+import { interceptAPIRequest, interceptRequest, Method } from '@test-setup/api';
 import { render } from '@test-setup/render';
 import type { RenderResult } from '@testing-library/react';
 import i18next from 'i18next';
 import { createStore, Provider } from 'jotai';
+import { HttpResponse } from 'msw';
 import { initReactI18next } from 'react-i18next';
 import { BrowserRouter as Router } from 'react-router';
 
@@ -34,16 +35,21 @@ import {
   commentsResponse,
   emptyCommentsResponse,
   hostChoicesResponse,
-  serviceChoicesResponse
+  serviceChoicesResponse,
+  toCommentsResponse
 } from './utils';
 
 interface Props {
-  // The add refused with this status, answered with `addRefusedMessage`.
-  addFailsWith?: 403 | 422;
+  // The add refused with this status: answered with `addRefusedMessage` for a
+  // 403 or a 422, without any body for a 401 or a 503, as a proxy would.
+  addFailsWith?: 401 | 403 | 422 | 503;
   canCommentHosts?: boolean;
   canCommentServices?: boolean;
   // The page in read and write mode.
   canWrite?: boolean;
+  // The texts of the comments listed, each on a host, instead of the default
+  // comments.
+  commentTexts?: Array<string>;
   // The comments whose delete the API refuses.
   deleteFails?: Array<number>;
   // The comments already gone, whose delete the API answers 404.
@@ -73,6 +79,7 @@ const initialize = ({
   canCommentHosts = true,
   canCommentServices = true,
   canWrite = true,
+  commentTexts,
   deleteFails = [],
   deleteGone = [],
   permissionsArriveLater = false,
@@ -126,19 +133,30 @@ const initialize = ({
       ? { code: 500, message: 'Internal error' }
       : isEmpty
         ? emptyCommentsResponse
-        : commentsResponse,
+        : commentTexts
+          ? toCommentsResponse(commentTexts)
+          : commentsResponse,
     statusCode: listFails ? 500 : 200
   });
 
-  interceptAPIRequest({
-    alias: 'addComments',
-    method: Method.POST,
-    path: `**${commentsEndpoint}`,
-    response: addFailsWith
-      ? { code: addFailsWith, message: addRefusedMessage }
-      : undefined,
-    statusCode: addFailsWith ?? 202
-  });
+  if (addFailsWith === 401 || addFailsWith === 503) {
+    interceptRequest(
+      Method.POST,
+      `**${commentsEndpoint}`,
+      () => new HttpResponse(null, { status: addFailsWith }),
+      'addComments'
+    );
+  } else {
+    interceptAPIRequest({
+      alias: 'addComments',
+      method: Method.POST,
+      path: `**${commentsEndpoint}`,
+      response: addFailsWith
+        ? { code: addFailsWith, message: addRefusedMessage }
+        : undefined,
+      statusCode: addFailsWith ?? 202
+    });
+  }
 
   interceptAPIRequest({
     alias: 'getHostChoices',

@@ -12,10 +12,15 @@ import {
 } from '../translatedLabels';
 import { usePermissions } from './usePermissions';
 
+// Digits only: Number() would also read "1e1", "0x10" or " 7 " as ids.
 const toPositiveInteger = (value: string | null): number | null => {
+  if (value === null || !/^\d+$/.test(value)) {
+    return null;
+  }
+
   const parsed = Number(value);
 
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 };
 
 // Other pages open the add form with `?mode=add&host_id=<id>&name=<label>`,

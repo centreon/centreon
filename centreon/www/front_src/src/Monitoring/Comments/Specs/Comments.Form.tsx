@@ -1,5 +1,5 @@
 import { getRequestCalls, waitForRequest } from '@test-setup/api';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
@@ -56,7 +56,13 @@ const pickService = async (name: string): Promise<string | null> => {
   );
 };
 
-const getSubmitButton = (): HTMLElement => screen.getByTestId('submit-comment');
+// The form's own Add, not the one of the page behind the dialog.
+const getSubmitButton = (): HTMLElement =>
+  within(screen.getByRole('dialog')).getByRole('button', { name: labelAdd });
+
+// What the add answers when refused without a body: the default message of
+// the request.
+const defaultFailureMessage = 'Something went wrong';
 
 export default () => {
   describe('Add form: ', () => {
@@ -178,6 +184,56 @@ export default () => {
       expect(
         screen.queryByText(labelCommentAdditionRequested)
       ).not.toBeInTheDocument();
+    });
+
+    it.each([401, 503] as const)(
+      'keeps the form and what was typed when the add is refused with a %d without body',
+      async (status) => {
+        await openForm({ addFailsWith: status });
+
+        await pickHost('web-01');
+        await userEvent.type(screen.getByLabelText(labelCommentText), 'Kept');
+        await userEvent.click(getSubmitButton());
+
+        await waitForRequest('@addComments');
+        expect(
+          await screen.findByText(defaultFailureMessage)
+        ).toBeInTheDocument();
+        expect(screen.getByText(labelAddComment)).toBeInTheDocument();
+        expect(screen.getByLabelText(labelCommentText)).toHaveValue('Kept');
+        expect(
+          screen.queryByText(labelCommentAdditionRequested)
+        ).not.toBeInTheDocument();
+      }
+    );
+
+    it('opens an empty form on a deep link naming no resource', async () => {
+      initialize({ search: '?mode=add' });
+
+      expect(await screen.findByText(labelAddComment)).toBeInTheDocument();
+      expect(window.location.search).toBe('');
+      expect(screen.getByLabelText(labelCommentText)).toHaveValue('');
+      expect(getSubmitButton()).toBeDisabled();
+    });
+
+    it.each([
+      ['an exponent', '?mode=add&host_id=1e1&name=web-01'],
+      ['a hexadecimal number', '?mode=add&host_id=0x10&name=web-01'],
+      ['spaces around the id', '?mode=add&host_id=%207%20&name=web-01'],
+      ['a service without its host', '?mode=add&service_id=20&name=HTTP'],
+      [
+        'a service id with an exponent',
+        '?mode=add&host_id=10&service_id=2e1&name=web-01'
+      ]
+    ])('opens no form on a link with %s', async (_, search) => {
+      initialize({ search });
+      await waitForRequest('@getComments');
+
+      expect(
+        await screen.findByText(labelInvalidCommentLink)
+      ).toBeInTheDocument();
+      expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+      expect(window.location.search).toBe('');
     });
 
     it('does not open on a deep link the user may not use', async () => {

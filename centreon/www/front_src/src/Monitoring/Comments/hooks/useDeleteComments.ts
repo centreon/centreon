@@ -28,7 +28,6 @@ const isAlreadyGone = (response: ResponseError): boolean =>
 interface UseDeleteCommentsState {
   // Resolves with the ids whose deletion failed.
   deleteComments: (ids: Array<number>) => Promise<Array<number>>;
-  isMutating: boolean;
 }
 
 export const useDeleteComments = (): UseDeleteCommentsState => {
@@ -37,7 +36,7 @@ export const useDeleteComments = (): UseDeleteCommentsState => {
     useSnackbar();
   const refreshComments = useRefreshComments();
 
-  const { isMutating, mutateAsync } = useMutationQuery<object, { id: number }>({
+  const { mutateAsync } = useMutationQuery<object, { id: number }>({
     baseEndpoint: monitoringBaseEndpoint,
     getEndpoint: getCommentEndpoint,
     httpCodesBypassErrorSnackbar: errorStatuses,
@@ -92,5 +91,5 @@ export const useDeleteComments = (): UseDeleteCommentsState => {
     return failures.map(({ id }) => id);
   };
 
-  return { deleteComments, isMutating };
+  return { deleteComments };
 };
