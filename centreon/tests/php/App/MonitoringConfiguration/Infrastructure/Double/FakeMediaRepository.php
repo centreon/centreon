@@ -61,6 +61,9 @@ final class FakeMediaRepository implements MediaRepository
 
     public ?OperationJournal $journal = null;
 
+    /** @var (\Closure(self): void)|null what another write does right after {@see findFolderIdOf()}, before the locks */
+    public ?\Closure $afterFolderLookup = null;
+
     /** @var array<int, Media> the media of the image management, indexed by id */
     private array $stored = [];
 
@@ -101,8 +104,12 @@ final class FakeMediaRepository implements MediaRepository
     {
         $this->journal?->recordRead("folder-of:{$id->value}");
         $row = $this->rows[$id->value] ?? null;
+        $folderId = $row === null ? null : new MediaDirectoryId($row[0]);
+        if ($this->afterFolderLookup instanceof \Closure) {
+            ($this->afterFolderLookup)($this);
+        }
 
-        return $row === null ? null : new MediaDirectoryId($row[0]);
+        return $folderId;
     }
 
     /**

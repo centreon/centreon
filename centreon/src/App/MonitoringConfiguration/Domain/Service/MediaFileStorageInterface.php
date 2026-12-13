@@ -44,8 +44,8 @@ interface MediaFileStorageInterface
     public function findFileInfo(MediaDirectory $directory, MediaName $name): ?MediaFileInfo;
 
     /**
-     * Whether the directory of a folder is there, and whether its files can be listed and reached. A symbolic link
-     * counts as unreadable, dangling or not: it may stand for a disk not mounted yet.
+     * Whether the directory of a folder is there, whether its files can be listed and reached, and whether it is a
+     * symbolic link, dangling or not, checked first: it may stand for a disk not mounted yet.
      */
     public function inspectDirectory(MediaDirectory $directory): MediaDirectoryStateEnum;
 

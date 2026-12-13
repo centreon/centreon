@@ -120,7 +120,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\MediaFolder\Pat
                     401 => new Model\Response('Authentication required'),
                     403 => new Model\Response('You are not allowed to manage image folders'),
                     404 => new Model\Response('Image folder not found'),
-                    409 => new Model\Response('Code 40902: a folder of that name exists. Code 40904: another folder keeps its files in the same directory. Code 40906: the directory of the folder is missing from disk or cannot be read'),
+                    409 => new Model\Response('Code 40902: a folder of that name exists. Code 40904: another folder keeps its files in the same directory. Code 40906: the directory of the folder is missing from disk, cannot be read, or is a link: the message tells which'),
                     415 => new Model\Response('The body is not sent as application/merge-patch+json'),
                     422 => new Model\Response('Invalid input, or a directory of that name exists on disk without a folder'),
                 ],

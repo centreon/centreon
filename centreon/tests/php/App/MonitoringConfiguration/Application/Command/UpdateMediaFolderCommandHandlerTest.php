@@ -218,6 +218,23 @@ final class UpdateMediaFolderCommandHandlerTest extends TestCase
         }
     }
 
+    public function testRenamingAFolderWhoseDirectoryIsALinkIsRefusedWithAMessageSayingSo(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(3), new MediaDirectory('logos')));
+        $this->storage->linkedDirectories['logos'] = true;
+
+        try {
+            ($this->handler)(new UpdateMediaFolderCommand(new MediaDirectoryId(3), new MediaDirectory('brand'), new NoValue(), TestActingUsers::unrestricted()));
+            self::fail('A linked directory must not be renamed.');
+        } catch (MissingMediaDirectoryException $exception) {
+            self::assertSame('The directory of this folder is a link to another place: it cannot be renamed from here.', $exception->getMessage());
+            self::assertSame(40906, $exception->getCode());
+        }
+
+        self::assertSame([], $this->folderRepository->updated);
+        self::assertSame([], $this->storage->calls);
+    }
+
     public function testANameTakenByALegacyFolderThatCannotBeShownIsAConflict(): void
     {
         $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(3), new MediaDirectory('logos')));

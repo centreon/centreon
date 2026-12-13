@@ -364,6 +364,19 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
         self::assertSame([], $this->mediaRepository->deleted);
     }
 
+    public function testTheImagesOfAFolderWhoseDirectoryIsADanglingLinkAreKept(): void
+    {
+        $this->storeFolder(3, 'mounted');
+        $this->storeImage(40, 3, 'mounted', 'logo.png');
+        $this->storage->danglingDirectoryLinks['mounted'] = true;
+        $this->storage->directories['logos'] = true;
+
+        $summary = ($this->handler)(new SynchronizeMediaCommand());
+
+        self::assertSame(0, $summary->imagesRemoved);
+        self::assertSame([], $this->mediaRepository->deleted);
+    }
+
     public function testAnImageWhoseLinkTargetIsGoneIsForgotten(): void
     {
         $this->storeFolder(3, 'logos');

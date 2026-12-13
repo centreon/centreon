@@ -25,6 +25,7 @@ namespace App\MonitoringConfiguration\Application\Command;
 
 use App\MonitoringConfiguration\Application\Service\MediaFolderLocks;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
+use App\MonitoringConfiguration\Domain\Exception\MediaMovedMeanwhileException;
 use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
 use App\MonitoringConfiguration\Domain\Repository\MediaRepository;
 use App\MonitoringConfiguration\Domain\Service\MediaFileStorageInterface;
@@ -47,6 +48,7 @@ final readonly class DeleteMediaCommandHandler
 
     /**
      * @throws MediaNotFoundException
+     * @throws MediaMovedMeanwhileException
      */
     public function __invoke(DeleteMediaCommand $command): void
     {

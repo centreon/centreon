@@ -44,12 +44,18 @@ enum MediaConflictEnum: int
     /** The file of the image is missing from disk: a synchronization forgets it. */
     case FileMissing = 40905;
 
-    /** The directory of the folder is missing from disk. */
+    /** The directory of the folder is missing from disk, cannot be read, or is a link: the message tells which. */
     case DirectoryMissing = 40906;
 
-    /** A directory of that name is on disk without a folder: a synchronization registers it. */
+    /**
+     * A directory of that name is on disk without a folder: a synchronization registers it. Answered as a 422
+     * field error, whose body carries no code: kept for the logs only.
+     */
     case DirectoryOnDisk = 40907;
 
-    /** The name is kept for a folder shipped with Centreon. */
+    /** The name is kept for a folder shipped with Centreon. Answered as a 422 field error, like 40907. */
     case ReservedFolderName = 40908;
+
+    /** Another write moved the image while this one was starting: reloading and trying again is enough. */
+    case ImageMovedMeanwhile = 40909;
 }

@@ -308,9 +308,7 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
             ->from(self::TABLE_NAME, 'img')
             ->innerJoin('img', self::DIR_RELATION_TABLE_NAME, 'rel', 'rel.img_img_id = img.img_id')
             ->innerJoin('rel', self::DIR_TABLE_NAME, 'dir', 'dir.dir_id = rel.dir_dir_parent_id');
-        // a name with surrounding spaces would name another file once trimmed: legacy's row stays as it is, unread
-        $qb->andWhere("TRIM(img.img_path) <> ''")
-            ->andWhere('CAST(img.img_path AS BINARY) = CAST(TRIM(img.img_path) AS BINARY)');
+        self::onlyUsableFileNames($qb, 'img');
         self::onlyValidDirectories($qb, 'dir');
 
         return $qb;

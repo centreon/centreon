@@ -91,6 +91,39 @@ final class ListMediaFoldersProviderTest extends ApiTestCase
         self::assertSame(0, $body['member'][0]['image_count']);
     }
 
+    public function testTheFoldersComeInTheOrderOfTheImagesSortedByFolder(): void
+    {
+        // a legacy folder shown under its directory, "aa_icons", though its name sorts last
+        $this->connection->insert('view_img_dir', ['dir_name' => 'zz icons', 'dir_alias' => 'aa_icons']);
+        $legacyId = (int) $this->connection->lastInsertId();
+        mkdir($this->mediaPath('aa_icons'));
+        $plainId = $this->insertFolder('mm_logos');
+        $this->insertImage($legacyId, 'a.png', 'x');
+        $this->insertImage($plainId, 'b.png', 'x');
+        $this->login();
+
+        /** @var list<array{id: int}> $folders */
+        $folders = $this->members($this->request('GET', self::URI));
+        /** @var list<array{folder: array{id: int}}> $images */
+        $images = $this->members($this->request('GET', '/api/administration/images', ['query' => ['sort[folder]' => 'asc']]));
+
+        self::assertSame([$legacyId, $plainId], array_column($folders, 'id'));
+        self::assertSame([$legacyId, $plainId], array_values(array_unique(array_map(static fn (array $image): int => $image['folder']['id'], $images))));
+    }
+
+    public function testTheImageCountIsTheNumberOfImagesListed(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $this->insertImage($folderId, 'shown.png', 'x');
+        $this->insertImage($folderId, ' spaced.png', null);
+        $this->login();
+
+        /** @var list<array{image_count: int}> $folders */
+        $folders = $this->members($this->request('GET', self::URI));
+
+        self::assertSame([1], array_column($folders, 'image_count'));
+    }
+
     public function testARestrictedUserSeesOnlyTheFoldersTheyAreGranted(): void
     {
         $grantedId = $this->insertFolder('granted');

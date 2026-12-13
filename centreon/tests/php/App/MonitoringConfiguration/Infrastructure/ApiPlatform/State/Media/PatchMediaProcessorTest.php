@@ -222,6 +222,20 @@ final class PatchMediaProcessorTest extends ApiTestCase
         self::assertSame('gone.png', $this->imageRow($imageId)['img_path'] ?? null);
     }
 
+    public function testMovingToAnUnknownFolderIsAFieldErrorChangingNothing(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $imageId = $this->insertImage($folderId, 'logo.png', 'png');
+        $this->login();
+
+        $response = $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['folder_id' => 2_100_000_000]]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('[folder_id] This image folder does not exist or is not accessible.', $this->errorMessage($response));
+        self::assertSame($folderId, $this->imageRow($imageId)['folder_id'] ?? null);
+        self::assertSame(['logos', 'logos/logo.png'], $this->mediaRootEntries());
+    }
+
     public function testAnUnknownImageIsNotFound(): void
     {
         $this->login();

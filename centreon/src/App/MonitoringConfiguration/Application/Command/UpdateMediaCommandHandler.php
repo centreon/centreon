@@ -29,6 +29,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\MediaAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\MediaMovedMeanwhileException;
 use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MissingMediaFileException;
 use App\MonitoringConfiguration\Domain\Exception\UnmovableMediaException;
@@ -39,9 +40,10 @@ use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\NoValue;
 
 /**
- * The folders it moves the image between are locked before anything is read. The file is moved last: a failure
- * before it leaves the disk untouched, and a failure of the move itself rolls the database back. The command bus commits after this handler returns: should the commit itself fail,
- * the file is moved while its row is not, and the image shows as missing until it is moved back or synchronized.
+ * The folders the image moves between are locked before anything is read. The file is moved last: a failure
+ * before leaves the disk untouched, and a failure of the move rolls the database back. A failure of the commit
+ * itself, after this handler returns, is not covered: the file is moved, its row is not, and the image shows as
+ * missing until it is moved back or synchronized.
  */
 #[AsCommandHandler]
 final readonly class UpdateMediaCommandHandler
@@ -60,6 +62,7 @@ final readonly class UpdateMediaCommandHandler
      * @throws MediaAlreadyExistsException
      * @throws UnmovableMediaException
      * @throws MissingMediaFileException
+     * @throws MediaMovedMeanwhileException
      */
     public function __invoke(UpdateMediaCommand $command): void
     {

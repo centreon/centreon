@@ -57,7 +57,9 @@ interface MediaFolderRepository
     public function existsByName(MediaDirectory $name): bool;
 
     /**
-     * How many media each folder holds: every requested id is in the result, with zero for an empty or unknown folder.
+     * How many media each folder holds, as the image listing shows them: legacy rows whose stored name cannot name
+     * a file are not counted, though deleting the folder removes them too. Every requested id is in the result,
+     * with zero for an empty or unknown folder.
      *
      * @param Collection<MediaDirectoryId> $ids
      *

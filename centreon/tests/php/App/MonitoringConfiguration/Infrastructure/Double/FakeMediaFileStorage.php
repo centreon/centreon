@@ -100,7 +100,11 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
     {
         $this->journal?->recordRead("inspect:{$directory->value}");
         // as the real storage: a link, even dangling, tells nothing of the files behind it
-        if (isset($this->unreadableDirectories[$directory->value]) || isset($this->linkedDirectories[$directory->value]) || isset($this->danglingDirectoryLinks[$directory->value])) {
+        if (isset($this->linkedDirectories[$directory->value]) || isset($this->danglingDirectoryLinks[$directory->value])) {
+            return MediaDirectoryStateEnum::Link;
+        }
+
+        if (isset($this->unreadableDirectories[$directory->value])) {
             return MediaDirectoryStateEnum::Unreadable;
         }
 

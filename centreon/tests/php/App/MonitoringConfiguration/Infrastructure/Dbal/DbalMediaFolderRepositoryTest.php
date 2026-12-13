@@ -204,6 +204,32 @@ final class DbalMediaFolderRepositoryTest extends KernelTestCase
         self::assertSame(0, $usages[$emptyId]->total());
     }
 
+    public function testCountMediaCountsOnlyTheImagesTheListingShows(): void
+    {
+        $folderId = $this->insertFolder("counted-{$this->tag}");
+        $this->insertMedia($folderId, 'shown.png');
+        $this->insertMedia($folderId, ' spaced.png');
+        $this->connection->insert('view_img', ['img_name' => 'blank', 'img_path' => ' ']);
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $folderId, 'img_img_id' => (int) $this->connection->lastInsertId()]);
+
+        self::assertSame([$folderId => 1], $this->repository->countMedia(new Collection([new MediaDirectoryId($folderId)], MediaDirectoryId::class)));
+    }
+
+    public function testFindAllSortsOnTheNameShownThenTheId(): void
+    {
+        // shown as "aa_icons-…": its name cannot be shown, its directory can
+        $this->connection->insert('view_img_dir', ['dir_name' => "zz icons {$this->tag}", 'dir_alias' => "aa_icons-{$this->tag}"]);
+        $legacyId = (int) $this->connection->lastInsertId();
+        $plainId = $this->insertFolder("mm-{$this->tag}");
+
+        $ids = array_map(
+            static fn (MediaFolder $folder): int => $folder->id()->value,
+            array_values(iterator_to_array($this->repository->findAll(MediaFolderCriteria::unscoped()->withSearch($this->tag)))),
+        );
+
+        self::assertSame([$legacyId, $plainId], $ids);
+    }
+
     public function testAddWritesTheNameInBothColumnsAndAssignsTheId(): void
     {
         $folder = new MediaFolder(null, new MediaDirectory("added-{$this->tag}"), 'Added');

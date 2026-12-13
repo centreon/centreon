@@ -92,7 +92,8 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
             self::excludeSystemFolders($qb, 'dir');
         }
 
-        $qb->orderBy('dir.dir_name')->addOrderBy('dir.dir_id');
+        // as the images sorted by folder: on the name shown, then the folder
+        $qb->orderBy(self::folderNameColumn('dir'))->addOrderBy('dir.dir_id');
 
         $pagination = $criteria->getPagination();
         if (! $pagination instanceof Pagination) {
@@ -163,6 +164,8 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
             ->innerJoin('rel', DbalMediaRepository::TABLE_NAME, 'img', 'img.img_id = rel.img_img_id')
             ->where($qb->expr()->in('rel.dir_dir_parent_id', $qb->createNamedParameter($idValues, ArrayParameterType::INTEGER)))
             ->groupBy('rel.dir_dir_parent_id');
+        // the images the listing shows, no more
+        self::onlyUsableFileNames($qb, 'img');
 
         /** @var array<int|string, int|string> $counts */
         $counts = $qb->executeQuery()->fetchAllKeyValue();

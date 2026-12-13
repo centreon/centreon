@@ -103,8 +103,8 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
     {
         $this->journal?->recordRead('folders');
         $folders = array_values($this->stored);
-        // as the SQL: by name, then by id
-        usort($folders, static fn (MediaFolder $first, MediaFolder $second): int => [$first->name->value, $first->id()->value] <=> [$second->name->value, $second->id()->value]);
+        // as the SQL: by the name shown, compared without regard to case like the column collation, then by id
+        usort($folders, static fn (MediaFolder $first, MediaFolder $second): int => [mb_strtolower($first->name->value), $first->id()->value] <=> [mb_strtolower($second->name->value), $second->id()->value]);
 
         return new Collection($folders, MediaFolder::class);
     }
@@ -184,8 +184,14 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
     {
         $this->journal?->recordRead("folder-name-taken:{$name->value}");
 
-        return $this->findOneByName($name) instanceof MediaFolder
-            || in_array(mb_strtolower($name->value), array_map(mb_strtolower(...), $this->unbuildableNames), true);
+        // a lookup of its own, as the SQL: every folder, the ones that cannot be shown included
+        $names = $this->unbuildableNames;
+        foreach ($this->stored as $folder) {
+            $names[] = $folder->name->value;
+            $names[] = $folder->directory->value;
+        }
+
+        return in_array(mb_strtolower($name->value), array_map(mb_strtolower(...), $names), true);
     }
 
     public function existsAnotherInDirectory(MediaFolder $folder): bool

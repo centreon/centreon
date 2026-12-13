@@ -24,18 +24,24 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Domain\Exception;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryStateEnum;
 use App\Shared\Domain\Exception\AggregateConflictException;
 
 /**
- * The directory of the folder is gone from disk, or cannot be read: renaming it would lose track of its files.
+ * The directory of the folder cannot be renamed with it: it is gone from disk, cannot be read, or is a link to
+ * another place. The message tells which, and what helps.
  */
 final class MissingMediaDirectoryException extends AggregateConflictException
 {
-    public function __construct(MediaDirectoryId $id)
+    public function __construct(MediaDirectoryId $id, MediaDirectoryStateEnum $state)
     {
         parent::__construct(
             ['id' => $id->value],
-            'The directory of this folder is missing from disk or cannot be read: synchronize the images first.',
+            match ($state) {
+                MediaDirectoryStateEnum::Missing => 'The directory of this folder is missing from disk: restore it, or synchronize the images to forget the images it held.',
+                MediaDirectoryStateEnum::Link => 'The directory of this folder is a link to another place: it cannot be renamed from here.',
+                default => 'The directory of this folder cannot be read: its permissions on the server keep it from being renamed.',
+            },
             MediaConflictEnum::DirectoryMissing->value,
         );
     }

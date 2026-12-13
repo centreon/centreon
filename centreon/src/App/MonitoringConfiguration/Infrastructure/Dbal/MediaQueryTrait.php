@@ -132,6 +132,16 @@ trait MediaQueryTrait
         self::bindDirectoryPattern($qb);
     }
 
+    /**
+     * Leaves out the images whose stored name cannot name a file: blank, or with surrounding spaces, which would
+     * name another file once trimmed. Legacy's rows stay as they are, unread.
+     */
+    private static function onlyUsableFileNames(QueryBuilder $qb, string $alias): void
+    {
+        $qb->andWhere("TRIM({$alias}.img_path) <> ''")
+            ->andWhere("CAST({$alias}.img_path AS BINARY) = CAST(TRIM({$alias}.img_path) AS BINARY)");
+    }
+
     private static function bindDirectoryPattern(QueryBuilder $qb): void
     {
         // the SQL counterpart of MediaDirectory::PATTERN: "\z", as "$" would also match before a final newline

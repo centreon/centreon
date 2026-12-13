@@ -31,6 +31,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
+use App\MonitoringConfiguration\Domain\Exception\MediaMovedMeanwhileException;
 use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
 use PHPUnit\Framework\TestCase;
@@ -88,6 +89,24 @@ final class DeleteMediaCommandHandlerTest extends TestCase
         ($this->handler)(new DeleteMediaCommand(new MediaId(40), TestActingUsers::restricted(7)));
 
         self::assertSame(['read:folder-of:40', 'db:lock-folder:3', 'read:media:40'], array_slice($this->journal->entries, 0, 3));
+    }
+
+    public function testAnImageMovedByAnotherWriteBeforeTheLockIsKept(): void
+    {
+        $this->store(40, 'logos');
+        $this->storage->addFile('logos', 'logo.png', 'bytes');
+        $this->mediaRepository->afterFolderLookup = static function (FakeMediaRepository $repository): void {
+            $repository->store(new Media(new MediaId(40), new MediaName('logo.png'), new MediaDirectory('icons'), new MediaDirectoryId(4)));
+        };
+
+        $this->expectException(MediaMovedMeanwhileException::class);
+
+        try {
+            ($this->handler)(new DeleteMediaCommand(new MediaId(40), TestActingUsers::restricted(7)));
+        } finally {
+            self::assertNotNull($this->mediaRepository->find(40));
+            self::assertSame([], $this->journal->entries);
+        }
     }
 
     public function testAnImageOutOfTheActorsFoldersIsNotFoundAndKept(): void

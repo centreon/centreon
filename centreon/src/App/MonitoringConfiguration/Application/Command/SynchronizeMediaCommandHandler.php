@@ -138,13 +138,14 @@ final readonly class SynchronizeMediaCommandHandler
 
     /**
      * Gone only when its directory is gone, or when its directory can be read and its file is missing. A directory
-     * that cannot be read tells nothing of its files, and a name legacy stored with a path cannot be checked.
+     * that cannot be read, or a link that may stand for a disk not mounted yet, tells nothing of its files, and a
+     * name legacy stored with a path cannot be checked.
      */
     private function isGone(Media $media, MediaDirectoryStateEnum $directoryState): bool
     {
         return match ($directoryState) {
             MediaDirectoryStateEnum::Missing => true,
-            MediaDirectoryStateEnum::Unreadable => false,
+            MediaDirectoryStateEnum::Unreadable, MediaDirectoryStateEnum::Link => false,
             MediaDirectoryStateEnum::Readable => $media->name->isPlainFileName() && ! $this->storage->exists($media->directory, $media->name),
         };
     }

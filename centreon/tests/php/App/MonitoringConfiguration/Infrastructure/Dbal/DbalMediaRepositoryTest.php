@@ -335,6 +335,40 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         self::assertSame(0, $usages[$unusedId]->total());
     }
 
+    public function testFindFolderIdOfGivesTheFolderOfTheEarliestLinkAndIgnoresALinkWithoutFolder(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => "second-{$this->tag}"]);
+        $secondDirId = (int) $this->connection->lastInsertId();
+        $imgId = $this->insertMedia("linked-{$this->tag}.png", $this->defaultDirId);
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $secondDirId, 'img_img_id' => $imgId]);
+        $this->connection->insert('view_img', ['img_name' => 'orphan', 'img_path' => "orphan-{$this->tag}.png"]);
+
+        $orphanId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => null, 'img_img_id' => $orphanId]);
+
+        self::assertSame($this->defaultDirId, $this->repository->findFolderIdOf(new MediaId($imgId))?->value);
+        self::assertNull($this->repository->findFolderIdOf(new MediaId($orphanId)));
+        self::assertNull($this->repository->findFolderIdOf(new MediaId(2_100_000_000)));
+    }
+
+    public function testRenamingOnlyTheCaseOfTheFileReplacesTheLegacyName(): void
+    {
+        $this->connection->insert('view_img', ['img_name' => 'Company logo', 'img_path' => "logo-{$this->tag}.png"]);
+        $imgId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $this->defaultDirId, 'img_img_id' => $imgId]);
+        $media = $this->repository->findOneInUserFolders(new MediaId($imgId), TestActingUsers::unrestricted());
+        self::assertInstanceOf(Media::class, $media);
+
+        $media->changeComment('kept name');
+        $this->repository->update($media);
+        $keptName = $this->mediaRow($imgId)['img_name'] ?? null;
+        $media->rename(new MediaName("Logo-{$this->tag}.png"));
+        $this->repository->update($media);
+
+        self::assertSame('Company logo', $keptName);
+        self::assertSame(["Logo-{$this->tag}", "Logo-{$this->tag}.png"], [$this->mediaRow($imgId)['img_name'] ?? null, $this->mediaRow($imgId)['img_path'] ?? null]);
+    }
+
     public function testFindUsagesOfNoMediaIsEmpty(): void
     {
         self::assertCount(0, $this->repository->findUsages(new Collection([], MediaId::class)));

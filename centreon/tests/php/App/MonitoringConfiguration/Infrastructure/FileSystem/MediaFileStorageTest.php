@@ -242,14 +242,14 @@ final class MediaFileStorageTest extends TestCase
         }
     }
 
-    public function testADirectoryThatIsASymbolicLinkIsUnreadableEvenDangling(): void
+    public function testADirectoryThatIsASymbolicLinkIsALinkEvenDangling(): void
     {
         mkdir($this->mediaPath('elsewhere'));
         symlink($this->mediaPath('elsewhere'), $this->mediaPath('linked'));
         symlink($this->mediaPath('unmounted'), $this->mediaPath('dangling'));
 
-        self::assertSame(MediaDirectoryStateEnum::Unreadable, $this->storage->inspectDirectory(new MediaDirectory('linked')));
-        self::assertSame(MediaDirectoryStateEnum::Unreadable, $this->storage->inspectDirectory(new MediaDirectory('dangling')));
+        self::assertSame(MediaDirectoryStateEnum::Link, $this->storage->inspectDirectory(new MediaDirectory('linked')));
+        self::assertSame(MediaDirectoryStateEnum::Link, $this->storage->inspectDirectory(new MediaDirectory('dangling')));
     }
 
     public function testDeleteDirectoryRemovesItWithItsFiles(): void

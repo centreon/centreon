@@ -34,5 +34,11 @@ enum MediaDirectoryStateEnum: string
     /** There, but its content cannot be listed or reached: nothing can be told of its files. */
     case Unreadable = 'unreadable';
 
+    /**
+     * A symbolic link, dangling or not: it may stand for a disk not mounted yet, so nothing can be told of its
+     * files, and the image management does not rename or delete what it points to.
+     */
+    case Link = 'link';
+
     case Readable = 'readable';
 }

@@ -128,6 +128,22 @@ final class PatchMediaFolderProcessorTest extends ApiTestCase
         self::assertSame([], $this->mediaRootEntries());
     }
 
+    public function testRenamingAFolderWhoseDirectoryIsALinkIsAConflictSayingSo(): void
+    {
+        $folderId = $this->insertFolder('logos', withDirectory: false);
+        $this->writeMediaFile('elsewhere', 'logo.png', 'png');
+        symlink($this->mediaPath('elsewhere'), $this->mediaPath('logos'));
+        $this->login();
+
+        $response = $this->request('PATCH', self::URI . $folderId, self::PATCH + ['json' => ['name' => 'brand']]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(40906, $this->errorCode($response));
+        self::assertSame('The directory of this folder is a link to another place: it cannot be renamed from here.', $this->errorMessage($response));
+        self::assertSame('logos', $this->fetchString('SELECT dir_name FROM view_img_dir WHERE dir_id = ?', [$folderId]));
+        self::assertTrue(is_link($this->mediaPath('logos')));
+    }
+
     public function testItClearsTheComment(): void
     {
         $folderId = $this->insertFolder('logos', 'Brand');

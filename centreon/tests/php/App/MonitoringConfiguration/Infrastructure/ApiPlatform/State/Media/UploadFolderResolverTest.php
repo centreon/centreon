@@ -77,6 +77,31 @@ final class UploadFolderResolverTest extends TestCase
         self::assertSame(5, $this->resolver->resolve(new MediaDirectory('brand'))->value);
     }
 
+    public function testALoserFindingTheWinnersDirectoryOnDiskGetsTheWinnersFolderOnceCommitted(): void
+    {
+        $this->folders->store(new MediaFolder(new MediaDirectoryId(6), new MediaDirectory('brand')));
+        $this->folders->hiddenFromLookups = 2;
+
+        $this->commandBus->exception = new MediaDirectoryOnDiskException(new MediaDirectory('brand'));
+
+        self::assertSame(6, $this->resolver->resolve(new MediaDirectory('brand'))->value);
+    }
+
+    public function testAFolderThatShowsLaterButIsASystemOneIsReservedOnTheFolderNameField(): void
+    {
+        $this->folders->store(new MediaFolder(new MediaDirectoryId(2), new MediaDirectory('dashboards')));
+        $this->folders->hiddenFromLookups = 1;
+
+        $this->commandBus->exception = new MediaFolderAlreadyExistsException(new MediaDirectory('Dashboards'));
+
+        try {
+            $this->resolver->resolve(new MediaDirectory('Dashboards'));
+            self::fail('A system folder must be refused.');
+        } catch (ReservedMediaFolderNameException $exception) {
+            self::assertSame(['folderName' => 'dashboards'], $exception->criteria);
+        }
+    }
+
     public function testAFolderThatNeverShowsLetsTheConflictThrough(): void
     {
         $conflict = new MediaFolderAlreadyExistsException(new MediaDirectory('cisco'));

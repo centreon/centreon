@@ -34,6 +34,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
 use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\MediaAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\MediaMovedMeanwhileException;
 use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
 use App\MonitoringConfiguration\Domain\Exception\MissingMediaFileException;
@@ -300,6 +301,23 @@ final class UpdateMediaCommandHandlerTest extends TestCase
         ($this->handler)($this->command(baseName: 'brand'));
 
         self::assertSame(['read:folder-of:' . self::IMAGE_ID, 'db:lock-folder:' . self::LOGOS, 'read:media:' . self::IMAGE_ID], array_slice($this->journal->entries, 0, 3));
+    }
+
+    public function testAnImageMovedByAnotherWriteBeforeTheLocksIsRefusedWithoutAnyWrite(): void
+    {
+        $this->mediaRepository->afterFolderLookup = static function (FakeMediaRepository $repository): void {
+            $repository->store(new Media(new MediaId(self::IMAGE_ID), new MediaName('logo.png'), new MediaDirectory('icons'), new MediaDirectoryId(self::ICONS)));
+        };
+
+        try {
+            ($this->handler)($this->command(baseName: 'brand'));
+            self::fail('The image moved meanwhile must be refused.');
+        } catch (MediaMovedMeanwhileException $exception) {
+            self::assertSame(40909, $exception->getCode());
+            self::assertSame('The image was moved meanwhile: reload and try again.', $exception->getMessage());
+        }
+
+        self::assertSame([], $this->journal->entries);
     }
 
     public function testAMissingFileIsAConflictWithoutAnyWrite(): void

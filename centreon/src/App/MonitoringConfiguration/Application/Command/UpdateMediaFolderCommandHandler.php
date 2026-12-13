@@ -89,8 +89,9 @@ final readonly class UpdateMediaFolderCommandHandler
                     throw new SharedMediaDirectoryException($command->id);
                 }
 
-                if ($this->storage->inspectDirectory($formerDirectory) !== MediaDirectoryStateEnum::Readable) {
-                    throw new MissingMediaDirectoryException($command->id);
+                $state = $this->storage->inspectDirectory($formerDirectory);
+                if ($state !== MediaDirectoryStateEnum::Readable) {
+                    throw new MissingMediaDirectoryException($command->id, $state);
                 }
             }
 
