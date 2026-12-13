@@ -183,6 +183,9 @@ export interface APIType {
     disable?: Method;
   };
   isSingleDuplicate?: boolean;
+  // The query parameter the search bar fills, for an endpoint that searches
+  // several fields at once. Without it, the bar edits the `name` filter.
+  searchQueryParameter?: string;
   // Row duplicate asks the copy's name and POSTs `{ name }`; needs a per-id `duplicate` endpoint.
   isDuplicateWithName?: boolean;
 }
