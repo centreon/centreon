@@ -116,9 +116,10 @@ final readonly class CentcoreEngineCommandSender implements EngineCommandSenderI
     {
         $line = sprintf('EXTERNALCMD:%d:[%d] %s', $pollerId, $this->clock->now()->getTimestamp(), implode(';', $fields));
 
-        // A control character would end the line early, and what follows would be read as another command.
+        // Every field was checked before: a control character here is a bug, and it would end the line early,
+        // what follows being read as another command.
         if (! CommentText::isSingleLine($line)) {
-            throw UnwritableEngineCommandException::command();
+            throw new \LogicException('An engine command holds a control character although its fields were checked.');
         }
 
         return $line;

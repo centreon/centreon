@@ -225,6 +225,32 @@ final class CentcoreEngineCommandSenderTest extends TestCase
         }
     }
 
+    // Gorgone reads the file with Perl's readline and the engine its command pipe with fgets(): both split on the
+    // line feed byte only, so the Unicode line and paragraph separators, which hold none, are written as they are.
+    public function testTheUnicodeLineAndParagraphSeparatorsAreKeptInEveryField(): void
+    {
+        $this->sender->addComments(
+            $this->resources(new MonitoredResource(new MonitoredResourceId(56, 78), "db\u{2028}01", "disk\u{2029}/var", pollerId: 1)),
+            "j\u{2028}doe",
+            new CommentText("step 1\u{2028}step 2\u{2029}done"),
+            persistent: true,
+        );
+
+        self::assertSame(
+            "EXTERNALCMD:1:[1700000000] ADD_SVC_COMMENT;db\u{2028}01;disk\u{2029}/var;1;j\u{2028}doe;step 1\u{2028}step 2\u{2029}done\n",
+            $this->writtenCommands(),
+        );
+    }
+
+    public function testALineHoldingAControlCharacterDespiteTheChecksOfItsFieldsIsABug(): void
+    {
+        $line = \Closure::bind(fn (string $field): string => $this->line(1, ['ADD_HOST_COMMENT', $field]), $this->sender, CentcoreEngineCommandSender::class);
+
+        $this->expectException(\LogicException::class);
+
+        $line("web-01\nSHUTDOWN_PROGRAM");
+    }
+
     public function testItFailsWhenTheCentcoreDirectoryIsMissing(): void
     {
         rmdir($this->centcoreDirectory);

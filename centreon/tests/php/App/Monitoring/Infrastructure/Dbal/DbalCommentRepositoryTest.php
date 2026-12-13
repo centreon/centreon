@@ -235,6 +235,37 @@ final class DbalCommentRepositoryTest extends KernelTestCase
         self::assertSame([$serviceComment], $this->listedIds(CommentCriteria::forActor($actor)));
     }
 
+    // the search is an OR of several columns: it must stay inside the scope and the activity conditions
+    public function testASearchOfARestrictedActorKeepsOnlyTheActiveCommentsOfItsScope(): void
+    {
+        $hostId = $this->insertHost("{$this->tag}-a", $this->pollerId);
+        $serviceId = $this->insertService($hostId, 'ping');
+        $disabledHostId = $this->insertHost("{$this->tag}-disabled", $this->pollerId, enabled: false);
+        $otherHostId = $this->insertHost("{$this->tag}-b", $this->pollerId);
+        $otherServiceId = $this->insertService($otherHostId, 'needle-check');
+        $this->grantInAclCache(self::ACCESS_GROUP_ID, $hostId);
+        $this->grantInAclCache(self::ACCESS_GROUP_ID, $hostId, $serviceId);
+        $this->grantInAclCache(self::ACCESS_GROUP_ID, $disabledHostId);
+
+        $hostComment = $this->insertComment($hostId, columns: ['data' => 'a needle in the text', 'entry_time' => 1_700_000_002]);
+        $serviceComment = $this->insertComment($hostId, $serviceId, ['author' => 'needle-author', 'entry_time' => 1_700_000_001]);
+        // in the scope, but not matching, deleted or on a disabled host
+        $this->insertComment($hostId, columns: ['data' => 'nothing to find']);
+        $this->insertComment($hostId, columns: ['data' => 'a deleted needle', 'deletion_time' => 1_700_000_100]);
+        $this->insertComment($disabledHostId, columns: ['data' => 'a needle on a disabled host']);
+        // matching on each searched column, out of the scope
+        $this->insertComment($otherHostId, columns: ['data' => 'a needle out of the scope']);
+        $this->insertComment($otherHostId, columns: ['author' => 'needle-author']);
+        $this->insertComment($otherHostId, $otherServiceId);
+
+        $actor = TestActingUsers::restricted(7);
+        self::assertSame([$hostComment, $serviceComment], $this->listedIds(CommentCriteria::forActor($actor)->withSearch('needle')));
+
+        $page = $this->repository->findAll($this->taggedCriteria($actor)->withSearch('needle')->withPagination(new Pagination(1, 10)));
+        self::assertInstanceOf(Paginator::class, $page);
+        self::assertSame(2, $page->getTotalItems());
+    }
+
     public function testAnActorWithoutAccessGroupReadsNothing(): void
     {
         $hostId = $this->insertHost("{$this->tag}-a", $this->pollerId);

@@ -31,6 +31,8 @@ use App\Monitoring\Domain\Model\Comment\CommentEntryTypeEnum;
 use App\Monitoring\Domain\Model\Comment\CommentId;
 use App\Monitoring\Domain\Model\Resource\MonitoredResource;
 use App\Monitoring\Domain\Model\Resource\MonitoredResourceId;
+use App\Security\Domain\Aggregate\ActingUser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Monitoring\Infrastructure\Double\EngineCommandSenderSpy;
 use Tests\App\Monitoring\Infrastructure\Double\FakeCommentRepository;
@@ -72,27 +74,25 @@ final class DeleteCommentCommandHandlerTest extends TestCase
         }
     }
 
-    public function testItThrowsWhenTheCommentIsOutsideTheScopeOfARestrictedActor(): void
+    /**
+     * @return iterable<string, array{ActingUser}>
+     */
+    public static function provideActors(): iterable
     {
-        $this->commentRepository->add($this->comment(5), inRestrictedScope: false);
+        yield 'a restricted actor' => [TestActingUsers::restricted(7)];
 
-        $this->expectException(CommentNotFoundException::class);
-
-        try {
-            ($this->handler)(new DeleteCommentCommand(new CommentId(5), TestActingUsers::restricted(7)));
-        } finally {
-            self::assertSame([], $this->engineCommandSender->deletedComments);
-        }
+        yield 'an unrestricted actor' => [TestActingUsers::unrestricted(1)];
     }
 
-    public function testAnUnrestrictedActorIsNotScopedByAcl(): void
+    // the scope itself is the repository's, pinned by its integration test
+    #[DataProvider('provideActors')]
+    public function testTheCommentIsLookedUpForTheActorOfTheCommand(ActingUser $actor): void
     {
-        $comment = $this->comment(5);
-        $this->commentRepository->add($comment, inRestrictedScope: false);
+        $this->commentRepository->add($this->comment(5));
 
-        ($this->handler)(new DeleteCommentCommand(new CommentId(5), TestActingUsers::unrestricted(1)));
+        ($this->handler)(new DeleteCommentCommand(new CommentId(5), $actor));
 
-        self::assertSame([[$comment]], $this->engineCommandSender->deletedComments);
+        self::assertSame([$actor], $this->commentRepository->actors);
     }
 
     private function comment(int $id): Comment

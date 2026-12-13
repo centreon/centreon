@@ -26,11 +26,13 @@ namespace Tests\App\Security\Infrastructure\Dbal;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\Permission;
 use App\Security\Domain\Exception\CredentialNotFoundException;
+use App\Security\Domain\Security\ApiAccessPermissionEnum;
 use App\Security\Infrastructure\Dbal\CredentialTransformer;
 use App\Security\Infrastructure\Dbal\DbalAccessGroupRepository;
 use App\Security\Infrastructure\Dbal\DbalCredentialRepository;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -118,6 +120,32 @@ final class DbalCredentialRepositoryTest extends KernelTestCase
     }
 
     /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideRealtimeRightLookups(): iterable
+    {
+        foreach (['token', 'session', 'username'] as $lookup) {
+            yield "{$lookup}, with the right" => [$lookup, true];
+
+            yield "{$lookup}, without the right" => [$lookup, false];
+        }
+    }
+
+    #[DataProvider('provideRealtimeRightLookups')]
+    public function testTheRealtimeApiRightIsReadFromTheContact(string $lookup, bool $reachApiRealtime): void
+    {
+        [$contactId, $username] = $this->createContact(admin: false, reachApiRealtime: $reachApiRealtime);
+
+        $credential = match ($lookup) {
+            'token' => $this->repository->getByToken($this->createToken($contactId)),
+            'session' => $this->repository->getBySession($this->createSession($contactId)),
+            default => $this->repository->getByUsername($username),
+        };
+
+        self::assertSame($reachApiRealtime, $credential->isPermissionGranted(new Permission(ApiAccessPermissionEnum::CanReachRealtimeApi->value)));
+    }
+
+    /**
      * The container-built repository reads IS_CLOUD_PLATFORM, which is unset under test;
      * building it by hand is the only way to exercise both platform kinds.
      */
@@ -137,7 +165,7 @@ final class DbalCredentialRepositoryTest extends KernelTestCase
     /**
      * @return array{int, non-empty-string} contact id and alias
      */
-    private function createContact(bool $admin): array
+    private function createContact(bool $admin, bool $reachApiRealtime = false): array
     {
         $alias = 'credential-' . bin2hex(random_bytes(8));
 
@@ -148,9 +176,33 @@ final class DbalCredentialRepositoryTest extends KernelTestCase
             'contact_register' => '1',
             'contact_activate' => '1',
             'contact_email' => $alias . '@email.com',
+            'reach_api_rt' => $reachApiRealtime ? 1 : 0,
         ]);
 
         return [(int) $this->connection->lastInsertId(), $alias];
+    }
+
+    private function createToken(int $contactId): string
+    {
+        $token = bin2hex(random_bytes(16));
+        $this->connection->insert('security_token', ['token' => $token, 'creation_date' => time(), 'expiration_date' => null]);
+        $this->connection->insert('security_authentication_tokens', [
+            'token' => $token,
+            'provider_token_id' => (int) $this->connection->lastInsertId(),
+            'provider_configuration_id' => 1,
+            'user_id' => $contactId,
+            'is_revoked' => 0,
+        ]);
+
+        return $token;
+    }
+
+    private function createSession(int $contactId): string
+    {
+        $sessionId = bin2hex(random_bytes(16));
+        $this->connection->insert('session', ['session_id' => $sessionId, 'user_id' => $contactId, 'last_reload' => time(), 'ip_address' => '127.0.0.1']);
+
+        return $sessionId;
     }
 
     private function addToCustomerAdminAccessGroup(int $contactId): void

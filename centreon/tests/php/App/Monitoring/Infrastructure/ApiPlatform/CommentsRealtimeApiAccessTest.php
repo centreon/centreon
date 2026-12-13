@@ -30,7 +30,8 @@ use Tests\App\Shared\ApiTestCase;
 
 /**
  * A direct call, authenticated by an API token, reaches the comments only with the contact's "Reach API Realtime"
- * right; a call of the web interface, authenticated by its session, never needs it.
+ * right, whatever session cookie it also carries; a call of the web interface, authenticated by its session alone,
+ * never needs it.
  */
 final class CommentsRealtimeApiAccessTest extends ApiTestCase
 {
@@ -64,12 +65,12 @@ final class CommentsRealtimeApiAccessTest extends ApiTestCase
         $this->hostId = $this->insertHost($this->hostName, $this->pollerId);
         $this->serviceId = $this->insertService($this->hostId, 'ping');
 
-        $this->useTemporaryVarLibDirectory();
+        $this->useTestVarLibDirectory();
     }
 
     protected function tearDown(): void
     {
-        $this->restoreVarLibDirectory();
+        $this->removeTestVarLibDirectory();
 
         parent::tearDown();
     }
@@ -168,6 +169,38 @@ final class CommentsRealtimeApiAccessTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(403);
         self::assertSame([], $this->centcoreEntries());
+    }
+
+    public function testATokenWithoutTheRealtimeRightIsForbiddenEvenAlongsideTheSessionOfItsUser(): void
+    {
+        $user = $this->loginAsGrantedUser(reachApiRealtime: false);
+        $headers = $this->openWebSession($this->connection, $user['contactId']);
+
+        $this->send('add', $headers);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
+    /**
+     * @return iterable<string, array{bool, int}>
+     */
+    public static function provideTokenRights(): iterable
+    {
+        yield 'with the realtime right' => [true, 202];
+
+        yield 'without the realtime right' => [false, 403];
+    }
+
+    #[DataProvider('provideTokenRights')]
+    public function testATokenAlongsideAnUnknownSessionCookieIsJudgedOnTheToken(bool $reachApiRealtime, int $status): void
+    {
+        $this->loginAsGrantedUser($reachApiRealtime);
+        $headers = $this->sendSessionCookie(bin2hex(random_bytes(16)));
+
+        $this->send('add', $headers);
+
+        self::assertResponseStatusCodeSame($status);
     }
 
     public function testATokenWithTheRealtimeRightAddsAndDeletesComments(): void

@@ -32,7 +32,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 /**
  * Gates the monitoring operations of the API, as the legacy API does: a direct call, authenticated by an API
  * token, needs the contact's "Reach API Realtime" right (an admin always has it); a call of the web interface,
- * authenticated by its session, is never refused here.
+ * authenticated by its session, is never refused here. A caller authenticated any other way is refused, so a
+ * new authenticator cannot reach these operations before it says which kind of caller it is.
  *
  * Usage, on an operation: `security: 'is_granted("can_reach_realtime_api") and …'`.
  *
@@ -54,18 +55,28 @@ final class RealtimeApiAccessVoter extends Voter
             return false;
         }
 
-        $isApiTokenCall = $token->hasAttribute(TokenAuthenticator::API_TOKEN_ATTRIBUTE)
-            && $token->getAttribute(TokenAuthenticator::API_TOKEN_ATTRIBUTE) === true;
-        if (! $isApiTokenCall) {
+        // checked first so that a token wearing both marks still needs the right
+        if ($this->isMarked($token, TokenAuthenticator::API_TOKEN_ATTRIBUTE)) {
+            if (! $user->credential->isPermissionGranted(new Permission($attribute))) {
+                $vote?->addReason('The user may not reach the realtime API with a token.');
+
+                return false;
+            }
+
             return true;
         }
 
-        if (! $user->credential->isPermissionGranted(new Permission($attribute))) {
-            $vote?->addReason('The user may not reach the realtime API with a token.');
-
-            return false;
+        if ($this->isMarked($token, SessionAuthenticator::SESSION_ATTRIBUTE)) {
+            return true;
         }
 
-        return true;
+        $vote?->addReason('The way the user authenticated is unknown.');
+
+        return false;
+    }
+
+    private function isMarked(TokenInterface $token, string $attribute): bool
+    {
+        return $token->hasAttribute($attribute) && $token->getAttribute($attribute) === true;
     }
 }

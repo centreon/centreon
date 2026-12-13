@@ -35,6 +35,9 @@ final class FakeMonitoredResourceRepository implements MonitoredResourceReposito
     /** @var list<list<MonitoredResourceId>> the ids asked by each findAccessible() call, in order */
     public array $lookups = [];
 
+    /** @var list<ActingUser> the actor of each findAccessible() call, in order */
+    public array $actors = [];
+
     /** @var array<string, MonitoredResource> the monitored resources, indexed by "<host id>:<service id>" */
     private array $resources = [];
 
@@ -53,6 +56,7 @@ final class FakeMonitoredResourceRepository implements MonitoredResourceReposito
     public function findAccessible(Collection $ids, ActingUser $actor): Collection
     {
         $this->lookups[] = array_values($ids->toArray());
+        $this->actors[] = $actor;
 
         $found = new Collection([], MonitoredResource::class);
         foreach ($ids as $id) {

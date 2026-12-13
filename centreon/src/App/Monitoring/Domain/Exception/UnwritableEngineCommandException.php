@@ -24,18 +24,13 @@ declare(strict_types=1);
 namespace App\Monitoring\Domain\Exception;
 
 /**
- * An engine command cannot be written on one line: one of its fields holds a control character, which would end
- * the line early. Nothing was sent.
+ * The author's alias cannot be written in an engine command: it holds a control character, which would end the
+ * command line early. Nothing was sent.
  */
 final class UnwritableEngineCommandException extends \RuntimeException
 {
     public static function author(): self
     {
         return new self('The comments cannot be signed with your alias: it holds a control character. Nothing was sent.');
-    }
-
-    public static function command(): self
-    {
-        return new self('The command cannot be written on one line: it holds a control character. Nothing was sent.');
     }
 }

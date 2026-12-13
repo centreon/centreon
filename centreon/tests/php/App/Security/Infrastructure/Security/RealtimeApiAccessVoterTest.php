@@ -31,6 +31,7 @@ use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Security\ApiAccessPermissionEnum;
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Security\Infrastructure\Security\RealtimeApiAccessVoter;
+use App\Security\Infrastructure\Security\SessionAuthenticator;
 use App\Security\Infrastructure\Security\TokenAuthenticator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -46,27 +47,48 @@ final class RealtimeApiAccessVoterTest extends TestCase
     {
         self::assertSame(
             VoterInterface::ACCESS_ABSTAIN,
-            (new RealtimeApiAccessVoter())->vote($this->token($this->credential(), byApiToken: true), null, ['can_read_hosts']),
+            (new RealtimeApiAccessVoter())->vote($this->token($this->credential(), [TokenAuthenticator::API_TOKEN_ATTRIBUTE => true]), null, ['can_read_hosts']),
         );
     }
 
     /**
-     * @return iterable<string, array{bool, bool, bool, int}>
+     * @return iterable<string, array{array<string, mixed>, bool, bool, int}>
      */
     public static function provideCallers(): iterable
     {
-        yield 'an API token without the right' => [true, false, false, VoterInterface::ACCESS_DENIED];
+        $apiToken = [TokenAuthenticator::API_TOKEN_ATTRIBUTE => true];
+        $session = [SessionAuthenticator::SESSION_ATTRIBUTE => true];
 
-        yield 'an API token with the right' => [true, true, false, VoterInterface::ACCESS_GRANTED];
+        yield 'an API token without the right' => [$apiToken, false, false, VoterInterface::ACCESS_DENIED];
+
+        yield 'an API token with the right' => [$apiToken, true, false, VoterInterface::ACCESS_GRANTED];
 
         // as in the legacy API, an admin always has it
-        yield 'an API token of an admin without the right' => [true, false, true, VoterInterface::ACCESS_GRANTED];
+        yield 'an API token of an admin without the right' => [$apiToken, false, true, VoterInterface::ACCESS_GRANTED];
 
-        yield 'the web interface without the right' => [false, false, false, VoterInterface::ACCESS_GRANTED];
+        yield 'the web interface without the right' => [$session, false, false, VoterInterface::ACCESS_GRANTED];
+
+        yield 'the web interface with the right' => [$session, true, false, VoterInterface::ACCESS_GRANTED];
+
+        yield 'both marks without the right' => [[...$apiToken, ...$session], false, false, VoterInterface::ACCESS_DENIED];
+
+        yield 'both marks with the right' => [[...$apiToken, ...$session], true, false, VoterInterface::ACCESS_GRANTED];
+
+        // only a mark set to true counts: anything else is an unknown way of authenticating
+        yield 'a session mark that is not true' => [[SessionAuthenticator::SESSION_ATTRIBUTE => 1], false, false, VoterInterface::ACCESS_DENIED];
+
+        yield 'an API token mark that is not true, with the right' => [[TokenAuthenticator::API_TOKEN_ATTRIBUTE => 'true'], true, false, VoterInterface::ACCESS_DENIED];
+
+        yield 'no mark, with the right' => [[], true, false, VoterInterface::ACCESS_DENIED];
+
+        yield 'no mark, of an admin' => [[], false, true, VoterInterface::ACCESS_DENIED];
     }
 
+    /**
+     * @param array<string, mixed> $marks the attributes of the security token
+     */
     #[DataProvider('provideCallers')]
-    public function testVotesOnHowTheCallerAuthenticated(bool $byApiToken, bool $hasTheRight, bool $isAdmin, int $expected): void
+    public function testVotesOnHowTheCallerAuthenticated(array $marks, bool $hasTheRight, bool $isAdmin, int $expected): void
     {
         $credential = $this->credential();
         if ($hasTheRight) {
@@ -76,7 +98,7 @@ final class RealtimeApiAccessVoterTest extends TestCase
             $credential->assignRole(new Role('ROLE_SUPER_ADMIN'));
         }
 
-        self::assertSame($expected, (new RealtimeApiAccessVoter())->vote($this->token($credential, $byApiToken), null, [self::ATTRIBUTE]));
+        self::assertSame($expected, (new RealtimeApiAccessVoter())->vote($this->token($credential, $marks), null, [self::ATTRIBUTE]));
     }
 
     public function testDeniesWhenNotAuthenticatedAsACredentialUser(): void
@@ -89,13 +111,14 @@ final class RealtimeApiAccessVoterTest extends TestCase
         return new Credential(new CredentialIdentifier('jdoe'), new UserId(42), active: true);
     }
 
-    private function token(Credential $credential, bool $byApiToken): UsernamePasswordToken
+    /**
+     * @param array<string, mixed> $marks
+     */
+    private function token(Credential $credential, array $marks): UsernamePasswordToken
     {
         $user = new CredentialUser($credential);
         $token = new UsernamePasswordToken($user, 'api', $user->getRoles());
-        if ($byApiToken) {
-            $token->setAttribute(TokenAuthenticator::API_TOKEN_ATTRIBUTE, true);
-        }
+        $token->setAttributes($marks);
 
         return $token;
     }

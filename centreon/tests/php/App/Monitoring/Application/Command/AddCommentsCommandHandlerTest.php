@@ -30,6 +30,7 @@ use App\Monitoring\Domain\Exception\MonitoredResourceNotFoundException;
 use App\Monitoring\Domain\Model\Resource\MonitoredResource;
 use App\Monitoring\Domain\Model\Resource\MonitoredResourceId;
 use App\Security\Domain\Aggregate\ActingUser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Monitoring\Infrastructure\Double\EngineCommandSenderSpy;
 use Tests\App\Monitoring\Infrastructure\Double\FakeMonitoredResourceRepository;
@@ -89,27 +90,23 @@ final class AddCommentsCommandHandlerTest extends TestCase
         }
     }
 
-    public function testNothingIsSentWhenOneResourceIsOutsideTheScopeOfARestrictedActor(): void
+    /**
+     * @return iterable<string, array{ActingUser}>
+     */
+    public static function provideActors(): iterable
     {
-        $this->resourceRepository->add(new MonitoredResource(new MonitoredResourceId(56), 'db-01', null, pollerId: 2), inRestrictedScope: false);
+        yield 'a restricted actor' => [TestActingUsers::restricted(7)];
 
-        $this->expectException(MonitoredResourceNotFoundException::class);
-
-        try {
-            ($this->handler)($this->command([new MonitoredResourceId(12), new MonitoredResourceId(56)], actor: TestActingUsers::restricted(7)));
-        } finally {
-            self::assertSame([], $this->engineCommandSender->addedComments);
-        }
+        yield 'an unrestricted actor' => [TestActingUsers::unrestricted(1)];
     }
 
-    public function testAnUnrestrictedActorIsNotScopedByAcl(): void
+    // the scope itself is the repository's, pinned by its integration test
+    #[DataProvider('provideActors')]
+    public function testTheResourcesAreLookedUpForTheActorOfTheCommand(ActingUser $actor): void
     {
-        $hidden = new MonitoredResource(new MonitoredResourceId(56), 'db-01', null, pollerId: 2);
-        $this->resourceRepository->add($hidden, inRestrictedScope: false);
+        ($this->handler)($this->command([new MonitoredResourceId(12)], actor: $actor));
 
-        ($this->handler)($this->command([new MonitoredResourceId(56)], actor: TestActingUsers::unrestricted(1)));
-
-        self::assertSame([$hidden], $this->engineCommandSender->addedComments[0]['resources']);
+        self::assertSame([$actor], $this->resourceRepository->actors);
     }
 
     public function testAnInvalidTextIsRefusedBeforeAnyLookup(): void

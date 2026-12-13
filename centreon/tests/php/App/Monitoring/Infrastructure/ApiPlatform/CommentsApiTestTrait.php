@@ -29,8 +29,8 @@ use Symfony\Component\Filesystem\Filesystem;
 use Webmozart\Assert\Assert;
 
 /**
- * Logs in non-admin users holding the Monitoring > Downtimes > Comments page, and points the engine commands to a
- * temporary centcore directory (needs ApiTestCase).
+ * Logs in non-admin users holding the Monitoring > Downtimes > Comments page, and reads the engine commands from the
+ * centcore directory the test container gives the sender (needs ApiTestCase).
  */
 trait CommentsApiTestTrait
 {
@@ -45,13 +45,6 @@ trait CommentsApiTestTrait
 
     // the session cookie of the mock session storage the test kernel uses
     private const SESSION_COOKIE_NAME = 'MOCKSESSID';
-
-    /**
-     * _CENTREON_VARLIB_ as found in the ENV and SERVER superglobals before useTemporaryVarLibDirectory().
-     *
-     * @var array{mixed, mixed}|null
-     */
-    private ?array $previousVarLib = null;
 
     private ?string $varLibDirectory = null;
 
@@ -117,6 +110,17 @@ trait CommentsApiTestTrait
     {
         $this->logout();
 
+        return $this->openWebSession($connection, $contactId);
+    }
+
+    /**
+     * Opens a web interface session for the contact, as the login page does, and keeps the API token of the
+     * logged-in user, if any.
+     *
+     * @return array{Cookie: string} the headers to send
+     */
+    private function openWebSession(Connection $connection, int $contactId): array
+    {
         $sessionId = bin2hex(random_bytes(16));
         $connection->insert('security_token', ['token' => $sessionId, 'creation_date' => time(), 'expiration_date' => time() + 3600]);
         $connection->insert('security_authentication_tokens', [
@@ -128,6 +132,14 @@ trait CommentsApiTestTrait
         ]);
         $connection->insert('session', ['session_id' => $sessionId, 'user_id' => $contactId, 'last_reload' => time(), 'ip_address' => '127.0.0.1']);
 
+        return $this->sendSessionCookie($sessionId);
+    }
+
+    /**
+     * @return array{Cookie: string} the headers to send
+     */
+    private function sendSessionCookie(string $sessionId): array
+    {
         // the session is read from the cookie jar, the authenticator only checks a Cookie header is sent
         self::getClient()?->getCookieJar()->set(new Cookie(self::SESSION_COOKIE_NAME, $sessionId));
 
@@ -135,36 +147,31 @@ trait CommentsApiTestTrait
     }
 
     /**
-     * Points _CENTREON_VARLIB_ to a new temporary directory, read when the engine command sender is built.
-     *
-     * @param bool $withCentcore false to leave the centcore directory out, so that no command can be sent
+     * Starts from an empty centcore directory, under the var lib directory the test container gives the engine
+     * command sender: never the real one.
      */
-    private function useTemporaryVarLibDirectory(bool $withCentcore = true): void
+    private function useTestVarLibDirectory(): void
     {
-        $this->varLibDirectory = sys_get_temp_dir() . '/comments-api-' . bin2hex(random_bytes(6));
-        mkdir($withCentcore ? $this->varLibDirectory . '/centcore' : $this->varLibDirectory, 0o775, true);
+        $directory = self::getContainer()->getParameter('test.monitoring.var_lib_directory');
+        Assert::string($directory);
+        $this->varLibDirectory = $directory;
 
-        $this->previousVarLib = [$_ENV['_CENTREON_VARLIB_'] ?? null, $_SERVER['_CENTREON_VARLIB_'] ?? null];
-        $_ENV['_CENTREON_VARLIB_'] = $_SERVER['_CENTREON_VARLIB_'] = $this->varLibDirectory;
+        $filesystem = new Filesystem();
+        $filesystem->remove($this->varLibDirectory);
+        $filesystem->mkdir($this->varLibDirectory . '/centcore', 0o775);
     }
 
-    private function restoreVarLibDirectory(): void
+    /**
+     * Takes the centcore directory away, so that no command can be sent.
+     */
+    private function removeCentcoreDirectory(): void
     {
-        if ($this->previousVarLib !== null) {
-            [$previousEnv, $previousServer] = $this->previousVarLib;
-            if ($previousEnv === null) {
-                unset($_ENV['_CENTREON_VARLIB_']);
-            } else {
-                $_ENV['_CENTREON_VARLIB_'] = $previousEnv;
-            }
-            if ($previousServer === null) {
-                unset($_SERVER['_CENTREON_VARLIB_']);
-            } else {
-                $_SERVER['_CENTREON_VARLIB_'] = $previousServer;
-            }
-            $this->previousVarLib = null;
-        }
+        Assert::string($this->varLibDirectory);
+        (new Filesystem())->remove($this->varLibDirectory . '/centcore');
+    }
 
+    private function removeTestVarLibDirectory(): void
+    {
         if ($this->varLibDirectory !== null) {
             (new Filesystem())->remove($this->varLibDirectory);
             $this->varLibDirectory = null;

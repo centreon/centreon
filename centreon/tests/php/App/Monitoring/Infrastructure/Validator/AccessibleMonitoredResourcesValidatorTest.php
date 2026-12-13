@@ -91,6 +91,7 @@ final class AccessibleMonitoredResourcesValidatorTest extends ConstraintValidato
         $this->validator->validate([new CommentTargetInput(12), new CommentTargetInput(56)], $constraint);
 
         $this->buildViolation($constraint->message)->assertRaised();
+        self::assertFalse($this->repository->actors[0]->hasUnrestrictedResourceAccess());
     }
 
     public function testAnUnrestrictedUserIsNotScopedByAcl(): void
@@ -102,6 +103,7 @@ final class AccessibleMonitoredResourcesValidatorTest extends ConstraintValidato
         $this->validator->validate([new CommentTargetInput(56)], new AccessibleMonitoredResources());
 
         $this->assertNoViolation();
+        self::assertTrue($this->repository->actors[0]->hasUnrestrictedResourceAccess());
     }
 
     public function testNoResourceIsLeftToTheCountConstraint(): void

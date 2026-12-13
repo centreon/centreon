@@ -60,7 +60,7 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
                 responses: [
                     400 => new Model\Response('Invalid filter, sort or pagination parameter'),
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to list comments'),
+                    403 => new Model\Response('You are not allowed to list comments. ' . self::REALTIME_API_NOTE),
                 ],
                 parameters: [
                     new Model\Parameter('search', 'query', 'Plain text: keeps the comments whose host name, service name, author or text contains it', schema: ['type' => 'string']),
@@ -86,6 +86,7 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
         // The comment form's selectors, kept out of the OpenAPI documentation: no stability guarantee.
         new GetCollection(
             uriTemplate: '/monitoring/comments/hosts',
+            description: 'Forbidden without the right to comment hosts. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: CommentHostChoiceOutput::class,
             provider: ListCommentHostChoicesProvider::class,
@@ -97,6 +98,7 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
         ),
         new GetCollection(
             uriTemplate: '/monitoring/comments/services',
+            description: 'Forbidden without the right to comment services. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: CommentServiceChoiceOutput::class,
             provider: ListCommentServiceChoicesProvider::class,
@@ -114,7 +116,7 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
                 summary: 'Get an active comment',
                 responses: [
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to view comments'),
+                    403 => new Model\Response('You are not allowed to view comments. ' . self::REALTIME_API_NOTE),
                     404 => new Model\Response('Comment not found'),
                 ],
             ),
@@ -137,7 +139,7 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
                 responses: [
                     202 => new Model\Response('The engines were asked to add the comments'),
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to comment these resources'),
+                    403 => new Model\Response('You are not allowed to add comments, or to comment these resources. ' . self::REALTIME_API_NOTE),
                     422 => new Model\Response('Invalid input'),
                     503 => new Model\Response('The commands could not be handed to the engines'),
                 ],
@@ -161,7 +163,7 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
                 responses: [
                     202 => new Model\Response('The engine was asked to delete the comment'),
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to delete this comment'),
+                    403 => new Model\Response('You are not allowed to delete comments, or this comment. ' . self::REALTIME_API_NOTE),
                     404 => new Model\Response('Comment not found'),
                     503 => new Model\Response('The command could not be handed to the engine'),
                 ],
@@ -177,6 +179,9 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
 )]
 final class CommentResource
 {
+    /** Why a caller holding the rights of an operation may still be refused it. */
+    public const REALTIME_API_NOTE = 'With an API token, the contact also needs the "Reach API Realtime" right.';
+
     // At most 18 digits, so that every id the route takes fits in an int: a longer one is not found.
     public const ID_REQUIREMENT = '[1-9]\d{0,17}';
 

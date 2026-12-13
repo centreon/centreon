@@ -66,12 +66,12 @@ final class AddCommentsProcessorTest extends ApiTestCase
         $this->hostId = $this->insertHost($this->hostName, $this->pollerId);
         $this->serviceId = $this->insertService($this->hostId, 'ping', displayName: 'Ping');
 
-        $this->useTemporaryVarLibDirectory();
+        $this->useTestVarLibDirectory();
     }
 
     protected function tearDown(): void
     {
-        $this->restoreVarLibDirectory();
+        $this->removeTestVarLibDirectory();
 
         parent::tearDown();
     }
@@ -321,8 +321,7 @@ final class AddCommentsProcessorTest extends ApiTestCase
 
     public function testItAnswersUnavailableWhenTheCommandsCannotBeHandedToTheEngines(): void
     {
-        $this->restoreVarLibDirectory();
-        $this->useTemporaryVarLibDirectory(withCentcore: false);
+        $this->removeCentcoreDirectory();
         $this->login();
 
         $this->add([['host_id' => $this->hostId]]);

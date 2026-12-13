@@ -61,12 +61,12 @@ final class DeleteCommentProcessorTest extends ApiTestCase
         $this->hostId = $this->insertHost('web-' . bin2hex(random_bytes(4)), $this->pollerId);
         $this->serviceId = $this->insertService($this->hostId, 'ping');
 
-        $this->useTemporaryVarLibDirectory();
+        $this->useTestVarLibDirectory();
     }
 
     protected function tearDown(): void
     {
-        $this->restoreVarLibDirectory();
+        $this->removeTestVarLibDirectory();
 
         parent::tearDown();
     }
@@ -179,8 +179,7 @@ final class DeleteCommentProcessorTest extends ApiTestCase
     public function testItAnswersUnavailableWhenTheCommandCannotBeHandedToTheEngine(): void
     {
         $commentId = $this->insertComment($this->hostId);
-        $this->restoreVarLibDirectory();
-        $this->useTemporaryVarLibDirectory(withCentcore: false);
+        $this->removeCentcoreDirectory();
         $this->login();
 
         $this->request('DELETE', self::URI . $commentId);
