@@ -539,6 +539,20 @@ describe('Listing', () => {
       expect(screen.getByLabelText('Select row a1')).toBeInTheDocument();
     });
 
+    it('starts the content of a group row where the rows start, without padding', async () => {
+      renderGrouped();
+
+      const header = await screen.findByText('Header of Group A');
+      const firstCell = screen
+        .getByLabelText('Select row a1')
+        .closest('.MuiTableCell-root') as Element;
+
+      expect(header.getBoundingClientRect().left).toBeCloseTo(
+        firstCell.getBoundingClientRect().left,
+        0
+      );
+    });
+
     it('leaves the group rows out of the selection of all rows', async () => {
       const onSelectRows = rs.fn();
       renderGrouped({ onSelectRows });

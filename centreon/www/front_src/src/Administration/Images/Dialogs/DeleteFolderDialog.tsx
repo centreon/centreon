@@ -48,7 +48,16 @@ const DeleteFolderDialog = (): JSX.Element => {
 
   // Why the API refused the deletion, as a folder sharing its directory: the
   // dialog stays open to tell it.
-  const [conflict, setConflict] = useState<string | null>(null);
+  // Kept with its folder: the dialog opened on another folder does not show
+  // it.
+  const [conflict, setConflict] = useState<{
+    folderId: number;
+    message: string;
+  } | null>(null);
+  const conflictMessage =
+    conflict !== null && conflict.folderId === folder?.id
+      ? conflict.message
+      : null;
 
   const close = (): void => {
     setConflict(null);
@@ -69,7 +78,7 @@ const DeleteFolderDialog = (): JSX.Element => {
     const { error } = await deleteFolder(folder.id);
 
     if (error?.statusCode === 409) {
-      setConflict(error.message);
+      setConflict({ folderId: folder.id, message: error.message });
 
       return;
     }
@@ -119,9 +128,9 @@ const DeleteFolderDialog = (): JSX.Element => {
               : t(labelDeleteUsedWarning, { count: usedBy })}
           </Typography>
         )}
-        {conflict && (
+        {conflictMessage && (
           <Alert className="mt-3" severity="error">
-            {conflict}
+            {conflictMessage}
           </Alert>
         )}
       </Modal.Body>

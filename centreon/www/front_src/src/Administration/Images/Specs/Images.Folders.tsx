@@ -239,6 +239,33 @@ export default () => {
       expect(screen.queryByText(labelFolderDeleted)).not.toBeInTheDocument();
     });
 
+    it('does not show the refusal of a folder in the deletion of another', async () => {
+      await initializeListing({ deleteFolderConflict: true });
+      await openFolderAction('icons', labelDeleteFolder);
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelDelete
+        })
+      );
+      expect(await screen.findByText(sharedDirectoryMessage)).toBeVisible();
+
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: labelCancel
+        })
+      );
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      await openFolderAction('empty', labelDeleteFolder);
+
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText('Delete folder empty?')).toBeVisible();
+      expect(
+        within(dialog).queryByText(sharedDirectoryMessage)
+      ).not.toBeInTheDocument();
+    });
+
     it('renames a folder and changes its comment', async () => {
       await initializeListing();
       await openFolderAction('logos', labelRenameFolder);

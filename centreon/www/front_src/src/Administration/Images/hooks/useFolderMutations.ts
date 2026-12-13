@@ -23,8 +23,7 @@ const toOutcome = (response: unknown): Outcome =>
     ? { error: response as ResponseError }
     : { error: null, response };
 
-// What the folder forms tell themselves: a conflict, and a refused name, as a
-// directory of that name already on the disk (422).
+// 409 and 422 are shown by the form, not the snackbar.
 const formCodes = [409, 422];
 
 // The folders are kept by administrators and the users granted every folder.

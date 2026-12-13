@@ -125,6 +125,17 @@ export const foldersResponse = toCollection(
 );
 export const emptyFoldersResponse = toCollection([], 0, 'Folder');
 
+// The folders of the 75 images: their counts add up to the total.
+export const manyImagesFoldersResponse = toCollection(
+  foldersResponse.member.map((member) =>
+    (member as { name: string }).name === 'icons'
+      ? { ...member, image_count: 73 }
+      : member
+  ),
+  3,
+  'Folder'
+);
+
 export const newFolderResponse = toCollection(
   [folder({ id: 7, image_count: 1, name: 'new_folder', used_by: 0 })],
   1,

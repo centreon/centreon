@@ -40,6 +40,7 @@ import { panelWidthStorageKey } from '../utils';
 import initialize, {
   type InitializeProps,
   missingFileMessage,
+  movedMeanwhileMessage,
   unmovableImageMessage
 } from './initialize';
 import { darkLogoDetails, dragImageOnto, row, xssName } from './utils';
@@ -201,6 +202,25 @@ export default () => {
 
       await waitForRequest('@patchImage11');
       expect(await within(panel()).findByText(labelNameTaken)).toBeVisible();
+      expect(screen.queryByText(labelImageUpdated)).not.toBeInTheDocument();
+    });
+
+    it('tells in the words of the API that the image was moved meanwhile', async () => {
+      await openImage('logo-dark.svg', { movedMeanwhile: [11] });
+
+      await userEvent.type(
+        within(panel()).getByLabelText(labelComment),
+        'Night'
+      );
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: labelSave })
+      );
+
+      await waitForRequest('@patchImage11');
+      expect(await screen.findByText(movedMeanwhileMessage)).toBeVisible();
+      expect(
+        within(panel()).queryByText(labelNameTaken)
+      ).not.toBeInTheDocument();
       expect(screen.queryByText(labelImageUpdated)).not.toBeInTheDocument();
     });
 

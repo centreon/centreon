@@ -271,11 +271,10 @@ describe('toListingRows', () => {
     const rows = ids(
       toListingRows({
         ...parameters,
-        folders: [a, b, c],
-        images: [image(1, a.id, a.name)],
-        limit: 50,
+        folders: [folder(1, 'logos_A', 1), b],
+        images: [image(1, 1, 'logos_A')],
         page: 1,
-        total: 35
+        total: 1
       })
     );
 
@@ -297,16 +296,26 @@ describe('toListingRows', () => {
   });
 
   it('follows a descending sort, walking the folders from the last one', () => {
+    // The first page from the end: D, the 5 images of C, B, then 25 of A.
+    const page = [...imagesOf(5, c, 200), ...imagesOf(25, a, 100)];
+
     expect(
       ids(
         toListingRows({
           ...parameters,
-          images: imagesOf(2, c, 200),
+          images: page,
           page: 1,
           sortOrder: 'desc'
         })
       )
-    ).toEqual(['folder-4', 'folder-3', 200, 201, 'folder-2']);
+    ).toEqual([
+      'folder-4',
+      'folder-3',
+      ...imagesOf(5, c, 200).map(({ id }) => id),
+      'folder-2',
+      'folder-1',
+      ...imagesOf(25, a, 100).map(({ id }) => id)
+    ]);
   });
 
   it('lists the empty folders alone when there is no image', () => {
@@ -334,6 +343,42 @@ describe('toListingRows', () => {
         })
       )
     ).toEqual(['folder-3', ...imagesOf(5, c, 200).map(({ id }) => id)]);
+  });
+
+  it('heads the images of a folder once, its count read before they came', () => {
+    expect(
+      ids(
+        toListingRows({
+          ...parameters,
+          folders: [folder(2, 'logos-B', 0)],
+          images: [image(1, 2, 'logos-B')],
+          page: 1,
+          total: 1
+        })
+      )
+    ).toEqual(['folder-2', 1]);
+  });
+
+  it('still lists a folder whose count was read before its last images went', () => {
+    expect(
+      ids(
+        toListingRows({
+          ...parameters,
+          folders: [folder(2, 'logos-B', 3)],
+          images: [],
+          page: 1,
+          total: 0
+        })
+      )
+    ).toEqual(['folder-2']);
+  });
+
+  it('does not list again a folder whose images start on another page', () => {
+    expect(
+      ids(
+        toListingRows({ ...parameters, images: imagesOf(5, c, 200), page: 2 })
+      )
+    ).not.toContain('folder-1');
   });
 
   it('does not group the images sorted by anything but the folder', () => {

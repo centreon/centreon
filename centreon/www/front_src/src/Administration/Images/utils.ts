@@ -265,14 +265,18 @@ export const toListingRows = ({
       usedBy: 0
     };
 
-  // The empty folders of this page, walking the folders and counting the
-  // images before each of them.
+  // The folders without any image on this page that start on it, walking the
+  // folders and counting the images before each of them: the empty ones, and
+  // those whose count, read before their last images went, is out of date.
+  // A folder whose images are listed is never one of them, whatever its
+  // count, read before its first images came, says.
+  const pageFolderIds = new Set(images.map(({ folder }) => folder.id));
   const emptyFolders = includeEmptyFolders
     ? orderedFolders.reduce<{ imagesBefore: number; onPage: Array<Folder> }>(
         ({ imagesBefore, onPage }, folder) => ({
           imagesBefore: imagesBefore + folder.imageCount,
           onPage:
-            folder.imageCount === 0 &&
+            !pageFolderIds.has(folder.id) &&
             getEmptyFolderPage({ imagesBefore, limit, total }) === page
               ? [...onPage, folder]
               : onPage

@@ -44,6 +44,7 @@ import {
   legacyServerDetails,
   logoDetails,
   manyFoldersPages,
+  manyImagesFoldersResponse,
   manyImagesResponse,
   pathNamedDetails,
   readMultipart,
@@ -65,6 +66,9 @@ export interface InitializeProps {
   // The images whose file is gone from the disk: their rename and move are
   // refused (409).
   missingFiles?: Array<number>;
+  // The images moved by someone else since loaded: their edit is refused
+  // (409).
+  movedMeanwhile?: Array<number>;
   // The folder deletion refused: another folder shares its directory.
   deleteFolderConflict?: boolean;
   // An image whose stored name holds a path is listed.
@@ -108,9 +112,9 @@ export interface InitializeProps {
   uploadUnreachable?: Array<string>;
 }
 
-// The API's own words.
+// The API's own words, as its validators and exceptions put them.
 export const moveRefusedMessage =
-  '[folder_id] This folder does not exist or is out of your reach.';
+  '[folder_id] This image folder does not exist or is not accessible.';
 export const imageNameTakenMessage =
   'An image named "server" already exists in this folder.';
 export const folderNameTakenMessage = 'A folder named "logos" already exists.';
@@ -119,16 +123,19 @@ export const folderOnDiskMessage =
 export const sharedDirectoryMessage =
   'Another folder keeps its files in the same directory on disk: rename or delete that folder first.';
 export const missingFileMessage =
-  'The file of this image is missing from the disk: synchronize the images first.';
+  'The file of this image is missing from disk: synchronize the images to forget it, or delete it.';
 export const missingDirectoryMessage =
-  'The directory of this folder is missing or cannot be read: synchronize the images first.';
+  'The directory of this folder is missing from disk: restore it, or synchronize the images to forget the images it held.';
 export const unmovableImageMessage =
   'The stored name of this image holds a path: it can only be commented or deleted.';
+export const movedMeanwhileMessage =
+  'The image was moved meanwhile: reload and try again.';
 // The codes of the conflicts that are not a name taken.
 const unmovableImageCode = 40903;
 const sharedDirectoryCode = 40904;
 const missingFileCode = 40905;
 const missingDirectoryCode = 40906;
+const movedMeanwhileCode = 40909;
 
 const folderRefusals = {
   missingDirectory: {
@@ -139,7 +146,11 @@ const folderRefusals = {
     body: { code: folderNameTakenCode, message: folderNameTakenMessage },
     status: 409
   },
-  onDisk: { body: { code: 422, message: folderOnDiskMessage }, status: 422 },
+  // A validation error: the field first, then the message, on its own line.
+  onDisk: {
+    body: { code: 422, message: `[name] ${folderOnDiskMessage}\n` },
+    status: 422
+  },
   sharedDirectory: {
     body: { code: sharedDirectoryCode, message: sharedDirectoryMessage },
     status: 409
@@ -180,6 +191,7 @@ const initialize = ({
   moveFails = [],
   moveConflicts = [],
   missingFiles = [],
+  movedMeanwhile = [],
   noFolders = false,
   manyFolders = false,
   tooManyFolders = false,
@@ -271,6 +283,10 @@ const initialize = ({
         );
       }
 
+      if (many) {
+        return HttpResponse.json(manyImagesFoldersResponse);
+      }
+
       if (!manyFolders) {
         return HttpResponse.json(foldersResponse);
       }
@@ -357,6 +373,13 @@ const initialize = ({
           return HttpResponse.json(
             { code: 422, message: `${moveRefusedMessage}\n` },
             { status: 422 }
+          );
+        }
+
+        if (movedMeanwhile.includes(id)) {
+          return HttpResponse.json(
+            { code: movedMeanwhileCode, message: movedMeanwhileMessage },
+            { status: 409 }
           );
         }
 

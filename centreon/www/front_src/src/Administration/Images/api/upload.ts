@@ -31,7 +31,7 @@ export const buildUploadFormData = ({
 
   formData.append('file', file, file.name);
   formData.append('folder_id', String(folderId));
-  // Sent only when they say something, as the query parameters.
+  // Optional fields are sent only when set.
   if (comment.trim() !== '') {
     formData.append('comment', comment.trim());
   }

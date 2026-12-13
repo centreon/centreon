@@ -9,10 +9,7 @@ import {
 } from '../api/errors';
 import { labelFolderExists } from '../translatedLabels';
 
-// Tells a refused folder create or rename: a name taken, or refused by the
-// API as a directory of that name already on the disk, on the name field;
-// another conflict, such as a folder sharing its directory, in the API's
-// words. Any other refusal is reported by the request itself.
+// Taken name or 422 → name field; other 409 → snackbar with the API message.
 export const useFolderFormErrors = (): ((
   error: ResponseError,
   setNameError: (message: string) => void

@@ -2,11 +2,8 @@ import type { ResponseError } from '@centreon/ui';
 
 import { apiErrorDecoder } from './decoders';
 
-// The `code` the API gives the 409 conflicts that are a name already taken,
-// as its MediaConflictEnum names them: only those are told on the name
-// field. The other conflicts (an image stored under a path, a folder sharing
-// its directory, a file or a directory gone from the disk) show the API's
-// message.
+// Conflict codes of a taken name (MediaConflictEnum): only these go to the
+// name field.
 export const imageNameTakenCode = 40901;
 export const folderNameTakenCode = 40902;
 
