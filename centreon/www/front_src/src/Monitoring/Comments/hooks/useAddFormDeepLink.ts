@@ -3,8 +3,8 @@ import { useSnackbar } from '@centreon/ui';
 import { useSetAtom } from 'jotai';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
 
+import { useAddressSearchParams } from '../../shared/hooks/useAddressSearchParams';
 import { addFormResourcesAtom, isAddModalOpenAtom } from '../atoms';
 import {
   labelInvalidCommentLink,
@@ -30,7 +30,7 @@ const toPositiveInteger = (value: string | null): number | null => {
 export const useAddFormDeepLink = (): void => {
   const { t } = useTranslation();
   const { showWarningMessage } = useSnackbar();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useAddressSearchParams();
   const setIsAddModalOpen = useSetAtom(isAddModalOpenAtom);
   const setAddFormResources = useSetAtom(addFormResourcesAtom);
   const { canAdd, canCommentHosts, canCommentServices, isLoaded } =
@@ -43,7 +43,7 @@ export const useAddFormDeepLink = (): void => {
       return;
     }
 
-    setSearchParams({}, { replace: true });
+    setSearchParams(new URLSearchParams());
 
     const hostId = toPositiveInteger(searchParams.get('host_id'));
     const serviceId = toPositiveInteger(searchParams.get('service_id'));
