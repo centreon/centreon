@@ -241,7 +241,7 @@ export default () => {
       await userEvent.click(
         await screen.findByRole('button', { name: labelFilters })
       );
-      const filters = await screen.findByTestId('comments-filters');
+      const filters = await screen.findByRole('region', { name: labelFilters });
       await userEvent.click(
         within(filters).getByRole('button', { name: labelClearFilters })
       );
@@ -259,7 +259,7 @@ export default () => {
       await initializeListing();
 
       await userEvent.click(screen.getByRole('button', { name: labelFilters }));
-      const filters = await screen.findByTestId('comments-filters');
+      const filters = await screen.findByRole('region', { name: labelFilters });
 
       const panel = filters.closest('.MuiPopper-root') as HTMLElement;
       const search = screen
@@ -408,14 +408,16 @@ export default () => {
       await initializeListing();
 
       await userEvent.click(screen.getByRole('button', { name: labelFilters }));
-      const filters = await screen.findByTestId('comments-filters');
+      const filters = await screen.findByRole('region', { name: labelFilters });
 
       await userEvent.type(within(filters).getByLabelText(labelHost), 'web');
       const byHost = await waitForRequest('@getComments');
       expect(byHost.request.url.searchParams.get('host_name[lk]')).toBe('web');
       expect(byHost.request.url.searchParams.get('page')).toBe('1');
       // The panel stays open while the filters change.
-      expect(screen.getByTestId('comments-filters')).toBeInTheDocument();
+      expect(
+        screen.getByRole('region', { name: labelFilters })
+      ).toBeInTheDocument();
 
       await userEvent.click(within(filters).getByLabelText(labelServices));
       const byType = await waitForRequest('@getComments');
@@ -441,9 +443,9 @@ export default () => {
 
       await userEvent.click(screen.getByRole('button', { name: labelFilters }));
       await userEvent.type(
-        within(await screen.findByTestId('comments-filters')).getByLabelText(
-          labelHost
-        ),
+        within(
+          await screen.findByRole('region', { name: labelFilters })
+        ).getByLabelText(labelHost),
         'web'
       );
       await waitForRequest('@getComments');
@@ -451,15 +453,15 @@ export default () => {
       await userEvent.click(screen.getByText(labelComments));
       await waitFor(() => {
         expect(
-          screen.queryByTestId('comments-filters')
+          screen.queryByRole('region', { name: labelFilters })
         ).not.toBeInTheDocument();
       });
       await userEvent.click(screen.getByRole('button', { name: labelFilters }));
 
       expect(
-        within(await screen.findByTestId('comments-filters')).getByLabelText(
-          labelHost
-        )
+        within(
+          await screen.findByRole('region', { name: labelFilters })
+        ).getByLabelText(labelHost)
       ).toHaveValue('web');
     });
 
@@ -467,13 +469,13 @@ export default () => {
       await initializeListing();
 
       await userEvent.click(screen.getByRole('button', { name: labelFilters }));
-      const filters = await screen.findByTestId('comments-filters');
+      const filters = await screen.findByRole('region', { name: labelFilters });
       await userEvent.type(within(filters).getByLabelText(labelHost), 'db');
       await userEvent.click(screen.getByText(labelComments));
 
       await waitFor(() => {
         expect(
-          screen.queryByTestId('comments-filters')
+          screen.queryByRole('region', { name: labelFilters })
         ).not.toBeInTheDocument();
       });
       await waitFor(() => {

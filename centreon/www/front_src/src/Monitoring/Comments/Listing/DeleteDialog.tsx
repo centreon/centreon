@@ -1,6 +1,6 @@
 import { Typography } from '@mui/material';
 
-import { Modal } from '@centreon/ui/components';
+import { Button, Modal } from '@centreon/ui/components';
 
 import { useAtom, useSetAtom } from 'jotai';
 import { useState } from 'react';
@@ -29,7 +29,14 @@ const DeleteDialog = (): JSX.Element => {
 
   const isSingle = comments.length === 1;
 
-  const close = (): void => setDeleteDialog({ comments, isOpen: false });
+  // A deletion under way cannot be walked away from: its outcome is
+  // reported in this dialog's place once every request is answered.
+  const close = (): void => {
+    if (isDeleting) {
+      return;
+    }
+    setDeleteDialog((current) => ({ ...current, isOpen: false }));
+  };
 
   // Failed deletions stay selected for a retry, as does the rest of the
   // selection when a comment is deleted from its row. The selection is read
@@ -45,11 +52,19 @@ const DeleteDialog = (): JSX.Element => {
     } finally {
       setIsDeleting(false);
     }
-    close();
+    // Closes only the dialog of this batch, should another one be open by now.
+    setDeleteDialog((current) =>
+      current.comments === comments ? { ...current, isOpen: false } : current
+    );
   };
 
   return (
-    <Modal onClose={close} open={isOpen} size="small">
+    <Modal
+      hasCloseButton={!isDeleting}
+      onClose={close}
+      open={isOpen}
+      size="small"
+    >
       <Modal.Header>
         {isSingle
           ? t(labelDeleteCommentTitle)
@@ -67,13 +82,27 @@ const DeleteDialog = (): JSX.Element => {
             : t(labelDeleteCommentsConfirmation, { count: comments.length })}
         </Typography>
       </Modal.Body>
-      <Modal.Actions
-        disabled={isDeleting}
-        isDanger
-        labels={{ cancel: t(labelCancel), confirm: t(labelDelete) }}
-        onCancel={close}
-        onConfirm={confirm}
-      />
+      {/* Custom buttons: the default ones leave Cancel enabled while busy. */}
+      <Modal.Actions>
+        <Button
+          disabled={isDeleting}
+          onClick={close}
+          size="small"
+          variant="secondary"
+        >
+          {t(labelCancel)}
+        </Button>
+        <Button
+          disabled={isDeleting}
+          isDanger
+          onClick={confirm}
+          size="small"
+          type="submit"
+          variant="primary"
+        >
+          {t(labelDelete)}
+        </Button>
+      </Modal.Actions>
     </Modal>
   );
 };

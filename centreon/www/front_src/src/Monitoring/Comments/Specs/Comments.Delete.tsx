@@ -213,6 +213,68 @@ export default () => {
         await screen.findByRole('button', { name: selectionButtonName(1) })
       ).toBeInTheDocument();
     });
+    it('cannot be closed while a deletion is under way', async () => {
+      await initializeListing();
+
+      let answer = (): void => undefined;
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      interceptRequest(
+        Method.DELETE,
+        `**${getCommentEndpoint({ id: 1 })}`,
+        async () => {
+          await answered;
+
+          return new HttpResponse(null, { status: 202 });
+        },
+        'slowDeleteComment1'
+      );
+
+      await userEvent.click(deleteButtonOf('Disk replaced'));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelDelete })
+      );
+
+      const dialog = screen.getByRole('dialog');
+      await waitFor(() => {
+        expect(
+          within(dialog).getByRole('button', { name: labelCancel })
+        ).toBeDisabled();
+      });
+      expect(
+        within(dialog).queryByRole('button', { name: 'close' })
+      ).not.toBeInTheDocument();
+
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(
+        document.querySelector('.MuiDialog-container') as HTMLElement
+      );
+      // Given time to close, which it must not do.
+      await expect(
+        waitFor(
+          () => {
+            expect(
+              screen.queryByText(labelDeleteCommentTitle)
+            ).not.toBeInTheDocument();
+          },
+          { timeout: 500 }
+        )
+      ).rejects.toThrow();
+
+      answer();
+
+      await waitForRequest('@slowDeleteComment1');
+      await waitFor(() => {
+        expect(
+          screen.queryByText(labelDeleteCommentTitle)
+        ).not.toBeInTheDocument();
+      });
+      expect(
+        await screen.findByText(labelDeletionRequested)
+      ).toBeInTheDocument();
+    });
+
     it('keeps the dialog busy until every deletion of the selection is answered, and keeps the rows ticked meanwhile', async () => {
       await initializeListing();
 
