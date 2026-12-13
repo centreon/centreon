@@ -47,6 +47,9 @@ final readonly class ScheduleDowntimesInput
     /** DowntimeWindow::END_LIMIT as a date the comparison constraints take. */
     public const END_LIMIT = '2100-01-01T00:00:00+00:00';
 
+    /** The first moment a downtime may start at, as DowntimeWindow asserts it. */
+    public const START_LIMIT = '1970-01-01T00:00:00+00:00';
+
     /**
      * @param list<DowntimeTargetInput> $resources
      * @param list<int> $hostGroupIds
@@ -67,26 +70,29 @@ final readonly class ScheduleDowntimesInput
 
         #[Assert\Sequentially([
             new Assert\Count(max: self::MAX_GROUPS),
-            new Assert\All([new Assert\Positive()]),
+            new Assert\All([new Assert\Sequentially([new Assert\Type('int'), new Assert\Positive()])]),
             new AccessibleMonitoredGroups(MonitoredGroupTypeEnum::HostGroup),
         ])]
         public array $hostGroupIds = [],
 
         #[Assert\Sequentially([
             new Assert\Count(max: self::MAX_GROUPS),
-            new Assert\All([new Assert\Positive()]),
+            new Assert\All([new Assert\Sequentially([new Assert\Type('int'), new Assert\Positive()])]),
             new AccessibleMonitoredGroups(MonitoredGroupTypeEnum::ServiceGroup),
         ])]
         public array $serviceGroupIds = [],
 
         #[Assert\Sequentially([
             new Assert\Count(max: self::MAX_GROUPS),
-            new Assert\All([new Assert\Positive()]),
+            new Assert\All([new Assert\Sequentially([new Assert\Type('int'), new Assert\Positive()])]),
             new AccessibleMonitoredGroups(MonitoredGroupTypeEnum::Poller),
         ])]
         public array $pollerIds = [],
 
-        #[Assert\NotNull]
+        #[Assert\Sequentially([
+            new Assert\NotNull(),
+            new Assert\GreaterThanOrEqual(self::START_LIMIT, message: 'The start time cannot be before 1970.'),
+        ])]
         #[Context(denormalizationContext: [DateTimeNormalizer::FORMAT_KEY => \DateTimeInterface::ATOM])]
         public ?\DateTimeImmutable $startTime = null,
 

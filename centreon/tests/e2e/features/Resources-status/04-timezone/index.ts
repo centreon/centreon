@@ -392,11 +392,29 @@ Then(
   }
 );
 
-// The time of day ("2:30 PM" or "14:30") a field or a listing row shows first.
+// The time of day ("2:30 PM" or "14:30") a field or a cell shows first.
 const firstTimeOf = (text: string): string => {
   const [time] = text.match(/\d{1,2}:\d{2}(\s?[AP]M)?/i) ?? [''];
 
-  return time;
+  // a narrow no-break space before AM/PM would not parse
+  return time.replace(/\s/g, ' ');
+};
+
+// The wall-clock time ("2:30 PM") of an instant in the timezone of the user,
+// built from parts: the formatted string may hold a narrow no-break space.
+const wallTimeOf = (isoDate: string): string => {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      hour12: true,
+      minute: '2-digit',
+      timeZone: chosenTz
+    })
+      .formatToParts(new Date(isoDate))
+      .map(({ type, value }) => [type, value])
+  );
+
+  return `${parts.hour}:${parts.minute} ${parts.dayPeriod}`;
 };
 
 When('the user creates a downtime on a resource in Monitoring>Downtime', () => {
@@ -457,18 +475,29 @@ Then(
             .text()
             .includes(serviceInDtName);
           if (!isListed) {
-            cy.reload();
+            return cy.reload().then(() => false);
           }
 
-          return isListed;
+          return true;
         }),
       { interval: 5000, timeout: 30000 }
     );
 
+    // The start is the first date of the row: its instant, read from the
+    // markup, rather than whatever time the row's text holds first.
     cy.contains('tr, [role="row"]', serviceInDtName)
-      .invoke('text')
-      .then((rowText) => {
-        const downtimeStartTime = firstTimeOf(rowText);
+      .find('time')
+      .first()
+      .then(($time) => {
+        const downtimeStartTime = wallTimeOf(String($time.attr('datetime')));
+
+        // shown in the timezone of the user
+        expect(
+          calculateMinuteInterval(
+            convert12hFormatToDate(firstTimeOf($time.text())),
+            convert12hFormatToDate(downtimeStartTime)
+          )
+        ).to.eq(0);
 
         cy.getTimeFromHeader().then((localTime: string) => {
           cy.log(`Downtime start time : ${downtimeStartTime}`);

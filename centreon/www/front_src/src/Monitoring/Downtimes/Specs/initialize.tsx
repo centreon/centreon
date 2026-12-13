@@ -57,7 +57,7 @@ interface Props {
   // The user's alias, which the default comment names.
   alias?: string;
   // The downtimes whose cancellation the API refuses, with the status.
-  cancelFails?: Record<number, 409 | 503>;
+  cancelFails?: Record<number, 403 | 409 | 503>;
   // The downtimes out of the user's sight, whose cancellation the API
   // answers 404.
   cancelGone?: Array<number>;
@@ -90,6 +90,7 @@ interface Props {
 }
 
 export const cancelRefusedMessages = {
+  403: 'You are not allowed to cancel this downtime',
   409: 'The downtime of the host "web-01" cannot be cancelled: it is already over.',
   503: 'The commands could not be handed to the engines.'
 };

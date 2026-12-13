@@ -92,6 +92,10 @@ export const toDurationValue = (typed: string): number | string =>
 const toMinute = (date: Date): dayjs.Dayjs =>
   dayjs(date).second(0).millisecond(0);
 
+// The instant sent for a date, in milliseconds: to the minute, as the
+// picker shows it.
+export const toSentTime = (date: Date): number => toMinute(date).valueOf();
+
 // The window between two dates, in seconds, to the minute; NaN while one is
 // missing or unreadable.
 export const getWindowSeconds = (

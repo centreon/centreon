@@ -244,10 +244,10 @@ const waitUntilNotListed = (names: Array<string>): void => {
           const listing = $body.find('table, [role="table"]').text();
           const isGone = names.every((name) => !listing.includes(name));
           if (!isGone) {
-            cy.reload();
+            return cy.reload().then(() => false);
           }
 
-          return isGone;
+          return true;
         }),
     {
       interval: 5000,

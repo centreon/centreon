@@ -28,13 +28,16 @@ let appliedKey: string;
 // later: the expected windows say so.
 const applyRealtimeDowntime = (key: string): void => {
   appliedKey = key;
-  const { transition, start, end } = realtimeCases[key];
+  const { transition, start, end, expected } = realtimeCases[key];
   const day = transitionDay(transition);
 
   scheduleDowntimeThroughForm({
     end: wallClockPickerDate(day, end),
     hostId: service.hostId,
     serviceId: service.serviceId,
+    // the picker shows a skipped time resolved, as it will be scheduled
+    shownEnd: expected ? wallClockPickerDate(day, expected.end) : undefined,
+    shownStart: expected ? wallClockPickerDate(day, expected.start) : undefined,
     start: wallClockPickerDate(day, start)
   });
 };

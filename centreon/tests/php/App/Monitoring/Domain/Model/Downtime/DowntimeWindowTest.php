@@ -62,6 +62,11 @@ final class DowntimeWindowTest extends TestCase
         self::assertSame(DowntimeWindow::END_LIMIT - 1, $window->end->getTimestamp());
     }
 
+    public function testADowntimeMayStartAtTheFirstSecondOf1970(): void
+    {
+        self::assertSame(0, DowntimeWindow::fixed($this->at(0), $this->at(self::NOW + 60), $this->at(self::NOW))->start->getTimestamp());
+    }
+
     public function testTheEndLimitIsTheFirstSecondOf2100(): void
     {
         self::assertSame((new \DateTimeImmutable('2100-01-01T00:00:00Z'))->getTimestamp(), DowntimeWindow::END_LIMIT);
@@ -97,6 +102,8 @@ final class DowntimeWindowTest extends TestCase
         yield 'ending when it starts' => [self::NOW + 60, self::NOW + 60, null, true, 'The end time must be after the start time.'];
 
         yield 'ending before it starts' => [self::NOW + 60, self::NOW + 30, null, true, 'The end time must be after the start time.'];
+
+        yield 'starting before 1970' => [-1, self::NOW + 60, null, true, 'The start time cannot be before 1970.'];
 
         yield 'ending in 2100' => [self::NOW, DowntimeWindow::END_LIMIT, null, true, 'The end time must be before the year 2100.'];
 

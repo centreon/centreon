@@ -167,6 +167,21 @@ final class ListDowntimesProviderTest extends ApiTestCase
         self::assertSame([$pingAmy], array_column($page['member'], 'id'));
     }
 
+    public function testTheTextFiltersTakeABackslashAndTheWildcardsLiterally(): void
+    {
+        $hostId = $this->insertHost("{$this->tag}-web", $this->pollerId);
+        $literal = $this->insertDowntime($hostId, columns: ['comment_data' => 'Clean C:\temp, 100% full', 'author' => 'ad\min']);
+        // a backslash left as the LIKE escape character would match these too
+        $this->insertDowntime($hostId, columns: ['comment_data' => 'Clean C:temp, 1000 full', 'author' => 'admin']);
+        $this->login();
+
+        $query = ['host_name' => ['lk' => $this->tag]];
+        self::assertSame([$literal], $this->ids([...$query, 'comment' => ['lk' => 'C:\t']]));
+        self::assertSame([$literal], $this->ids([...$query, 'comment' => ['lk' => '100%']]));
+        self::assertSame([$literal], $this->ids([...$query, 'author' => ['lk' => 'd\m']]));
+        self::assertSame([$literal], $this->ids([...$query, 'search' => 'C:\t']));
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>}>
      */

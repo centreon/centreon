@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Monitoring\Infrastructure\ApiPlatform;
 
+use App\Monitoring\Infrastructure\ApiPlatform\Resource\Comment\CommentResource;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\Monitoring\Infrastructure\InsertsRealTimeRows;
@@ -38,6 +39,16 @@ final class CommentsRealtimeApiAccessTest extends ApiTestCase
     use CommentsApiTestTrait;
     use InsertsRealTimeRows;
     private const URI = '/api/monitoring/comments';
+
+    /** each operation the tests send, as the resource declares it */
+    private const OPERATIONS = [
+        'list' => 'GET /monitoring/comments',
+        'get' => 'GET /monitoring/comments/{id}',
+        'hosts' => 'GET /monitoring/comments/hosts',
+        'services' => 'GET /monitoring/comments/services',
+        'add' => 'POST /monitoring/comments',
+        'delete' => 'DELETE /monitoring/comments/{id}',
+    ];
 
     private Connection $connection;
 
@@ -76,23 +87,18 @@ final class CommentsRealtimeApiAccessTest extends ApiTestCase
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{key-of<self::OPERATIONS>}>
      */
     public static function provideOperations(): iterable
     {
-        yield 'list' => ['list'];
-
-        yield 'get' => ['get'];
-
-        yield 'host choices' => ['hosts'];
-
-        yield 'service choices' => ['services'];
-
-        yield 'add' => ['add'];
-
-        yield 'delete' => ['delete'];
+        foreach (self::provideOperationsAndStatuses() as $name => [$operation]) {
+            yield $name => [$operation];
+        }
     }
 
+    /**
+     * @param key-of<self::OPERATIONS> $operation
+     */
     #[DataProvider('provideOperations')]
     public function testATokenWithoutTheRealtimeRightIsForbiddenEverywhere(string $operation): void
     {
@@ -116,7 +122,7 @@ final class CommentsRealtimeApiAccessTest extends ApiTestCase
     }
 
     /**
-     * @return iterable<string, array{string, int}>
+     * @return iterable<string, array{key-of<self::OPERATIONS>, int}>
      */
     public static function provideOperationsAndStatuses(): iterable
     {
@@ -133,6 +139,16 @@ final class CommentsRealtimeApiAccessTest extends ApiTestCase
         yield 'delete' => ['delete', 202];
     }
 
+    public function testEveryOperationOfTheResourceIsCovered(): void
+    {
+        $covered = array_map(static fn (array $row): string => self::OPERATIONS[$row[0]], iterator_to_array(self::provideOperationsAndStatuses()));
+
+        self::assertEqualsCanonicalizing($this->declaredOperations(CommentResource::class), array_values($covered));
+    }
+
+    /**
+     * @param key-of<self::OPERATIONS> $operation
+     */
     #[DataProvider('provideOperationsAndStatuses')]
     public function testATokenWithTheRealtimeRightIsAllowed(string $operation, int $status): void
     {
@@ -143,6 +159,9 @@ final class CommentsRealtimeApiAccessTest extends ApiTestCase
         self::assertResponseStatusCodeSame($status);
     }
 
+    /**
+     * @param key-of<self::OPERATIONS> $operation
+     */
     #[DataProvider('provideOperationsAndStatuses')]
     public function testTheWebInterfaceIsAllowedWithoutTheRealtimeRight(string $operation, int $status): void
     {
@@ -278,19 +297,18 @@ final class CommentsRealtimeApiAccessTest extends ApiTestCase
     }
 
     /**
+     * @param key-of<self::OPERATIONS> $operation
      * @param array<string, string> $headers
      */
     private function send(string $operation, array $headers = []): void
     {
+        [$method, $uriTemplate] = explode(' ', self::OPERATIONS[$operation]);
         $options = ['headers' => $headers];
-        match ($operation) {
-            'list' => $this->request('GET', self::URI, $options),
-            'get' => $this->request('GET', self::URI . '/' . $this->insertComment($this->hostId), $options),
-            'hosts' => $this->request('GET', self::URI . '/hosts', $options),
-            'services' => $this->request('GET', self::URI . '/services', $options),
-            'add' => $this->request('POST', self::URI, [...$options, 'json' => ['resources' => [['host_id' => $this->hostId]], 'text' => 'Rebooting']]),
-            'delete' => $this->request('DELETE', self::URI . '/' . $this->insertComment($this->hostId), $options),
-            default => self::fail("Unknown operation {$operation}"),
-        };
+        if ($method === 'POST') {
+            $options['json'] = ['resources' => [['host_id' => $this->hostId]], 'text' => 'Rebooting'];
+        }
+        $uri = str_contains($uriTemplate, '{id}') ? str_replace('{id}', (string) $this->insertComment($this->hostId), $uriTemplate) : $uriTemplate;
+
+        $this->request($method, '/api' . $uri, $options);
     }
 }

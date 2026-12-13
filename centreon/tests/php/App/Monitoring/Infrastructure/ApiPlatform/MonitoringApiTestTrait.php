@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Monitoring\Infrastructure\ApiPlatform;
 
+use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\Filesystem\Filesystem;
@@ -212,5 +213,24 @@ trait MonitoringApiTestTrait
         Assert::isArray($entries);
 
         return array_values(array_diff($entries, ['.', '..']));
+    }
+
+    /**
+     * @param class-string $resourceClass
+     *
+     * @return list<string> "<method> <uri template>" of every operation the resource declares
+     */
+    private function declaredOperations(string $resourceClass): array
+    {
+        /** @var ResourceMetadataCollectionFactoryInterface $factory */
+        $factory = self::getContainer()->get(ResourceMetadataCollectionFactoryInterface::class);
+        $operations = [];
+        foreach ($factory->create($resourceClass) as $resource) {
+            foreach ($resource->getOperations() ?? [] as $operation) {
+                $operations[] = $operation->getMethod() . ' ' . $operation->getUriTemplate();
+            }
+        }
+
+        return $operations;
     }
 }

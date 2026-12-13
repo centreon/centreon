@@ -72,8 +72,8 @@ export default () => {
       expect(
         screen.getAllByRole('button', { name: labelCancelDowntime })
       ).toHaveLength(2);
-      expect(cancelButtonOf('Disk replacement')).toBeInTheDocument();
-      expect(cancelButtonOf('HTTP')).toBeInTheDocument();
+      expect(cancelButtonOf('Disk replacement')).toBeEnabled();
+      expect(cancelButtonOf('HTTP')).toBeEnabled();
     });
 
     it('offers to cancel and schedule on hosts only, with the host right only', async () => {
@@ -82,12 +82,12 @@ export default () => {
       expect(
         screen.getAllByRole('button', { name: labelCancelDowntime })
       ).toHaveLength(1);
-      expect(cancelButtonOf('Disk replacement')).toBeInTheDocument();
+      expect(cancelButtonOf('Disk replacement')).toBeEnabled();
 
       await openForm();
-      expect(screen.getByLabelText(labelHosts)).toBeInTheDocument();
-      expect(screen.getByLabelText(labelHostGroups)).toBeInTheDocument();
-      expect(screen.getByLabelText(labelPollers)).toBeInTheDocument();
+      expect(screen.getByLabelText(labelHosts)).toBeEnabled();
+      expect(screen.getByLabelText(labelHostGroups)).toBeEnabled();
+      expect(screen.getByLabelText(labelPollers)).toBeEnabled();
       expect(screen.queryByLabelText(labelServices)).not.toBeInTheDocument();
       expect(
         screen.queryByLabelText(labelServiceGroups)
@@ -100,11 +100,11 @@ export default () => {
       expect(
         screen.getAllByRole('button', { name: labelCancelDowntime })
       ).toHaveLength(1);
-      expect(cancelButtonOf('HTTP')).toBeInTheDocument();
+      expect(cancelButtonOf('HTTP')).toBeEnabled();
 
       await openForm();
-      expect(screen.getByLabelText(labelServices)).toBeInTheDocument();
-      expect(screen.getByLabelText(labelServiceGroups)).toBeInTheDocument();
+      expect(screen.getByLabelText(labelServices)).toBeEnabled();
+      expect(screen.getByLabelText(labelServiceGroups)).toBeEnabled();
       expect(screen.queryByLabelText(labelHosts)).not.toBeInTheDocument();
       expect(screen.queryByLabelText(labelHostGroups)).not.toBeInTheDocument();
       expect(screen.queryByLabelText(labelPollers)).not.toBeInTheDocument();

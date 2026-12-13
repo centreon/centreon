@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Monitoring\Infrastructure\ApiPlatform;
 
+use App\Monitoring\Infrastructure\ApiPlatform\Resource\Downtime\DowntimeResource;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\Monitoring\Infrastructure\InsertsRealTimeRows;
@@ -38,6 +39,19 @@ final class DowntimesRealtimeApiAccessTest extends ApiTestCase
     use DowntimesApiTestTrait;
     use InsertsRealTimeRows;
     private const URI = '/api/monitoring/downtimes';
+
+    /** each operation the tests send, as the resource declares it */
+    private const OPERATIONS = [
+        'list' => 'GET /monitoring/downtimes',
+        'get' => 'GET /monitoring/downtimes/{id}',
+        'hosts' => 'GET /monitoring/downtimes/hosts',
+        'services' => 'GET /monitoring/downtimes/services',
+        'host-groups' => 'GET /monitoring/downtimes/host-groups',
+        'service-groups' => 'GET /monitoring/downtimes/service-groups',
+        'pollers' => 'GET /monitoring/downtimes/pollers',
+        'schedule' => 'POST /monitoring/downtimes',
+        'cancel' => 'DELETE /monitoring/downtimes/{id}',
+    ];
 
     private Connection $connection;
 
@@ -76,7 +90,7 @@ final class DowntimesRealtimeApiAccessTest extends ApiTestCase
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{key-of<self::OPERATIONS>}>
      */
     public static function provideOperations(): iterable
     {
@@ -85,6 +99,9 @@ final class DowntimesRealtimeApiAccessTest extends ApiTestCase
         }
     }
 
+    /**
+     * @param key-of<self::OPERATIONS> $operation
+     */
     #[DataProvider('provideOperations')]
     public function testATokenWithoutTheRealtimeRightIsForbiddenEverywhere(string $operation): void
     {
@@ -108,7 +125,7 @@ final class DowntimesRealtimeApiAccessTest extends ApiTestCase
     }
 
     /**
-     * @return iterable<string, array{string, int}>
+     * @return iterable<string, array{key-of<self::OPERATIONS>, int}>
      */
     public static function provideOperationsAndStatuses(): iterable
     {
@@ -131,6 +148,16 @@ final class DowntimesRealtimeApiAccessTest extends ApiTestCase
         yield 'cancel' => ['cancel', 202];
     }
 
+    public function testEveryOperationOfTheResourceIsCovered(): void
+    {
+        $covered = array_map(static fn (array $row): string => self::OPERATIONS[$row[0]], iterator_to_array(self::provideOperationsAndStatuses()));
+
+        self::assertEqualsCanonicalizing($this->declaredOperations(DowntimeResource::class), array_values($covered));
+    }
+
+    /**
+     * @param key-of<self::OPERATIONS> $operation
+     */
     #[DataProvider('provideOperationsAndStatuses')]
     public function testATokenWithTheRealtimeRightIsAllowed(string $operation, int $status): void
     {
@@ -141,6 +168,9 @@ final class DowntimesRealtimeApiAccessTest extends ApiTestCase
         self::assertResponseStatusCodeSame($status);
     }
 
+    /**
+     * @param key-of<self::OPERATIONS> $operation
+     */
     #[DataProvider('provideOperationsAndStatuses')]
     public function testTheWebInterfaceIsAllowedWithoutTheRealtimeRight(string $operation, int $status): void
     {
@@ -257,18 +287,18 @@ final class DowntimesRealtimeApiAccessTest extends ApiTestCase
     }
 
     /**
+     * @param key-of<self::OPERATIONS> $operation
      * @param array<string, string> $headers
      */
     private function send(string $operation, array $headers = []): void
     {
+        [$method, $uriTemplate] = explode(' ', self::OPERATIONS[$operation]);
         $options = ['headers' => $headers];
-        match ($operation) {
-            'list' => $this->request('GET', self::URI, $options),
-            'get' => $this->request('GET', self::URI . '/' . $this->insertDowntime($this->hostId), $options),
-            'hosts', 'services', 'host-groups', 'service-groups', 'pollers' => $this->request('GET', self::URI . '/' . $operation, $options),
-            'schedule' => $this->request('POST', self::URI, [...$options, 'json' => $this->scheduleInput(time() + 3600)]),
-            'cancel' => $this->request('DELETE', self::URI . '/' . $this->insertDowntime($this->hostId), $options),
-            default => self::fail("Unknown operation {$operation}"),
-        };
+        if ($method === 'POST') {
+            $options['json'] = $this->scheduleInput(time() + 3600);
+        }
+        $uri = str_contains($uriTemplate, '{id}') ? str_replace('{id}', (string) $this->insertDowntime($this->hostId), $uriTemplate) : $uriTemplate;
+
+        $this->request($method, '/api' . $uri, $options);
     }
 }

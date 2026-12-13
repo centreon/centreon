@@ -56,6 +56,8 @@ final readonly class DowntimeWindow
         \DateTimeImmutable $now,
     ) {
         $length = $end->getTimestamp() - $start->getTimestamp();
+        // the engines read the start as an unsigned timestamp
+        Assert::greaterThanEq($start->getTimestamp(), 0, 'The start time cannot be before 1970.');
         Assert::greaterThan($length, 0, 'The end time must be after the start time.');
         Assert::lessThan($end->getTimestamp(), self::END_LIMIT, 'The end time must be before the year 2100.');
         Assert::greaterThanEq($duration, 1, 'The duration must be a positive number of seconds.');

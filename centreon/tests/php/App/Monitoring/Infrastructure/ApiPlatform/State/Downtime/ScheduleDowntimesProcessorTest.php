@@ -310,7 +310,19 @@ final class ScheduleDowntimesProcessorTest extends ApiTestCase
 
         yield 'a group id that is not positive' => [['host_group_ids' => [0]], '[host_group_ids[0]] This value should be positive.'];
 
+        yield 'a service id that is not positive' => [['resources' => [['host_id' => 1, 'service_id' => 0]]], '[resources[0].service_id] This value should be positive.'];
+
+        yield 'a negative host id' => [['resources' => [['host_id' => -1]]], '[resources[0].host_id] This value should be positive.'];
+
+        yield 'a negative service id' => [['resources' => [['host_id' => 1, 'service_id' => -1]]], '[resources[0].service_id] This value should be positive.'];
+
+        yield 'a negative service group id' => [['service_group_ids' => [-1]], '[service_group_ids[0]] This value should be positive.'];
+
+        yield 'a negative poller id' => [['poller_ids' => [-1]], '[poller_ids[0]] This value should be positive.'];
+
         yield 'no start time' => [['start_time' => null], '[start_time] This value should not be null.'];
+
+        yield 'a start time before 1970' => [['start_time' => '1969-12-31T23:59:59+00:00'], '[start_time] The start time cannot be before 1970.'];
 
         yield 'no end time' => [['end_time' => null], '[end_time] This value should not be null.'];
 
@@ -529,6 +541,123 @@ final class ScheduleDowntimesProcessorTest extends ApiTestCase
             ["EXTERNALCMD:{$this->pollerId}:[<ts>] SCHEDULE_SVC_DOWNTIME;{$this->hostName};ping;{$this->start};{$this->end};1;0;7200;{$user['alias']};Disk replacement"],
             $this->sentCommands($notBefore),
         );
+    }
+
+    public function testAPollerOutsideTheAclResourceOfARestrictedUserIsRefusedAndNothingIsSent(): void
+    {
+        $user = $this->loginAsDowntimeUser($this->connection, self::ACL_ACCESS_READ_WRITE, [self::SCHEDULE_HOST_DOWNTIMES, self::SCHEDULE_SERVICE_DOWNTIMES]);
+        // the resource lists another poller: listing none would grant them all
+        $this->grantAclResource($this->connection, $user['accessGroupId'], pollerIds: [$this->insertPoller()]);
+        $this->grantInAclCache($user['accessGroupId'], $this->hostId);
+
+        $this->schedule(['resources' => [], 'poller_ids' => [$this->pollerId]]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertJsonEquals(['code' => 422, 'message' => "[poller_ids] One or more pollers do not exist, are not accessible, or monitor no accessible host.\n"]);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
+    public function testAServiceGroupOutsideTheAclResourceOfARestrictedUserIsRefusedAndNothingIsSent(): void
+    {
+        $serviceGroupId = $this->insertServiceGroup('network-' . bin2hex(random_bytes(4)), [$this->hostId, $this->serviceId]);
+        $otherGroupId = $this->insertServiceGroup('storage-' . bin2hex(random_bytes(4)), [$this->hostId, $this->serviceId]);
+        $user = $this->loginAsDowntimeUser($this->connection, self::ACL_ACCESS_READ_WRITE, [self::SCHEDULE_HOST_DOWNTIMES, self::SCHEDULE_SERVICE_DOWNTIMES]);
+        $this->grantAclResource($this->connection, $user['accessGroupId'], serviceGroupIds: [$otherGroupId]);
+        // the service itself is granted: only the group is out of reach
+        $this->grantInAclCache($user['accessGroupId'], $this->hostId, $this->serviceId);
+
+        $this->schedule(['resources' => [], 'service_group_ids' => [$serviceGroupId]]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertJsonEquals(['code' => 422, 'message' => "[service_group_ids] One or more service groups do not exist, are not accessible, or hold no accessible service.\n"]);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function provideWindowsAtTheLimits(): iterable
+    {
+        yield 'a flexible downtime lasting its whole window' => [['fixed' => false, 'duration' => 7200], '{start};{end};0;0;7200;'];
+
+        yield 'an end at the last second before 2100' => [['end_time' => '2099-12-31T23:59:59Z'], '{start};4102444799;1;0;'];
+
+        yield 'a start at the first second of 1970' => [['start_time' => '1970-01-01T00:00:00Z'], ';0;{end};1;0;{end};'];
+    }
+
+    /**
+     * The request validation and the domain agree at their limits: what one accepts, the other does too.
+     *
+     * @param array<string, mixed> $input
+     */
+    #[DataProvider('provideWindowsAtTheLimits')]
+    public function testAWindowAtTheLimitsIsScheduled(array $input, string $timing): void
+    {
+        $this->login();
+        $notBefore = time();
+
+        $this->schedule($input);
+
+        self::assertResponseStatusCodeSame(202);
+        $expected = "SCHEDULE_HOST_DOWNTIME;{$this->hostName}" . str_replace(['{start}', '{end}'], [";{$this->start}", (string) $this->end], $timing);
+        self::assertStringContainsString($expected, $this->sentCommands($notBefore)[0]);
+    }
+
+    public function testAMetaServiceReachedThroughAServiceGroupIsScheduledOnItsPoller(): void
+    {
+        $metaPollerId = $this->insertPoller();
+        // the engines know a meta service as a service of the "_Module_Meta" host, named after its id
+        $metaHostId = $this->insertHost('_Module_Meta', $metaPollerId);
+        $metaId = $this->insertService($metaHostId, 'meta_7', displayName: 'Total traffic');
+        $serviceGroupId = $this->insertServiceGroup('network-' . bin2hex(random_bytes(4)), [$metaHostId, $metaId]);
+        $this->login();
+        $notBefore = time();
+
+        $this->schedule(['resources' => [], 'service_group_ids' => [$serviceGroupId]]);
+
+        self::assertResponseStatusCodeSame(202);
+        self::assertSame(
+            ["EXTERNALCMD:{$metaPollerId}:[<ts>] SCHEDULE_SVC_DOWNTIME;_Module_Meta;meta_7;{$this->start};{$this->end};1;0;7200;admin;Disk replacement"],
+            $this->sentCommands($notBefore),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{'host_group_ids'|'service_group_ids'|'poller_ids'|'resources'}>
+     */
+    public static function provideIdsAsStrings(): iterable
+    {
+        yield 'a host group id' => ['host_group_ids'];
+
+        yield 'a service group id' => ['service_group_ids'];
+
+        yield 'a poller id' => ['poller_ids'];
+
+        yield 'a host id' => ['resources'];
+    }
+
+    /**
+     * An id is a JSON number: the same id as a string is refused, though it names an existing target.
+     *
+     * @param 'host_group_ids'|'service_group_ids'|'poller_ids'|'resources' $field
+     */
+    #[DataProvider('provideIdsAsStrings')]
+    public function testAnIdGivenAsAStringIsRefusedAndNothingIsSent(string $field): void
+    {
+        $this->login();
+        $id = (string) match ($field) {
+            'host_group_ids' => $this->insertHostGroup('linux-' . bin2hex(random_bytes(4)), $this->hostId),
+            'service_group_ids' => $this->insertServiceGroup('network-' . bin2hex(random_bytes(4)), [$this->hostId, $this->serviceId]),
+            'poller_ids' => $this->pollerId,
+            'resources' => $this->hostId,
+        };
+
+        $this->schedule($field === 'resources' ? ['resources' => [['host_id' => $id]]] : ['resources' => [], $field => [$id]]);
+
+        self::assertResponseStatusCodeSame(422);
+        $path = $field === 'resources' ? 'resources[0].host_id' : "{$field}[0]";
+        self::assertJsonEquals(['code' => 422, 'message' => "[{$path}] This value should be of type int.\n"]);
+        self::assertSame([], $this->centcoreEntries());
     }
 
     public function testAnInvalidInputIsRefusedBeforeTheRightsOnItsTargetsAreChecked(): void

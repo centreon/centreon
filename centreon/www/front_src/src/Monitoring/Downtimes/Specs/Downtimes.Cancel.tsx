@@ -258,6 +258,29 @@ export default () => {
       ).not.toBeInTheDocument();
     });
 
+    it('lets a forbidden cancellation leave the selection, as it would be refused again', async () => {
+      await initializeListing({ cancelFails: { 2: 403 } });
+
+      await selectRows(1, 2);
+      await userEvent.click(massCancelButton(2));
+      await confirm(labelCancelDowntimes);
+
+      await waitForRequest('@cancelDowntime2');
+      expect(
+        await screen.findByText(
+          `1 of the 2 downtimes could not be cancelled: ${cancelRefusedMessages[403]}`
+        )
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText(labelCancellationRequested)
+      ).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('button', { name: /^Cancel \(/ })
+        ).not.toBeInTheDocument();
+      });
+    });
+
     it('does not take a downtime out of sight as cancelled', async () => {
       await initializeListing({ cancelGone: [1] });
 

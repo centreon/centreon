@@ -17,7 +17,7 @@ import {
   labelInvalidDate,
   labelTargetsRequired
 } from '../translatedLabels';
-import { getWindowSeconds, toSeconds } from '../utils';
+import { getWindowSeconds, toSeconds, toSentTime } from '../utils';
 
 type Targets = Pick<
   DowntimeFormValues,
@@ -99,8 +99,9 @@ export const getValidationSchema = (
           ? getWindowSeconds(parent.startTime, endTime) > 0
           : true
       )
+      // To the minute, as sent: an end later this minute is past once sent.
       .test('future', t(labelEndInFuture), (endTime) =>
-        isValidDate(endTime) ? endTime.getTime() > Date.now() : true
+        isValidDate(endTime) ? toSentTime(endTime) > Date.now() : true
       )
       .test('max-year', t(labelEndBefore2100), (endTime) =>
         isValidDate(endTime) ? endTime.getTime() < endTimeLimit : true

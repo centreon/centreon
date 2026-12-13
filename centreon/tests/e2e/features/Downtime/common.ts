@@ -451,6 +451,9 @@ interface DowntimeForm {
   /** wall-clock times as the date picker shows them, `MM/DD/YYYY hh:mm AM`, read in the user's timezone */
   start: string;
   end: string;
+  /** the dates as the picker shows them once resolved, when they differ from what is typed */
+  shownStart?: string;
+  shownEnd?: string;
   /** seconds, for a flexible downtime; a fixed one when left out */
   flexibleDuration?: number;
 }
@@ -509,13 +512,15 @@ const pickerDate = (seconds: number): string => {
   );
 };
 
-// The picker takes a date pasted over its whole value, as a user would paste it.
-const pasteDate = (label: string, value: string): void => {
+// The picker takes a date pasted over its whole value, as a user would paste
+// it, then shows it resolved: a wall-clock time the change skips reads an
+// hour later.
+const pasteDate = (label: string, value: string, shown = value): void => {
   cy.get(`input[data-testid="${label}"]`)
     .click()
     .type('{selectall}')
     .trigger('paste', { clipboardData: { getData: () => value } });
-  cy.get(`input[data-testid="${label}"]`).should('have.value', value);
+  cy.get(`input[data-testid="${label}"]`).should('have.value', shown);
 };
 
 // Schedules a downtime on the service through the add form of the Downtimes
@@ -526,6 +531,8 @@ const scheduleDowntimeThroughForm = ({
   serviceId,
   start,
   end,
+  shownStart,
+  shownEnd,
   flexibleDuration
 }: DowntimeForm): void => {
   cy.visit(
@@ -533,8 +540,8 @@ const scheduleDowntimeThroughForm = ({
   );
   cy.get('[data-testid="submit-downtime"]').should('be.visible');
 
-  pasteDate('Start', start);
-  pasteDate('End', end);
+  pasteDate('Start', start, shownStart);
+  pasteDate('End', end, shownEnd);
 
   if (flexibleDuration !== undefined) {
     cy.contains('button', 'Flexible').click();

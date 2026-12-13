@@ -90,6 +90,33 @@ describe('getValidationSchema', () => {
     expect(await errorsOf(values({ endTime: null }))).toContain(labelRequired);
   });
 
+  it('asks for an end to come once rounded down to the minute, as it is sent', async () => {
+    const now = new Date(2030, 5, 15, 10, 0, 20).getTime();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+
+    try {
+      // 10:00:50 is sent as 10:00, already past at 10:00:20
+      expect(
+        await errorsOf(
+          values({
+            endTime: new Date(now + 30 * 1000),
+            startTime: new Date(now - hour)
+          })
+        )
+      ).toContain(labelEndInFuture);
+      expect(
+        await errorsOf(
+          values({
+            endTime: new Date(now + 60 * 1000),
+            startTime: new Date(now - hour)
+          })
+        )
+      ).not.toContain(labelEndInFuture);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('asks a flexible downtime for a positive duration that fits the window', async () => {
     expect(
       await errorsOf(

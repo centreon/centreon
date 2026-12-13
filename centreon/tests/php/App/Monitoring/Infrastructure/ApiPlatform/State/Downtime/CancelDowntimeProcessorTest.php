@@ -123,6 +123,20 @@ final class CancelDowntimeProcessorTest extends ApiTestCase
         self::assertSame(["EXTERNALCMD:{$this->pollerId}:[<ts>] DEL_HOST_DOWNTIME;82"], $this->sentCommands($notBefore));
     }
 
+    public function testARestrictedUserWithTheRightsCancelsAServiceDowntimeItsAccessGroupsGrant(): void
+    {
+        $downtimeId = $this->insertDowntime($this->hostId, $this->serviceId, ['internal_id' => 83]);
+        $user = $this->loginAsDowntimeUser($this->connection, self::ACL_ACCESS_READ_WRITE, [self::SCHEDULE_SERVICE_DOWNTIMES]);
+        // the service row alone grants its downtimes, not the host row
+        $this->grantInAclCache($user['accessGroupId'], $this->hostId, $this->serviceId);
+        $notBefore = time();
+
+        $this->request('DELETE', self::URI . $downtimeId);
+
+        self::assertResponseStatusCodeSame(202);
+        self::assertSame(["EXTERNALCMD:{$this->pollerId}:[<ts>] DEL_SVC_DOWNTIME;83"], $this->sentCommands($notBefore));
+    }
+
     /**
      * @return iterable<string, array{int|null, list<string>, bool, string}>
      */
