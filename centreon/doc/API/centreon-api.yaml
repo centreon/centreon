@@ -54,7 +54,10 @@ tags:
     description: 'Endpoints to manage contact groups'
   -
     name: Downtime
-    description: 'Endpoints to manage downtimes'
+    description: |-
+      The downtimes of hosts and services: scheduled maintenance windows during which their alerts and notifications
+      are suspended. Scheduling and cancelling are asynchronous: the request answers 202 once the engines are asked,
+      and the change shows in the listing once the broker has stored it.
   -
     name: Gorgone
     description: 'Endpoints to manage Gorgone'
@@ -7738,7 +7741,7 @@ paths:
         -
           name: 'service_name[lk]'
           in: query
-          description: 'Keeps the downtimes whose service name contains the value'
+          description: 'Keeps the downtimes whose service display name or description contains the value'
           required: false
           deprecated: false
           schema:
