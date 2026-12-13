@@ -34,6 +34,6 @@ final class SharedMediaDirectoryException extends AggregateConflictException
 {
     public function __construct(MediaDirectoryId $id)
     {
-        parent::__construct(['id' => $id->value], 'Another folder keeps its files in the same directory on disk: rename or delete that folder first.');
+        parent::__construct(['id' => $id->value], 'Another folder keeps its files in the same directory on disk: rename or delete that folder first.', MediaConflictEnum::SharedDirectory->value);
     }
 }

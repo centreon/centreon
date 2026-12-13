@@ -7513,7 +7513,7 @@ paths:
         '403':
           description: 'You are not allowed to upload images, or to create folders, or the X-Requested-With header is missing'
         '409':
-          description: 'The folder already holds an image of that name: send it again with "overwrite" to replace it'
+          description: 'Code 40901: the folder already holds an image of that name; send it again with "overwrite" to replace it'
         '415':
           description: 'The body is not sent as multipart/form-data'
         '422':
@@ -7758,7 +7758,7 @@ paths:
         '404':
           description: 'Image not found'
         '409':
-          description: 'The target folder already holds an image of that name, or the image is stored under a name holding a path: it can only be commented or deleted'
+          description: 'Code 40901: the target folder already holds an image of that name. Code 40903: the image is stored under a name holding a path, it can only be commented or deleted. Code 40905: the file of the image is missing from disk'
         '415':
           description: 'The body is not sent as application/merge-patch+json'
         '422':
@@ -7891,7 +7891,7 @@ paths:
         '403':
           description: 'You are not allowed to manage image folders'
         '409':
-          description: 'A folder of that name exists'
+          description: 'Code 40902: a folder of that name exists'
         '422':
           description: 'Invalid input, or a directory of that name exists on disk without a folder'
           content:
@@ -7979,7 +7979,7 @@ paths:
         '404':
           description: 'Image folder not found'
         '409':
-          description: 'Another folder keeps its files in the same directory'
+          description: 'Code 40904: another folder keeps its files in the same directory'
       summary: 'Delete an image folder with its images'
       description: 'Its directory and files are deleted. What referenced its images is left without image.'
       parameters:
@@ -8008,7 +8008,7 @@ paths:
         '404':
           description: 'Image folder not found'
         '409':
-          description: 'A folder of that name exists, or another folder keeps its files in the same directory'
+          description: 'Code 40902: a folder of that name exists. Code 40904: another folder keeps its files in the same directory. Code 40906: the directory of the folder is missing from disk or cannot be read'
         '415':
           description: 'The body is not sent as application/merge-patch+json'
         '422':

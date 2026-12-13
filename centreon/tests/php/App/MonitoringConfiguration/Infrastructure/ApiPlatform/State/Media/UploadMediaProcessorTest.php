@@ -244,6 +244,7 @@ final class UploadMediaProcessorTest extends ApiTestCase
         $response = $this->request('POST', self::URI, self::multipart(['folder_id' => (string) $folderId], ['file' => $this->uploadedFile('logo.png', ImageFixtures::png())]));
 
         self::assertResponseStatusCodeSame(409);
+        self::assertSame(40901, $this->errorCode($response));
         self::assertSame('An image named "logo.png" already exists in this folder.', $this->errorMessage($response));
         self::assertSame('former', file_get_contents($this->mediaPath('logos', 'logo.png')));
         self::assertSame(1, $this->countImagesNamed('logo.png'));
@@ -334,6 +335,19 @@ final class UploadMediaProcessorTest extends ApiTestCase
         self::assertStringNotContainsString((string) $this->mediaRoot, $response->getContent(false));
         self::assertSame(['logos'], $this->mediaRootEntries());
         self::assertSame('0', $this->fetchString('SELECT COUNT(*) FROM view_img_dir_relation WHERE dir_dir_parent_id = ?', [$folderId]));
+    }
+
+    public function testACrossSitePreflightGetsNeitherTheHeaderNorTheCredentials(): void
+    {
+        $response = $this->request('OPTIONS', self::URI, ['headers' => [
+            'Origin' => 'https://attacker.example',
+            'Access-Control-Request-Method' => 'POST',
+            'Access-Control-Request-Headers' => 'x-requested-with',
+        ]]);
+
+        $headers = $response->getHeaders(false);
+        self::assertStringNotContainsStringIgnoringCase('x-requested-with', implode(',', $headers['access-control-allow-headers'] ?? []));
+        self::assertNotSame(['true'], $headers['access-control-allow-credentials'] ?? null);
     }
 
     public function testItIsRefusedWithoutTheSameOriginHeader(): void

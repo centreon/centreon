@@ -136,18 +136,6 @@ final class DbalMediaFolderRepositoryTest extends KernelTestCase
         self::assertNull($this->repository->findOneInUserFolders(new MediaDirectoryId($folderId), TestActingUsers::unrestricted()));
     }
 
-    public function testLockHoldsAnExistingOrUnknownFolderWithoutFailing(): void
-    {
-        $folderId = $this->insertFolder("locked-{$this->tag}");
-        $this->connection->beginTransaction();
-
-        $this->repository->lock(new MediaDirectoryId($folderId));
-        $this->repository->lock(new MediaDirectoryId(2_100_000_000));
-
-        $this->connection->rollBack();
-        self::assertSame($folderId, $this->repository->findOneByName(new MediaDirectory("locked-{$this->tag}"))?->id()->value);
-    }
-
     public function testALegacyFolderOfAnInvalidDirectoryIsLeftOutAndAnInvalidNameGivesWayToTheDirectory(): void
     {
         $validId = $this->insertFolder("valid-{$this->tag}");
@@ -176,15 +164,14 @@ final class DbalMediaFolderRepositoryTest extends KernelTestCase
         self::assertFalse($this->repository->existsAnotherInDirectory(new MediaFolder(new MediaDirectoryId($aloneId), new MediaDirectory("alone-{$this->tag}"))));
     }
 
-    public function testLockAllRunsAsALockingRead(): void
+    public function testExistsByNameSeesTheLegacyFoldersThatCannotBeShown(): void
     {
-        $this->insertFolder("all-{$this->tag}");
-        $this->connection->beginTransaction();
+        // a legacy row whose name is free but whose directory cannot be used: never shown, its name still taken
+        $this->connection->insert('view_img_dir', ['dir_name' => "cisco-{$this->tag}", 'dir_alias' => "cisco.v2-{$this->tag}"]);
 
-        $this->repository->lockAll();
-
-        $this->connection->rollBack();
-        self::assertNotNull($this->repository->findOneByName(new MediaDirectory("all-{$this->tag}")));
+        self::assertNull($this->repository->findOneByName(new MediaDirectory("cisco-{$this->tag}")));
+        self::assertTrue($this->repository->existsByName(new MediaDirectory("Cisco-{$this->tag}")));
+        self::assertFalse($this->repository->existsByName(new MediaDirectory("juniper-{$this->tag}")));
     }
 
     public function testFindOneByNameComparesWithoutRegardToCase(): void

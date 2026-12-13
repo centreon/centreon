@@ -379,14 +379,17 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
     public function testItLocksEveryFolderBeforeReadingAnything(): void
     {
         $journal = new OperationJournal();
+        $journal->withLocksAndReads = true;
+
         $this->folderRepository->journal = $journal;
         $this->mediaRepository->journal = $journal;
+        $this->storage->journal = $journal;
         $this->storeFolder(3, 'logos');
         $this->storage->addFile('logos', 'new.png', 'bytes');
 
         ($this->handler)(new SynchronizeMediaCommand());
 
-        self::assertSame('db:lock-all-folders', $journal->entries[0]);
+        self::assertSame(['db:lock-all-folders', 'read:scan'], array_slice($journal->entries, 0, 2));
     }
 
     public function testTheDanglingFolderLinksAreCleanedUp(): void

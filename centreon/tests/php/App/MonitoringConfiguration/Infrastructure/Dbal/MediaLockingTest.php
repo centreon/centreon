@@ -23,20 +23,32 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 
+use App\MonitoringConfiguration\Application\Command\DeleteMediaFolderCommand;
+use App\MonitoringConfiguration\Application\Command\DeleteMediaFolderCommandHandler;
+use App\MonitoringConfiguration\Application\Command\UpdateMediaCommand;
+use App\MonitoringConfiguration\Application\Command\UpdateMediaCommandHandler;
+use App\MonitoringConfiguration\Application\Command\UpdateMediaFolderCommand;
+use App\MonitoringConfiguration\Application\Command\UpdateMediaFolderCommandHandler;
+use App\MonitoringConfiguration\Application\Service\MediaFolderLocks;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalMediaFolderRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalMediaRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\MediaFolderTransformer;
 use App\MonitoringConfiguration\Infrastructure\Dbal\MediaTransformer;
+use App\MonitoringConfiguration\Infrastructure\FileSystem\MediaFileStorage;
 use App\Security\Domain\Service\AccessScopeResolver;
 use App\Security\Infrastructure\Dbal\DbalAccessGroupRepository;
 use App\Security\Infrastructure\Dbal\DbalResourceAccessRepository;
+use App\Shared\Domain\NoValue;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\LockWaitTimeoutException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Tests\App\MonitoringConfiguration\Infrastructure\TemporaryMediaRoot;
+use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 use Webmozart\Assert\Assert;
 
 /**
@@ -46,6 +58,7 @@ use Webmozart\Assert\Assert;
  */
 final class MediaLockingTest extends KernelTestCase
 {
+    use TemporaryMediaRoot;
     private const TAG_PREFIX = 'locking-';
 
     private Connection $locker;
@@ -72,6 +85,7 @@ final class MediaLockingTest extends KernelTestCase
         $this->folders = new DbalMediaFolderRepository($this->locker, new MediaFolderTransformer(), $scopes);
         $this->media = new DbalMediaRepository($this->locker, new MediaTransformer(), $scopes);
         $this->tag = self::TAG_PREFIX . bin2hex(random_bytes(5));
+        $this->createMediaRoot();
     }
 
     protected function tearDown(): void
@@ -82,11 +96,13 @@ final class MediaLockingTest extends KernelTestCase
         $this->locker->close();
 
         $this->otherSession->executeStatement(
-            'DELETE rel, img FROM view_img_dir_relation rel INNER JOIN view_img img ON img.img_id = rel.img_img_id WHERE img.img_path LIKE ?',
-            [self::TAG_PREFIX . '%'],
+            'DELETE rel, img FROM view_img_dir_relation rel INNER JOIN view_img img ON img.img_id = rel.img_img_id
+             INNER JOIN view_img_dir dir ON dir.dir_id = rel.dir_dir_parent_id WHERE dir.dir_name LIKE ? OR img.img_path LIKE ?',
+            [self::TAG_PREFIX . '%', self::TAG_PREFIX . '%'],
         );
         $this->otherSession->executeStatement('DELETE FROM view_img_dir WHERE dir_name LIKE ?', [self::TAG_PREFIX . '%']);
         $this->otherSession->close();
+        $this->removeMediaRoot();
 
         parent::tearDown();
     }
@@ -138,12 +154,72 @@ final class MediaLockingTest extends KernelTestCase
         $this->otherSession->executeStatement('UPDATE view_img_dir_relation SET dir_dir_parent_id = dir_dir_parent_id WHERE img_img_id = ?', [$imageId]);
     }
 
-    private function committedFolder(): int
+    public function testAMoveOutOfAFolderHoldsBackTheDeletionOfThatFolder(): void
     {
-        $this->otherSession->insert('view_img_dir', ['dir_name' => $this->tag, 'dir_alias' => $this->tag]);
+        $sourceId = $this->committedFolder('source');
+        $targetId = $this->committedFolder('target');
+        $imageId = $this->committedImage($sourceId, 'source', 'logo.png');
+        $this->locker->beginTransaction();
+
+        $this->mediaHandlers($this->locker)['update'](new UpdateMediaCommand(new MediaId($imageId), new NoValue(), new MediaDirectoryId($targetId), new NoValue(), TestActingUsers::unrestricted()));
+
+        $this->expectException(LockWaitTimeoutException::class);
+        $this->mediaHandlers($this->otherSession)['deleteFolder'](new DeleteMediaFolderCommand(new MediaDirectoryId($sourceId), TestActingUsers::unrestricted()));
+    }
+
+    public function testAFolderRenameHoldsBackAMoveOutOfThatFolder(): void
+    {
+        $sourceId = $this->committedFolder('source');
+        $targetId = $this->committedFolder('target');
+        $imageId = $this->committedImage($sourceId, 'source', 'logo.png');
+        $this->locker->beginTransaction();
+
+        $this->mediaHandlers($this->locker)['updateFolder'](new UpdateMediaFolderCommand(new MediaDirectoryId($sourceId), new MediaDirectory("{$this->tag}-renamed"), new NoValue(), TestActingUsers::unrestricted()));
+
+        $this->expectException(LockWaitTimeoutException::class);
+        $this->mediaHandlers($this->otherSession)['update'](new UpdateMediaCommand(new MediaId($imageId), new NoValue(), new MediaDirectoryId($targetId), new NoValue(), TestActingUsers::unrestricted()));
+    }
+
+    /**
+     * The handlers writing through the given session, on the temporary media root.
+     *
+     * @return array{update: UpdateMediaCommandHandler, updateFolder: UpdateMediaFolderCommandHandler, deleteFolder: DeleteMediaFolderCommandHandler}
+     */
+    private function mediaHandlers(Connection $session): array
+    {
+        $scopes = new AccessScopeResolver(new DbalResourceAccessRepository($session, $session, new DbalAccessGroupRepository($session)));
+        $folders = new DbalMediaFolderRepository($session, new MediaFolderTransformer(), $scopes);
+        $media = new DbalMediaRepository($session, new MediaTransformer(), $scopes);
+        $storage = new MediaFileStorage((string) $this->mediaRoot);
+
+        return [
+            'update' => new UpdateMediaCommandHandler($media, $folders, $storage, new MediaFolderLocks($media, $folders)),
+            'updateFolder' => new UpdateMediaFolderCommandHandler($folders, $storage),
+            'deleteFolder' => new DeleteMediaFolderCommandHandler($folders, $storage),
+        ];
+    }
+
+    private function committedFolder(string $suffix = ''): int
+    {
+        $name = $suffix === '' ? $this->tag : "{$this->tag}-{$suffix}";
+        $this->otherSession->insert('view_img_dir', ['dir_name' => $name, 'dir_alias' => $name]);
         $folderId = $this->otherSession->lastInsertId();
         Assert::integerish($folderId);
+        if ($this->mediaRoot !== null) {
+            mkdir($this->mediaPath($name), 0o775, true);
+        }
 
         return (int) $folderId;
+    }
+
+    private function committedImage(int $folderId, string $folderSuffix, string $filename): int
+    {
+        $this->otherSession->insert('view_img', ['img_name' => pathinfo($filename, \PATHINFO_FILENAME), 'img_path' => $filename]);
+        $imageId = $this->otherSession->lastInsertId();
+        Assert::integerish($imageId);
+        $this->otherSession->insert('view_img_dir_relation', ['dir_dir_parent_id' => $folderId, 'img_img_id' => (int) $imageId]);
+        $this->writeMediaFile("{$this->tag}-{$folderSuffix}", $filename, 'png');
+
+        return (int) $imageId;
     }
 }

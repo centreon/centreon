@@ -25,6 +25,7 @@ namespace Tests\App\MonitoringConfiguration\Application\Command;
 
 use App\MonitoringConfiguration\Application\Command\UpdateMediaCommand;
 use App\MonitoringConfiguration\Application\Command\UpdateMediaCommandHandler;
+use App\MonitoringConfiguration\Application\Service\MediaFolderLocks;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
@@ -35,6 +36,7 @@ use App\MonitoringConfiguration\Domain\Exception\MediaAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
+use App\MonitoringConfiguration\Domain\Exception\MissingMediaFileException;
 use App\MonitoringConfiguration\Domain\Exception\UnmovableMediaException;
 use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\NoValue;
@@ -76,7 +78,7 @@ final class UpdateMediaCommandHandlerTest extends TestCase
         $this->storeImage(self::IMAGE_ID, 'logo.png', self::LOGOS, 'logos', 'Brand');
         $this->storage->addFile('logos', 'logo.png', 'bytes');
 
-        $this->handler = new UpdateMediaCommandHandler($this->mediaRepository, $this->folderRepository, $this->storage);
+        $this->handler = new UpdateMediaCommandHandler($this->mediaRepository, $this->folderRepository, $this->storage, new MediaFolderLocks($this->mediaRepository, $this->folderRepository));
     }
 
     public function testRenamingKeepsTheExtensionAndTheIdAndRenamesTheFileLast(): void
@@ -269,13 +271,48 @@ final class UpdateMediaCommandHandlerTest extends TestCase
         }
     }
 
-    public function testItLocksTheTargetFolderBeforeCheckingTheName(): void
+    public function testAMoveLocksBothFoldersInAscendingOrderBeforeReadingTheImageOrWritingAnything(): void
     {
+        // the image moves from the folder of the higher id to the one of the lower id
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(2), new MediaDirectory('brands')));
         $this->folderRepository->journal = $this->journal;
 
-        ($this->handler)($this->command(folderId: self::ICONS));
+        $this->storage->journal = $this->journal;
+        $this->journal->withLocksAndReads = true;
 
-        self::assertSame('db:lock-folder:' . self::ICONS, $this->journal->entries[0]);
+        ($this->handler)($this->command(folderId: 2));
+
+        self::assertSame([
+            'read:folder-of:' . self::IMAGE_ID,
+            'db:lock-folder:2',
+            'db:lock-folder:' . self::LOGOS,
+            'read:media:' . self::IMAGE_ID,
+            'read:folder:2',
+        ], array_slice($this->journal->entries, 0, 5));
+        self::assertSame(['db:update:' . self::IMAGE_ID, 'disk:move:logos/logo.png>brands/logo.png'], array_slice($this->journal->entries, -2));
+    }
+
+    public function testARenameLocksTheFolderOfTheImageBeforeReadingIt(): void
+    {
+        $this->folderRepository->journal = $this->journal;
+        $this->journal->withLocksAndReads = true;
+
+        ($this->handler)($this->command(baseName: 'brand'));
+
+        self::assertSame(['read:folder-of:' . self::IMAGE_ID, 'db:lock-folder:' . self::LOGOS, 'read:media:' . self::IMAGE_ID], array_slice($this->journal->entries, 0, 3));
+    }
+
+    public function testAMissingFileIsAConflictWithoutAnyWrite(): void
+    {
+        unset($this->storage->files['logos/logo.png']);
+
+        $this->expectException(MissingMediaFileException::class);
+
+        try {
+            ($this->handler)($this->command(baseName: 'brand'));
+        } finally {
+            self::assertSame([], $this->journal->entries);
+        }
     }
 
     public function testAnImageStoredUnderAPathCannotBeRenamedNorMovedButCanBeCommented(): void

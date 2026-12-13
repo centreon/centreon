@@ -125,6 +125,8 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
         $qb = $this->selectFolders();
         $qb->andWhere($qb->expr()->eq('dir.dir_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
         self::excludeSystemFolders($qb, 'dir');
+        // a locking read sees the last committed row, whatever the transaction read before
+        $qb->forUpdate();
 
         /** @var RowTypeAlias|false $row */
         $row = $qb->executeQuery()->fetchAssociative();
@@ -220,6 +222,21 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
             ->fetchFirstColumn();
     }
 
+    public function existsByName(MediaDirectory $name): bool
+    {
+        // every row, legacy folders that cannot be shown included
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('1')
+            ->from(DbalMediaRepository::DIR_TABLE_NAME, 'dir')
+            ->where($qb->expr()->or(
+                $qb->expr()->eq('dir.dir_name', $qb->createNamedParameter($name->value)),
+                $qb->expr()->eq('dir.dir_alias', $qb->createNamedParameter($name->value)),
+            ))
+            ->setMaxResults(1);
+
+        return $qb->executeQuery()->fetchOne() !== false;
+    }
+
     public function existsAnotherInDirectory(MediaFolder $folder): bool
     {
         $qb = $this->connection->createQueryBuilder();
@@ -259,7 +276,9 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
         $qb->select('rel.img_img_id')
             ->from(DbalMediaRepository::DIR_RELATION_TABLE_NAME, 'rel')
             ->where($qb->expr()->eq('rel.dir_dir_parent_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)))
-            ->andWhere('rel.img_img_id IS NOT NULL');
+            ->andWhere('rel.img_img_id IS NOT NULL')
+            // under the folder lock, as the last committed rows: an image moved in meanwhile goes too
+            ->forUpdate();
 
         /** @var list<int|string> $mediaIds */
         $mediaIds = $qb->executeQuery()->fetchFirstColumn();

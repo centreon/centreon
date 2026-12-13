@@ -34,6 +34,6 @@ final class MediaFolderAlreadyExistsException extends AggregateAlreadyExistsExce
 {
     public function __construct(MediaDirectory $name)
     {
-        parent::__construct(['name' => $name->value], sprintf('A folder named "%s" already exists.', $name->value));
+        parent::__construct(['name' => $name->value], sprintf('A folder named "%s" already exists.', $name->value), MediaConflictEnum::FolderNameTaken->value);
     }
 }

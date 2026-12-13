@@ -69,6 +69,9 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
     /** @var array<string, true> symbolic links whose target is gone, by "directory/name": not there, never listed */
     public array $danglingLinks = [];
 
+    /** @var array<string, true> directories that are links whose target is gone, such as a disk not mounted */
+    public array $danglingDirectoryLinks = [];
+
     /** @var list<string> files lying at the root of the media root, outside any folder: never listed */
     public array $rootFiles = [];
 
@@ -95,7 +98,9 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
 
     public function inspectDirectory(MediaDirectory $directory): MediaDirectoryStateEnum
     {
-        if (isset($this->unreadableDirectories[$directory->value])) {
+        $this->journal?->recordRead("inspect:{$directory->value}");
+        // as the real storage: a link, even dangling, tells nothing of the files behind it
+        if (isset($this->unreadableDirectories[$directory->value]) || isset($this->linkedDirectories[$directory->value]) || isset($this->danglingDirectoryLinks[$directory->value])) {
             return MediaDirectoryStateEnum::Unreadable;
         }
 
@@ -104,6 +109,7 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
 
     public function exists(MediaDirectory $directory, MediaName $name): bool
     {
+        $this->journal?->recordRead("exists:{$directory->value}/{$name->value}");
         $key = $this->key($directory, $name);
         if (isset($this->unreadableDirectories[$directory->value]) || isset($this->danglingLinks[$key])) {
             return false;
@@ -137,12 +143,12 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
         $target = $this->key($targetDirectory, $targetName);
         $this->record(__FUNCTION__, "{$source}>{$target}");
         $this->failIfAsked(__FUNCTION__);
-        if ($source === $target || ! isset($this->files[$source])) {
+        if ($source === $target) {
             return;
         }
 
-        // as file_exists(): a directory of that name is in the way too
-        if (isset($this->files[$target]) || isset($this->directories[$target])) {
+        // as the real storage: a missing source fails; a file or a directory of that name is in the way
+        if (! isset($this->files[$source]) || isset($this->files[$target]) || isset($this->directories[$target])) {
             throw new MediaStorageFailedException('The target exists.');
         }
 
@@ -188,6 +194,10 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
             throw new MediaDirectoryOnDiskException($target);
         }
 
+        if (! isset($this->directories[$source->value])) {
+            throw new MediaStorageFailedException('The directory is missing.');
+        }
+
         unset($this->directories[$source->value]);
         $this->directories[$target->value] = true;
         foreach ($this->files as $key => $content) {
@@ -215,6 +225,7 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
      */
     public function scan(): array
     {
+        $this->journal?->recordRead('scan');
         if (! $this->rootAvailable) {
             throw MediaRootUnavailableException::unreadable();
         }
@@ -222,7 +233,7 @@ final class FakeMediaFileStorage implements MediaFileStorageInterface
         $found = [];
         foreach (array_keys($this->directories) as $directory) {
             $directory = (string) $directory;
-            if (! str_starts_with($directory, '.') && ! isset($this->linkedDirectories[$directory]) && ! isset($this->unreadableDirectories[$directory])) {
+            if (! str_starts_with($directory, '.') && ! isset($this->linkedDirectories[$directory]) && ! isset($this->unreadableDirectories[$directory]) && ! isset($this->danglingDirectoryLinks[$directory])) {
                 $found[$directory] = [];
             }
         }

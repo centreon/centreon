@@ -155,9 +155,14 @@ final class MediaFileStorageTest extends TestCase
         self::assertSame('target', file_get_contents($this->mediaPath('icons', 'logo.png')));
     }
 
-    public function testMovingAMissingFileIsANoOp(): void
+    public function testMovingAMissingFileFails(): void
     {
-        $this->storage->move(new MediaDirectory('logos'), new MediaName('missing.png'), new MediaDirectory('icons'), new MediaName('missing.png'));
+        try {
+            $this->storage->move(new MediaDirectory('logos'), new MediaName('missing.png'), new MediaDirectory('icons'), new MediaName('missing.png'));
+            self::fail('A move of a missing file must not pass for done.');
+        } catch (MediaStorageFailedException $exception) {
+            self::assertStringNotContainsString((string) $this->mediaRoot, $exception->getMessage());
+        }
 
         self::assertSame([], $this->mediaRootEntries());
     }
@@ -227,11 +232,24 @@ final class MediaFileStorageTest extends TestCase
         self::assertSame(['brands', 'logos', 'logos/logo.png'], $this->mediaRootEntries());
     }
 
-    public function testRenamingAMissingDirectoryCreatesTheNewOne(): void
+    public function testRenamingAMissingDirectoryFailsWithoutCreatingAnything(): void
     {
-        $this->storage->renameDirectory(new MediaDirectory('logos'), new MediaDirectory('brands'));
+        try {
+            $this->storage->renameDirectory(new MediaDirectory('logos'), new MediaDirectory('brands'));
+            self::fail('A rename of a missing directory must not pass for done.');
+        } catch (MediaStorageFailedException) {
+            self::assertSame([], $this->mediaRootEntries());
+        }
+    }
 
-        self::assertSame(['brands'], $this->mediaRootEntries());
+    public function testADirectoryThatIsASymbolicLinkIsUnreadableEvenDangling(): void
+    {
+        mkdir($this->mediaPath('elsewhere'));
+        symlink($this->mediaPath('elsewhere'), $this->mediaPath('linked'));
+        symlink($this->mediaPath('unmounted'), $this->mediaPath('dangling'));
+
+        self::assertSame(MediaDirectoryStateEnum::Unreadable, $this->storage->inspectDirectory(new MediaDirectory('linked')));
+        self::assertSame(MediaDirectoryStateEnum::Unreadable, $this->storage->inspectDirectory(new MediaDirectory('dangling')));
     }
 
     public function testDeleteDirectoryRemovesItWithItsFiles(): void

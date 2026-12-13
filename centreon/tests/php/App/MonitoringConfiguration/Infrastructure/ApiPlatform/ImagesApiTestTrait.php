@@ -155,10 +155,13 @@ trait ImagesApiTestTrait
     /**
      * An image row in the folder, and its file unless its content is null.
      */
-    private function insertImage(int $folderId, string $filename, ?string $content = '', ?string $comment = null): int
+    /**
+     * @param ?string $imageName the name legacy stored beside the file name, its base name when null
+     */
+    private function insertImage(int $folderId, string $filename, ?string $content = '', ?string $comment = null, ?string $imageName = null): int
     {
         $this->connection->insert('view_img', [
-            'img_name' => pathinfo($filename, \PATHINFO_FILENAME),
+            'img_name' => $imageName ?? pathinfo($filename, \PATHINFO_FILENAME),
             'img_path' => $filename,
             'img_comment' => $comment,
         ]);
@@ -225,6 +228,14 @@ trait ImagesApiTestTrait
         Assert::nullOrScalar($value);
 
         return (string) $value;
+    }
+
+    private function errorCode(ResponseInterface $response): int
+    {
+        $code = $response->toArray(false)['code'] ?? null;
+        Assert::integer($code);
+
+        return $code;
     }
 
     private function errorMessage(ResponseInterface $response): string

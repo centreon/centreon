@@ -56,7 +56,7 @@ final readonly class CreateMediaFolderCommandHandler
             throw new ReservedMediaFolderNameException($command->name);
         }
 
-        if ($this->folderRepository->findOneByName($command->name) instanceof MediaFolder) {
+        if ($this->folderRepository->existsByName($command->name)) {
             throw new MediaFolderAlreadyExistsException($command->name);
         }
 

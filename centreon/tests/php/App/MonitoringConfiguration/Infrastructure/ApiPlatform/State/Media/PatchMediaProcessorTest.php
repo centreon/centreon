@@ -164,6 +164,7 @@ final class PatchMediaProcessorTest extends ApiTestCase
         $response = $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['name' => 'renamed']]);
 
         self::assertResponseStatusCodeSame(409);
+        self::assertSame(40903, $this->errorCode($response));
         self::assertSame('The stored name of this image holds a path: it can only be commented or deleted.', $this->errorMessage($response));
         self::assertSame('../logos/escape.png', $this->imageRow($imageId)['img_path'] ?? null);
         self::assertSame(['logos', 'logos/escape.png'], $this->mediaRootEntries());
@@ -190,6 +191,37 @@ final class PatchMediaProcessorTest extends ApiTestCase
         self::assertSame(['brand_dir', 'logos', 'logos/logo.png'], $this->mediaRootEntries());
     }
 
+    public function testALegacyImageNameIsKeptUntilTheFileIsRenamed(): void
+    {
+        $logosId = $this->insertFolder('logos');
+        $iconsId = $this->insertFolder('icons');
+        $imageId = $this->insertImage($logosId, 'logo.png', 'png', imageName: 'Company logo');
+        $this->login();
+
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['comment' => 'Brand']]);
+        $afterComment = $this->imageRow($imageId);
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['folder_id' => $iconsId]]);
+        $afterMove = $this->imageRow($imageId);
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['name' => 'brand']]);
+        $afterRename = $this->imageRow($imageId);
+
+        self::assertSame('Company logo', $afterComment['img_name'] ?? null);
+        self::assertSame('Company logo', $afterMove['img_name'] ?? null);
+        self::assertSame(['brand', 'brand.png'], [$afterRename['img_name'] ?? null, $afterRename['img_path'] ?? null]);
+    }
+
+    public function testRenamingAnImageWhoseFileIsMissingIsAConflict(): void
+    {
+        $imageId = $this->insertImage($this->insertFolder('logos'), 'gone.png', null);
+        $this->login();
+
+        $response = $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['name' => 'back']]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(40905, $this->errorCode($response));
+        self::assertSame('gone.png', $this->imageRow($imageId)['img_path'] ?? null);
+    }
+
     public function testAnUnknownImageIsNotFound(): void
     {
         $this->login();
@@ -206,9 +238,10 @@ final class PatchMediaProcessorTest extends ApiTestCase
         $this->insertImage($folderId, 'brand.png', 'theirs');
         $this->login();
 
-        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['name' => 'brand']]);
+        $response = $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['name' => 'brand']]);
 
         self::assertResponseStatusCodeSame(409);
+        self::assertSame(40901, $this->errorCode($response));
         self::assertSame('logo.png', $this->imageRow($imageId)['img_path'] ?? null);
         self::assertSame('mine', file_get_contents($this->mediaPath('logos', 'logo.png')));
         self::assertSame('theirs', file_get_contents($this->mediaPath('logos', 'brand.png')));

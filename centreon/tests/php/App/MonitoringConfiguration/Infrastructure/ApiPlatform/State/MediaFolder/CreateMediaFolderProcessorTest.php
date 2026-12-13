@@ -122,9 +122,12 @@ final class CreateMediaFolderProcessorTest extends ApiTestCase
         $registered ? $this->insertFolder('logos') : mkdir($this->mediaPath('stray'));
         $this->login();
 
-        $this->request('POST', self::URI, ['json' => ['name' => $name]]);
+        $response = $this->request('POST', self::URI, ['json' => ['name' => $name]]);
 
         self::assertResponseStatusCodeSame($status);
+        if ($status === 409) {
+            self::assertSame(40902, $this->errorCode($response));
+        }
         self::assertSame($registered ? '1' : '0', $this->fetchString('SELECT COUNT(*) FROM view_img_dir WHERE LOWER(dir_name) = LOWER(?)', [$name]));
     }
 
@@ -136,6 +139,19 @@ final class CreateMediaFolderProcessorTest extends ApiTestCase
         yield 'plain text' => ['text/plain', 'logos'];
 
         yield 'a form' => ['application/x-www-form-urlencoded', 'name=logos'];
+    }
+
+    public function testANameTakenByALegacyFolderThatCannotBeShownIsAConflict(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => 'cisco', 'dir_alias' => 'cisco.v2']);
+        $this->login();
+
+        $response = $this->request('POST', self::URI, ['json' => ['name' => 'cisco']]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(40902, $this->errorCode($response));
+        self::assertSame('1', $this->fetchString("SELECT COUNT(*) FROM view_img_dir WHERE dir_name = 'cisco'"));
+        self::assertSame([], $this->mediaRootEntries());
     }
 
     #[DataProvider('provideBodiesThatAreNotJson')]

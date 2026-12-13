@@ -32,6 +32,7 @@ use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
+use App\MonitoringConfiguration\Domain\Exception\MissingMediaDirectoryException;
 use App\MonitoringConfiguration\Domain\Exception\ReservedMediaFolderNameException;
 use App\MonitoringConfiguration\Domain\Exception\SharedMediaDirectoryException;
 use App\Security\Domain\Aggregate\ActingUser;
@@ -190,6 +191,41 @@ final class UpdateMediaFolderCommandHandlerTest extends TestCase
         $this->expectException(MediaStorageFailedException::class);
 
         ($this->handler)($this->command(name: 'brands'));
+    }
+
+    public function testItLocksTheFolderBeforeReadingIt(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(3), new MediaDirectory('logos')));
+        $this->journal->withLocksAndReads = true;
+
+        ($this->handler)(new UpdateMediaFolderCommand(new MediaDirectoryId(3), new NoValue(), 'Brand', TestActingUsers::unrestricted()));
+
+        self::assertSame(['db:lock-folder:3', 'read:folder:3'], array_slice($this->journal->entries, 0, 2));
+    }
+
+    public function testRenamingAFolderWhoseDirectoryIsMissingIsAConflictWithoutAnyWrite(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(3), new MediaDirectory('logos')));
+        unset($this->storage->directories['logos']);
+
+        $this->expectException(MissingMediaDirectoryException::class);
+
+        try {
+            ($this->handler)(new UpdateMediaFolderCommand(new MediaDirectoryId(3), new MediaDirectory('brand'), new NoValue(), TestActingUsers::unrestricted()));
+        } finally {
+            self::assertSame([], $this->folderRepository->updated);
+            self::assertSame([], $this->storage->calls);
+        }
+    }
+
+    public function testANameTakenByALegacyFolderThatCannotBeShownIsAConflict(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(3), new MediaDirectory('logos')));
+        $this->folderRepository->unbuildableNames = ['cisco'];
+
+        $this->expectException(MediaFolderAlreadyExistsException::class);
+
+        ($this->handler)(new UpdateMediaFolderCommand(new MediaDirectoryId(3), new MediaDirectory('Cisco'), new NoValue(), TestActingUsers::unrestricted()));
     }
 
     public function testRenamingAFolderSharingItsDirectoryIsRefused(): void

@@ -58,6 +58,15 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
 
     public ?OperationJournal $journal = null;
 
+    /** The images {@see delete()} removes with their folder, when set. */
+    public ?FakeMediaRepository $media = null;
+
+    /** How many look-ups by name miss the folder still, as while another transaction has not committed it. */
+    public int $hiddenFromLookups = 0;
+
+    /** @var list<string> names taken by legacy folders that cannot be built, for {@see existsByName()} */
+    public array $unbuildableNames = [];
+
     /** @var array<int, MediaFolder> */
     private array $stored = [];
 
@@ -92,6 +101,7 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
      */
     public function findAll(MediaFolderCriteria $criteria): \IteratorAggregate&\Countable
     {
+        $this->journal?->recordRead('folders');
         $folders = array_values($this->stored);
         // as the SQL: by name, then by id
         usort($folders, static fn (MediaFolder $first, MediaFolder $second): int => [$first->name->value, $first->id()->value] <=> [$second->name->value, $second->id()->value]);
@@ -101,6 +111,7 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
 
     public function findOneInUserFolders(MediaDirectoryId $id, ActingUser $actor): ?MediaFolder
     {
+        $this->journal?->recordRead("folder:{$id->value}");
         $folder = $this->stored[$id->value] ?? null;
         if (! $folder instanceof MediaFolder || $folder->isSystem()) {
             return null;
@@ -118,6 +129,13 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
      */
     public function findOneByName(MediaDirectory $name): ?MediaFolder
     {
+        $this->journal?->recordRead("folder-named:{$name->value}");
+        if ($this->hiddenFromLookups > 0) {
+            $this->hiddenFromLookups--;
+
+            return null;
+        }
+
         // as the SQL: on the name or the directory, without regard to case, the oldest first
         $stored = $this->stored;
         ksort($stored);
@@ -153,13 +171,21 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
     public function lock(MediaDirectoryId $id): void
     {
         $this->locked[] = $id->value;
-        $this->journal?->record("db:lock-folder:{$id->value}");
+        $this->journal?->recordLock("db:lock-folder:{$id->value}");
     }
 
     public function lockAll(): void
     {
         $this->lockedAll++;
-        $this->journal?->record('db:lock-all-folders');
+        $this->journal?->recordLock('db:lock-all-folders');
+    }
+
+    public function existsByName(MediaDirectory $name): bool
+    {
+        $this->journal?->recordRead("folder-name-taken:{$name->value}");
+
+        return $this->findOneByName($name) instanceof MediaFolder
+            || in_array(mb_strtolower($name->value), array_map(mb_strtolower(...), $this->unbuildableNames), true);
     }
 
     public function existsAnotherInDirectory(MediaFolder $folder): bool
@@ -195,6 +221,8 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
     {
         $this->failIfAsked();
         unset($this->stored[$id->value]);
+        // as the database: the folder goes with its images
+        $this->media?->deleteInFolder($id);
         $this->deleted[] = $id->value;
         $this->journal?->record("db:delete-folder:{$id->value}");
     }

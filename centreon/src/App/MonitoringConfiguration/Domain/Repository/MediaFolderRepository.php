@@ -39,7 +39,8 @@ interface MediaFolderRepository
     public function findAll(MediaFolderCriteria $criteria): \IteratorAggregate&\Countable;
 
     /**
-     * The folder, when the actor may manage it: one of their image folders, never a system folder.
+     * The folder, when the actor may manage it: one of their image folders, never a system folder. Read as last
+     * committed and locked until the transaction ends.
      */
     public function findOneInUserFolders(MediaDirectoryId $id, ActingUser $actor): ?MediaFolder;
 
@@ -48,6 +49,12 @@ interface MediaFolderRepository
      * compares them: without regard to case.
      */
     public function findOneByName(MediaDirectory $name): ?MediaFolder;
+
+    /**
+     * Whether a folder has that name or directory, without regard to case, legacy folders that cannot be shown
+     * included: a new or renamed folder never takes a name a folder already has.
+     */
+    public function existsByName(MediaDirectory $name): bool;
 
     /**
      * How many media each folder holds: every requested id is in the result, with zero for an empty or unknown folder.

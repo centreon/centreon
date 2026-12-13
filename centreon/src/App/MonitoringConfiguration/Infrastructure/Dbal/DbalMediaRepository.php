@@ -43,6 +43,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Webmozart\Assert\Assert;
 
 /**
  * @phpstan-type RowTypeAlias = array{
@@ -160,6 +161,8 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
         $qb = $this->selectMedia();
         $qb->andWhere($qb->expr()->eq('img.img_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
         self::excludeSystemFolders($qb, 'dir');
+        // a locking read sees the last committed rows, whatever the transaction read before
+        $qb->forUpdate();
 
         /** @var RowTypeAlias|false $row */
         $row = $qb->executeQuery()->fetchAssociative();
@@ -170,6 +173,25 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
         $media = $this->transformer->transform($row);
 
         return $scope->allows($media->directoryId) ? $media : null;
+    }
+
+    public function findFolderIdOf(MediaId $id): ?MediaDirectoryId
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('rel.dir_dir_parent_id')
+            ->from(self::DIR_RELATION_TABLE_NAME, 'rel')
+            ->where($qb->expr()->eq('rel.img_img_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)))
+            ->andWhere('rel.dir_dir_parent_id IS NOT NULL')
+            ->orderBy('rel.vidr_id')
+            ->setMaxResults(1);
+
+        $folderId = $qb->executeQuery()->fetchOne();
+        if ($folderId === false) {
+            return null;
+        }
+        Assert::integerish($folderId);
+
+        return new MediaDirectoryId((int) $folderId);
     }
 
     public function findOneByName(MediaDirectoryId $folderId, MediaName $name): ?Media
@@ -222,11 +244,16 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
     public function update(Media $media): void
     {
         $id = $media->id()->value;
-        $this->connection->update(
-            self::TABLE_NAME,
-            ['img_name' => $media->name->baseName(), 'img_path' => $media->name->value, 'img_comment' => $media->comment],
-            ['img_id' => $id],
-        );
+        $qb = $this->connection->createQueryBuilder();
+        $path = $qb->createNamedParameter($media->name->value);
+        $qb->update(self::TABLE_NAME)
+            // A name legacy let differ from the file ("Company logo") is kept until the file is renamed. Set first,
+            // so that it compares the file name as it was, whichever way the database orders the assignments.
+            ->set('img_name', 'CASE WHEN CAST(img_path AS BINARY) = CAST(' . $path . ' AS BINARY) THEN img_name ELSE ' . $qb->createNamedParameter($media->name->baseName()) . ' END')
+            ->set('img_path', $path)
+            ->set('img_comment', $qb->createNamedParameter($media->comment))
+            ->where($qb->expr()->eq('img_id', $qb->createNamedParameter($id, ParameterType::INTEGER)))
+            ->executeStatement();
         $this->connection->update(
             self::DIR_RELATION_TABLE_NAME,
             ['dir_dir_parent_id' => $media->directoryId->value],
@@ -281,7 +308,9 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
             ->from(self::TABLE_NAME, 'img')
             ->innerJoin('img', self::DIR_RELATION_TABLE_NAME, 'rel', 'rel.img_img_id = img.img_id')
             ->innerJoin('rel', self::DIR_TABLE_NAME, 'dir', 'dir.dir_id = rel.dir_dir_parent_id');
-        $qb->andWhere("TRIM(img.img_path) <> ''");
+        // a name with surrounding spaces would name another file once trimmed: legacy's row stays as it is, unread
+        $qb->andWhere("TRIM(img.img_path) <> ''")
+            ->andWhere('CAST(img.img_path AS BINARY) = CAST(TRIM(img.img_path) AS BINARY)');
         self::onlyValidDirectories($qb, 'dir');
 
         return $qb;
@@ -314,7 +343,10 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
     {
         $mapping = $criteria->getFieldMapping();
         foreach ($criteria->getSort() as $field => $direction) {
-            if (isset($mapping[$field])) {
+            if ($field === 'folder') {
+                // on the name shown, then the folder, so that two folders shown alike never interleave their images
+                $qb->addOrderBy(self::folderNameColumn('dir'), $direction->value)->addOrderBy('dir.dir_id', $direction->value);
+            } elseif (isset($mapping[$field])) {
                 $qb->addOrderBy($mapping[$field], $direction->value);
             }
         }

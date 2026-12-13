@@ -52,7 +52,13 @@ interface MediaRepository
     public function findByIds(Collection $ids): Collection;
 
     /**
+     * The folder the media is in, whoever asks: what a write locks before it reads the media.
+     */
+    public function findFolderIdOf(MediaId $id): ?MediaDirectoryId;
+
+    /**
      * The media, when it is in a folder the actor may manage: one of their image folders, never a system folder.
+     * Read as last committed and locked until the transaction ends, so that a write reads it once its folder is locked.
      */
     public function findOneInUserFolders(MediaId $id, ActingUser $actor): ?Media;
 

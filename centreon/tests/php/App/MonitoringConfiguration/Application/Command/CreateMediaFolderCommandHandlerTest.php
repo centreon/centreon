@@ -143,4 +143,13 @@ final class CreateMediaFolderCommandHandlerTest extends TestCase
 
         ($this->handler)(new CreateMediaFolderCommand(new MediaDirectory('logos'), null));
     }
+
+    public function testANameTakenByALegacyFolderThatCannotBeShownIsAConflict(): void
+    {
+        $this->folderRepository->unbuildableNames = ['cisco'];
+
+        $this->expectException(MediaFolderAlreadyExistsException::class);
+
+        ($this->handler)(new CreateMediaFolderCommand(new MediaDirectory('Cisco'), null));
+    }
 }

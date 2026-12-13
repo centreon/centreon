@@ -25,6 +25,7 @@ namespace Tests\App\MonitoringConfiguration\Application\Command;
 
 use App\MonitoringConfiguration\Application\Command\DeleteMediaCommand;
 use App\MonitoringConfiguration\Application\Command\DeleteMediaCommandHandler;
+use App\MonitoringConfiguration\Application\Service\MediaFolderLocks;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
@@ -34,6 +35,7 @@ use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
 use PHPUnit\Framework\TestCase;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaFileStorage;
+use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaFolderRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\OperationJournal;
 use Tests\App\Security\Infrastructure\Double\TestActingUsers;
@@ -43,6 +45,8 @@ final class DeleteMediaCommandHandlerTest extends TestCase
     private FakeMediaRepository $mediaRepository;
 
     private FakeMediaFileStorage $storage;
+
+    private FakeMediaFolderRepository $folderRepository;
 
     private OperationJournal $journal;
 
@@ -57,7 +61,10 @@ final class DeleteMediaCommandHandlerTest extends TestCase
         $this->storage = new FakeMediaFileStorage();
         $this->storage->journal = $this->journal;
 
-        $this->handler = new DeleteMediaCommandHandler($this->mediaRepository, $this->storage);
+        $this->folderRepository = new FakeMediaFolderRepository();
+        $this->folderRepository->journal = $this->journal;
+
+        $this->handler = new DeleteMediaCommandHandler($this->mediaRepository, $this->storage, new MediaFolderLocks($this->mediaRepository, $this->folderRepository));
     }
 
     public function testItDeletesTheImageThenItsFile(): void
@@ -70,6 +77,17 @@ final class DeleteMediaCommandHandlerTest extends TestCase
         self::assertNull($this->mediaRepository->find(40));
         self::assertSame([], $this->storage->files);
         self::assertSame(['db:delete:40', 'disk:delete:logos/logo.png'], $this->journal->entries);
+    }
+
+    public function testItLocksTheFolderOfTheImageBeforeReadingIt(): void
+    {
+        $this->store(40, 'logos');
+        $this->storage->addFile('logos', 'logo.png', 'bytes');
+        $this->journal->withLocksAndReads = true;
+
+        ($this->handler)(new DeleteMediaCommand(new MediaId(40), TestActingUsers::restricted(7)));
+
+        self::assertSame(['read:folder-of:40', 'db:lock-folder:3', 'read:media:40'], array_slice($this->journal->entries, 0, 3));
     }
 
     public function testAnImageOutOfTheActorsFoldersIsNotFoundAndKept(): void

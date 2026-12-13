@@ -97,6 +97,26 @@ final class FakeMediaRepository implements MediaRepository
         return array_values($this->stored);
     }
 
+    public function findFolderIdOf(MediaId $id): ?MediaDirectoryId
+    {
+        $this->journal?->recordRead("folder-of:{$id->value}");
+        $row = $this->rows[$id->value] ?? null;
+
+        return $row === null ? null : new MediaDirectoryId($row[0]);
+    }
+
+    /**
+     * Forgets the media of a folder, as deleting the folder does in the database.
+     */
+    public function deleteInFolder(MediaDirectoryId $folderId): void
+    {
+        foreach ($this->rows as $id => [$rowFolderId]) {
+            if ($rowFolderId === $folderId->value) {
+                unset($this->stored[$id], $this->rows[$id]);
+            }
+        }
+    }
+
     public function existsOne(MediaId $id): bool
     {
         return in_array($id->value, $this->existingIds, true);
@@ -108,6 +128,8 @@ final class FakeMediaRepository implements MediaRepository
      */
     public function findAll(MediaCriteria $criteria): \IteratorAggregate&\Countable
     {
+        $this->journal?->recordRead('media');
+
         return new Collection(array_values($this->stored), Media::class);
     }
 
@@ -121,6 +143,7 @@ final class FakeMediaRepository implements MediaRepository
 
     public function findOneInUserFolders(MediaId $id, ActingUser $actor): ?Media
     {
+        $this->journal?->recordRead("media:{$id->value}");
         $media = $this->stored[$id->value] ?? null;
         if (! $media instanceof Media || $media->directory->isSystem() || $media->folderName->isSystem()) {
             return null;
@@ -135,6 +158,7 @@ final class FakeMediaRepository implements MediaRepository
 
     public function findOneByName(MediaDirectoryId $folderId, MediaName $name): ?Media
     {
+        $this->journal?->recordRead("media-named:{$folderId->value}/{$name->value}");
         // read from the rows as written, not from the media a handler may have changed since
         foreach ($this->rows as $id => [$rowFolderId, $rowName]) {
             if ($rowFolderId === $folderId->value && $rowName === $name->value) {

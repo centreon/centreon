@@ -34,6 +34,6 @@ final class UnmovableMediaException extends AggregateConflictException
 {
     public function __construct(MediaId $id)
     {
-        parent::__construct(['id' => $id->value], 'The stored name of this image holds a path: it can only be commented or deleted.');
+        parent::__construct(['id' => $id->value], 'The stored name of this image holds a path: it can only be commented or deleted.', MediaConflictEnum::ImageUnmovable->value);
     }
 }

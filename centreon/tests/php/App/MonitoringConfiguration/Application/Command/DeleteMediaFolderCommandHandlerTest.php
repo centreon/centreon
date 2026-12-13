@@ -68,7 +68,7 @@ final class DeleteMediaFolderCommandHandlerTest extends TestCase
 
         self::assertNull($this->folderRepository->find(3));
         self::assertSame(['icons/ping.png' => 'bytes'], $this->storage->files);
-        self::assertSame(['db:lock-folder:3', 'db:delete-folder:3', 'disk:deleteDirectory:logos'], $this->journal->entries);
+        self::assertSame(['db:delete-folder:3', 'disk:deleteDirectory:logos'], $this->journal->entries);
     }
 
     public function testAFolderOutOfTheActorsFoldersIsNotFoundAndKept(): void
@@ -81,7 +81,7 @@ final class DeleteMediaFolderCommandHandlerTest extends TestCase
             ($this->handler)(new DeleteMediaFolderCommand(new MediaDirectoryId(3), TestActingUsers::restricted(7)));
         } finally {
             self::assertNotNull($this->folderRepository->find(3));
-            self::assertSame(['db:lock-folder:3'], $this->journal->entries, 'Nothing but the lock.');
+            self::assertSame([], $this->journal->entries);
         }
     }
 
@@ -95,7 +95,7 @@ final class DeleteMediaFolderCommandHandlerTest extends TestCase
             ($this->handler)(new DeleteMediaFolderCommand(new MediaDirectoryId(3), TestActingUsers::unrestricted()));
         } finally {
             self::assertNotNull($this->folderRepository->find(3));
-            self::assertSame(['db:lock-folder:3'], $this->journal->entries, 'Nothing but the lock.');
+            self::assertSame([], $this->journal->entries);
         }
     }
 
@@ -123,7 +123,7 @@ final class DeleteMediaFolderCommandHandlerTest extends TestCase
         try {
             ($this->handler)(new DeleteMediaFolderCommand(new MediaDirectoryId(3), TestActingUsers::unrestricted()));
         } finally {
-            self::assertSame(['db:lock-folder:3', 'db:delete-folder:3', 'disk:deleteDirectory:logos'], $this->journal->entries);
+            self::assertSame(['db:delete-folder:3', 'disk:deleteDirectory:logos'], $this->journal->entries);
         }
     }
 }

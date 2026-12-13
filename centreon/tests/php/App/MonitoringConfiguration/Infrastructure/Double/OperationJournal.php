@@ -32,8 +32,28 @@ final class OperationJournal
     /** @var list<string> */
     public array $entries = [];
 
+    /**
+     * Whether the locks and the reads are journaled too, the reads as "read:…": off by default, so that the tests
+     * of the writes only see the writes; on for the tests of the order of locks, reads and writes.
+     */
+    public bool $withLocksAndReads = false;
+
     public function record(string $entry): void
     {
         $this->entries[] = $entry;
+    }
+
+    public function recordRead(string $entry): void
+    {
+        if ($this->withLocksAndReads) {
+            $this->entries[] = "read:{$entry}";
+        }
+    }
+
+    public function recordLock(string $entry): void
+    {
+        if ($this->withLocksAndReads) {
+            $this->entries[] = $entry;
+        }
     }
 }

@@ -146,6 +146,28 @@ final class DeleteMediaProcessorTest extends ApiTestCase
         self::assertFileExists($this->mediaPath($folder, 'logo.png'));
     }
 
+    public function testAFileThatCannotBeDeletedKeepsItsImage(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            self::markTestSkipped('Root deletes in any directory.');
+        }
+
+        $folderId = $this->insertFolder('logos');
+        $imageId = $this->insertImage($folderId, 'logo.png', 'png');
+        chmod($this->mediaPath('logos'), 0o555);
+        $this->login();
+
+        try {
+            $this->request('DELETE', self::URI . $imageId);
+        } finally {
+            chmod($this->mediaPath('logos'), 0o775);
+        }
+
+        self::assertResponseStatusCodeSame(500);
+        self::assertNotNull($this->imageRow($imageId));
+        self::assertFileExists($this->mediaPath('logos', 'logo.png'));
+    }
+
     public function testAnUnknownImageIsNotFound(): void
     {
         $this->login();

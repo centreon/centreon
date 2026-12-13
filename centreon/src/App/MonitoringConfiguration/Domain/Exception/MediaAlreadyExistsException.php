@@ -36,6 +36,7 @@ final class MediaAlreadyExistsException extends AggregateAlreadyExistsException
         parent::__construct(
             ['name' => $name->value],
             sprintf('An image named "%s" already exists in this folder.', $name->value),
+            MediaConflictEnum::ImageNameTaken->value,
         );
     }
 }

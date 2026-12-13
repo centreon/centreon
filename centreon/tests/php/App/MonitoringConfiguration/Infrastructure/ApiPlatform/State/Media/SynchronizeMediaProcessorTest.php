@@ -259,6 +259,34 @@ final class SynchronizeMediaProcessorTest extends ApiTestCase
         self::assertSame(['cisco.v2/router.png', 'logos/new.png', 'my_icons/switch.png'], $this->registeredImages(['cisco.v2', 'my_icons', 'logos']));
     }
 
+    public function testTheImagesOfAFolderWhoseDirectoryIsADanglingLinkAreKept(): void
+    {
+        $mountedId = $this->insertFolder('mounted', withDirectory: false);
+        $this->insertImage($mountedId, 'logo.png', null);
+        // a disk not mounted yet
+        symlink($this->mediaPath('unmounted'), $this->mediaPath('mounted'));
+        $this->insertFolder('logos');
+        $this->login();
+
+        $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(0, $body['images_removed']);
+        self::assertSame(['mounted/logo.png'], $this->registeredImages(['mounted']));
+    }
+
+    public function testALegacyImageWhoseNameHasALeadingSpaceIsKept(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $imageId = $this->insertImage($folderId, ' logo.png', null);
+        $this->login();
+
+        $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
+
+        self::assertSame(0, $body['images_removed']);
+        self::assertSame(' logo.png', $this->imageRow($imageId)['img_path'] ?? null);
+    }
+
     public function testASecondRunChangesNothing(): void
     {
         $this->writeMediaFile('logos', 'logo.png', ImageFixtures::png());

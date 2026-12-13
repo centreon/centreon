@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Application\Command;
 
+use App\MonitoringConfiguration\Application\Service\MediaFolderLocks;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
 use App\MonitoringConfiguration\Domain\Repository\MediaRepository;
@@ -40,6 +41,7 @@ final readonly class DeleteMediaCommandHandler
     public function __construct(
         private MediaRepository $mediaRepository,
         private MediaFileStorageInterface $storage,
+        private MediaFolderLocks $locks,
     ) {
     }
 
@@ -48,7 +50,8 @@ final readonly class DeleteMediaCommandHandler
      */
     public function __invoke(DeleteMediaCommand $command): void
     {
-        $media = $this->mediaRepository->findOneInUserFolders($command->id, $command->actor);
+        // an upload or a move into its folder waits, rather than reusing its name while its file is being deleted
+        $media = $this->locks->lockAndFindMedia($command->id, $command->actor);
         if (! $media instanceof Media) {
             throw new MediaNotFoundException($command->id->value);
         }

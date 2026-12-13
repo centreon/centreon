@@ -40,6 +40,7 @@ final class MediaDirectoryOnDiskException extends AggregateConflictException
         parent::__construct(
             [$criterion => $directory->value],
             sprintf('A directory named "%s" already exists on disk: synchronize the images first.', $directory->value),
+            MediaConflictEnum::DirectoryOnDisk->value,
         );
     }
 }

@@ -86,6 +86,11 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
     {
         $path = $this->directoryPath($directory);
         clearstatcache(true, $path);
+        // a link, even dangling, may stand for a disk not mounted yet: nothing can be told of the files behind it
+        if (is_link($path)) {
+            return MediaDirectoryStateEnum::Unreadable;
+        }
+
         if (! file_exists($path)) {
             return MediaDirectoryStateEnum::Missing;
         }
@@ -151,7 +156,7 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
     {
         $source = $this->filePath($sourceDirectory, $sourceName);
         $target = $this->filePath($targetDirectory, $targetName);
-        if ($source === $target || ! is_file($source)) {
+        if ($source === $target) {
             return;
         }
 
@@ -162,7 +167,8 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
             $targetDirectory->value,
             $targetName->value,
         );
-        if (file_exists($target)) {
+        // the handler checked the file was there: gone since, the move must not pass for done
+        if (! is_file($source) || file_exists($target)) {
             throw new MediaStorageFailedException($failure);
         }
 
@@ -227,12 +233,13 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
             throw new MediaDirectoryOnDiskException($target);
         }
 
+        // the handler checked the directory was there: gone since, the rename must not pass for done
+        if (! is_dir($sourcePath)) {
+            throw new MediaStorageFailedException(sprintf('The directory of the folder "%s" is missing.', $source->value));
+        }
+
         try {
-            if (is_dir($sourcePath)) {
-                $this->filesystem->rename($sourcePath, $targetPath);
-            } else {
-                $this->filesystem->mkdir($targetPath, self::DIRECTORY_MODE);
-            }
+            $this->filesystem->rename($sourcePath, $targetPath);
         } catch (IOException $exception) {
             throw new MediaStorageFailedException(sprintf('The directory of the folder "%s" cannot be renamed to "%s".', $source->value, $target->value), previous: $exception);
         }

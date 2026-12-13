@@ -115,6 +115,19 @@ final class PatchMediaFolderProcessorTest extends ApiTestCase
         self::assertSame(['logos', 'logos/logo.png', 'stray', 'stray/loose.png'], $this->mediaRootEntries());
     }
 
+    public function testRenamingAFolderWhoseDirectoryIsMissingIsAConflict(): void
+    {
+        $folderId = $this->insertFolder('logos', withDirectory: false);
+        $this->login();
+
+        $response = $this->request('PATCH', self::URI . $folderId, self::PATCH + ['json' => ['name' => 'brand']]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(40906, $this->errorCode($response));
+        self::assertSame('logos', $this->fetchString('SELECT dir_name FROM view_img_dir WHERE dir_id = ?', [$folderId]));
+        self::assertSame([], $this->mediaRootEntries());
+    }
+
     public function testItClearsTheComment(): void
     {
         $folderId = $this->insertFolder('logos', 'Brand');
@@ -133,9 +146,10 @@ final class PatchMediaFolderProcessorTest extends ApiTestCase
         $this->insertFolder('icons');
         $this->login();
 
-        $this->request('PATCH', self::URI . $folderId, self::PATCH + ['json' => ['name' => 'Icons']]);
+        $response = $this->request('PATCH', self::URI . $folderId, self::PATCH + ['json' => ['name' => 'Icons']]);
 
         self::assertResponseStatusCodeSame(409);
+        self::assertSame(40902, $this->errorCode($response));
         self::assertSame(['icons', 'logos'], $this->mediaRootEntries());
     }
 

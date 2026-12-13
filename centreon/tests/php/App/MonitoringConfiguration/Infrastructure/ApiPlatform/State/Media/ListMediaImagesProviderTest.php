@@ -217,6 +217,23 @@ final class ListMediaImagesProviderTest extends ApiTestCase
         self::assertSame($expected, array_map(static fn (array $image): string => $image['folder']['name'] . '/' . $image['path'], $body['member']));
     }
 
+    public function testFoldersShownAlikeNeverInterleaveTheirImages(): void
+    {
+        // two legacy folders whose names differ by case only, which the database compares alike
+        $upperId = $this->insertFolder('Logos', directory: 'Logos');
+        $lowerId = $this->insertFolder('logos', directory: 'logos');
+        $this->insertImage($upperId, 'b.png', 'x');
+        $this->insertImage($lowerId, 'a.png', 'x');
+        $this->insertImage($upperId, 'c.png', 'x');
+        $this->login();
+
+        /** @var list<array{folder: array{id: int}}> $members */
+        $members = $this->members($this->request('GET', self::URI, ['query' => ['search' => 'ogos']]));
+
+        $folderIds = array_map(static fn (array $image): int => $image['folder']['id'], $members);
+        self::assertSame([$upperId, $upperId, $lowerId], $folderIds);
+    }
+
     public function testItFiltersByFolder(): void
     {
         $logosId = $this->insertFolder('logos');

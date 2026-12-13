@@ -36,6 +36,6 @@ final class ReservedMediaFolderNameException extends AggregateConflictException
      */
     public function __construct(MediaDirectory $name, string $criterion = 'name')
     {
-        parent::__construct([$criterion => $name->value], sprintf('The folder name "%s" is reserved.', $name->value));
+        parent::__construct([$criterion => $name->value], sprintf('The folder name "%s" is reserved.', $name->value), MediaConflictEnum::ReservedFolderName->value);
     }
 }

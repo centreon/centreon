@@ -23,12 +23,14 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Application\Command;
 
+use App\MonitoringConfiguration\Application\Service\MediaFolderLocks;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\MediaAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\MissingMediaFileException;
 use App\MonitoringConfiguration\Domain\Exception\UnmovableMediaException;
 use App\MonitoringConfiguration\Domain\Repository\MediaFolderRepository;
 use App\MonitoringConfiguration\Domain\Repository\MediaRepository;
@@ -37,8 +39,8 @@ use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\NoValue;
 
 /**
- * The file is moved last: a failure before it leaves the disk untouched, and a failure of the move itself
- * rolls the database back. The command bus commits after this handler returns: should the commit itself fail,
+ * The folders it moves the image between are locked before anything is read. The file is moved last: a failure
+ * before it leaves the disk untouched, and a failure of the move itself rolls the database back. The command bus commits after this handler returns: should the commit itself fail,
  * the file is moved while its row is not, and the image shows as missing until it is moved back or synchronized.
  */
 #[AsCommandHandler]
@@ -48,6 +50,7 @@ final readonly class UpdateMediaCommandHandler
         private MediaRepository $mediaRepository,
         private MediaFolderRepository $folderRepository,
         private MediaFileStorageInterface $storage,
+        private MediaFolderLocks $locks,
     ) {
     }
 
@@ -56,10 +59,12 @@ final readonly class UpdateMediaCommandHandler
      * @throws MediaFolderNotFoundException
      * @throws MediaAlreadyExistsException
      * @throws UnmovableMediaException
+     * @throws MissingMediaFileException
      */
     public function __invoke(UpdateMediaCommand $command): void
     {
-        $media = $this->mediaRepository->findOneInUserFolders($command->id, $command->actor);
+        $target = $command->folderId instanceof MediaDirectoryId ? [$command->folderId] : [];
+        $media = $this->locks->lockAndFindMedia($command->id, $command->actor, $target);
         if (! $media instanceof Media) {
             throw new MediaNotFoundException($command->id->value);
         }
@@ -85,6 +90,11 @@ final readonly class UpdateMediaCommandHandler
             if (! $fromName->isPlainFileName()) {
                 throw new UnmovableMediaException($command->id);
             }
+
+            if (! $this->storage->exists($fromDirectory, $fromName)) {
+                throw new MissingMediaFileException($command->id);
+            }
+
             $this->assertNameIsFree($media);
         }
 
@@ -101,8 +111,6 @@ final readonly class UpdateMediaCommandHandler
 
     private function assertNameIsFree(Media $media): void
     {
-        // A concurrent upload or move into the target folder waits here, so that the name is checked once it is settled.
-        $this->folderRepository->lock($media->directoryId);
         $holder = $this->mediaRepository->findOneByName($media->directoryId, $media->name);
         if ($holder instanceof Media && $holder->id()->value !== $media->id()->value) {
             throw new MediaAlreadyExistsException($media->name);

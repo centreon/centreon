@@ -273,10 +273,12 @@ final class UploadMediaCommandHandlerTest extends TestCase
     public function testItLocksTheFolderBeforeCheckingTheName(): void
     {
         $this->folderRepository->journal = $this->journal;
+        $this->journal->withLocksAndReads = true;
 
         ($this->handler)($this->command('logo.png'));
 
-        self::assertSame(['db:lock-folder:' . self::FOLDER_ID, 'db:add:logos/logo.png', 'disk:write:logos/logo.png'], $this->journal->entries);
+        self::assertSame(['db:lock-folder:' . self::FOLDER_ID, 'read:folder:' . self::FOLDER_ID, 'read:media-named:' . self::FOLDER_ID . '/logo.png'], array_slice($this->journal->entries, 0, 3));
+        self::assertSame(['db:add:logos/logo.png', 'disk:write:logos/logo.png'], array_slice($this->journal->entries, -2));
     }
 
     public function testALegacyFolderWhoseDirectoryDiffersFromItsNameIsWrittenToItsDirectory(): void

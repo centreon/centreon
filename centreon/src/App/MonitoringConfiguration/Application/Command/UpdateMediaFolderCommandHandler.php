@@ -24,10 +24,12 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Application\Command;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryStateEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\MissingMediaDirectoryException;
 use App\MonitoringConfiguration\Domain\Exception\ReservedMediaFolderNameException;
 use App\MonitoringConfiguration\Domain\Exception\SharedMediaDirectoryException;
 use App\MonitoringConfiguration\Domain\Repository\MediaFolderRepository;
@@ -54,10 +56,13 @@ final readonly class UpdateMediaFolderCommandHandler
      * @throws ReservedMediaFolderNameException
      * @throws MediaFolderAlreadyExistsException
      * @throws SharedMediaDirectoryException
+     * @throws MissingMediaDirectoryException
      * @throws MediaDirectoryOnDiskException
      */
     public function __invoke(UpdateMediaFolderCommand $command): void
     {
+        // an upload, a move or a deletion in the folder waits for its rename, and the other way round
+        $this->folderRepository->lock($command->id);
         $folder = $this->folderRepository->findOneInUserFolders($command->id, $command->actor);
         if (! $folder instanceof MediaFolder) {
             throw new MediaFolderNotFoundException($command->id);
@@ -71,13 +76,22 @@ final readonly class UpdateMediaFolderCommandHandler
             }
 
             $holder = $this->folderRepository->findOneByName($command->name);
-            if ($holder instanceof MediaFolder && $holder->id()->value !== $folder->id()->value) {
+            $takenByAnother = $holder instanceof MediaFolder
+                ? $holder->id()->value !== $folder->id()->value
+                : $this->folderRepository->existsByName($command->name);
+            if ($takenByAnother) {
                 throw new MediaFolderAlreadyExistsException($command->name);
             }
 
-            // renaming moves the directory, which another folder may keep its files in
-            if (! $command->name->equals($formerDirectory) && $this->folderRepository->existsAnotherInDirectory($folder)) {
-                throw new SharedMediaDirectoryException($command->id);
+            if (! $command->name->equals($formerDirectory)) {
+                // renaming moves the directory, which another folder may keep its files in
+                if ($this->folderRepository->existsAnotherInDirectory($folder)) {
+                    throw new SharedMediaDirectoryException($command->id);
+                }
+
+                if ($this->storage->inspectDirectory($formerDirectory) !== MediaDirectoryStateEnum::Readable) {
+                    throw new MissingMediaDirectoryException($command->id);
+                }
             }
 
             $folder->rename($command->name);
