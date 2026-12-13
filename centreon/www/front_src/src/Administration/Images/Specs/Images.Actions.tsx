@@ -18,6 +18,7 @@ import {
 import initialize, {
   deleteRefusedMessage,
   type InitializeProps,
+  imageNameTakenMessage,
   moveRefusedMessage
 } from './initialize';
 import { dragImageOnto, fireDrag, folderRow, row } from './utils';
@@ -196,6 +197,23 @@ export default () => {
       expect(
         await screen.findByText(
           `1 of the 2 images could not be moved: ${moveRefusedMessage}`
+        )
+      ).toBeVisible();
+    });
+
+    it('tells why each image of a selection could not be moved', async () => {
+      await initializeListing({ moveConflicts: [12], moveFails: [10] });
+      await select(10, 11, 12);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Move (3)' }));
+      await screen.findByRole('dialog');
+      await pickTargetFolder('empty');
+      await userEvent.click(screen.getByRole('button', { name: labelMove }));
+
+      // The reasons in the order of the listing: server.gif, then logo.png.
+      expect(
+        await screen.findByText(
+          `2 of the 3 images could not be moved: ${imageNameTakenMessage}; ${moveRefusedMessage}`
         )
       ).toBeVisible();
     });

@@ -12,7 +12,7 @@ import { render } from '@test-setup/render';
 import type { RenderResult } from '@testing-library/react';
 import i18next from 'i18next';
 import { createStore, Provider } from 'jotai';
-import { delay, HttpResponse, http } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { initReactI18next } from 'react-i18next';
 import { BrowserRouter as Router } from 'react-router';
 
@@ -25,6 +25,7 @@ import {
   sameSiteHeader,
   synchronizationEndpoint
 } from '../api/endpoints';
+import { folderNameTakenCode, imageNameTakenCode } from '../api/errors';
 import { filtersAtom, panelWidthAtom, selectedColumnIdsAtom } from '../atoms';
 import type { Filters } from '../models';
 import {
@@ -44,25 +45,40 @@ import {
   logoDetails,
   manyFoldersPages,
   manyImagesResponse,
+  pathNamedDetails,
   readMultipart,
   synchronizationResponse,
-  tooManyFoldersPage
+  tooManyFoldersPage,
+  withPathNamedImageResponse
 } from './utils';
 
 export interface InitializeProps {
   canWrite?: boolean;
   // The images whose deletion the API refuses (503).
   deleteFails?: Array<number>;
-  // The folder create or rename answered 409.
-  folderConflict?: boolean;
+  // How the API refuses a folder create or rename.
+  folderRefusal?:
+    | 'nameTaken'
+    | 'onDisk'
+    | 'sharedDirectory'
+    | 'missingDirectory';
+  // The images whose file is gone from the disk: their rename and move are
+  // refused (409).
+  missingFiles?: Array<number>;
+  // The folder deletion refused: another folder shares its directory.
+  deleteFolderConflict?: boolean;
+  // An image whose stored name holds a path is listed.
+  withPathNamedImage?: boolean;
   isEmpty?: boolean;
   isFolderAdmin?: boolean;
   // The listing answers an error.
   listFails?: boolean;
   // 75 images in all, on several pages.
   many?: boolean;
-  // The images whose move the API refuses (403).
+  // The images whose move the API refuses: the folder is out of reach (422).
   moveFails?: Array<number>;
+  // The images whose move meets an image of the same name (409).
+  moveConflicts?: Array<number>;
   noFolders?: boolean;
   // 102 folders, on two pages.
   manyFolders?: boolean;
@@ -82,8 +98,8 @@ export interface InitializeProps {
   updateConflict?: boolean;
   // The files whose name is taken in the folder, unless overwritten.
   uploadConflicts?: Array<string>;
-  // How long each upload takes to be answered.
-  uploadDelay?: number;
+  // The uploads wait to be answered until `releaseUploads()`.
+  holdUploads?: boolean;
   // The files the API refuses (422).
   uploadFails?: Array<string>;
   // The files the web server refuses as too large (413, in HTML).
@@ -92,7 +108,52 @@ export interface InitializeProps {
   uploadUnreachable?: Array<string>;
 }
 
-export const moveRefusedMessage = 'You are not allowed to access this folder.';
+// The API's own words.
+export const moveRefusedMessage =
+  '[folder_id] This folder does not exist or is out of your reach.';
+export const imageNameTakenMessage =
+  'An image named "server" already exists in this folder.';
+export const folderNameTakenMessage = 'A folder named "logos" already exists.';
+export const folderOnDiskMessage =
+  'A directory named "brand" already exists on disk: synchronize the images first.';
+export const sharedDirectoryMessage =
+  'Another folder keeps its files in the same directory on disk: rename or delete that folder first.';
+export const missingFileMessage =
+  'The file of this image is missing from the disk: synchronize the images first.';
+export const missingDirectoryMessage =
+  'The directory of this folder is missing or cannot be read: synchronize the images first.';
+export const unmovableImageMessage =
+  'The stored name of this image holds a path: it can only be commented or deleted.';
+// The codes of the conflicts that are not a name taken.
+const unmovableImageCode = 40903;
+const sharedDirectoryCode = 40904;
+const missingFileCode = 40905;
+const missingDirectoryCode = 40906;
+
+const folderRefusals = {
+  missingDirectory: {
+    body: { code: missingDirectoryCode, message: missingDirectoryMessage },
+    status: 409
+  },
+  nameTaken: {
+    body: { code: folderNameTakenCode, message: folderNameTakenMessage },
+    status: 409
+  },
+  onDisk: { body: { code: 422, message: folderOnDiskMessage }, status: 422 },
+  sharedDirectory: {
+    body: { code: sharedDirectoryCode, message: sharedDirectoryMessage },
+    status: 409
+  }
+};
+
+// The uploads held, answered when the test says so.
+let heldUploads: Array<() => void> = [];
+export const releaseUploads = (): void => {
+  heldUploads.forEach((release) => {
+    release();
+  });
+  heldUploads = [];
+};
 export const deleteRefusedMessage = 'The image could not be deleted.';
 export const uploadRefusedMessage = 'The file content does not match its type.';
 export const uploadConflictMessage =
@@ -109,12 +170,16 @@ const noContent = (): Response => new HttpResponse(null, { status: 204 });
 const initialize = ({
   canWrite = true,
   deleteFails = [],
-  folderConflict = false,
+  folderRefusal,
+  deleteFolderConflict = false,
+  withPathNamedImage = false,
   isEmpty = false,
   isFolderAdmin = true,
   listFails = false,
   many = false,
   moveFails = [],
+  moveConflicts = [],
+  missingFiles = [],
   noFolders = false,
   manyFolders = false,
   tooManyFolders = false,
@@ -126,7 +191,7 @@ const initialize = ({
   timezone,
   updateConflict = false,
   uploadConflicts = [],
-  uploadDelay = 0,
+  holdUploads = false,
   uploadFails = [],
   uploadTooLarge = [],
   uploadUnreachable = []
@@ -140,6 +205,8 @@ const initialize = ({
       localStorage.removeItem(key);
     }
   );
+
+  heldUploads = [];
 
   const store = createStore();
   store.set(userPermissionsAtom, {
@@ -166,6 +233,10 @@ const initialize = ({
     }
     if (isEmpty) {
       return emptyImagesResponse;
+    }
+
+    if (withPathNamedImage) {
+      return withPathNamedImageResponse;
     }
 
     return many ? manyImagesResponse : imagesResponse;
@@ -241,6 +312,29 @@ const initialize = ({
     'getDarkLogoFile'
   );
 
+  interceptAPIRequest({
+    alias: 'getImage14',
+    method: Method.GET,
+    path: `**${getImageEndpoint({ id: 14 })}`,
+    response: pathNamedDetails
+  });
+  // Its rename and its move are refused; its comment changes.
+  interceptRequest(
+    Method.PATCH,
+    `**${getImageEndpoint({ id: 14 })}`,
+    ({ request }) => {
+      const body = request.body as Record<string, unknown>;
+
+      return 'name' in body || 'folder_id' in body
+        ? HttpResponse.json(
+            { code: unmovableImageCode, message: unmovableImageMessage },
+            { status: 409 }
+          )
+        : noContent();
+    },
+    'patchImage14'
+  );
+
   [10, 11, 12].forEach((id) => {
     interceptRequest(
       Method.DELETE,
@@ -261,14 +355,21 @@ const initialize = ({
       () => {
         if (moveFails.includes(id)) {
           return HttpResponse.json(
-            { code: 403, message: moveRefusedMessage },
-            { status: 403 }
+            { code: 422, message: `${moveRefusedMessage}\n` },
+            { status: 422 }
           );
         }
 
-        return updateConflict
+        if (missingFiles.includes(id)) {
+          return HttpResponse.json(
+            { code: missingFileCode, message: missingFileMessage },
+            { status: 409 }
+          );
+        }
+
+        return updateConflict || moveConflicts.includes(id)
           ? HttpResponse.json(
-              { code: 409, message: uploadConflictMessage },
+              { code: imageNameTakenCode, message: imageNameTakenMessage },
               { status: 409 }
             )
           : noContent();
@@ -283,8 +384,10 @@ const initialize = ({
     async ({ request }) => {
       const fields = readMultipart(request.body);
 
-      if (uploadDelay > 0) {
-        await delay(uploadDelay);
+      if (holdUploads) {
+        await new Promise<void>((release) => {
+          heldUploads.push(release);
+        });
       }
 
       if (uploadTooLarge.includes(fields.file)) {
@@ -310,7 +413,7 @@ const initialize = ({
         fields.overwrite !== 'true'
       ) {
         return HttpResponse.json(
-          { code: 409, message: uploadConflictMessage },
+          { code: imageNameTakenCode, message: uploadConflictMessage },
           { status: 409 }
         );
       }
@@ -327,8 +430,8 @@ const initialize = ({
     alias: 'createFolder',
     method: Method.POST,
     path: `**${foldersEndpoint}`,
-    response: folderConflict
-      ? { code: 409, message: 'This folder already exists.' }
+    response: folderRefusal
+      ? folderRefusals[folderRefusal].body
       : {
           '@context': '/centreon/api/contexts/MediaFolder',
           '@id': `/centreon/api/administration/images/folders/${createdFolderId}`,
@@ -338,7 +441,7 @@ const initialize = ({
           name: 'new_folder',
           used_by: 0
         },
-    statusCode: folderConflict ? 409 : 201
+    statusCode: folderRefusal ? folderRefusals[folderRefusal].status : 201
   });
 
   [1, 2, 3].forEach((id) => {
@@ -346,18 +449,23 @@ const initialize = ({
       Method.PATCH,
       `**${getFolderEndpoint({ id })}`,
       () =>
-        folderConflict
-          ? HttpResponse.json(
-              { code: 409, message: 'This folder already exists.' },
-              { status: 409 }
-            )
+        folderRefusal
+          ? HttpResponse.json(folderRefusals[folderRefusal].body, {
+              status: folderRefusals[folderRefusal].status
+            })
           : noContent(),
       `patchFolder${id}`
     );
     interceptRequest(
       Method.DELETE,
       `**${getFolderEndpoint({ id })}`,
-      noContent,
+      () =>
+        deleteFolderConflict
+          ? HttpResponse.json(
+              { code: sharedDirectoryCode, message: sharedDirectoryMessage },
+              { status: 409 }
+            )
+          : noContent(),
       `deleteFolder${id}`
     );
   });

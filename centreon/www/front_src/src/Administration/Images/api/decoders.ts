@@ -49,8 +49,6 @@ export const imagesListDecoder = buildListingDecoder({
   listingDecoderName: 'Images list'
 });
 
-// How many objects show the image, by kind: an object of counts. Without
-// it, the image shows nowhere.
 // How many objects show the image, by kind: a nested JSON-LD object of
 // counts, its own `@type` and `@id` keys aside. Without it, the image shows
 // nowhere.
@@ -125,8 +123,15 @@ export const synchronizationSummaryDecoder =
     }
   );
 
-// The reason of a refused upload, as the API words it.
-export const uploadErrorDecoder = JsonDecoder.object<{ message: string }>(
-  { message: JsonDecoder.string },
-  'Upload error'
+// A refusal, as the API words it: the message, and the code naming the kind
+// of conflict for a 409.
+export const apiErrorDecoder = JsonDecoder.object<{
+  code?: number;
+  message: string;
+}>(
+  {
+    code: JsonDecoder.optional(JsonDecoder.number),
+    message: JsonDecoder.string
+  },
+  'API error'
 );

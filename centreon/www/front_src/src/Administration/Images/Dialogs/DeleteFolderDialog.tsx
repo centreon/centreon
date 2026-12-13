@@ -1,10 +1,11 @@
-import { Typography } from '@mui/material';
+import { Alert, Typography } from '@mui/material';
 
 import { useSnackbar } from '@centreon/ui';
 import { Modal } from '@centreon/ui/components';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useAtom } from 'jotai';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -45,7 +46,14 @@ const DeleteFolderDialog = (): JSX.Element => {
   const imageCount = folder?.imageCount ?? 0;
   const usedBy = folder?.usedBy ?? 0;
 
-  const close = (): void => setDialog({ folder, isOpen: false });
+  // Why the API refused the deletion, as a folder sharing its directory: the
+  // dialog stays open to tell it.
+  const [conflict, setConflict] = useState<string | null>(null);
+
+  const close = (): void => {
+    setConflict(null);
+    setDialog({ folder, isOpen: false });
+  };
 
   const confirm = async (): Promise<void> => {
     if (folder === null) {
@@ -59,6 +67,12 @@ const DeleteFolderDialog = (): JSX.Element => {
         : undefined;
 
     const { error } = await deleteFolder(folder.id);
+
+    if (error?.statusCode === 409) {
+      setConflict(error.message);
+
+      return;
+    }
 
     if (!error) {
       if (shownImage?.folder.id === folder.id) {
@@ -104,6 +118,11 @@ const DeleteFolderDialog = (): JSX.Element => {
               ? t(labelDeleteUsedWarningOne)
               : t(labelDeleteUsedWarning, { count: usedBy })}
           </Typography>
+        )}
+        {conflict && (
+          <Alert className="mt-3" severity="error">
+            {conflict}
+          </Alert>
         )}
       </Modal.Body>
       <Modal.Actions

@@ -1,6 +1,7 @@
 import type { UploadOutcome } from '../models';
-import { uploadErrorDecoder } from './decoders';
+import { apiErrorDecoder } from './decoders';
 import { sameSiteHeader, uploadEndpoint } from './endpoints';
+import { imageNameTakenCode } from './errors';
 
 interface UploadParameters {
   comment: string;
@@ -41,13 +42,17 @@ export const buildUploadFormData = ({
   return formData;
 };
 
-const readMessage = (responseText: string, fallback: string): string => {
+// The refusal in the body, if it reads as one: a web server in front may
+// answer in HTML.
+const readError = (
+  responseText: string
+): { code?: number; message: string } | null => {
   try {
-    const decoded = uploadErrorDecoder.decode(JSON.parse(responseText));
+    const decoded = apiErrorDecoder.decode(JSON.parse(responseText));
 
-    return decoded.isOk() ? decoded.value.message : fallback;
+    return decoded.isOk() ? decoded.value : null;
   } catch {
-    return fallback;
+    return null;
   }
 };
 
@@ -79,11 +84,11 @@ export const uploadImage = (
         return;
       }
 
-      if (status === 409) {
-        resolve({
-          kind: 'conflict',
-          message: readMessage(responseText, messages.failed)
-        });
+      const error = readError(responseText);
+
+      // Only a name taken in the folder can be overwritten.
+      if (status === 409 && error?.code === imageNameTakenCode) {
+        resolve({ kind: 'conflict', message: error.message });
 
         return;
       }
@@ -94,7 +99,7 @@ export const uploadImage = (
         message:
           status === 413
             ? messages.tooLarge
-            : readMessage(responseText, messages.failed)
+            : (error?.message ?? messages.failed)
       });
     });
     request.addEventListener('error', () => {

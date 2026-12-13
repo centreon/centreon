@@ -74,10 +74,11 @@ const Listing = ({ folders, images, isLoading, total }: Props): JSX.Element => {
     images,
     // A search narrows the images; the empty folders match no image.
     includeEmptyFolders: filters.search.trim() === '',
-    isFirstPage: page === 1,
-    isLastPage: page * limit >= total,
+    limit,
+    page,
     sortField,
-    sortOrder
+    sortOrder,
+    total
   });
 
   const selectColumns = (columnIds: Array<string>): void => {

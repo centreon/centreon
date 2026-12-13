@@ -6,13 +6,13 @@ import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 
 import { folderFormAtom } from '../atoms';
+import { useFolderFormErrors } from '../hooks/useFolderFormErrors';
 import { useFolderMutations } from '../hooks/useFolderMutations';
 import type { FolderFormValues } from '../models';
 import {
   labelCreate,
   labelEditFolderTitle,
   labelFolderCreated,
-  labelFolderExists,
   labelFolderUpdated,
   labelNewFolderTitle,
   labelSave
@@ -43,6 +43,7 @@ const FolderFormModal = (): JSX.Element => {
   const { showSuccessMessage } = useSnackbar();
   const [{ folder, isOpen }, setFolderForm] = useAtom(folderFormAtom);
   const { createFolder, updateFolder } = useFolderMutations();
+  const tellFolderError = useFolderFormErrors();
 
   const { groups, inputs } = useFolderFormInputs();
   const validationSchema = useFolderValidationSchema();
@@ -62,10 +63,9 @@ const FolderFormModal = (): JSX.Element => {
     setSubmitting(false);
 
     if (outcome.error) {
-      // Any other refusal is reported by the request itself.
-      if (outcome.error.statusCode === 409) {
-        setFieldError('name', t(labelFolderExists));
-      }
+      tellFolderError(outcome.error, (message) =>
+        setFieldError('name', message)
+      );
 
       return;
     }

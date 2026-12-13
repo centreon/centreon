@@ -107,17 +107,18 @@ export const secondPageResponse = toCollection(
   75
 );
 
+// In the order the API sorts them: by name.
 export const foldersResponse = toCollection(
   [
+    folder({ id: 3, image_count: 0, name: 'empty', used_by: 0 }),
+    folder({ id: 2, image_count: 1, name: 'icons', used_by: 1 }),
     folder({
       comment: 'Brand logos',
       id: 1,
       image_count: 2,
       name: 'logos',
       used_by: 3
-    }),
-    folder({ id: 3, image_count: 0, name: 'empty', used_by: 0 }),
-    folder({ id: 2, image_count: 1, name: 'icons', used_by: 1 })
+    })
   ],
   3,
   'Folder'
@@ -176,6 +177,30 @@ export const logoDetails = {
   '@context': '/centreon/api/contexts/Media',
   ...logo,
   usages: usages({ host_group_icon: 1, host_icon: 2 })
+};
+
+// An image stored under a path, as old versions allowed: it can only be
+// commented or deleted.
+const pathNamed = {
+  '@id': '/centreon/api/administration/images/14',
+  '@type': 'Media',
+  folder: imageFolder(1, 'logos'),
+  id: 14,
+  name: 'old/logo',
+  path: 'old/logo.png',
+  size: 300,
+  updated_at: '2026-12-01T10:00:00+00:00',
+  url: '/centreon/img/media/logos/old/logo.png',
+  used_by: 0
+};
+export const withPathNamedImageResponse = toCollection(
+  [server, logo, darkLogo, pathNamed],
+  4
+);
+export const pathNamedDetails = {
+  '@context': '/centreon/api/contexts/Media',
+  ...pathNamed,
+  usages: usages({})
 };
 
 // An image named before the rule on names: dots and parentheses.

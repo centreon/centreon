@@ -27,7 +27,10 @@ import {
   labelSynchronizeTitle
 } from '../translatedLabels';
 import initialize, {
+  folderOnDiskMessage,
   type InitializeProps,
+  missingDirectoryMessage,
+  sharedDirectoryMessage,
   syncRefusedMessage
 } from './initialize';
 import { folderRow, row } from './utils';
@@ -117,7 +120,7 @@ export default () => {
     });
 
     it('says on the field when a folder of that name exists', async () => {
-      const dialog = await openNewFolder({ folderConflict: true });
+      const dialog = await openNewFolder({ folderRefusal: 'nameTaken' });
 
       await userEvent.type(
         within(dialog).getByLabelText(labelFolderName),
@@ -146,6 +149,94 @@ export default () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       });
       expect(getRequestCalls('@createFolder')).toHaveLength(0);
+    });
+
+    it('says on the field when a directory of that name is already on the disk', async () => {
+      const dialog = await openNewFolder({ folderRefusal: 'onDisk' });
+
+      await userEvent.type(
+        within(dialog).getByLabelText(labelFolderName),
+        'brand'
+      );
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelCreate })
+      );
+
+      await waitForRequest('@createFolder');
+      expect(
+        await within(dialog).findByText(folderOnDiskMessage)
+      ).toBeVisible();
+    });
+
+    it('says on the field when a folder is renamed to a name taken', async () => {
+      await initializeListing({ folderRefusal: 'nameTaken' });
+      await openFolderAction('icons', labelRenameFolder);
+
+      const dialog = await screen.findByRole('dialog');
+      const name = within(dialog).getByLabelText(labelFolderName);
+      await userEvent.clear(name);
+      await userEvent.type(name, 'logos');
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelSave })
+      );
+
+      await waitForRequest('@patchFolder2');
+      expect(await within(dialog).findByText(labelFolderExists)).toBeVisible();
+    });
+
+    it('tells in the words of the API why a folder sharing its directory cannot be renamed', async () => {
+      await initializeListing({ folderRefusal: 'sharedDirectory' });
+      await openFolderAction('icons', labelRenameFolder);
+
+      const dialog = await screen.findByRole('dialog');
+      const name = within(dialog).getByLabelText(labelFolderName);
+      await userEvent.clear(name);
+      await userEvent.type(name, 'pictures');
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelSave })
+      );
+
+      await waitForRequest('@patchFolder2');
+      expect(await screen.findByText(sharedDirectoryMessage)).toBeVisible();
+      expect(
+        within(dialog).queryByText(labelFolderExists)
+      ).not.toBeInTheDocument();
+    });
+
+    it('tells in the words of the API that the directory of a folder is gone', async () => {
+      await initializeListing({ folderRefusal: 'missingDirectory' });
+      await openFolderAction('icons', labelRenameFolder);
+
+      const dialog = await screen.findByRole('dialog');
+      const name = within(dialog).getByLabelText(labelFolderName);
+      await userEvent.clear(name);
+      await userEvent.type(name, 'pictures');
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelSave })
+      );
+
+      await waitForRequest('@patchFolder2');
+      expect(await screen.findByText(missingDirectoryMessage)).toBeVisible();
+      expect(
+        within(dialog).queryByText(labelFolderExists)
+      ).not.toBeInTheDocument();
+    });
+
+    it('keeps the deletion open with the reason of a refusal', async () => {
+      await initializeListing({ deleteFolderConflict: true });
+      await openFolderAction('icons', labelDeleteFolder);
+
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelDelete })
+      );
+
+      await waitForRequest('@deleteFolder2');
+      expect(
+        await within(dialog).findByText(sharedDirectoryMessage)
+      ).toBeVisible();
+      expect(screen.getByRole('dialog')).toBeVisible();
+      expect(screen.queryByText(labelFolderDeleted)).not.toBeInTheDocument();
     });
 
     it('renames a folder and changes its comment', async () => {

@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 import { createdFolderDecoder } from '../api/decoders';
 import { filtersAtom, uploadAtom } from '../atoms';
+import { useFolderFormErrors } from '../hooks/useFolderFormErrors';
 import { useFolderMutations } from '../hooks/useFolderMutations';
 import { useFolders } from '../hooks/useFolders';
 import { usePermissions } from '../hooks/usePermissions';
@@ -16,7 +17,6 @@ import {
   labelClearFinished,
   labelConflictsPending,
   labelFileList,
-  labelFolderExists,
   labelOverwriteAll,
   labelSkipAll,
   labelUploadCount,
@@ -123,10 +123,10 @@ interface UploadFormProps {
 // the folders changing, as when the first one is created, do not start the
 // form over and lose what was picked and typed.
 const UploadForm = ({ folders }: UploadFormProps): JSX.Element => {
-  const { t } = useTranslation();
   const { isFolderAdmin } = usePermissions();
   const filters = useAtomValue(filtersAtom);
   const { createFolder } = useFolderMutations();
+  const tellFolderError = useFolderFormErrors();
   const { start } = useUploads();
 
   const { groups, inputs } = useUploadFormInputs({
@@ -168,10 +168,9 @@ const UploadForm = ({ folders }: UploadFormProps): JSX.Element => {
     setSubmitting(false);
 
     if (outcome.error) {
-      // Any other refusal is reported by the request itself.
-      if (outcome.error.statusCode === 409) {
-        setFieldError('newFolderName', t(labelFolderExists));
-      }
+      tellFolderError(outcome.error, (message) =>
+        setFieldError('newFolderName', message)
+      );
 
       return;
     }

@@ -3,6 +3,7 @@ import {
   clampPanelWidth,
   formatSize,
   getDisplayUrl,
+  getEmptyFolderPage,
   getFolderNameError,
   getImageNameError,
   getRefusalReason,
@@ -174,6 +175,31 @@ describe('clampPanelWidth', () => {
   });
 });
 
+describe('getEmptyFolderPage', () => {
+  it.each([
+    [0, 1],
+    [29, 1],
+    // On a boundary: with the folder after it, at the top of the next page.
+    [30, 2],
+    [59, 2],
+    // Never past the last page.
+    [90, 3]
+  ])(
+    'places an empty folder after %i images on page %i',
+    (imagesBefore, page) => {
+      expect(getEmptyFolderPage({ imagesBefore, limit: 30, total: 90 })).toBe(
+        page
+      );
+    }
+  );
+
+  it('places it on the first page when there is no image', () => {
+    expect(getEmptyFolderPage({ imagesBefore: 0, limit: 30, total: 0 })).toBe(
+      1
+    );
+  });
+});
+
 describe('toListingRows', () => {
   const folder = (id: number, name: string, imageCount: number): Folder => ({
     id,
@@ -189,19 +215,23 @@ describe('toListingRows', () => {
     url: `/img/${id}.png`,
     usedBy: 0
   });
+  const imagesOf = (
+    count: number,
+    { id, name }: Folder,
+    firstId: number
+  ): Array<Image> =>
+    Array.from({ length: count }, (_, index) =>
+      image(firstId + index, id, name)
+    );
 
-  const folders = [
-    folder(1, 'alpha', 0),
-    folder(2, 'beta', 2),
-    folder(3, 'delta', 0),
-    folder(4, 'gamma', 1),
-    folder(5, 'zeta', 0)
-  ];
-  const images = [
-    image(10, 2, 'beta'),
-    image(11, 2, 'beta'),
-    image(12, 4, 'gamma')
-  ];
+  // In the order the API sorts them, `_` and `-` included, which a browser
+  // collation may sort otherwise: A (30 images), B (empty), C (5 images),
+  // D (empty).
+  const a = folder(1, 'logos_A', 30);
+  const b = folder(2, 'logos-B', 0);
+  const c = folder(3, 'logosC', 5);
+  const d = folder(4, 'zz', 0);
+  const folders = [a, b, c, d];
 
   const ids = (
     rows: ReturnType<typeof toListingRows>
@@ -209,73 +239,114 @@ describe('toListingRows', () => {
 
   const parameters = {
     folders,
-    images,
     includeEmptyFolders: true,
-    isFirstPage: true,
-    isLastPage: true,
+    limit: 30,
     sortField: 'folder' as const,
-    sortOrder: 'asc' as const
+    sortOrder: 'asc' as const,
+    total: 35
   };
 
-  it('heads the images of each folder with the folder, empty folders where their name sorts', () => {
-    expect(ids(toListingRows(parameters))).toEqual([
-      'folder-1',
+  it('ends the first page with the images of a folder filling it', () => {
+    expect(
+      ids(
+        toListingRows({ ...parameters, images: imagesOf(30, a, 100), page: 1 })
+      )
+    ).toEqual(['folder-1', ...imagesOf(30, a, 100).map(({ id }) => id)]);
+  });
+
+  it('places an empty folder on a page boundary at the top of the next page, before the folder after it', () => {
+    expect(
+      ids(
+        toListingRows({ ...parameters, images: imagesOf(5, c, 200), page: 2 })
+      )
+    ).toEqual([
       'folder-2',
-      10,
-      11,
       'folder-3',
-      'folder-4',
-      12,
-      'folder-5'
+      ...imagesOf(5, c, 200).map(({ id }) => id),
+      'folder-4'
     ]);
   });
 
-  it('places the empty folders before the page only on the first page, after it only on the last', () => {
-    expect(
-      ids(
-        toListingRows({ ...parameters, isFirstPage: false, isLastPage: false })
-      )
-    ).toEqual(['folder-2', 10, 11, 'folder-3', 'folder-4', 12]);
+  it('follows the order of the API, not the browser', () => {
+    const rows = ids(
+      toListingRows({
+        ...parameters,
+        folders: [a, b, c],
+        images: [image(1, a.id, a.name)],
+        limit: 50,
+        page: 1,
+        total: 35
+      })
+    );
+
+    expect(rows).toEqual(['folder-1', 1, 'folder-2']);
   });
 
-  it('leaves the empty folders out when asked', () => {
-    expect(
-      ids(toListingRows({ ...parameters, includeEmptyFolders: false }))
-    ).toEqual(['folder-2', 10, 11, 'folder-4', 12]);
-  });
-
-  it('follows a descending sort', () => {
+  it('places an empty folder before the first one on the first page', () => {
     expect(
       ids(
         toListingRows({
           ...parameters,
-          images: [image(12, 4, 'gamma'), image(10, 2, 'beta')],
+          folders: [folder(9, 'aaa', 0), a],
+          images: [image(1, a.id, a.name)],
+          page: 1,
+          total: 30
+        })
+      )
+    ).toEqual(['folder-9', 'folder-1', 1]);
+  });
+
+  it('follows a descending sort, walking the folders from the last one', () => {
+    expect(
+      ids(
+        toListingRows({
+          ...parameters,
+          images: imagesOf(2, c, 200),
+          page: 1,
           sortOrder: 'desc'
         })
       )
-    ).toEqual([
-      'folder-5',
-      'folder-4',
-      12,
-      'folder-3',
-      'folder-2',
-      10,
-      'folder-1'
-    ]);
+    ).toEqual(['folder-4', 'folder-3', 200, 201, 'folder-2']);
   });
 
-  it('lists the empty folders alone on a page without images', () => {
-    expect(ids(toListingRows({ ...parameters, images: [] }))).toEqual([
-      'folder-1',
-      'folder-3',
-      'folder-5'
-    ]);
+  it('lists the empty folders alone when there is no image', () => {
+    expect(
+      ids(
+        toListingRows({
+          ...parameters,
+          folders: [b, d],
+          images: [],
+          page: 1,
+          total: 0
+        })
+      )
+    ).toEqual(['folder-2', 'folder-4']);
+  });
+
+  it('leaves the empty folders out when asked', () => {
+    expect(
+      ids(
+        toListingRows({
+          ...parameters,
+          images: imagesOf(5, c, 200),
+          includeEmptyFolders: false,
+          page: 2
+        })
+      )
+    ).toEqual(['folder-3', ...imagesOf(5, c, 200).map(({ id }) => id)]);
   });
 
   it('does not group the images sorted by anything but the folder', () => {
-    expect(ids(toListingRows({ ...parameters, sortField: 'name' }))).toEqual([
-      10, 11, 12
-    ]);
+    expect(
+      ids(
+        toListingRows({
+          ...parameters,
+          images: imagesOf(2, c, 200),
+          page: 1,
+          sortField: 'name'
+        })
+      )
+    ).toEqual([200, 201]);
   });
 });
 

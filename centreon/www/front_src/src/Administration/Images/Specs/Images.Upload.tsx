@@ -34,6 +34,7 @@ import {
 import initialize, {
   createdFolderId,
   type InitializeProps,
+  releaseUploads,
   uploadRefusedMessage
 } from './initialize';
 import { newFolderResponse, readMultipart } from './utils';
@@ -159,7 +160,7 @@ export default () => {
     });
 
     it('shows how far each file has gone, three at a time', async () => {
-      await openUploadPanel({ uploadDelay: 600 });
+      await openUploadPanel({ holdUploads: true });
       await pickFolder('icons');
       await pickFiles(
         image('a.png'),
@@ -171,12 +172,20 @@ export default () => {
       await user.click(uploadButton(4));
 
       await waitFor(() => {
-        expect(within(panel()).getAllByRole('progressbar')).toHaveLength(3);
+        expect(getRequestCalls('@uploadImage')).toHaveLength(3);
       });
+      expect(within(panel()).getAllByRole('progressbar')).toHaveLength(3);
       expect(
         within(panel()).getByRole('progressbar', { name: 'Uploading a.png' })
       ).toBeVisible();
       expect(within(fileRow('d.png')).getByText(labelWaiting)).toBeVisible();
+
+      // A slot freed, the fourth file goes.
+      releaseUploads();
+      await waitFor(() => {
+        expect(getRequestCalls('@uploadImage')).toHaveLength(4);
+      });
+      releaseUploads();
 
       await summary('Uploaded: 4, replaced: 0, skipped: 0, failed: 0');
       expect(within(panel()).queryAllByRole('progressbar')).toHaveLength(0);
@@ -379,8 +388,8 @@ export default () => {
 
     it('skips every file whose name is taken at once, and those found later in the batch', async () => {
       await openUploadPanel({
-        uploadConflicts: ['a.png', 'b.png', 'c.png', 'd.png'],
-        uploadDelay: 300
+        holdUploads: true,
+        uploadConflicts: ['a.png', 'b.png', 'c.png', 'd.png']
       });
       await pickFolder('logos');
       await pickFiles(
@@ -391,11 +400,21 @@ export default () => {
       );
 
       await user.click(uploadButton(4));
+      await waitFor(() => {
+        expect(getRequestCalls('@uploadImage')).toHaveLength(3);
+      });
+      releaseUploads();
+      // The first three in conflict, the fourth on its way.
       await user.click(
-        await within(panel()).findByRole('button', { name: /^Skip all/ })
+        await within(panel()).findByRole('button', { name: 'Skip all (3)' })
       );
+      await waitFor(() => {
+        expect(getRequestCalls('@uploadImage')).toHaveLength(4);
+      });
+      releaseUploads();
 
-      // The fourth file, sent once a slot freed, is skipped without asking.
+      // The fourth file, found in conflict after the choice, is skipped
+      // without asking.
       await summary('Uploaded: 0, replaced: 0, skipped: 4, failed: 0');
       expect(getRequestCalls('@uploadImage')).toHaveLength(4);
     });
@@ -423,7 +442,7 @@ export default () => {
     });
 
     it('checks the name of a new folder as it is typed, and says when it exists', async () => {
-      await openUploadPanel({ folderConflict: true });
+      await openUploadPanel({ folderRefusal: 'nameTaken' });
 
       await user.click(
         within(panel()).getByRole('radio', { name: labelNewFolderOption })
@@ -473,10 +492,13 @@ export default () => {
     });
 
     it('goes on uploading when closed, and shows the files again when opened', async () => {
-      await openUploadPanel({ uploadDelay: 800 });
+      await openUploadPanel({ holdUploads: true });
       await pickFolder('icons');
       await pickFiles(image('a.png'));
       await user.click(uploadButton(1));
+      await waitFor(() => {
+        expect(getRequestCalls('@uploadImage')).toHaveLength(1);
+      });
 
       await user.click(
         within(panel()).getByRole('button', { name: labelClose })
@@ -485,6 +507,7 @@ export default () => {
         screen.queryByRole('region', { name: labelUploadImages })
       ).not.toBeInTheDocument();
 
+      releaseUploads();
       await waitForRequest('@uploadImage');
       await user.click(screen.getByRole('button', { name: labelUpload }));
 

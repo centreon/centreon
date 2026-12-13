@@ -7,6 +7,7 @@ import { equals } from 'ramda';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { imageNameTakenCode, isNameTaken } from '../api/errors';
 import { isImageFormDirtyAtom } from '../atoms';
 import { useFolders } from '../hooks/useFolders';
 import { useUpdateImage } from '../hooks/useUpdateImage';
@@ -54,7 +55,7 @@ interface Props {
 // that show it keep their icon.
 const EditImageForm = ({ image }: Props): JSX.Element => {
   const { t } = useTranslation();
-  const { showSuccessMessage } = useSnackbar();
+  const { showErrorMessage, showSuccessMessage } = useSnackbar();
   const { folders } = useFolders();
   const { update } = useUpdateImage();
 
@@ -99,9 +100,13 @@ const EditImageForm = ({ image }: Props): JSX.Element => {
     setSubmitting(false);
 
     if (error) {
-      // Any other refusal is reported by the request itself.
-      if (error.statusCode === 409) {
+      // A name taken is told on the field; another conflict, such as an image
+      // whose stored name holds a path, in the API's words. Any other
+      // refusal is reported by the request itself.
+      if (isNameTaken(error, imageNameTakenCode)) {
         setFieldError('name', t(labelNameTaken));
+      } else if (error.statusCode === 409) {
+        showErrorMessage(error.message);
       }
 
       return;

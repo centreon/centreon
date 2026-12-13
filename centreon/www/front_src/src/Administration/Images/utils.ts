@@ -187,20 +187,21 @@ export const toFolderPayload = ({
   };
 };
 
-const compareNames = (a: string, b: string): number =>
-  a.localeCompare(b, undefined, { sensitivity: 'base' });
-
 interface ListingRowsParameters {
-  // The folders the user sees, to head the groups and to place the empty ones.
+  // The folders the user sees, in the order the API sorts them by name: they
+  // head the groups and place the empty ones.
   folders: Array<Folder>;
   images: Array<Image>;
   // Whether the empty folders are shown among the others: when nothing but
   // the folders sorts and filters the listing.
   includeEmptyFolders: boolean;
-  isFirstPage: boolean;
-  isLastPage: boolean;
+  limit: number;
+  // From 1.
+  page: number;
   sortField: SortField;
   sortOrder: SortOrder;
+  // The images in all, on every page.
+  total: number;
 }
 
 const toFolderRow = (folder: Folder): ListingRow => ({
@@ -209,25 +210,49 @@ const toFolderRow = (folder: Folder): ListingRow => ({
   isFolderRow: true
 });
 
+// The page an empty folder shows on: where the images of the folders before
+// it end. One falling on a page boundary goes with the folder after it, at
+// the top of the next page; none goes past the last page.
+export const getEmptyFolderPage = ({
+  imagesBefore,
+  limit,
+  total
+}: {
+  imagesBefore: number;
+  limit: number;
+  total: number;
+}): number => {
+  const lastPage = Math.max(1, Math.ceil(total / limit));
+
+  return Math.min(Math.floor(imagesBefore / limit) + 1, lastPage);
+};
+
 // The rows of the page: sorted by folder, each folder heads its images, and
-// an empty folder shows where its name sorts, so that it can be renamed,
-// deleted or dropped on. Sorted otherwise, the images follow one another.
+// an empty folder shows where it falls in the folders' order, so that it can
+// be renamed, deleted or dropped on. Sorted otherwise, the images follow one
+// another.
 export const toListingRows = ({
   folders,
   images,
   includeEmptyFolders,
-  isFirstPage,
-  isLastPage,
+  limit,
+  page,
   sortField,
-  sortOrder
+  sortOrder,
+  total
 }: ListingRowsParameters): Array<ListingRow> => {
   if (sortField !== 'folder') {
     return images;
   }
 
-  const direction = sortOrder === 'asc' ? 1 : -1;
-  const compare = (a: string, b: string): number =>
-    direction * compareNames(a, b);
+  // The folders in the order of the listing, the API's own: its collation
+  // may not be the browser's.
+  const orderedFolders = sortOrder === 'asc' ? folders : [...folders].reverse();
+  const orderOf = (folderId: number): number => {
+    const index = orderedFolders.findIndex(({ id }) => id === folderId);
+
+    return index === -1 ? Number.POSITIVE_INFINITY : index;
+  };
 
   // A folder not listed yet, as while the folders load, counts the images
   // the page shows of it.
@@ -240,35 +265,24 @@ export const toListingRows = ({
       usedBy: 0
     };
 
-  const pageFolderNames = images.map(({ folder }) => folder.name);
-  const first = pageFolderNames[0];
-  const last = pageFolderNames[pageFolderNames.length - 1];
-
-  // An empty folder belongs to this page when its name sorts within the
-  // folders of the page, or before them on the first page, or after them on
-  // the last one.
-  const isOnPage = ({ name }: Folder): boolean => {
-    if (first === undefined) {
-      return isFirstPage;
-    }
-
-    return (
-      (isFirstPage || compare(name, first) >= 0) &&
-      (isLastPage || compare(name, last) <= 0)
-    );
-  };
-
+  // The empty folders of this page, walking the folders and counting the
+  // images before each of them.
   const emptyFolders = includeEmptyFolders
-    ? folders.filter(
-        (folder) =>
-          folder.imageCount === 0 &&
-          !pageFolderNames.includes(folder.name) &&
-          isOnPage(folder)
-      )
+    ? orderedFolders.reduce<{ imagesBefore: number; onPage: Array<Folder> }>(
+        ({ imagesBefore, onPage }, folder) => ({
+          imagesBefore: imagesBefore + folder.imageCount,
+          onPage:
+            folder.imageCount === 0 &&
+            getEmptyFolderPage({ imagesBefore, limit, total }) === page
+              ? [...onPage, folder]
+              : onPage
+        }),
+        { imagesBefore: 0, onPage: [] }
+      ).onPage
     : [];
 
   // The folders of the images in the order the API sorted them, the empty
-  // ones slotted in where their name sorts.
+  // ones slotted in before the first folder that comes after them.
   const imageGroups = images.reduce<
     Array<{ folder: Folder; images: Array<Image> }>
   >((acc, image) => {
@@ -286,7 +300,7 @@ export const toListingRows = ({
 
   const groups = emptyFolders.reduce((acc, folder) => {
     const index = acc.findIndex(
-      (group) => compare(group.folder.name, folder.name) > 0
+      (group) => orderOf(group.folder.id) > orderOf(folder.id)
     );
     const emptyGroup = { folder, images: [] };
 

@@ -84,7 +84,9 @@ export const useBatchRequests = ({
 
     // The browser's own text for a request without an answer means little
     // to users.
-    return error.statusCode === 0 ? t(labelServerUnreachable) : error.message;
+    return error.statusCode === 0
+      ? t(labelServerUnreachable)
+      : error.message.trim();
   };
 
   const run = async (

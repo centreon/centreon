@@ -37,7 +37,11 @@ import {
   labelUsage
 } from '../translatedLabels';
 import { panelWidthStorageKey } from '../utils';
-import initialize, { type InitializeProps } from './initialize';
+import initialize, {
+  type InitializeProps,
+  missingFileMessage,
+  unmovableImageMessage
+} from './initialize';
 import { darkLogoDetails, dragImageOnto, row, xssName } from './utils';
 
 const panel = (): HTMLElement =>
@@ -198,6 +202,55 @@ export default () => {
       await waitForRequest('@patchImage11');
       expect(await within(panel()).findByText(labelNameTaken)).toBeVisible();
       expect(screen.queryByText(labelImageUpdated)).not.toBeInTheDocument();
+    });
+
+    it('tells in the words of the API that the file of the image is gone', async () => {
+      await openImage('logo-dark.svg', { missingFiles: [11] });
+
+      await userEvent.type(nameField(), '2');
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: labelSave })
+      );
+
+      await waitForRequest('@patchImage11');
+      expect(await screen.findByText(missingFileMessage)).toBeVisible();
+      expect(
+        within(panel()).queryByText(labelNameTaken)
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText(labelImageUpdated)).not.toBeInTheDocument();
+    });
+
+    it('tells in the words of the API why an image stored under a path cannot be renamed, and lets its comment change', async () => {
+      await openImage('old/logo.png', { withPathNamedImage: true });
+      await waitForRequest('@getImage14');
+
+      await userEvent.clear(nameField());
+      await userEvent.type(nameField(), 'logo_old');
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: labelSave })
+      );
+
+      const { request: rename } = await waitForRequest('@patchImage14');
+      expect(rename.body).toEqual({ name: 'logo_old' });
+      expect(await screen.findByText(unmovableImageMessage)).toBeVisible();
+      // Not a name taken: nothing said on the field.
+      expect(
+        within(panel()).queryByText(labelNameTaken)
+      ).not.toBeInTheDocument();
+
+      await userEvent.clear(nameField());
+      await userEvent.type(nameField(), 'old/logo');
+      await userEvent.type(
+        within(panel()).getByLabelText(labelComment),
+        'Kept for history'
+      );
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: labelSave })
+      );
+
+      const { request: comment } = await waitForRequest('@patchImage14');
+      expect(comment.body).toEqual({ comment: 'Kept for history' });
+      expect(await screen.findByText(labelImageUpdated)).toBeVisible();
     });
 
     it('deletes the image once confirmed, warning of the objects that show it, then closes', async () => {

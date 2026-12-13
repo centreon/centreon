@@ -23,26 +23,32 @@ const toOutcome = (response: unknown): Outcome =>
     ? { error: response as ResponseError }
     : { error: null, response };
 
+// What the folder forms tell themselves: a conflict, and a refused name, as a
+// directory of that name already on the disk (422).
+const formCodes = [409, 422];
+
 // The folders are kept by administrators and the users granted every folder.
-// A name already taken is answered 409: the form says so on the field.
+// The forms tell a refused name on the field: see `useFolderFormErrors`.
 export const useFolderMutations = (): FolderMutationsState => {
   const refresh = useRefreshImages();
 
   const create = useMutationQuery<FolderPayload, undefined>({
     baseEndpoint: imagesBaseEndpoint,
     getEndpoint: () => foldersEndpoint,
-    httpCodesBypassErrorSnackbar: [409],
+    httpCodesBypassErrorSnackbar: formCodes,
     method: Method.POST
   });
   const update = useMutationQuery<FolderPayload, { id: number }>({
     baseEndpoint: imagesBaseEndpoint,
     getEndpoint: getFolderEndpoint,
-    httpCodesBypassErrorSnackbar: [409],
+    httpCodesBypassErrorSnackbar: formCodes,
     method: Method.PATCH
   });
   const remove = useMutationQuery<object, { id: number }>({
     baseEndpoint: imagesBaseEndpoint,
     getEndpoint: getFolderEndpoint,
+    // Told in the dialog, which stays open.
+    httpCodesBypassErrorSnackbar: [409],
     method: Method.DELETE
   });
 
