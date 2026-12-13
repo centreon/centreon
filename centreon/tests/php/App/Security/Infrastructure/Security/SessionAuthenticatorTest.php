@@ -66,6 +66,23 @@ final class SessionAuthenticatorTest extends TestCase
         self::assertFalse($this->authenticator->supports($request));
     }
 
+    public function testItLeavesACallWithoutCookie(): void
+    {
+        $request = $this->requestWithSession();
+        $request->headers->remove('Cookie');
+
+        self::assertFalse($this->authenticator->supports($request));
+    }
+
+    public function testItLeavesACallCarryingAnEmptyTokenToTheTokenAuthenticator(): void
+    {
+        $request = $this->requestWithSession();
+        // the token authenticator refuses it: falling back to the session would hide that refusal
+        $request->headers->set('X-AUTH-TOKEN', '');
+
+        self::assertFalse($this->authenticator->supports($request));
+    }
+
     public function testItMarksTheAuthenticationAsTheWebInterfaceOne(): void
     {
         $user = new CredentialUser(new Credential(new CredentialIdentifier('jdoe'), new UserId(42), active: true));

@@ -124,6 +124,30 @@ final class DbalMonitoredResourceRepositoryTest extends KernelTestCase
         self::assertCount(0, $found);
     }
 
+    public function testWhatADeletedPollerHeldIsNeitherFoundNorListed(): void
+    {
+        $deletedPollerId = $this->insertPoller();
+        // a deleted poller keeps its row, flagged deleted; a poller row removed takes its hosts along (foreign key)
+        $this->realTimeConnection->update('instances', ['deleted' => 1], ['instance_id' => $deletedPollerId]);
+        $onDeletedId = $this->insertHost("{$this->tag}-deleted", $deletedPollerId);
+        $serviceOnDeletedId = $this->insertService($onDeletedId, 'ping', displayName: 'Ping');
+        $hostId = $this->insertHost("{$this->tag}-web", $this->pollerId);
+
+        $found = $this->repository->findAccessible(
+            $this->ids(
+                new MonitoredResourceId($onDeletedId),
+                new MonitoredResourceId($onDeletedId, $serviceOnDeletedId),
+                new MonitoredResourceId($hostId),
+            ),
+            TestActingUsers::unrestricted(),
+        );
+
+        self::assertSame(["{$hostId}:"], $this->keys($found));
+        // the choices offered are the resources that can be commented
+        self::assertSame(["{$hostId}:"], $this->keys($this->repository->findHosts($this->criteria(TestActingUsers::unrestricted()))));
+        self::assertSame([], $this->keys($this->repository->findServices($this->criteria(TestActingUsers::unrestricted()))));
+    }
+
     public function testAServiceIsFoundOnlyOnTheHostItWasAskedOn(): void
     {
         $webId = $this->insertHost("{$this->tag}-web", $this->pollerId);
@@ -525,6 +549,31 @@ final class DbalMonitoredResourceRepositoryTest extends KernelTestCase
         );
 
         self::assertSame(["{$webId}:{$pingId}"], $this->keys($services));
+    }
+
+    public function testWhatADeletedPollerHeldIsReachedThroughNoGroupNorItsHost(): void
+    {
+        $deletedPollerId = $this->insertPoller();
+        $this->realTimeConnection->update('instances', ['deleted' => 1], ['instance_id' => $deletedPollerId]);
+        $goneId = $this->insertHost("{$this->tag}-gone", $deletedPollerId);
+        $gonePingId = $this->insertService($goneId, 'ping');
+        $webId = $this->insertHost("{$this->tag}-web", $this->pollerId);
+        $pingId = $this->insertService($webId, 'ping');
+        $hostGroupId = $this->insertHostGroup("{$this->tag}-linux", $goneId, $webId);
+        $goneHostGroupId = $this->insertHostGroup("{$this->tag}-gone-only", $goneId);
+        $serviceGroupId = $this->insertServiceGroup("{$this->tag}-network", [$goneId, $gonePingId], [$webId, $pingId]);
+        $goneServiceGroupId = $this->insertServiceGroup("{$this->tag}-gone-only", [$goneId, $gonePingId]);
+        $actor = TestActingUsers::unrestricted();
+
+        self::assertSame(["{$webId}:"], $this->keys($this->repository->findGroupMembers(MonitoredGroupTypeEnum::HostGroup, [$hostGroupId, $goneHostGroupId], $actor, 100)));
+        self::assertSame([$hostGroupId], $this->repository->findGroupsWithMembers(MonitoredGroupTypeEnum::HostGroup, [$hostGroupId, $goneHostGroupId], $actor));
+        self::assertSame(["{$webId}:{$pingId}"], $this->keys($this->repository->findGroupMembers(MonitoredGroupTypeEnum::ServiceGroup, [$serviceGroupId, $goneServiceGroupId], $actor, 100)));
+        self::assertSame([$serviceGroupId], $this->repository->findGroupsWithMembers(MonitoredGroupTypeEnum::ServiceGroup, [$serviceGroupId, $goneServiceGroupId], $actor));
+        // the services of a host, as with_services expands them
+        self::assertSame(
+            ["{$webId}:{$pingId}"],
+            $this->keys($this->repository->findServicesOfHosts(new Collection([new HostId($goneId), new HostId($webId)], HostId::class), $actor, 100)),
+        );
     }
 
     public function testAnActorWithoutAccessGroupReachesNoMember(): void

@@ -249,21 +249,23 @@ export default () => {
         within(dialog).queryByRole('button', { name: 'close' })
       ).not.toBeInTheDocument();
 
+      // The backdrop is the presentation layer around the dialog.
+      const backdrop = dialog.closest('[role="presentation"]') as HTMLElement;
+      // The disabled button lost the focus: the dialog takes it back, so that
+      // Escape reaches it.
+      await waitFor(() => {
+        expect(backdrop).toContainElement(
+          document.activeElement as HTMLElement
+        );
+      });
+
+      // A dialog asked to close fades out at once: still visible means it
+      // stayed open.
       await userEvent.keyboard('{Escape}');
-      await userEvent.click(
-        document.querySelector('.MuiDialog-container') as HTMLElement
-      );
-      // Given time to close, which it must not do.
-      await expect(
-        waitFor(
-          () => {
-            expect(
-              screen.queryByText(labelDeleteCommentTitle)
-            ).not.toBeInTheDocument();
-          },
-          { timeout: 500 }
-        )
-      ).rejects.toThrow();
+      expect(dialog).toBeVisible();
+
+      await userEvent.click(backdrop);
+      expect(dialog).toBeVisible();
 
       answer();
 
@@ -306,17 +308,9 @@ export default () => {
       await userEvent.click(confirm);
 
       await waitForRequest('@deleteComment2');
-      // Given time to re-enable, which it must not do.
-      await expect(
-        waitFor(
-          () => {
-            expect(confirm).toBeEnabled();
-          },
-          { timeout: 500 }
-        )
-      ).rejects.toThrow();
-
       await userEvent.click(screen.getByLabelText('Select row 3'));
+      expect(confirm).toBeDisabled();
+
       answerFirst();
 
       await waitForRequest('@slowDeleteComment1');

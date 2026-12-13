@@ -182,6 +182,33 @@ final class CommentsRealtimeApiAccessTest extends ApiTestCase
         self::assertSame([], $this->centcoreEntries());
     }
 
+    public function testATokenWithoutTheRealtimeRightIsForbiddenEvenAlongsideTheSessionOfAnAdmin(): void
+    {
+        $this->loginAsGrantedUser(reachApiRealtime: false);
+        $headers = $this->openWebSession($this->connection, $this->adminContactId());
+
+        $this->send('add', $headers);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
+    public function testATokenAlongsideTheSessionOfAnAdminActsAsItsOwnUser(): void
+    {
+        $user = $this->loginAsGrantedUser(reachApiRealtime: true);
+        $headers = $this->openWebSession($this->connection, $this->adminContactId());
+        $notBefore = time();
+
+        $this->send('add', $headers);
+
+        self::assertResponseStatusCodeSame(202);
+        // signed by the token's user, not by the admin of the session
+        self::assertSame(
+            ["EXTERNALCMD:{$this->pollerId}:[<ts>] ADD_HOST_COMMENT;{$this->hostName};1;{$user['alias']};Rebooting"],
+            $this->sentCommands($notBefore),
+        );
+    }
+
     /**
      * @return iterable<string, array{bool, int}>
      */
@@ -240,6 +267,14 @@ final class CommentsRealtimeApiAccessTest extends ApiTestCase
         $this->grantInAclCache($user['accessGroupId'], $this->hostId, $this->serviceId);
 
         return $user;
+    }
+
+    private function adminContactId(): int
+    {
+        $contactId = $this->connection->fetchOne("SELECT contact_id FROM contact WHERE contact_alias = 'admin' AND contact_admin = '1'");
+        self::assertIsNumeric($contactId, 'the admin contact is missing from the fixtures');
+
+        return (int) $contactId;
     }
 
     /**
