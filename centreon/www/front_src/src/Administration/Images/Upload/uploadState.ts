@@ -3,14 +3,16 @@ import type {
   UploadOutcome,
   UploadState,
   UploadStatus,
-  UploadSummary
+  UploadSummary,
+  UploadTarget
 } from '../models';
 import { getRefusalReason } from '../utils';
 
-// The steps of the upload of a batch of files, as pure functions of the
+// The steps of the upload of batches of files, as pure functions of the
 // state: the panel picks files, starts them, a few at a time, and settles
 // each one from the API's answer. A name already used in the folder asks
-// the user, once per file or once for all those left.
+// the user, once per file or once for all those left. Each file keeps the
+// folder, the comment and the choice of its own batch.
 
 export const toUploadItems = ({
   files,
@@ -25,38 +27,44 @@ export const toUploadItems = ({
     const reason = getRefusalReason(file);
 
     return {
+      conflictPolicy: 'ask',
       file,
       id: getId(),
       // A refused file is not drawn: it may not be an image at all.
       previewUrl: reason === null ? getPreviewUrl(file) : null,
-      status: reason === null ? { kind: 'ready' } : { kind: 'refused', reason }
+      status: reason === null ? { kind: 'ready' } : { kind: 'refused', reason },
+      target: null
     };
   });
 
 const setStatus = (
   state: UploadState,
   id: string,
-  getStatus: (status: UploadStatus) => UploadStatus
+  getStatus: (item: UploadItem) => UploadStatus
 ): UploadState => ({
   ...state,
   items: state.items.map((item) =>
-    item.id === id ? { ...item, status: getStatus(item.status) } : item
+    item.id === id ? { ...item, status: getStatus(item) } : item
   )
 });
 
-// Queues the files picked since the last batch. A new batch asks again on
-// conflicts: a choice made for all applied to the files of its own batch.
+// Queues the files picked since the last batch, to the folder and with the
+// comment given. A new batch asks again on conflicts.
 export const startBatch = (
   state: UploadState,
-  target: NonNullable<UploadState['target']>
+  target: UploadTarget
 ): UploadState => ({
-  conflictPolicy: 'ask',
+  ...state,
   items: state.items.map((item) =>
     item.status.kind === 'ready'
-      ? { ...item, status: { kind: 'queued', overwrite: false } }
+      ? {
+          ...item,
+          conflictPolicy: 'ask',
+          status: { kind: 'queued', overwrite: false },
+          target
+        }
       : item
-  ),
-  target
+  )
 });
 
 // The queued files to send now, so that no more than `concurrency` go at once.
@@ -74,7 +82,7 @@ export const getItemsToStart = (
 };
 
 export const markUploading = (state: UploadState, id: string): UploadState =>
-  setStatus(state, id, (status) =>
+  setStatus(state, id, ({ status }) =>
     status.kind === 'queued'
       ? { kind: 'uploading', overwrite: status.overwrite, progress: 0 }
       : status
@@ -85,7 +93,7 @@ export const setProgress = (
   id: string,
   progress: number
 ): UploadState =>
-  setStatus(state, id, (status) =>
+  setStatus(state, id, ({ status }) =>
     status.kind === 'uploading'
       ? { ...status, progress: Math.min(1, Math.max(0, progress)) }
       : status
@@ -99,7 +107,7 @@ export const applyOutcome = (
   id: string,
   outcome: UploadOutcome
 ): UploadState =>
-  setStatus(state, id, (status): UploadStatus => {
+  setStatus(state, id, ({ conflictPolicy, status }): UploadStatus => {
     const overwrite = status.kind === 'uploading' && status.overwrite;
 
     if (outcome.kind === 'uploaded') {
@@ -110,13 +118,13 @@ export const applyOutcome = (
       return { kind: 'failed', message: outcome.message };
     }
 
-    switch (state.conflictPolicy) {
+    switch (conflictPolicy) {
       case 'overwrite':
         return { kind: 'queued', overwrite: true };
       case 'skip':
         return { kind: 'skipped' };
       default:
-        return { kind: 'conflict', message: outcome.message };
+        return { kind: 'conflict' };
     }
   });
 
@@ -133,23 +141,9 @@ export const resolveConflict = (
   id: string,
   decision: ConflictDecision
 ): UploadState =>
-  setStatus(state, id, (status) =>
+  setStatus(state, id, ({ status }) =>
     status.kind === 'conflict' ? decide(decision) : status
   );
-
-// The user's choice for every file in conflict, and for those that will be.
-export const resolveAllConflicts = (
-  state: UploadState,
-  decision: ConflictDecision
-): UploadState => ({
-  ...state,
-  conflictPolicy: decision,
-  items: state.items.map((item) =>
-    item.status.kind === 'conflict'
-      ? { ...item, status: decide(decision) }
-      : item
-  )
-});
 
 const pendingKinds: Array<UploadStatus['kind']> = [
   'queued',
@@ -157,7 +151,27 @@ const pendingKinds: Array<UploadStatus['kind']> = [
   'conflict'
 ];
 
-// Whether the batch is over: every file sent is settled.
+// The user's choice for every file in conflict, and for those of the
+// batches under way that will be. A batch started later asks again.
+export const resolveAllConflicts = (
+  state: UploadState,
+  decision: ConflictDecision
+): UploadState => ({
+  ...state,
+  items: state.items.map((item) => {
+    if (!pendingKinds.includes(item.status.kind)) {
+      return item;
+    }
+
+    return {
+      ...item,
+      conflictPolicy: decision,
+      status: item.status.kind === 'conflict' ? decide(decision) : item.status
+    };
+  })
+});
+
+// Whether the batches are over: every file sent is settled.
 export const isSettled = (state: UploadState): boolean =>
   !state.items.some(({ status }) => pendingKinds.includes(status.kind));
 
@@ -209,6 +223,10 @@ export const removeItems = (
 // The files done with: sent, skipped, failed or refused.
 export const isFinished = ({ status }: UploadItem): boolean =>
   ['uploaded', 'skipped', 'failed', 'refused'].includes(status.kind);
+
+// Whether a batch has started since the list was emptied.
+export const hasStarted = (state: UploadState): boolean =>
+  state.items.some(({ target }) => target !== null);
 
 export const getReadyCount = (state: UploadState): number =>
   state.items.filter(({ status }) => status.kind === 'ready').length;

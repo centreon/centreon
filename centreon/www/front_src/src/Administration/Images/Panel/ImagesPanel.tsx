@@ -2,6 +2,7 @@ import { MemoizedPanel } from '@centreon/ui';
 import { Modal } from '@centreon/ui/components';
 
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -9,7 +10,7 @@ import {
   isDiscardConfirmationOpenAtom,
   panelAtom,
   panelWidthAtom,
-  requestClosePanelAtom
+  requestPanelAtom
 } from '../atoms';
 import ImageDetails from '../Details/ImageDetails';
 import { useEscapeKey } from '../hooks/useEscapeKey';
@@ -23,7 +24,6 @@ import {
   labelUploadImages
 } from '../translatedLabels';
 import UploadPanel from '../Upload/UploadPanel';
-import { clampPanelWidth } from '../utils';
 
 // The design system's detail panel, as Resource Status opens it: on the
 // right, over the listing, resizable up to 85 % of the window, its width
@@ -31,8 +31,12 @@ import { clampPanelWidth } from '../utils';
 const ImagesPanel = (): JSX.Element | null => {
   const { t } = useTranslation();
   const panel = useAtomValue(panelAtom);
-  const [storedWidth, setStoredWidth] = useAtom(panelWidthAtom);
-  const requestClose = useSetAtom(requestClosePanelAtom);
+  const [width, setWidth] = useAtom(panelWidthAtom);
+  const requestPanel = useSetAtom(requestPanelAtom);
+  const requestClose = useCallback(
+    () => requestPanel({ mode: 'closed' }),
+    [requestPanel]
+  );
   const discardChanges = useSetAtom(discardChangesAtom);
   const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] = useAtom(
     isDiscardConfirmationOpenAtom
@@ -42,8 +46,22 @@ const ImagesPanel = (): JSX.Element | null => {
 
   useEscapeKey({ isActive: isOpen, onEscape: requestClose });
 
-  // A width remembered from a wider window still fits this one.
-  const width = clampPanelWidth(storedWidth, window.innerWidth);
+  // The panel takes the focus when it opens, and gives it back to what had
+  // it when it closes.
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+
+    const previous =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    sectionRef.current?.focus();
+
+    return () => previous?.focus();
+  }, [isOpen]);
 
   const title = panel.mode === 'upload' ? labelUploadImages : labelImageDetails;
 
@@ -55,7 +73,9 @@ const ImagesPanel = (): JSX.Element | null => {
         <div className="pointer-events-none absolute inset-0">
           <section
             aria-label={t(title)}
-            className="pointer-events-auto absolute top-0 right-0 bottom-0 z-10 shadow-lg"
+            className="pointer-events-auto absolute top-0 right-0 bottom-0 z-10 shadow-lg outline-none"
+            ref={sectionRef}
+            tabIndex={-1}
           >
             <MemoizedPanel
               header={
@@ -66,9 +86,8 @@ const ImagesPanel = (): JSX.Element | null => {
               labelClose={t(labelClose)}
               memoProps={[panel, width]}
               onClose={requestClose}
-              onResize={(newWidth) =>
-                setStoredWidth(clampPanelWidth(newWidth, window.innerWidth))
-              }
+              // Kept within 550 pixels and 85 % of the window by the panel.
+              onResize={(newWidth) => setWidth(Math.round(newWidth))}
               selectedTab={
                 panel.mode === 'upload' ? (
                   <UploadPanel />

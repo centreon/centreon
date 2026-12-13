@@ -18,20 +18,28 @@ import {
 
 const target = { comment: '', folderId: 1 };
 
-const item = (id: string, status: UploadStatus): UploadItem => ({
+type ConflictPolicy = UploadItem['conflictPolicy'];
+
+const item = (
+  id: string,
+  status: UploadStatus,
+  conflictPolicy: ConflictPolicy = 'ask'
+): UploadItem => ({
+  conflictPolicy,
   file: new File(['x'], `${id}.png`, { type: 'image/png' }),
   id,
   previewUrl: null,
-  status
+  status,
+  target: status.kind === 'ready' || status.kind === 'refused' ? null : target
 });
 
 const state = (
   statuses: Array<UploadStatus>,
-  conflictPolicy: UploadState['conflictPolicy'] = 'ask'
+  conflictPolicy: ConflictPolicy = 'ask'
 ): UploadState => ({
-  conflictPolicy,
-  items: statuses.map((status, index) => item(`f${index}`, status)),
-  target
+  items: statuses.map((status, index) =>
+    item(`f${index}`, status, conflictPolicy)
+  )
 });
 
 const kinds = ({ items }: UploadState): Array<string> =>
@@ -79,8 +87,63 @@ describe('a batch', () => {
     );
 
     expect(kinds(started)).toEqual(['queued', 'refused']);
-    expect(started.conflictPolicy).toBe('ask');
-    expect(started.target).toBe(target);
+    expect(started.items[0]).toMatchObject({ conflictPolicy: 'ask', target });
+    // A refused file goes nowhere.
+    expect(started.items[1].target).toBeNull();
+  });
+
+  it('keeps each file going where its own batch sent it', () => {
+    const otherTarget = { comment: 'Second', folderId: 2 };
+    const firstBatch = startBatch(
+      { items: [item('a', { kind: 'ready' }), item('b', { kind: 'ready' })] },
+      target
+    );
+    // The first file meets a conflict, then a second batch starts.
+    const withConflict = applyOutcome(markUploading(firstBatch, 'a'), 'a', {
+      kind: 'conflict',
+      message: 'Taken'
+    });
+    const secondBatch = startBatch(
+      { items: [...withConflict.items, item('c', { kind: 'ready' })] },
+      otherTarget
+    );
+    const resolved = resolveConflict(secondBatch, 'a', 'overwrite');
+
+    const targetOf = (id: string): unknown =>
+      resolved.items.find((candidate) => candidate.id === id)?.target;
+    expect(targetOf('a')).toEqual(target);
+    expect(targetOf('b')).toEqual(target);
+    expect(targetOf('c')).toEqual(otherTarget);
+    expect(getItemsToStart(resolved, 3).map(({ id }) => id)).toEqual([
+      'a',
+      'b',
+      'c'
+    ]);
+  });
+
+  it('asks again on the conflicts of a batch started after a choice for all', () => {
+    const skipped = resolveAllConflicts(
+      state([{ kind: 'conflict' }, { kind: 'queued', overwrite: false }]),
+      'skip'
+    );
+    const withLater = startBatch(
+      { items: [...skipped.items, item('later', { kind: 'ready' })] },
+      target
+    );
+    const conflict = { kind: 'conflict', message: 'Taken' } as const;
+    const firstSettled = applyOutcome(
+      markUploading(withLater, 'f1'),
+      'f1',
+      conflict
+    );
+    const afterConflicts = applyOutcome(
+      markUploading(firstSettled, 'later'),
+      'later',
+      conflict
+    );
+
+    expect(statusOf(afterConflicts, 'f1')).toEqual({ kind: 'skipped' });
+    expect(statusOf(afterConflicts, 'later')).toEqual({ kind: 'conflict' });
   });
 
   it('sends no more files at once than allowed', () => {
@@ -161,7 +224,7 @@ describe('applyOutcome', () => {
   });
 
   it.each([
-    ['ask', { kind: 'conflict', message: 'Taken' }],
+    ['ask', { kind: 'conflict' }],
     ['overwrite', { kind: 'queued', overwrite: true }],
     ['skip', { kind: 'skipped' }]
   ] as const)(
@@ -193,7 +256,7 @@ describe('applyOutcome', () => {
 });
 
 describe('conflicts', () => {
-  const conflict: UploadStatus = { kind: 'conflict', message: 'Taken' };
+  const conflict: UploadStatus = { kind: 'conflict' };
   const queued: UploadStatus = { kind: 'queued', overwrite: false };
 
   it('settles one file as the user chooses', () => {
@@ -219,7 +282,8 @@ describe('conflicts', () => {
     );
 
     expect(kinds(resolved)).toEqual(['skipped', 'queued', 'skipped']);
-    expect(resolved.conflictPolicy).toBe('skip');
+    // The file still on its way follows the same choice.
+    expect(resolved.items[1].conflictPolicy).toBe('skip');
   });
 
   it('counts the files in conflict', () => {
@@ -234,7 +298,7 @@ describe('the end of a batch', () => {
         state([{ kind: 'uploaded', overwritten: false }, { kind: 'ready' }])
       )
     ).toBe(true);
-    expect(isSettled(state([{ kind: 'conflict', message: '' }]))).toBe(false);
+    expect(isSettled(state([{ kind: 'conflict' }]))).toBe(false);
     expect(isSettled(state([{ kind: 'queued', overwrite: false }]))).toBe(
       false
     );

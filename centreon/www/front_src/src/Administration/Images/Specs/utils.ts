@@ -1,3 +1,7 @@
+import { createEvent, fireEvent, screen } from '@testing-library/react';
+
+import { imageDragType } from '../hooks/useImageDrag';
+
 // What the API answers, in the shape it answers it: snake_case keys, unset
 // values left out.
 const toCollection = (
@@ -57,6 +61,20 @@ export const imagesResponse = toCollection([server, logo, darkLogo], 3);
 export const manyImagesResponse = toCollection([server, logo, darkLogo], 75);
 export const emptyImagesResponse = toCollection([]);
 
+// The second page of the 75 images: another image of the icons.
+export const secondPageResponse = toCollection(
+  [
+    {
+      ...server,
+      '@id': '/centreon/api/administration/images/13',
+      id: 13,
+      name: 'router',
+      path: 'router.gif'
+    }
+  ],
+  75
+);
+
 export const foldersResponse = toCollection(
   [
     {
@@ -66,13 +84,39 @@ export const foldersResponse = toCollection(
       name: 'logos',
       used_by: 3
     },
-    { id: 3, image_count: 0, name: 'empty' },
+    { id: 3, image_count: 0, name: 'empty', used_by: 0 },
     { id: 2, image_count: 1, name: 'icons', used_by: 1 }
   ],
   3,
   'Folder'
 );
 export const emptyFoldersResponse = toCollection([], 0, 'Folder');
+
+export const newFolderResponse = toCollection(
+  [{ id: 7, image_count: 1, name: 'new_folder', used_by: 0 }],
+  1,
+  'Folder'
+);
+
+// 102 folders, on two pages of 100: the three above, then numbered ones.
+const numberedFolders = Array.from({ length: 99 }, (_, index) => {
+  const number = String(index + 1).padStart(3, '0');
+
+  return {
+    id: 100 + index,
+    image_count: 0,
+    name: `z_folder_${number}`,
+    used_by: 0
+  };
+});
+export const manyFoldersPages = [
+  toCollection(
+    [...foldersResponse.member, ...numberedFolders.slice(0, 97)],
+    102,
+    'Folder'
+  ),
+  toCollection(numberedFolders.slice(97), 102, 'Folder')
+];
 
 // Every kind of object counted, at zero: shown nowhere.
 export const darkLogoDetails = {
@@ -113,4 +157,45 @@ export const readMultipart = (body: unknown): Record<string, string> => {
   }
 
   return fields;
+};
+
+export const row = (text: string): HTMLElement =>
+  screen.getByText(text).closest('[role="row"]') as HTMLElement;
+
+export const folderRow = (name: string): HTMLElement =>
+  screen.getByRole('rowheader', { name: new RegExp(`^${name}`) });
+
+// What the browser carries during the drag of an image: the page reads its
+// types, and sets its data and effects.
+const imageDataTransfer = {
+  dropEffect: 'none',
+  effectAllowed: 'all',
+  setData: (): void => undefined,
+  types: [imageDragType]
+};
+
+type DragEventName =
+  | 'dragStart'
+  | 'dragOver'
+  | 'dragLeave'
+  | 'drop'
+  | 'dragEnd';
+
+// A drag event as the browser fires it. The data transfer is set on the
+// event: a synthetic event's own would hold nothing the page set.
+export const fireDrag = (name: DragEventName, element: Element): void => {
+  const event = createEvent[name](element);
+  Object.defineProperty(event, 'dataTransfer', { value: imageDataTransfer });
+  fireEvent(element, event);
+};
+
+// The drag of an image onto a folder.
+export const dragImageOnto = (image: string, folder: string): void => {
+  const source = screen.getByText(image);
+  const target = screen.getByText(folder);
+
+  fireDrag('dragStart', source);
+  fireDrag('dragOver', target);
+  fireDrag('drop', target);
+  fireDrag('dragEnd', source);
 };

@@ -4,18 +4,11 @@ import {
   Method,
   waitForRequest
 } from '@test-setup/api';
-import {
-  createEvent,
-  fireEvent,
-  screen,
-  waitFor,
-  within
-} from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { labelRefresh, labelRetry } from '../../shared/translatedLabels';
 import { imagesEndpoint } from '../api/endpoints';
-import { imageDragType } from '../hooks/useImageDrag';
 import {
   labelActions,
   labelAllFolders,
@@ -31,7 +24,13 @@ import {
   labelUsedBy
 } from '../translatedLabels';
 import initialize, { type InitializeProps } from './initialize';
-import { imagesResponse, xssName } from './utils';
+import {
+  folderRow,
+  imagesResponse,
+  row,
+  secondPageResponse,
+  xssName
+} from './utils';
 
 const initializeListing = async (props: InitializeProps = {}): Promise<URL> => {
   initialize(props);
@@ -41,12 +40,6 @@ const initializeListing = async (props: InitializeProps = {}): Promise<URL> => {
 
   return request.url;
 };
-
-export const row = (text: string): HTMLElement =>
-  screen.getByText(text).closest('[role="row"]') as HTMLElement;
-
-export const folderRow = (name: string): HTMLElement =>
-  screen.getByRole('rowheader', { name: new RegExp(`^${name}`) });
 
 // The rows of the listing, top to bottom: a folder by its name, an image by
 // its file name.
@@ -114,11 +107,15 @@ export default () => {
     it('shows each image as a thumbnail loaded once in view', async () => {
       await initializeListing();
 
-      const thumbnail = within(row('logo.png')).getByAltText('logo.png');
+      // Decorative, the name following it: it has no name of its own.
+      const thumbnail = row('logo.png').querySelector('img') as HTMLElement;
 
+      expect(thumbnail).toHaveAttribute('alt', '');
       expect(thumbnail).toHaveAttribute(
         'src',
-        '/centreon/img/media/logos/logo.png'
+        `/centreon/img/media/logos/logo.png?v=${encodeURIComponent(
+          '2026-12-10T09:30:00+00:00'
+        )}`
       );
       expect(thumbnail).toHaveAttribute('loading', 'lazy');
       expect(thumbnail).toHaveClass('object-contain');
@@ -177,7 +174,7 @@ export default () => {
       });
 
       expect(screen.queryByText(labelUsedBy)).not.toBeInTheDocument();
-      expect(screen.queryByAltText('logo.png')).not.toBeInTheDocument();
+      expect(row('logo.png').querySelector('img')).toBeNull();
 
       const left = (label: string): number =>
         screen.getByText(label).getBoundingClientRect().left;
@@ -240,6 +237,68 @@ export default () => {
         expect(screen.queryByText('(2 images)')).not.toBeInTheDocument();
       });
       expect(rowTexts()).toEqual(['server.gif', 'logo.png', 'logo-dark.svg']);
+    });
+
+    it('goes back to every folder when the folder filter left names a folder gone', async () => {
+      initialize({ storedFilters: { folderId: 42 } });
+      await waitForRequest('@getFolders');
+
+      await waitFor(() => {
+        const calls = getRequestCalls('@getImages');
+
+        expect(
+          calls[calls.length - 1].request.url.searchParams.has('folder_id')
+        ).toBe(false);
+      });
+      expect(screen.getByLabelText(labelFolder)).toHaveValue(labelAllFolders);
+    });
+
+    it('reads every page of folders', async () => {
+      await initializeListing({ manyFolders: true });
+
+      await waitFor(() => {
+        expect(
+          new Set(
+            getRequestCalls('@getFolders').map(({ request }) =>
+              request.url.searchParams.get('page')
+            )
+          )
+        ).toEqual(new Set(['1', '2']));
+      });
+      await userEvent.click(screen.getByLabelText(labelFolder));
+
+      expect(
+        await screen.findByRole('option', { name: 'z_folder_099' })
+      ).toBeInTheDocument();
+    });
+
+    it('selects within the page shown', async () => {
+      await initializeListing({ many: true });
+      interceptAPIRequest({
+        alias: 'getSecondPage',
+        method: Method.GET,
+        path: `**${imagesEndpoint}?**`,
+        query: { name: 'page', value: '2' },
+        response: secondPageResponse
+      });
+
+      await userEvent.click(screen.getByLabelText('Select row 10'));
+      await userEvent.click(screen.getByLabelText('Next page'));
+      await waitForRequest('@getSecondPage');
+      await screen.findByText('router.gif');
+
+      // The image selected on the first page is not counted here.
+      expect(screen.getByLabelText('Select all')).not.toBeChecked();
+      expect(
+        screen.queryByRole('button', { name: /^Delete \(/ })
+      ).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByLabelText('Select all'));
+
+      expect(screen.getByLabelText('Select all')).toBeChecked();
+      expect(
+        await screen.findByRole('button', { name: 'Delete (1)' })
+      ).toBeVisible();
     });
 
     it('pages through the images, an empty folder on the page its name sorts on', async () => {
@@ -320,39 +379,4 @@ export default () => {
       expect(listing.getBoundingClientRect().height).toBeGreaterThan(200);
     });
   });
-};
-
-// What the browser carries during the drag of an image: the page reads its
-// types, and sets its data and effects.
-const imageDataTransfer = {
-  dropEffect: 'none',
-  effectAllowed: 'all',
-  setData: (): void => undefined,
-  types: [imageDragType]
-};
-
-type DragEventName =
-  | 'dragStart'
-  | 'dragOver'
-  | 'dragLeave'
-  | 'drop'
-  | 'dragEnd';
-
-// A drag event as the browser fires it. The data transfer is set on the
-// event: a synthetic event's own would hold nothing the page set.
-export const fireDrag = (name: DragEventName, element: Element): void => {
-  const event = createEvent[name](element);
-  Object.defineProperty(event, 'dataTransfer', { value: imageDataTransfer });
-  fireEvent(element, event);
-};
-
-// The drag of an image onto a folder.
-export const dragImageOnto = (image: string, folder: string): void => {
-  const source = screen.getByText(image);
-  const target = screen.getByText(folder);
-
-  fireDrag('dragStart', source);
-  fireDrag('dragOver', target);
-  fireDrag('drop', target);
-  fireDrag('dragEnd', source);
 };

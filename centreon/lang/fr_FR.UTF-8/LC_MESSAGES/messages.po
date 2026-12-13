@@ -24684,10 +24684,6 @@ msgid "Size"
 msgstr "Taille"
 
 #: unknown
-msgid "Modified"
-msgstr "Modifiée"
-
-#: unknown
 msgid "Used by"
 msgstr "Utilisée par"
 
@@ -24730,10 +24726,6 @@ msgstr "Supprimer le dossier"
 #: unknown
 msgid "This folder is empty"
 msgstr "Ce dossier est vide"
-
-#: unknown
-msgid "Drop to move the image into {{name}}"
-msgstr "Déposez pour déplacer l'image dans {{name}}"
 
 #: unknown
 msgid "Move image"
@@ -24872,10 +24864,6 @@ msgid "The image folders on the server are scanned: the images copied there with
 msgstr "Les dossiers d'images du serveur sont parcourus : les images qui y ont été copiées sans Centreon sont ajoutées, et celles dont le fichier a disparu sont supprimées."
 
 #: unknown
-msgid "Synchronization done: {{foldersAdded}} folders added, {{imagesAdded}} images added, {{imagesRemoved}} images removed, {{filesSkipped}} files skipped"
-msgstr "Synchronisation terminée : {{foldersAdded}} dossiers ajoutés, {{imagesAdded}} images ajoutées, {{imagesRemoved}} images supprimées, {{filesSkipped}} fichiers ignorés"
-
-#: unknown
 msgid "Upload images"
 msgstr "Téléverser des images"
 
@@ -24933,7 +24921,7 @@ msgstr "Retirer {{name}}"
 
 #: unknown
 msgid "Ready"
-msgstr "Prêt"
+msgstr "Prête"
 
 #: unknown
 msgid "Waiting"
@@ -24998,10 +24986,6 @@ msgstr "Tout ignorer ({{count}})"
 #: unknown
 msgid "Images with these names already exist in the folder"
 msgstr "Des images portant ces noms existent déjà dans le dossier"
-
-#: unknown
-msgid "{{uploaded}} uploaded, {{overwritten}} replaced, {{skipped}} skipped, {{failed}} failed"
-msgstr "{{uploaded}} téléversées, {{overwritten}} remplacées, {{skipped}} ignorées, {{failed}} en échec"
 
 #: unknown
 msgid "A folder with this name already exists"
@@ -25090,3 +25074,27 @@ msgstr "Icône de criticité de service"
 #: unknown
 msgid "Dashboard thumbnail"
 msgstr "Vignette de tableau de bord"
+
+#: unknown
+msgid "Last modified"
+msgstr "Dernière modification"
+
+#: unknown
+msgid "Synchronization done. Folders added: {{foldersAdded}}, images added: {{imagesAdded}}, images removed: {{imagesRemoved}}, files skipped: {{filesSkipped}}"
+msgstr "Synchronisation terminée. Dossiers ajoutés : {{foldersAdded}}, images ajoutées : {{imagesAdded}}, images supprimées : {{imagesRemoved}}, fichiers ignorés : {{filesSkipped}}"
+
+#: unknown
+msgid "Overwrite {{name}}"
+msgstr "Remplacer {{name}}"
+
+#: unknown
+msgid "Skip {{name}}"
+msgstr "Ignorer {{name}}"
+
+#: unknown
+msgid "Uploaded: {{uploaded}}, replaced: {{overwritten}}, skipped: {{skipped}}, failed: {{failed}}"
+msgstr "Téléversées : {{uploaded}}, remplacées : {{overwritten}}, ignorées : {{skipped}}, en échec : {{failed}}"
+
+#: unknown
+msgid "{{kind}}: {{count}}"
+msgstr "{{kind}} : {{count}}"

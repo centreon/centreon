@@ -21,12 +21,14 @@ import {
   labelNotUsed,
   labelRequired,
   labelSave,
+  labelUpload,
+  labelUploadImages,
   labelUrlCopied,
   labelUsage
 } from '../translatedLabels';
 import { panelWidthStorageKey } from '../utils';
-import { row } from './Images.Listing';
 import initialize, { type InitializeProps } from './initialize';
+import { row } from './utils';
 
 const panel = (): HTMLElement =>
   screen.getByRole('region', { name: labelImageDetails });
@@ -60,7 +62,13 @@ export default () => {
       await waitForRequest('@getImage11');
       expect(
         within(details).getByAltText('Preview of logo-dark.svg')
-      ).toHaveAttribute('src', '/centreon/img/media/logos/logo-dark.svg');
+      ).toHaveAttribute(
+        'src',
+        // Changed with each version of the file.
+        `/centreon/img/media/logos/logo-dark.svg?v=${encodeURIComponent(
+          '2026-12-12T08:00:00+00:00'
+        )}`
+      );
       expect(within(details).getByText(/2\sMB/)).toBeVisible();
       // Read from the picture once drawn.
       expect(await within(details).findByText('48 × 24 px')).toBeVisible();
@@ -241,6 +249,53 @@ export default () => {
           screen.queryByRole('region', { name: labelImageDetails })
         ).not.toBeInTheDocument();
       });
+    });
+
+    it('asks before showing another image on changes not saved, then shows it', async () => {
+      await openImage('logo-dark.svg');
+
+      await userEvent.type(nameField(), '2');
+      await userEvent.click(row('logo.png'));
+
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText(labelDiscardChangesTitle)).toBeVisible();
+      expect(getRequestCalls('@getImage10')).toHaveLength(0);
+
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelDiscard })
+      );
+
+      await waitForRequest('@getImage10');
+      expect(
+        await screen.findByAltText('Preview of logo.png')
+      ).toBeInTheDocument();
+    });
+
+    it('asks before opening the upload on changes not saved, and stays on them if asked', async () => {
+      await openImage('logo-dark.svg');
+
+      await userEvent.type(nameField(), '2');
+      await userEvent.click(screen.getByRole('button', { name: labelUpload }));
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelKeepEditing
+        })
+      );
+
+      await waitFor(() => {
+        expect(nameField()).toHaveValue('logo-dark2');
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: labelUpload }));
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelDiscard
+        })
+      );
+
+      expect(
+        await screen.findByRole('region', { name: labelUploadImages })
+      ).toBeInTheDocument();
     });
 
     it('shows another image when another row is clicked', async () => {

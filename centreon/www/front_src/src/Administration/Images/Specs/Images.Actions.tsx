@@ -15,12 +15,12 @@ import {
   labelMoveImage,
   labelTargetFolder
 } from '../translatedLabels';
-import { dragImageOnto, fireDrag, folderRow, row } from './Images.Listing';
 import initialize, {
   deleteRefusedMessage,
   type InitializeProps,
   moveRefusedMessage
 } from './initialize';
+import { dragImageOnto, fireDrag, folderRow, row } from './utils';
 
 const initializeListing = async (
   props: InitializeProps = {}

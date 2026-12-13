@@ -59,10 +59,11 @@ describe('getImagesEndpoint', () => {
 });
 
 describe('getFoldersEndpoint', () => {
-  it('asks for every folder, sorted by name', () => {
-    const url = parse(getFoldersEndpoint());
+  it('asks for a page of the largest size the API serves, sorted by name', () => {
+    const url = parse(getFoldersEndpoint(3));
 
     expect(url.pathname).toBe('/administration/images/folders');
+    expect(url.searchParams.get('page')).toBe('3');
     expect(url.searchParams.get('itemsPerPage')).toBe('100');
     expect(url.searchParams.get('sort[name]')).toBe('asc');
   });

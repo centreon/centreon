@@ -2,10 +2,10 @@ import type { Folder, Image } from './models';
 import {
   clampPanelWidth,
   formatSize,
+  getDisplayUrl,
   getFolderNameError,
   getImageNameError,
   getRefusalReason,
-  maxFileSize,
   toFolderPayload,
   toListingRows,
   toUpdateImagePayload
@@ -43,8 +43,8 @@ describe('getRefusalReason', () => {
   });
 
   it('refuses a file over 2,000,000 bytes, not one of exactly that size', () => {
-    expect(getRefusalReason(file('big.png', maxFileSize + 1))).toBe('size');
-    expect(getRefusalReason(file('max.png', maxFileSize))).toBeNull();
+    expect(getRefusalReason(file('big.png', 2_000_001))).toBe('size');
+    expect(getRefusalReason(file('max.png', 2_000_000))).toBeNull();
   });
 
   it('refuses an empty file', () => {
@@ -178,13 +178,16 @@ describe('toListingRows', () => {
   const folder = (id: number, name: string, imageCount: number): Folder => ({
     id,
     imageCount,
-    name
+    name,
+    usedBy: 0
   });
   const image = (id: number, folderId: number, folderName: string): Image => ({
     folder: { id: folderId, name: folderName },
     id,
     name: `image-${id}`,
-    url: `/img/${id}.png`
+    path: `image-${id}.png`,
+    url: `/img/${id}.png`,
+    usedBy: 0
   });
 
   const folders = [
@@ -273,5 +276,24 @@ describe('toListingRows', () => {
     expect(ids(toListingRows({ ...parameters, sortField: 'name' }))).toEqual([
       10, 11, 12
     ]);
+  });
+});
+
+describe('getDisplayUrl', () => {
+  it('changes with each version of the file', () => {
+    expect(
+      getDisplayUrl({
+        updatedAt: '2026-12-10T09:30:00+00:00',
+        url: '/centreon/img/media/logos/logo.png'
+      })
+    ).toBe(
+      '/centreon/img/media/logos/logo.png?v=2026-12-10T09%3A30%3A00%2B00%3A00'
+    );
+  });
+
+  it('is the address itself when the file has no date', () => {
+    expect(getDisplayUrl({ url: '/centreon/img/media/a.png' })).toBe(
+      '/centreon/img/media/a.png'
+    );
   });
 });

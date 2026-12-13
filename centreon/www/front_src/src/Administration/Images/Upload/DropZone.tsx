@@ -37,6 +37,18 @@ const DropZone = ({ onFiles }: Props): JSX.Element => {
     setIsDraggingOver(true);
   };
 
+  // Leaving for one of its own children is still being over it.
+  const dragLeave = (event: DragEvent): void => {
+    if (
+      event.relatedTarget instanceof Node &&
+      event.currentTarget.contains(event.relatedTarget)
+    ) {
+      return;
+    }
+
+    setIsDraggingOver(false);
+  };
+
   const drop = (event: DragEvent): void => {
     event.preventDefault();
     setIsDraggingOver(false);
@@ -58,7 +70,7 @@ const DropZone = ({ onFiles }: Props): JSX.Element => {
           : 'border-divider'
       }`}
       data-dragging-over={isDraggingOver}
-      onDragLeave={() => setIsDraggingOver(false)}
+      onDragLeave={dragLeave}
       onDragOver={dragOver}
       onDrop={drop}
     >

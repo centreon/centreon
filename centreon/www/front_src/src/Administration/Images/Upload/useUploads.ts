@@ -77,36 +77,35 @@ export const useUploads = (): UploadsState => {
       );
 
   const pump = (): void => {
-    const state = store.get(uploadAtom);
-    const { target } = state;
+    getItemsToStart(store.get(uploadAtom), uploadConcurrency).forEach(
+      (item) => {
+        const { status, target } = item;
 
-    if (target === null) {
-      return;
-    }
-
-    getItemsToStart(state, uploadConcurrency).forEach((item) => {
-      const overwrite = item.status.kind === 'queued' && item.status.overwrite;
-
-      update((current) => markUploading(current, item.id));
-      uploadImage(
-        {
-          comment: target.comment,
-          file: item.file,
-          folderId: target.folderId,
-          onProgress: (progress) =>
-            update((current) => setProgress(current, item.id, progress)),
-          overwrite
-        },
-        messages
-      ).then((outcome) => {
-        update((current) => applyOutcome(current, item.id, outcome));
-        pump();
-
-        if (isIdle()) {
-          refresh();
+        if (target === null) {
+          return;
         }
-      });
-    });
+
+        update((current) => markUploading(current, item.id));
+        uploadImage(
+          {
+            comment: target.comment,
+            file: item.file,
+            folderId: target.folderId,
+            onProgress: (progress) =>
+              update((current) => setProgress(current, item.id, progress)),
+            overwrite: status.kind === 'queued' && status.overwrite
+          },
+          messages
+        ).then((outcome) => {
+          update((current) => applyOutcome(current, item.id, outcome));
+          pump();
+
+          if (isIdle()) {
+            refresh();
+          }
+        });
+      }
+    );
   };
 
   const remove = (shouldRemove: (item: UploadItem) => boolean): void => {

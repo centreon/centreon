@@ -1,7 +1,11 @@
 import { Method, type ResponseError, useMutationQuery } from '@centreon/ui';
 
 import { synchronizationSummaryDecoder } from '../api/decoders';
-import { imagesBaseEndpoint, synchronizationEndpoint } from '../api/endpoints';
+import {
+  imagesBaseEndpoint,
+  sameSiteHeader,
+  synchronizationEndpoint
+} from '../api/endpoints';
 import type { SynchronizationSummary } from '../models';
 import { useRefreshImages } from './useRefreshImages';
 
@@ -22,6 +26,7 @@ export const useSynchronize = (): SynchronizeState => {
   >({
     baseEndpoint: imagesBaseEndpoint,
     decoder: synchronizationSummaryDecoder,
+    fetchHeaders: { [sameSiteHeader.name]: sameSiteHeader.value },
     getEndpoint: () => synchronizationEndpoint,
     method: Method.POST
   });

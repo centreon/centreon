@@ -1,6 +1,6 @@
 import type { UploadOutcome } from '../models';
 import { uploadErrorDecoder } from './decoders';
-import { uploadEndpoint } from './endpoints';
+import { sameSiteHeader, uploadEndpoint } from './endpoints';
 
 interface UploadParameters {
   comment: string;
@@ -51,10 +51,10 @@ const readMessage = (responseText: string, fallback: string): string => {
   }
 };
 
-// Sends one file, as `fetch` cannot tell how far the upload has gone. The
-// request goes where `customFetch` sends the others, from the page, so with
-// the same session cookie and no header of its own: the browser sets the
-// multipart boundary.
+// Sends one file through XMLHttpRequest, as `fetch` does not report how far
+// an upload has gone. Like the requests of `customFetch`, it goes to the
+// same origin with the session cookie. Its content type is left to the
+// browser, which sets the multipart boundary.
 export const uploadImage = (
   { onProgress, ...parameters }: UploadParameters,
   messages: UploadMessages
@@ -63,6 +63,7 @@ export const uploadImage = (
     const request = new XMLHttpRequest();
 
     request.open('POST', uploadEndpoint);
+    request.setRequestHeader(sameSiteHeader.name, sameSiteHeader.value);
     request.upload.addEventListener('progress', (event) => {
       if (event.lengthComputable && event.total > 0) {
         onProgress(event.loaded / event.total);

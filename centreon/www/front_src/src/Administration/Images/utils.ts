@@ -1,11 +1,14 @@
 import type {
   Filters,
   Folder,
+  FolderFormValues,
+  FolderPayload,
   Image,
   ListingRow,
   RefusalReason,
   SortField,
-  SortOrder
+  SortOrder,
+  UpdateImagePayload
 } from './models';
 
 export const filtersStorageKey = 'centreon-administration-images-filters';
@@ -28,7 +31,7 @@ export const defaultSelectedColumnIds = [
 // The design system's detail panel: 550 pixels at first, up to 85 % of the
 // window.
 export const defaultPanelWidth = 550;
-export const maxPanelWidthRatio = 0.85;
+const maxPanelWidthRatio = 0.85;
 
 export const clampPanelWidth = (width: number, windowWidth: number): number =>
   Math.max(
@@ -38,8 +41,8 @@ export const clampPanelWidth = (width: number, windowWidth: number): number =>
 
 // Mirrors what the API accepts: the same extensions, the same size on every
 // platform.
-export const allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'svg'];
-export const maxFileSize = 2_000_000;
+const allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'svg'];
+const maxFileSize = 2_000_000;
 export const acceptedFileTypes = allowedExtensions
   .map((extension) => `.${extension}`)
   .join(',');
@@ -47,7 +50,7 @@ export const acceptedFileTypes = allowedExtensions
 // How many files are sent at once.
 export const uploadConcurrency = 3;
 
-export const getExtension = (fileName: string): string => {
+const getExtension = (fileName: string): string => {
   const dot = fileName.lastIndexOf('.');
 
   return dot > 0 ? fileName.slice(dot + 1).toLowerCase() : '';
@@ -90,9 +93,9 @@ export const formatSize = (bytes: number, locale: string): string => {
 
 // Mirrors the API: a folder is a directory of the media folder, named with
 // letters, digits, `_` and `-`; the folders of the modules are reserved.
-export const folderNamePattern = /^[a-zA-Z0-9_-]+$/;
+const folderNamePattern = /^[a-zA-Z0-9_-]+$/;
 export const folderNameMaxLength = 255;
-export const reservedFolderNames = ['centreon-map', 'dashboards', 'ppm'];
+const reservedFolderNames = ['centreon-map', 'dashboards', 'ppm'];
 
 export type FolderNameError = 'required' | 'pattern' | 'tooLong' | 'reserved';
 
@@ -114,7 +117,7 @@ export const getFolderNameError = (name: string): FolderNameError | null => {
 
 // The name of an image, its extension aside, as the API takes it: the base
 // of a file name on the server, with room left for the extension.
-export const imageNamePattern = /^[a-zA-Z0-9_-]+$/;
+const imageNamePattern = /^[a-zA-Z0-9_-]+$/;
 export const imageNameMaxLength = 250;
 export const commentMaxLength = 21_845;
 
@@ -134,9 +137,13 @@ export const getImageNameError = (name: string): ImageNameError | null => {
   return imageNamePattern.test(trimmed) ? null : 'pattern';
 };
 
-// The file name shown for an image: as stored, or rebuilt from its name.
-export const getFileName = ({ name, path }: Pick<Image, 'name' | 'path'>) =>
-  path || name;
+// The address to draw an image from: changed by every new version of the
+// file, which an overwrite puts under the same address.
+export const getDisplayUrl = ({
+  updatedAt,
+  url
+}: Pick<Image, 'updatedAt' | 'url'>): string =>
+  updatedAt ? `${url}?v=${encodeURIComponent(updatedAt)}` : url;
 
 // Only what changed is sent: a rename keeps the folder, a move the name.
 export const toUpdateImagePayload = ({
@@ -145,7 +152,7 @@ export const toUpdateImagePayload = ({
 }: {
   image: Pick<Image, 'comment' | 'folder' | 'name'>;
   values: { comment: string; folderId: number | null; name: string };
-}): { comment?: string; folder_id?: number; name?: string } => {
+}): UpdateImagePayload => {
   const name = values.name.trim();
   const comment = values.comment.trim();
 
@@ -164,8 +171,8 @@ export const toFolderPayload = ({
 }: {
   // The folder renamed; null for a new folder, which sends every field.
   folder: Pick<Folder, 'comment' | 'name'> | null;
-  values: { comment: string; name: string };
-}): { comment?: string; name?: string } => {
+  values: FolderFormValues;
+}): FolderPayload => {
   const comment = values.comment.trim();
 
   if (folder === null) {
@@ -222,11 +229,15 @@ export const toListingRows = ({
   const compare = (a: string, b: string): number =>
     direction * compareNames(a, b);
 
+  // A folder not listed yet, as while the folders load, counts the images
+  // the page shows of it.
   const getFolder = ({ folder }: Image): Folder =>
     folders.find(({ id }) => id === folder.id) ?? {
       id: folder.id,
-      imageCount: 0,
-      name: folder.name
+      imageCount: images.filter((image) => image.folder.id === folder.id)
+        .length,
+      name: folder.name,
+      usedBy: 0
     };
 
   const pageFolderNames = images.map(({ folder }) => folder.name);

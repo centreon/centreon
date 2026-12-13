@@ -28,11 +28,11 @@ const imageFields = {
   folder: namedFolderDecoder,
   id: JsonDecoder.number,
   name: JsonDecoder.string,
-  path: optionalString,
+  path: JsonDecoder.string,
   size: optionalNumber,
   updatedAt: optionalString,
   url: JsonDecoder.string,
-  usedBy: optionalNumber
+  usedBy: JsonDecoder.number
 };
 const imageKeys = { updatedAt: 'updated_at', usedBy: 'used_by' };
 
@@ -71,7 +71,7 @@ export const folderDecoder = JsonDecoder.object<Folder>(
     id: JsonDecoder.number,
     imageCount: JsonDecoder.number,
     name: JsonDecoder.string,
-    usedBy: optionalNumber
+    usedBy: JsonDecoder.number
   },
   'Folder',
   { imageCount: 'image_count', usedBy: 'used_by' }

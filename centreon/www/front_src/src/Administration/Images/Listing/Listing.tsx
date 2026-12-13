@@ -8,7 +8,7 @@ import {
   filtersAtom,
   limitAtom,
   pageAtom,
-  panelAtom,
+  requestPanelAtom,
   selectedColumnIdsAtom,
   selectedImagesAtom,
   sortFieldAtom,
@@ -64,7 +64,7 @@ const Listing = ({ folders, images, isLoading, total }: Props): JSX.Element => {
     selectedColumnIdsAtom
   );
   const [selectedImages, setSelectedImages] = useAtom(selectedImagesAtom);
-  const setPanel = useSetAtom(panelAtom);
+  const requestPanel = useSetAtom(requestPanelAtom);
 
   const rows = toListingRows({
     folders:
@@ -98,6 +98,9 @@ const Listing = ({ folders, images, isLoading, total }: Props): JSX.Element => {
   return (
     <ListingComponent<ListingRow>
       actions={<ActionsBar images={images} />}
+      // The action bar is drawn again only when these change: the actions on
+      // the selection follow the images of the page.
+      actionsBarMemoProps={[images]}
       checkable
       columnConfiguration={{
         selectedColumnIds: displayedColumnIds,
@@ -118,7 +121,7 @@ const Listing = ({ folders, images, isLoading, total }: Props): JSX.Element => {
       onResetColumns={() => setSelectedColumnIds(defaultSelectedColumnIds)}
       onRowClick={(row) => {
         if (!isFolderRow(row)) {
-          setPanel({ imageId: row.id, mode: 'details' });
+          requestPanel({ imageId: row.id, mode: 'details' });
         }
       }}
       onSelectColumns={selectColumns}
@@ -133,7 +136,11 @@ const Listing = ({ folders, images, isLoading, total }: Props): JSX.Element => {
         setPage(1);
       }}
       rows={rows}
-      selectedRows={selectedImages}
+      // The selection of this page only: the select-all box counts the rows
+      // shown.
+      selectedRows={selectedImages.filter(({ id }) =>
+        images.some((image) => image.id === id)
+      )}
       sortField={sortField}
       sortOrder={sortOrder}
       totalRows={total}

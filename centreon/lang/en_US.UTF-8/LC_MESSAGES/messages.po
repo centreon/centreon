@@ -20352,10 +20352,6 @@ msgid "Size"
 msgstr ""
 
 #: unknown
-msgid "Modified"
-msgstr ""
-
-#: unknown
 msgid "Used by"
 msgstr ""
 
@@ -20397,10 +20393,6 @@ msgstr ""
 
 #: unknown
 msgid "This folder is empty"
-msgstr ""
-
-#: unknown
-msgid "Drop to move the image into {{name}}"
 msgstr ""
 
 #: unknown
@@ -20540,10 +20532,6 @@ msgid "The image folders on the server are scanned: the images copied there with
 msgstr ""
 
 #: unknown
-msgid "Synchronization done: {{foldersAdded}} folders added, {{imagesAdded}} images added, {{imagesRemoved}} images removed, {{filesSkipped}} files skipped"
-msgstr ""
-
-#: unknown
 msgid "Upload images"
 msgstr ""
 
@@ -20668,10 +20656,6 @@ msgid "Images with these names already exist in the folder"
 msgstr ""
 
 #: unknown
-msgid "{{uploaded}} uploaded, {{overwritten}} replaced, {{skipped}} skipped, {{failed}} failed"
-msgstr ""
-
-#: unknown
 msgid "A folder with this name already exists"
 msgstr ""
 
@@ -20761,4 +20745,28 @@ msgstr ""
 
 #: unknown
 msgid "Dashboard thumbnail"
+msgstr ""
+
+#: unknown
+msgid "Last modified"
+msgstr ""
+
+#: unknown
+msgid "Synchronization done. Folders added: {{foldersAdded}}, images added: {{imagesAdded}}, images removed: {{imagesRemoved}}, files skipped: {{filesSkipped}}"
+msgstr ""
+
+#: unknown
+msgid "Overwrite {{name}}"
+msgstr ""
+
+#: unknown
+msgid "Skip {{name}}"
+msgstr ""
+
+#: unknown
+msgid "Uploaded: {{uploaded}}, replaced: {{overwritten}}, skipped: {{skipped}}, failed: {{failed}}"
+msgstr ""
+
+#: unknown
+msgid "{{kind}}: {{count}}"
 msgstr ""

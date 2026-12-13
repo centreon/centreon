@@ -1,9 +1,7 @@
 import type { ComponentColumnProps } from '@centreon/ui';
 
-import { isNil } from 'ramda';
 import { useTranslation } from 'react-i18next';
 
-import { emptyCellValue } from '../../shared/Listing/emptyCellValue';
 import type { Image } from '../models';
 import {
   labelNotUsed,
@@ -16,10 +14,6 @@ import {
 const UsedByChip = ({ row }: ComponentColumnProps): JSX.Element => {
   const { t } = useTranslation();
   const { usedBy } = row as unknown as Image;
-
-  if (isNil(usedBy)) {
-    return <span>{emptyCellValue}</span>;
-  }
 
   const label =
     usedBy === 0

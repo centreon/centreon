@@ -3,12 +3,13 @@ import { Alert } from '@mui/material';
 import { LoadingSkeleton } from '@centreon/ui';
 import { DataTable, PageHeader, PageLayout } from '@centreon/ui/components';
 
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useAtomValue, useSetAtom, useStore } from 'jotai';
 import { equals, isNil } from 'ramda';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import LoadFailure from '../shared/Listing/LoadFailure';
-import { filtersAtom, panelAtom } from './atoms';
+import { filtersAtom, requestPanelAtom } from './atoms';
 import DeleteFolderDialog from './Dialogs/DeleteFolderDialog';
 import DeleteImagesDialog from './Dialogs/DeleteImagesDialog';
 import FolderFormModal from './Dialogs/FolderFormModal';
@@ -34,10 +35,28 @@ const Page = (): JSX.Element => {
   const { t } = useTranslation();
   const { canWrite } = usePermissions();
   const filters = useAtomValue(filtersAtom);
-  const setPanel = useSetAtom(panelAtom);
+  const requestPanel = useSetAtom(requestPanelAtom);
 
   const { data, hasFailed, isFetching, isLoading } = useImages();
-  const { folders } = useFolders();
+  const {
+    folders,
+    hasFailed: haveFoldersFailed,
+    isLoading: areFoldersLoading
+  } = useFolders();
+
+  // A folder filter left by a previous visit names a folder gone since, or
+  // no longer granted: the listing goes back to every folder.
+  const store = useStore();
+  const isFolderFilterStale =
+    !areFoldersLoading &&
+    !haveFoldersFailed &&
+    filters.folderId !== null &&
+    !folders.some(({ id }) => id === filters.folderId);
+  useEffect(() => {
+    if (isFolderFilterStale) {
+      store.set(filtersAtom, (current) => ({ ...current, folderId: null }));
+    }
+  }, [isFolderFilterStale, store]);
 
   // The empty state only for an unfiltered, successful empty answer without
   // any folder: a filter matching nothing keeps the listing so that it can be
@@ -74,7 +93,7 @@ const Page = (): JSX.Element => {
             description: t(labelNoImageDescription),
             title: t(labelNoImage)
           }}
-          onCreate={() => setPanel({ mode: 'upload' })}
+          onCreate={() => requestPanel({ mode: 'upload' })}
         />
       );
     }

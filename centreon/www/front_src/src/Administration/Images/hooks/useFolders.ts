@@ -1,10 +1,45 @@
-import { useFetchQuery } from '@centreon/ui';
+import { type ListingModel, useFetchQuery } from '@centreon/ui';
 
 import { foldersListDecoder } from '../api/decoders';
-import { getFoldersEndpoint, imagesBaseEndpoint } from '../api/endpoints';
+import {
+  foldersPageSize,
+  getFoldersEndpoint,
+  imagesBaseEndpoint
+} from '../api/endpoints';
 import type { Folder } from '../models';
 
 export const foldersQueryKey = 'administration-images-folders';
+
+interface FolderPage {
+  data?: ListingModel<Folder>;
+  hasFailed: boolean;
+  isLoading: boolean;
+}
+
+// One page of folders, asked for once the previous one says there is more.
+const useFolderPage = (
+  page: number,
+  previous: FolderPage | null
+): FolderPage => {
+  const isNeeded =
+    previous === null ||
+    (previous.data !== undefined &&
+      previous.data.meta.total > (page - 1) * foldersPageSize);
+
+  const { data, error, isLoading } = useFetchQuery({
+    baseEndpoint: imagesBaseEndpoint,
+    decoder: foldersListDecoder,
+    getEndpoint: () => getFoldersEndpoint(page),
+    getQueryKey: () => [foldersQueryKey, page],
+    queryOptions: { enabled: isNeeded, suspense: false }
+  });
+
+  return {
+    data: isNeeded ? data : undefined,
+    hasFailed: isNeeded && !!error,
+    isLoading: isNeeded && isLoading
+  };
+};
 
 interface FoldersState {
   folders: Array<Folder>;
@@ -12,20 +47,37 @@ interface FoldersState {
   isLoading: boolean;
 }
 
-// The folders the user sees, sorted by name: they head the groups of the
-// listing, fill the folder pickers and receive the dropped images.
+// Every folder the user sees, sorted by name: they head the groups of the
+// listing, fill the folder pickers and receive the dropped images. Read page
+// by page, each page once the previous one has come, 1,000 folders at most:
+// a fixed number of queries, as hooks cannot be called in a loop.
 export const useFolders = (): FoldersState => {
-  const { data, error, isLoading } = useFetchQuery({
-    baseEndpoint: imagesBaseEndpoint,
-    decoder: foldersListDecoder,
-    getEndpoint: getFoldersEndpoint,
-    getQueryKey: () => [foldersQueryKey],
-    queryOptions: { suspense: false }
-  });
+  const page1 = useFolderPage(1, null);
+  const page2 = useFolderPage(2, page1);
+  const page3 = useFolderPage(3, page2);
+  const page4 = useFolderPage(4, page3);
+  const page5 = useFolderPage(5, page4);
+  const page6 = useFolderPage(6, page5);
+  const page7 = useFolderPage(7, page6);
+  const page8 = useFolderPage(8, page7);
+  const page9 = useFolderPage(9, page8);
+  const page10 = useFolderPage(10, page9);
+  const pages = [
+    page1,
+    page2,
+    page3,
+    page4,
+    page5,
+    page6,
+    page7,
+    page8,
+    page9,
+    page10
+  ];
 
   return {
-    folders: data?.result ?? [],
-    hasFailed: !!error,
-    isLoading
+    folders: pages.flatMap(({ data }) => data?.result ?? []),
+    hasFailed: pages.some(({ hasFailed }) => hasFailed),
+    isLoading: pages.some(({ isLoading }) => isLoading)
   };
 };

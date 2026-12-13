@@ -16,8 +16,8 @@ import {
   labelUpload,
   labelUploadImages
 } from '../translatedLabels';
-import { folderRow, row } from './Images.Listing';
 import initialize, { type InitializeProps } from './initialize';
+import { folderRow, row } from './utils';
 
 const initializeListing = async (props: InitializeProps): Promise<void> => {
   initialize(props);
@@ -72,9 +72,9 @@ export default () => {
       await initializeListing({ canWrite: false });
 
       expect(screen.getByText('logo.png')).not.toHaveAttribute('draggable');
-      expect(
-        within(row('logo.png')).getByAltText('logo.png')
-      ).not.toHaveAttribute('draggable');
+      expect(row('logo.png').querySelector('img')).not.toHaveAttribute(
+        'draggable'
+      );
     });
 
     it('does not offer to upload a first image to a read-only user', async () => {

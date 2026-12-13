@@ -16,6 +16,7 @@ import {
   labelFolderName,
   labelFolderNameReserved,
   labelFolderUpdated,
+  labelImageDetails,
   labelNamePattern,
   labelNewFolder,
   labelNewFolderTitle,
@@ -25,8 +26,8 @@ import {
   labelSynchronize,
   labelSynchronizeTitle
 } from '../translatedLabels';
-import { folderRow } from './Images.Listing';
 import initialize, { type InitializeProps } from './initialize';
+import { folderRow, row } from './utils';
 
 const initializeListing = async (
   props: InitializeProps = {}
@@ -188,6 +189,46 @@ export default () => {
 
       await waitForRequest('@deleteFolder1');
       expect(await screen.findByText(labelFolderDeleted)).toBeVisible();
+    });
+
+    it('closes the image shown in the panel when its folder is deleted', async () => {
+      await initializeListing();
+      await userEvent.click(row('logo.png'));
+      await waitForRequest('@getImage10');
+      await screen.findByRole('region', { name: labelImageDetails });
+
+      await openFolderAction('logos', labelDeleteFolder);
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelDelete
+        })
+      );
+
+      await waitForRequest('@deleteFolder1');
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('region', { name: labelImageDetails })
+        ).not.toBeInTheDocument();
+      });
+    });
+
+    it('keeps the image shown in the panel when another folder is deleted', async () => {
+      await initializeListing();
+      await userEvent.click(row('logo.png'));
+      await waitForRequest('@getImage10');
+      await screen.findByRole('region', { name: labelImageDetails });
+
+      await openFolderAction('empty', labelDeleteFolder);
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelDelete
+        })
+      );
+
+      await waitForRequest('@deleteFolder3');
+      expect(
+        await screen.findByRole('region', { name: labelImageDetails })
+      ).toBeInTheDocument();
     });
 
     it('deletes an empty folder, saying it is empty', async () => {

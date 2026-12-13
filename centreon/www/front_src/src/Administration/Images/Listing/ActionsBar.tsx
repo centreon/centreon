@@ -15,7 +15,7 @@ import {
   folderFormAtom,
   isSynchronizeDialogOpenAtom,
   moveImagesDialogAtom,
-  panelAtom,
+  requestPanelAtom,
   selectedImagesAtom
 } from '../atoms';
 import { foldersQueryKey, useFolders } from '../hooks/useFolders';
@@ -45,7 +45,7 @@ const ActionsBar = ({ images }: Props): JSX.Element => {
   const { folders } = useFolders();
 
   const selectedImages = useAtomValue(selectedImagesAtom);
-  const setPanel = useSetAtom(panelAtom);
+  const requestPanel = useSetAtom(requestPanelAtom);
   const openFolderForm = useSetAtom(folderFormAtom);
   const openSynchronizeDialog = useSetAtom(isSynchronizeDialogOpenAtom);
   const openMoveDialog = useSetAtom(moveImagesDialogAtom);
@@ -62,7 +62,7 @@ const ActionsBar = ({ images }: Props): JSX.Element => {
         <Button
           icon={<FileUploadOutlinedIcon />}
           iconVariant="start"
-          onClick={() => setPanel({ mode: 'upload' })}
+          onClick={() => requestPanel({ mode: 'upload' })}
           size="medium"
         >
           {t(labelUpload)}

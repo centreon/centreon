@@ -1,8 +1,9 @@
-import { Form } from '@centreon/ui';
+import { Form, LoadingSkeleton } from '@centreon/ui';
 import { Button } from '@centreon/ui/components';
 
 import { type FormikHelpers, useFormikContext } from 'formik';
 import { useAtomValue } from 'jotai';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { createdFolderDecoder } from '../api/decoders';
@@ -10,7 +11,7 @@ import { filtersAtom, uploadAtom } from '../atoms';
 import { useFolderMutations } from '../hooks/useFolderMutations';
 import { useFolders } from '../hooks/useFolders';
 import { usePermissions } from '../hooks/usePermissions';
-import type { UploadFormValues } from '../models';
+import type { Folder, UploadFormValues } from '../models';
 import {
   labelClearFinished,
   labelConflictsPending,
@@ -27,6 +28,7 @@ import {
   getConflictCount,
   getReadyCount,
   getSummary,
+  hasStarted,
   isFinished,
   isSettled
 } from './uploadState';
@@ -49,7 +51,7 @@ const UploadFooter = (): JSX.Element => {
   const conflictCount = getConflictCount(state);
   const summary = getSummary(state);
   const hasBatchEnded =
-    state.target !== null &&
+    hasStarted(state) &&
     isSettled(state) &&
     summary.uploaded + summary.overwritten + summary.skipped + summary.failed >
       0;
@@ -90,11 +92,11 @@ const UploadFooter = (): JSX.Element => {
           </Button>
         </div>
       )}
-      {hasBatchEnded && (
-        <p className="m-0 text-sm font-medium text-text-primary" role="status">
-          {t(labelUploadSummary, { ...summary })}
-        </p>
-      )}
+      {/* Always there, so that assistive technologies announce the summary
+          when it fills. */}
+      <p className="m-0 text-sm font-medium text-text-primary" role="status">
+        {hasBatchEnded ? t(labelUploadSummary, { ...summary }) : ''}
+      </p>
       <div className="flex justify-end gap-3">
         {state.items.some(isFinished) && (
           <Button onClick={clearFinished} size="small" variant="ghost">
@@ -113,12 +115,16 @@ const UploadFooter = (): JSX.Element => {
   );
 };
 
-// Uploads images into a folder, several at once, each with its progress.
-// The panel stays open once done, to show what happened to each file.
-const UploadPanel = (): JSX.Element => {
+interface UploadFormProps {
+  folders: Array<Folder>;
+}
+
+// Where the files go and the comment they get. Its first values are set once:
+// the folders changing, as when the first one is created, do not start the
+// form over and lose what was picked and typed.
+const UploadForm = ({ folders }: UploadFormProps): JSX.Element => {
   const { t } = useTranslation();
   const { isFolderAdmin } = usePermissions();
-  const { folders } = useFolders();
   const filters = useAtomValue(filtersAtom);
   const { createFolder } = useFolderMutations();
   const { start } = useUploads();
@@ -129,20 +135,19 @@ const UploadPanel = (): JSX.Element => {
   });
   const validationSchema = useUploadValidationSchema();
 
-  // The folder the listing shows, if any.
-  const defaultFolder = folders.find(({ id }) => id === filters.folderId);
-  const hasFolders = folders.length > 0;
+  const [initialValues] = useState((): UploadFormValues => {
+    // The folder the listing shows, if any.
+    const defaultFolder = folders.find(({ id }) => id === filters.folderId);
 
-  // Formik starts over only when these values change, not on every change
-  // of the folders: what was picked and typed stays.
-  const initialValues: UploadFormValues = {
-    comment: '',
-    folder: defaultFolder
-      ? { id: defaultFolder.id, name: defaultFolder.name }
-      : null,
-    folderMode: isFolderAdmin && !hasFolders ? 'new' : 'existing',
-    newFolderName: ''
-  };
+    return {
+      comment: '',
+      folder: defaultFolder
+        ? { id: defaultFolder.id, name: defaultFolder.name }
+        : null,
+      folderMode: isFolderAdmin && folders.length === 0 ? 'new' : 'existing',
+      newFolderName: ''
+    };
+  });
 
   const submit = async (
     values: UploadFormValues,
@@ -188,16 +193,30 @@ const UploadPanel = (): JSX.Element => {
   };
 
   return (
+    <Form<UploadFormValues>
+      Buttons={UploadFooter}
+      groups={groups}
+      initialValues={initialValues}
+      inputs={inputs}
+      submit={submit}
+      validateOnMount
+      validationSchema={validationSchema}
+    />
+  );
+};
+
+// Uploads images into a folder, several at once, each with its progress.
+// The panel stays open once done, to show what happened to each file.
+const UploadPanel = (): JSX.Element => {
+  const { folders, isLoading } = useFolders();
+
+  return (
     <div className="p-5">
-      <Form<UploadFormValues>
-        Buttons={UploadFooter}
-        groups={groups}
-        initialValues={initialValues}
-        inputs={inputs}
-        submit={submit}
-        validateOnMount
-        validationSchema={validationSchema}
-      />
+      {isLoading ? (
+        <LoadingSkeleton height={160} variant="rectangular" width="100%" />
+      ) : (
+        <UploadForm folders={folders} />
+      )}
     </div>
   );
 };

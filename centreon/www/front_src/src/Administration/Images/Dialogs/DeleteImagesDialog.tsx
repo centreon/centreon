@@ -21,7 +21,6 @@ import {
   labelDeleteUsedWarning,
   labelDeleteUsedWarningOne
 } from '../translatedLabels';
-import { getFileName } from '../utils';
 
 // The confirmation of the deletion of one image or of a selection, telling
 // how many objects show them: those lose their icon. Once done, the images
@@ -34,10 +33,7 @@ const DeleteImagesDialog = (): JSX.Element => {
   const { isMutating, run } = useDeleteImages();
 
   const isSingle = images.length === 1;
-  const usedBy = images.reduce(
-    (total, image) => total + (image.usedBy ?? 0),
-    0
-  );
+  const usedBy = images.reduce((total, image) => total + image.usedBy, 0);
   // React escapes the text already: escaping it here too would show an `&`
   // as `&amp;`.
   const interpolation = { escapeValue: false };
@@ -68,7 +64,7 @@ const DeleteImagesDialog = (): JSX.Element => {
           {isSingle
             ? t(labelDeleteImageConfirmation, {
                 interpolation,
-                name: getFileName(images[0])
+                name: images[0].path
               })
             : t(labelDeleteImagesConfirmation, { count: images.length })}
         </Typography>

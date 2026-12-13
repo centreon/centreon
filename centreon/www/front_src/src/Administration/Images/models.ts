@@ -12,14 +12,13 @@ export interface Image {
   // Without its extension: what a rename changes.
   name: string;
   // The file name, extension included.
-  path?: string | null;
+  path: string;
   // In bytes, read from the file: missing when the file is gone.
   size?: number | null;
   // When the file last changed.
   updatedAt?: string | null;
-  // How many objects show the image. Missing when the API does not count it
-  // in a listing.
-  usedBy?: number | null;
+  // How many objects show the image.
+  usedBy: number;
   // Root-relative, ready for an `<img src>`.
   url: string;
 }
@@ -39,8 +38,8 @@ export interface Folder {
   id: number;
   imageCount: number;
   name: string;
-  // How many objects show one of its images, when the API counts it.
-  usedBy?: number | null;
+  // How many objects show one of its images.
+  usedBy: number;
 }
 
 export interface Filters {
@@ -110,36 +109,36 @@ export type UploadStatus =
   // `progress` from 0 to 1.
   | { kind: 'uploading'; overwrite: boolean; progress: number }
   // The folder holds an image of that name: the user picks what to do.
-  | { kind: 'conflict'; message: string }
+  | { kind: 'conflict' }
   | { kind: 'uploaded'; overwritten: boolean }
   | { kind: 'skipped' }
   | { kind: 'failed'; message: string };
-
-export interface UploadItem {
-  file: File;
-  id: string;
-  // An object URL of the file, for its thumbnail; revoked once the item goes.
-  previewUrl: string | null;
-  status: UploadStatus;
-}
-
-// What a conflict met from now on in the batch leads to: asking, or the
-// choice made once for all of them.
-export type ConflictPolicy = 'ask' | 'overwrite' | 'skip';
 
 export interface UploadTarget {
   comment: string;
   folderId: number;
 }
 
-export interface UploadState {
-  conflictPolicy: ConflictPolicy;
-  items: Array<UploadItem>;
-  // Where the batch under way goes; null before the first one starts.
+export interface UploadItem {
+  // What a conflict on the file leads to: asking, or the choice made once
+  // for all the files left.
+  conflictPolicy: 'ask' | 'overwrite' | 'skip';
+  file: File;
+  id: string;
+  // An object URL of the file, for its thumbnail; revoked once the item goes.
+  previewUrl: string | null;
+  status: UploadStatus;
+  // Where the file goes and the comment it gets, set when its batch starts:
+  // a later batch to another folder does not redirect it.
   target: UploadTarget | null;
 }
 
-// How the API answered the upload of one file.
+export interface UploadState {
+  items: Array<UploadItem>;
+}
+
+// How the API answered the upload of one file: a conflict is a name already
+// used in the folder, its message kept for when overwriting fails on it.
 export type UploadOutcome =
   | { kind: 'uploaded' }
   | { kind: 'conflict'; message: string }

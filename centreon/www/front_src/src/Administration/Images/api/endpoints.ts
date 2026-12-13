@@ -19,6 +19,14 @@ export const getFolderEndpoint = ({ id }: { id: number }): string =>
 
 export const synchronizationEndpoint = `${imagesEndpoint}/synchronization`;
 
+// Sent with the requests the API guards against cross-site posting: the
+// upload and the synchronization. A page of another site cannot set it
+// without the API's consent.
+export const sameSiteHeader = {
+  name: 'X-Requested-With',
+  value: 'XMLHttpRequest'
+};
+
 // Where the files are posted, one per request: see api/upload.ts.
 export const uploadEndpoint = `${imagesBaseEndpoint}${imagesEndpoint}`;
 
@@ -65,16 +73,16 @@ export const getImagesEndpoint = ({
     } as BuildListingEndpointParameters['parameters']
   });
 
-// Every folder the user sees, at most the largest page the API serves.
-export const maxFolders = 100;
+// The largest page of folders the API serves.
+export const foldersPageSize = 100;
 
-export const getFoldersEndpoint = (): string =>
+export const getFoldersEndpoint = (page: number): string =>
   buildListingEndpoint({
     apiFormat: 'JSON-LD',
     baseEndpoint: foldersEndpoint,
     parameters: {
-      limit: maxFolders,
-      page: 1,
+      limit: foldersPageSize,
+      page,
       sort: { name: 'asc' }
     } as BuildListingEndpointParameters['parameters']
   });

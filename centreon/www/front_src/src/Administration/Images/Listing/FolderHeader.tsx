@@ -18,7 +18,6 @@ import { usePermissions } from '../hooks/usePermissions';
 import type { FolderRow } from '../models';
 import {
   labelDeleteFolder,
-  labelDropHere,
   labelEmptyFolder,
   labelFolderActions,
   labelFolderImageCount,
@@ -88,7 +87,6 @@ const FolderHeader = ({ row }: Props): JSX.Element => {
       onDragLeave={() => setIsDropTarget(false)}
       onDragOver={dragOver}
       onDrop={drop}
-      title={canDrop ? t(labelDropHere, { name: folder.name }) : undefined}
     >
       <FolderOutlinedIcon className="text-text-secondary" fontSize="small" />
       <span className="shrink-0 font-bold text-text-primary">

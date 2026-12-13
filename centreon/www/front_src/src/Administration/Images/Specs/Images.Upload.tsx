@@ -1,23 +1,30 @@
-import { getRequestCalls, waitForRequest } from '@test-setup/api';
+import {
+  getRequestCalls,
+  interceptAPIRequest,
+  Method,
+  waitForRequest
+} from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { foldersEndpoint } from '../api/endpoints';
 import {
   labelBrowse,
   labelClearFinished,
   labelClose,
   labelCommentForAll,
+  labelFileTooLargeForServer,
   labelFolder,
   labelFolderExists,
   labelFolderName,
   labelNamePattern,
+  labelNameTaken,
   labelNewFolderOption,
-  labelOverwrite,
   labelReady,
   labelRefusedSize,
   labelRefusedType,
   labelReplaced,
-  labelSkip,
+  labelServerUnreachable,
   labelSkipped,
   labelUpload,
   labelUploaded,
@@ -27,10 +34,9 @@ import {
 import initialize, {
   createdFolderId,
   type InitializeProps,
-  uploadConflictMessage,
   uploadRefusedMessage
 } from './initialize';
-import { readMultipart } from './utils';
+import { newFolderResponse, readMultipart } from './utils';
 
 const image = (name: string, size = 100): File =>
   new File([new Uint8Array(size)], name, { type: 'image/png' });
@@ -142,7 +148,7 @@ export default () => {
       expect(fields.overwrite).toBeUndefined();
       expect(uploadedNames().sort()).toEqual(['a.png', 'b.png']);
 
-      await summary('2 uploaded, 0 replaced, 0 skipped, 0 failed');
+      await summary('Uploaded: 2, replaced: 0, skipped: 0, failed: 0');
       expect(within(fileRow('a.png')).getByText(labelUploaded)).toBeVisible();
       await waitFor(() => {
         expect(getRequestCalls('@getImages').length).toBeGreaterThan(
@@ -172,7 +178,7 @@ export default () => {
       ).toBeVisible();
       expect(within(fileRow('d.png')).getByText(labelWaiting)).toBeVisible();
 
-      await summary('4 uploaded, 0 replaced, 0 skipped, 0 failed');
+      await summary('Uploaded: 4, replaced: 0, skipped: 0, failed: 0');
       expect(within(panel()).queryAllByRole('progressbar')).toHaveLength(0);
     });
 
@@ -186,7 +192,127 @@ export default () => {
       expect(
         await within(panel()).findByText(uploadRefusedMessage)
       ).toBeVisible();
-      await summary('1 uploaded, 0 replaced, 0 skipped, 1 failed');
+      await summary('Uploaded: 1, replaced: 0, skipped: 0, failed: 1');
+      // Not a name taken: nothing to overwrite.
+      expect(
+        within(fileRow('bad.png')).queryByRole('button', {
+          name: 'Overwrite bad.png'
+        })
+      ).not.toBeInTheDocument();
+    });
+
+    it('tells when the web server refuses a file as too large, in HTML', async () => {
+      await openUploadPanel({ uploadTooLarge: ['huge.png'] });
+      await pickFolder('icons');
+      await pickFiles(image('huge.png'));
+
+      await user.click(uploadButton(1));
+
+      expect(
+        await within(fileRow('huge.png')).findByText(labelFileTooLargeForServer)
+      ).toBeVisible();
+      await summary('Uploaded: 0, replaced: 0, skipped: 0, failed: 1');
+    });
+
+    it('tells when the server cannot be reached', async () => {
+      await openUploadPanel({ uploadUnreachable: ['lost.png'] });
+      await pickFolder('icons');
+      await pickFiles(image('lost.png'));
+
+      await user.click(uploadButton(1));
+
+      expect(
+        await within(fileRow('lost.png')).findByText(labelServerUnreachable)
+      ).toBeVisible();
+      await summary('Uploaded: 0, replaced: 0, skipped: 0, failed: 1');
+    });
+
+    it('keeps a file in conflict going to the folder of its own batch', async () => {
+      await openUploadPanel({ uploadConflicts: ['a.png'] });
+      await pickFolder('icons');
+      await pickFiles(image('a.png'));
+      await user.click(uploadButton(1));
+      expect(
+        await within(fileRow('a.png')).findByText(labelNameTaken)
+      ).toBeVisible();
+
+      // A second batch, to another folder, while the first one waits.
+      await pickFolder('logos');
+      await pickFiles(image('b.png'));
+      await user.click(uploadButton(1));
+      expect(
+        await within(fileRow('b.png')).findByText(labelUploaded)
+      ).toBeVisible();
+
+      await user.click(
+        within(fileRow('a.png')).getByRole('button', {
+          name: 'Overwrite a.png'
+        })
+      );
+
+      expect(
+        await within(fileRow('a.png')).findByText(labelReplaced)
+      ).toBeVisible();
+      const sent = getRequestCalls('@uploadImage').map(({ request }) =>
+        readMultipart(request.body)
+      );
+      expect(
+        sent.map(({ file, folder_id, overwrite }) => [
+          file,
+          folder_id,
+          overwrite
+        ])
+      ).toEqual([
+        ['a.png', '2', undefined],
+        ['b.png', '1', undefined],
+        ['a.png', '2', 'true']
+      ]);
+    });
+
+    it('keeps what was picked and typed when the first folder is created', async () => {
+      await openUploadPanel({ noFolders: true });
+
+      await user.type(
+        within(panel()).getByLabelText(labelFolderName),
+        'new_folder'
+      );
+      await user.type(
+        within(panel()).getByLabelText(labelCommentForAll),
+        'Brand'
+      );
+      // Once created, the folder is listed.
+      interceptAPIRequest({
+        alias: 'getFoldersAfterCreation',
+        method: Method.GET,
+        path: `**${foldersEndpoint}?**`,
+        response: newFolderResponse
+      });
+      await pickFiles(image('a.png'));
+      await user.click(uploadButton(1));
+
+      await waitForRequest('@createFolder');
+      await waitForRequest('@getFoldersAfterCreation');
+      await summary('Uploaded: 1, replaced: 0, skipped: 0, failed: 0');
+      expect(within(panel()).getByLabelText(labelFolder)).toHaveValue(
+        'new_folder'
+      );
+      expect(within(panel()).getByLabelText(labelCommentForAll)).toHaveValue(
+        'Brand'
+      );
+    });
+
+    it('takes the focus when it opens, and gives it back when it closes', async () => {
+      const uploadPanel = await openUploadPanel();
+
+      await waitFor(() => {
+        expect(uploadPanel).toHaveFocus();
+      });
+
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: labelUpload })).toHaveFocus();
+      });
     });
 
     it('asks what to do with a file whose name is taken, overwriting or skipping it', async () => {
@@ -197,16 +323,18 @@ export default () => {
       await user.click(uploadButton(3));
 
       expect(
-        await within(fileRow('a.png')).findByText(uploadConflictMessage)
+        await within(fileRow('a.png')).findByText(labelNameTaken)
       ).toBeVisible();
       expect(
-        await within(fileRow('b.png')).findByText(uploadConflictMessage)
+        await within(fileRow('b.png')).findByText(labelNameTaken)
       ).toBeVisible();
       // The batch waits for the choices.
-      expect(within(panel()).queryByRole('status')).not.toBeInTheDocument();
+      expect(within(panel()).getByRole('status')).toBeEmptyDOMElement();
 
       await user.click(
-        within(fileRow('a.png')).getByRole('button', { name: labelOverwrite })
+        within(fileRow('a.png')).getByRole('button', {
+          name: 'Overwrite a.png'
+        })
       );
 
       await waitFor(() => {
@@ -221,11 +349,11 @@ export default () => {
       ).toBeVisible();
 
       await user.click(
-        within(fileRow('b.png')).getByRole('button', { name: labelSkip })
+        within(fileRow('b.png')).getByRole('button', { name: 'Skip b.png' })
       );
 
       expect(within(fileRow('b.png')).getByText(labelSkipped)).toBeVisible();
-      await summary('1 uploaded, 1 replaced, 1 skipped, 0 failed');
+      await summary('Uploaded: 1, replaced: 1, skipped: 1, failed: 0');
       expect(getRequestCalls('@uploadImage')).toHaveLength(4);
     });
 
@@ -241,7 +369,7 @@ export default () => {
         })
       );
 
-      await summary('0 uploaded, 2 replaced, 0 skipped, 0 failed');
+      await summary('Uploaded: 0, replaced: 2, skipped: 0, failed: 0');
       expect(
         getRequestCalls('@uploadImage')
           .map(({ request }) => readMultipart(request.body).overwrite)
@@ -268,7 +396,7 @@ export default () => {
       );
 
       // The fourth file, sent once a slot freed, is skipped without asking.
-      await summary('0 uploaded, 0 replaced, 4 skipped, 0 failed');
+      await summary('Uploaded: 0, replaced: 0, skipped: 4, failed: 0');
       expect(getRequestCalls('@uploadImage')).toHaveLength(4);
     });
 
@@ -291,7 +419,7 @@ export default () => {
       expect(
         readMultipart(getRequestCalls('@uploadImage')[0].request.body).folder_id
       ).toBe(String(createdFolderId));
-      await summary('1 uploaded, 0 replaced, 0 skipped, 0 failed');
+      await summary('Uploaded: 1, replaced: 0, skipped: 0, failed: 0');
     });
 
     it('checks the name of a new folder as it is typed, and says when it exists', async () => {
@@ -334,7 +462,7 @@ export default () => {
       ).not.toBeInTheDocument();
 
       await user.click(uploadButton(1));
-      await summary('1 uploaded, 0 replaced, 0 skipped, 0 failed');
+      await summary('Uploaded: 1, replaced: 0, skipped: 0, failed: 0');
 
       await user.click(
         within(panel()).getByRole('button', { name: labelClearFinished })

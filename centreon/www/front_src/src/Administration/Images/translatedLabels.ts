@@ -26,7 +26,7 @@ export const labelDeleteSelection = 'Delete ({{count}})';
 export const labelPreview = 'Preview';
 export const labelName = 'Name';
 export const labelSize = 'Size';
-export const labelModified = 'Modified';
+export const labelModified = 'Last modified';
 export const labelComment = 'Comment';
 export const labelUsedBy = 'Used by';
 export const labelActions = 'Actions';
@@ -43,7 +43,6 @@ export const labelFolderActions = 'Actions on folder {{name}}';
 export const labelRenameFolder = 'Edit folder';
 export const labelDeleteFolder = 'Delete folder';
 export const labelEmptyFolder = 'This folder is empty';
-export const labelDropHere = 'Drop to move the image into {{name}}';
 
 // Row actions
 export const labelMoveImage = 'Move image';
@@ -110,7 +109,7 @@ export const labelSynchronizeTitle = 'Synchronize the images?';
 export const labelSynchronizeDescription =
   'The image folders on the server are scanned: the images copied there without Centreon are added, and the images whose file is gone are removed.';
 export const labelSynchronizationDone =
-  'Synchronization done: {{foldersAdded}} folders added, {{imagesAdded}} images added, {{imagesRemoved}} images removed, {{filesSkipped}} files skipped';
+  'Synchronization done. Folders added: {{foldersAdded}}, images added: {{imagesAdded}}, images removed: {{imagesRemoved}}, files skipped: {{filesSkipped}}';
 
 // Panel
 export const labelClose = 'Close';
@@ -148,13 +147,15 @@ export const labelFileTooLargeForServer =
 export const labelServerUnreachable =
   'The server could not be reached: check your connection and try again';
 export const labelOverwrite = 'Overwrite';
+export const labelOverwriteFile = 'Overwrite {{name}}';
 export const labelSkip = 'Skip';
+export const labelSkipFile = 'Skip {{name}}';
 export const labelOverwriteAll = 'Overwrite all ({{count}})';
 export const labelSkipAll = 'Skip all ({{count}})';
 export const labelConflictsPending =
   'Images with these names already exist in the folder';
 export const labelUploadSummary =
-  '{{uploaded}} uploaded, {{overwritten}} replaced, {{skipped}} skipped, {{failed}} failed';
+  'Uploaded: {{uploaded}}, replaced: {{overwritten}}, skipped: {{skipped}}, failed: {{failed}}';
 export const labelFolderExists = 'A folder with this name already exists';
 export const labelFileList = 'Files to upload';
 
@@ -167,6 +168,7 @@ export const labelCopyUrl = 'Copy the URL';
 export const labelUrlCopied = 'URL copied';
 export const labelCopyFailed = 'The URL could not be copied';
 export const labelUsage = 'Usage';
+export const labelUsageCount = '{{kind}}: {{count}}';
 export const labelImageUpdated = 'Image updated';
 export const labelNameTaken =
   'An image with this name already exists in this folder';

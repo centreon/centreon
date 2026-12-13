@@ -7,11 +7,12 @@ import {
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { interceptAPIRequest, interceptRequest, Method } from '@test-setup/api';
+import { worker } from '@test-setup/mswWorker';
 import { render } from '@test-setup/render';
 import type { RenderResult } from '@testing-library/react';
 import i18next from 'i18next';
 import { createStore, Provider } from 'jotai';
-import { delay, HttpResponse } from 'msw';
+import { delay, HttpResponse, http } from 'msw';
 import { initReactI18next } from 'react-i18next';
 import { BrowserRouter as Router } from 'react-router';
 
@@ -21,6 +22,7 @@ import {
   getFolderEndpoint,
   getImageEndpoint,
   imagesEndpoint,
+  sameSiteHeader,
   synchronizationEndpoint
 } from '../api/endpoints';
 import { filtersAtom, panelWidthAtom, selectedColumnIdsAtom } from '../atoms';
@@ -39,6 +41,7 @@ import {
   foldersResponse,
   imagesResponse,
   logoDetails,
+  manyFoldersPages,
   manyImagesResponse,
   readMultipart,
   synchronizationResponse
@@ -59,6 +62,8 @@ export interface InitializeProps {
   // The images whose move the API refuses (403).
   moveFails?: Array<number>;
   noFolders?: boolean;
+  // 102 folders, on two pages.
+  manyFolders?: boolean;
   // The width the panel was left at.
   storedPanelWidth?: number;
   storedFilters?: Partial<Filters>;
@@ -73,6 +78,10 @@ export interface InitializeProps {
   uploadDelay?: number;
   // The files the API refuses (422).
   uploadFails?: Array<string>;
+  // The files the web server refuses as too large (413, in HTML).
+  uploadTooLarge?: Array<string>;
+  // The files whose upload gets no answer.
+  uploadUnreachable?: Array<string>;
 }
 
 export const moveRefusedMessage = 'You are not allowed to access this folder.';
@@ -82,7 +91,9 @@ export const uploadConflictMessage =
   'An image with this name already exists in this folder.';
 export const createdFolderId = 7;
 
-// A deletion answers 204, without a body.
+export const missingHeaderMessage = 'Cross-site request refused.';
+
+// A deletion or an edit answers 204, without a body.
 const noContent = (): Response => new HttpResponse(null, { status: 204 });
 
 const initialize = ({
@@ -95,6 +106,7 @@ const initialize = ({
   many = false,
   moveFails = [],
   noFolders = false,
+  manyFolders = false,
   selectedColumns,
   storedFilters,
   storedPanelWidth,
@@ -102,7 +114,9 @@ const initialize = ({
   updateConflict = false,
   uploadConflicts = [],
   uploadDelay = 0,
-  uploadFails = []
+  uploadFails = [],
+  uploadTooLarge = [],
+  uploadUnreachable = []
 }: InitializeProps = {}): RenderResult => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
@@ -152,12 +166,24 @@ const initialize = ({
     statusCode: listFails ? 500 : 200
   });
 
-  interceptAPIRequest({
-    alias: 'getFolders',
-    method: Method.GET,
-    path: `**${foldersEndpoint}?**`,
-    response: isEmpty || noFolders ? emptyFoldersResponse : foldersResponse
-  });
+  interceptRequest(
+    Method.GET,
+    `**${foldersEndpoint}?**`,
+    ({ request }) => {
+      if (isEmpty || noFolders) {
+        return HttpResponse.json(emptyFoldersResponse);
+      }
+
+      if (!manyFolders) {
+        return HttpResponse.json(foldersResponse);
+      }
+
+      const page = Number(request.url.searchParams.get('page'));
+
+      return HttpResponse.json(manyFoldersPages[page - 1]);
+    },
+    'getFolders'
+  );
 
   interceptAPIRequest({
     alias: 'getImage10',
@@ -196,17 +222,26 @@ const initialize = ({
       `deleteImage${id}`
     );
 
-    interceptAPIRequest({
-      alias: `patchImage${id}`,
-      method: Method.PATCH,
-      path: `**${getImageEndpoint({ id })}`,
-      response: moveFails.includes(id)
-        ? { code: 403, message: moveRefusedMessage }
-        : updateConflict
-          ? { code: 409, message: uploadConflictMessage }
-          : { ...logoDetails, id },
-      statusCode: moveFails.includes(id) ? 403 : updateConflict ? 409 : 200
-    });
+    interceptRequest(
+      Method.PATCH,
+      `**${getImageEndpoint({ id })}`,
+      () => {
+        if (moveFails.includes(id)) {
+          return HttpResponse.json(
+            { code: 403, message: moveRefusedMessage },
+            { status: 403 }
+          );
+        }
+
+        return updateConflict
+          ? HttpResponse.json(
+              { code: 409, message: uploadConflictMessage },
+              { status: 409 }
+            )
+          : noContent();
+      },
+      `patchImage${id}`
+    );
   });
 
   interceptRequest(
@@ -217,6 +252,17 @@ const initialize = ({
 
       if (uploadDelay > 0) {
         await delay(uploadDelay);
+      }
+
+      if (uploadTooLarge.includes(fields.file)) {
+        return new HttpResponse(
+          '<html><body><h1>413 Request Entity Too Large</h1></body></html>',
+          { headers: { 'Content-Type': 'text/html' }, status: 413 }
+        );
+      }
+
+      if (uploadUnreachable.includes(fields.file)) {
+        return HttpResponse.error();
       }
 
       if (uploadFails.includes(fields.file)) {
@@ -238,7 +284,7 @@ const initialize = ({
 
       return HttpResponse.json(
         { ...darkLogoDetails, id: 99, path: fields.file },
-        { status: fields.overwrite === 'true' ? 200 : 201 }
+        { status: 201 }
       );
     },
     'uploadImage'
@@ -255,15 +301,18 @@ const initialize = ({
   });
 
   [1, 2, 3].forEach((id) => {
-    interceptAPIRequest({
-      alias: `patchFolder${id}`,
-      method: Method.PATCH,
-      path: `**${getFolderEndpoint({ id })}`,
-      response: folderConflict
-        ? { code: 409, message: 'This folder already exists.' }
-        : { id, image_count: 0, name: 'renamed' },
-      statusCode: folderConflict ? 409 : 200
-    });
+    interceptRequest(
+      Method.PATCH,
+      `**${getFolderEndpoint({ id })}`,
+      () =>
+        folderConflict
+          ? HttpResponse.json(
+              { code: 409, message: 'This folder already exists.' },
+              { status: 409 }
+            )
+          : noContent(),
+      `patchFolder${id}`
+    );
     interceptRequest(
       Method.DELETE,
       `**${getFolderEndpoint({ id })}`,
@@ -278,6 +327,21 @@ const initialize = ({
     path: `**${synchronizationEndpoint}`,
     response: synchronizationResponse
   });
+
+  // As the API: the upload and the synchronization are refused without the
+  // header that a page of another site cannot set. Checked before the mocks
+  // above, which answer the requests that carry it.
+  const requireSameSiteHeader = ({ request }: { request: Request }) =>
+    request.headers.get(sameSiteHeader.name) === sameSiteHeader.value
+      ? undefined
+      : HttpResponse.json(
+          { code: 403, message: missingHeaderMessage },
+          { status: 403 }
+        );
+  worker.use(
+    http.post(`*${imagesEndpoint}`, requireSameSiteHeader),
+    http.post(`*${synchronizationEndpoint}`, requireSameSiteHeader)
+  );
 
   // A client of its own, so no cache leaks from one test to the next.
   const queryClient = new QueryClient({

@@ -21,7 +21,6 @@ import { deleteImagesDialogAtom } from '../atoms';
 import Checkerboard from '../Checkerboard';
 import { imageQueryKey, useImage } from '../hooks/useImage';
 import { usePermissions } from '../hooks/usePermissions';
-import type { ImageDetails as ImageDetailsModel } from '../models';
 import {
   labelComment,
   labelCopyFailed,
@@ -39,6 +38,7 @@ import {
   labelUrl,
   labelUrlCopied,
   labelUsage,
+  labelUsageCount,
   labelUsageDashboardThumbnail,
   labelUsageHostCategoryIcon,
   labelUsageHostGroupIcon,
@@ -50,7 +50,7 @@ import {
   labelUsageServiceIcon,
   labelUsageServiceSeverityIcon
 } from '../translatedLabels';
-import { formatSize, getFileName } from '../utils';
+import { formatSize, getDisplayUrl } from '../utils';
 import EditImageForm from './EditImageForm';
 
 // The kinds of objects the API counts; another kind shows as named.
@@ -67,11 +67,6 @@ const usageLabels: Record<string, string> = {
   service_severity_icon: labelUsageServiceSeverityIcon
 };
 
-// How many objects show the image: as the API counts them in all, or the sum
-// of its counts by kind.
-export const getUsedBy = ({ usages, usedBy }: ImageDetailsModel): number =>
-  usedBy ?? usages.reduce((total, { count }) => total + count, 0);
-
 const Fact = ({
   children,
   label
@@ -79,7 +74,7 @@ const Fact = ({
   children: ReactNode;
   label: string;
 }): JSX.Element => (
-  <div className="grid grid-cols-[8rem_1fr] items-baseline gap-3">
+  <div className="grid grid-cols-[--spacing(32)_1fr] items-baseline gap-3">
     <dt className="text-sm text-text-secondary">{label}</dt>
     <dd className="m-0 min-w-0 break-words text-text-primary">{children}</dd>
   </div>
@@ -126,10 +121,10 @@ const ImageDetails = ({ imageId }: Props): JSX.Element => {
     );
   }
 
-  const fileName = getFileName(image);
+  const fileName = image.path;
   // The URL users paste elsewhere: absolute.
   const absoluteUrl = new URL(image.url, window.location.origin).href;
-  const usedBy = getUsedBy(image);
+  const { usedBy } = image;
 
   return (
     <div className="flex flex-col gap-6 p-5">
@@ -146,7 +141,7 @@ const ImageDetails = ({ imageId }: Props): JSX.Element => {
               width: event.currentTarget.naturalWidth
             })
           }
-          src={image.url}
+          src={getDisplayUrl(image)}
         />
       </Checkerboard>
       <dl className="m-0 flex flex-col gap-2">
@@ -187,7 +182,11 @@ const ImageDetails = ({ imageId }: Props): JSX.Element => {
                 .filter(({ count }) => count > 0)
                 .map(({ count, kind }) => (
                   <li key={kind}>
-                    {usageLabels[kind] ? t(usageLabels[kind]) : kind}: {count}
+                    {t(labelUsageCount, {
+                      count,
+                      interpolation: { escapeValue: false },
+                      kind: usageLabels[kind] ? t(usageLabels[kind]) : kind
+                    })}
                   </li>
                 ))}
             </ul>
@@ -207,7 +206,7 @@ const ImageDetails = ({ imageId }: Props): JSX.Element => {
               isDanger
               onClick={() =>
                 openDeleteDialog({
-                  images: [{ ...image, usedBy }],
+                  images: [image],
                   isOpen: true
                 })
               }

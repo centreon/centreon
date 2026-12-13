@@ -11,7 +11,9 @@ import { toIntlLocale } from '../../shared/dates';
 import Checkerboard from '../Checkerboard';
 import type { RefusalReason, UploadItem } from '../models';
 import {
+  labelNameTaken,
   labelOverwrite,
+  labelOverwriteFile,
   labelReady,
   labelRefusedEmpty,
   labelRefusedSize,
@@ -19,6 +21,7 @@ import {
   labelRemoveFile,
   labelReplaced,
   labelSkip,
+  labelSkipFile,
   labelSkipped,
   labelUploaded,
   labelUploading,
@@ -74,9 +77,13 @@ const UploadItemRow = ({ item, onRemove, onResolve }: Props): JSX.Element => {
       case 'conflict':
         return (
           <span className="flex flex-col gap-1">
-            <span>{status.message}</span>
+            <span>{t(labelNameTaken)}</span>
             <span className="flex gap-2">
               <Button
+                aria-label={t(labelOverwriteFile, {
+                  interpolation,
+                  name: file.name
+                })}
                 onClick={() => onResolve('overwrite')}
                 size="small"
                 variant="secondary"
@@ -84,6 +91,10 @@ const UploadItemRow = ({ item, onRemove, onResolve }: Props): JSX.Element => {
                 {t(labelOverwrite)}
               </Button>
               <Button
+                aria-label={t(labelSkipFile, {
+                  interpolation,
+                  name: file.name
+                })}
                 onClick={() => onResolve('skip')}
                 size="small"
                 variant="ghost"

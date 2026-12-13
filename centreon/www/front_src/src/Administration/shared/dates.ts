@@ -24,19 +24,16 @@ export const toIntlLocale = (locale?: string | null): string => {
 };
 
 interface RelativeTimeParameters {
-  // Whether a date ahead of the clock reads as such ("in 2 hr."), as the
-  // start of a downtime to come. Otherwise it reads as now: a clock slightly
-  // behind the server's must not make a comment written in the future.
-  allowFuture?: boolean;
   date: Date | string;
   locale: string;
   now: number;
 }
 
-// "5 min. ago", "il y a 2 h", "yesterday", "in 3 days"; under a minute reads
-// as "now". Null for a date that cannot be read.
+// "5 min. ago", "il y a 2 h", "yesterday"; under a minute reads as "now",
+// and so does a date ahead of the clock: a browser clock slightly behind the
+// server's must not date a file in the future. Null for a date that cannot
+// be read.
 export const toRelativeTime = ({
-  allowFuture = false,
   date,
   locale,
   now
@@ -50,11 +47,7 @@ export const toRelativeTime = ({
     numeric: 'auto',
     style: 'short'
   });
-  const aheadInSeconds = (time - now) / 1000;
-  const isAhead = allowFuture && aheadInSeconds > 0;
-  const distanceInSeconds = isAhead
-    ? aheadInSeconds
-    : Math.max(0, -aheadInSeconds);
+  const distanceInSeconds = Math.max(0, (now - time) / 1000);
   const unit = units.find(([, length]) => distanceInSeconds >= length);
 
   if (!unit) {
@@ -63,5 +56,5 @@ export const toRelativeTime = ({
 
   const count = Math.floor(distanceInSeconds / unit[1]);
 
-  return format.format(isAhead ? count : -count, unit[0]);
+  return format.format(-count, unit[0]);
 };

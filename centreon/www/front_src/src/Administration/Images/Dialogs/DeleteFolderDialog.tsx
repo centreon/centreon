@@ -3,6 +3,7 @@ import { Typography } from '@mui/material';
 import { useSnackbar } from '@centreon/ui';
 import { Modal } from '@centreon/ui/components';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 
@@ -10,9 +11,12 @@ import {
   deleteFolderDialogAtom,
   filtersAtom,
   pageAtom,
+  panelAtom,
   selectedImagesAtom
 } from '../atoms';
 import { useFolderMutations } from '../hooks/useFolderMutations';
+import { imageQueryKey } from '../hooks/useImage';
+import type { ImageDetails } from '../models';
 import {
   labelCancel,
   labelDelete,
@@ -34,6 +38,8 @@ const DeleteFolderDialog = (): JSX.Element => {
   const [filters, setFilters] = useAtom(filtersAtom);
   const [page, setPage] = useAtom(pageAtom);
   const [selected, setSelected] = useAtom(selectedImagesAtom);
+  const [panel, setPanel] = useAtom(panelAtom);
+  const queryClient = useQueryClient();
   const { deleteFolder, isMutating } = useFolderMutations();
 
   const imageCount = folder?.imageCount ?? 0;
@@ -46,9 +52,18 @@ const DeleteFolderDialog = (): JSX.Element => {
       return;
     }
 
+    // The image the panel shows, as last loaded: it goes with its folder.
+    const shownImage =
+      panel.mode === 'details'
+        ? queryClient.getQueryData<ImageDetails>([imageQueryKey, panel.imageId])
+        : undefined;
+
     const { error } = await deleteFolder(folder.id);
 
     if (!error) {
+      if (shownImage?.folder.id === folder.id) {
+        setPanel({ mode: 'closed' });
+      }
       showSuccessMessage(t(labelFolderDeleted));
       setSelected(selected.filter((image) => image.folder.id !== folder.id));
       // A filter on the folder gone would show nothing.
