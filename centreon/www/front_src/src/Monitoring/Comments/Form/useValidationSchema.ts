@@ -1,15 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { array, bool, object, type Schema, string } from 'yup';
 
-import type { CommentFormValues } from '../models';
 import {
   labelCommentTooLong,
-  labelRequired,
-  labelResourcesRequired
-} from '../translatedLabels';
-
-// Mirrors CommentText::MAX_LENGTH on the server.
-export const commentMaxLength = 4096;
+  labelRequired
+} from '../../shared/translatedLabels';
+import { commentMaxLength } from '../../shared/utils';
+import type { CommentFormValues } from '../models';
+import { labelResourcesRequired } from '../translatedLabels';
 
 // What the API checks too: it stays the authority, this only spares a request
 // it would refuse.

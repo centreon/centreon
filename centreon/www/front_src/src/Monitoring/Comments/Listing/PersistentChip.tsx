@@ -14,7 +14,7 @@ const PersistentChip = ({ row }: ComponentColumnProps): JSX.Element => {
     <span
       className={`inline-flex h-6 items-center rounded-sm px-2 text-xs font-medium ${
         persistent
-          ? 'bg-primary-light text-primary-main'
+          ? 'bg-primary-light text-primary-main dark:bg-primary-dark dark:text-text-primary'
           : 'border border-divider text-text-secondary'
       }`}
       data-persistent={persistent}

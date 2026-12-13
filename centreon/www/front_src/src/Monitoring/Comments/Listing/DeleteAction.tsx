@@ -25,7 +25,7 @@ const DeleteAction = ({ row }: ComponentColumnProps): JSX.Element | null => {
     <IconButton
       ariaLabel={t(labelDeleteComment)}
       dataTestid={`delete-comment-${comment.id}`}
-      onClick={() => openDeleteDialog({ comments: [comment], isOpen: true })}
+      onClick={() => openDeleteDialog({ isOpen: true, items: [comment] })}
       size="small"
       title={t(labelDeleteComment)}
     >

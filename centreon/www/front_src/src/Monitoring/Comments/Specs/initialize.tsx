@@ -34,6 +34,7 @@ import {
   commentsResponse,
   emptyCommentsResponse,
   hostChoicesResponse,
+  resolvedHostResponse,
   serviceChoicesResponse
 } from './utils';
 
@@ -46,6 +47,8 @@ interface Props {
   canWrite?: boolean;
   // The comments whose delete the API refuses.
   deleteFails?: Array<number>;
+  // The comments whose delete the API forbids (403).
+  deleteForbidden?: Array<number>;
   // The comments already gone, whose delete the API answers 404.
   deleteGone?: Array<number>;
   // The rights arrive after the page shows, as on a full page load.
@@ -65,6 +68,8 @@ interface Props {
 
 export const deleteRefusedMessage =
   'The commands could not be handed to the engines.';
+export const deleteForbiddenMessage =
+  'You are not allowed to delete this comment.';
 export const addRefusedMessage =
   'One or more resources do not exist or are not accessible.';
 
@@ -74,6 +79,7 @@ const initialize = ({
   canCommentServices = true,
   canWrite = true,
   deleteFails = [],
+  deleteForbidden = [],
   deleteGone = [],
   permissionsArriveLater = false,
   storedFilters,
@@ -147,6 +153,23 @@ const initialize = ({
     response: hostChoicesResponse
   });
 
+  // The host selector looked up by exact id, as deep links do: host 10 is
+  // known, host 99 is not (or is out of the user's sight).
+  interceptAPIRequest({
+    alias: 'resolveHost',
+    method: Method.GET,
+    path: `**${commentHostsEndpoint}?**`,
+    query: { name: 'id', value: '10' },
+    response: resolvedHostResponse
+  });
+  interceptAPIRequest({
+    alias: 'resolveUnknownHost',
+    method: Method.GET,
+    path: `**${commentHostsEndpoint}?**`,
+    query: { name: 'id', value: '99' },
+    response: emptyCommentsResponse
+  });
+
   interceptAPIRequest({
     alias: 'getServiceChoices',
     method: Method.GET,
@@ -157,9 +180,11 @@ const initialize = ({
   [1, 2, 3].forEach((id) => {
     const statusCode = deleteFails.includes(id)
       ? 503
-      : deleteGone.includes(id)
-        ? 404
-        : 202;
+      : deleteForbidden.includes(id)
+        ? 403
+        : deleteGone.includes(id)
+          ? 404
+          : 202;
 
     interceptAPIRequest({
       alias: `deleteComment${id}`,
@@ -168,9 +193,11 @@ const initialize = ({
       response:
         statusCode === 503
           ? { code: 0, message: deleteRefusedMessage }
-          : statusCode === 404
-            ? { code: 404, message: 'Comment not found.' }
-            : undefined,
+          : statusCode === 403
+            ? { code: 403, message: deleteForbiddenMessage }
+            : statusCode === 404
+              ? { code: 404, message: 'Comment not found.' }
+              : undefined,
       statusCode
     });
   });

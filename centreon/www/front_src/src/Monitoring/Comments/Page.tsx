@@ -7,10 +7,11 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { equals, isNil } from 'ramda';
 import { useTranslation } from 'react-i18next';
 
+import LoadFailure from '../shared/Listing/LoadFailure';
 import { filtersAtom, isAddModalOpenAtom } from './atoms';
 import AddCommentModal from './Form/AddCommentModal';
-import { useAddFormDeepLink } from './hooks/useAddFormDeepLink';
-import { useComments } from './hooks/useComments';
+import { useCommentFormDeepLink } from './hooks/useCommentFormDeepLink';
+import { commentsQueryKey, useComments } from './hooks/useComments';
 import { usePermissions } from './hooks/usePermissions';
 import DeleteDialog from './Listing/DeleteDialog';
 import Listing from './Listing/Listing';
@@ -18,6 +19,7 @@ import {
   labelAddComment,
   labelComments,
   labelCommentsDescription,
+  labelLoadFailed,
   labelLoadingFailed,
   labelNoComment,
   labelNoCommentDescription
@@ -30,8 +32,8 @@ const Page = (): JSX.Element => {
   const filters = useAtomValue(filtersAtom);
   const setIsAddModalOpen = useSetAtom(isAddModalOpenAtom);
 
-  const { data, hasFailed, isLoading } = useComments();
-  useAddFormDeepLink();
+  const { data, hasFailed, isFetching, isLoading } = useComments();
+  useCommentFormDeepLink();
 
   // The empty state only for an unfiltered, successful empty answer: a filter
   // matching nothing keeps the listing so that it can be changed, and after a
@@ -45,6 +47,16 @@ const Page = (): JSX.Element => {
   const renderBody = (): JSX.Element => {
     if (isNil(data) && isLoading) {
       return <LoadingSkeleton />;
+    }
+
+    if (isNil(data) && hasFailed) {
+      return (
+        <LoadFailure
+          isFetching={isFetching}
+          label={labelLoadFailed}
+          queryKey={commentsQueryKey}
+        />
+      );
     }
 
     if (isEmptyPage) {
@@ -89,8 +101,9 @@ const Page = (): JSX.Element => {
         {/* Rendered even when empty: the body gives its first child a row sized
             to its content; the table taking that row would lose its height. */}
         <div>
-          {/* A failed refresh keeps the last comments on screen: say they may be out of date. */}
-          {hasFailed && (
+          {/* After a failed refresh, the comments shown are those of the last
+              successful load. */}
+          {hasFailed && !isNil(data) && (
             <Alert
               className="mb-2"
               data-testid="comments-loading-failed"

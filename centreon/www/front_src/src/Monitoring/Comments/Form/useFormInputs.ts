@@ -2,38 +2,27 @@ import { type Group, type InputProps, InputType } from '@centreon/ui';
 
 import { useTranslation } from 'react-i18next';
 
-import { hostChoicesDecoder, serviceChoicesDecoder } from '../api/decoders';
 import {
-  commentHostsEndpoint,
-  commentServicesEndpoint,
-  monitoringBaseEndpoint
-} from '../api/endpoints';
-import { usePermissions } from '../hooks/usePermissions';
+  namedChoicesDecoder,
+  serviceChoicesDecoder
+} from '../../shared/api/decoders';
+import { connectedSelector } from '../../shared/Form/connectedSelector';
 import {
   labelComment,
-  labelCommentText,
-  labelKeepOnRestart,
-  labelSelectHosts,
-  labelSelectServices
-} from '../translatedLabels';
+  labelHosts,
+  labelServices
+} from '../../shared/translatedLabels';
+import {
+  commentHostsEndpoint,
+  commentServicesEndpoint
+} from '../api/endpoints';
+import { usePermissions } from '../hooks/usePermissions';
+import { labelKeepOnRestart } from '../translatedLabels';
 
 interface FormInputs {
   groups: Array<Group>;
   inputs: Array<InputProps>;
 }
-
-const selector = (endpoint: string, decoder: unknown, queryKey: string) => ({
-  additionalConditionParameters: [],
-  baseEndpoint: monitoringBaseEndpoint,
-  chipColor: 'primary',
-  customQueryParameters: [],
-  decoder,
-  endpoint,
-  filterKey: 'name',
-  limitTags: 10,
-  queryKey,
-  useNewAPIFormat: true
-});
 
 export const useFormInputs = (): FormInputs => {
   const { t } = useTranslation();
@@ -48,15 +37,15 @@ export const useFormInputs = (): FormInputs => {
     ...(canCommentHosts
       ? [
           {
-            connectedAutocomplete: selector(
+            connectedAutocomplete: connectedSelector(
               commentHostsEndpoint,
-              hostChoicesDecoder,
+              namedChoicesDecoder,
               'comment-form-hosts'
             ),
-            dataTestId: labelSelectHosts,
+            dataTestId: labelHosts,
             fieldName: 'hosts',
             group,
-            label: t(labelSelectHosts),
+            label: t(labelHosts),
             type: InputType.MultiConnectedAutocomplete
           } as InputProps
         ]
@@ -64,15 +53,15 @@ export const useFormInputs = (): FormInputs => {
     ...(canCommentServices
       ? [
           {
-            connectedAutocomplete: selector(
+            connectedAutocomplete: connectedSelector(
               commentServicesEndpoint,
               serviceChoicesDecoder,
               'comment-form-services'
             ),
-            dataTestId: labelSelectServices,
+            dataTestId: labelServices,
             fieldName: 'services',
             group,
-            label: t(labelSelectServices),
+            label: t(labelServices),
             type: InputType.MultiConnectedAutocomplete
           } as InputProps
         ]
@@ -91,10 +80,10 @@ export const useFormInputs = (): FormInputs => {
     inputs: [
       ...resourceInputs,
       {
-        dataTestId: labelCommentText,
+        dataTestId: labelComment,
         fieldName: 'text',
         group,
-        label: t(labelCommentText),
+        label: t(labelComment),
         required: true,
         text: { multilineRows: 4 },
         type: InputType.Text

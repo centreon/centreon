@@ -1,12 +1,11 @@
 import { type ComponentColumnProps, getUserInitials } from '@centreon/ui';
 
-import type { Comment } from '../models';
 import { emptyCellValue } from './emptyCellValue';
 
 // The author's name after a badge of their initials, drawn as in the user
-// menu. A comment may have no author.
+// menu. A comment or a downtime may have no author.
 const AuthorChip = ({ row }: ComponentColumnProps): JSX.Element => {
-  const { author } = row as unknown as Comment;
+  const { author } = row as { author?: string | null };
 
   if (!author) {
     return <span>{emptyCellValue}</span>;

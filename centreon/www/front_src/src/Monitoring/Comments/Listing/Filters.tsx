@@ -1,54 +1,37 @@
 import { Typography } from '@mui/material';
 
-import { Checkbox, TextField } from '@centreon/ui';
+import { Checkbox } from '@centreon/ui';
 import { Button } from '@centreon/ui/components';
 
 import { useAtom, useSetAtom } from 'jotai';
 import { equals } from 'ramda';
 import { useTranslation } from 'react-i18next';
 
-import { filtersAtom, filtersVersionAtom, pageAtom } from '../atoms';
-import type { Filters as FiltersModel, ResourceType } from '../models';
+import TextFilterField from '../../shared/Listing/TextFilterField';
+import type { ResourceType } from '../../shared/models';
 import {
   labelAuthor,
   labelClearFilters,
   labelComment,
   labelHost,
   labelHosts,
-  labelPersistentOnly,
   labelResourceType,
   labelService,
   labelServices
-} from '../translatedLabels';
+} from '../../shared/translatedLabels';
+import {
+  filterAtoms,
+  filtersAtom,
+  filtersVersionAtom,
+  pageAtom
+} from '../atoms';
+import type { Filters as FiltersModel } from '../models';
+import { labelPersistentOnly } from '../translatedLabels';
 import { defaultFilters } from '../utils';
-import { useDebouncedFilter } from './useDebouncedFilter';
 
 type TextFilter = 'hostName' | 'serviceName' | 'author' | 'text';
 
-interface TextFilterFieldProps {
-  field: TextFilter;
-  label: string;
-}
-
-const TextFilterField = ({
-  field,
-  label
-}: TextFilterFieldProps): JSX.Element => {
-  const { t } = useTranslation();
-  const { onChange, value } = useDebouncedFilter(field);
-
-  return (
-    <TextField
-      dataTestId={label}
-      fullWidth
-      label={t(label)}
-      onChange={onChange}
-      value={value}
-    />
-  );
-};
-
-const textFilters: Array<TextFilterFieldProps> = [
+const textFilters: Array<{ field: TextFilter; label: string }> = [
   { field: 'hostName', label: labelHost },
   { field: 'serviceName', label: labelService },
   { field: 'author', label: labelAuthor },
@@ -79,7 +62,8 @@ const Filters = (): JSX.Element => {
   return (
     <div className="flex flex-col gap-3 p-4" data-testid="comments-filters">
       {textFilters.map(({ field, label }) => (
-        <TextFilterField
+        <TextFilterField<FiltersModel>
+          atoms={filterAtoms}
           field={field}
           key={`${field}-${filtersVersion}`}
           label={label}

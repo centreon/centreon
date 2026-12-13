@@ -1,20 +1,36 @@
-import { useAtomValue, useSetAtom, useStore } from 'jotai';
+import {
+  type Atom,
+  useAtomValue,
+  useSetAtom,
+  useStore,
+  type WritableAtom
+} from 'jotai';
 import {
   type ChangeEvent,
+  type SetStateAction,
   useCallback,
   useEffect,
   useRef,
   useState
 } from 'react';
 
-import { filtersAtom, filtersVersionAtom, pageAtom } from '../atoms';
-import type { Filters } from '../models';
-
 // Long enough to apply a word typed once rather than each of its letters: each
-// change of filter is a search through the comments.
+// change of filter is a search through the listing.
 const debounceMs = 500;
 
-type TextFilter = 'search' | 'hostName' | 'serviceName' | 'author' | 'text';
+// The atoms of a listing's filters: the filters themselves, the version bumped
+// when they are cleared, and the page shown.
+export interface FilterAtoms<Filters> {
+  filtersAtom: WritableAtom<Filters, [SetStateAction<Filters>], void>;
+  filtersVersionAtom: Atom<number>;
+  pageAtom: WritableAtom<number, [SetStateAction<number>], void>;
+}
+
+// The filters held as text: the search and the text fields of the panel.
+export type TextFilterKey<Filters> = {
+  [Key in keyof Filters]: Filters[Key] extends string ? Key : never;
+}[keyof Filters] &
+  string;
 
 interface DebouncedFilter {
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -25,9 +41,12 @@ interface DebouncedFilter {
 // the first page; the rest of the time, the field shows the applied filter.
 // What is still pending when the field goes away, as when the filters panel
 // closes, is applied then, unless the filters were cleared since.
-export const useDebouncedFilter = (field: TextFilter): DebouncedFilter => {
+export const useDebouncedFilter = <Filters>(
+  { filtersAtom, filtersVersionAtom, pageAtom }: FilterAtoms<Filters>,
+  field: TextFilterKey<Filters>
+): DebouncedFilter => {
   const store = useStore();
-  const appliedValue = useAtomValue(filtersAtom)[field];
+  const appliedValue = useAtomValue(filtersAtom)[field] as string;
   const setFilters = useSetAtom(filtersAtom);
   const setPage = useSetAtom(pageAtom);
 
@@ -55,10 +74,10 @@ export const useDebouncedFilter = (field: TextFilter): DebouncedFilter => {
       return;
     }
 
-    setFilters((filters: Filters) => ({ ...filters, [field]: pending.value }));
+    setFilters((filters) => ({ ...filters, [field]: pending.value }));
     setPage(1);
     setDraft(null);
-  }, [field, setFilters, setPage, store]);
+  }, [field, filtersVersionAtom, setFilters, setPage, store]);
 
   useEffect(() => flush, [flush]);
 

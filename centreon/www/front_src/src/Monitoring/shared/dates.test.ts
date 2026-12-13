@@ -33,7 +33,30 @@ describe('toRelativeTime', () => {
 
   it('reads a time ahead of the clock as now', () => {
     expect(toRelativeTime({ date: ago(-30), locale: 'en', now })).toBe('now');
+    expect(toRelativeTime({ date: ago(-2 * 3600), locale: 'en', now })).toBe(
+      'now'
+    );
   });
+
+  it.each([
+    [-30, 'now'],
+    [-2 * 3600 - 59, 'in 2 hr.'],
+    [-24 * 3600, 'tomorrow'],
+    [-3 * 24 * 3600, 'in 3 days'],
+    [3 * 3600, '3 hr. ago']
+  ])(
+    'reads a date %i seconds ago as "%s" when the future is allowed',
+    (seconds, expected) => {
+      expect(
+        toRelativeTime({
+          allowFuture: true,
+          date: ago(seconds),
+          locale: 'en',
+          now
+        })?.replace(/\s/gu, ' ')
+      ).toBe(expected);
+    }
+  );
 
   it('speaks the language of the user', () => {
     // French separates the words with non-breaking spaces.

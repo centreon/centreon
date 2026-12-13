@@ -1,11 +1,8 @@
 import { waitForRequest } from '@test-setup/api';
 import { screen } from '@testing-library/react';
 
-import {
-  labelAdd,
-  labelDeleteComment,
-  labelNoComment
-} from '../translatedLabels';
+import { labelAdd } from '../../shared/translatedLabels';
+import { labelDeleteComment, labelNoComment } from '../translatedLabels';
 import initialize from './initialize';
 
 const initializeListing = async (

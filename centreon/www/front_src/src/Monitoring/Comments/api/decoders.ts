@@ -2,17 +2,12 @@ import { buildListingDecoder } from '@centreon/ui';
 
 import { JsonDecoder } from 'ts.data.json';
 
-import type {
-  Comment,
-  CommentEntryType,
-  NamedResource,
-  ResourceType
-} from '../models';
-
-const namedResourceDecoder = {
-  id: JsonDecoder.number,
-  name: JsonDecoder.string
-};
+import {
+  hostDecoder,
+  resourceTypeDecoder,
+  serviceDecoder
+} from '../../shared/api/decoders';
+import type { Comment, CommentEntryType } from '../models';
 
 const commentDecoder = JsonDecoder.object<Comment>(
   {
@@ -31,21 +26,11 @@ const commentDecoder = JsonDecoder.object<Comment>(
         )
       )
     ),
-    host: JsonDecoder.object<NamedResource>(namedResourceDecoder, 'Host'),
+    host: hostDecoder,
     id: JsonDecoder.number,
     persistent: JsonDecoder.boolean,
-    resourceType: JsonDecoder.oneOf<ResourceType>(
-      [JsonDecoder.isExactly('host'), JsonDecoder.isExactly('service')],
-      'Resource type'
-    ),
-    service: JsonDecoder.optional(
-      JsonDecoder.nullable(
-        JsonDecoder.object<NamedResource & { description: string }>(
-          { ...namedResourceDecoder, description: JsonDecoder.string },
-          'Service'
-        )
-      )
-    ),
+    resourceType: resourceTypeDecoder,
+    service: serviceDecoder,
     text: JsonDecoder.optional(JsonDecoder.nullable(JsonDecoder.string))
   },
   'Comment',
@@ -61,38 +46,4 @@ export const commentsListDecoder = buildListingDecoder({
   entityDecoder: commentDecoder,
   entityDecoderName: 'Comment',
   listingDecoderName: 'Comments list'
-});
-
-export const hostChoicesDecoder = buildListingDecoder({
-  apiFormat: 'JSON-LD',
-  entityDecoder: JsonDecoder.object<NamedResource>(
-    namedResourceDecoder,
-    'Host choice'
-  ),
-  entityDecoderName: 'Host choice',
-  listingDecoderName: 'Host choices'
-});
-
-// A service is identified by its host and its own id: the option carries both
-// in a string id, which the payload splits back.
-export const serviceChoicesDecoder = buildListingDecoder({
-  apiFormat: 'JSON-LD',
-  entityDecoder: JsonDecoder.object<{
-    hostId: number;
-    name: string;
-    serviceId: number;
-  }>(
-    {
-      hostId: JsonDecoder.number,
-      name: JsonDecoder.string,
-      serviceId: JsonDecoder.number
-    },
-    'Service choice',
-    { hostId: 'host_id', serviceId: 'service_id' }
-  ).map(({ hostId, name, serviceId }) => ({
-    id: `${hostId}:${serviceId}`,
-    name
-  })),
-  entityDecoderName: 'Service choice',
-  listingDecoderName: 'Service choices'
 });
