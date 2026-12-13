@@ -29,6 +29,8 @@ export interface Column {
   getRenderComponentCondition?: (row: RowRecord) => boolean;
   getRenderComponentOnRowUpdateCondition?: (row: RowRecord) => boolean;
   hasHoverableComponent?: boolean;
+  // Where the content of the column, its header included, sits across it.
+  horizontalAlign?: 'start' | 'center' | 'end';
   id: string;
   isTruncated?: boolean;
   label: string;

@@ -46,6 +46,15 @@ const ListingHeaderCell = ({
 
   const getTooltipLabel = ifElse(isNil, always(''), always(column.label));
 
+  // Centred, the label takes the middle of the cell: the drag handle, shown on
+  // hover only, is laid over its end rather than pushing the label aside.
+  const isCentered = equals(column.horizontalAlign, 'center');
+  const justifyClass = {
+    center: 'relative justify-center',
+    end: 'justify-end',
+    start: 'justify-between'
+  }[column.horizontalAlign ?? 'start'];
+
   const sort = (): void => {
     const isDesc = and(
       equals(columnSortField, sortField),
@@ -76,7 +85,9 @@ const ListingHeaderCell = ({
         height: dataStyle.header.height
       }}
     >
-      <div className="flex items-center h-full justify-between text-text-primary p-0">
+      <div
+        className={`flex items-center h-full text-text-primary p-0 ${justifyClass}`}
+      >
         {column.sortable ? (
           <TableSortLabel
             active={sortField === columnSortField}
@@ -91,7 +102,9 @@ const ListingHeaderCell = ({
             {headerContent}
           </TableSortLabel>
         ) : (
-          <div className="mr-4 inline-flex items-center select-none">
+          <div
+            className={`inline-flex items-center select-none ${isCentered ? '' : 'mr-4'}`}
+          >
             {headerContent}
           </div>
         )}
@@ -99,7 +112,7 @@ const ListingHeaderCell = ({
         {columnConfiguration?.sortable && areColumnsEditable && (
           <DraggableIconButton
             {...props}
-            className={`p-0 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} text-text-primary  opacity-0 hover:opacity-100 focus:opacity-100`}
+            className={`p-0 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} text-text-primary  opacity-0 hover:opacity-100 focus:opacity-100 ${isCentered ? 'absolute right-0' : ''}`}
             columnLabel={columnLabel}
           />
         )}
