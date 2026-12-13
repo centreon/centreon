@@ -215,8 +215,17 @@ When('the user adds a comment to a configured passive service', () => {
     '#main-content',
     'a:contains("Add a comment for this service")'
   );
-  // The option opens the comments page with the add form on the service
-  cy.getIframeBody().contains('a', 'Add a comment for this service').click();
+  // The option opens the comments page with the add form on the service. It
+  // targets the top window, which Cypress cannot navigate from the legacy
+  // iframe: its address is followed instead.
+  cy.getIframeBody()
+    .contains('a', 'Add a comment for this service')
+    .invoke('attr', 'href')
+    .then((href) => {
+      expect(href).to.include('monitoring/comments?mode=add');
+      expect(href).to.match(/host_id=\d+&service_id=\d+/);
+      cy.visit(`/centreon/${String(href).replace(/^\.\//, '')}`);
+    });
   cy.url().should('include', '/centreon/monitoring/comments');
   cy.get('textarea[name="text"]').should('be.visible').type(link);
   cy.get('[data-testid="submit-comment"]').click();
