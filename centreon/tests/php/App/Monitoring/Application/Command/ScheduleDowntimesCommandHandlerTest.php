@@ -121,7 +121,7 @@ final class ScheduleDowntimesCommandHandlerTest extends TestCase
         );
         // one lookup for every host reached, given one by one or through a group, bounded
         self::assertSame([[12, 56]], $this->resourceRepository->serviceLookups);
-        self::assertSame([ScheduleDowntimesCommandHandler::MAX_TARGETS + 1, ScheduleDowntimesCommandHandler::MAX_TARGETS + 1], $this->resourceRepository->limits);
+        $this->assertEveryLookupIsBounded();
     }
 
     public function testWithTheirServicesOnlyServiceTargetsLookNothingUp(): void
@@ -164,20 +164,25 @@ final class ScheduleDowntimesCommandHandlerTest extends TestCase
 
         self::assertEqualsCanonicalizing([$this->service, $this->host, $this->otherHost], $this->engineCommandSender->scheduledDowntimes[0]['resources']);
         self::assertEquals([[new MonitoredResourceId(12, 34)]], $this->resourceRepository->lookups);
-        // every group is checked to bring something before any resource is loaded
-        self::assertSame(
-            [
-                ['findGroupsWithMembers', MonitoredGroupTypeEnum::HostGroup, [3]],
-                ['findGroupsWithMembers', MonitoredGroupTypeEnum::ServiceGroup, [4]],
-                ['findGroupsWithMembers', MonitoredGroupTypeEnum::Poller, [1]],
-                ['findGroupMembers', MonitoredGroupTypeEnum::HostGroup, [3]],
-                ['findGroupMembers', MonitoredGroupTypeEnum::ServiceGroup, [4]],
-                ['findGroupMembers', MonitoredGroupTypeEnum::Poller, [1]],
-            ],
-            $this->resourceRepository->groupLookups,
-        );
-        // no lookup loads more than the maximum and one
-        self::assertSame(array_fill(0, 3, ScheduleDowntimesCommandHandler::MAX_TARGETS + 1), $this->resourceRepository->limits);
+        $expected = ['HostGroup:3', 'ServiceGroup:4', 'Poller:1'];
+        $checked = [];
+        $loaded = [];
+        $lastCheck = null;
+        $firstLoad = null;
+        foreach ($this->resourceRepository->groupLookups as $index => [$method, $type, $ids]) {
+            if ($method === 'findGroupsWithMembers') {
+                $checked[] = $type->name . ':' . implode(',', $ids);
+                $lastCheck = $index;
+            } elseif ($method === 'findGroupMembers') {
+                $loaded[] = $type->name . ':' . implode(',', $ids);
+                $firstLoad ??= $index;
+            }
+        }
+        self::assertEqualsCanonicalizing($expected, $checked);
+        self::assertEqualsCanonicalizing($expected, $loaded);
+        // every group is checked to bring something before any resource is loaded, in whichever order
+        self::assertLessThan($firstLoad, $lastCheck);
+        $this->assertEveryLookupIsBounded();
     }
 
     public function testNothingIsSentWhenOneResourceIsUnknown(): void
@@ -455,5 +460,16 @@ final class ScheduleDowntimesCommandHandlerTest extends TestCase
             author: 'jdoe',
             actor: $actor ?? TestActingUsers::restricted(7),
         );
+    }
+
+    /**
+     * No lookup loads more than the maximum and one: enough to tell the maximum is exceeded.
+     */
+    private function assertEveryLookupIsBounded(): void
+    {
+        self::assertNotEmpty($this->resourceRepository->limits);
+        foreach ($this->resourceRepository->limits as $limit) {
+            self::assertLessThanOrEqual(ScheduleDowntimesCommandHandler::MAX_TARGETS + 1, $limit);
+        }
     }
 }

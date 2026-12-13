@@ -141,6 +141,30 @@ final class DbalMonitoredGroupRepositoryTest extends KernelTestCase
         self::assertSame([$visibleId], $this->ids($this->repository->findServiceGroups($this->criteria(TestActingUsers::restricted(7)))));
     }
 
+    public function testAHostGroupWhoseHostsAreAllOnADeletedPollerIsNotListed(): void
+    {
+        $deletedPollerId = $this->insertDeletedPoller();
+        $goneId = $this->insertHost("{$this->tag}-gone", $deletedPollerId);
+        $webId = $this->insertHost("{$this->tag}-web", $this->pollerId);
+        $mixedId = $this->insertHostGroup("{$this->tag}-mixed", $goneId, $webId);
+        $this->insertHostGroup("{$this->tag}-gone", $goneId);
+
+        self::assertSame([$mixedId], $this->ids($this->repository->findHostGroups($this->criteria(TestActingUsers::unrestricted()))));
+    }
+
+    public function testAServiceGroupWhoseServicesAreAllOnADeletedPollerIsNotListed(): void
+    {
+        $deletedPollerId = $this->insertDeletedPoller();
+        $goneId = $this->insertHost("{$this->tag}-gone", $deletedPollerId);
+        $gonePingId = $this->insertService($goneId, 'ping');
+        $webId = $this->insertHost("{$this->tag}-web", $this->pollerId);
+        $pingId = $this->insertService($webId, 'ping');
+        $mixedId = $this->insertServiceGroup("{$this->tag}-mixed", [$goneId, $gonePingId], [$webId, $pingId]);
+        $this->insertServiceGroup("{$this->tag}-gone", [$goneId, $gonePingId]);
+
+        self::assertSame([$mixedId], $this->ids($this->repository->findServiceGroups($this->criteria(TestActingUsers::unrestricted()))));
+    }
+
     public function testThePollersListedMonitorAnEnabledRealHostAndAreNotDeleted(): void
     {
         $this->insertHost("{$this->tag}-web", $this->pollerId);
@@ -219,6 +243,14 @@ final class DbalMonitoredGroupRepositoryTest extends KernelTestCase
         self::assertInstanceOf(Paginator::class, $page);
         self::assertSame(4, $page->getTotalItems());
         self::assertSame([$bId, $aId], $this->ids($page));
+    }
+
+    private function insertDeletedPoller(): int
+    {
+        $pollerId = $this->insertPoller();
+        $this->realTimeConnection->update('instances', ['name' => "{$this->tag}-deleted", 'deleted' => 1], ['instance_id' => $pollerId]);
+
+        return $pollerId;
     }
 
     private function criteria(ActingUser $actor): MonitoredResourceCriteria

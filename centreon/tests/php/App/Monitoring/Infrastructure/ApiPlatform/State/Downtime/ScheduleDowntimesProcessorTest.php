@@ -492,16 +492,16 @@ final class ScheduleDowntimesProcessorTest extends ApiTestCase
             $input['poller_ids'] = [$this->pollerId];
         }
 
-        $this->schedule($input);
+        $response = $this->schedule($input);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertJsonEquals([
-            'code' => 0,
-            'message' => sprintf(
+        self::assertSame(
+            sprintf(
                 'The targets expand to more than the %d hosts and services a request may schedule a downtime on. Nothing was sent.',
                 ScheduleDowntimesCommandHandler::MAX_TARGETS,
             ),
-        ]);
+            $this->errorMessage($response),
+        );
         self::assertSame([], $this->centcoreEntries());
     }
 
@@ -660,6 +660,31 @@ final class ScheduleDowntimesProcessorTest extends ApiTestCase
         self::assertSame([], $this->centcoreEntries());
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideBooleansAsStrings(): iterable
+    {
+        yield 'fixed' => ['fixed', 'true'];
+
+        yield 'with_services' => ['with_services', 'false'];
+    }
+
+    /**
+     * A boolean is a JSON boolean: the same value as a string is refused, not read as what it spells.
+     */
+    #[DataProvider('provideBooleansAsStrings')]
+    public function testABooleanGivenAsAStringIsRefusedAndNothingIsSent(string $field, string $value): void
+    {
+        $this->login();
+
+        $this->schedule([$field => $value]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertJsonEquals(['code' => 422, 'message' => "[{$field}] This value should be of type bool.\n"]);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
     public function testAnInvalidInputIsRefusedBeforeTheRightsOnItsTargetsAreChecked(): void
     {
         // the user may not schedule a downtime on a host: a valid request would answer 403
@@ -707,13 +732,13 @@ final class ScheduleDowntimesProcessorTest extends ApiTestCase
         $hostId = $this->insertHost($hostName, $this->pollerId);
         $this->login();
 
-        $this->schedule(['resources' => [['host_id' => $this->hostId], ['host_id' => $hostId]]]);
+        $response = $this->schedule(['resources' => [['host_id' => $this->hostId], ['host_id' => $hostId]]]);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertJsonEquals([
-            'code' => 0,
-            'message' => "The engines cannot address \"{$hostName}\": its name holds a semicolon or a control character. Nothing was sent.",
-        ]);
+        self::assertSame(
+            "The engines cannot address \"{$hostName}\": its name holds a semicolon or a control character. Nothing was sent.",
+            $this->errorMessage($response),
+        );
         self::assertSame([], $this->centcoreEntries());
     }
 
@@ -748,5 +773,14 @@ final class ScheduleDowntimesProcessorTest extends ApiTestCase
         );
 
         return $this->request('POST', self::URI, ['json' => $json]);
+    }
+
+    /**
+     * The message of an error answer. Its code is left out: for a domain exception, the shared error listener gives
+     * the exception's own code, which is not part of this API.
+     */
+    private function errorMessage(ResponseInterface $response): mixed
+    {
+        return $response->toArray(false)['message'] ?? null;
     }
 }

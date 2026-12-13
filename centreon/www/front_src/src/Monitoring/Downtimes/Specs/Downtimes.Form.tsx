@@ -523,6 +523,58 @@ export default () => {
       expect(payload.resources).toEqual([{ host_id: 10 }]);
     });
 
+    it('takes the platform defaults arriving after a deep link opened the form', async () => {
+      const { receiveDefaults } = initialize({
+        search: '?mode=add&host_id=10&name=web-01'
+      });
+
+      expect(await screen.findByText(labelNewDowntime)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: labelFixed })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      act(() => {
+        receiveDefaults({ duration: 1800, fixed: false });
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.getByRole('button', { name: labelFlexible })
+        ).toHaveAttribute('aria-pressed', 'true');
+      });
+      expect(screen.getByLabelText(labelDuration)).toHaveValue(30);
+      expect(
+        within(screen.getByRole('dialog')).getByText('web-01')
+      ).toBeVisible();
+
+      const payload = await submit();
+      expect(payload.fixed).toBe(false);
+      expect(payload.duration).toBe(1800);
+      expect(payload.resources).toEqual([{ host_id: 10 }]);
+    });
+
+    it('keeps what the user changed when the platform defaults arrive late', async () => {
+      const { receiveDefaults } = initialize({
+        search: '?mode=add&host_id=10&name=web-01'
+      });
+
+      await screen.findByText(labelNewDowntime);
+      const comment = screen.getByLabelText(labelComment);
+      await userEvent.clear(comment);
+      await userEvent.type(comment, 'Maintenance');
+
+      act(() => {
+        receiveDefaults({ fixed: false });
+      });
+
+      expect(screen.getByLabelText(labelComment)).toHaveValue('Maintenance');
+      expect(screen.getByRole('button', { name: labelFixed })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+    });
+
     it('opens an empty form on a link naming no resource', async () => {
       initialize({ search: '?mode=add' });
 

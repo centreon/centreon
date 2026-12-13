@@ -225,9 +225,18 @@ final readonly class DbalDowntimeRepository implements DowntimeRepository
             ));
         }
 
+        // The description as well: meta services show a display name of their own, and CLAPI links name services by
+        // their description.
+        if (($serviceName = $criteria->getServiceName()) !== null) {
+            $pattern = $qb->createNamedParameter($this->containing($serviceName));
+            $qb->andWhere($qb->expr()->or(
+                $qb->expr()->like('s.display_name', $pattern),
+                $qb->expr()->like('s.description', $pattern),
+            ));
+        }
+
         $likes = [
             'h.name' => $criteria->getHostName(),
-            's.display_name' => $criteria->getServiceName(),
             'd.author' => $criteria->getAuthor(),
             'd.comment_data' => $criteria->getComment(),
         ];

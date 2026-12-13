@@ -120,7 +120,8 @@ final class SwitchPagesToReactUpgradeTest extends KernelTestCase
         self::assertIsString($script);
         self::assertSame(
             1,
-            preg_match("/^\\s*\\\$switchPageToReact\\({$page}, '([^']+)', '([^']+)'\\);$/m", $script, $matches),
+            // however the call is laid out, a trailing comma included
+            preg_match(sprintf('/\$switchPageToReact\(\s*%d\s*,\s*\'([^\']+)\'\s*,\s*\'([^\']+)\'\s*,?\s*\)\s*;/', $page), $script, $matches),
             "the upgrade script does not switch the page {$page}",
         );
 

@@ -236,7 +236,9 @@ const waitUntilNotListed = (names: Array<string>): void => {
         .get('body')
         .should(($body) => {
           const hasRows =
-            $body.find('table tbody tr input[type="checkbox"]').length > 0;
+            $body.find(
+              'tr input[type="checkbox"], [role="row"] input[type="checkbox"]'
+            ).length > 0;
           const isEmpty = $body.text().includes('No downtime scheduled');
           expect(hasRows || isEmpty, 'the listing is loaded').to.eq(true);
         })

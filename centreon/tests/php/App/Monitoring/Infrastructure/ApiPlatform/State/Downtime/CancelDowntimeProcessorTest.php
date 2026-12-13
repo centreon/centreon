@@ -110,6 +110,32 @@ final class CancelDowntimeProcessorTest extends ApiTestCase
         self::assertSame(["EXTERNALCMD:{$this->pollerId}:[<ts>] DEL_HOST_DOWNTIME;82"], $this->sentCommands($notBefore));
     }
 
+    public function testCancellingAHostDowntimeLeavesTheDowntimesOfItsServices(): void
+    {
+        // as scheduled with the services of the host
+        $hostDowntimeId = $this->insertDowntime($this->hostId, columns: ['internal_id' => 82]);
+        $serviceDowntimeId = $this->insertDowntime($this->hostId, $this->serviceId, ['internal_id' => 84]);
+        $this->login();
+        $notBefore = time();
+
+        $this->request('DELETE', self::URI . $hostDowntimeId);
+
+        self::assertResponseStatusCodeSame(202);
+        self::assertSame(["EXTERNALCMD:{$this->pollerId}:[<ts>] DEL_HOST_DOWNTIME;82"], $this->sentCommands($notBefore));
+
+        $serviceDowntime = $this->request('GET', self::URI . $serviceDowntimeId, ['headers' => ['accept' => 'application/json']])->toArray();
+        self::assertSame('scheduled', $serviceDowntime['status']);
+        self::assertTrue($serviceDowntime['is_cancellable']);
+
+        $this->request('DELETE', self::URI . $serviceDowntimeId);
+
+        self::assertResponseStatusCodeSame(202);
+        self::assertEqualsCanonicalizing([
+            "EXTERNALCMD:{$this->pollerId}:[<ts>] DEL_HOST_DOWNTIME;82",
+            "EXTERNALCMD:{$this->pollerId}:[<ts>] DEL_SVC_DOWNTIME;84",
+        ], $this->sentCommands($notBefore));
+    }
+
     public function testARestrictedUserWithTheRightsCancelsAHostDowntimeItsAccessGroupsGrant(): void
     {
         $downtimeId = $this->insertDowntime($this->hostId, columns: ['internal_id' => 82]);

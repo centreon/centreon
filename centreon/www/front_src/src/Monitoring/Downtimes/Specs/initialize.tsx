@@ -118,7 +118,10 @@ const initialize = ({
   staleTime = 0,
   storedFilters,
   timezone
-}: Props = {}): RenderResult & { grantPermissions: () => void } => {
+}: Props = {}): RenderResult & {
+  grantPermissions: () => void;
+  receiveDefaults: (received: Partial<DowntimeDefaults>) => void;
+} => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
   // The listing state survives reloads through the storage, and the page is
@@ -155,8 +158,13 @@ const initialize = ({
     alias,
     ...(timezone ? { timezone } : {})
   });
+  // A new object, as the application stores the parameters it receives.
+  const receiveDefaults = (received: Partial<DowntimeDefaults>): void => {
+    store.set(downtimeAtom, { ...store.get(downtimeAtom), ...received });
+  };
+
   if (defaults) {
-    store.set(downtimeAtom, { ...store.get(downtimeAtom), ...defaults });
+    receiveDefaults(defaults);
   }
 
   interceptAPIRequest({
@@ -282,7 +290,7 @@ const initialize = ({
     </Router>
   );
 
-  return { ...renderResult, grantPermissions };
+  return { ...renderResult, grantPermissions, receiveDefaults };
 };
 
 export default initialize;

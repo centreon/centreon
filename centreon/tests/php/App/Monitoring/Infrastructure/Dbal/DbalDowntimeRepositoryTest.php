@@ -364,7 +364,9 @@ final class DbalDowntimeRepositoryTest extends KernelTestCase
 
         yield 'service name is the display name' => [static fn (DowntimeCriteria $criteria): DowntimeCriteria => $criteria->withServiceName('traffic'), ['web service']];
 
-        yield 'service name is not the technical description' => [static fn (DowntimeCriteria $criteria): DowntimeCriteria => $criteria->withServiceName('meta_'), []];
+        yield 'service name is the description of a meta service' => [static fn (DowntimeCriteria $criteria): DowntimeCriteria => $criteria->withServiceName('meta_'), ['web service']];
+
+        yield 'service name is the description of a service without display name' => [static fn (DowntimeCriteria $criteria): DowntimeCriteria => $criteria->withServiceName('hardware'), ['db service']];
 
         yield 'author' => [static fn (DowntimeCriteria $criteria): DowntimeCriteria => $criteria->withAuthor('jdo'), ['web host', 'web service']];
 

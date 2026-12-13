@@ -108,6 +108,8 @@ final class ScheduleDowntimesVoterTest extends TestCase
 
         yield 'a host group with its services, with the host right only' => [[self::PAGE, self::HOSTS], self::input(hostGroups: [3], withServices: true), VoterInterface::ACCESS_DENIED];
 
+        yield 'a poller with its services, with the host right only' => [[self::PAGE, self::HOSTS], self::input(pollers: [1], withServices: true), VoterInterface::ACCESS_DENIED];
+
         yield 'both action rights, with the page read-only' => [[DowntimePermissionEnum::CanRead, self::HOSTS, self::SERVICES], self::input(hosts: [12]), VoterInterface::ACCESS_DENIED];
 
         yield 'both action rights, without the page' => [[self::HOSTS, self::SERVICES], self::input(services: [[12, 34]]), VoterInterface::ACCESS_DENIED];

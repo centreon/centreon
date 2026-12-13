@@ -1,6 +1,7 @@
 import { Form, useSnackbar } from '@centreon/ui';
 import {
   type Downtime as DowntimeDefaults,
+  defaultDowntime,
   downtimeAtom,
   userAtom
 } from '@centreon/ui-context';
@@ -11,7 +12,11 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { addFormResourcesAtom, closeAddModalAtom } from '../atoms';
+import {
+  addFormResourcesAtom,
+  closeAddModalAtom,
+  isDowntimeFormDirtyAtom
+} from '../atoms';
 import { useAddDowntimes } from '../hooks/useAddDowntimes';
 import { usePermissions } from '../hooks/usePermissions';
 import type { DowntimeFormValues } from '../models';
@@ -64,20 +69,33 @@ const getInitialValues = ({
 };
 
 // Mounted only while the modal is open, so that each opening starts from
-// now. The initial values are read once: Formik resets the form whenever they
-// change.
+// now. The initial values are read once, Formik resetting the form whenever
+// they change, but for the platform defaults: a deep link may open the form
+// before they arrive.
 const AddDowntimeForm = (): JSX.Element => {
   const { t } = useTranslation();
   const { showErrorMessage, showSuccessMessage } = useSnackbar();
   const closeModal = useSetAtom(closeAddModalAtom);
   const resources = useAtomValue(addFormResourcesAtom);
   const defaults = useAtomValue(downtimeAtom);
+  const isDirty = useAtomValue(isDowntimeFormDirtyAtom);
   const { alias, timezone } = useAtomValue(userAtom);
   const { canScheduleServices } = usePermissions();
 
-  const [initialValues] = useState(() =>
+  const [initialValues, setInitialValues] = useState(() =>
     getInitialValues({ alias, defaults, resources, t })
   );
+  const [awaitsDefaults, setAwaitsDefaults] = useState(
+    defaults === defaultDowntime
+  );
+
+  // Applied once, and only over values the user has not changed yet.
+  if (awaitsDefaults && defaults !== defaultDowntime) {
+    setAwaitsDefaults(false);
+    if (!isDirty) {
+      setInitialValues(getInitialValues({ alias, defaults, resources, t }));
+    }
+  }
   const { groups, inputs } = useFormInputs();
   const validationSchema = useValidationSchema();
   const { addDowntimes } = useAddDowntimes();

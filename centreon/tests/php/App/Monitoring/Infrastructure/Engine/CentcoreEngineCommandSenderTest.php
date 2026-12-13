@@ -370,22 +370,23 @@ final class CentcoreEngineCommandSenderTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{array{pollerId?: null, internalId?: null}}>
+     * @return iterable<string, array{array{pollerId?: null, internalId?: null}, string}>
      */
     public static function provideUnaddressableDowntimes(): iterable
     {
-        yield 'its poller deleted' => [['pollerId' => null]];
+        yield 'its poller deleted' => [['pollerId' => null], 'A downtime whose poller was deleted cannot be cancelled.'];
 
-        yield 'without engine id' => [['internalId' => null]];
+        yield 'without engine id' => [['internalId' => null], 'A downtime without an engine id cannot be cancelled.'];
     }
 
     /**
      * @param array{pollerId?: null, internalId?: null} $with
      */
     #[DataProvider('provideUnaddressableDowntimes')]
-    public function testADowntimeNoEngineCanBeAskedToCancelIsRefusedAndNothingIsSent(array $with): void
+    public function testADowntimeNoEngineCanBeAskedToCancelIsRefusedAndNothingIsSent(array $with, string $message): void
     {
         $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
 
         try {
             $this->sender->cancelDowntimes(new Collection([TestDowntimes::downtime(['id' => 6]), TestDowntimes::downtime($with)], Downtime::class));
@@ -399,6 +400,7 @@ final class CentcoreEngineCommandSenderTest extends TestCase
         $line = \Closure::bind(fn (string $field): string => $this->line(1, ['ADD_HOST_COMMENT', $field]), $this->sender, CentcoreEngineCommandSender::class);
 
         $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('An engine command holds a control character although its fields were checked.');
 
         $line("web-01\nSHUTDOWN_PROGRAM");
     }
@@ -408,6 +410,7 @@ final class CentcoreEngineCommandSenderTest extends TestCase
         rmdir($this->centcoreDirectory);
 
         $this->expectException(EngineCommandsNotSentException::class);
+        $this->expectExceptionMessage('The commands could not be handed to the engines: nothing was sent.');
 
         $this->sendOneDelete();
     }
@@ -438,6 +441,7 @@ final class CentcoreEngineCommandSenderTest extends TestCase
         touch($this->centcoreDirectory);
 
         $this->expectException(EngineCommandsNotSentException::class);
+        $this->expectExceptionMessage('The commands could not be handed to the engines: nothing was sent.');
 
         $this->sendOneDelete();
     }
@@ -451,6 +455,7 @@ final class CentcoreEngineCommandSenderTest extends TestCase
         chmod($this->centcoreDirectory, 0o555);
 
         $this->expectException(EngineCommandsNotSentException::class);
+        $this->expectExceptionMessage('The commands could not be handed to the engines: nothing was sent.');
 
         try {
             $this->sendOneDelete();

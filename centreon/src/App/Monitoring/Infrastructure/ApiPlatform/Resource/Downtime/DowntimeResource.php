@@ -70,7 +70,7 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
                 parameters: [
                     new Model\Parameter('search', 'query', 'Plain text: keeps the downtimes whose host name, service name, author or comment contains it', schema: ['type' => 'string']),
                     new Model\Parameter('host_name[lk]', 'query', 'Keeps the downtimes whose host name contains the value', schema: ['type' => 'string']),
-                    new Model\Parameter('service_name[lk]', 'query', 'Keeps the downtimes whose service name contains the value', schema: ['type' => 'string']),
+                    new Model\Parameter('service_name[lk]', 'query', 'Keeps the downtimes whose service display name or description contains the value', schema: ['type' => 'string']),
                     new Model\Parameter('author[lk]', 'query', 'Keeps the downtimes whose author contains the value', schema: ['type' => 'string']),
                     new Model\Parameter('comment[lk]', 'query', 'Keeps the downtimes whose comment contains the value', schema: ['type' => 'string']),
                     new Model\Parameter('type', 'query', 'Keeps the downtimes of hosts or of services', schema: ['type' => 'string', 'enum' => ['host', 'service']]),
@@ -94,7 +94,6 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
         // The downtime form's selectors, kept out of the OpenAPI documentation: no stability guarantee.
         new GetCollection(
             uriTemplate: '/monitoring/downtimes/hosts',
-            description: 'Forbidden without the right to schedule host downtimes. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: HostChoiceOutput::class,
             provider: ListHostChoicesProvider::class,
@@ -106,7 +105,6 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
         ),
         new GetCollection(
             uriTemplate: '/monitoring/downtimes/services',
-            description: 'Forbidden without the right to schedule service downtimes. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: ServiceChoiceOutput::class,
             provider: ListServiceChoicesProvider::class,
@@ -118,7 +116,6 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
         ),
         new GetCollection(
             uriTemplate: '/monitoring/downtimes/host-groups',
-            description: 'Forbidden without the right to schedule host downtimes. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: DowntimeGroupChoiceOutput::class,
             provider: ListDowntimeGroupChoicesProvider::class,
@@ -131,7 +128,6 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
         ),
         new GetCollection(
             uriTemplate: '/monitoring/downtimes/service-groups',
-            description: 'Forbidden without the right to schedule service downtimes. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: DowntimeGroupChoiceOutput::class,
             provider: ListDowntimeGroupChoicesProvider::class,
@@ -144,7 +140,6 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
         ),
         new GetCollection(
             uriTemplate: '/monitoring/downtimes/pollers',
-            description: 'Forbidden without the right to schedule host downtimes. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: DowntimeGroupChoiceOutput::class,
             provider: ListDowntimeGroupChoicesProvider::class,

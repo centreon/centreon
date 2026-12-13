@@ -84,6 +84,7 @@ final readonly class DbalMonitoredGroupRepository implements MonitoredGroupRepos
                 'EXISTS (
                     SELECT 1 FROM hosts_hostgroups hhg
                     INNER JOIN hosts h ON h.host_id = hhg.host_id AND h.enabled = 1
+                    INNER JOIN instances i ON i.instance_id = h.instance_id AND i.deleted = 0
                     WHERE hhg.hostgroup_id = hg.hostgroup_id AND h.name NOT LIKE %s%s
                 )',
                 $qb->createNamedParameter($this->startingWith(MonitoredResource::MODULE_HOSTS_PREFIX)),
@@ -110,6 +111,7 @@ final readonly class DbalMonitoredGroupRepository implements MonitoredGroupRepos
                     SELECT 1 FROM services_servicegroups ssg
                     INNER JOIN services s ON s.host_id = ssg.host_id AND s.service_id = ssg.service_id AND s.enabled = 1
                     INNER JOIN hosts h ON h.host_id = s.host_id AND h.enabled = 1
+                    INNER JOIN instances i ON i.instance_id = h.instance_id AND i.deleted = 0
                     WHERE ssg.servicegroup_id = sg.servicegroup_id%s
                 )',
                 $this->aclCondition($qb, $aclScope, 'acl.service_id = s.service_id'),

@@ -353,16 +353,6 @@ const transitionDay = (kind: 'spring' | 'fall'): DateParts =>
     .split('-')
     .map(Number) as DateParts;
 
-// MM/DD/YYYY expected by the legacy datepicker (CENTREON_LANG=en_US), for a day
-// offset relative to the transition day.
-const formDate = ([year, month, day]: DateParts, dayOffset: number): string => {
-  const d = new Date(Date.UTC(year, month - 1, day + dayOffset));
-  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(d.getUTCDate()).padStart(2, '0');
-
-  return `${mm}/${dd}/${d.getUTCFullYear()}`;
-};
-
 // YYYY-MM-DD for a day offset relative to the transition day (faketime input).
 const isoDay = ([year, month, day]: DateParts, dayOffset: number): string =>
   new Date(Date.UTC(year, month - 1, day + dayOffset))
@@ -543,7 +533,10 @@ const scheduleDowntimeThroughForm = ({
   pasteDate('Start', start, shownStart);
   pasteDate('End', end, shownEnd);
 
-  if (flexibleDuration !== undefined) {
+  if (flexibleDuration === undefined) {
+    // the platform default may be flexible
+    cy.contains('button', 'Fixed').click();
+  } else {
     cy.contains('button', 'Flexible').click();
     // The visible list, not the hidden native input carrying the test id.
     cy.get('[role="combobox"][aria-label="Unit"]').click();
@@ -562,7 +555,6 @@ export {
   centralHost,
   downtimeLifecycleQuery,
   expectedSeconds,
-  formDate,
   isoDay,
   latestDowntimeQuery,
   monitoredServiceQuery,
