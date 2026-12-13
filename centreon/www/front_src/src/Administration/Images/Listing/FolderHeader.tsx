@@ -78,7 +78,7 @@ const FolderHeader = ({ row }: Props): JSX.Element => {
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a drop target; the Move action is the keyboard's way
     <div
-      className={`flex size-full items-center gap-3 px-3 ${
+      className={`flex size-full items-center gap-3 pr-3 pl-3.5 ${
         isDropTarget
           ? 'bg-primary-light outline-2 outline-primary-main -outline-offset-2 dark:bg-primary-dark'
           : 'bg-background-default'

@@ -648,12 +648,13 @@ const Listing = <
                             key={getRowId(row)}
                           >
                             <Cell
-                              className="p-0"
                               disableRowCondition={disableRowConditionForCell}
                               isRowHovered={false}
                               role="rowheader"
                               row={row}
-                              style={{ gridColumn: '1 / -1' }}
+                              // Inline: the cell's own horizontal padding would win
+                              // over a class, leaving a gap before the group row.
+                              style={{ gridColumn: '1 / -1', padding: 0 }}
                             >
                               <groupRows.Component row={row} />
                             </Cell>
