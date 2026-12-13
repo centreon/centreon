@@ -1,0 +1,84 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace App\MonitoringConfiguration\Application\Command;
+
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
+use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\ReservedMediaFolderNameException;
+use App\MonitoringConfiguration\Domain\Repository\MediaFolderRepository;
+use App\MonitoringConfiguration\Domain\Service\MediaFileStorageInterface;
+use App\Shared\Application\Command\AsCommandHandler;
+use App\Shared\Domain\NoValue;
+
+/**
+ * The directory is renamed last, so that a failure to rename it rolls the database back.
+ */
+#[AsCommandHandler]
+final readonly class UpdateMediaFolderCommandHandler
+{
+    public function __construct(
+        private MediaFolderRepository $folderRepository,
+        private MediaFileStorageInterface $storage,
+    ) {
+    }
+
+    /**
+     * @throws MediaFolderNotFoundException
+     * @throws ReservedMediaFolderNameException
+     * @throws MediaFolderAlreadyExistsException
+     */
+    public function __invoke(UpdateMediaFolderCommand $command): void
+    {
+        $folder = $this->folderRepository->findOneInUserFolders($command->id, $command->actor);
+        if (! $folder instanceof MediaFolder) {
+            throw new MediaFolderNotFoundException($command->id);
+        }
+
+        $formerName = $folder->name;
+        if ($command->name instanceof MediaDirectory && ! $command->name->equals($formerName)) {
+            if ($command->name->isSystem()) {
+                throw new ReservedMediaFolderNameException($command->name);
+            }
+
+            $holder = $this->folderRepository->findOneByName($command->name);
+            if ($holder instanceof MediaFolder && $holder->id()->value !== $folder->id()->value) {
+                throw new MediaFolderAlreadyExistsException($command->name);
+            }
+
+            $folder->rename($command->name);
+        }
+
+        if (! $command->comment instanceof NoValue) {
+            $folder->changeComment($command->comment);
+        }
+
+        $this->folderRepository->update($folder);
+
+        if (! $folder->name->equals($formerName)) {
+            $this->storage->renameDirectory($formerName, $folder->name);
+        }
+    }
+}

@@ -24,17 +24,67 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Domain\Aggregate\Media;
 
 use App\Shared\Domain\Aggregate\AggregateRoot;
+use Webmozart\Assert\Assert;
 
 /**
+ * An image file stored in a folder. Renaming, moving or replacing the file keeps its id, so that the hosts,
+ * services, groups, categories and dashboards referencing it keep their image.
+ *
  * @extends AggregateRoot<MediaId>
  */
 final class Media extends AggregateRoot
 {
+    /** What a TEXT column holds in a 3-byte charset. */
+    public const COMMENT_MAX_LENGTH = 21_845;
+
+    /** The largest file accepted, on every platform. */
+    public const MAX_FILE_SIZE = 2_000_000;
+
+    public ?string $comment;
+
     public function __construct(
         ?MediaId $id,
-        public readonly MediaName $name,
-        public readonly MediaDirectory $directory,
+        public MediaName $name,
+        public MediaDirectory $directory,
+        public MediaDirectoryId $directoryId,
+        ?string $comment = null,
     ) {
         parent::__construct($id);
+        $this->comment = $this->normalizeComment($comment);
+    }
+
+    public function rename(MediaName $name): void
+    {
+        $this->name = $name;
+    }
+
+    public function moveTo(MediaFolder $folder): void
+    {
+        $this->directoryId = $folder->id();
+        $this->directory = $folder->name;
+    }
+
+    public function changeComment(?string $comment): void
+    {
+        $this->comment = $this->normalizeComment($comment);
+    }
+
+    public function isIn(MediaDirectoryId $directoryId): bool
+    {
+        return $this->directoryId->value === $directoryId->value;
+    }
+
+    /**
+     * A blank comment is no comment.
+     */
+    private function normalizeComment(?string $comment): ?string
+    {
+        if ($comment === null || trim($comment) === '') {
+            return null;
+        }
+
+        Assert::maxLength($comment, self::COMMENT_MAX_LENGTH);
+
+        return $comment;
     }
 }

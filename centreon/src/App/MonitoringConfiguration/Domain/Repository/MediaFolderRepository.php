@@ -1,0 +1,78 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace App\MonitoringConfiguration\Domain\Repository;
+
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaUsage;
+use App\MonitoringConfiguration\Domain\Repository\Criteria\MediaFolderCriteria;
+use App\Security\Domain\Aggregate\ActingUser;
+use App\Shared\Domain\Collection;
+
+interface MediaFolderRepository
+{
+    /**
+     * @return \IteratorAggregate<int, MediaFolder>&\Countable
+     */
+    public function findAll(MediaFolderCriteria $criteria): \IteratorAggregate&\Countable;
+
+    /**
+     * The folder, when the actor may manage it: one of their image folders, never a system folder.
+     */
+    public function findOneInUserFolders(MediaDirectoryId $id, ActingUser $actor): ?MediaFolder;
+
+    /**
+     * The folder of that name, system folders included, whoever asks. Names are compared as the database
+     * compares them: without regard to case.
+     */
+    public function findOneByName(MediaDirectory $name): ?MediaFolder;
+
+    /**
+     * How many media each folder holds, for the ids that exist.
+     *
+     * @param Collection<MediaDirectoryId> $ids
+     *
+     * @return array<int, int> indexed by folder id
+     */
+    public function countMedia(Collection $ids): array;
+
+    /**
+     * What references the media of each folder, summed per folder, for the ids that exist.
+     *
+     * @param Collection<MediaDirectoryId> $ids
+     *
+     * @return Collection<MediaUsage> indexed by folder id
+     */
+    public function findUsages(Collection $ids): Collection;
+
+    public function add(MediaFolder $folder): void;
+
+    public function update(MediaFolder $folder): void;
+
+    /**
+     * Deletes the folder with every media it holds.
+     */
+    public function delete(MediaDirectoryId $id): void;
+}

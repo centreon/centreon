@@ -1,0 +1,214 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace Tests\App\MonitoringConfiguration\Application\Command;
+
+use App\MonitoringConfiguration\Application\Command\UpdateMediaFolderCommand;
+use App\MonitoringConfiguration\Application\Command\UpdateMediaFolderCommandHandler;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
+use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
+use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
+use App\MonitoringConfiguration\Domain\Exception\ReservedMediaFolderNameException;
+use App\Security\Domain\Aggregate\ActingUser;
+use App\Shared\Domain\NoValue;
+use PHPUnit\Framework\TestCase;
+use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaFileStorage;
+use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaFolderRepository;
+use Tests\App\MonitoringConfiguration\Infrastructure\Double\OperationJournal;
+use Tests\App\Security\Infrastructure\Double\TestActingUsers;
+
+final class UpdateMediaFolderCommandHandlerTest extends TestCase
+{
+    private const FOLDER_ID = 3;
+
+    private FakeMediaFolderRepository $folderRepository;
+
+    private FakeMediaFileStorage $storage;
+
+    private OperationJournal $journal;
+
+    private UpdateMediaFolderCommandHandler $handler;
+
+    protected function setUp(): void
+    {
+        $this->journal = new OperationJournal();
+        $this->folderRepository = new FakeMediaFolderRepository();
+        $this->folderRepository->journal = $this->journal;
+
+        $this->storage = new FakeMediaFileStorage();
+        $this->storage->journal = $this->journal;
+
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(self::FOLDER_ID), new MediaDirectory('logos'), 'Brands'));
+        $this->storage->addFile('logos', 'logo.png', 'bytes');
+
+        $this->handler = new UpdateMediaFolderCommandHandler($this->folderRepository, $this->storage);
+    }
+
+    public function testRenamingRenamesTheDirectoryLastAndKeepsItsImages(): void
+    {
+        ($this->handler)($this->command(name: 'brands'));
+
+        self::assertSame('brands', $this->folder()->name->value);
+        self::assertSame('Brands', $this->folder()->comment);
+        self::assertSame(['brands/logo.png' => 'bytes'], $this->storage->files);
+        self::assertSame(['db:update-folder:3', 'disk:renameDirectory:logos>brands'], $this->journal->entries);
+    }
+
+    public function testRenamingToTheSameNameWithAnotherCaseIsAllowed(): void
+    {
+        ($this->handler)($this->command(name: 'Logos'));
+
+        self::assertSame('Logos', $this->folder()->name->value);
+        self::assertSame(['db:update-folder:3', 'disk:renameDirectory:logos>Logos'], $this->journal->entries);
+    }
+
+    public function testRenamingToItsOwnNameRenamesNothing(): void
+    {
+        ($this->handler)($this->command(name: 'logos'));
+
+        self::assertSame(['db:update-folder:3'], $this->journal->entries);
+    }
+
+    public function testACommentAloneLeavesTheDirectory(): void
+    {
+        ($this->handler)($this->command(comment: 'Logos of the brands'));
+
+        self::assertSame('Logos of the brands', $this->folder()->comment);
+        self::assertSame(['db:update-folder:3'], $this->journal->entries);
+    }
+
+    public function testANullCommentClearsIt(): void
+    {
+        ($this->handler)($this->command(comment: null));
+
+        self::assertNull($this->folder()->comment);
+    }
+
+    public function testASystemFolderNameIsReservedAsTheNameField(): void
+    {
+        try {
+            ($this->handler)($this->command(name: 'ppm'));
+            self::fail('The name should be reserved.');
+        } catch (ReservedMediaFolderNameException $exception) {
+            self::assertSame(['name' => 'ppm'], $exception->criteria);
+        }
+
+        self::assertSame([], $this->journal->entries);
+    }
+
+    public function testANameOfAnotherFolderIsAConflict(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(4), new MediaDirectory('icons')));
+
+        $this->expectException(MediaFolderAlreadyExistsException::class);
+
+        try {
+            ($this->handler)($this->command(name: 'ICONS'));
+        } finally {
+            self::assertSame([], $this->journal->entries);
+        }
+    }
+
+    public function testAFolderOutOfTheActorsFoldersIsNotFound(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(8), new MediaDirectory('private')), inRestrictedScope: false);
+
+        try {
+            ($this->handler)($this->command(name: 'other', id: 8));
+            self::fail('The folder should not be found.');
+        } catch (MediaFolderNotFoundException $exception) {
+            self::assertSame(['id' => 8], $exception->criteria);
+        }
+
+        self::assertSame([], $this->journal->entries);
+    }
+
+    public function testASystemFolderIsNotFound(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(9), new MediaDirectory('dashboards')));
+
+        $this->expectException(MediaFolderNotFoundException::class);
+
+        ($this->handler)($this->command(comment: 'x', id: 9, actor: TestActingUsers::unrestricted()));
+    }
+
+    public function testADatabaseFailureLeavesTheDirectory(): void
+    {
+        $this->folderRepository->writeFailure = new \RuntimeException('Database down');
+
+        $this->expectExceptionMessage('Database down');
+
+        try {
+            ($this->handler)($this->command(name: 'brands'));
+        } finally {
+            self::assertSame([], $this->storage->calls);
+        }
+    }
+
+    public function testADirectoryOfTheNewNameIsAConflictLetThroughSoThatTheBusRollsTheDatabaseBack(): void
+    {
+        $this->storage->directories['brands'] = true;
+
+        $this->expectException(MediaFolderAlreadyExistsException::class);
+
+        try {
+            ($this->handler)($this->command(name: 'brands'));
+        } finally {
+            self::assertSame(['db:update-folder:3', 'disk:renameDirectory:logos>brands'], $this->journal->entries);
+        }
+    }
+
+    public function testAFailedRenameIsLetThrough(): void
+    {
+        $this->storage->failures['renameDirectory'] = new MediaStorageFailedException('cannot be renamed');
+
+        $this->expectException(MediaStorageFailedException::class);
+
+        ($this->handler)($this->command(name: 'brands'));
+    }
+
+    private function folder(): MediaFolder
+    {
+        $folder = $this->folderRepository->find(self::FOLDER_ID);
+        self::assertInstanceOf(MediaFolder::class, $folder);
+
+        return $folder;
+    }
+
+    private function command(
+        NoValue|string $name = new NoValue(),
+        NoValue|string|null $comment = new NoValue(),
+        int $id = self::FOLDER_ID,
+        ?ActingUser $actor = null,
+    ): UpdateMediaFolderCommand {
+        return new UpdateMediaFolderCommand(
+            id: new MediaDirectoryId($id),
+            name: is_string($name) ? new MediaDirectory($name) : $name,
+            comment: $comment,
+            actor: $actor ?? TestActingUsers::restricted(7),
+        );
+    }
+}

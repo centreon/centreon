@@ -25,6 +25,7 @@ namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
 use App\Shared\Infrastructure\TransformerInterface;
@@ -42,9 +43,11 @@ final readonly class MediaTransformer implements TransformerInterface
     public function transform(mixed $from): Media
     {
         return new Media(
-            id: new MediaId($from['id']),
+            id: new MediaId((int) $from['id']),
             name: new MediaName($from['name']),
             directory: new MediaDirectory($from['directory']),
+            directoryId: new MediaDirectoryId((int) $from['directory_id']),
+            comment: $from['comment'],
         );
     }
 }

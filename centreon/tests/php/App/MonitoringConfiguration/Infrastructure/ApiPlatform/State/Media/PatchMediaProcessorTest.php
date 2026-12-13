@@ -1,0 +1,244 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Media;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\ImagesApiTestTrait;
+use Tests\App\Shared\ApiTestCase;
+
+/**
+ * The HTTP wiring of renaming, moving and commenting an image: access gates, folder scope on both ends, conflicts,
+ * and the file following its row.
+ */
+final class PatchMediaProcessorTest extends ApiTestCase
+{
+    use ImagesApiTestTrait;
+    private const URI = '/api/administration/images/';
+    private const PATCH = ['headers' => ['Content-Type' => 'application/merge-patch+json']];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpImages();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownImages();
+        parent::tearDown();
+    }
+
+    public function testItRequiresAuthentication(): void
+    {
+        $imageId = $this->insertImage($this->insertFolder('logos'), 'logo.png', 'png');
+
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['name' => 'brand']]);
+
+        self::assertResponseStatusCodeSame(401);
+    }
+
+    public function testItRenamesTheImageAndItsFileKeepingTheExtension(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $imageId = $this->insertImage($folderId, 'logo.png', 'png');
+        $this->login();
+
+        $response = $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['name' => 'brand']]);
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame('', $response->getContent());
+        self::assertSame(['img_name' => 'brand', 'img_path' => 'brand.png', 'img_comment' => null, 'folder_id' => $folderId], $this->imageRow($imageId));
+        self::assertSame(['logos', 'logos/brand.png'], $this->mediaRootEntries());
+    }
+
+    public function testItMovesTheImageAndItsFileToAnotherFolder(): void
+    {
+        $fromId = $this->insertFolder('logos');
+        $toId = $this->insertFolder('icons');
+        $imageId = $this->insertImage($fromId, 'logo.png', 'png');
+        $this->login();
+
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['folder_id' => $toId]]);
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame($toId, $this->imageRow($imageId)['folder_id'] ?? null);
+        self::assertSame(['icons', 'icons/logo.png', 'logos'], $this->mediaRootEntries());
+    }
+
+    public function testItSetsThenClearsTheComment(): void
+    {
+        $imageId = $this->insertImage($this->insertFolder('logos'), 'logo.png', 'png');
+        $this->login();
+
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['comment' => 'Brand']]);
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame('Brand', $this->imageRow($imageId)['img_comment'] ?? null);
+
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['comment' => null]]);
+        self::assertResponseStatusCodeSame(204);
+        self::assertArrayHasKey('img_comment', (array) $this->imageRow($imageId));
+        self::assertNull(((array) $this->imageRow($imageId))['img_comment']);
+        self::assertSame(['logos', 'logos/logo.png'], $this->mediaRootEntries(), 'A comment change leaves the file alone.');
+    }
+
+    public function testARestrictedUserMovesAnImageBetweenFoldersTheyAreGranted(): void
+    {
+        $fromId = $this->insertFolder('logos');
+        $toId = $this->insertFolder('icons');
+        $imageId = $this->insertImage($fromId, 'logo.png', 'png');
+        $this->loginAsImagesUser(self::ACL_ACCESS_READ_WRITE, [$fromId, $toId]);
+
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['folder_id' => $toId, 'name' => 'brand']]);
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame(['icons', 'icons/brand.png', 'logos'], $this->mediaRootEntries());
+    }
+
+    public function testARestrictedUserCannotMoveAnImageToAFolderNotGranted(): void
+    {
+        $fromId = $this->insertFolder('logos');
+        $toId = $this->insertFolder('icons');
+        $imageId = $this->insertImage($fromId, 'logo.png', 'png');
+        $this->loginAsImagesUser(self::ACL_ACCESS_READ_WRITE, [$fromId]);
+
+        $response = $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['folder_id' => $toId]]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('[folder_id] This image folder does not exist or is not accessible.', $this->errorMessage($response));
+        self::assertSame($fromId, $this->imageRow($imageId)['folder_id'] ?? null);
+        self::assertSame(['icons', 'logos', 'logos/logo.png'], $this->mediaRootEntries());
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideImagesOutOfReach(): iterable
+    {
+        yield 'in a folder not granted' => ['other', false];
+
+        yield 'in a system folder, even for an admin' => ['centreon-map', true];
+    }
+
+    #[DataProvider('provideImagesOutOfReach')]
+    public function testAnImageOutOfReachIsNotFound(string $folder, bool $asAdmin): void
+    {
+        $grantedId = $this->insertFolder('granted');
+        $imageId = $this->insertImage($this->insertFolder($folder), 'logo.png', 'png');
+        $asAdmin ? $this->login() : $this->loginAsImagesUser(self::ACL_ACCESS_READ_WRITE, [$grantedId]);
+
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['name' => 'stolen']]);
+
+        self::assertResponseStatusCodeSame(404);
+        self::assertSame('logo.png', $this->imageRow($imageId)['img_path'] ?? null);
+        self::assertFileExists($this->mediaPath($folder, 'logo.png'));
+    }
+
+    public function testAnUnknownImageIsNotFound(): void
+    {
+        $this->login();
+
+        $this->request('PATCH', self::URI . '2100000000', self::PATCH + ['json' => ['name' => 'brand']]);
+
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testANameTakenInTheTargetFolderIsAConflict(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $imageId = $this->insertImage($folderId, 'logo.png', 'mine');
+        $this->insertImage($folderId, 'brand.png', 'theirs');
+        $this->login();
+
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['name' => 'brand']]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('logo.png', $this->imageRow($imageId)['img_path'] ?? null);
+        self::assertSame('mine', file_get_contents($this->mediaPath('logos', 'logo.png')));
+        self::assertSame('theirs', file_get_contents($this->mediaPath('logos', 'brand.png')));
+    }
+
+    #[DataProvider('provideMissingPageRights')]
+    public function testItIsForbiddenWithoutThePageInReadAndWriteMode(?int $accessRight): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $imageId = $this->insertImage($folderId, 'logo.png', 'png');
+        $this->loginAsImagesUser($accessRight, [$folderId]);
+
+        $response = $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['name' => 'brand']]);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame('You are not allowed to update images', $this->errorMessage($response));
+        self::assertSame('logo.png', $this->imageRow($imageId)['img_path'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{?int}>
+     */
+    public static function provideMissingPageRights(): iterable
+    {
+        yield 'without the page' => [null];
+
+        yield 'with the page read-only' => [self::ACL_ACCESS_READ_ONLY];
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function provideInvalidChanges(): iterable
+    {
+        yield 'a name with a second extension' => [['name' => 'logo.php'], '[name] The name may only contain letters, digits, "_" and "-".'];
+
+        yield 'a name with a path' => [['name' => '../logo'], '[name] The name may only contain letters, digits, "_" and "-".'];
+
+        yield 'a null name' => [['name' => null], '[name] This value cannot be null.'];
+
+        yield 'a folder id of zero' => [['folder_id' => 0], '[folder_id] This value should be positive.'];
+    }
+
+    /**
+     * @param array<string, mixed> $json
+     */
+    #[DataProvider('provideInvalidChanges')]
+    public function testAnInvalidChangeChangesNothing(array $json, string $message): void
+    {
+        $imageId = $this->insertImage($this->insertFolder('logos'), 'logo.png', 'png');
+        $this->login();
+
+        $response = $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => $json]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString($message, $this->errorMessage($response));
+        self::assertSame(['logos', 'logos/logo.png'], $this->mediaRootEntries());
+    }
+
+    public function testABodyThatIsNotMergePatchIsAnUnsupportedMediaType(): void
+    {
+        $imageId = $this->insertImage($this->insertFolder('logos'), 'logo.png', 'png');
+        $this->login();
+
+        $this->request('PATCH', self::URI . $imageId, ['headers' => ['Content-Type' => 'text/plain'], 'body' => 'name=brand']);
+
+        self::assertResponseStatusCodeSame(415);
+    }
+}

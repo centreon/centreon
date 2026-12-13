@@ -25,6 +25,7 @@ namespace Tests\App\Security\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Security\HostCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostSeverityPermissionEnum;
+use App\MonitoringConfiguration\Domain\Security\ImagePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
@@ -168,6 +169,28 @@ final class CredentialTransformerTest extends TestCase
             ServiceGroupPermissionEnum::CanReadAndWrite,
             ServiceGroupPermissionEnum::CanRead,
         ];
+    }
+
+    #[DataProvider('imagesTopologyProvider')]
+    public function testImagesTopologyGrantsImagePermissions(
+        string $topology,
+        ImagePermissionEnum $expectedPermission,
+        ImagePermissionEnum $notExpectedPermission,
+    ): void {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, topologyPermissions: [$topology]);
+
+        self::assertTrue($credential->isPermissionGranted(new Permission($expectedPermission->value)));
+        self::assertFalse($credential->isPermissionGranted(new Permission($notExpectedPermission->value)));
+    }
+
+    /**
+     * @return iterable<string, array{string, ImagePermissionEnum, ImagePermissionEnum}>
+     */
+    public static function imagesTopologyProvider(): iterable
+    {
+        yield 'read' => ['ROLE_ADMINISTRATION_IMAGES_R', ImagePermissionEnum::CanRead, ImagePermissionEnum::CanReadAndWrite];
+
+        yield 'read/write' => ['ROLE_ADMINISTRATION_IMAGES_RW', ImagePermissionEnum::CanReadAndWrite, ImagePermissionEnum::CanRead];
     }
 
     public function testResourceAccessManagementReadWriteTopologyGrantsTheRulePermission(): void

@@ -1,0 +1,323 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace Tests\App\MonitoringConfiguration\Infrastructure\FileSystem;
+
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
+use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
+use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
+use App\MonitoringConfiguration\Infrastructure\FileSystem\MediaFileStorage;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\App\MonitoringConfiguration\Infrastructure\TemporaryMediaRoot;
+
+final class MediaFileStorageTest extends TestCase
+{
+    use TemporaryMediaRoot;
+
+    private MediaFileStorage $storage;
+
+    protected function setUp(): void
+    {
+        $this->storage = new MediaFileStorage($this->createMediaRoot() . '/');
+    }
+
+    protected function tearDown(): void
+    {
+        $this->removeMediaRoot();
+    }
+
+    public function testWriteCreatesTheDirectoryAndTheFile(): void
+    {
+        $this->storage->write(new MediaDirectory('logos'), new MediaName('logo.png'), 'content');
+
+        self::assertSame('content', file_get_contents($this->mediaPath('logos', 'logo.png')));
+        self::assertSame(['logos', 'logos/logo.png'], $this->mediaRootEntries());
+    }
+
+    public function testWriteReplacesTheContentAndLeavesNoTemporaryFile(): void
+    {
+        $this->writeMediaFile('logos', 'logo.png', 'former');
+
+        $this->storage->write(new MediaDirectory('logos'), new MediaName('logo.png'), 'new');
+
+        self::assertSame('new', file_get_contents($this->mediaPath('logos', 'logo.png')));
+        // no ".upload-*" left behind
+        self::assertSame(['logos', 'logos/logo.png'], $this->mediaRootEntries());
+    }
+
+    public function testAWrittenFileIsReadableByTheWebServer(): void
+    {
+        $this->storage->write(new MediaDirectory('logos'), new MediaName('logo.png'), 'content');
+
+        clearstatcache();
+        self::assertSame(0o644, fileperms($this->mediaPath('logos', 'logo.png')) & 0o777);
+    }
+
+    public function testReadReturnsTheContent(): void
+    {
+        $this->writeMediaFile('logos', 'logo.png', 'content');
+
+        self::assertSame('content', $this->storage->read(new MediaDirectory('logos'), new MediaName('logo.png')));
+    }
+
+    public function testReadingAMissingFileFailsWithoutTheServerPath(): void
+    {
+        try {
+            $this->storage->read(new MediaDirectory('logos'), new MediaName('missing.png'));
+            self::fail('A missing file cannot be read.');
+        } catch (MediaStorageFailedException $exception) {
+            self::assertSame('The file of the image "logos/missing.png" cannot be read.', $exception->getMessage());
+        }
+    }
+
+    public function testExistsTellsWhetherTheFileIsThere(): void
+    {
+        $this->writeMediaFile('logos', 'logo.png', 'content');
+
+        self::assertTrue($this->storage->exists(new MediaDirectory('logos'), new MediaName('logo.png')));
+        self::assertFalse($this->storage->exists(new MediaDirectory('logos'), new MediaName('other.png')));
+        self::assertFalse($this->storage->exists(new MediaDirectory('other'), new MediaName('logo.png')));
+    }
+
+    public function testFileInfoGivesTheSizeAndTheModificationTime(): void
+    {
+        $path = $this->writeMediaFile('logos', 'logo.png', '12345');
+        touch($path, 1_700_000_000);
+
+        $info = $this->storage->findFileInfo(new MediaDirectory('logos'), new MediaName('logo.png'));
+
+        self::assertNotNull($info);
+        self::assertSame(5, $info->size);
+        self::assertSame(1_700_000_000, $info->modifiedAt->getTimestamp());
+    }
+
+    public function testFileInfoOfAMissingFileIsNull(): void
+    {
+        self::assertNull($this->storage->findFileInfo(new MediaDirectory('logos'), new MediaName('missing.png')));
+    }
+
+    public function testMoveRenamesWithinAFolder(): void
+    {
+        $this->writeMediaFile('logos', 'logo.png', 'content');
+
+        $this->storage->move(new MediaDirectory('logos'), new MediaName('logo.png'), new MediaDirectory('logos'), new MediaName('brand.png'));
+
+        self::assertSame(['logos', 'logos/brand.png'], $this->mediaRootEntries());
+    }
+
+    public function testMoveCreatesTheTargetDirectoryWhenMissing(): void
+    {
+        $this->writeMediaFile('logos', 'logo.png', 'content');
+
+        $this->storage->move(new MediaDirectory('logos'), new MediaName('logo.png'), new MediaDirectory('icons'), new MediaName('logo.png'));
+
+        self::assertSame(['icons', 'icons/logo.png', 'logos'], $this->mediaRootEntries());
+        self::assertSame('content', file_get_contents($this->mediaPath('icons', 'logo.png')));
+    }
+
+    public function testMoveRefusesAnExistingTargetAndLeavesBothFiles(): void
+    {
+        $this->writeMediaFile('logos', 'logo.png', 'source');
+        $this->writeMediaFile('icons', 'logo.png', 'target');
+
+        try {
+            $this->storage->move(new MediaDirectory('logos'), new MediaName('logo.png'), new MediaDirectory('icons'), new MediaName('logo.png'));
+            self::fail('An existing target must not be overwritten.');
+        } catch (MediaStorageFailedException $exception) {
+            self::assertStringNotContainsString((string) $this->mediaRoot, $exception->getMessage());
+        }
+
+        self::assertSame('source', file_get_contents($this->mediaPath('logos', 'logo.png')));
+        self::assertSame('target', file_get_contents($this->mediaPath('icons', 'logo.png')));
+    }
+
+    public function testMovingAMissingFileIsANoOp(): void
+    {
+        $this->storage->move(new MediaDirectory('logos'), new MediaName('missing.png'), new MediaDirectory('icons'), new MediaName('missing.png'));
+
+        self::assertSame([], $this->mediaRootEntries());
+    }
+
+    public function testMovingAFileOntoItselfIsANoOp(): void
+    {
+        $this->writeMediaFile('logos', 'logo.png', 'content');
+
+        $this->storage->move(new MediaDirectory('logos'), new MediaName('logo.png'), new MediaDirectory('logos'), new MediaName('logo.png'));
+
+        self::assertSame('content', file_get_contents($this->mediaPath('logos', 'logo.png')));
+    }
+
+    public function testDeleteRemovesTheFile(): void
+    {
+        $this->writeMediaFile('logos', 'logo.png', 'content');
+
+        $this->storage->delete(new MediaDirectory('logos'), new MediaName('logo.png'));
+
+        self::assertSame(['logos'], $this->mediaRootEntries());
+    }
+
+    public function testDeletingAMissingFileIsANoOp(): void
+    {
+        $this->storage->delete(new MediaDirectory('logos'), new MediaName('missing.png'));
+
+        self::assertSame([], $this->mediaRootEntries());
+    }
+
+    public function testCreateDirectoryCreatesItWithAnEmptyIndexPage(): void
+    {
+        $this->storage->createDirectory(new MediaDirectory('logos'));
+
+        self::assertSame(['logos', 'logos/index.html'], $this->mediaRootEntries());
+        self::assertSame('', file_get_contents($this->mediaPath('logos', 'index.html')));
+    }
+
+    public function testCreatingAnExistingDirectoryIsAConflict(): void
+    {
+        mkdir($this->mediaPath('logos'));
+
+        $this->expectException(MediaFolderAlreadyExistsException::class);
+
+        $this->storage->createDirectory(new MediaDirectory('logos'));
+    }
+
+    public function testRenameDirectoryKeepsItsFiles(): void
+    {
+        $this->writeMediaFile('logos', 'logo.png', 'content');
+
+        $this->storage->renameDirectory(new MediaDirectory('logos'), new MediaDirectory('brands'));
+
+        self::assertSame(['brands', 'brands/logo.png'], $this->mediaRootEntries());
+    }
+
+    public function testRenamingADirectoryOntoAnExistingOneIsAConflict(): void
+    {
+        $this->writeMediaFile('logos', 'logo.png', 'content');
+        mkdir($this->mediaPath('brands'));
+
+        try {
+            $this->storage->renameDirectory(new MediaDirectory('logos'), new MediaDirectory('brands'));
+            self::fail('An existing directory must not be replaced.');
+        } catch (MediaFolderAlreadyExistsException) {
+        }
+
+        self::assertSame(['brands', 'logos', 'logos/logo.png'], $this->mediaRootEntries());
+    }
+
+    public function testRenamingAMissingDirectoryCreatesTheNewOne(): void
+    {
+        $this->storage->renameDirectory(new MediaDirectory('logos'), new MediaDirectory('brands'));
+
+        self::assertSame(['brands'], $this->mediaRootEntries());
+    }
+
+    public function testDeleteDirectoryRemovesItWithItsFiles(): void
+    {
+        $this->writeMediaFile('logos', 'logo.png', 'content');
+        $this->writeMediaFile('logos', 'index.html', '');
+        $this->writeMediaFile('icons', 'icon.png', 'content');
+
+        $this->storage->deleteDirectory(new MediaDirectory('logos'));
+
+        self::assertSame(['icons', 'icons/icon.png'], $this->mediaRootEntries());
+    }
+
+    public function testDeletingAMissingDirectoryIsANoOp(): void
+    {
+        $this->storage->deleteDirectory(new MediaDirectory('logos'));
+
+        self::assertSame([], $this->mediaRootEntries());
+    }
+
+    public function testScanListsTheImageCandidatesByDirectory(): void
+    {
+        $this->writeMediaFile('logos', 'b.png', 'content');
+        $this->writeMediaFile('logos', 'a.svg', 'content');
+        $this->writeMediaFile('logos', 'index.html', '');
+        $this->writeMediaFile('logos', '.hidden.png', 'content');
+        $this->writeMediaFile('icons', 'icon.gif', 'content');
+        $this->writeMediaFile('empty', 'index.html', '');
+        $this->writeMediaFile('.trash', 'old.png', 'content');
+        // a file at the root belongs to no folder
+        $this->writeMediaFile('', 'stray.png', 'content');
+        mkdir($this->mediaPath('logos', 'nested'));
+        symlink($this->mediaPath('icons', 'icon.gif'), $this->mediaPath('logos', 'link.gif'));
+        symlink($this->mediaPath('icons'), $this->mediaPath('linked'));
+
+        self::assertSame(
+            ['empty' => [], 'icons' => ['icon.gif'], 'logos' => ['a.svg', 'b.png']],
+            $this->storage->scan(),
+        );
+    }
+
+    public function testScanOfAMissingRootIsEmpty(): void
+    {
+        $this->removeMediaRoot();
+
+        self::assertSame([], (new MediaFileStorage(sys_get_temp_dir() . '/centreon-missing-' . bin2hex(random_bytes(4))))->scan());
+    }
+
+    public function testFreeSpaceIsTheFreeSpaceOfTheDisk(): void
+    {
+        $free = $this->storage->findFreeSpace();
+
+        self::assertIsInt($free);
+        self::assertGreaterThan(0, $free);
+    }
+
+    public function testFreeSpaceIsUnknownWithoutARoot(): void
+    {
+        self::assertNull((new MediaFileStorage(sys_get_temp_dir() . '/centreon-missing-' . bin2hex(random_bytes(4))))->findFreeSpace());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideNamesThatAreNotPlainFileNames(): iterable
+    {
+        yield 'parent directory' => ['../x.png'];
+
+        yield 'sub-directory' => ['a/b.png'];
+
+        yield 'current directory' => ['.'];
+
+        yield 'parent itself' => ['..'];
+    }
+
+    #[DataProvider('provideNamesThatAreNotPlainFileNames')]
+    public function testAStoredNameThatIsNotAPlainFileNameIsRefused(string $name): void
+    {
+        $this->writeMediaFile('logos', 'x.png', 'content');
+
+        try {
+            $this->storage->write(new MediaDirectory('logos'), new MediaName($name), 'content');
+            self::fail('The name must be refused.');
+        } catch (MediaStorageFailedException $exception) {
+            self::assertStringNotContainsString((string) $this->mediaRoot, $exception->getMessage());
+        }
+
+        $this->expectException(MediaStorageFailedException::class);
+        $this->storage->delete(new MediaDirectory('logos'), new MediaName($name));
+    }
+}

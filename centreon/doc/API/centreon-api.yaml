@@ -162,6 +162,12 @@ tags:
   -
     name: ServiceGroup
     description: "Resource 'ServiceGroup' operations."
+  -
+    name: MediaFolder
+    description: |-
+      The image folders of the Administration > Images page. Listing them comes with the images menu; creating,
+      renaming and deleting them also needs access to all image folders. The system folders (centreon-map,
+      dashboards, ppm) are never listed nor changed.
 security:
   -
     Token: []
@@ -7386,6 +7392,643 @@ paths:
             type: string
           style: simple
           explode: false
+  /api/administration/images:
+    get:
+      operationId: api_administrationimages_get_collection
+      tags:
+        - Media
+      responses:
+        '400':
+          description: 'Invalid filter, sort or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list images'
+        '200':
+          description: 'Media collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'Media.MediaImageOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/Media.MediaImageOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Media.MediaImageOutput'
+      summary: 'List the images'
+      description: 'Only the images of the folders the user may access are listed, never the ones of the system folders. Default sort: by folder, then by name. The size and modification time are read from the file, and are absent when the file is missing.'
+      parameters:
+        -
+          name: search
+          in: query
+          description: 'Plain text: keeps the images whose file name or folder name contains it'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: folder_id
+          in: query
+          description: 'Keeps the images of this folder'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: 'sort[name]'
+          in: query
+          description: 'Sort by file name'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[folder]'
+          in: query
+          description: 'Sort by folder name'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+    post:
+      operationId: api_administrationimages_post
+      tags:
+        - Media
+      responses:
+        '201':
+          description: 'Image stored, or replaced when "overwrite" is true'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Media.MediaImageOutput.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media.MediaImageOutput'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to upload images, or to create folders'
+        '409':
+          description: 'The folder already holds an image of that name: send it again with "overwrite" to replace it'
+        '415':
+          description: 'The body is not sent as multipart/form-data'
+        '422':
+          description: 'Invalid input: missing, oversized or invalid file, unknown or inaccessible folder'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Upload an image'
+      description: 'One file per request. The image is named after the file: every character of its name that is not a letter, a digit, "_" or "-" becomes "_", and its extension, lower-cased, must be png, jpg, jpeg, gif or svg. The content must match the extension, a raster image must decode, and an SVG image is stored rid of scripts, event handlers and external references. Files of at most 2000000 bytes. An image of the same name in the folder is a conflict, unless "overwrite" is true: its file is then replaced and it keeps its id, so what references it keeps its image.'
+      parameters: []
+      requestBody:
+        description: 'The new Media resource'
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                folder_id:
+                  type: integer
+                  description: 'An existing folder; either this or "folder_name"'
+                folder_name:
+                  type: string
+                  pattern: '^[a-zA-Z0-9_-]+$'
+                  description: 'A folder to use, created when missing; needs access to all image folders. Either this or "folder_id"'
+                comment:
+                  type: string
+                overwrite:
+                  type: boolean
+                  default: false
+        required: true
+  /api/administration/images/storage:
+    get:
+      operationId: api_administrationimagesstorage_get
+      tags:
+        - Media
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to upload images'
+        '200':
+          description: 'Media resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Media.MediaStorageOutput.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media.MediaStorageOutput'
+        '404':
+          description: 'Not found'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Get the free space of the disk holding the images'
+      description: 'On-premise only.'
+      parameters: []
+  /api/administration/images/synchronization:
+    post:
+      operationId: api_administrationimagessynchronization_post
+      tags:
+        - Media
+      responses:
+        '200':
+          description: 'What the synchronization changed'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Media.MediaSynchronizationOutput.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media.MediaSynchronizationOutput'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to synchronize images'
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '422':
+          description: 'An error occurred'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+      summary: 'Synchronize the images with the disk'
+      description: 'Registers the folders and the images found on disk, system folders included, and forgets the images whose file is gone. A file is registered only when an upload would accept it; any other one is left on disk and counted as skipped.'
+      parameters: []
+      requestBody:
+        content: {}
+        required: false
+  '/api/administration/images/{id}':
+    get:
+      operationId: api_administrationimages_id_get
+      tags:
+        - Media
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view images'
+        '404':
+          description: 'Image not found'
+        '200':
+          description: 'Media resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Media.MediaImageOutput.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media.MediaImageOutput'
+      summary: 'Get an image'
+      description: 'With what references it, per kind.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'Media identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    delete:
+      operationId: api_administrationimages_id_delete
+      tags:
+        - Media
+      responses:
+        '204':
+          description: 'Image deleted'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to delete images'
+        '404':
+          description: 'Image not found'
+      summary: 'Delete an image'
+      description: 'Its file is deleted. What referenced it is left without image.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'Media identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    patch:
+      operationId: api_administrationimages_id_patch
+      tags:
+        - Media
+      responses:
+        '204':
+          description: 'Image updated'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to update images'
+        '404':
+          description: 'Image not found'
+        '409':
+          description: 'The target folder already holds an image of that name'
+        '415':
+          description: 'The body is not sent as application/merge-patch+json'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Rename, move or comment an image'
+      description: 'A key left out is left untouched. The image keeps its id, so what references it keeps its image; its file is renamed or moved on disk.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'Media identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated Media resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/Media.PatchMediaInput.jsonMergePatch'
+        required: true
+  /api/administration/images/folders:
+    get:
+      operationId: api_administrationimagesfolders_get_collection
+      tags:
+        - MediaFolder
+      responses:
+        '400':
+          description: 'Invalid filter or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list image folders'
+        '200':
+          description: 'MediaFolder collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'MediaFolder.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/MediaFolder.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MediaFolder'
+      summary: 'List the image folders'
+      description: 'Only the folders the user may access are listed, never the system folders. Sorted by name.'
+      parameters:
+        -
+          name: search
+          in: query
+          description: 'Plain text: keeps the folders whose name contains it'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+    post:
+      operationId: api_administrationimagesfolders_post
+      tags:
+        - MediaFolder
+      responses:
+        '201':
+          description: 'Folder created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/MediaFolder.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaFolder'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to manage image folders'
+        '409':
+          description: 'A folder of that name exists'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Create an empty image folder'
+      description: 'Its directory is created on disk. A folder whose name differs only by case is a conflict, and so is a directory of that name found on disk: a synchronization registers it.'
+      parameters: []
+      requestBody:
+        description: 'The new MediaFolder resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/MediaFolder.CreateMediaFolderInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaFolder.CreateMediaFolderInput'
+        required: true
+  '/api/administration/images/folders/{id}':
+    get:
+      operationId: api_administrationimagesfolders_id_get
+      tags:
+        - MediaFolder
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view image folders'
+        '404':
+          description: 'Image folder not found'
+        '200':
+          description: 'MediaFolder resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/MediaFolder.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaFolder'
+      summary: 'Get an image folder'
+      description: 'Get an image folder'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'MediaFolder identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    delete:
+      operationId: api_administrationimagesfolders_id_delete
+      tags:
+        - MediaFolder
+      responses:
+        '204':
+          description: 'Folder deleted'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to manage image folders'
+        '404':
+          description: 'Image folder not found'
+      summary: 'Delete an image folder with its images'
+      description: 'Its directory and files are deleted. What referenced its images is left without image.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'MediaFolder identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    patch:
+      operationId: api_administrationimagesfolders_id_patch
+      tags:
+        - MediaFolder
+      responses:
+        '204':
+          description: 'Folder updated'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to manage image folders'
+        '404':
+          description: 'Image folder not found'
+        '409':
+          description: 'A folder of that name exists'
+        '415':
+          description: 'The body is not sent as application/merge-patch+json'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Rename or comment an image folder'
+      description: 'A key left out is left untouched. Renaming renames its directory on disk; the images keep their ids.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'MediaFolder identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated MediaFolder resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/MediaFolder.PatchMediaFolderInput.jsonMergePatch'
+        required: true
 components:
   securitySchemes:
     Token:
@@ -17161,3 +17804,318 @@ components:
           $ref: '#/components/schemas/HostTemplateOutput.jsonld'
         service_template:
           $ref: '#/components/schemas/ServiceTemplateOutput.jsonld'
+    Media.MediaImageOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          description: 'the file name without its extension: render it as plain text'
+          type: string
+        path:
+          description: 'the file name in its folder, extension included'
+          type: string
+        url:
+          description: 'root-relative URL of the file'
+          type: string
+        folder:
+          $ref: '#/components/schemas/MediaImageFolderOutput_noid'
+        comment:
+          description: 'render it as plain text, never as HTML'
+          type:
+            - string
+            - 'null'
+        size:
+          description: 'in bytes, absent when the file is missing from disk'
+          type:
+            - integer
+            - 'null'
+        updated_at:
+          description: 'when the file was last written, absent when it is missing from disk'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        used_by:
+          description: 'how many objects reference the image'
+          type: integer
+        usages:
+          description: 'the references per kind, on a single image only'
+          anyOf:
+            -
+              $ref: '#/components/schemas/MediaUsagesOutput_noid'
+            -
+              type: 'null'
+    Media.MediaImageOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              description: 'the file name without its extension: render it as plain text'
+              type: string
+            path:
+              description: 'the file name in its folder, extension included'
+              type: string
+            url:
+              description: 'root-relative URL of the file'
+              type: string
+            folder:
+              $ref: '#/components/schemas/MediaImageFolderOutput.jsonld_noid'
+            comment:
+              description: 'render it as plain text, never as HTML'
+              type:
+                - string
+                - 'null'
+            size:
+              description: 'in bytes, absent when the file is missing from disk'
+              type:
+                - integer
+                - 'null'
+            updated_at:
+              description: 'when the file was last written, absent when it is missing from disk'
+              type:
+                - string
+                - 'null'
+              format: date-time
+            used_by:
+              description: 'how many objects reference the image'
+              type: integer
+            usages:
+              description: 'the references per kind, on a single image only'
+              anyOf:
+                -
+                  $ref: '#/components/schemas/MediaUsagesOutput.jsonld_noid'
+                -
+                  type: 'null'
+    Media.MediaStorageOutput:
+      type: object
+      properties:
+        free_bytes:
+          description: 'the free space of the disk holding the images, absent when it cannot be told'
+          type:
+            - integer
+            - 'null'
+    Media.MediaStorageOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            free_bytes:
+              description: 'the free space of the disk holding the images, absent when it cannot be told'
+              type:
+                - integer
+                - 'null'
+    Media.MediaSynchronizationOutput:
+      type: object
+      properties:
+        folders_added:
+          type: integer
+        images_added:
+          type: integer
+        images_removed:
+          type: integer
+        files_skipped:
+          description: 'files left unregistered because their name, format or content is not a valid image'
+          type: integer
+    Media.MediaSynchronizationOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            folders_added:
+              type: integer
+            images_added:
+              type: integer
+            images_removed:
+              type: integer
+            files_skipped:
+              description: 'files left unregistered because their name, format or content is not a valid image'
+              type: integer
+    Media.PatchMediaInput.jsonMergePatch:
+      type: object
+      properties:
+        name:
+          minLength: 1
+          maxLength: 250
+          pattern: '^([a-zA-Z0-9_-]+)$'
+          description: 'the new name, without extension: the extension never changes'
+          type:
+            - string
+            - 'null'
+        folder_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'the folder to move the image to'
+          type:
+            - integer
+            - 'null'
+        comment:
+          maxLength: 21845
+          description: 'null or a blank text clears it'
+          type:
+            - string
+            - 'null'
+    MediaFolder:
+      type: object
+      description: |-
+        The image folders of the Administration > Images page. Listing them comes with the images menu; creating,
+        renaming and deleting them also needs access to all image folders. The system folders (centreon-map,
+        dashboards, ppm) are never listed nor changed.
+      properties:
+        id:
+          type: integer
+        name:
+          description: 'render it as plain text'
+          type: string
+        comment:
+          description: 'render it as plain text, never as HTML'
+          type:
+            - string
+            - 'null'
+        image_count:
+          description: 'the images it holds'
+          type: integer
+        used_by:
+          description: 'how many objects reference its images'
+          type: integer
+    MediaFolder.CreateMediaFolderInput:
+      type: object
+      description: |-
+        The image folders of the Administration > Images page. Listing them comes with the images menu; creating,
+        renaming and deleting them also needs access to all image folders. The system folders (centreon-map,
+        dashboards, ppm) are never listed nor changed.
+      required:
+        - name
+      properties:
+        name:
+          maxLength: 255
+          pattern: '^([a-zA-Z0-9_-]+)$'
+          enum:
+            - centreon-map
+            - dashboards
+            - ppm
+          type: string
+        comment:
+          maxLength: 21845
+          type:
+            - string
+            - 'null'
+    MediaFolder.PatchMediaFolderInput.jsonMergePatch:
+      type: object
+      description: |-
+        The image folders of the Administration > Images page. Listing them comes with the images menu; creating,
+        renaming and deleting them also needs access to all image folders. The system folders (centreon-map,
+        dashboards, ppm) are never listed nor changed.
+      properties:
+        name:
+          maxLength: 255
+          pattern: '^([a-zA-Z0-9_-]+)$'
+          enum:
+            - centreon-map
+            - dashboards
+            - ppm
+          type:
+            - string
+            - 'null'
+        comment:
+          maxLength: 21845
+          description: 'null or a blank text clears it'
+          type:
+            - string
+            - 'null'
+    MediaFolder.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              description: 'render it as plain text'
+              type: string
+            comment:
+              description: 'render it as plain text, never as HTML'
+              type:
+                - string
+                - 'null'
+            image_count:
+              description: 'the images it holds'
+              type: integer
+            used_by:
+              description: 'how many objects reference its images'
+              type: integer
+      description: |-
+        The image folders of the Administration > Images page. Listing them comes with the images menu; creating,
+        renaming and deleting them also needs access to all image folders. The system folders (centreon-map,
+        dashboards, ppm) are never listed nor changed.
+    MediaImageFolderOutput.jsonld_noid:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    MediaImageFolderOutput_noid:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    MediaUsagesOutput.jsonld_noid:
+      type: object
+      properties:
+        host_icon:
+          type: integer
+        host_status_map_image:
+          type: integer
+        host_vrml_image:
+          type: integer
+        service_icon:
+          type: integer
+        host_group_icon:
+          type: integer
+        host_category_icon:
+          type: integer
+        host_severity_icon:
+          type: integer
+        service_category_icon:
+          type: integer
+        service_severity_icon:
+          type: integer
+        dashboard_thumbnail:
+          type: integer
+    MediaUsagesOutput_noid:
+      type: object
+      properties:
+        host_icon:
+          type: integer
+        host_status_map_image:
+          type: integer
+        host_vrml_image:
+          type: integer
+        service_icon:
+          type: integer
+        host_group_icon:
+          type: integer
+        host_category_icon:
+          type: integer
+        host_severity_icon:
+          type: integer
+        service_category_icon:
+          type: integer
+        service_severity_icon:
+          type: integer
+        dashboard_thumbnail:
+          type: integer

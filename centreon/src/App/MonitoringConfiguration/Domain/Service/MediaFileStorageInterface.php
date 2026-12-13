@@ -1,0 +1,106 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace App\MonitoringConfiguration\Domain\Service;
+
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFileInfo;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
+use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
+use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
+
+/**
+ * The media root: one directory per image folder, holding the image files. A write is atomic: a reader sees
+ * the former content or the new one, never a partial file.
+ */
+interface MediaFileStorageInterface
+{
+    /**
+     * The size and modification time of the file, null when it is missing.
+     */
+    public function findFileInfo(MediaDirectory $directory, MediaName $name): ?MediaFileInfo;
+
+    public function exists(MediaDirectory $directory, MediaName $name): bool;
+
+    /**
+     * @throws MediaStorageFailedException when the file is missing or unreadable
+     */
+    public function read(MediaDirectory $directory, MediaName $name): string;
+
+    /**
+     * Writes the file, replacing its content when it exists. The directory is created when missing.
+     *
+     * @throws MediaStorageFailedException
+     */
+    public function write(MediaDirectory $directory, MediaName $name, string $content): void;
+
+    /**
+     * Moves or renames the file. A missing source file is left missing: there is nothing to move.
+     *
+     * @throws MediaStorageFailedException when the target exists or the move fails
+     */
+    public function move(MediaDirectory $sourceDirectory, MediaName $sourceName, MediaDirectory $targetDirectory, MediaName $targetName): void;
+
+    /**
+     * Deletes the file; a missing file is already deleted.
+     *
+     * @throws MediaStorageFailedException
+     */
+    public function delete(MediaDirectory $directory, MediaName $name): void;
+
+    /**
+     * Creates the directory of a new folder, with an empty index page so that the web server lists nothing.
+     *
+     * @throws MediaFolderAlreadyExistsException when a directory of that name exists: a synchronization registers it
+     * @throws MediaStorageFailedException
+     */
+    public function createDirectory(MediaDirectory $directory): void;
+
+    /**
+     * Renames the directory of a folder, or creates the new one when the former is missing.
+     *
+     * @throws MediaFolderAlreadyExistsException when a directory of the new name exists
+     * @throws MediaStorageFailedException
+     */
+    public function renameDirectory(MediaDirectory $source, MediaDirectory $target): void;
+
+    /**
+     * Deletes the directory of a folder with its files; a missing directory is already deleted.
+     *
+     * @throws MediaStorageFailedException
+     */
+    public function deleteDirectory(MediaDirectory $directory): void;
+
+    /**
+     * The image candidates found in the media root: every directory and the regular files it holds, by
+     * name, as they are on disk. Hidden entries and the placeholder index page are left out.
+     *
+     * @return array<string, list<string>> file names by directory name
+     */
+    public function scan(): array;
+
+    /**
+     * The free space of the file system holding the media root, null when it cannot be told.
+     */
+    public function findFreeSpace(): ?int;
+}

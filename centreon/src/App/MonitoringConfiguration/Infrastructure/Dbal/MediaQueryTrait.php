@@ -1,0 +1,113 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace App\MonitoringConfiguration\Infrastructure\Dbal;
+
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaUsage;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaUsageKindEnum;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Query\QueryBuilder;
+use Doctrine\DBAL\Query\UnionType;
+
+/**
+ * The queries shared by the media and the image folder repositories.
+ */
+trait MediaQueryTrait
+{
+    /**
+     * Counts what references the media, in one query over every referencing column. Host categories and
+     * severities share a table, as do service categories and severities: a severity is a category with a level.
+     *
+     * @param list<int> $mediaIds
+     *
+     * @return array<int, MediaUsage> indexed by media id, only for the referenced media
+     */
+    private function countUsages(Connection $connection, array $mediaIds): array
+    {
+        if ($mediaIds === []) {
+            return [];
+        }
+
+        $sources = [
+            [MediaUsageKindEnum::HostIcon, 'extended_host_information', 'ehi_icon_image', null],
+            [MediaUsageKindEnum::HostStatusMapImage, 'extended_host_information', 'ehi_statusmap_image', null],
+            [MediaUsageKindEnum::HostVrmlImage, 'extended_host_information', 'ehi_vrml_image', null],
+            [MediaUsageKindEnum::ServiceIcon, 'extended_service_information', 'esi_icon_image', null],
+            [MediaUsageKindEnum::HostGroupIcon, 'hostgroup', 'hg_icon_image', null],
+            [MediaUsageKindEnum::HostCategoryIcon, 'hostcategories', 'icon_id', 'level IS NULL'],
+            [MediaUsageKindEnum::HostSeverityIcon, 'hostcategories', 'icon_id', 'level IS NOT NULL'],
+            [MediaUsageKindEnum::ServiceCategoryIcon, 'service_categories', 'icon_id', 'level IS NULL'],
+            [MediaUsageKindEnum::ServiceSeverityIcon, 'service_categories', 'icon_id', 'level IS NOT NULL'],
+            [MediaUsageKindEnum::DashboardThumbnail, 'dashboard_thumbnail_relation', 'img_id', null],
+        ];
+
+        $union = $connection->createQueryBuilder();
+        foreach ($sources as $index => [$kind, $table, $column, $condition]) {
+            $part = $connection->createQueryBuilder()
+                ->select("{$column} AS media_id", ":kind{$index} AS kind", 'COUNT(*) AS references_count')
+                ->from($table)
+                ->where("{$column} IN (:mediaIds)")
+                ->groupBy($column);
+            if ($condition !== null) {
+                $part->andWhere($condition);
+            }
+
+            $union->setParameter("kind{$index}", $kind->value);
+            $index === 0 ? $union->union($part) : $union->addUnion($part, UnionType::ALL);
+        }
+        $union->setParameter('mediaIds', $mediaIds, ArrayParameterType::INTEGER);
+
+        /** @var list<array{media_id: int|string, kind: string, references_count: int|string}> $rows */
+        $rows = $union->executeQuery()->fetchAllAssociative();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $kind = MediaUsageKindEnum::from($row['kind']);
+            $counts[(int) $row['media_id']][$kind->value] = (int) $row['references_count'];
+        }
+
+        $usages = [];
+        foreach ($counts as $mediaId => $countsByKind) {
+            $usages[$mediaId] = new MediaUsage($countsByKind);
+        }
+
+        return $usages;
+    }
+
+    /**
+     * A LIKE pattern matching the value anywhere, its wildcards taken literally.
+     */
+    private static function containing(string $value): string
+    {
+        return '%' . addcslashes($value, '%_\\') . '%';
+    }
+
+    private static function excludeSystemFolders(QueryBuilder $qb, string $nameColumn): void
+    {
+        // Binary comparison: the names match exactly, as AccessScope's system folders do.
+        $qb->andWhere("CAST({$nameColumn} AS BINARY) NOT IN (:systemFolderNames)")
+            ->setParameter('systemFolderNames', MediaDirectory::SYSTEM_NAMES, ArrayParameterType::STRING);
+    }
+}

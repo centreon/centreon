@@ -34,7 +34,7 @@ UPDATE topology SET topology_show = '0' WHERE topology_parent = '610';
 -- Administration > Parameters > Main Menu > Monitoring
 UPDATE topology SET topology_show = '0' WHERE topology_page = '50111';
 -- Administration > Parameters > Media > Images
-UPDATE topology SET topology_show = '0' WHERE topology_page = '50102';
+UPDATE topology SET topology_show = '0' WHERE topology_page = '511';
 -- Administration > Extensions > Subscription
 UPDATE topology SET topology_show = '0' WHERE topology_page = '50707';
 -- Administration > Parameters > Remote access // Show the menu on the Remote

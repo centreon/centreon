@@ -1,0 +1,140 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\MediaFolder;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\ImagesApiTestTrait;
+use Tests\App\Shared\ApiTestCase;
+
+final class PatchMediaFolderProcessorTest extends ApiTestCase
+{
+    use ImagesApiTestTrait;
+    private const URI = '/api/administration/images/folders/';
+    private const PATCH = ['headers' => ['Content-Type' => 'application/merge-patch+json']];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpImages();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownImages();
+        parent::tearDown();
+    }
+
+    public function testItRequiresAuthentication(): void
+    {
+        $this->request('PATCH', self::URI . $this->insertFolder('logos'), self::PATCH + ['json' => ['name' => 'brand']]);
+
+        self::assertResponseStatusCodeSame(401);
+    }
+
+    public function testItRenamesTheFolderAndItsDirectoryKeepingTheImages(): void
+    {
+        $folderId = $this->insertFolder('logos', 'Brand');
+        $imageId = $this->insertImage($folderId, 'logo.png', 'png');
+        $this->login();
+
+        $response = $this->request('PATCH', self::URI . $folderId, self::PATCH + ['json' => ['name' => 'brand']]);
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame('', $response->getContent());
+        self::assertSame(
+            ['dir_name' => 'brand', 'dir_alias' => 'brand', 'dir_comment' => 'Brand'],
+            $this->connection->fetchAssociative('SELECT dir_name, dir_alias, dir_comment FROM view_img_dir WHERE dir_id = ?', [$folderId]),
+        );
+        self::assertSame($folderId, $this->imageRow($imageId)['folder_id'] ?? null);
+        self::assertSame(['brand', 'brand/logo.png'], $this->mediaRootEntries());
+    }
+
+    public function testItClearsTheComment(): void
+    {
+        $folderId = $this->insertFolder('logos', 'Brand');
+        $this->login();
+
+        $this->request('PATCH', self::URI . $folderId, self::PATCH + ['json' => ['comment' => null]]);
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertNull($this->connection->fetchOne('SELECT dir_comment FROM view_img_dir WHERE dir_id = ?', [$folderId]));
+        self::assertSame(['logos'], $this->mediaRootEntries());
+    }
+
+    public function testANameTakenIsAConflict(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $this->insertFolder('icons');
+        $this->login();
+
+        $this->request('PATCH', self::URI . $folderId, self::PATCH + ['json' => ['name' => 'Icons']]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(['icons', 'logos'], $this->mediaRootEntries());
+    }
+
+    public function testASystemFolderIsNotFound(): void
+    {
+        $folderId = $this->insertFolder('ppm');
+        $this->login();
+
+        $this->request('PATCH', self::URI . $folderId, self::PATCH + ['json' => ['name' => 'packs']]);
+
+        self::assertResponseStatusCodeSame(404);
+        self::assertSame(['ppm'], $this->mediaRootEntries());
+    }
+
+    public function testAReservedNameIsRefused(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $this->login();
+
+        $response = $this->request('PATCH', self::URI . $folderId, self::PATCH + ['json' => ['name' => 'ppm']]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('[name] This folder name is reserved.', $this->errorMessage($response));
+    }
+
+    /**
+     * @return iterable<string, array{?int, bool}>
+     */
+    public static function provideMissingRights(): iterable
+    {
+        yield 'with the page read-only' => [self::ACL_ACCESS_READ_ONLY, true];
+
+        yield 'without access to all folders' => [self::ACL_ACCESS_READ_WRITE, false];
+    }
+
+    #[DataProvider('provideMissingRights')]
+    public function testItIsForbiddenWithoutTheRights(?int $accessRight, bool $allFolders): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $this->loginAsImagesUser($accessRight, $allFolders ? true : [$folderId]);
+
+        $this->request('PATCH', self::URI . $folderId, self::PATCH + ['json' => ['name' => 'brand']]);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame(['logos'], $this->mediaRootEntries());
+    }
+}

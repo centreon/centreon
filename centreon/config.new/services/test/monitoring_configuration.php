@@ -32,6 +32,12 @@ use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeGorgoneNodesSync
  * New App\MonitoringConfiguration test doubles belong here.
  */
 return static function (ContainerConfigurator $containerConfigurator): void {
+    // Keeps the API tests out of the real media root: each test points the variable to its own temporary
+    // directory, read whenever the kernel boots.
+    $containerConfigurator->parameters()
+        ->set('env(CENTREON_TEST_MEDIA_ROOT)', sys_get_temp_dir() . '/centreon-test-media')
+        ->set('monitoring_configuration.media_root_path', '%env(CENTREON_TEST_MEDIA_ROOT)%');
+
     $services = $containerConfigurator->services();
 
     // Without this double, every poller creation in the API test suite boots the legacy

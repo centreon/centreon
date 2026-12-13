@@ -24,8 +24,12 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Domain\Repository;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaUsage;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\MediaCriteria;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\Collection;
 
 interface MediaRepository
@@ -46,4 +50,37 @@ interface MediaRepository
      * @return Collection<Media> indexed by media id
      */
     public function findByIds(Collection $ids): Collection;
+
+    /**
+     * The media, when it is in a folder the actor may manage: one of their image folders, never a system folder.
+     */
+    public function findOneInUserFolders(MediaId $id, ActingUser $actor): ?Media;
+
+    /**
+     * The media of that file name in the folder, whoever asks. File names are compared as the file system
+     * compares them: with regard to case.
+     */
+    public function findOneByName(MediaDirectoryId $folderId, MediaName $name): ?Media;
+
+    /**
+     * What references each media, for the ids that exist.
+     *
+     * @param Collection<MediaId> $ids
+     *
+     * @return Collection<MediaUsage> indexed by media id
+     */
+    public function findUsages(Collection $ids): Collection;
+
+    public function add(Media $media): void;
+
+    public function update(Media $media): void;
+
+    public function delete(MediaId $id): void;
+
+    /**
+     * Removes the folder links whose media or folder no longer exists, which legacy deletions left behind.
+     *
+     * @return int the links removed
+     */
+    public function deleteDanglingFolderLinks(): int;
 }

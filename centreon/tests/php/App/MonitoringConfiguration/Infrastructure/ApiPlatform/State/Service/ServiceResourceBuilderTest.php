@@ -40,6 +40,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactId;
@@ -485,7 +486,7 @@ final class ServiceResourceBuilderTest extends TestCase
         $this->commands->commands[31] = $this->command(31, 'handler', '$USER1$/handle');
         $this->timePeriods->names[40] = '24x7';
         $this->timePeriods->names[41] = 'workhours';
-        $this->media->media[50] = new Media(new MediaId(50), new MediaName('ping.png'), new MediaDirectory('icons'));
+        $this->media->media[50] = new Media(new MediaId(50), new MediaName('ping.png'), new MediaDirectory('icons'), new MediaDirectoryId(3));
         $this->contacts->names[60] = new NotificationContactName('alice');
         $this->contactGroups->names[61] = new ContactGroupName('admins');
         $this->serviceGroups->names[70] = 'web';

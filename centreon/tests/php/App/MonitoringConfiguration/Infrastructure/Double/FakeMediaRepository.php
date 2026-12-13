@@ -24,9 +24,14 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Double;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaUsage;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\MediaCriteria;
 use App\MonitoringConfiguration\Domain\Repository\MediaRepository;
+use App\Security\Domain\Aggregate\ActingUser;
+use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Collection;
 
 final class FakeMediaRepository implements MediaRepository
@@ -40,14 +45,70 @@ final class FakeMediaRepository implements MediaRepository
     /** @var list<list<int>> the ids asked to {@see findByIds()}, one list per call */
     public array $receivedIds = [];
 
+    /** @var array<int, MediaUsage> what {@see findUsages()} answers, by media id */
+    public array $usages = [];
+
+    /** @var ?\Throwable thrown by every write when set */
+    public ?\Throwable $writeFailure = null;
+
+    /** @var list<int> ids passed to {@see update()} */
+    public array $updated = [];
+
+    /** @var list<int> ids passed to {@see delete()} */
+    public array $deleted = [];
+
+    public int $danglingLinksCleanups = 0;
+
+    public ?OperationJournal $journal = null;
+
+    /** @var array<int, Media> the media of the image management, indexed by id */
+    private array $stored = [];
+
+    /** @var array<int, true> stored media hidden from an actor whose access is restricted */
+    private array $outOfRestrictedScope = [];
+
+    /** @var array<int, array{int, string}> folder id and file name of each stored media as last written, as a database row would hold them */
+    private array $rows = [];
+
+    private int $nextId = 1000;
+
+    /**
+     * Seeds a media that already has its id.
+     */
+    public function store(Media $media, bool $inRestrictedScope = true): void
+    {
+        $this->stored[$media->id()->value] = $media;
+        $this->rows[$media->id()->value] = [$media->directoryId->value, $media->name->value];
+        if (! $inRestrictedScope) {
+            $this->outOfRestrictedScope[$media->id()->value] = true;
+        }
+    }
+
+    public function find(int $id): ?Media
+    {
+        return $this->stored[$id] ?? null;
+    }
+
+    /**
+     * @return list<Media>
+     */
+    public function all(): array
+    {
+        return array_values($this->stored);
+    }
+
     public function existsOne(MediaId $id): bool
     {
         return in_array($id->value, $this->existingIds, true);
     }
 
+    /**
+     * Every stored media, whatever the criteria: the filters and the scope are SQL, pinned by the
+     * repository's integration test.
+     */
     public function findAll(MediaCriteria $criteria): \IteratorAggregate&\Countable
     {
-        return new Collection([], Media::class);
+        return new Collection(array_values($this->stored), Media::class);
     }
 
     public function findByIds(Collection $ids): Collection
@@ -56,5 +117,83 @@ final class FakeMediaRepository implements MediaRepository
         $this->receivedIds[] = $idValues;
 
         return new Collection(array_intersect_key($this->media, array_flip($idValues)), Media::class);
+    }
+
+    public function findOneInUserFolders(MediaId $id, ActingUser $actor): ?Media
+    {
+        $media = $this->stored[$id->value] ?? null;
+        if (! $media instanceof Media || $media->directory->isSystem()) {
+            return null;
+        }
+
+        if (! $actor->hasUnrestrictedResourceAccess() && isset($this->outOfRestrictedScope[$id->value])) {
+            return null;
+        }
+
+        return $media;
+    }
+
+    public function findOneByName(MediaDirectoryId $folderId, MediaName $name): ?Media
+    {
+        // read from the rows as written, not from the media a handler may have changed since
+        foreach ($this->rows as $id => [$rowFolderId, $rowName]) {
+            if ($rowFolderId === $folderId->value && $rowName === $name->value) {
+                return $this->stored[$id];
+            }
+        }
+
+        return null;
+    }
+
+    public function findUsages(Collection $ids): Collection
+    {
+        $usages = [];
+        foreach ($ids as $id) {
+            $usages[$id->value] = $this->usages[$id->value] ?? new MediaUsage();
+        }
+
+        return new Collection($usages, MediaUsage::class);
+    }
+
+    public function add(Media $media): void
+    {
+        $this->failIfAsked();
+        $id = $this->nextId++;
+        $property = new \ReflectionProperty(AggregateRoot::class, 'id');
+        $property->setValue($media, new MediaId($id));
+        $this->stored[$id] = $media;
+        $this->rows[$id] = [$media->directoryId->value, $media->name->value];
+        $this->journal?->record("db:add:{$media->directory->value}/{$media->name->value}");
+    }
+
+    public function update(Media $media): void
+    {
+        $this->failIfAsked();
+        $this->stored[$media->id()->value] = $media;
+        $this->rows[$media->id()->value] = [$media->directoryId->value, $media->name->value];
+        $this->updated[] = $media->id()->value;
+        $this->journal?->record("db:update:{$media->id()->value}");
+    }
+
+    public function delete(MediaId $id): void
+    {
+        $this->failIfAsked();
+        unset($this->stored[$id->value], $this->rows[$id->value]);
+        $this->deleted[] = $id->value;
+        $this->journal?->record("db:delete:{$id->value}");
+    }
+
+    public function deleteDanglingFolderLinks(): int
+    {
+        $this->danglingLinksCleanups++;
+
+        return 0;
+    }
+
+    private function failIfAsked(): void
+    {
+        if ($this->writeFailure instanceof \Throwable) {
+            throw $this->writeFailure;
+        }
     }
 }

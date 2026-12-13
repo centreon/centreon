@@ -81,4 +81,20 @@ final class MediaDirectoryTest extends TestCase
 
         new MediaDirectory('foo bar');
     }
+
+    public function testASystemFolderIsMatchedExactly(): void
+    {
+        self::assertTrue((new MediaDirectory('dashboards'))->isSystem());
+        self::assertTrue((new MediaDirectory('centreon-map'))->isSystem());
+        self::assertTrue((new MediaDirectory('ppm'))->isSystem());
+        // the case differs: a folder of its own on disk
+        self::assertFalse((new MediaDirectory('PPM'))->isSystem());
+        self::assertFalse((new MediaDirectory('logos'))->isSystem());
+    }
+
+    public function testEqualsComparesWithRegardToCase(): void
+    {
+        self::assertTrue((new MediaDirectory('logos'))->equals(new MediaDirectory('logos')));
+        self::assertFalse((new MediaDirectory('logos'))->equals(new MediaDirectory('Logos')));
+    }
 }

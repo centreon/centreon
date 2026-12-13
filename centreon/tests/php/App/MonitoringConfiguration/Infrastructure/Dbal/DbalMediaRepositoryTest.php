@@ -24,19 +24,27 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFolder;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaUsageKindEnum;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\MediaCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalMediaRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\MediaTransformer;
 use App\Security\Domain\Service\AccessScopeResolver;
 use App\Security\Infrastructure\Dbal\DbalAccessGroupRepository;
 use App\Security\Infrastructure\Dbal\DbalResourceAccessRepository;
+use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
+use App\Shared\Domain\Repository\SortDirectionEnum;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
 use Tests\App\Security\Infrastructure\Double\TestActingUsers;
+use Webmozart\Assert\Assert;
 
 final class DbalMediaRepositoryTest extends KernelTestCase
 {
@@ -206,6 +214,183 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         self::assertSame([], $this->names($result));
     }
 
+    public function testFindOneInUserFoldersReturnsTheMediaWithItsFolderAndComment(): void
+    {
+        $imgId = $this->insertMedia("one-{$this->tag}.png", $this->defaultDirId, 'A comment');
+
+        $media = $this->repository->findOneInUserFolders(new MediaId($imgId), TestActingUsers::unrestricted());
+
+        self::assertInstanceOf(Media::class, $media);
+        self::assertSame("one-{$this->tag}.png", $media->name->value);
+        self::assertSame($this->defaultDirId, $media->directoryId->value);
+        self::assertSame("dir-{$this->tag}", $media->directory->value);
+        self::assertSame('A comment', $media->comment);
+    }
+
+    public function testFindOneInUserFoldersHidesAMediaOfAFolderNotGranted(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => "granted-{$this->tag}"]);
+        $grantedDirId = (int) $this->connection->lastInsertId();
+        $grantedId = $this->insertMedia("granted-{$this->tag}.png", $grantedDirId);
+        $otherId = $this->insertMedia("other-{$this->tag}.png", $this->defaultDirId);
+        $actorId = $this->createActor();
+        $this->linkContactToAclResourceForImageFolders($actorId, restrictToImageFolderIds: [$grantedDirId], allImageFolders: false);
+        $actor = TestActingUsers::restricted($actorId);
+
+        self::assertInstanceOf(Media::class, $this->repository->findOneInUserFolders(new MediaId($grantedId), $actor));
+        self::assertNull($this->repository->findOneInUserFolders(new MediaId($otherId), $actor), 'An id out of the actor folders must not be reachable.');
+    }
+
+    public function testFindOneInUserFoldersHidesAMediaOfASystemFolderEvenFromAnUnrestrictedActor(): void
+    {
+        $systemDirId = $this->systemFolderId('ppm');
+        $imgId = $this->insertMedia("pack-{$this->tag}.png", $systemDirId);
+
+        self::assertNull($this->repository->findOneInUserFolders(new MediaId($imgId), TestActingUsers::unrestricted()));
+    }
+
+    public function testFindOneInUserFoldersReturnsNullForAnUnknownMedia(): void
+    {
+        self::assertNull($this->repository->findOneInUserFolders(new MediaId(2_100_000_000), TestActingUsers::unrestricted()));
+    }
+
+    public function testFindOneByNameComparesTheFileNameWithRegardToCase(): void
+    {
+        $imgId = $this->insertMedia("Logo-{$this->tag}.png", $this->defaultDirId);
+        $dirId = new MediaDirectoryId($this->defaultDirId);
+
+        self::assertSame($imgId, $this->repository->findOneByName($dirId, new MediaName("Logo-{$this->tag}.png"))?->id()->value);
+        self::assertNull($this->repository->findOneByName($dirId, new MediaName("logo-{$this->tag}.png")));
+        self::assertNull($this->repository->findOneByName(new MediaDirectoryId(2_100_000_000), new MediaName("Logo-{$this->tag}.png")));
+    }
+
+    public function testFindUsagesCountsEachKindOfReference(): void
+    {
+        $usedId = $this->insertMedia("used-{$this->tag}.png", $this->defaultDirId);
+        $unusedId = $this->insertMedia("unused-{$this->tag}.png", $this->defaultDirId);
+        $this->connection->insert('hostgroup', ['hg_name' => "hg-{$this->tag}", 'hg_icon_image' => $usedId]);
+        $this->connection->insert('hostcategories', ['hc_name' => "hc-{$this->tag}", 'hc_alias' => 'c', 'icon_id' => $usedId]);
+        $this->connection->insert('hostcategories', ['hc_name' => "hs-{$this->tag}", 'hc_alias' => 's', 'level' => 1, 'icon_id' => $usedId]);
+        $this->connection->insert('service_categories', ['sc_name' => "sc-{$this->tag}", 'sc_description' => 'c', 'icon_id' => $usedId]);
+        $this->connection->insert('service_categories', ['sc_name' => "ss-{$this->tag}", 'sc_description' => 's', 'level' => 3, 'icon_id' => $usedId]);
+        $this->connection->insert('service_categories', ['sc_name' => "ss2-{$this->tag}", 'sc_description' => 's', 'level' => 4, 'icon_id' => $usedId]);
+
+        $usages = $this->repository->findUsages(new Collection([new MediaId($usedId), new MediaId($unusedId)], MediaId::class))->toArray();
+
+        self::assertSame(1, $usages[$usedId]->count(MediaUsageKindEnum::HostGroupIcon));
+        self::assertSame(1, $usages[$usedId]->count(MediaUsageKindEnum::HostCategoryIcon));
+        self::assertSame(1, $usages[$usedId]->count(MediaUsageKindEnum::HostSeverityIcon));
+        self::assertSame(1, $usages[$usedId]->count(MediaUsageKindEnum::ServiceCategoryIcon));
+        self::assertSame(2, $usages[$usedId]->count(MediaUsageKindEnum::ServiceSeverityIcon));
+        self::assertSame(0, $usages[$usedId]->count(MediaUsageKindEnum::HostIcon));
+        self::assertSame(6, $usages[$usedId]->total());
+        self::assertSame(0, $usages[$unusedId]->total());
+    }
+
+    public function testFindUsagesOfNoMediaIsEmpty(): void
+    {
+        self::assertCount(0, $this->repository->findUsages(new Collection([], MediaId::class)));
+    }
+
+    public function testAddStoresTheMediaInItsFolderAndAssignsItsId(): void
+    {
+        $media = new Media(null, new MediaName("added-{$this->tag}.png"), new MediaDirectory("dir-{$this->tag}"), new MediaDirectoryId($this->defaultDirId), 'Added');
+
+        $this->repository->add($media);
+
+        self::assertSame(
+            ['img_name' => "added-{$this->tag}", 'img_path' => "added-{$this->tag}.png", 'img_comment' => 'Added', 'dir_dir_parent_id' => $this->defaultDirId],
+            $this->mediaRow($media->id()->value),
+        );
+    }
+
+    public function testUpdateRenamesMovesAndCommentsTheMediaKeepingItsId(): void
+    {
+        $imgId = $this->insertMedia("before-{$this->tag}.png", $this->defaultDirId, 'Before');
+        $this->connection->insert('view_img_dir', ['dir_name' => "target-{$this->tag}"]);
+        $targetDirId = (int) $this->connection->lastInsertId();
+        $media = $this->repository->findOneInUserFolders(new MediaId($imgId), TestActingUsers::unrestricted());
+        self::assertInstanceOf(Media::class, $media);
+
+        $media->rename(new MediaName("after-{$this->tag}.png"));
+        $media->moveTo(new MediaFolder(new MediaDirectoryId($targetDirId), new MediaDirectory("target-{$this->tag}")));
+        $media->changeComment(null);
+
+        $this->repository->update($media);
+
+        self::assertSame(
+            ['img_name' => "after-{$this->tag}", 'img_path' => "after-{$this->tag}.png", 'img_comment' => null, 'dir_dir_parent_id' => $targetDirId],
+            $this->mediaRow($imgId),
+        );
+    }
+
+    public function testDeleteRemovesTheMediaAndItsFolderLinkAndClearsTheHostIcons(): void
+    {
+        $imgId = $this->insertMedia("deleted-{$this->tag}.png", $this->defaultDirId);
+        $this->connection->insert('host', ['host_name' => "host-{$this->tag}", 'host_register' => '1']);
+        $hostId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('extended_host_information', ['host_host_id' => $hostId, 'ehi_icon_image' => $imgId]);
+
+        $this->repository->delete(new MediaId($imgId));
+
+        self::assertNull($this->mediaRow($imgId));
+        self::assertSame('0', $this->fetchString('SELECT COUNT(*) FROM view_img_dir_relation WHERE img_img_id = ?', [$imgId]));
+        self::assertNull($this->connection->fetchOne('SELECT ehi_icon_image FROM extended_host_information WHERE host_host_id = ?', [$hostId]));
+    }
+
+    public function testDeleteDanglingFolderLinksRemovesOnlyTheLinksToNothing(): void
+    {
+        $keptId = $this->insertMedia("kept-{$this->tag}.png", $this->defaultDirId);
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $this->defaultDirId, 'img_img_id' => 2_100_000_000]);
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => 2_100_000_000, 'img_img_id' => $keptId]);
+
+        $removed = $this->repository->deleteDanglingFolderLinks();
+
+        self::assertGreaterThanOrEqual(2, $removed);
+        self::assertSame('0', $this->fetchString('SELECT COUNT(*) FROM view_img_dir_relation WHERE img_img_id = 2100000000 OR dir_dir_parent_id = 2100000000'));
+        self::assertSame($this->defaultDirId, $this->mediaRow($keptId)['dir_dir_parent_id'] ?? null);
+    }
+
+    public function testFindAllInUserFoldersOnlyLeavesOutTheSystemFolders(): void
+    {
+        $systemDirId = $this->systemFolderId('dashboards');
+        $this->insertMedia("user-{$this->tag}.png", $this->defaultDirId);
+        $this->insertMedia("system-{$this->tag}.png", $systemDirId);
+
+        $all = $this->names($this->repository->findAll(MediaCriteria::unscoped()->withName($this->tag)));
+        $userOnly = $this->names($this->repository->findAll(MediaCriteria::unscoped()->withName($this->tag)->inUserFoldersOnly()));
+
+        self::assertContains("system-{$this->tag}.png", $all, 'The existing listings keep the system folders.');
+        self::assertSame(["user-{$this->tag}.png"], $userOnly);
+    }
+
+    public function testFindAllSearchesTheFileAndFolderNamesWithWildcardsTakenLiterally(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => "pics-{$this->tag}"]);
+        $picsDirId = (int) $this->connection->lastInsertId();
+        $this->insertMedia("a_b-{$this->tag}.png", $this->defaultDirId);
+        $this->insertMedia("axb-{$this->tag}.png", $this->defaultDirId);
+        $this->insertMedia("in-pics-{$this->tag}.png", $picsDirId);
+
+        self::assertSame(["a_b-{$this->tag}.png"], $this->names($this->repository->findAll(MediaCriteria::unscoped()->withSearch("a_b-{$this->tag}"))));
+        self::assertSame(["in-pics-{$this->tag}.png"], $this->names($this->repository->findAll(MediaCriteria::unscoped()->withSearch("pics-{$this->tag}"))));
+    }
+
+    public function testFindAllFiltersByFolderAndSorts(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => "other-{$this->tag}"]);
+        $otherDirId = (int) $this->connection->lastInsertId();
+        $this->insertMedia("b-{$this->tag}.png", $this->defaultDirId);
+        $this->insertMedia("a-{$this->tag}.png", $this->defaultDirId);
+        $this->insertMedia("c-{$this->tag}.png", $otherDirId);
+
+        $inFolder = $this->repository->findAll(MediaCriteria::unscoped()->withFolder(new MediaDirectoryId($this->defaultDirId))->withSort('name', SortDirectionEnum::DESC));
+        $byFolder = $this->repository->findAll(MediaCriteria::unscoped()->withSearch($this->tag)->withSort('folder', SortDirectionEnum::DESC)->withSort('name', SortDirectionEnum::ASC));
+
+        self::assertSame(["b-{$this->tag}.png", "a-{$this->tag}.png"], $this->names($inFolder));
+        self::assertSame(["c-{$this->tag}.png", "a-{$this->tag}.png", "b-{$this->tag}.png"], $this->names($byFolder));
+    }
+
     /**
      * @param \IteratorAggregate<int, Media>&\Countable $result
      *
@@ -219,9 +404,9 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         ));
     }
 
-    private function insertMedia(string $name, int $dirId): int
+    private function insertMedia(string $name, int $dirId, ?string $comment = null): int
     {
-        $this->connection->insert('view_img', ['img_name' => $name, 'img_path' => $name]);
+        $this->connection->insert('view_img', ['img_name' => $name, 'img_path' => $name, 'img_comment' => $comment]);
         $imgId = (int) $this->connection->lastInsertId();
 
         $this->connection->insert('view_img_dir_relation', [
@@ -230,6 +415,53 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         ]);
 
         return $imgId;
+    }
+
+    /**
+     * @return array{img_name: string, img_path: string, img_comment: string|null, dir_dir_parent_id: int}|null
+     */
+    private function mediaRow(int $imgId): ?array
+    {
+        /** @var array{img_name: string, img_path: string, img_comment: string|null, dir_dir_parent_id: int|string}|false $row */
+        $row = $this->connection->fetchAssociative(
+            'SELECT img.img_name, img.img_path, img.img_comment, rel.dir_dir_parent_id
+             FROM view_img img LEFT JOIN view_img_dir_relation rel ON rel.img_img_id = img.img_id WHERE img.img_id = ?',
+            [$imgId],
+        );
+        if ($row === false) {
+            return null;
+        }
+        $row['dir_dir_parent_id'] = (int) $row['dir_dir_parent_id'];
+
+        return $row;
+    }
+
+    /**
+     * @param list<mixed> $params
+     */
+    private function fetchString(string $sql, array $params = []): string
+    {
+        $value = $this->connection->fetchOne($sql, $params);
+        Assert::nullOrScalar($value);
+
+        return (string) $value;
+    }
+
+    /**
+     * The id of a system folder, created when the database has none yet.
+     */
+    private function systemFolderId(string $name): int
+    {
+        $dirId = $this->connection->fetchOne('SELECT dir_id FROM view_img_dir WHERE CAST(dir_name AS BINARY) = ?', [$name]);
+        if ($dirId !== false) {
+            Assert::integerish($dirId);
+
+            return (int) $dirId;
+        }
+
+        $this->connection->insert('view_img_dir', ['dir_name' => $name, 'dir_alias' => $name]);
+
+        return (int) $this->connection->lastInsertId();
     }
 
     private function createActor(): int
