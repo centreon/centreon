@@ -1,0 +1,268 @@
+import { getRequestCalls, waitForRequest } from '@test-setup/api';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import {
+  labelDelete,
+  labelDeleteImage,
+  labelDeleteImagesTitle,
+  labelDeleteImageTitle,
+  labelImageDeleted,
+  labelImageMoved,
+  labelImagesDeleted,
+  labelImagesMoved,
+  labelMove,
+  labelMoveImage,
+  labelTargetFolder
+} from '../translatedLabels';
+import { dragImageOnto, fireDrag, folderRow, row } from './Images.Listing';
+import initialize, {
+  deleteRefusedMessage,
+  type InitializeProps,
+  moveRefusedMessage
+} from './initialize';
+
+const initializeListing = async (
+  props: InitializeProps = {}
+): Promise<void> => {
+  initialize(props);
+
+  await waitForRequest('@getImages');
+  await screen.findByText('logo.png');
+  await screen.findByRole('rowheader', { name: /^empty/ });
+};
+
+const select = async (...ids: Array<number>): Promise<void> => {
+  for (const id of ids) {
+    await userEvent.click(screen.getByLabelText(`Select row ${id}`));
+  }
+};
+
+const pickTargetFolder = async (name: string): Promise<void> => {
+  await userEvent.click(screen.getByLabelText(labelTargetFolder));
+  await userEvent.click(await screen.findByRole('option', { name }));
+};
+
+export default () => {
+  describe('Selection and actions: ', () => {
+    it('offers to delete or move the images selected, and only those', async () => {
+      await initializeListing();
+
+      expect(
+        screen.queryByRole('button', { name: /^Delete \(/ })
+      ).not.toBeInTheDocument();
+
+      await select(10, 12);
+
+      expect(screen.getByRole('button', { name: 'Delete (2)' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Move (2)' })).toBeVisible();
+    });
+
+    it('does not select the folders when every row is selected', async () => {
+      await initializeListing();
+
+      await userEvent.click(screen.getByLabelText('Select all'));
+
+      expect(
+        await screen.findByRole('button', { name: 'Delete (3)' })
+      ).toBeVisible();
+    });
+
+    it('deletes the selected images, one request each, once confirmed, warning of the objects that show them', async () => {
+      await initializeListing();
+      await select(10, 12);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Delete (2)' }));
+
+      const dialog = await screen.findByRole('dialog');
+      expect(
+        within(dialog).getByText(
+          labelDeleteImagesTitle.replace('{{count}}', '2')
+        )
+      ).toBeVisible();
+      expect(
+        within(dialog).getByText(
+          'Used by 4 objects, which will lose their icon.'
+        )
+      ).toBeVisible();
+
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelDelete })
+      );
+
+      await waitForRequest('@deleteImage10');
+      await waitForRequest('@deleteImage12');
+      expect(getRequestCalls('@deleteImage11')).toHaveLength(0);
+      expect(await screen.findByText(labelImagesDeleted)).toBeVisible();
+      // The listing and the folders are loaded again.
+      await waitForRequest('@getImages');
+      await waitForRequest('@getFolders');
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('button', { name: /^Delete \(/ })
+        ).not.toBeInTheDocument();
+      });
+    });
+
+    it('tells which part of a selection could not be deleted, and keeps it selected', async () => {
+      await initializeListing({ deleteFails: [12] });
+      await select(10, 12);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Delete (2)' }));
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelDelete
+        })
+      );
+
+      expect(
+        await screen.findByText(
+          `1 of the 2 images could not be deleted: ${deleteRefusedMessage}`
+        )
+      ).toBeVisible();
+      expect(
+        await screen.findByRole('button', { name: 'Delete (1)' })
+      ).toBeVisible();
+    });
+
+    it('tells when none of a selection could be deleted', async () => {
+      await initializeListing({ deleteFails: [10, 12] });
+      await select(10, 12);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Delete (2)' }));
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelDelete
+        })
+      );
+
+      expect(
+        await screen.findByText(
+          `None of the 2 images could be deleted: ${deleteRefusedMessage}`
+        )
+      ).toBeVisible();
+    });
+
+    it('deletes one image from its row, naming it', async () => {
+      await initializeListing();
+
+      await userEvent.click(
+        within(row('logo-dark.svg')).getByRole('button', {
+          name: labelDeleteImage
+        })
+      );
+
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText(labelDeleteImageTitle)).toBeVisible();
+      expect(
+        within(dialog).getByText('logo-dark.svg will be deleted.')
+      ).toBeVisible();
+      // Shown nowhere: nothing to warn of.
+      expect(within(dialog).queryByText(/lose/)).not.toBeInTheDocument();
+
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelDelete })
+      );
+
+      await waitForRequest('@deleteImage11');
+      expect(await screen.findByText(labelImageDeleted)).toBeVisible();
+    });
+
+    it('moves the selected images to the folder picked, keeping their id', async () => {
+      await initializeListing();
+      await select(10, 12);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Move (2)' }));
+      await screen.findByRole('dialog');
+      await pickTargetFolder('empty');
+      await userEvent.click(screen.getByRole('button', { name: labelMove }));
+
+      const { request: first } = await waitForRequest('@patchImage10');
+      const { request: second } = await waitForRequest('@patchImage12');
+      expect(first.body).toEqual({ folder_id: 3 });
+      expect(second.body).toEqual({ folder_id: 3 });
+      expect(await screen.findByText(labelImagesMoved)).toBeVisible();
+    });
+
+    it('tells which part of a selection could not be moved', async () => {
+      await initializeListing({ moveFails: [12] });
+      await select(10, 12);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Move (2)' }));
+      await screen.findByRole('dialog');
+      await pickTargetFolder('empty');
+      await userEvent.click(screen.getByRole('button', { name: labelMove }));
+
+      expect(
+        await screen.findByText(
+          `1 of the 2 images could not be moved: ${moveRefusedMessage}`
+        )
+      ).toBeVisible();
+    });
+
+    it('moves one image from its row, not offering its own folder', async () => {
+      await initializeListing();
+
+      await userEvent.click(
+        within(row('server.gif')).getByRole('button', { name: labelMoveImage })
+      );
+      await screen.findByRole('dialog');
+      await userEvent.click(screen.getByLabelText(labelTargetFolder));
+
+      expect(
+        await screen.findByRole('option', { name: 'logos' })
+      ).toBeVisible();
+      expect(
+        screen.queryByRole('option', { name: 'icons' })
+      ).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('option', { name: 'logos' }));
+      await userEvent.click(screen.getByRole('button', { name: labelMove }));
+
+      const { request } = await waitForRequest('@patchImage12');
+      expect(request.body).toEqual({ folder_id: 1 });
+      expect(await screen.findByText(labelImageMoved)).toBeVisible();
+    });
+
+    it('moves an image dragged onto another folder', async () => {
+      await initializeListing();
+
+      dragImageOnto('server.gif', '(2 images)');
+
+      const { request } = await waitForRequest('@patchImage12');
+      expect(request.body).toEqual({ folder_id: 1 });
+      expect(await screen.findByText(labelImageMoved)).toBeVisible();
+    });
+
+    it('marks the folder an image is dragged over', async () => {
+      await initializeListing();
+
+      const target = within(folderRow('empty')).getByText('empty');
+      fireDrag('dragStart', screen.getByText('server.gif'));
+      fireDrag('dragOver', target);
+
+      await waitFor(() => {
+        expect(
+          folderRow('empty').querySelector('[data-drop-target="true"]')
+        ).not.toBeNull();
+      });
+      expect(
+        folderRow('icons').querySelector('[data-drop-target="true"]')
+      ).toBeNull();
+
+      fireDrag('dragLeave', target);
+      fireDrag('dragEnd', screen.getByText('server.gif'));
+    });
+
+    it('moves nothing when an image is dropped on its own folder', async () => {
+      await initializeListing();
+
+      dragImageOnto('logo.png', '(2 images)');
+
+      // A drop elsewhere afterwards is the only move sent.
+      dragImageOnto('server.gif', '(2 images)');
+      await waitForRequest('@patchImage12');
+      expect(getRequestCalls('@patchImage10')).toHaveLength(0);
+    });
+  });
+};

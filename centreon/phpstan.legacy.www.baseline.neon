@@ -127,24 +127,6 @@ parameters:
 			path: www/class/centreonHostgroups.class.php
 
 		-
-			message: '#^Class CentreonFileManager referenced with incorrect case\: centreonFileManager\.$#'
-			identifier: class.nameCase
-			count: 1
-			path: www/class/centreonImageManager.php
-
-		-
-			message: '#^Method CentreonImageManager\:\:upload\(\) should return array\|bool but return statement is missing\.$#'
-			identifier: return.missing
-			count: 1
-			path: www/class/centreonImageManager.php
-
-		-
-			message: '#^Method CentreonImageManager\:\:uploadFromDirectory\(\) should return array\|bool but return statement is missing\.$#'
-			identifier: return.missing
-			count: 1
-			path: www/class/centreonImageManager.php
-
-		-
 			message: '#^Class CentreonDB referenced with incorrect case\: centreonDB\.$#'
 			identifier: class.nameCase
 			count: 1

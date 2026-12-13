@@ -431,8 +431,6 @@ msgstr "Inkenntnisnahmentimeout"
 
 #: centreon/src/Core/Resources/Infrastructure/API/ExportResources/ExportResourcesPresenterCsv.php
 #: centreon/www/include/Administration/configChangelog/viewLogs.php
-#: centreon/www/include/options/media/images/formDirectory.php
-#: centreon/www/include/options/media/images/formImg.php
 #: centreon/www/install/front_translate.php
 msgid "Action"
 msgstr "Aktion"
@@ -591,7 +589,6 @@ msgstr "Tatsächliches Ende"
 #: centreon/www/include/options/accessLists/menusACL/listsMenusAccess.php
 #: centreon/www/include/options/accessLists/resourcesACL/formResourcesAccess.php
 #: centreon/www/include/options/accessLists/resourcesACL/listsResourcesAccess.php
-#: centreon/www/include/options/media/images/listImg.php
 #: centreon/www/include/views/componentTemplates/listComponentTemplates.php
 #: centreon/www/include/views/graphTemplates/listGraphTemplates.php
 #: centreon/www/include/views/virtualMetrics/listVirtualMetrics.php
@@ -621,10 +618,6 @@ msgstr "Datenverarbeitung hinzufügen"
 #: centreon/www/include/configuration/configObject/traps-groups/formGroups.php
 msgid "Add Group"
 msgstr "Gruppe hinzufügen"
-
-#: centreon/www/include/options/media/images/formImg.php
-msgid "Add Image(s)"
-msgstr "Bild(er) hinzufügen"
 
 #: centreon/www/include/configuration/configObject/traps-manufacturer/formMnftr.php
 msgid "Add Vendor"
@@ -1465,7 +1458,6 @@ msgid "Anomaly detection"
 msgstr ""
 
 #: centreon/www/api/class/centreon_home_customview.class.php
-#: centreon/www/include/options/media/images/formDirectory.php
 #: centreon/www/include/views/graphs/graphs.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
@@ -1781,7 +1773,6 @@ msgstr ""
 #: centreon/www/include/options/accessLists/groupsACL/formGroupConfig.php
 #: centreon/www/include/options/accessLists/menusACL/formMenusAccess.php
 #: centreon/www/include/options/accessLists/resourcesACL/formResourcesAccess.php
-#: centreon/www/include/options/media/images/listImg.php
 #: centreon/www/install/front_translate.php
 msgid "Available"
 msgstr "Verfügbar"
@@ -1884,10 +1875,6 @@ msgstr "Ungültige Host-ID"
 #, php-format
 msgid "Bad ldap filter: missing %s pattern. Check user or group filter"
 msgstr "Ungültiger LDAP-Filter: Fehlendes %s Muster. Überprüfen Sie den Benutzer- oder Gruppenfilter"
-
-#: centreon/www/include/options/media/images/syncDir.php
-msgid "Bad picture alias detected :"
-msgstr "Ungültiger Bildalias erkannt:"
 
 #: centreon/src/Centreon/Infrastructure/RequestParameters/SqlRequestParametersTranslator.php
 msgid "Bad search operator"
@@ -2246,8 +2233,6 @@ msgid "Can't write in directory"
 msgstr "In das Verzeichnis konnte nicht geschrieben werden"
 
 #: centreon/www/include/monitoring/downtime/listDowntime.php
-#: centreon/www/include/options/media/images/formDirectory.php
-#: centreon/www/include/options/media/images/formImg.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Cancel"
@@ -2840,7 +2825,6 @@ msgstr ""
 msgid "Clock / Timer"
 msgstr ""
 
-#: centreon/www/include/options/media/images/syncDir.php
 #: centreon/www/install/front_translate.php
 msgid "Close"
 msgstr "Schließen"
@@ -2964,7 +2948,6 @@ msgstr "Befehle im Puffer"
 #: centreon/www/include/monitoring/downtime/xml/broker/makeXMLForDowntime.php
 #: centreon/www/include/monitoring/external_cmd/popup/massive_ack.php
 #: centreon/www/include/monitoring/external_cmd/popup/massive_downtime.php
-#: centreon/www/include/options/media/images/listImg.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/widgets/host-monitoring/src/action.php
 #: centreon/www/widgets/service-monitoring/src/action.php
@@ -3013,8 +2996,6 @@ msgstr "Kommentartyp"
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
 #: centreon/www/include/options/accessLists/menusACL/formMenusAccess.php
 #: centreon/www/include/options/accessLists/resourcesACL/formResourcesAccess.php
-#: centreon/www/include/options/media/images/formDirectory.php
-#: centreon/www/include/options/media/images/formImg.php
 #: centreon/www/include/views/componentTemplates/formComponentTemplate.php
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 #: centreon/www/include/views/virtualMetrics/formVirtualMetrics.php
@@ -3131,7 +3112,6 @@ msgstr "Erforderliche Instanz"
 #: centreon/www/include/configuration/configServers/formServers.php
 #: centreon/www/include/options/accessLists/actionsACL/formActionsAccess.php
 #: centreon/www/include/options/accessLists/groupsACL/formGroupConfig.php
-#: centreon/www/include/options/media/images/formDirectory.php
 #: centreon/www/include/views/componentTemplates/formComponentTemplate.php
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 #: centreon/www/include/views/virtualMetrics/formVirtualMetrics.php
@@ -3160,10 +3140,6 @@ msgstr "Erforderlicher Alias"
 #: centreon/www/include/configuration/configObject/contactgroup/formContactGroup.php
 msgid "Compulsory field"
 msgstr "Erforderliches Feld"
-
-#: centreon/www/include/options/media/images/formImg.php
-msgid "Compulsory image name"
-msgstr "Erforderlicher Bildname"
 
 #: centreon/www/include/Administration/myAccount/formMyAccount.php
 msgid "Compulsory name"
@@ -3528,10 +3504,6 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 msgid "Convert Trap information"
 msgstr "Trap-Informationen konvertieren"
-
-#: centreon/www/include/options/media/images/syncDir.php
-msgid "Convert gd2 -> png :"
-msgstr "Gd2 -> png konvertieren:"
 
 #: centreon/www/install/front_translate.php
 msgid "Copy"
@@ -4303,7 +4275,6 @@ msgstr ""
 #: centreon/www/include/options/accessLists/menusACL/listsMenusAccess.php
 #: centreon/www/include/options/accessLists/resourcesACL/formResourcesAccess.php
 #: centreon/www/include/options/accessLists/resourcesACL/listsResourcesAccess.php
-#: centreon/www/include/options/media/images/listImg.php
 #: centreon/www/include/views/componentTemplates/listComponentTemplates.php
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 #: centreon/www/include/views/graphTemplates/listGraphTemplates.php
@@ -4499,14 +4470,6 @@ msgstr "Absteigend"
 msgid "Description"
 msgstr "Beschreibung"
 
-#: centreon/www/include/options/media/images/formDirectory.php
-msgid "Destination Directory"
-msgstr ""
-
-#: centreon/www/include/options/media/images/formDirectory.php
-msgid "Destination directory"
-msgstr "Zielverzeichnis"
-
 #: centreon/www/include/configuration/configObject/service/listServiceByHost.php
 msgid "Detach"
 msgstr "Verknüpfung aufheben"
@@ -4534,8 +4497,6 @@ msgid "Detection by browser"
 msgstr "Erkennung durch den Browser"
 
 #: centreon/www/include/Administration/parameters/general/form.php
-#: centreon/www/include/options/media/images/formImg.php
-#: centreon/www/include/options/media/images/listImg.php
 msgid "Directory"
 msgstr "Verzeichnis"
 
@@ -4547,7 +4508,7 @@ msgstr "Verzeichnis und Mailer-Ausführdatei"
 msgid "Directory + RRDTOOL Binary"
 msgstr "Verzeichnis und RRDTool-Ausführdatei"
 
-#: centreon/www/include/options/media/images/formDirectory.php
+#: unknown
 msgid "Directory name"
 msgstr "Verzeichnisname"
 
@@ -5048,7 +5009,6 @@ msgstr "Bestätigen Sie die Änderung des RRD-Datenquellentyps? Falls ja, muss d
 #: centreon/www/include/options/accessLists/groupsACL/listGroupConfig.php
 #: centreon/www/include/options/accessLists/menusACL/listsMenusAccess.php
 #: centreon/www/include/options/accessLists/resourcesACL/listsResourcesAccess.php
-#: centreon/www/include/options/media/images/listImg.php
 #: centreon/www/include/views/componentTemplates/listComponentTemplates.php
 #: centreon/www/include/views/graphTemplates/listGraphTemplates.php
 #: centreon/www/include/views/virtualMetrics/listVirtualMetrics.php
@@ -5453,10 +5413,6 @@ msgstr ""
 #: centreon/www/include/views/componentTemplates/formComponentTemplate.php
 msgid "Empty Line After This Legend"
 msgstr "Leere Zeile nach dieser Legende"
-
-#: centreon/www/include/options/media/images/listImg.php
-msgid "Empty directory"
-msgstr "Leeres Verzeichnis"
 
 #: centreon/www/include/Administration/parameters/ldap/list.php
 #: centreon/www/include/configuration/configObject/contact/listContact.php
@@ -7008,14 +6964,6 @@ msgstr "Ausführungstyp"
 msgid "Execution was too long and reached timeout"
 msgstr "Die Ausführung hat zu viel Zeit in Anspruch genommen und ist in einen Timeout gelaufen"
 
-#: centreon/www/include/options/media/images/formImg.php
-msgid "Existing directory"
-msgstr ""
-
-#: centreon/www/include/options/media/images/formImg.php
-msgid "Existing or new directory"
-msgstr "Existierendes oder neues Verzeichnis"
-
 #: centreon/www/install/front_translate.php
 msgid "Exit"
 msgstr ""
@@ -7604,7 +7552,6 @@ msgstr ""
 #: centreon/www/include/configuration/configNagios/formNagios.php
 #: centreon/www/include/configuration/configResources/formResources.php
 #: centreon/www/include/options/accessLists/groupsACL/formGroupConfig.php
-#: centreon/www/include/options/media/images/formDirectory.php
 msgid "Form"
 msgstr "Formular"
 
@@ -8110,7 +8057,6 @@ msgstr "Höhe"
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 #: centreon/www/include/core/footer/footerPart.php
 #: centreon/www/include/options/accessLists/resourcesACL/formResourcesAccess.php
-#: centreon/www/include/options/media/images/formImg.php
 msgid "Help"
 msgstr "Hilfe"
 
@@ -9012,14 +8958,9 @@ msgstr "Unzulässige Objektnamen Zeichen"
 msgid "Illegal characters for Gorgone commands"
 msgstr "Unzulässige Zeichen innerhalb des Gorgonebefehls"
 
-#: centreon/www/include/options/media/images/formImg.php
-#: centreon/www/include/options/media/images/listImg.php
+#: unknown
 msgid "Image"
 msgstr "Bild"
-
-#: centreon/www/include/options/media/images/formImg.php
-msgid "Image Name"
-msgstr "Bildname"
 
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 msgid "Image Type"
@@ -9030,11 +8971,6 @@ msgstr "Bildtyp"
 msgid "Image folders"
 msgstr ""
 
-#: centreon/www/include/options/media/images/formImg.php
-msgid "Image or archive"
-msgstr "Bild oder Archiv"
-
-#: centreon/www/include/options/media/images/formDirectory.php
 #: centreon/www/install/menu_translation.php
 msgid "Images"
 msgstr "Bilder"
@@ -9308,10 +9244,6 @@ msgstr ""
 msgid "Invalid IP Address"
 msgstr ""
 
-#: centreon/www/include/options/media/images/formImg.php
-msgid "Invalid Image Format."
-msgstr "Ungültiges Bildformat."
-
 #: centreon/www/include/Administration/parameters/ldap/form.php
 msgid "Invalid LDAP Host parameters"
 msgstr "Ungültige LDAP-Hostparameter"
@@ -9344,11 +9276,6 @@ msgstr ""
 #: centreon/www/include/monitoring/downtime/AddDowntime.php
 #, php-format
 msgid "Invalid date format"
-msgstr ""
-
-#: centreon/www/include/options/media/images/formDirectory.php
-#: centreon/www/include/options/media/images/formImg.php
-msgid "Invalid directory name. Only alphanumeric characters, hyphens and underscores are allowed."
 msgstr ""
 
 #: centreon/src/Core/Domain/Configuration/Notification/Exception/NotificationException.php
@@ -10108,7 +10035,6 @@ msgstr ""
 #: centreon/www/include/configuration/configNagios/formNagios.php
 #: centreon/www/include/configuration/configResources/formResources.php
 #: centreon/www/include/options/accessLists/groupsACL/formGroupConfig.php
-#: centreon/www/include/options/media/images/formDirectory.php
 #: centreon/www/install/dashboard_widgets.php
 msgid "List"
 msgstr "Liste"
@@ -10526,11 +10452,6 @@ msgstr ""
 msgid "Max file size in bytes"
 msgstr "Maximale Dateigröße in Bytes"
 
-#: centreon/www/include/options/media/images/formImg.php
-#, php-format
-msgid "Max file size: %s"
-msgstr ""
-
 #: centreon/www/install/front_translate.php
 msgid "Max value"
 msgstr ""
@@ -10596,10 +10517,6 @@ msgstr "Durchschnittliche Zeit"
 #: centreon/www/install/smarty_translate.php
 msgid "Media"
 msgstr "Medien"
-
-#: centreon/www/include/options/media/images/syncDir.php
-msgid "Media Detection"
-msgstr "Medienerkennung"
 
 #: centreon/src/Core/Media/Application/Exception/MediaException.php
 msgid "Media already exists"
@@ -10942,7 +10859,6 @@ msgstr "Modifikationstyp"
 #: centreon/www/include/options/accessLists/groupsACL/formGroupConfig.php
 #: centreon/www/include/options/accessLists/menusACL/formMenusAccess.php
 #: centreon/www/include/options/accessLists/resourcesACL/formResourcesAccess.php
-#: centreon/www/include/options/media/images/formImg.php
 #: centreon/www/include/views/componentTemplates/formComponentTemplate.php
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 #: centreon/www/include/views/virtualMetrics/formVirtualMetrics.php
@@ -10977,10 +10893,6 @@ msgstr "Gorgone-Optionen bearbeiten"
 #: centreon/www/include/configuration/configObject/traps-groups/formGroups.php
 msgid "Modify Group"
 msgstr "Gruppe bearbeiten"
-
-#: centreon/www/include/options/media/images/formImg.php
-msgid "Modify Image"
-msgstr "Bild bearbeiten"
 
 #: centreon/www/include/configuration/configObject/traps-manufacturer/formMnftr.php
 msgid "Modify Vendor"
@@ -11120,10 +11032,6 @@ msgstr "Erweiterte Information bearbeiten"
 #: centreon/www/install/front_translate.php
 msgid "Modify an additional configuration"
 msgstr ""
-
-#: centreon/www/include/options/media/images/formDirectory.php
-msgid "Modify directory"
-msgstr "Verzeichnis bearbeiten"
 
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
@@ -11303,7 +11211,6 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service_categories/listServiceCategories.php
 #: centreon/www/include/configuration/configResources/listResources.php
-#: centreon/www/include/options/media/images/listImg.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/widgets/host-monitoring/src/toolbar.php
 #: centreon/www/widgets/service-monitoring/src/toolbar.php
@@ -11376,17 +11283,9 @@ msgstr ""
 msgid "Move Export Files"
 msgstr "Exportdateien verschieben"
 
-#: centreon/www/include/options/media/images/formDirectory.php
-msgid "Move files to directory"
-msgstr "Dateien in Verzeichnis verschieben"
-
 #: centreon/www/include/configuration/configObject/service/listServiceByHostGroup.php
 msgid "Move host group's services to hosts"
 msgstr "Services der Hostgruppe auf die Hosts übertragen"
-
-#: centreon/www/include/options/media/images/listImg.php
-msgid "Move images"
-msgstr "Bilder verschieben"
 
 #: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
 msgid "Moving files"
@@ -11501,7 +11400,6 @@ msgstr "N/A"
 #: centreon/www/include/options/accessLists/groupsACL/listGroupConfig.php
 #: centreon/www/include/options/accessLists/menusACL/listsMenusAccess.php
 #: centreon/www/include/options/accessLists/resourcesACL/listsResourcesAccess.php
-#: centreon/www/include/options/media/images/listImg.php
 #: centreon/www/include/views/componentTemplates/listComponentTemplates.php
 #: centreon/www/include/views/graphTemplates/listGraphTemplates.php
 #: centreon/www/include/views/virtualMetrics/listVirtualMetrics.php
@@ -11571,17 +11469,9 @@ msgstr "Nie gestartet"
 msgid "Never expire"
 msgstr ""
 
-#: centreon/www/include/options/media/images/syncDir.php
-msgid "New directory added :"
-msgstr "Neues Verzeichnis hinzugefügt:"
-
 #: centreon/www/install/front_translate.php
 msgid "New filter"
 msgstr ""
-
-#: centreon/www/include/options/media/images/syncDir.php
-msgid "New images added :"
-msgstr "Neue Bilder hinzugefügt:"
 
 #: centreon/www/install/front_translate.php
 msgid "New password"
@@ -13839,8 +13729,6 @@ msgstr "Erforderlich"
 #: centreon/www/include/monitoring/comments/AddSvcComment.php
 #: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/submitPassivResults/hostPassiveCheck.php
-#: centreon/www/include/options/media/images/formDirectory.php
-#: centreon/www/include/options/media/images/formImg.php
 #: centreon/www/include/views/componentTemplates/formComponentTemplate.php
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 #: centreon/www/include/views/virtualMetrics/formVirtualMetrics.php
@@ -14178,17 +14066,9 @@ msgstr "Wiederholungsintervall"
 msgid "Retry interval (seconds)"
 msgstr ""
 
-#: centreon/www/include/options/media/images/formImg.php
-msgid "Return to list"
-msgstr "Zur Liste zurückkehren"
-
 #: centreon/www/install/front_translate.php
 msgid "Revert to previous password"
 msgstr ""
-
-#: centreon/www/include/options/media/images/formImg.php
-msgid "Review form after save"
-msgstr "Formular nach dem Speichern überprüfen"
 
 #: centreon/www/install/front_translate.php
 msgid "Revoked"
@@ -14446,8 +14326,6 @@ msgstr "Samstag"
 #: centreon/www/include/options/accessLists/groupsACL/formGroupConfig.php
 #: centreon/www/include/options/accessLists/menusACL/formMenusAccess.php
 #: centreon/www/include/options/accessLists/resourcesACL/formResourcesAccess.php
-#: centreon/www/include/options/media/images/formDirectory.php
-#: centreon/www/include/options/media/images/formImg.php
 #: centreon/www/include/views/componentTemplates/formComponentTemplate.php
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 #: centreon/www/include/views/virtualMetrics/formVirtualMetrics.php
@@ -16435,10 +16313,6 @@ msgstr "Synchronisierungsoptionen"
 msgid "Synchronize LDAP"
 msgstr "LDAP synchronisieren"
 
-#: centreon/www/include/options/media/images/listImg.php
-msgid "Synchronize Media Directory"
-msgstr "Medienverzeichnis synchronisieren"
-
 #: centreon/www/include/configuration/configNagios/formNagios.php
 msgid "Syslog"
 msgstr "Syslog"
@@ -18356,10 +18230,6 @@ msgstr "Datenverarbeitung anzeigen"
 #: centreon/www/include/configuration/configObject/traps-groups/formGroups.php
 msgid "View Group"
 msgstr "Gruppe anzeigen"
-
-#: centreon/www/include/options/media/images/formImg.php
-msgid "View Image"
-msgstr "Bild anzeigen"
 
 #: centreon/www/include/configuration/configObject/traps-manufacturer/formMnftr.php
 msgid "View Vendor"
@@ -21602,3 +21472,471 @@ msgstr "Standard"
 #: unknown
 msgid "it's required"
 msgstr "es ist erforderlich"
+
+#: unknown
+msgid "Icons and pictures used by hosts, services, groups, categories, dashboards and Map"
+msgstr ""
+
+#: unknown
+msgid "No image yet"
+msgstr ""
+
+#: unknown
+msgid "Upload the icons and pictures to show on hosts, services, groups and categories"
+msgstr ""
+
+#: unknown
+msgid "The images could not be loaded"
+msgstr ""
+
+#: unknown
+msgid "The images could not be loaded: what is shown may be out of date"
+msgstr ""
+
+#: unknown
+msgid "No image matches the search"
+msgstr ""
+
+#: unknown
+msgid "Upload"
+msgstr ""
+
+#: unknown
+msgid "New folder"
+msgstr ""
+
+#: unknown
+msgid "Synchronize"
+msgstr ""
+
+#: unknown
+msgid "Folder"
+msgstr ""
+
+#: unknown
+msgid "All folders"
+msgstr ""
+
+#: unknown
+msgid "Move ({{count}})"
+msgstr ""
+
+#: unknown
+msgid "Delete ({{count}})"
+msgstr ""
+
+#: unknown
+msgid "Preview"
+msgstr ""
+
+#: unknown
+msgid "Size"
+msgstr ""
+
+#: unknown
+msgid "Modified"
+msgstr ""
+
+#: unknown
+msgid "Used by"
+msgstr ""
+
+#: unknown
+msgid "Used by {{count}} objects"
+msgstr ""
+
+#: unknown
+msgid "Used by 1 object"
+msgstr ""
+
+#: unknown
+msgid "Not used"
+msgstr ""
+
+#: unknown
+msgid "Drag onto a folder to move the image, or use the Move action"
+msgstr ""
+
+#: unknown
+msgid "{{count}} images"
+msgstr ""
+
+#: unknown
+msgid "1 image"
+msgstr ""
+
+#: unknown
+msgid "Actions on folder {{name}}"
+msgstr ""
+
+#: unknown
+msgid "Edit folder"
+msgstr ""
+
+#: unknown
+msgid "Delete folder"
+msgstr ""
+
+#: unknown
+msgid "This folder is empty"
+msgstr ""
+
+#: unknown
+msgid "Drop to move the image into {{name}}"
+msgstr ""
+
+#: unknown
+msgid "Move image"
+msgstr ""
+
+#: unknown
+msgid "Delete image"
+msgstr ""
+
+#: unknown
+msgid "Delete image?"
+msgstr ""
+
+#: unknown
+msgid "Delete {{count}} images?"
+msgstr ""
+
+#: unknown
+msgid "{{name}} will be deleted."
+msgstr ""
+
+#: unknown
+msgid "The {{count}} selected images will be deleted."
+msgstr ""
+
+#: unknown
+msgid "Used by {{count}} objects, which will lose their icon."
+msgstr ""
+
+#: unknown
+msgid "Used by 1 object, which will lose its icon."
+msgstr ""
+
+#: unknown
+msgid "Image deleted"
+msgstr ""
+
+#: unknown
+msgid "Images deleted"
+msgstr ""
+
+#: unknown
+msgid "{{failed}} of the {{count}} images could not be deleted: {{reason}}"
+msgstr ""
+
+#: unknown
+msgid "None of the {{count}} images could be deleted: {{reason}}"
+msgstr ""
+
+#: unknown
+msgid "Move"
+msgstr ""
+
+#: unknown
+msgid "Move {{count}} images"
+msgstr ""
+
+#: unknown
+msgid "The images keep their id: the objects that show them keep their icon."
+msgstr ""
+
+#: unknown
+msgid "Target folder"
+msgstr ""
+
+#: unknown
+msgid "Image moved"
+msgstr ""
+
+#: unknown
+msgid "Images moved"
+msgstr ""
+
+#: unknown
+msgid "{{failed}} of the {{count}} images could not be moved: {{reason}}"
+msgstr ""
+
+#: unknown
+msgid "None of the {{count}} images could be moved: {{reason}}"
+msgstr ""
+
+#: unknown
+msgid "Folder name"
+msgstr ""
+
+#: unknown
+msgid "Use letters, digits, - and _ only"
+msgstr ""
+
+#: unknown
+msgid "This name is reserved by Centreon"
+msgstr ""
+
+#: unknown
+msgid "The name must be {{max}} characters at most"
+msgstr ""
+
+#: unknown
+msgid "The comment must be {{max}} characters at most"
+msgstr ""
+
+#: unknown
+msgid "Folder created"
+msgstr ""
+
+#: unknown
+msgid "Folder updated"
+msgstr ""
+
+#: unknown
+msgid "Delete folder {{name}}?"
+msgstr ""
+
+#: unknown
+msgid "The folder is empty: it will be deleted."
+msgstr ""
+
+#: unknown
+msgid "The folder and its {{count}} images will be deleted."
+msgstr ""
+
+#: unknown
+msgid "The folder and its image will be deleted."
+msgstr ""
+
+#: unknown
+msgid "Folder deleted"
+msgstr ""
+
+#: unknown
+msgid "Synchronize the images?"
+msgstr ""
+
+#: unknown
+msgid "The image folders on the server are scanned: the images copied there without Centreon are added, and the images whose file is gone are removed."
+msgstr ""
+
+#: unknown
+msgid "Synchronization done: {{foldersAdded}} folders added, {{imagesAdded}} images added, {{imagesRemoved}} images removed, {{filesSkipped}} files skipped"
+msgstr ""
+
+#: unknown
+msgid "Upload images"
+msgstr ""
+
+#: unknown
+msgid "Image details"
+msgstr ""
+
+#: unknown
+msgid "Discard the changes?"
+msgstr ""
+
+#: unknown
+msgid "The changes you made to the image will be lost."
+msgstr ""
+
+#: unknown
+msgid "Keep editing"
+msgstr ""
+
+#: unknown
+msgid "Existing folder"
+msgstr ""
+
+#: unknown
+msgid "Destination"
+msgstr ""
+
+#: unknown
+msgid "Comment, for every image"
+msgstr ""
+
+#: unknown
+msgid "Drop images here"
+msgstr ""
+
+#: unknown
+msgid "Browse files"
+msgstr ""
+
+#: unknown
+msgid "JPG, PNG, GIF or SVG, 2 MB at most each"
+msgstr ""
+
+#: unknown
+msgid "Upload ({{count}})"
+msgstr ""
+
+#: unknown
+msgid "Clear finished"
+msgstr ""
+
+#: unknown
+msgid "Remove {{name}}"
+msgstr ""
+
+#: unknown
+msgid "Ready"
+msgstr ""
+
+#: unknown
+msgid "Waiting"
+msgstr ""
+
+#: unknown
+msgid "Uploading {{name}}"
+msgstr ""
+
+#: unknown
+msgid "Uploaded"
+msgstr ""
+
+#: unknown
+msgid "Replaced"
+msgstr ""
+
+#: unknown
+msgid "Skipped"
+msgstr ""
+
+#: unknown
+msgid "Not a JPG, PNG, GIF or SVG image"
+msgstr ""
+
+#: unknown
+msgid "Larger than 2 MB"
+msgstr ""
+
+#: unknown
+msgid "Empty file"
+msgstr ""
+
+#: unknown
+msgid "The image could not be uploaded"
+msgstr ""
+
+#: unknown
+msgid "The file is larger than the server accepts"
+msgstr ""
+
+#: unknown
+msgid "The server could not be reached: check your connection and try again"
+msgstr ""
+
+#: unknown
+msgid "Overwrite"
+msgstr ""
+
+#: unknown
+msgid "Skip"
+msgstr ""
+
+#: unknown
+msgid "Overwrite all ({{count}})"
+msgstr ""
+
+#: unknown
+msgid "Skip all ({{count}})"
+msgstr ""
+
+#: unknown
+msgid "Images with these names already exist in the folder"
+msgstr ""
+
+#: unknown
+msgid "{{uploaded}} uploaded, {{overwritten}} replaced, {{skipped}} skipped, {{failed}} failed"
+msgstr ""
+
+#: unknown
+msgid "A folder with this name already exists"
+msgstr ""
+
+#: unknown
+msgid "Files to upload"
+msgstr ""
+
+#: unknown
+msgid "Dimensions"
+msgstr ""
+
+#: unknown
+msgid "{{width}} × {{height}} px"
+msgstr ""
+
+#: unknown
+msgid "Copy the URL"
+msgstr ""
+
+#: unknown
+msgid "URL copied"
+msgstr ""
+
+#: unknown
+msgid "The URL could not be copied"
+msgstr ""
+
+#: unknown
+msgid "Usage"
+msgstr ""
+
+#: unknown
+msgid "Image updated"
+msgstr ""
+
+#: unknown
+msgid "An image with this name already exists in this folder"
+msgstr ""
+
+#: unknown
+msgid "The image could not be loaded"
+msgstr ""
+
+#: unknown
+msgid "Preview of {{name}}"
+msgstr ""
+
+#: unknown
+msgid "Host icon"
+msgstr ""
+
+#: unknown
+msgid "Host status map image"
+msgstr ""
+
+#: unknown
+msgid "Host VRML image"
+msgstr ""
+
+#: unknown
+msgid "Service icon"
+msgstr ""
+
+#: unknown
+msgid "Host group icon"
+msgstr ""
+
+#: unknown
+msgid "Host category icon"
+msgstr ""
+
+#: unknown
+msgid "Host severity icon"
+msgstr ""
+
+#: unknown
+msgid "Service category icon"
+msgstr ""
+
+#: unknown
+msgid "Service severity icon"
+msgstr ""
+
+#: unknown
+msgid "Dashboard thumbnail"
+msgstr ""

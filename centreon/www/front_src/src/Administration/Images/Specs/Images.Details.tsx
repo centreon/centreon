@@ -1,0 +1,292 @@
+import { rs } from '@rstest/core';
+import { getRequestCalls, waitForRequest } from '@test-setup/api';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import {
+  labelClose,
+  labelCopyUrl,
+  labelDelete,
+  labelDeleteImageTitle,
+  labelDiscard,
+  labelDiscardChangesTitle,
+  labelFolder,
+  labelImageDeleted,
+  labelImageDetails,
+  labelImageUpdated,
+  labelKeepEditing,
+  labelName,
+  labelNamePattern,
+  labelNameTaken,
+  labelNotUsed,
+  labelRequired,
+  labelSave,
+  labelUrlCopied,
+  labelUsage
+} from '../translatedLabels';
+import { panelWidthStorageKey } from '../utils';
+import { row } from './Images.Listing';
+import initialize, { type InitializeProps } from './initialize';
+
+const panel = (): HTMLElement =>
+  screen.getByRole('region', { name: labelImageDetails });
+
+const openImage = async (
+  fileName: string,
+  props: InitializeProps = {}
+): Promise<HTMLElement> => {
+  initialize(props);
+  await waitForRequest('@getImages');
+  await waitForRequest('@getFolders');
+  await screen.findByText(fileName);
+
+  await userEvent.click(row(fileName));
+
+  const details = await screen.findByRole('region', {
+    name: labelImageDetails
+  });
+  await within(details).findByText(/^http/);
+
+  return details;
+};
+
+const nameField = (): HTMLElement => within(panel()).getByLabelText(labelName);
+
+export default () => {
+  describe('Details: ', () => {
+    it('shows the image large, with what is known of it', async () => {
+      const details = await openImage('logo-dark.svg');
+
+      await waitForRequest('@getImage11');
+      expect(
+        within(details).getByAltText('Preview of logo-dark.svg')
+      ).toHaveAttribute('src', '/centreon/img/media/logos/logo-dark.svg');
+      expect(within(details).getByText(/2\sMB/)).toBeVisible();
+      // Read from the picture once drawn.
+      expect(await within(details).findByText('48 × 24 px')).toBeVisible();
+      expect(
+        within(details).getByText(
+          `${window.location.origin}/centreon/img/media/logos/logo-dark.svg`
+        )
+      ).toBeVisible();
+      expect(within(details).getByText(labelNotUsed)).toBeVisible();
+    });
+
+    it('tells what shows the image, by kind', async () => {
+      const details = await openImage('logo.png');
+
+      const usages = within(details).getByRole('list', { name: labelUsage });
+      expect(within(usages).getByText('Host icon: 2')).toBeVisible();
+      expect(within(usages).getByText('Host group icon: 1')).toBeVisible();
+      // A kind counting none is left out.
+      expect(within(usages).getAllByRole('listitem')).toHaveLength(2);
+    });
+
+    it('copies the address of the image', async () => {
+      const writeText = rs
+        .spyOn(navigator.clipboard, 'writeText')
+        .mockResolvedValue(undefined);
+      const details = await openImage('logo-dark.svg');
+
+      await userEvent.click(
+        within(details).getByRole('button', { name: labelCopyUrl })
+      );
+
+      expect(writeText).toHaveBeenCalledWith(
+        `${window.location.origin}/centreon/img/media/logos/logo-dark.svg`
+      );
+      expect(await screen.findByText(labelUrlCopied)).toBeVisible();
+    });
+
+    it('checks the name as it is typed', async () => {
+      await openImage('logo-dark.svg');
+
+      await userEvent.clear(nameField());
+      expect(await within(panel()).findByText(labelRequired)).toBeVisible();
+
+      await userEvent.type(nameField(), 'logo dark');
+      expect(await within(panel()).findByText(labelNamePattern)).toBeVisible();
+      expect(
+        within(panel()).getByRole('button', { name: labelSave })
+      ).toBeDisabled();
+    });
+
+    it('saves only what changed', async () => {
+      await openImage('logo-dark.svg');
+
+      expect(
+        within(panel()).getByRole('button', { name: labelSave })
+      ).toBeDisabled();
+
+      await userEvent.clear(nameField());
+      await userEvent.type(nameField(), 'logo-night');
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: labelSave })
+      );
+
+      const { request } = await waitForRequest('@patchImage11');
+      expect(request.body).toEqual({ name: 'logo-night' });
+      expect(await screen.findByText(labelImageUpdated)).toBeVisible();
+      // The image, the listing and the folders are loaded again.
+      await waitForRequest('@getImage11');
+      await waitForRequest('@getImages');
+    });
+
+    it('moves the image to another folder', async () => {
+      await openImage('logo-dark.svg');
+
+      await userEvent.click(within(panel()).getByLabelText(labelFolder));
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'icons' })
+      );
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: labelSave })
+      );
+
+      const { request } = await waitForRequest('@patchImage11');
+      expect(request.body).toEqual({ folder_id: 2 });
+    });
+
+    it('says on the field when the name is taken in the folder', async () => {
+      await openImage('logo-dark.svg', { updateConflict: true });
+
+      await userEvent.type(nameField(), '2');
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: labelSave })
+      );
+
+      await waitForRequest('@patchImage11');
+      expect(await within(panel()).findByText(labelNameTaken)).toBeVisible();
+      expect(screen.queryByText(labelImageUpdated)).not.toBeInTheDocument();
+    });
+
+    it('deletes the image once confirmed, warning of the objects that show it, then closes', async () => {
+      await openImage('logo.png');
+
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: labelDelete })
+      );
+
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText(labelDeleteImageTitle)).toBeVisible();
+      expect(
+        within(dialog).getByText(
+          'Used by 3 objects, which will lose their icon.'
+        )
+      ).toBeVisible();
+
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelDelete })
+      );
+
+      await waitForRequest('@deleteImage10');
+      expect(await screen.findByText(labelImageDeleted)).toBeVisible();
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('region', { name: labelImageDetails })
+        ).not.toBeInTheDocument();
+      });
+    });
+
+    it('closes on Escape and with the close button', async () => {
+      await openImage('logo-dark.svg');
+
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('region', { name: labelImageDetails })
+        ).not.toBeInTheDocument();
+      });
+
+      await userEvent.click(row('logo-dark.svg'));
+      await userEvent.click(
+        within(
+          await screen.findByRole('region', { name: labelImageDetails })
+        ).getByRole('button', { name: labelClose })
+      );
+      expect(
+        screen.queryByRole('region', { name: labelImageDetails })
+      ).not.toBeInTheDocument();
+    });
+
+    it('asks before closing on changes not saved', async () => {
+      await openImage('logo-dark.svg');
+
+      await userEvent.type(nameField(), '2');
+      await userEvent.keyboard('{Escape}');
+
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText(labelDiscardChangesTitle)).toBeVisible();
+
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelKeepEditing })
+      );
+      // The page is hidden from assistive technologies while the dialog
+      // closes.
+      await waitFor(() => {
+        expect(nameField()).toHaveValue('logo-dark2');
+      });
+
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: labelClose })
+      );
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelDiscard
+        })
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('region', { name: labelImageDetails })
+        ).not.toBeInTheDocument();
+      });
+    });
+
+    it('shows another image when another row is clicked', async () => {
+      await openImage('logo-dark.svg');
+
+      await userEvent.click(row('logo.png'));
+
+      await waitForRequest('@getImage10');
+      expect(
+        await within(panel()).findByAltText('Preview of logo.png')
+      ).toBeVisible();
+    });
+
+    it('opens at the width it was left at, within 85 % of the window', async () => {
+      await openImage('logo-dark.svg', { storedPanelWidth: 700 });
+
+      expect(panel().getBoundingClientRect().width).toBeCloseTo(700, 0);
+    });
+
+    it('fits a width left wider than the window', async () => {
+      await openImage('logo-dark.svg', { storedPanelWidth: 5000 });
+
+      expect(panel().getBoundingClientRect().width).toBeCloseTo(
+        Math.floor(window.innerWidth * 0.85),
+        0
+      );
+    });
+
+    it('is resized by dragging its edge, and remembers the width', async () => {
+      await openImage('logo-dark.svg');
+
+      expect(panel().getBoundingClientRect().width).toBeCloseTo(550, 0);
+
+      // The edge of the shared panel has no role nor name: found by its class.
+      const edge = panel().querySelector('[class*="dragger"]') as HTMLElement;
+      fireEvent.mouseDown(edge);
+      fireEvent.mouseMove(document, {
+        clientX: document.body.clientWidth - 800
+      });
+      fireEvent.mouseUp(document);
+
+      await waitFor(() => {
+        expect(panel().getBoundingClientRect().width).toBeCloseTo(800, 0);
+      });
+      expect(localStorage.getItem(panelWidthStorageKey)).toBe('800');
+      expect(getRequestCalls('@getImage11').length).toBeGreaterThan(0);
+    });
+  });
+};

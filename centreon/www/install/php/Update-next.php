@@ -108,6 +108,184 @@ $normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &
     }
 };
 
+/**
+ * Moves the Images menu out of Administration > Parameters to its own Administration entry, served by its React page.
+ * The row keeps its topology_id, so the menu access rights granted on it still apply.
+ */
+$moveImagesMenu = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to move the Images menu to Administration > Images';
+    LoggerUpgrade::create()->info($version, 'Moving the Images menu to Administration > Images');
+
+    $findUrlOfPage = $pearDB->createQueryBuilder()
+        ->select('topology_url')
+        ->from('topology')
+        ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
+        ->getQuery();
+
+    // Two rows sharing a page would break the menu and its access rights: stop rather than guess.
+    $urlOfTargetPage = $pearDB->fetchOne($findUrlOfPage, QueryParameters::create([QueryParameter::int('page', 511)]));
+    if ($urlOfTargetPage !== false && $urlOfTargetPage !== '/administration/images') {
+        throw new RuntimeException('The menu page 511 is already used by another menu: the Images menu cannot be moved');
+    }
+
+    $movedCount = $pearDB->update(
+        $pearDB->createQueryBuilder()
+            ->update('topology')
+            ->set('topology_parent', ':parent')
+            ->set('topology_page', ':newPage')
+            ->set('topology_group', ':group')
+            ->set('topology_order', ':order')
+            ->set('topology_url', ':url')
+            ->set('topology_url_opt', 'NULL')
+            ->set('is_react', ':isReact')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':oldPage'))
+            ->getQuery(),
+        QueryParameters::create([
+            QueryParameter::int('parent', 5),
+            QueryParameter::int('newPage', 511),
+            QueryParameter::int('group', 1),
+            QueryParameter::int('order', 10),
+            QueryParameter::string('url', '/administration/images'),
+            QueryParameter::string('isReact', '1'),
+            QueryParameter::int('oldPage', 50102),
+        ])
+    );
+
+    if ($movedCount > 0) {
+        LoggerUpgrade::create()->info($version, 'Moved the Images menu to Administration > Images (page 511)');
+    } elseif ($urlOfTargetPage !== false) {
+        LoggerUpgrade::create()->info($version, 'The Images menu is already in Administration > Images');
+    } else {
+        LoggerUpgrade::create()->warning($version, 'The Images menu (page 50102) is missing: it was not moved');
+    }
+};
+
+/**
+ * Shifts the Administration entries that came after Extensions, so that Images shows right below it. An order an
+ * administrator changed is left alone.
+ */
+$makeRoomForImagesMenu = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to reorder the Administration menu around Images';
+    LoggerUpgrade::create()->info($version, 'Reordering the Administration menu around Images');
+
+    $shiftQuery = $pearDB->createQueryBuilder()
+        ->update('topology')
+        ->set('topology_order', ':newOrder')
+        ->where(
+            $pearDB->createExpressionBuilder()->equal('topology_page', ':page'),
+            $pearDB->createExpressionBuilder()->equal('topology_order', ':oldOrder'),
+        )
+        ->getQuery();
+    $findOrderQuery = $pearDB->createQueryBuilder()
+        ->select('topology_order')
+        ->from('topology')
+        ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
+        ->getQuery();
+
+    foreach ([[509, 'Authentication', 10, 11], [508, 'Logs', 11, 12]] as [$page, $label, $oldOrder, $newOrder]) {
+        $shiftedCount = $pearDB->update(
+            $shiftQuery,
+            QueryParameters::create([
+                QueryParameter::int('newOrder', $newOrder),
+                QueryParameter::int('page', $page),
+                QueryParameter::int('oldOrder', $oldOrder),
+            ])
+        );
+        if ($shiftedCount > 0) {
+            LoggerUpgrade::create()->info($version, "Moved the {$label} menu (page {$page}) to order {$newOrder}");
+
+            continue;
+        }
+
+        $currentOrder = $pearDB->fetchOne($findOrderQuery, QueryParameters::create([QueryParameter::int('page', $page)]));
+        if ($currentOrder === false) {
+            LoggerUpgrade::create()->warning($version, "The {$label} menu (page {$page}) is missing: it was not reordered");
+        } elseif ((int) $currentOrder === $newOrder) {
+            LoggerUpgrade::create()->info($version, "The {$label} menu (page {$page}) is already at order {$newOrder}");
+        } else {
+            LoggerUpgrade::create()->info(
+                $version,
+                sprintf('The %s menu (page %d) keeps its custom order %d', $label, $page, (int) $currentOrder)
+            );
+        }
+    }
+};
+
+/**
+ * Deletes the Media group header of Administration > Parameters, left empty once Images moved out of it.
+ */
+$removeEmptyMediaMenuGroup = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to remove the empty Media group of Administration > Parameters';
+    LoggerUpgrade::create()->info($version, 'Removing the empty Media group of Administration > Parameters');
+
+    $parameters = QueryParameters::create([QueryParameter::int('parent', 501), QueryParameter::int('group', 11)]);
+
+    // A module may still have put a page in that group: the header then stays.
+    $pagesLeftInGroup = $pearDB->fetchOne(
+        $pearDB->createQueryBuilder()
+            ->select('COUNT(*)')
+            ->from('topology')
+            ->where(
+                $pearDB->createExpressionBuilder()->equal('topology_parent', ':parent'),
+                $pearDB->createExpressionBuilder()->equal('topology_group', ':group'),
+                $pearDB->createExpressionBuilder()->isNotNull('topology_page'),
+            )
+            ->getQuery(),
+        $parameters
+    );
+    if ((int) $pagesLeftInGroup > 0) {
+        LoggerUpgrade::create()->info(
+            $version,
+            sprintf('The Media group of Administration > Parameters still holds %d menus: it is kept', (int) $pagesLeftInGroup)
+        );
+
+        return;
+    }
+
+    $deletedCount = $pearDB->delete(
+        $pearDB->createQueryBuilder()
+            ->delete('topology')
+            ->where(
+                $pearDB->createExpressionBuilder()->equal('topology_parent', ':parent'),
+                $pearDB->createExpressionBuilder()->equal('topology_group', ':group'),
+                $pearDB->createExpressionBuilder()->isNull('topology_page'),
+            )
+            ->getQuery(),
+        $parameters
+    );
+
+    LoggerUpgrade::create()->info(
+        $version,
+        $deletedCount > 0
+            ? 'Removed the empty Media group of Administration > Parameters'
+            : 'The Media group of Administration > Parameters is already removed'
+    );
+};
+
+/**
+ * Points the users whose default page was the former Images page to its new page.
+ */
+$redirectImagesDefaultPage = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to update the users whose default page is the Images menu';
+    LoggerUpgrade::create()->info($version, 'Updating the users whose default page is the Images menu');
+
+    $updatedCount = $pearDB->update(
+        $pearDB->createQueryBuilder()
+            ->update('contact')
+            ->set('default_page', ':newPage')
+            ->where($pearDB->createExpressionBuilder()->equal('default_page', ':oldPage'))
+            ->getQuery(),
+        QueryParameters::create([QueryParameter::int('newPage', 511), QueryParameter::int('oldPage', 50102)])
+    );
+
+    LoggerUpgrade::create()->info(
+        $version,
+        $updatedCount > 0
+            ? sprintf('Updated the default page of %d users to the Images menu', $updatedCount)
+            : 'No user has the former Images menu as default page'
+    );
+};
+
 try {
     LoggerUpgrade::create()->info($version, "Starting upgrade script for version {$version}");
 
@@ -129,6 +307,10 @@ try {
     $normalizeGeoCoords('hostgroup', 'hg_id');
     $normalizeGeoCoords('servicegroup', 'sg_id');
     $normalizeGeoCoords('meta_service', 'meta_id');
+    $moveImagesMenu();
+    $makeRoomForImagesMenu();
+    $removeEmptyMediaMenuGroup();
+    $redirectImagesDefaultPage();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();
