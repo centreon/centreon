@@ -5,6 +5,7 @@ export { lastDayPeriod, type Parameters } from '../TimePeriods/models';
 export * from './centreonBaseURL';
 export * from './docsURL';
 export * from './getNormalizedId';
+export * from './getUserInitials';
 export * from './panelSize';
 export * from './resourcesStatusURL';
 export * from './sanitizedHTML';
