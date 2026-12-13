@@ -57,16 +57,16 @@ const PageHeaderTitle = ({
 
   if (isInline) {
     return (
-      <div className="flex min-w-0 items-baseline gap-4 self-start">
+      // Centred, not aligned on their baselines: the smaller subtitle would
+      // otherwise sit below the middle of the title.
+      <div className="flex min-w-0 items-center gap-4 self-start">
         {titleElement}
         {description && (
           <>
             <span
               aria-hidden
-              className="shrink-0 text-2xl font-light leading-none text-header-page-description"
-            >
-              |
-            </span>
+              className="h-5 w-px shrink-0 bg-header-page-description"
+            />
             <div className="min-w-0">{descriptionElement}</div>
           </>
         )}
