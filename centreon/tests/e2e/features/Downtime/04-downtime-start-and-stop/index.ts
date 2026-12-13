@@ -182,7 +182,11 @@ Then('the service downtime is active', () => {
   // UI check: the active downtime is listed on the monitoring downtimes page,
   // a React page whose listing is in the page, not in a legacy iframe.
   cy.visit(PAGES.monitoring.downtimes);
-  cy.contains('tr, [role="row"]', service.hostName).should('be.visible');
+  // The listing's rows have no box of their own (display: contents): their
+  // text is what shows.
+  cy.contains('tr, [role="row"]', service.hostName)
+    .contains(service.hostName)
+    .should('be.visible');
 });
 
 Then('the service downtime is over', () => waitForDowntimeState('over'));

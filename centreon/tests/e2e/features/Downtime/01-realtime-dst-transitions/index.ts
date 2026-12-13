@@ -136,7 +136,11 @@ Then(
     // UI check: the scheduled downtime is visible in the monitoring list, a
     // React page whose listing is in the page, not in a legacy iframe.
     cy.visit(PAGES.monitoring.downtimes);
-    cy.contains('tr, [role="row"]', centralHost).should('be.visible');
+    // The listing's rows have no box of their own (display: contents): their
+    // text is what shows.
+    cy.contains('tr, [role="row"]', centralHost)
+      .contains(centralHost)
+      .should('be.visible');
   }
 );
 
