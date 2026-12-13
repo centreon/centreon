@@ -31,7 +31,8 @@ use App\Shared\Domain\Repository\SortableCriteriaTrait;
 use Webmozart\Assert\Assert;
 
 /**
- * Narrows a listing of the hosts, or of the services, the engines monitor.
+ * Narrows a listing of the hosts, or of the services, the engines monitor, or of the host groups, service groups
+ * and pollers they belong to.
  */
 final class MonitoredResourceCriteria implements PaginableCriteria, SortableCriteria
 {
@@ -41,8 +42,13 @@ final class MonitoredResourceCriteria implements PaginableCriteria, SortableCrit
 
     private ?string $name = null;
 
+    private ?int $hostId = null;
+
+    private ?int $serviceId = null;
+
     /**
-     * Matches the hosts whose name contains the value; the services whose host name or service name contains it.
+     * Matches the hosts, groups and pollers whose name contains the value; the services whose host name or service
+     * name contains it.
      */
     public function withName(string $name): self
     {
@@ -58,6 +64,42 @@ final class MonitoredResourceCriteria implements PaginableCriteria, SortableCrit
     public function getName(): ?string
     {
         return $this->name;
+    }
+
+    /**
+     * Keeps the host of this id; for services, the services of the host of this id.
+     */
+    public function withHostId(int $hostId): self
+    {
+        Assert::positiveInteger($hostId);
+
+        $new = clone $this;
+        $new->hostId = $hostId;
+
+        return $new;
+    }
+
+    public function getHostId(): ?int
+    {
+        return $this->hostId;
+    }
+
+    /**
+     * Keeps the services of this id, on whatever host unless a host id is given too.
+     */
+    public function withServiceId(int $serviceId): self
+    {
+        Assert::positiveInteger($serviceId);
+
+        $new = clone $this;
+        $new->serviceId = $serviceId;
+
+        return $new;
+    }
+
+    public function getServiceId(): ?int
+    {
+        return $this->serviceId;
     }
 
     /**

@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\Security\Infrastructure\Dbal;
 
 use App\Monitoring\Domain\Security\CommentPermissionEnum;
+use App\Monitoring\Domain\Security\DowntimePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\AgentConfigurationPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\CommandPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ConnectorPermissionEnum;
@@ -99,6 +100,8 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_RW' => TimePeriodPermissionEnum::CanReadAndWrite->value,
         'ROLE_MONITORING_DOWNTIMES_COMMENTS_R' => CommentPermissionEnum::CanRead->value,
         'ROLE_MONITORING_DOWNTIMES_COMMENTS_RW' => CommentPermissionEnum::CanReadAndWrite->value,
+        'ROLE_MONITORING_DOWNTIMES_DOWNTIMES_R' => DowntimePermissionEnum::CanRead->value,
+        'ROLE_MONITORING_DOWNTIMES_DOWNTIMES_RW' => DowntimePermissionEnum::CanReadAndWrite->value,
     ];
 
     /**
@@ -119,6 +122,9 @@ final readonly class CredentialTransformer implements TransformerInterface
         // comments
         'host_comment' => CommentPermissionEnum::CanCommentHosts->value,
         'service_comment' => CommentPermissionEnum::CanCommentServices->value,
+        // downtimes
+        'host_schedule_downtime' => DowntimePermissionEnum::CanScheduleHostDowntimes->value,
+        'service_schedule_downtime' => DowntimePermissionEnum::CanScheduleServiceDowntimes->value,
     ];
 
     /**

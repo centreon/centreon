@@ -21,19 +21,19 @@
 
 declare(strict_types=1);
 
-namespace App\Monitoring\Infrastructure\ApiPlatform\State\Comment;
+namespace App\Monitoring\Domain\Exception;
 
-use App\Monitoring\Domain\Model\Resource\MonitoredResource;
-use App\Monitoring\Infrastructure\ApiPlatform\Resource\Comment\CommentHostChoiceOutput;
-use App\Shared\Infrastructure\TransformerInterface;
+use App\Monitoring\Domain\Model\Downtime\DowntimeId;
+use App\Shared\Domain\Exception\AggregateNotFoundException;
 
 /**
- * @implements TransformerInterface<MonitoredResource, CommentHostChoiceOutput>
+ * The downtime does not exist, or is on a resource that is disabled or that the user may not see: both answer
+ * alike, so that nobody learns what they may not see.
  */
-final readonly class CommentHostChoiceTransformer implements TransformerInterface
+final class DowntimeNotFoundException extends AggregateNotFoundException
 {
-    public function transform(mixed $from): CommentHostChoiceOutput
+    public function __construct(DowntimeId $id)
     {
-        return new CommentHostChoiceOutput($from->id->hostId, $from->hostName);
+        parent::__construct(['id' => $id->value], 'Downtime not found.');
     }
 }

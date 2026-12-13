@@ -113,6 +113,17 @@ final class ListCommentHostChoicesProviderTest extends ApiTestCase
         self::assertEqualsCanonicalizing(['@id', '@type', 'id', 'name'], array_keys($member[0]));
     }
 
+    public function testAnExactIdResolvesAHostWithinWhatTheUserMaySee(): void
+    {
+        $grantedId = $this->insertHost("{$this->tag}-web", $this->pollerId);
+        $hiddenId = $this->insertHost("{$this->tag}-db", $this->pollerId);
+        $user = $this->loginAsCommentUser($this->connection, self::ACL_ACCESS_READ_WRITE, [self::COMMENT_HOSTS]);
+        $this->grantInAclCache($user['accessGroupId'], $grantedId);
+
+        self::assertSame([$grantedId], $this->ids(['id' => (string) $grantedId]));
+        self::assertSame([], $this->ids(['id' => (string) $hiddenId]));
+    }
+
     public function testTheNameFilterTheSortAndThePaginationCombine(): void
     {
         $aId = $this->insertHost("{$this->tag}-a", $this->pollerId);

@@ -28,7 +28,8 @@ use Doctrine\DBAL\Connection;
 /**
  * Writes the rows the broker and the ACL cache keep in the real-time database, through the real-time connection,
  * inside the test's transaction. The ids of pollers, hosts and services are drawn at random, so rows other tests
- * may leave behind never collide; comments take the next id of their table.
+ * may leave behind never collide, nor those of host and service groups; comments and downtimes take the next id of
+ * their table.
  */
 trait InsertsRealTimeRows
 {
@@ -100,5 +101,68 @@ trait InsertsRealTimeRows
     private function grantInAclCache(int $accessGroupId, int $hostId, ?int $serviceId = null): void
     {
         $this->realTimeConnection->insert('centreon_acl', ['group_id' => $accessGroupId, 'host_id' => $hostId, 'service_id' => $serviceId]);
+    }
+
+    /**
+     * A downtime as the broker stores it: a host downtime has a service id of 0 and a type of 2, a service one a type
+     * of 1. By default it is fixed, scheduled an hour ahead for an hour, and held by the poller of its host.
+     *
+     * @param array<string, int|string|null> $columns overrides the defaults
+     */
+    private function insertDowntime(int $hostId, int $serviceId = 0, array $columns = []): int
+    {
+        $now = time();
+        $this->realTimeConnection->insert('downtimes', [
+            'host_id' => $hostId,
+            'service_id' => $serviceId,
+            'type' => $serviceId === 0 ? 2 : 1,
+            'instance_id' => $this->realTimeConnection->fetchOne('SELECT instance_id FROM hosts WHERE host_id = ?', [$hostId]),
+            'internal_id' => random_int(1, 2_000_000_000),
+            'entry_time' => 1_700_000_000,
+            'start_time' => $now + 3600,
+            'end_time' => $now + 7200,
+            'duration' => 3600,
+            'fixed' => 1,
+            'author' => 'admin',
+            'comment_data' => 'Disk replacement',
+            'started' => 0,
+            'cancelled' => 0,
+            'actual_start_time' => null,
+            'actual_end_time' => null,
+            'deletion_time' => null,
+            ...$columns,
+        ]);
+
+        return (int) $this->realTimeConnection->lastInsertId();
+    }
+
+    /**
+     * A host group of the real-time database holding the hosts.
+     */
+    private function insertHostGroup(string $name, int ...$hostIds): int
+    {
+        $hostGroupId = random_int(100_000_000, 2_000_000_000);
+        $this->realTimeConnection->insert('hostgroups', ['hostgroup_id' => $hostGroupId, 'name' => $name]);
+        foreach ($hostIds as $hostId) {
+            $this->realTimeConnection->insert('hosts_hostgroups', ['host_id' => $hostId, 'hostgroup_id' => $hostGroupId]);
+        }
+
+        return $hostGroupId;
+    }
+
+    /**
+     * A service group of the real-time database holding the services.
+     *
+     * @param array{int, int} ...$services pairs of host id and service id
+     */
+    private function insertServiceGroup(string $name, array ...$services): int
+    {
+        $serviceGroupId = random_int(100_000_000, 2_000_000_000);
+        $this->realTimeConnection->insert('servicegroups', ['servicegroup_id' => $serviceGroupId, 'name' => $name]);
+        foreach ($services as [$hostId, $serviceId]) {
+            $this->realTimeConnection->insert('services_servicegroups', ['host_id' => $hostId, 'service_id' => $serviceId, 'servicegroup_id' => $serviceGroupId]);
+        }
+
+        return $serviceGroupId;
     }
 }

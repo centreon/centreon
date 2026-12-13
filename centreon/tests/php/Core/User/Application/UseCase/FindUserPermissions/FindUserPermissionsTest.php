@@ -63,6 +63,7 @@ it('should return every permission as active when the user is an admin', functio
             'manage_miscellaneous_commands',
             'create_edit_poller_cfg',
             'monitoring_comment_write',
+            'monitoring_downtime_write',
         ]);
 
     foreach ($response->permissions as $permission) {
@@ -111,6 +112,7 @@ it(
     'manage miscellaneous commands' => [Contact::ROLE_MANAGE_MISCELLANEOUS_COMMANDS, 'manage_miscellaneous_commands'],
     'create and edit pollers' => [Contact::ROLE_CREATE_EDIT_POLLER_CFG, 'create_edit_poller_cfg'],
     'comments write' => [Contact::ROLE_MONITORING_COMMENTS_READ_WRITE, 'monitoring_comment_write'],
+    'downtimes write' => [Contact::ROLE_MONITORING_DOWNTIMES_READ_WRITE, 'monitoring_downtime_write'],
 ]);
 
 it('should return the permission when the user has the corresponding topology role', function (): void {

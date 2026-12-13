@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Security\Infrastructure\Dbal;
 
 use App\Monitoring\Domain\Security\CommentPermissionEnum;
+use App\Monitoring\Domain\Security\DowntimePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostSeverityPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum;
@@ -224,6 +225,62 @@ final class CredentialTransformerTest extends TestCase
         yield 'hosts' => ['host_comment', CommentPermissionEnum::CanCommentHosts, CommentPermissionEnum::CanCommentServices];
 
         yield 'services' => ['service_comment', CommentPermissionEnum::CanCommentServices, CommentPermissionEnum::CanCommentHosts];
+    }
+
+    #[DataProvider('downtimesTopologyProvider')]
+    public function testDowntimesTopologyGrantsDowntimePermissions(
+        string $topology,
+        DowntimePermissionEnum $expectedPermission,
+        DowntimePermissionEnum $notExpectedPermission,
+    ): void {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, topologyPermissions: [$topology]);
+
+        self::assertTrue($credential->isPermissionGranted(new Permission($expectedPermission->value)));
+        self::assertFalse($credential->isPermissionGranted(new Permission($notExpectedPermission->value)));
+    }
+
+    /**
+     * @return iterable<string, array{string, DowntimePermissionEnum, DowntimePermissionEnum}>
+     */
+    public static function downtimesTopologyProvider(): iterable
+    {
+        yield 'read' => [
+            'ROLE_MONITORING_DOWNTIMES_DOWNTIMES_R',
+            DowntimePermissionEnum::CanRead,
+            DowntimePermissionEnum::CanReadAndWrite,
+        ];
+
+        yield 'read/write' => [
+            'ROLE_MONITORING_DOWNTIMES_DOWNTIMES_RW',
+            DowntimePermissionEnum::CanReadAndWrite,
+            DowntimePermissionEnum::CanRead,
+        ];
+    }
+
+    /**
+     * The legacy downtime action rules grant the right to schedule, and cancel, the downtimes of each kind of
+     * resource.
+     */
+    #[DataProvider('downtimeActionRuleProvider')]
+    public function testDowntimeActionRulesGrantTheRightOfTheirKindOfResource(
+        string $actionRule,
+        DowntimePermissionEnum $expectedPermission,
+        DowntimePermissionEnum $notExpectedPermission,
+    ): void {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, actionRules: [$actionRule]);
+
+        self::assertTrue($credential->isPermissionGranted(new Permission($expectedPermission->value)));
+        self::assertFalse($credential->isPermissionGranted(new Permission($notExpectedPermission->value)));
+    }
+
+    /**
+     * @return iterable<string, array{string, DowntimePermissionEnum, DowntimePermissionEnum}>
+     */
+    public static function downtimeActionRuleProvider(): iterable
+    {
+        yield 'hosts' => ['host_schedule_downtime', DowntimePermissionEnum::CanScheduleHostDowntimes, DowntimePermissionEnum::CanScheduleServiceDowntimes];
+
+        yield 'services' => ['service_schedule_downtime', DowntimePermissionEnum::CanScheduleServiceDowntimes, DowntimePermissionEnum::CanScheduleHostDowntimes];
     }
 
     public function testResourceAccessManagementReadWriteTopologyGrantsTheRulePermission(): void

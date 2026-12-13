@@ -32,12 +32,14 @@ use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model;
 use App\Monitoring\Domain\Security\CommentActionEnum;
 use App\Monitoring\Domain\Security\CommentPermissionEnum;
+use App\Monitoring\Infrastructure\ApiPlatform\Resource\MonitoredResource\HostChoiceOutput;
+use App\Monitoring\Infrastructure\ApiPlatform\Resource\MonitoredResource\ServiceChoiceOutput;
 use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\AddCommentsProcessor;
 use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\DeleteCommentProcessor;
 use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\GetCommentProvider;
-use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentHostChoicesProvider;
-use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentServiceChoicesProvider;
 use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentsProvider;
+use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListHostChoicesProvider;
+use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListServiceChoicesProvider;
 
 /**
  * The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the request answers
@@ -81,8 +83,8 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentsProvider
         new GetCollection(
             uriTemplate: '/monitoring/comments/hosts',
             openapi: false,
-            output: CommentHostChoiceOutput::class,
-            provider: ListCommentHostChoicesProvider::class,
+            output: HostChoiceOutput::class,
+            provider: ListHostChoicesProvider::class,
             security: '
                 is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '") and
                 is_granted("' . CommentPermissionEnum::CanCommentHosts->value . '")',
@@ -91,8 +93,8 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentsProvider
         new GetCollection(
             uriTemplate: '/monitoring/comments/services',
             openapi: false,
-            output: CommentServiceChoiceOutput::class,
-            provider: ListCommentServiceChoicesProvider::class,
+            output: ServiceChoiceOutput::class,
+            provider: ListServiceChoicesProvider::class,
             security: '
                 is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '") and
                 is_granted("' . CommentPermissionEnum::CanCommentServices->value . '")',

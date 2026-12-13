@@ -26,6 +26,7 @@ namespace App\Monitoring\Infrastructure\Engine;
 use App\Monitoring\Domain\Exception\EngineCommandsNotSentException;
 use App\Monitoring\Domain\Exception\UnaddressableResourceException;
 use App\Monitoring\Domain\Model\Comment\CommentText;
+use App\Monitoring\Domain\Model\Downtime\DowntimeWindow;
 use App\Monitoring\Domain\Model\Resource\MonitoredResource;
 use App\Monitoring\Domain\Service\EngineCommandSenderInterface;
 use App\Shared\Domain\Collection;
@@ -74,6 +75,47 @@ final readonly class CentcoreEngineCommandSender implements EngineCommandSenderI
             $lines[] = $this->line(
                 $comment->resource->pollerId,
                 [$comment->isOnHost() ? 'DEL_HOST_COMMENT' : 'DEL_SVC_COMMENT', (string) $comment->internalId],
+            );
+        }
+
+        $this->send($lines);
+    }
+
+    public function scheduleDowntimes(Collection $resources, DowntimeWindow $window, string $author, CommentText $comment): void
+    {
+        // The author is a field of the command: a semicolon would shift the fields after it.
+        $author = str_replace(';', ' ', $author);
+        // Start, end, fixed, the downtime it is triggered by (none), duration: the engine takes them as timestamps
+        // and seconds, whatever the time zones of the user and of the poller.
+        $timing = [
+            (string) $window->start->getTimestamp(),
+            (string) $window->end->getTimestamp(),
+            $window->fixed ? '1' : '0',
+            '0',
+            (string) $window->duration,
+        ];
+
+        $lines = [];
+        foreach ($resources as $resource) {
+            $lines[] = $this->line(
+                $resource->pollerId,
+                [$resource->isHost() ? 'SCHEDULE_HOST_DOWNTIME' : 'SCHEDULE_SVC_DOWNTIME', ...$this->address($resource), ...$timing, $author, $comment->value],
+            );
+        }
+
+        $this->send($lines);
+    }
+
+    public function cancelDowntimes(Collection $downtimes): void
+    {
+        $lines = [];
+        foreach ($downtimes as $downtime) {
+            // Only the engine holding a downtime knows its engine id: another engine could hold another downtime under it.
+            Assert::notNull($downtime->pollerId, 'A downtime whose poller was deleted cannot be cancelled.');
+            Assert::notNull($downtime->internalId, 'A downtime without an engine id cannot be cancelled.');
+            $lines[] = $this->line(
+                $downtime->pollerId,
+                [$downtime->isOnHost() ? 'DEL_HOST_DOWNTIME' : 'DEL_SVC_DOWNTIME', (string) $downtime->internalId],
             );
         }
 

@@ -21,21 +21,20 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\Monitoring\Infrastructure\ApiPlatform\State\Comment;
+namespace Tests\App\Monitoring\Infrastructure\ApiPlatform\State\Downtime;
 
-use App\Monitoring\Domain\Model\Resource\MonitoredResource;
-use App\Monitoring\Domain\Model\Resource\MonitoredResourceId;
-use App\Monitoring\Infrastructure\ApiPlatform\Resource\Comment\CommentHostChoiceOutput;
-use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\CommentHostChoiceTransformer;
+use App\Monitoring\Domain\Model\Resource\MonitoredGroup;
+use App\Monitoring\Infrastructure\ApiPlatform\Resource\Downtime\DowntimeGroupChoiceOutput;
+use App\Monitoring\Infrastructure\ApiPlatform\State\Downtime\DowntimeGroupChoiceTransformer;
 use PHPUnit\Framework\TestCase;
 
-final class CommentHostChoiceTransformerTest extends TestCase
+final class DowntimeGroupChoiceTransformerTest extends TestCase
 {
-    public function testAHostIsOfferedByItsIdAndItsName(): void
+    public function testAGroupIsOfferedByItsIdAndItsName(): void
     {
         self::assertEquals(
-            new CommentHostChoiceOutput(12, 'web-01'),
-            (new CommentHostChoiceTransformer())->transform(new MonitoredResource(new MonitoredResourceId(12), 'web-01', null, pollerId: 3)),
+            new DowntimeGroupChoiceOutput(3, 'Linux servers'),
+            (new DowntimeGroupChoiceTransformer())->transform(new MonitoredGroup(3, 'Linux servers')),
         );
     }
 }

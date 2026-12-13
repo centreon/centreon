@@ -23,10 +23,15 @@ declare(strict_types=1);
 
 namespace App\Monitoring\Infrastructure\Dbal;
 
+use App\Monitoring\Domain\Model\Resource\MonitoredGroupTypeEnum;
 use App\Monitoring\Domain\Model\Resource\MonitoredResource;
 use App\Monitoring\Domain\Model\Resource\MonitoredResourceId;
 use App\Monitoring\Domain\Repository\Criteria\MonitoredResourceCriteria;
 use App\Monitoring\Domain\Repository\MonitoredResourceRepository;
+use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\AccessScope;
 use App\Security\Domain\Aggregate\ActingUser;
@@ -39,13 +44,15 @@ use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Reads the hosts and services the broker stores in the real-time database, where the ACL cache (`centreon_acl`)
  * lives too: the access scope is applied in the same query. Whatever the number of resources asked, a lookup runs
- * at most two queries: one for the hosts, one for the services.
+ * at most two queries: one for the hosts, one for the services. The resources of host groups, service groups and
+ * pollers are read in one query, whatever the number of groups, and bounded by the caller.
  *
  * @phpstan-type HostRowTypeAlias = array{host_id: int|string, name: string, instance_id: int|string}
  * @phpstan-type ServiceRowTypeAlias = array{
@@ -60,9 +67,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class DbalMonitoredResourceRepository implements MonitoredResourceRepository
 {
     use DbalCriteriaApplierTrait;
-
-    /** The module hosts, `_` taken literally. */
-    private const MODULE_HOSTS_PATTERN = '\_Module\_%';
+    use RealTimeQueryTrait;
 
     /**
      * @param TransformerInterface<HostRowTypeAlias, MonitoredResource> $hostTransformer
@@ -123,9 +128,13 @@ final readonly class DbalMonitoredResourceRepository implements MonitoredResourc
 
         $qb = $this->createHostsQuery($scope);
         // The module hosts (`_Module_*`), which carry meta services, business activities and the like, are left out.
-        $qb->andWhere($qb->expr()->notLike('h.name', $qb->createNamedParameter(self::MODULE_HOSTS_PATTERN)));
+        $qb->andWhere($qb->expr()->notLike('h.name', $qb->createNamedParameter($this->startingWith(MonitoredResource::MODULE_HOSTS_PREFIX))));
         if (($name = $criteria->getName()) !== null) {
             $qb->andWhere($qb->expr()->like('h.name', $qb->createNamedParameter($this->containing($name))));
+        }
+
+        if (($hostId = $criteria->getHostId()) !== null) {
+            $qb->andWhere($qb->expr()->eq('h.host_id', $qb->createNamedParameter($hostId, ParameterType::INTEGER)));
         }
 
         $qb->orderBy('h.name', $this->nameDirection($criteria))
@@ -150,6 +159,14 @@ final readonly class DbalMonitoredResourceRepository implements MonitoredResourc
             ));
         }
 
+        if (($hostId = $criteria->getHostId()) !== null) {
+            $qb->andWhere($qb->expr()->eq('s.host_id', $qb->createNamedParameter($hostId, ParameterType::INTEGER)));
+        }
+
+        if (($serviceId = $criteria->getServiceId()) !== null) {
+            $qb->andWhere($qb->expr()->eq('s.service_id', $qb->createNamedParameter($serviceId, ParameterType::INTEGER)));
+        }
+
         $direction = $this->nameDirection($criteria);
         $qb->orderBy('h.name', $direction)
             ->addOrderBy('s.display_name', $direction)
@@ -157,6 +174,128 @@ final readonly class DbalMonitoredResourceRepository implements MonitoredResourc
             ->addOrderBy('s.service_id', 'ASC');
 
         return $this->paginate($qb, $criteria, $this->fetchServices(...));
+    }
+
+    public function findGroupsWithMembers(MonitoredGroupTypeEnum $type, array $groupIds, ActingUser $actor): array
+    {
+        $scope = $this->accessScopes->serviceAccessGroups($actor);
+        $allowedIds = $this->allowedGroupIds($type, $groupIds, $actor);
+        if ($allowedIds === [] || $scope->allowsNothing()) {
+            return [];
+        }
+
+        $qb = $this->createGroupMembersQuery($type, $allowedIds, $scope, perGroup: true);
+
+        /** @var list<int|string> $ids */
+        $ids = $qb->executeQuery()->fetchFirstColumn();
+
+        return array_map(intval(...), $ids);
+    }
+
+    public function findGroupMembers(MonitoredGroupTypeEnum $type, array $groupIds, ActingUser $actor, int $limit): Collection
+    {
+        $scope = $this->accessScopes->serviceAccessGroups($actor);
+        $allowedIds = $this->allowedGroupIds($type, $groupIds, $actor);
+        if ($allowedIds === [] || $scope->allowsNothing()) {
+            return new Collection([], MonitoredResource::class);
+        }
+
+        $qb = $this->createGroupMembersQuery($type, $allowedIds, $scope, perGroup: false);
+        $qb->setMaxResults($limit);
+
+        return $type === MonitoredGroupTypeEnum::ServiceGroup ? $this->fetchServices($qb) : $this->fetchHosts($qb);
+    }
+
+    public function findServicesOfHosts(Collection $hostIds, ActingUser $actor, int $limit): Collection
+    {
+        $scope = $this->accessScopes->serviceAccessGroups($actor);
+        if (count($hostIds) === 0 || $scope->allowsNothing()) {
+            return new Collection([], MonitoredResource::class);
+        }
+
+        $ids = array_values(array_map(static fn (HostId $id): int => $id->value, $hostIds->toArray()));
+        $qb = $this->createServicesQuery($scope);
+        $qb->andWhere($qb->expr()->in('s.host_id', $qb->createNamedParameter($ids, ArrayParameterType::INTEGER)))
+            ->andWhere($qb->expr()->notLike('h.name', $qb->createNamedParameter($this->startingWith(MonitoredResource::MODULE_HOSTS_PREFIX))))
+            ->orderBy('h.name')
+            ->addOrderBy('s.description')
+            ->addOrderBy('s.host_id')
+            ->addOrderBy('s.service_id')
+            ->setMaxResults($limit);
+
+        return $this->fetchServices($qb);
+    }
+
+    /**
+     * The requested groups the actor's ACL resources grant.
+     *
+     * @param list<int> $groupIds
+     *
+     * @return list<int>
+     */
+    private function allowedGroupIds(MonitoredGroupTypeEnum $type, array $groupIds, ActingUser $actor): array
+    {
+        $allows = match ($type) {
+            MonitoredGroupTypeEnum::HostGroup => static fn (AccessScope $scope, int $id): bool => $scope->allows(new HostGroupId($id)),
+            MonitoredGroupTypeEnum::ServiceGroup => static fn (AccessScope $scope, int $id): bool => $scope->allows(new ServiceGroupId($id)),
+            MonitoredGroupTypeEnum::Poller => static fn (AccessScope $scope, int $id): bool => $scope->allows(new PollerId($id)),
+        };
+        $scope = match ($type) {
+            MonitoredGroupTypeEnum::HostGroup => $this->accessScopes->hostGroups($actor),
+            MonitoredGroupTypeEnum::ServiceGroup => $this->accessScopes->serviceGroups($actor),
+            MonitoredGroupTypeEnum::Poller => $this->accessScopes->pollers($actor),
+        };
+
+        return array_values(array_filter(array_unique($groupIds), static fn (int $id): bool => $id > 0 && $allows($scope, $id)));
+    }
+
+    /**
+     * The resources of the groups the scope allows: each resource once, by name then ids, or, per group, the ids of
+     * the groups holding at least one.
+     *
+     * @param non-empty-list<int> $groupIds the groups the actor may see
+     * @param AccessScope<AccessGroupId> $scope
+     */
+    private function createGroupMembersQuery(MonitoredGroupTypeEnum $type, array $groupIds, AccessScope $scope, bool $perGroup): QueryBuilder
+    {
+        if ($type === MonitoredGroupTypeEnum::ServiceGroup) {
+            // A meta service or a business activity is kept: the group names it explicitly.
+            $qb = $this->createServicesQuery($scope);
+            $ids = $qb->createNamedParameter($groupIds, ArrayParameterType::INTEGER);
+            if ($perGroup) {
+                return $qb->select('DISTINCT ssg.servicegroup_id')
+                    ->innerJoin('s', 'services_servicegroups', 'ssg', 'ssg.host_id = s.host_id AND ssg.service_id = s.service_id')
+                    ->andWhere("ssg.servicegroup_id IN ({$ids})");
+            }
+
+            return $qb->andWhere("EXISTS (
+                    SELECT 1 FROM services_servicegroups ssg
+                    WHERE ssg.host_id = s.host_id AND ssg.service_id = s.service_id AND ssg.servicegroup_id IN ({$ids})
+                )")
+                ->orderBy('h.name')
+                ->addOrderBy('s.description')
+                ->addOrderBy('s.host_id')
+                ->addOrderBy('s.service_id');
+        }
+
+        $qb = $this->createHostsQuery($scope);
+        $ids = $qb->createNamedParameter($groupIds, ArrayParameterType::INTEGER);
+        $qb->andWhere($qb->expr()->notLike('h.name', $qb->createNamedParameter($this->startingWith(MonitoredResource::MODULE_HOSTS_PREFIX))));
+        if ($type === MonitoredGroupTypeEnum::Poller) {
+            $qb->innerJoin('h', 'instances', 'i', 'i.instance_id = h.instance_id AND i.deleted = 0')
+                ->andWhere("h.instance_id IN ({$ids})");
+            if ($perGroup) {
+                return $qb->select('DISTINCT h.instance_id');
+            }
+        } elseif ($perGroup) {
+            return $qb->select('DISTINCT hhg.hostgroup_id')
+                ->innerJoin('h', 'hosts_hostgroups', 'hhg', 'hhg.host_id = h.host_id')
+                ->andWhere("hhg.hostgroup_id IN ({$ids})");
+        } else {
+            $qb->andWhere("EXISTS (SELECT 1 FROM hosts_hostgroups hhg WHERE hhg.host_id = h.host_id AND hhg.hostgroup_id IN ({$ids}))");
+        }
+
+        return $qb->orderBy('h.name')->addOrderBy('h.host_id');
     }
 
     /**
@@ -267,14 +406,6 @@ final readonly class DbalMonitoredResourceRepository implements MonitoredResourc
     private function nameDirection(MonitoredResourceCriteria $criteria): string
     {
         return ($criteria->getSort()['name'] ?? SortDirectionEnum::ASC) === SortDirectionEnum::DESC ? 'DESC' : 'ASC';
-    }
-
-    /**
-     * A LIKE pattern matching values that contain $value, its wildcards and escape character taken literally.
-     */
-    private function containing(string $value): string
-    {
-        return '%' . addcslashes($value, '%_\\') . '%';
     }
 
     /**

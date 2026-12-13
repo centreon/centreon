@@ -21,20 +21,19 @@
 
 declare(strict_types=1);
 
-namespace App\Monitoring\Infrastructure\ApiPlatform\Resource\Comment;
-
-use ApiPlatform\Metadata\ApiProperty;
+namespace App\Monitoring\Domain\Model\Downtime;
 
 /**
- * A host the comment form offers.
+ * Why a downtime can no longer be cancelled.
  */
-final readonly class CommentHostChoiceOutput
+enum DowntimeCancellationRefusalEnum: string
 {
-    public function __construct(
-        #[ApiProperty(identifier: true)]
-        public int $id,
+    /** It finished or was cancelled already. */
+    case Over = 'over';
 
-        public string $name,
-    ) {
-    }
+    /** The poller that held it was deleted: no engine can be asked. */
+    case PollerDeleted = 'poller_deleted';
+
+    /** The broker stored no engine id, which the cancel command needs. */
+    case NoEngineId = 'no_engine_id';
 }

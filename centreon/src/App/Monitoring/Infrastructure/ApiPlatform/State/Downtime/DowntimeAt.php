@@ -21,21 +21,19 @@
 
 declare(strict_types=1);
 
-namespace App\Monitoring\Infrastructure\ApiPlatform\Resource\Comment;
+namespace App\Monitoring\Infrastructure\ApiPlatform\State\Downtime;
+
+use App\Monitoring\Domain\Model\Downtime\Downtime;
 
 /**
- * A service the comment form offers.
+ * A downtime as read at a given time: its status changes with time alone, and every downtime of a response is
+ * shown at the time the request read them.
  */
-final readonly class CommentServiceChoiceOutput
+final readonly class DowntimeAt
 {
-    /**
-     * @param string $name "<host name> / <service name>", or the service name alone for a meta service or a
-     *                     business activity, whose host is technical
-     */
     public function __construct(
-        public int $hostId,
-        public int $serviceId,
-        public string $name,
+        public Downtime $downtime,
+        public \DateTimeImmutable $readAt,
     ) {
     }
 }

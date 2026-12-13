@@ -28,6 +28,8 @@ use App\Monitoring\Domain\Exception\UnaddressableResourceException;
 use App\Monitoring\Domain\Model\Comment\Comment;
 use App\Monitoring\Domain\Model\Comment\CommentId;
 use App\Monitoring\Domain\Model\Comment\CommentText;
+use App\Monitoring\Domain\Model\Downtime\Downtime;
+use App\Monitoring\Domain\Model\Downtime\DowntimeWindow;
 use App\Monitoring\Domain\Model\Resource\MonitoredResource;
 use App\Monitoring\Domain\Model\Resource\MonitoredResourceId;
 use App\Monitoring\Infrastructure\Engine\CentcoreEngineCommandSender;
@@ -36,6 +38,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Filesystem\Filesystem;
+use Tests\App\Monitoring\Infrastructure\Double\TestDowntimes;
 
 final class CentcoreEngineCommandSenderTest extends TestCase
 {
@@ -219,6 +222,176 @@ final class CentcoreEngineCommandSenderTest extends TestCase
         }
     }
 
+    public function testItWritesOneScheduleLinePerResourceRoutedToItsPoller(): void
+    {
+        $this->sender->scheduleDowntimes(
+            $this->resources(
+                new MonitoredResource(new MonitoredResourceId(12), 'web-01', null, pollerId: 1),
+                new MonitoredResource(new MonitoredResourceId(12, 34), 'web-01', 'ping', pollerId: 1),
+                new MonitoredResource(new MonitoredResourceId(56, 78), 'db-01', 'disk /var', pollerId: 3),
+            ),
+            $this->fixedWindow(),
+            author: 'jdoe',
+            comment: new CommentText('Disk replacement'),
+        );
+
+        self::assertSame(
+            'EXTERNALCMD:1:[1700000000] SCHEDULE_HOST_DOWNTIME;web-01;1700000060;1700007260;1;0;7200;jdoe;Disk replacement' . "\n"
+            . 'EXTERNALCMD:1:[1700000000] SCHEDULE_SVC_DOWNTIME;web-01;ping;1700000060;1700007260;1;0;7200;jdoe;Disk replacement' . "\n"
+            . 'EXTERNALCMD:3:[1700000000] SCHEDULE_SVC_DOWNTIME;db-01;disk /var;1700000060;1700007260;1;0;7200;jdoe;Disk replacement' . "\n",
+            $this->writtenCommands(),
+        );
+    }
+
+    public function testAFlexibleDowntimeIsFlaggedZeroWithItsDuration(): void
+    {
+        $this->sender->scheduleDowntimes(
+            $this->resources(new MonitoredResource(new MonitoredResourceId(12), 'web-01', null, pollerId: 1)),
+            DowntimeWindow::flexible($this->at(self::NOW + 60), $this->at(self::NOW + 7260), 1800, $this->at(self::NOW)),
+            author: 'jdoe',
+            comment: new CommentText('Disk replacement'),
+        );
+
+        self::assertSame(
+            "EXTERNALCMD:1:[1700000000] SCHEDULE_HOST_DOWNTIME;web-01;1700000060;1700007260;0;0;1800;jdoe;Disk replacement\n",
+            $this->writtenCommands(),
+        );
+    }
+
+    public function testAHostDowntimeCoversTheHostOnlyItsServicesBeingGivenOneByOne(): void
+    {
+        $this->sender->scheduleDowntimes(
+            $this->resources(
+                new MonitoredResource(new MonitoredResourceId(12), 'web-01', null, pollerId: 2),
+                new MonitoredResource(new MonitoredResourceId(12, 34), 'web-01', 'ping', pollerId: 2),
+            ),
+            $this->fixedWindow(),
+            author: 'jdoe',
+            comment: new CommentText('Disk replacement'),
+        );
+
+        $written = $this->writtenCommands();
+        self::assertStringNotContainsString('SCHEDULE_HOST_SVC_DOWNTIME', $written);
+        self::assertSame(
+            'EXTERNALCMD:2:[1700000000] SCHEDULE_HOST_DOWNTIME;web-01;1700000060;1700007260;1;0;7200;jdoe;Disk replacement' . "\n"
+            . 'EXTERNALCMD:2:[1700000000] SCHEDULE_SVC_DOWNTIME;web-01;ping;1700000060;1700007260;1;0;7200;jdoe;Disk replacement' . "\n",
+            $written,
+        );
+    }
+
+    public function testTheDatesAreSentAsTimestampsWhateverTheirOffset(): void
+    {
+        $this->sender->scheduleDowntimes(
+            $this->resources(new MonitoredResource(new MonitoredResourceId(12), 'web-01', null, pollerId: 1)),
+            DowntimeWindow::fixed(
+                new \DateTimeImmutable('2030-03-31T01:30:00+01:00'),
+                new \DateTimeImmutable('2030-03-31T03:30:00+02:00'),
+                $this->at(self::NOW),
+            ),
+            author: 'jdoe',
+            comment: new CommentText('DST change'),
+        );
+
+        // one hour apart, across a daylight saving time change
+        self::assertSame(
+            "EXTERNALCMD:1:[1700000000] SCHEDULE_HOST_DOWNTIME;web-01;1901147400;1901151000;1;0;3600;jdoe;DST change\n",
+            $this->writtenCommands(),
+        );
+    }
+
+    public function testASemicolonInTheDowntimeAuthorIsReplacedAndOneInItsCommentKept(): void
+    {
+        $this->sender->scheduleDowntimes(
+            $this->resources(new MonitoredResource(new MonitoredResourceId(12), 'web-01', null, pollerId: 1)),
+            $this->fixedWindow(),
+            author: 'j;doe',
+            comment: new CommentText('step 1; step 2'),
+        );
+
+        self::assertSame(
+            "EXTERNALCMD:1:[1700000000] SCHEDULE_HOST_DOWNTIME;web-01;1700000060;1700007260;1;0;7200;j doe;step 1; step 2\n",
+            $this->writtenCommands(),
+        );
+    }
+
+    #[DataProvider('provideUnaddressableResources')]
+    public function testADowntimeOnAResourceWhoseNameCannotBeWrittenInACommandIsRefusedAndNothingIsSent(MonitoredResource $resource, string $quotedName): void
+    {
+        try {
+            $this->sender->scheduleDowntimes(
+                $this->resources(new MonitoredResource(new MonitoredResourceId(12), 'web-01', null, pollerId: 1), $resource),
+                $this->fixedWindow(),
+                author: 'jdoe',
+                comment: new CommentText('Disk replacement'),
+            );
+            self::fail('An unaddressable resource must be refused.');
+        } catch (UnaddressableResourceException $exception) {
+            self::assertStringContainsString($quotedName, $exception->getMessage());
+        }
+
+        self::assertSame([], $this->entries());
+    }
+
+    #[DataProvider('provideAuthorsNotHoldingOnOneLine')]
+    public function testADowntimeAuthorThatWouldNotHoldOnOneLineIsRefusedAndNothingIsSent(string $author): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        try {
+            $this->sender->scheduleDowntimes(
+                $this->resources(new MonitoredResource(new MonitoredResourceId(12), 'web-01', null, pollerId: 1)),
+                $this->fixedWindow(),
+                author: $author,
+                comment: new CommentText('Disk replacement'),
+            );
+        } finally {
+            self::assertSame([], $this->entries());
+        }
+    }
+
+    public function testItWritesTheCancelCommandOfEachKindOfDowntimeToThePollerHoldingIt(): void
+    {
+        $this->sender->cancelDowntimes(new Collection([
+            // the host moved to poller 4: the downtime stays with the engine that holds it
+            TestDowntimes::downtime([
+                'internalId' => 81,
+                'pollerId' => 1,
+                'resource' => new MonitoredResource(new MonitoredResourceId(12), 'web-01', null, pollerId: 4),
+            ]),
+            TestDowntimes::downtime(['internalId' => 82, 'pollerId' => 3, 'resource' => TestDowntimes::service()]),
+        ], Downtime::class));
+
+        self::assertSame(
+            "EXTERNALCMD:1:[1700000000] DEL_HOST_DOWNTIME;81\nEXTERNALCMD:3:[1700000000] DEL_SVC_DOWNTIME;82\n",
+            $this->writtenCommands(),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{array{pollerId?: null, internalId?: null}}>
+     */
+    public static function provideUnaddressableDowntimes(): iterable
+    {
+        yield 'its poller deleted' => [['pollerId' => null]];
+
+        yield 'without engine id' => [['internalId' => null]];
+    }
+
+    /**
+     * @param array{pollerId?: null, internalId?: null} $with
+     */
+    #[DataProvider('provideUnaddressableDowntimes')]
+    public function testADowntimeNoEngineCanBeAskedToCancelIsRefusedAndNothingIsSent(array $with): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        try {
+            $this->sender->cancelDowntimes(new Collection([TestDowntimes::downtime(['id' => 6]), TestDowntimes::downtime($with)], Downtime::class));
+        } finally {
+            self::assertSame([], $this->entries());
+        }
+    }
+
     public function testItFailsWhenTheCentcoreDirectoryIsMissing(): void
     {
         rmdir($this->centcoreDirectory);
@@ -296,6 +469,16 @@ final class CentcoreEngineCommandSenderTest extends TestCase
     private function resources(MonitoredResource ...$resources): Collection
     {
         return new Collection(array_values($resources), MonitoredResource::class);
+    }
+
+    private function fixedWindow(): DowntimeWindow
+    {
+        return DowntimeWindow::fixed($this->at(self::NOW + 60), $this->at(self::NOW + 7260), $this->at(self::NOW));
+    }
+
+    private function at(int $timestamp): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable('@' . $timestamp);
     }
 
     private function comment(MonitoredResource $resource, int $internalId): Comment

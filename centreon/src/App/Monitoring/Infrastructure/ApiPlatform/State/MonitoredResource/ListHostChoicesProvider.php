@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace App\Monitoring\Infrastructure\ApiPlatform\State\Comment;
+namespace App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\Pagination\TraversablePaginator;
@@ -29,7 +29,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\Monitoring\Domain\Model\Resource\MonitoredResource;
 use App\Monitoring\Domain\Repository\Criteria\MonitoredResourceCriteria;
 use App\Monitoring\Domain\Repository\MonitoredResourceRepository;
-use App\Monitoring\Infrastructure\ApiPlatform\Resource\Comment\CommentHostChoiceOutput;
+use App\Monitoring\Infrastructure\ApiPlatform\Resource\MonitoredResource\HostChoiceOutput;
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
@@ -42,20 +42,20 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
 /**
- * The hosts the comment form offers: those the user may see.
+ * The hosts the comment and downtime forms offer: those the user may see.
  *
- * @implements ProviderInterface<CommentHostChoiceOutput>
+ * @implements ProviderInterface<HostChoiceOutput>
  */
-final readonly class ListCommentHostChoicesProvider implements ProviderInterface
+final readonly class ListHostChoicesProvider implements ProviderInterface
 {
     use FilterAwareProviderTrait;
     use SortAwareProviderTrait;
 
     /**
-     * @param TransformerInterface<MonitoredResource, CommentHostChoiceOutput> $transformer
+     * @param TransformerInterface<MonitoredResource, HostChoiceOutput> $transformer
      */
     public function __construct(
-        #[Autowire(service: CommentHostChoiceTransformer::class)]
+        #[Autowire(service: HostChoiceTransformer::class)]
         private TransformerInterface $transformer,
         private MonitoredResourceRepository $repository,
         private PaginationResolver $paginationResolver,
@@ -64,7 +64,7 @@ final readonly class ListCommentHostChoicesProvider implements ProviderInterface
     }
 
     /**
-     * @return iterable<CommentHostChoiceOutput>
+     * @return iterable<HostChoiceOutput>
      */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): iterable
     {
@@ -80,6 +80,11 @@ final readonly class ListCommentHostChoicesProvider implements ProviderInterface
         $filters = $context['filters'] ?? [];
         if (($name = $this->handleLikeFilter($filters['name'] ?? null, 'name')) !== null) {
             $criteria = $criteria->withName($name);
+        }
+
+        // An exact id resolves the label of a resource a link names, within what the user may see.
+        if (($value = $this->handlePositiveIntFilter($filters['id'] ?? null, 'id')) !== null) {
+            $criteria = $criteria->withHostId($value);
         }
 
         $criteria = $this->handleSort($filters, $criteria);

@@ -21,15 +21,15 @@
 
 declare(strict_types=1);
 
-namespace App\Monitoring\Infrastructure\ApiPlatform\State\Comment;
+namespace App\Monitoring\Infrastructure\ApiPlatform\State\Downtime;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
-use App\Monitoring\Domain\Model\Resource\MonitoredResource;
+use App\Monitoring\Domain\Model\Resource\MonitoredGroup;
 use App\Monitoring\Domain\Repository\Criteria\MonitoredResourceCriteria;
-use App\Monitoring\Domain\Repository\MonitoredResourceRepository;
-use App\Monitoring\Infrastructure\ApiPlatform\Resource\Comment\CommentServiceChoiceOutput;
+use App\Monitoring\Domain\Repository\MonitoredGroupRepository;
+use App\Monitoring\Infrastructure\ApiPlatform\Resource\Downtime\DowntimeGroupChoiceOutput;
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
@@ -42,29 +42,34 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
 /**
- * The services the comment form offers: those the user may see.
+ * The host groups, service groups or pollers the downtime form offers, as the operation's `group_type` extra
+ * property tells: those the user may see, holding at least one resource the user may see.
  *
- * @implements ProviderInterface<CommentServiceChoiceOutput>
+ * @implements ProviderInterface<DowntimeGroupChoiceOutput>
  */
-final readonly class ListCommentServiceChoicesProvider implements ProviderInterface
+final readonly class ListDowntimeGroupChoicesProvider implements ProviderInterface
 {
     use FilterAwareProviderTrait;
     use SortAwareProviderTrait;
+    public const GROUP_TYPE = 'group_type';
+    public const HOST_GROUPS = 'host_groups';
+    public const SERVICE_GROUPS = 'service_groups';
+    public const POLLERS = 'pollers';
 
     /**
-     * @param TransformerInterface<MonitoredResource, CommentServiceChoiceOutput> $transformer
+     * @param TransformerInterface<MonitoredGroup, DowntimeGroupChoiceOutput> $transformer
      */
     public function __construct(
-        #[Autowire(service: CommentServiceChoiceTransformer::class)]
+        #[Autowire(service: DowntimeGroupChoiceTransformer::class)]
         private TransformerInterface $transformer,
-        private MonitoredResourceRepository $repository,
+        private MonitoredGroupRepository $repository,
         private PaginationResolver $paginationResolver,
         private Security $security,
     ) {
     }
 
     /**
-     * @return iterable<CommentServiceChoiceOutput>
+     * @return iterable<DowntimeGroupChoiceOutput>
      */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): iterable
     {
@@ -84,21 +89,27 @@ final readonly class ListCommentServiceChoicesProvider implements ProviderInterf
 
         $criteria = $this->handleSort($filters, $criteria);
 
-        $services = $this->repository->findServices($criteria);
+        $groups = match ($operation->getExtraProperties()[self::GROUP_TYPE] ?? null) {
+            self::HOST_GROUPS => $this->repository->findHostGroups($criteria),
+            self::SERVICE_GROUPS => $this->repository->findServiceGroups($criteria),
+            self::POLLERS => $this->repository->findPollers($criteria),
+            default => throw new \LogicException(sprintf('The operation %s does not tell which groups to list.', (string) $operation->getName())),
+        };
+
         $outputs = [];
-        foreach ($services as $service) {
-            $outputs[] = $this->transformer->transform($service);
+        foreach ($groups as $group) {
+            $outputs[] = $this->transformer->transform($group);
         }
 
-        if (! $services instanceof Paginator) {
+        if (! $groups instanceof Paginator) {
             return $outputs;
         }
 
         return new TraversablePaginator(
             new \ArrayIterator($outputs),
-            $services->getCurrentPage(),
-            $services->getItemsPerPage(),
-            $services->getTotalItems(),
+            $groups->getCurrentPage(),
+            $groups->getItemsPerPage(),
+            $groups->getTotalItems(),
         );
     }
 }

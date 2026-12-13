@@ -58,6 +58,23 @@ final class MonitoredResourceCriteriaTest extends TestCase
         MonitoredResourceCriteria::unscoped()->withName('');
     }
 
+    public function testTheIdFiltersReturnACopy(): void
+    {
+        $criteria = MonitoredResourceCriteria::unscoped();
+
+        $filtered = $criteria->withHostId(12)->withServiceId(34);
+
+        self::assertSame([12, 34], [$filtered->getHostId(), $filtered->getServiceId()]);
+        self::assertSame([null, null], [$criteria->getHostId(), $criteria->getServiceId()]);
+    }
+
+    public function testAnIdFilterRejectsAnIdThatIsNotPositive(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        MonitoredResourceCriteria::unscoped()->withServiceId(0);
+    }
+
     public function testItSortsOnTheNameOnly(): void
     {
         self::assertSame(['name' => 'h.name'], MonitoredResourceCriteria::unscoped()->getFieldMapping());

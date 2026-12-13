@@ -21,16 +21,16 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\Monitoring\Infrastructure\ApiPlatform\State\Comment;
+namespace Tests\App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource;
 
 use App\Monitoring\Domain\Model\Resource\MonitoredResource;
 use App\Monitoring\Domain\Model\Resource\MonitoredResourceId;
-use App\Monitoring\Infrastructure\ApiPlatform\Resource\Comment\CommentServiceChoiceOutput;
-use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\CommentServiceChoiceTransformer;
+use App\Monitoring\Infrastructure\ApiPlatform\Resource\MonitoredResource\ServiceChoiceOutput;
+use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ServiceChoiceTransformer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-final class CommentServiceChoiceTransformerTest extends TestCase
+final class ServiceChoiceTransformerTest extends TestCase
 {
     /**
      * @return iterable<string, array{string, string, string|null, string}>
@@ -55,8 +55,8 @@ final class CommentServiceChoiceTransformerTest extends TestCase
     public function testAServiceIsNamedAsUsersKnowIt(string $hostName, string $description, ?string $displayName, string $expectedName): void
     {
         self::assertEquals(
-            new CommentServiceChoiceOutput(12, 34, $expectedName),
-            (new CommentServiceChoiceTransformer())->transform(
+            new ServiceChoiceOutput(12, 34, $expectedName),
+            (new ServiceChoiceTransformer())->transform(
                 new MonitoredResource(new MonitoredResourceId(12, 34), $hostName, $description, pollerId: 1, serviceDisplayName: $displayName),
             ),
         );
@@ -66,6 +66,6 @@ final class CommentServiceChoiceTransformerTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        (new CommentServiceChoiceTransformer())->transform(new MonitoredResource(new MonitoredResourceId(12), 'web-01', null, pollerId: 1));
+        (new ServiceChoiceTransformer())->transform(new MonitoredResource(new MonitoredResourceId(12), 'web-01', null, pollerId: 1));
     }
 }

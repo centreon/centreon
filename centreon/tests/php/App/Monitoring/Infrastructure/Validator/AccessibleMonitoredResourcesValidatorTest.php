@@ -26,6 +26,7 @@ namespace Tests\App\Monitoring\Infrastructure\Validator;
 use App\Monitoring\Domain\Model\Resource\MonitoredResource;
 use App\Monitoring\Domain\Model\Resource\MonitoredResourceId;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\Comment\CommentTargetInput;
+use App\Monitoring\Infrastructure\ApiPlatform\Resource\Downtime\DowntimeTargetInput;
 use App\Monitoring\Infrastructure\Validator\AccessibleMonitoredResources;
 use App\Monitoring\Infrastructure\Validator\AccessibleMonitoredResourcesValidator;
 use App\Security\Domain\Aggregate\Credential;
@@ -67,6 +68,15 @@ final class AccessibleMonitoredResourcesValidatorTest extends ConstraintValidato
         $this->validator->validate([new CommentTargetInput(12), new CommentTargetInput(12, 34)], new AccessibleMonitoredResources());
 
         $this->assertNoViolation();
+    }
+
+    public function testTheTargetsOfADowntimeAreCheckedAlike(): void
+    {
+        $constraint = new AccessibleMonitoredResources();
+        $this->validator->validate([new DowntimeTargetInput(12, 34), new DowntimeTargetInput(56)], $constraint);
+
+        $this->buildViolation($constraint->message)->assertRaised();
+        self::assertEquals([[new MonitoredResourceId(12, 34), new MonitoredResourceId(56)]], $this->repository->lookups);
     }
 
     public function testAResourceListedTwiceIsLookedUpOnce(): void

@@ -26,6 +26,7 @@ namespace App\Monitoring\Infrastructure\Validator;
 use App\Monitoring\Domain\Model\Resource\MonitoredResourceId;
 use App\Monitoring\Domain\Repository\MonitoredResourceRepository;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\Comment\CommentTargetInput;
+use App\Monitoring\Infrastructure\ApiPlatform\Resource\Downtime\DowntimeTargetInput;
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Domain\Collection;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -64,8 +65,8 @@ final class AccessibleMonitoredResourcesValidator extends ConstraintValidator
 
         $ids = [];
         foreach ($value as $target) {
-            if (! $target instanceof CommentTargetInput) {
-                throw new UnexpectedTypeException($target, CommentTargetInput::class);
+            if (! $target instanceof CommentTargetInput && ! $target instanceof DowntimeTargetInput) {
+                throw new UnexpectedTypeException($target, CommentTargetInput::class . '|' . DowntimeTargetInput::class);
             }
 
             if ($target->hostId < 1 || ($target->serviceId !== null && $target->serviceId < 1)) {

@@ -73,4 +73,46 @@ final class MonitoredResourceTest extends TestCase
 
         new MonitoredResource($id, $hostName, $serviceDescription, $pollerId);
     }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideHostNames(): iterable
+    {
+        yield 'the meta services host' => ['_Module_Meta', true];
+
+        yield 'a business activity host' => ['_Module_BAM_7', true];
+
+        yield 'a real host' => ['web-01', false];
+
+        yield 'another module host' => ['_Module_Other', false];
+    }
+
+    #[DataProvider('provideHostNames')]
+    public function testItTellsWhetherItHangsOnATechnicalHost(string $hostName, bool $expected): void
+    {
+        self::assertSame($expected, (new MonitoredResource(new MonitoredResourceId(12, 34), $hostName, 'ping', pollerId: 1))->isOnTechnicalHost());
+    }
+
+    /**
+     * @return iterable<string, array{MonitoredResource, string}>
+     */
+    public static function provideNames(): iterable
+    {
+        yield 'a host' => [new MonitoredResource(new MonitoredResourceId(12), 'web-01', null, pollerId: 1), 'web-01'];
+
+        yield 'a service, by its display name' => [new MonitoredResource(new MonitoredResourceId(12, 34), 'web-01', 'check_ping', 1, 'Ping'), 'web-01 / Ping'];
+
+        yield 'a service without display name' => [new MonitoredResource(new MonitoredResourceId(12, 34), 'web-01', 'ping', 1), 'web-01 / ping'];
+
+        yield 'a meta service, alone' => [new MonitoredResource(new MonitoredResourceId(12, 34), '_Module_Meta', 'meta_3', 1, 'Total traffic'), 'Total traffic'];
+
+        yield 'a business activity, alone' => [new MonitoredResource(new MonitoredResourceId(12, 34), '_Module_BAM_1', 'ba_4', 1, 'Web portal'), 'Web portal'];
+    }
+
+    #[DataProvider('provideNames')]
+    public function testItIsNamedAsUsersKnowIt(MonitoredResource $resource, string $expected): void
+    {
+        self::assertSame($expected, $resource->name());
+    }
 }
