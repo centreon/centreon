@@ -207,6 +207,18 @@ final class GetDowntimeProviderTest extends ApiTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
+    public function testAnIdBeyondTheIntegerRangeIsNotFound(): void
+    {
+        $this->login();
+
+        // one above PHP_INT_MAX, then far beyond it
+        $this->request('GET', self::URI . '9223372036854775808');
+        self::assertResponseStatusCodeSame(404);
+
+        $this->request('GET', self::URI . str_repeat('9', 40));
+        self::assertResponseStatusCodeSame(404);
+    }
+
     public function testADowntimeOutsideTheScopeOfARestrictedUserIsNotFound(): void
     {
         $downtimeId = $this->insertDowntime($this->hostId, $this->serviceId);

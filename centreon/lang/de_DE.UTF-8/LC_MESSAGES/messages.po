@@ -541,10 +541,6 @@ msgstr "Active Directory:"
 msgid "Actual"
 msgstr "Tatsächlich"
 
-#: centreon/www/install/smarty_translate.php
-msgid "Actual End"
-msgstr "Tatsächliches Ende"
-
 #: centreon/www/class/centreonConfigCentreonBroker.php
 #: centreon/www/include/Administration/parameters/ldap/list.php
 #: centreon/www/include/configuration/configCentreonBroker/formCentreonBroker.php

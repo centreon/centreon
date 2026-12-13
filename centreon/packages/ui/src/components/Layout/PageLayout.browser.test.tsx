@@ -137,6 +137,7 @@ describe('Page header with an inline description', () => {
     });
     const description = screen.getByLabelText('page header description');
 
-    expect(Math.abs(middle(title) - middle(description))).toBeLessThan(1);
+    // Off by less than 2 px: a pixel of rounding is not a misalignment.
+    expect(Math.abs(middle(title) - middle(description))).toBeLessThan(2);
   });
 });

@@ -9,33 +9,33 @@ import {
   monitoredServiceQuery,
   realtimeCases,
   scheduleDowntimeThroughForm,
-  transitionDay
+  transitionDay,
+  wallClockPickerDate
 } from '../common';
 
 interface ResolvedService {
   hostId: number;
   serviceId: number;
-  serviceDescription: string;
 }
 
 let service: ResolvedService;
 let appliedKey: string;
 
-// The case's wall-clock times are typed in the form of the Downtimes page, in
-// the Europe/Paris timezone of the user: the page sends them with their offset.
-// The form resolves a repeated wall-clock time (fall back) to its first
-// occurrence, for the start as for the end: both are resolved 'earlier'.
+// The case's wall-clock times are typed as they read in the form of the
+// Downtimes page, in the Europe/Paris timezone of the user: the page sends them
+// with their offset. The form resolves a repeated wall-clock time (fall back)
+// to its first occurrence, and moves a skipped one (spring forward) an hour
+// later: the expected windows say so.
 const applyRealtimeDowntime = (key: string): void => {
   appliedKey = key;
   const { transition, start, end } = realtimeCases[key];
   const day = transitionDay(transition);
 
   scheduleDowntimeThroughForm({
-    end: expectedSeconds(day, end, 'earlier'),
+    end: wallClockPickerDate(day, end),
     hostId: service.hostId,
-    name: `${centralHost} / ${service.serviceDescription}`,
     serviceId: service.serviceId,
-    start: expectedSeconds(day, start, 'earlier')
+    start: wallClockPickerDate(day, start)
   });
 };
 
@@ -74,7 +74,6 @@ Given('a passive service is monitored', () => {
 
     service = {
       hostId: Number(rows[0].host_id),
-      serviceDescription: String(rows[0].service_description),
       serviceId: Number(rows[0].service_id)
     };
   });
@@ -88,7 +87,7 @@ When('a realtime downtime covering the whole fall-back day is applied', () =>
   applyRealtimeDowntime('fullFall')
 );
 When(
-  'a realtime downtime starting at the non-existent spring-forward time is applied',
+  'a realtime downtime starting at a non-existent spring-forward time is applied',
   () => applyRealtimeDowntime('nonExistentStart')
 );
 When('a realtime downtime fully inside the spring-forward gap is applied', () =>
@@ -137,25 +136,6 @@ Then(
     cy.contains('tr, [role="row"]', centralHost).should('be.visible');
   }
 );
-
-Then('the downtime is not scheduled', () => {
-  // A window fully inside the spring-forward gap is rejected at the form's
-  // timestamp conversion: no SCHEDULE command is ever emitted, so the rejection
-  // is verified by the absence in DB and in the UI list (not via the engine log).
-  cy.requestOnDatabase({
-    database: 'centreon_storage',
-    query: latestDowntimeQuery(service.hostId, service.serviceId)
-  }).then(([rows]) => {
-    expect(
-      rows.length,
-      'no downtime should be scheduled inside the DST gap'
-    ).to.eq(0);
-  });
-
-  // UI check: the monitoring list confirms nothing was scheduled.
-  cy.visit(PAGES.monitoring.downtimes);
-  cy.contains('No downtime scheduled').should('be.visible');
-});
 
 afterEach(() => {
   cy.stopContainers();

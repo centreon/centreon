@@ -24,8 +24,13 @@ declare(strict_types=1);
 namespace App\Monitoring\Domain\Exception;
 
 /**
- * The commands could not be handed to the engines: none of them was sent.
+ * The commands could not be handed to the engines: none of them was sent. The message is the same whatever the
+ * cause, as it reaches the API caller: the details are left to the logs and to the previous exception.
  */
 final class EngineCommandsNotSentException extends \RuntimeException
 {
+    public function __construct(?\Throwable $previous = null)
+    {
+        parent::__construct('The commands could not be handed to the engines: nothing was sent.', previous: $previous);
+    }
 }

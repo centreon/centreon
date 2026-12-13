@@ -11,6 +11,8 @@ const refreshIntervalMs = 15_000;
 
 interface Props<Item> {
   decoder: JsonDecoder.Decoder<ListingModel<Item>>;
+  // False holds the request back, as long as what it depends on is not known.
+  enabled?: boolean;
   getEndpoint: () => string;
   // Every value the request depends on, after the listing's name.
   queryKey: QueryKey;
@@ -35,6 +37,7 @@ interface Answer<Item> {
 
 export const useListingQuery = <Item>({
   decoder,
+  enabled = true,
   getEndpoint,
   queryKey
 }: Props<Item>): ListingQueryState<Item> => {
@@ -48,6 +51,7 @@ export const useListingQuery = <Item>({
     getEndpoint,
     getQueryKey: () => queryKey,
     queryOptions: {
+      enabled,
       refetchInterval: refreshIntervalMs,
       suspense: false
     }

@@ -136,7 +136,7 @@ final class CancelDowntimeCommandHandlerTest extends TestCase
     public function testAnEngineFailureReachesTheCaller(): void
     {
         $this->downtimeRepository->add(TestDowntimes::downtime(['id' => 5, 'started' => true]));
-        $this->engineCommandSender->exception = new EngineCommandsNotSentException('centcore is not writable');
+        $this->engineCommandSender->exception = new EngineCommandsNotSentException();
 
         $this->expectException(EngineCommandsNotSentException::class);
 

@@ -77,7 +77,8 @@ final class ScheduleDowntimesCommandHandlerTest extends TestCase
 
         self::assertCount(1, $this->engineCommandSender->scheduledDowntimes);
         $scheduled = $this->engineCommandSender->scheduledDowntimes[0];
-        self::assertSame([$this->host, $this->service], $scheduled['resources']);
+        // the order of the targets is no rule: each is a command of its own
+        self::assertEqualsCanonicalizing([$this->host, $this->service], $scheduled['resources']);
         self::assertTrue($scheduled['window']->fixed);
         self::assertSame(self::NOW + 60, $scheduled['window']->start->getTimestamp());
         self::assertSame(self::NOW + 7260, $scheduled['window']->end->getTimestamp());
@@ -114,7 +115,7 @@ final class ScheduleDowntimesCommandHandlerTest extends TestCase
             withServices: true,
         ));
 
-        self::assertSame(
+        self::assertEqualsCanonicalizing(
             [$this->service, $this->host, $this->otherHost, $disk, $dbPing],
             $this->engineCommandSender->scheduledDowntimes[0]['resources'],
         );
@@ -161,7 +162,7 @@ final class ScheduleDowntimesCommandHandlerTest extends TestCase
             pollerIds: [1],
         ));
 
-        self::assertSame([$this->service, $this->host, $this->otherHost], $this->engineCommandSender->scheduledDowntimes[0]['resources']);
+        self::assertEqualsCanonicalizing([$this->service, $this->host, $this->otherHost], $this->engineCommandSender->scheduledDowntimes[0]['resources']);
         self::assertEquals([[new MonitoredResourceId(12, 34)]], $this->resourceRepository->lookups);
         // every group is checked to bring something before any resource is loaded
         self::assertSame(
@@ -345,38 +346,65 @@ final class ScheduleDowntimesCommandHandlerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{array<string, mixed>, string, string}>
+     * @return iterable<string, array{array<string, mixed>}>
      */
-    public static function provideWindowsThatCannotBeApplied(): iterable
+    public static function provideWindowsOverAlready(): iterable
     {
-        yield 'an end before the start' => [['start' => self::NOW + 7200, 'end' => self::NOW + 60], 'endTime', 'The end time must be after the start time.'];
-
         // the clock of the handler has the last word: the request may have been valid when it was checked
-        yield 'an end in the past' => [['start' => self::NOW - 7200, 'end' => self::NOW - 60], 'endTime', 'The end time must be in the future.'];
+        yield 'an end in the past' => [['start' => self::NOW - 7200, 'end' => self::NOW - 60]];
 
-        yield 'an end now' => [['start' => self::NOW - 7200, 'end' => self::NOW], 'endTime', 'The end time must be in the future.'];
-
-        yield 'an end in 2100' => [['end' => 4_102_444_800], 'endTime', 'The end time must be before the year 2100.'];
-
-        yield 'a flexible downtime without duration' => [['fixed' => false, 'duration' => null], 'duration', 'A flexible downtime needs a duration.'];
-
-        yield 'a flexible downtime of no duration' => [['fixed' => false, 'duration' => 0], 'duration', 'The duration must be a positive number of seconds.'];
-
-        yield 'a flexible downtime longer than its window' => [['fixed' => false, 'duration' => 7201], 'duration', 'A flexible downtime cannot last longer than its window.'];
+        yield 'an end now' => [['start' => self::NOW - 7200, 'end' => self::NOW]];
     }
 
     /**
      * @param array<string, mixed> $arguments
      */
-    #[DataProvider('provideWindowsThatCannotBeApplied')]
-    public function testAWindowThatCannotBeAppliedNamesTheValueAtFaultBeforeAnyLookup(array $arguments, string $field, string $message): void
+    #[DataProvider('provideWindowsOverAlready')]
+    public function testAWindowOverAlreadyNamesTheEndTimeBeforeAnyLookup(array $arguments): void
     {
         try {
             /** @phpstan-ignore argument.type (the names are those of command()) */
             ($this->handler)($this->command(...[...['resources' => [new MonitoredResourceId(12)]], ...$arguments]));
-            self::fail('A window that cannot be applied must be refused.');
+            self::fail('A window over already must be refused.');
         } catch (InvalidDowntimeWindowException $exception) {
-            self::assertSame([$field => true], $exception->criteria);
+            self::assertSame(['endTime' => true], $exception->criteria);
+            self::assertSame('The end time must be in the future.', $exception->getMessage());
+        }
+
+        self::assertSame([], $this->resourceRepository->lookups);
+        self::assertSame([], $this->resourceRepository->groupLookups);
+        self::assertSame([], $this->engineCommandSender->scheduledDowntimes);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function provideMalformedWindows(): iterable
+    {
+        yield 'an end before the start' => [['start' => self::NOW + 7200, 'end' => self::NOW + 60], 'The end time must be after the start time.'];
+
+        yield 'an end in 2100' => [['end' => 4_102_444_800], 'The end time must be before the year 2100.'];
+
+        yield 'a flexible downtime without duration' => [['fixed' => false, 'duration' => null], 'A flexible downtime needs a duration.'];
+
+        yield 'a flexible downtime of no duration' => [['fixed' => false, 'duration' => 0], 'The duration must be a positive number of seconds.'];
+
+        yield 'a flexible downtime longer than its window' => [['fixed' => false, 'duration' => 7201], 'A flexible downtime cannot last longer than its window.'];
+    }
+
+    /**
+     * The request validation refuses these first: reaching the handler, they are a broken invariant.
+     *
+     * @param array<string, mixed> $arguments
+     */
+    #[DataProvider('provideMalformedWindows')]
+    public function testAMalformedWindowIsAssertedBeforeAnyLookup(array $arguments, string $message): void
+    {
+        try {
+            /** @phpstan-ignore argument.type (the names are those of command()) */
+            ($this->handler)($this->command(...[...['resources' => [new MonitoredResourceId(12)]], ...$arguments]));
+            self::fail('A malformed window must be refused.');
+        } catch (\InvalidArgumentException $exception) {
             self::assertSame($message, $exception->getMessage());
         }
 
@@ -387,7 +415,7 @@ final class ScheduleDowntimesCommandHandlerTest extends TestCase
 
     public function testAnEngineFailureReachesTheCaller(): void
     {
-        $this->engineCommandSender->exception = new EngineCommandsNotSentException('centcore is not writable');
+        $this->engineCommandSender->exception = new EngineCommandsNotSentException();
 
         $this->expectException(EngineCommandsNotSentException::class);
 

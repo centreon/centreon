@@ -26,47 +26,19 @@ namespace App\Monitoring\Domain\Exception;
 use App\Shared\Domain\Exception\AggregateConflictException;
 
 /**
- * The window of a downtime cannot be applied: it ends before it starts, is over already, ends too late, or its
- * duration does not fit. The criteria name the value at fault, as the request names it, so that the answer points
- * at that field. Raised with the clock of the handler, the last word on "now".
+ * The window of a downtime is over already: the request was valid when sent, but the clock of the handler, the
+ * last word on "now", has passed its end. The criteria name the end time, as the request names it, so that the
+ * answer points at that field.
  */
 final class InvalidDowntimeWindowException extends AggregateConflictException
 {
-    /**
-     * @param 'startTime'|'endTime'|'duration' $field
-     */
-    private function __construct(string $field, string $message)
+    private function __construct(string $message)
     {
-        parent::__construct([$field => true], $message);
-    }
-
-    public static function endNotAfterStart(): self
-    {
-        return new self('endTime', 'The end time must be after the start time.');
+        parent::__construct(['endTime' => true], $message);
     }
 
     public static function endNotInFuture(): self
     {
-        return new self('endTime', 'The end time must be in the future.');
-    }
-
-    public static function endTooLate(): self
-    {
-        return new self('endTime', 'The end time must be before the year 2100.');
-    }
-
-    public static function durationMissing(): self
-    {
-        return new self('duration', 'A flexible downtime needs a duration.');
-    }
-
-    public static function durationNotPositive(): self
-    {
-        return new self('duration', 'The duration must be a positive number of seconds.');
-    }
-
-    public static function durationLongerThanWindow(): self
-    {
-        return new self('duration', 'A flexible downtime cannot last longer than its window.');
+        return new self('The end time must be in the future.');
     }
 }

@@ -23,12 +23,11 @@ const labels = {
 };
 
 const CancelDialog = (): JSX.Element => {
-  const { cancelDowntimes, isMutating } = useCancelDowntimes();
+  const { cancelDowntimes } = useCancelDowntimes();
 
   return (
     <BatchActionDialog<Downtime>
       dialogAtom={cancelDialogAtom}
-      isMutating={isMutating}
       labels={labels}
       run={cancelDowntimes}
       selectedAtom={selectedDowntimesAtom}

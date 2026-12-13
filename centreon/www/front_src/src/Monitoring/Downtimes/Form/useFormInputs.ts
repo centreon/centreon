@@ -64,7 +64,7 @@ export const useFormInputs = (): FormInputs => {
   const { canScheduleHosts, canScheduleServices } = usePermissions();
 
   const resources = t(labelResources);
-  const window = t(labelMaintenanceWindow);
+  const windowGroup = t(labelMaintenanceWindow);
   // Its title only for assistive technologies: the field says what it is.
   const why = t(labelComment);
 
@@ -128,7 +128,7 @@ export const useFormInputs = (): FormInputs => {
   return {
     groups: [
       { name: resources, order: 1 },
-      { isDividerHidden: true, name: window, order: 2 },
+      { isDividerHidden: true, name: windowGroup, order: 2 },
       {
         isDividerHidden: true,
         name: why,
@@ -188,14 +188,14 @@ export const useFormInputs = (): FormInputs => {
           ],
           gridTemplateColumns: 'repeat(2, minmax(0, 1fr))'
         },
-        group: window,
+        group: windowGroup,
         label: labelMaintenanceWindow,
         type: InputType.Grid
       },
       {
         dataTestId: labelType,
         fieldName: 'kind',
-        group: window,
+        group: windowGroup,
         label: t(labelType),
         segmentedButtons: {
           options: [
@@ -208,14 +208,14 @@ export const useFormInputs = (): FormInputs => {
       {
         custom: { Component: KindHelp },
         fieldName: 'kindHelp',
-        group: window,
+        group: windowGroup,
         label: kindHelpKey,
         type: InputType.Custom
       },
       {
         custom: { Component: DurationField },
         fieldName: 'duration',
-        group: window,
+        group: windowGroup,
         hideInput: (values) => values.kind !== 'flexible',
         label: labelDuration,
         type: InputType.Custom

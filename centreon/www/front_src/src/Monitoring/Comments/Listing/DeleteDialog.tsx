@@ -22,12 +22,11 @@ const labels = {
 };
 
 const DeleteDialog = (): JSX.Element => {
-  const { deleteComments, isMutating } = useDeleteComments();
+  const { deleteComments } = useDeleteComments();
 
   return (
     <BatchActionDialog<Comment>
       dialogAtom={deleteDialogAtom}
-      isMutating={isMutating}
       labels={labels}
       run={deleteComments}
       selectedAtom={selectedCommentsAtom}

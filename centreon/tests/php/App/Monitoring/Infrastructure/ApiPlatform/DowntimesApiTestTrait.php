@@ -39,17 +39,18 @@ trait DowntimesApiTestTrait
     private const SCHEDULE_SERVICE_DOWNTIMES = 'service_schedule_downtime';
 
     /**
-     * Logs in a new non-admin user whose only Access Group holds the Downtimes page, with the given access right,
-     * and the given action rules.
+     * Logs in, with an API token, a new non-admin user whose only Access Group holds the Downtimes page, with the
+     * given access right, and the given action rules.
      *
      * @param ?int $accessRight null for no page at all
      * @param list<string> $actions the action rules, e.g. host_schedule_downtime
+     * @param bool $reachApiRealtime the contact's "Reach API Realtime" right, needed by a call with a token
      *
-     * @return array{alias: string, accessGroupId: int} the Access Group the ACL cache rows are granted to
+     * @return array{alias: string, contactId: int, accessGroupId: int} the Access Group the ACL cache rows are granted to
      */
-    private function loginAsDowntimeUser(Connection $connection, ?int $accessRight, array $actions = []): array
+    private function loginAsDowntimeUser(Connection $connection, ?int $accessRight, array $actions = [], bool $reachApiRealtime = true): array
     {
-        return $this->loginAsMonitoringUser($connection, self::DOWNTIMES_TOPOLOGY_PAGES, $accessRight, $actions);
+        return $this->loginAsMonitoringUser($connection, self::DOWNTIMES_TOPOLOGY_PAGES, $accessRight, $actions, $reachApiRealtime);
     }
 
     /**

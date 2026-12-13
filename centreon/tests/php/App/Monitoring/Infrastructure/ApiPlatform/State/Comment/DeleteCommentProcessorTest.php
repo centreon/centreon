@@ -61,12 +61,12 @@ final class DeleteCommentProcessorTest extends ApiTestCase
         $this->hostId = $this->insertHost('web-' . bin2hex(random_bytes(4)), $this->pollerId);
         $this->serviceId = $this->insertService($this->hostId, 'ping');
 
-        $this->useTemporaryVarLibDirectory();
+        $this->useTestVarLibDirectory();
     }
 
     protected function tearDown(): void
     {
-        $this->restoreVarLibDirectory();
+        $this->removeTestVarLibDirectory();
 
         parent::tearDown();
     }
@@ -150,6 +150,19 @@ final class DeleteCommentProcessorTest extends ApiTestCase
         self::assertSame([], $this->centcoreEntries());
     }
 
+    public function testAnIdBeyondTheIntegerRangeIsNotFound(): void
+    {
+        $this->login();
+
+        // one above PHP_INT_MAX, then far beyond it
+        $this->request('DELETE', self::URI . '9223372036854775808');
+        self::assertResponseStatusCodeSame(404);
+
+        $this->request('DELETE', self::URI . str_repeat('9', 40));
+        self::assertResponseStatusCodeSame(404);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
     public function testACommentOutsideTheScopeOfARestrictedUserIsNotFound(): void
     {
         $commentId = $this->insertComment($this->hostId, $this->serviceId);
@@ -166,8 +179,7 @@ final class DeleteCommentProcessorTest extends ApiTestCase
     public function testItAnswersUnavailableWhenTheCommandCannotBeHandedToTheEngine(): void
     {
         $commentId = $this->insertComment($this->hostId);
-        $this->restoreVarLibDirectory();
-        $this->useTemporaryVarLibDirectory(withCentcore: false);
+        $this->removeCentcoreDirectory();
         $this->login();
 
         $this->request('DELETE', self::URI . $commentId);

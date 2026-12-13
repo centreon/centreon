@@ -45,8 +45,12 @@ const Page = (): JSX.Element => {
   const setPage = useSetAtom(pageAtom);
   const setIsAddModalOpen = useSetAtom(isAddModalOpenAtom);
 
-  const { data, hasFailed, isFetching, isLoading } = useDowntimes();
-  useDeepLinks();
+  // A filter link is applied first: the filters stored from an earlier visit,
+  // which it replaces, are not asked for.
+  const { hasPendingFilterLink } = useDeepLinks();
+  const { data, hasFailed, isFetching, isLoading } = useDowntimes({
+    enabled: !hasPendingFilterLink
+  });
 
   // The empty state only for an unfiltered, successful empty answer: a filter
   // matching nothing keeps the listing so that it can be changed, and after a
@@ -66,7 +70,7 @@ const Page = (): JSX.Element => {
   };
 
   const renderBody = (): JSX.Element => {
-    if (isNil(data) && isLoading) {
+    if (isNil(data) && (isLoading || hasPendingFilterLink)) {
       return <LoadingSkeleton />;
     }
 
@@ -84,7 +88,6 @@ const Page = (): JSX.Element => {
       return (
         <div className="flex flex-col items-center">
           <DataTable.EmptyState
-            aria-label="create"
             buttonCreateTestId="create-downtime"
             canCreate={canAdd}
             labels={{

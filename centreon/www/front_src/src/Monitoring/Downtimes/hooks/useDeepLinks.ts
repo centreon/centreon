@@ -39,7 +39,7 @@ const labels = {
 // - `?search=<text>`, `?host_name=<text>` and `?service_name=<text>` list the
 //   downtimes matching them, over the default filters so that none stored
 //   from an earlier visit hides them.
-export const useDeepLinks = (): void => {
+export const useDeepLinks = (): { hasPendingFilterLink: boolean } => {
   const setFilters = useSetAtom(filtersAtom);
   const setFiltersVersion = useSetAtom(filtersVersionAtom);
   const setPage = useSetAtom(pageAtom);
@@ -87,7 +87,7 @@ export const useDeepLinks = (): void => {
     [setAddFormResources, setIsAddModalOpen]
   );
 
-  useAddFormDeepLink({
+  return useAddFormDeepLink({
     applyFilters,
     isAllowed,
     isLoaded,

@@ -11,19 +11,21 @@ const toCollection = (member: Array<object>, totalItems = member.length) => ({
 export const xssText =
   '<img src=x onerror=alert(1)> see https://example.com/runbook';
 
+const hostComment = {
+  '@id': '/centreon/api/monitoring/comments/1',
+  author: 'admin',
+  entry_time: '2026-12-10T09:30:00+00:00',
+  entry_type: 'user',
+  host: { id: 10, name: 'web-01' },
+  id: 1,
+  persistent: true,
+  resource_type: 'host',
+  text: 'Disk replaced'
+};
+
 export const commentsResponse = toCollection(
   [
-    {
-      '@id': '/centreon/api/monitoring/comments/1',
-      author: 'admin',
-      entry_time: '2026-12-10T09:30:00+00:00',
-      entry_type: 'user',
-      host: { id: 10, name: 'web-01' },
-      id: 1,
-      persistent: true,
-      resource_type: 'host',
-      text: 'Disk replaced'
-    },
+    hostComment,
     {
       '@id': '/centreon/api/monitoring/comments/2',
       author: 'jdoe',
@@ -51,6 +53,17 @@ export const commentsResponse = toCollection(
 );
 
 export const emptyCommentsResponse = toCollection([]);
+
+// One host comment for each text, in the order given.
+export const toCommentsResponse = (texts: Array<string>) =>
+  toCollection(
+    texts.map((text, index) => ({
+      ...hostComment,
+      '@id': `/centreon/api/monitoring/comments/${index + 1}`,
+      id: index + 1,
+      text
+    }))
+  );
 
 export const hostChoicesResponse = toCollection([
   { id: 10, name: 'web-01' },

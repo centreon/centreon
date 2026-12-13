@@ -4,13 +4,14 @@ import {
   Method,
   waitForRequest
 } from '@test-setup/api';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import timezonePlugin from 'dayjs/plugin/timezone';
 import utcPlugin from 'dayjs/plugin/utc';
 
 import {
+  labelActions,
   labelAuthor,
   labelClearFilters,
   labelEntryTime,
@@ -29,10 +30,12 @@ import {
   labelCancelled,
   labelDowntimes,
   labelDowntimesDescription,
+  labelDuration,
   labelEnd,
   labelFinished,
   labelFixed,
   labelFlexible,
+  labelFlexibleDescription,
   labelFromRecurrentSchedule,
   labelInProgress,
   labelInProgressDescription,
@@ -40,11 +43,13 @@ import {
   labelLoadingFailed,
   labelNoDowntime,
   labelOneOffOnly,
+  labelRecurrent,
   labelScheduleDowntime,
   labelScheduled,
   labelShowPastDowntimes,
   labelStart,
-  labelStatus
+  labelStatus,
+  labelType
 } from '../translatedLabels';
 import initialize from './initialize';
 import {
@@ -166,18 +171,47 @@ export default () => {
         'rgba(0, 0, 0, 0)'
       );
       expect(getComputedStyle(finished).borderTopStyle).toBe('solid');
-      expect(inProgress).toHaveAttribute('title', labelInProgressDescription);
+    });
+
+    it('describes a status, a type and a flexible duration on hover and on keyboard focus', async () => {
+      await initializeListing();
+
+      await userEvent.hover(
+        within(row('Disk replacement')).getByText(labelInProgress)
+      );
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        labelInProgressDescription
+      );
+      await userEvent.unhover(
+        within(row('Disk replacement')).getByText(labelInProgress)
+      );
+      await waitFor(() => {
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      });
+
+      const type = within(row('HTTP')).getByText(labelFlexible);
+      act(() => type.focus());
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        labelFlexibleDescription
+      );
+      // The value stays its name: the description only adds to it.
+      expect(type).toHaveAccessibleDescription(labelFlexibleDescription);
+      act(() => type.blur());
+      await waitFor(() => {
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      });
+
+      act(() => within(row('HTTP')).getByText('30m').focus());
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Lasts 30m from when the resource goes down, within the window'
+      );
     });
 
     it('shows how long each downtime lasts, and marks those of a recurrent downtime', async () => {
       await initializeListing();
 
       expect(within(row('Disk replacement')).getByText('2h')).toBeVisible();
-      // That of a flexible downtime counts from when the resource goes down.
-      expect(within(row('HTTP')).getByText('30m')).toHaveAttribute(
-        'title',
-        'Lasts 30m from when the resource goes down, within the window'
-      );
+      expect(within(row('HTTP')).getByText('30m')).toBeVisible();
       expect(
         within(row('HTTP')).getByRole('img', {
           name: labelFromRecurrentSchedule
@@ -279,9 +313,40 @@ export default () => {
     it('centres the short values under their header', async () => {
       await initializeListing();
 
+      const inProgress = row('Disk replacement');
+      const [start, end] = Array.from(inProgress.querySelectorAll('time'));
+      // Off by less than 2 px: a pixel of rounding is not a misalignment.
+      const offCentre = (element: Element, label: string): number =>
+        Math.abs(centre(element) - centre(header(label)));
+
       expect(
-        centre(within(row('Disk replacement')).getByText(labelInProgress))
-      ).toBeCloseTo(centre(header(labelStatus)), 0);
+        offCentre(within(inProgress).getByText(labelInProgress), labelStatus)
+      ).toBeLessThan(2);
+      expect(offCentre(start, labelStart)).toBeLessThan(2);
+      expect(offCentre(end, labelEnd)).toBeLessThan(2);
+      expect(
+        offCentre(within(inProgress).getByText('2h'), labelDuration)
+      ).toBeLessThan(2);
+      expect(
+        offCentre(within(inProgress).getByText(labelFixed), labelType)
+      ).toBeLessThan(2);
+      expect(
+        offCentre(
+          within(row('HTTP')).getByRole('img', {
+            name: labelFromRecurrentSchedule
+          }),
+          labelRecurrent
+        )
+      ).toBeLessThan(2);
+      expect(
+        offCentre(within(inProgress).getByTitle('admin'), labelAuthor)
+      ).toBeLessThan(2);
+      expect(
+        offCentre(
+          within(inProgress).getByRole('button', { name: labelCancelDowntime }),
+          labelActions
+        )
+      ).toBeLessThan(2);
     });
 
     it('gives the table room to draw its rows', async () => {
@@ -429,7 +494,7 @@ export default () => {
       await initializeListing();
 
       await userEvent.click(screen.getByRole('button', { name: labelFilters }));
-      const filters = await screen.findByTestId('downtimes-filters');
+      const filters = await screen.findByRole('region', { name: labelFilters });
 
       await userEvent.type(within(filters).getByLabelText(labelHost), 'web');
       const byHost = await waitForRequest('@getDowntimes');
@@ -450,7 +515,9 @@ export default () => {
       const oneOff = await waitForRequest('@getDowntimes');
       expect(oneOff.request.url.searchParams.get('recurrent')).toBe('false');
       // The panel stays open while the filters change.
-      expect(screen.getByTestId('downtimes-filters')).toBeInTheDocument();
+      expect(
+        screen.getByRole('region', { name: labelFilters })
+      ).toBeInTheDocument();
     });
 
     it('keeps every status when none is picked', async () => {
@@ -476,7 +543,7 @@ export default () => {
       await userEvent.click(
         await screen.findByRole('button', { name: labelFilters })
       );
-      const filters = await screen.findByTestId('downtimes-filters');
+      const filters = await screen.findByRole('region', { name: labelFilters });
       await userEvent.click(
         within(filters).getByRole('button', { name: labelClearFilters })
       );
@@ -511,6 +578,12 @@ export default () => {
         ({ request: { url } }) => url.searchParams.get('search') === 'web-01'
       ) as ReturnType<typeof getRequestCalls>[number];
       expect(request.url.searchParams.has('author[lk]')).toBe(false);
+      // The stored filters it replaces were never asked for.
+      expect(
+        getRequestCalls('@getDowntimes').every(
+          ({ request: { url } }) => url.searchParams.get('search') === 'web-01'
+        )
+      ).toBe(true);
       expect(await screen.findByPlaceholderText(labelSearch)).toHaveValue(
         'web-01'
       );
@@ -536,6 +609,12 @@ export default () => {
         ({ request: { url } }) => url.searchParams.has('host_name[lk]')
       ) as ReturnType<typeof getRequestCalls>[number];
       expect(request.url.searchParams.has('search')).toBe(false);
+      // The stored filters it replaces were never asked for.
+      expect(
+        getRequestCalls('@getDowntimes').every(
+          ({ request: { url } }) => !url.searchParams.has('search')
+        )
+      ).toBe(true);
       expect(window.location.search).toBe('');
     });
 

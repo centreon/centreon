@@ -1,4 +1,5 @@
 import type { ComponentColumnProps } from '@centreon/ui';
+import { Tooltip } from '@centreon/ui/components';
 
 import { useTranslation } from 'react-i18next';
 
@@ -11,21 +12,31 @@ import {
 } from '../translatedLabels';
 
 // Fixed or flexible: outlined alike, neither being a state to notice; the
-// border of a flexible one is dashed, as its start is not set.
+// border of a flexible one is dashed, as its start is not set. What each means
+// shows on hover, or on keyboard focus.
 const TypeChip = ({ row }: ComponentColumnProps): JSX.Element => {
   const { t } = useTranslation();
   const { fixed } = row as unknown as Downtime;
 
   return (
-    <span
-      className={`inline-flex h-6 items-center rounded-sm border border-divider px-2 text-xs font-medium text-text-primary ${
-        fixed ? '' : 'border-dashed'
-      }`}
-      data-fixed={fixed}
-      title={t(fixed ? labelFixedDescription : labelFlexibleDescription)}
+    <Tooltip
+      describeChild
+      followCursor={false}
+      hasCaret
+      label={t(fixed ? labelFixedDescription : labelFlexibleDescription)}
+      position="top"
     >
-      {t(fixed ? labelFixed : labelFlexible)}
-    </span>
+      <span
+        className={`inline-flex h-6 cursor-default items-center rounded-sm border border-divider px-2 text-xs font-medium text-text-primary ${
+          fixed ? '' : 'border-dashed'
+        }`}
+        data-fixed={fixed}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the description shows on focus too
+        tabIndex={0}
+      >
+        {t(fixed ? labelFixed : labelFlexible)}
+      </span>
+    </Tooltip>
   );
 };
 

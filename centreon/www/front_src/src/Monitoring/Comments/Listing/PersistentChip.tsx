@@ -6,6 +6,8 @@ import type { Comment } from '../models';
 import { labelNo, labelYes } from '../translatedLabels';
 
 // A tinted chip for a comment kept on engine restart, an outlined one otherwise.
+// The dark theme lightens the primary tints: the chip swaps to the darker one
+// with the main text colour to stay readable.
 const PersistentChip = ({ row }: ComponentColumnProps): JSX.Element => {
   const { t } = useTranslation();
   const { persistent } = row as unknown as Comment;

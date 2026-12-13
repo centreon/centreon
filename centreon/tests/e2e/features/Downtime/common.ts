@@ -1,3 +1,5 @@
+import { PAGES } from 'fixtures/shared/constants/pages';
+
 /**
  * Shared helpers and fixtures for the Downtime e2e tests.
  *
@@ -207,22 +209,26 @@ const realtimeCases: Record<string, DstCase> = {
     start: { dayOffset: 0, time: '00:00' },
     transition: 'spring'
   },
-  // The two gap cases describe the legacy form, which clamped or refused a time
-  // in the gap: their scenarios are ignored, see the feature file.
+  // The form moves a wall-clock time the change skips one hour later, as the
+  // clocks do: a window in the gap is scheduled, shifted, never refused.
   insideGap: {
     end: { dayOffset: 0, time: '02:33' },
-    expected: null,
+    expected: {
+      durationSeconds: 1800, // 30m
+      end: { dayOffset: 0, time: '03:33' },
+      start: { dayOffset: 0, time: '03:03' }
+    },
     start: { dayOffset: 0, time: '02:03' }, // whole window inside the non-existent hour
     transition: 'spring'
   },
   nonExistentStart: {
-    end: { dayOffset: 0, time: '03:30' },
+    end: { dayOffset: 0, time: '05:00' },
     expected: {
-      durationSeconds: 1800, // 30m
-      end: { dayOffset: 0, time: '03:30' },
-      start: { dayOffset: 0, time: '03:00' }
+      durationSeconds: 5400, // 1h30
+      end: { dayOffset: 0, time: '05:00' },
+      start: { dayOffset: 0, time: '03:30' }
     },
-    start: { dayOffset: 0, time: '02:30' }, // does not exist -> clamped to 03:00
+    start: { dayOffset: 0, time: '02:30' }, // does not exist -> 03:30, at +02:00
     transition: 'spring'
   }
 };
@@ -442,16 +448,41 @@ const scheduledWindowFor = (
 interface DowntimeForm {
   hostId: number;
   serviceId: number;
-  /** "<host name> / <service description>", as the deep link names the service */
-  name: string;
-  /** absolute instants, in seconds, typed in the Europe/Paris timezone of the user */
-  start: number;
-  end: number;
+  /** wall-clock times as the date picker shows them, `MM/DD/YYYY hh:mm AM`, read in the user's timezone */
+  start: string;
+  end: string;
   /** seconds, for a flexible downtime; a fixed one when left out */
   flexibleDuration?: number;
 }
 
 const pad = (value: number): string => String(value).padStart(2, '0');
+
+// A wall-clock time in the picker's format, `MM/DD/YYYY hh:mm AM`.
+const toPickerFormat = (
+  [year, month, day]: DateParts,
+  hours: number,
+  minutes: number
+): string =>
+  `${pad(month)}/${pad(day)}/${year} ${pad(hours % 12 || 12)}:${pad(minutes)} ${hours < 12 ? 'AM' : 'PM'}`;
+
+// A clock time of a case as typed in the picker, written from the wall clock
+// rather than from an instant: a time the change skips is typed as it reads.
+// "24:00" is typed as the next day's midnight.
+const wallClockPickerDate = (
+  [year, month, day]: DateParts,
+  point: ClockTime
+): string => {
+  const [hours, minutes] = point.time.split(':').map(Number);
+  const date = new Date(
+    Date.UTC(year, month - 1, day + point.dayOffset, hours, minutes)
+  );
+
+  return toPickerFormat(
+    [date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate()],
+    date.getUTCHours(),
+    date.getUTCMinutes()
+  );
+};
 
 // An instant as the Downtimes page's date picker shows it in timezone,
 // `MM/DD/YYYY hh:mm AM`.
@@ -471,9 +502,11 @@ const pickerDate = (seconds: number): string => {
       {} as Record<string, string>
     );
   // hour12:false can format midnight as "24" in some engines; normalise to 0.
-  const hours = Number(parts.hour) % 24;
-
-  return `${parts.month}/${parts.day}/${parts.year} ${pad(hours % 12 || 12)}:${parts.minute} ${hours < 12 ? 'AM' : 'PM'}`;
+  return toPickerFormat(
+    [Number(parts.year), Number(parts.month), Number(parts.day)],
+    Number(parts.hour) % 24,
+    Number(parts.minute)
+  );
 };
 
 // The picker takes a date pasted over its whole value, as a user would paste it.
@@ -491,22 +524,22 @@ const pasteDate = (label: string, value: string): void => {
 const scheduleDowntimeThroughForm = ({
   hostId,
   serviceId,
-  name,
   start,
   end,
   flexibleDuration
 }: DowntimeForm): void => {
   cy.visit(
-    `/centreon/monitoring/downtimes?mode=add&host_id=${hostId}&service_id=${serviceId}&name=${encodeURIComponent(name)}`
+    `${PAGES.monitoring.downtimes}?mode=add&host_id=${hostId}&service_id=${serviceId}`
   );
   cy.get('[data-testid="submit-downtime"]').should('be.visible');
 
-  pasteDate('Start', pickerDate(start));
-  pasteDate('End', pickerDate(end));
+  pasteDate('Start', start);
+  pasteDate('End', end);
 
   if (flexibleDuration !== undefined) {
     cy.contains('button', 'Flexible').click();
-    cy.get('[data-testid="Unit"]').click();
+    // The visible list, not the hidden native input carrying the test id.
+    cy.get('[role="combobox"][aria-label="Unit"]').click();
     cy.contains('[role="option"]', 'Seconds').click();
     cy.get('input[data-testid="Duration"]')
       .clear()
@@ -526,10 +559,12 @@ export {
   isoDay,
   latestDowntimeQuery,
   monitoredServiceQuery,
+  pickerDate,
   readEmittedDowntimeCommands,
   realtimeCases,
   recurrentCases,
   scheduleDowntimeThroughForm,
   scheduledWindowFor,
-  transitionDay
+  transitionDay,
+  wallClockPickerDate
 };

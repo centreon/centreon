@@ -19,7 +19,6 @@ interface UseCancelDowntimesState {
   // Resolves with the ids whose cancellation failed but may succeed if asked
   // again.
   cancelDowntimes: (ids: Array<number>) => Promise<Array<number>>;
-  isMutating: boolean;
 }
 
 // Cancelling is deleting the downtime from the API: one request per downtime,
@@ -30,12 +29,12 @@ interface UseCancelDowntimesState {
 export const useCancelDowntimes = (): UseCancelDowntimesState => {
   const refreshDowntimes = useRefreshListing(downtimesQueryKey);
 
-  const { deleteItems, isMutating } = useBatchDelete({
+  const { deleteItems } = useBatchDelete({
     getEndpoint: getDowntimeEndpoint,
     labels,
     notFoundReason: labelNoLongerVisible,
     onSettled: refreshDowntimes
   });
 
-  return { cancelDowntimes: deleteItems, isMutating };
+  return { cancelDowntimes: deleteItems };
 };

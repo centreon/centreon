@@ -27,6 +27,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
 use App\Monitoring\Domain\Model\Resource\MonitoredGroup;
+use App\Monitoring\Domain\Model\Resource\MonitoredGroupTypeEnum;
 use App\Monitoring\Domain\Repository\Criteria\MonitoredResourceCriteria;
 use App\Monitoring\Domain\Repository\MonitoredGroupRepository;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\Downtime\DowntimeGroupChoiceOutput;
@@ -43,7 +44,7 @@ use Webmozart\Assert\Assert;
 
 /**
  * The host groups, service groups or pollers the downtime form offers, as the operation's `group_type` extra
- * property tells: those the user may see, holding at least one resource the user may see.
+ * property tells with a MonitoredGroupTypeEnum value: those the user may see, holding at least one resource the user may see.
  *
  * @implements ProviderInterface<DowntimeGroupChoiceOutput>
  */
@@ -52,9 +53,6 @@ final readonly class ListDowntimeGroupChoicesProvider implements ProviderInterfa
     use FilterAwareProviderTrait;
     use SortAwareProviderTrait;
     public const GROUP_TYPE = 'group_type';
-    public const HOST_GROUPS = 'host_groups';
-    public const SERVICE_GROUPS = 'service_groups';
-    public const POLLERS = 'pollers';
 
     /**
      * @param TransformerInterface<MonitoredGroup, DowntimeGroupChoiceOutput> $transformer
@@ -89,11 +87,12 @@ final readonly class ListDowntimeGroupChoicesProvider implements ProviderInterfa
 
         $criteria = $this->handleSort($filters, $criteria);
 
-        $groups = match ($operation->getExtraProperties()[self::GROUP_TYPE] ?? null) {
-            self::HOST_GROUPS => $this->repository->findHostGroups($criteria),
-            self::SERVICE_GROUPS => $this->repository->findServiceGroups($criteria),
-            self::POLLERS => $this->repository->findPollers($criteria),
-            default => throw new \LogicException(sprintf('The operation %s does not tell which groups to list.', (string) $operation->getName())),
+        $groupType = $operation->getExtraProperties()[self::GROUP_TYPE] ?? null;
+        $groups = match (\is_string($groupType) ? MonitoredGroupTypeEnum::tryFrom($groupType) : null) {
+            MonitoredGroupTypeEnum::HostGroup => $this->repository->findHostGroups($criteria),
+            MonitoredGroupTypeEnum::ServiceGroup => $this->repository->findServiceGroups($criteria),
+            MonitoredGroupTypeEnum::Poller => $this->repository->findPollers($criteria),
+            null => throw new \LogicException(sprintf('The operation %s does not tell which groups to list.', (string) $operation->getName())),
         };
 
         $outputs = [];

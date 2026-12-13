@@ -1,8 +1,12 @@
 import { waitForRequest } from '@test-setup/api';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 
 import { labelAdd } from '../../shared/translatedLabels';
-import { labelDeleteComment, labelNoComment } from '../translatedLabels';
+import {
+  labelAddComment,
+  labelDeleteComment,
+  labelNoComment
+} from '../translatedLabels';
 import initialize from './initialize';
 
 const initializeListing = async (
@@ -42,7 +46,13 @@ export default () => {
 
       // Only the host comment, out of one host and two service comments.
       expect(screen.getAllByLabelText(labelDeleteComment)).toHaveLength(1);
-      expect(screen.getByTestId('delete-comment-1')).toBeInTheDocument();
+      expect(
+        within(
+          screen
+            .getByText('Disk replaced')
+            .closest('[role="row"]') as HTMLElement
+        ).getByRole('button', { name: labelDeleteComment })
+      ).toBeInTheDocument();
     });
 
     it('does not offer to add a first comment to a read-only user', async () => {
@@ -50,7 +60,7 @@ export default () => {
       await waitForRequest('@getComments');
 
       expect(await screen.findByText(labelNoComment)).toBeInTheDocument();
-      expect(screen.queryByTestId('create-comment')).not.toBeInTheDocument();
+      expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
     });
   });
 };

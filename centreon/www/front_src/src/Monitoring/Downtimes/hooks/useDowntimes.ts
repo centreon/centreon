@@ -17,7 +17,14 @@ import type { Downtime } from '../models';
 
 export const downtimesQueryKey = 'monitoring-downtimes';
 
-export const useDowntimes = (): ListingQueryState<Downtime> => {
+interface Props {
+  // False holds the request back, while the filters are about to change.
+  enabled: boolean;
+}
+
+export const useDowntimes = ({
+  enabled
+}: Props): ListingQueryState<Downtime> => {
   const filters = useAtomValue(filtersAtom);
   const page = useAtomValue(pageAtom);
   const limit = useAtomValue(limitAtom);
@@ -26,6 +33,7 @@ export const useDowntimes = (): ListingQueryState<Downtime> => {
 
   return useListingQuery<Downtime>({
     decoder: downtimesListDecoder,
+    enabled,
     getEndpoint: () =>
       getDowntimesEndpoint({ filters, limit, page, sortField, sortOrder }),
     queryKey: [downtimesQueryKey, filters, page, limit, sortField, sortOrder]

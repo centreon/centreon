@@ -25,6 +25,7 @@ namespace Tests\App\Monitoring\Infrastructure\Engine;
 
 use App\Monitoring\Domain\Exception\EngineCommandsNotSentException;
 use App\Monitoring\Domain\Exception\UnaddressableResourceException;
+use App\Monitoring\Domain\Exception\UnwritableEngineCommandException;
 use App\Monitoring\Domain\Model\Comment\Comment;
 use App\Monitoring\Domain\Model\Comment\CommentId;
 use App\Monitoring\Domain\Model\Comment\CommentText;
@@ -36,7 +37,9 @@ use App\Monitoring\Infrastructure\Engine\CentcoreEngineCommandSender;
 use App\Shared\Domain\Collection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LogLevel;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\ErrorHandler\BufferingLogger;
 use Symfony\Component\Filesystem\Filesystem;
 use Tests\App\Monitoring\Infrastructure\Double\TestDowntimes;
 
@@ -50,13 +53,16 @@ final class CentcoreEngineCommandSenderTest extends TestCase
 
     private CentcoreEngineCommandSender $sender;
 
+    private BufferingLogger $logger;
+
     protected function setUp(): void
     {
         $this->varLibDirectory = sys_get_temp_dir() . '/centcore-sender-' . bin2hex(random_bytes(6));
         $this->centcoreDirectory = $this->varLibDirectory . '/centcore';
         mkdir($this->centcoreDirectory, 0o775, true);
 
-        $this->sender = new CentcoreEngineCommandSender($this->varLibDirectory, new MockClock('@' . self::NOW));
+        $this->logger = new BufferingLogger();
+        $this->sender = new CentcoreEngineCommandSender($this->varLibDirectory, new MockClock('@' . self::NOW), $this->logger);
     }
 
     protected function tearDown(): void
@@ -208,7 +214,7 @@ final class CentcoreEngineCommandSenderTest extends TestCase
     #[DataProvider('provideAuthorsNotHoldingOnOneLine')]
     public function testAnAuthorThatWouldNotHoldOnOneLineIsRefusedAndNothingIsSent(string $author): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionObject(UnwritableEngineCommandException::author());
 
         try {
             $this->sender->addComments(
@@ -243,6 +249,23 @@ final class CentcoreEngineCommandSenderTest extends TestCase
         );
     }
 
+    // Gorgone reads the file with Perl's readline and the engine its command pipe with fgets(): both split on the
+    // line feed byte only, so the Unicode line and paragraph separators, which hold none, are written as they are.
+    public function testTheUnicodeLineAndParagraphSeparatorsAreKeptInEveryField(): void
+    {
+        $this->sender->addComments(
+            $this->resources(new MonitoredResource(new MonitoredResourceId(56, 78), "db\u{2028}01", "disk\u{2029}/var", pollerId: 1)),
+            "j\u{2028}doe",
+            new CommentText("step 1\u{2028}step 2\u{2029}done"),
+            persistent: true,
+        );
+
+        self::assertSame(
+            "EXTERNALCMD:1:[1700000000] ADD_SVC_COMMENT;db\u{2028}01;disk\u{2029}/var;1;j\u{2028}doe;step 1\u{2028}step 2\u{2029}done\n",
+            $this->writtenCommands(),
+        );
+    }
+
     public function testAFlexibleDowntimeIsFlaggedZeroWithItsDuration(): void
     {
         $this->sender->scheduleDowntimes(
@@ -255,27 +278,6 @@ final class CentcoreEngineCommandSenderTest extends TestCase
         self::assertSame(
             "EXTERNALCMD:1:[1700000000] SCHEDULE_HOST_DOWNTIME;web-01;1700000060;1700007260;0;0;1800;jdoe;Disk replacement\n",
             $this->writtenCommands(),
-        );
-    }
-
-    public function testAHostDowntimeCoversTheHostOnlyItsServicesBeingGivenOneByOne(): void
-    {
-        $this->sender->scheduleDowntimes(
-            $this->resources(
-                new MonitoredResource(new MonitoredResourceId(12), 'web-01', null, pollerId: 2),
-                new MonitoredResource(new MonitoredResourceId(12, 34), 'web-01', 'ping', pollerId: 2),
-            ),
-            $this->fixedWindow(),
-            author: 'jdoe',
-            comment: new CommentText('Disk replacement'),
-        );
-
-        $written = $this->writtenCommands();
-        self::assertStringNotContainsString('SCHEDULE_HOST_SVC_DOWNTIME', $written);
-        self::assertSame(
-            'EXTERNALCMD:2:[1700000000] SCHEDULE_HOST_DOWNTIME;web-01;1700000060;1700007260;1;0;7200;jdoe;Disk replacement' . "\n"
-            . 'EXTERNALCMD:2:[1700000000] SCHEDULE_SVC_DOWNTIME;web-01;ping;1700000060;1700007260;1;0;7200;jdoe;Disk replacement' . "\n",
-            $written,
         );
     }
 
@@ -335,7 +337,7 @@ final class CentcoreEngineCommandSenderTest extends TestCase
     #[DataProvider('provideAuthorsNotHoldingOnOneLine')]
     public function testADowntimeAuthorThatWouldNotHoldOnOneLineIsRefusedAndNothingIsSent(string $author): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionObject(UnwritableEngineCommandException::author());
 
         try {
             $this->sender->scheduleDowntimes(
@@ -392,6 +394,15 @@ final class CentcoreEngineCommandSenderTest extends TestCase
         }
     }
 
+    public function testALineHoldingAControlCharacterDespiteTheChecksOfItsFieldsIsABug(): void
+    {
+        $line = \Closure::bind(fn (string $field): string => $this->line(1, ['ADD_HOST_COMMENT', $field]), $this->sender, CentcoreEngineCommandSender::class);
+
+        $this->expectException(\LogicException::class);
+
+        $line("web-01\nSHUTDOWN_PROGRAM");
+    }
+
     public function testItFailsWhenTheCentcoreDirectoryIsMissing(): void
     {
         rmdir($this->centcoreDirectory);
@@ -399,6 +410,26 @@ final class CentcoreEngineCommandSenderTest extends TestCase
         $this->expectException(EngineCommandsNotSentException::class);
 
         $this->sendOneDelete();
+    }
+
+    public function testAFailureTellsNothingOfTheServerToTheCallerAndLogsWhereItHappened(): void
+    {
+        rmdir($this->centcoreDirectory);
+
+        try {
+            $this->sendOneDelete();
+            self::fail('A missing centcore directory must fail the sending.');
+        } catch (EngineCommandsNotSentException $exception) {
+            self::assertSame('The commands could not be handed to the engines: nothing was sent.', $exception->getMessage());
+        }
+
+        $logs = $this->logger->cleanLogs();
+        self::assertCount(1, $logs);
+        self::assertIsArray($logs[0]);
+        [$level, , $context] = $logs[0];
+        self::assertSame(LogLevel::ERROR, $level);
+        self::assertIsArray($context);
+        self::assertSame($this->centcoreDirectory, $context['directory']);
     }
 
     public function testItFailsWhenTheCentcorePathIsNotADirectory(): void

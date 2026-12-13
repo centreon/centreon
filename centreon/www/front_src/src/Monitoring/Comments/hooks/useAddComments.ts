@@ -8,14 +8,13 @@ import { commentsQueryKey } from './useComments';
 interface UseAddCommentsState {
   // Resolves with the error, or null when the request was accepted.
   addComments: (payload: AddCommentsPayload) => Promise<ResponseError | null>;
-  isMutating: boolean;
 }
 
 export const useAddComments = (): UseAddCommentsState => {
-  const { add, isMutating } = useAddItems<AddCommentsPayload>({
+  const { add } = useAddItems<AddCommentsPayload>({
     endpoint: commentsEndpoint,
     queryKey: commentsQueryKey
   });
 
-  return { addComments: add, isMutating };
+  return { addComments: add };
 };

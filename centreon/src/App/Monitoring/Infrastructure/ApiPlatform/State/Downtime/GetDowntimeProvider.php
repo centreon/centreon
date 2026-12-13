@@ -26,6 +26,7 @@ namespace App\Monitoring\Infrastructure\ApiPlatform\State\Downtime;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\Monitoring\Domain\Exception\DowntimeNotFoundException;
+use App\Monitoring\Domain\Model\Downtime\Downtime;
 use App\Monitoring\Domain\Model\Downtime\DowntimeId;
 use App\Monitoring\Domain\Repository\DowntimeRepository;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\Downtime\DowntimeResource;
@@ -64,7 +65,7 @@ final readonly class GetDowntimeProvider implements ProviderInterface
         Assert::isInstanceOf($credentialUser, CredentialUser::class);
 
         $downtime = $this->repository->findOne($id, $credentialUser->credential->actingUser());
-        if (! $downtime instanceof \App\Monitoring\Domain\Model\Downtime\Downtime) {
+        if (! $downtime instanceof Downtime) {
             throw new DowntimeNotFoundException($id);
         }
 

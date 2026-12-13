@@ -5,7 +5,6 @@ import utcPlugin from 'dayjs/plugin/utc';
 import { toResourcesPayload, toSingleLine } from '../shared/utils';
 import type {
   AddDowntimesPayload,
-  Downtime,
   DowntimeFormValues,
   DowntimeStatus,
   DurationUnit,
@@ -28,13 +27,7 @@ export const allStatuses: Array<DowntimeStatus> = [
 ];
 // What the API lists when no status is asked: the history is large, and the
 // downtimes that matter are those still to end.
-export const activeStatuses: Array<DowntimeStatus> = [
-  'scheduled',
-  'in_progress'
-];
-
-export const isActive = ({ status }: Pick<Downtime, 'status'>): boolean =>
-  activeStatuses.includes(status);
+const activeStatuses: Array<DowntimeStatus> = ['scheduled', 'in_progress'];
 
 export const defaultFilters: Filters = {
   author: '',
@@ -61,7 +54,7 @@ export const defaultSelectedColumnIds = [
   'actions'
 ];
 
-export const durationUnitSeconds: Record<DurationUnit, number> = {
+const durationUnitSeconds: Record<DurationUnit, number> = {
   days: 24 * 3600,
   hours: 3600,
   minutes: 60,
@@ -163,7 +156,7 @@ export const toAddDowntimesPayload = (
   };
 };
 
-export interface WallTime {
+interface WallTime {
   day: number;
   hour: number;
   minute: number;

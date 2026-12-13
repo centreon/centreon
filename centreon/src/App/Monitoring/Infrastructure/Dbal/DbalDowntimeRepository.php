@@ -37,7 +37,6 @@ use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\SortDirectionEnum;
 use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
-use App\Shared\Infrastructure\Dbal\DbalRepository;
 use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\ArrayParameterType;
@@ -79,7 +78,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *   service_display_name: string|null,
  * }
  */
-final readonly class DbalDowntimeRepository extends DbalRepository implements DowntimeRepository
+final readonly class DbalDowntimeRepository implements DowntimeRepository
 {
     use DbalCriteriaApplierTrait;
     use RealTimeQueryTrait;

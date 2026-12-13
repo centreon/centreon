@@ -62,7 +62,6 @@ const Page = (): JSX.Element => {
     if (isEmptyPage) {
       return (
         <DataTable.EmptyState
-          aria-label="create"
           buttonCreateTestId="create-comment"
           canCreate={canAdd}
           labels={{

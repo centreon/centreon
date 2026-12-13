@@ -165,8 +165,8 @@ tags:
   -
     name: Comment
     description: |-
-      The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the engines are
-      asked to apply them, which answers 202, and the change shows in the listing once the broker has stored it.
+      The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the request answers
+      202 once the engines are asked, and the change shows in the listing once the broker has stored it.
 security:
   -
     Token: []
@@ -7402,7 +7402,7 @@ paths:
         '401':
           description: 'Authentication required'
         '403':
-          description: 'You are not allowed to list comments'
+          description: 'You are not allowed to list comments. With an API token, the contact also needs the "Reach API Realtime" right.'
         '200':
           description: 'Comment collection'
           content:
@@ -7581,7 +7581,7 @@ paths:
         '401':
           description: 'Authentication required'
         '403':
-          description: 'You are not allowed to comment these resources'
+          description: 'You are not allowed to add comments, or to comment these resources. With an API token, the contact also needs the "Reach API Realtime" right.'
         '422':
           description: 'Invalid input'
           content:
@@ -7632,7 +7632,7 @@ paths:
         '401':
           description: 'Authentication required'
         '403':
-          description: 'You are not allowed to view comments'
+          description: 'You are not allowed to view comments. With an API token, the contact also needs the "Reach API Realtime" right.'
         '404':
           description: 'Comment not found'
         '200':
@@ -7667,7 +7667,7 @@ paths:
         '401':
           description: 'Authentication required'
         '403':
-          description: 'You are not allowed to delete this comment'
+          description: 'You are not allowed to delete comments, or this comment. With an API token, the contact also needs the "Reach API Realtime" right.'
         '404':
           description: 'Comment not found'
         '503':
@@ -7696,7 +7696,7 @@ paths:
         '401':
           description: 'Authentication required'
         '403':
-          description: 'You are not allowed to list downtimes'
+          description: 'You are not allowed to list downtimes. With an API token, the contact also needs the "Reach API Realtime" right.'
         '200':
           description: 'Downtime collection'
           content:
@@ -7912,7 +7912,7 @@ paths:
         '401':
           description: 'Authentication required'
         '403':
-          description: 'You are not allowed to schedule a downtime on these targets'
+          description: 'You are not allowed to schedule downtimes, or on these targets. With an API token, the contact also needs the "Reach API Realtime" right.'
         '422':
           description: 'Invalid input'
           content:
@@ -7963,7 +7963,7 @@ paths:
         '401':
           description: 'Authentication required'
         '403':
-          description: 'You are not allowed to view downtimes'
+          description: 'You are not allowed to view downtimes. With an API token, the contact also needs the "Reach API Realtime" right.'
         '404':
           description: 'Downtime not found'
         '200':
@@ -7998,7 +7998,7 @@ paths:
         '401':
           description: 'Authentication required'
         '403':
-          description: 'You are not allowed to cancel this downtime'
+          description: 'You are not allowed to cancel downtimes, or this downtime. With an API token, the contact also needs the "Reach API Realtime" right.'
         '404':
           description: 'Downtime not found'
         '409':
@@ -17796,8 +17796,8 @@ components:
     Comment:
       type: object
       description: |-
-        The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the engines are
-        asked to apply them, which answers 202, and the change shows in the listing once the broker has stored it.
+        The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the request answers
+        202 once the engines are asked, and the change shows in the listing once the broker has stored it.
       properties:
         id:
           type: integer
@@ -17833,8 +17833,8 @@ components:
     Comment.AddCommentsInput:
       type: object
       description: |-
-        The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the engines are
-        asked to apply them, which answers 202, and the change shows in the listing once the broker has stored it.
+        The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the request answers
+        202 once the engines are asked, and the change shows in the listing once the broker has stored it.
       properties:
         resources:
           minItems: 1
@@ -17888,8 +17888,8 @@ components:
                 - string
                 - 'null'
       description: |-
-        The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the engines are
-        asked to apply them, which answers 202, and the change shows in the listing once the broker has stored it.
+        The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the request answers
+        202 once the engines are asked, and the change shows in the listing once the broker has stored it.
     CommentHostOutput:
       type: object
       properties:

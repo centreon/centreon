@@ -24,13 +24,15 @@ declare(strict_types=1);
 namespace App\Monitoring\Domain\Model\Downtime;
 
 use App\Monitoring\Domain\Exception\InvalidDowntimeWindowException;
+use Webmozart\Assert\Assert;
 
 /**
  * When a downtime a user schedules applies. A fixed downtime lasts from its start to its end. A flexible one
  * starts when the resource fails within that window, and lasts for its duration from then.
  *
- * Its rules depend on the clock and are checked once more here, after the request was validated: a breach is a
- * domain exception that names the value at fault, never a server error.
+ * The shape of the window is an invariant, which the request validation enforces first. Whether it ends in the
+ * future depends on the clock: it is checked once more here, after the request was validated, and a window over
+ * already is a domain exception naming the end time, never a server error.
  */
 final readonly class DowntimeWindow
 {
@@ -44,7 +46,7 @@ final readonly class DowntimeWindow
      * @param int $duration in seconds: for a fixed downtime the length of its window, for a flexible one how long it
      *                      runs once started
      *
-     * @throws InvalidDowntimeWindowException
+     * @throws InvalidDowntimeWindowException when the window is over already
      */
     private function __construct(
         public \DateTimeImmutable $start,
@@ -54,24 +56,13 @@ final readonly class DowntimeWindow
         \DateTimeImmutable $now,
     ) {
         $length = $end->getTimestamp() - $start->getTimestamp();
-        if ($length <= 0) {
-            throw InvalidDowntimeWindowException::endNotAfterStart();
-        }
+        Assert::greaterThan($length, 0, 'The end time must be after the start time.');
+        Assert::lessThan($end->getTimestamp(), self::END_LIMIT, 'The end time must be before the year 2100.');
+        Assert::greaterThanEq($duration, 1, 'The duration must be a positive number of seconds.');
+        Assert::lessThanEq($duration, $length, 'A flexible downtime cannot last longer than its window.');
 
         if ($end->getTimestamp() <= $now->getTimestamp()) {
             throw InvalidDowntimeWindowException::endNotInFuture();
-        }
-
-        if ($end->getTimestamp() >= self::END_LIMIT) {
-            throw InvalidDowntimeWindowException::endTooLate();
-        }
-
-        if ($duration < 1) {
-            throw InvalidDowntimeWindowException::durationNotPositive();
-        }
-
-        if ($duration > $length) {
-            throw InvalidDowntimeWindowException::durationLongerThanWindow();
         }
     }
 
@@ -90,9 +81,7 @@ final readonly class DowntimeWindow
      */
     public static function flexible(\DateTimeImmutable $start, \DateTimeImmutable $end, ?int $duration, \DateTimeImmutable $now): self
     {
-        if ($duration === null) {
-            throw InvalidDowntimeWindowException::durationMissing();
-        }
+        Assert::notNull($duration, 'A flexible downtime needs a duration.');
 
         return new self($start, $end, false, $duration, $now);
     }

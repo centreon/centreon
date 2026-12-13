@@ -9,11 +9,7 @@ export const commentMaxLength = 4096;
 const metaServiceHostName = '_Module_Meta';
 const businessActivityHostPrefix = '_Module_BAM_';
 
-export type ResourceKind =
-  | 'host'
-  | 'service'
-  | 'metaService'
-  | 'businessActivity';
+type ResourceKind = 'host' | 'service' | 'metaService' | 'businessActivity';
 
 export const getResourceKind = ({
   host,
@@ -75,10 +71,15 @@ export const toSingleLine = (text: string): string =>
     .replace(/ {2,}/g, ' ')
     .trim();
 
+// Digits only: Number() would also read "1e1", "0x10" or " 7 " as ids.
 const toPositiveInteger = (value: string | null): number | null => {
+  if (value === null || !/^\d+$/.test(value)) {
+    return null;
+  }
+
   const parsed = Number(value);
 
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 };
 
 export type AddFormDeepLink =

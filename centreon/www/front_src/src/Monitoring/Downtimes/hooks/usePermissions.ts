@@ -3,7 +3,6 @@ import { aclAtom, defaultAcl, userPermissionsAtom } from '@centreon/ui-context';
 import { useAtomValue } from 'jotai';
 
 import type { Downtime } from '../models';
-import { isActive } from '../utils';
 
 interface Permissions {
   canAdd: boolean;
@@ -32,7 +31,7 @@ export const usePermissions = (): Permissions => {
   return {
     canAdd: canScheduleHosts || canScheduleServices,
     canCancel: (downtime: Downtime): boolean =>
-      (downtime.isCancellable ?? isActive(downtime)) &&
+      downtime.isCancellable &&
       (downtime.resourceType === 'host'
         ? canScheduleHosts
         : canScheduleServices),

@@ -17,7 +17,6 @@ const labels = {
 interface UseDeleteCommentsState {
   // Resolves with the ids whose deletion failed but may succeed if sent again.
   deleteComments: (ids: Array<number>) => Promise<Array<number>>;
-  isMutating: boolean;
 }
 
 // Each delete names one comment: a selection becomes one request per comment,
@@ -26,11 +25,11 @@ interface UseDeleteCommentsState {
 export const useDeleteComments = (): UseDeleteCommentsState => {
   const refreshComments = useRefreshListing(commentsQueryKey);
 
-  const { deleteItems, isMutating } = useBatchDelete({
+  const { deleteItems } = useBatchDelete({
     getEndpoint: getCommentEndpoint,
     labels,
     onSettled: refreshComments
   });
 
-  return { deleteComments: deleteItems, isMutating };
+  return { deleteComments: deleteItems };
 };

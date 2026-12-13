@@ -1,4 +1,5 @@
 import type { ComponentColumnProps } from '@centreon/ui';
+import { Tooltip } from '@centreon/ui/components';
 
 import { useTranslation } from 'react-i18next';
 
@@ -39,18 +40,28 @@ const statusClassNames: Record<DowntimeStatus, string> = {
     'bg-primary-light text-primary-main dark:bg-primary-dark dark:text-text-primary'
 };
 
+// What the status means shows on hover, or on keyboard focus.
 const StatusChip = ({ row }: ComponentColumnProps): JSX.Element => {
   const { t } = useTranslation();
   const { status } = row as unknown as Downtime;
 
   return (
-    <span
-      className={`inline-flex h-6 items-center whitespace-nowrap rounded-sm px-2 text-xs font-medium ${statusClassNames[status]}`}
-      data-status={status}
-      title={t(statusDescriptions[status])}
+    <Tooltip
+      describeChild
+      followCursor={false}
+      hasCaret
+      label={t(statusDescriptions[status])}
+      position="top"
     >
-      {t(statusLabels[status])}
-    </span>
+      <span
+        className={`inline-flex h-6 cursor-default items-center whitespace-nowrap rounded-sm px-2 text-xs font-medium ${statusClassNames[status]}`}
+        data-status={status}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the description shows on focus too
+        tabIndex={0}
+      >
+        {t(statusLabels[status])}
+      </span>
+    </Tooltip>
   );
 };
 

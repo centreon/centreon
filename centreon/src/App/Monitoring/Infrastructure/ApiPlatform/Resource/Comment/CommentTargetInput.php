@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Monitoring\Infrastructure\ApiPlatform\Resource\Comment;
 
+use ApiPlatform\Metadata\ApiProperty;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -31,7 +32,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class CommentTargetInput
 {
     public function __construct(
-        #[Assert\NotNull]
+        // required by the constructor, which a missing value fails as a type error: said here for the documentation
+        #[ApiProperty(required: true)]
         #[Assert\Positive]
         public int $hostId,
 

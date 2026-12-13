@@ -25,9 +25,7 @@ const downtimeDecoder = JsonDecoder.object<Downtime>(
     fixed: JsonDecoder.boolean,
     host: hostDecoder,
     id: JsonDecoder.number,
-    isCancellable: JsonDecoder.optional(
-      JsonDecoder.nullable(JsonDecoder.boolean)
-    ),
+    isCancellable: JsonDecoder.boolean,
     isRecurrent: JsonDecoder.boolean,
     resourceType: resourceTypeDecoder,
     service: serviceDecoder,

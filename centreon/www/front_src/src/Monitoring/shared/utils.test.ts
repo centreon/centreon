@@ -113,6 +113,11 @@ describe('readAddFormDeepLink', () => {
     'mode=add&host_id=abc',
     'mode=add&host_id=-3',
     'mode=add&host_id=1.5',
+    'mode=add&host_id=1e1',
+    'mode=add&host_id=0x10',
+    'mode=add&host_id=%207%20',
+    'mode=add&host_id=0',
+    'mode=add&host_id=99999999999999999999',
     'mode=add&service_id=20'
   ])('refuses %s', (query) => {
     expect(read(query)).toEqual({ isReadable: false });

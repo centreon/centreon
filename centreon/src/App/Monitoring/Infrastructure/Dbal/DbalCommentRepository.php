@@ -36,7 +36,6 @@ use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\SortDirectionEnum;
 use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
-use App\Shared\Infrastructure\Dbal\DbalRepository;
 use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\ArrayParameterType;
@@ -70,7 +69,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *   service_display_name: string|null,
  * }
  */
-final readonly class DbalCommentRepository extends DbalRepository implements CommentRepository
+final readonly class DbalCommentRepository implements CommentRepository
 {
     use DbalCriteriaApplierTrait;
     use RealTimeQueryTrait;

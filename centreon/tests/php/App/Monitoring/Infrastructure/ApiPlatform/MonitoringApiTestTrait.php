@@ -24,12 +24,13 @@ declare(strict_types=1);
 namespace Tests\App\Monitoring\Infrastructure\ApiPlatform;
 
 use Doctrine\DBAL\Connection;
+use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\Filesystem\Filesystem;
 use Webmozart\Assert\Assert;
 
 /**
- * Logs in non-admin users holding a Monitoring page, and points the engine commands to a temporary centcore
- * directory (needs ApiTestCase).
+ * Logs in non-admin users holding a Monitoring page, and reads the engine commands from the centcore directory the
+ * test container gives the sender (needs ApiTestCase).
  */
 trait MonitoringApiTestTrait
 {
@@ -37,33 +38,37 @@ trait MonitoringApiTestTrait
     private const ACL_ACCESS_READ_WRITE = 1;
     private const ACL_ACCESS_READ_ONLY = 2;
 
-    /**
-     * _CENTREON_VARLIB_ as found in the ENV and SERVER superglobals before useTemporaryVarLibDirectory().
-     *
-     * @var array{mixed, mixed}|null
-     */
-    private ?array $previousVarLib = null;
+    // the session cookie of the mock session storage the test kernel uses
+    private const SESSION_COOKIE_NAME = 'MOCKSESSID';
 
     private ?string $varLibDirectory = null;
 
     /**
-     * Logs in a new non-admin user whose only Access Group holds the page, with the given access right, and the given
-     * action rules.
+     * Logs in, with an API token, a new non-admin user whose only Access Group holds the page, with the given access
+     * right, and the given action rules.
      *
      * @param list<int> $topologyPages the page and its parents, whose hierarchy builds the page's role
      * @param ?int $accessRight null for no page at all
      * @param list<string> $actions the action rules, e.g. host_comment
+     * @param bool $reachApiRealtime the contact's "Reach API Realtime" right, needed by a call with a token
      *
-     * @return array{alias: string, accessGroupId: int} the Access Group the ACL cache rows are granted to
+     * @return array{alias: string, contactId: int, accessGroupId: int} the Access Group the ACL cache rows are granted to
      */
-    private function loginAsMonitoringUser(Connection $connection, array $topologyPages, ?int $accessRight, array $actions): array
-    {
+    private function loginAsMonitoringUser(
+        Connection $connection,
+        array $topologyPages,
+        ?int $accessRight,
+        array $actions,
+        bool $reachApiRealtime = true,
+    ): array {
         $alias = 'mon' . bin2hex(random_bytes(6));
         self::createApiUser($connection, $alias, admin: false);
         $contactId = $connection->fetchOne('SELECT contact_id FROM contact WHERE contact_alias = :alias', ['alias' => $alias]);
         Assert::integerish($contactId);
+        $connection->update('contact', ['reach_api_rt' => $reachApiRealtime ? 1 : 0], ['contact_id' => (int) $contactId]);
 
         $connection->insert('acl_groups', ['acl_group_name' => "group-{$alias}", 'acl_group_alias' => "group-{$alias}", 'acl_group_activate' => '1']);
+
         $accessGroupId = (int) $connection->lastInsertId();
         $connection->insert('acl_group_contacts_relations', ['acl_group_id' => $accessGroupId, 'contact_contact_id' => (int) $contactId]);
 
@@ -93,40 +98,81 @@ trait MonitoringApiTestTrait
 
         $this->login($alias);
 
-        return ['alias' => $alias, 'accessGroupId' => $accessGroupId];
+        return ['alias' => $alias, 'contactId' => (int) $contactId, 'accessGroupId' => $accessGroupId];
     }
 
     /**
-     * Points _CENTREON_VARLIB_ to a new temporary directory, read when the engine command sender is built.
+     * Swaps the API token of the logged-in user for a web interface session, as the login page opens one: the
+     * requests sent with the returned headers are authenticated by the session cookie alone.
      *
-     * @param bool $withCentcore false to leave the centcore directory out, so that no command can be sent
+     * @return array{Cookie: string} the headers to send
      */
-    private function useTemporaryVarLibDirectory(bool $withCentcore = true): void
+    private function switchToWebSession(Connection $connection, int $contactId): array
     {
-        $this->varLibDirectory = sys_get_temp_dir() . '/monitoring-api-' . bin2hex(random_bytes(6));
-        mkdir($withCentcore ? $this->varLibDirectory . '/centcore' : $this->varLibDirectory, 0o775, true);
+        $this->logout();
 
-        $this->previousVarLib = [$_ENV['_CENTREON_VARLIB_'] ?? null, $_SERVER['_CENTREON_VARLIB_'] ?? null];
-        $_ENV['_CENTREON_VARLIB_'] = $_SERVER['_CENTREON_VARLIB_'] = $this->varLibDirectory;
+        return $this->openWebSession($connection, $contactId);
     }
 
-    private function restoreVarLibDirectory(): void
+    /**
+     * Opens a web interface session for the contact, as the login page does, and keeps the API token of the
+     * logged-in user, if any.
+     *
+     * @return array{Cookie: string} the headers to send
+     */
+    private function openWebSession(Connection $connection, int $contactId): array
     {
-        if ($this->previousVarLib !== null) {
-            [$previousEnv, $previousServer] = $this->previousVarLib;
-            if ($previousEnv === null) {
-                unset($_ENV['_CENTREON_VARLIB_']);
-            } else {
-                $_ENV['_CENTREON_VARLIB_'] = $previousEnv;
-            }
-            if ($previousServer === null) {
-                unset($_SERVER['_CENTREON_VARLIB_']);
-            } else {
-                $_SERVER['_CENTREON_VARLIB_'] = $previousServer;
-            }
-            $this->previousVarLib = null;
-        }
+        $sessionId = bin2hex(random_bytes(16));
+        $connection->insert('security_token', ['token' => $sessionId, 'creation_date' => time(), 'expiration_date' => time() + 3600]);
+        $connection->insert('security_authentication_tokens', [
+            'token' => $sessionId,
+            'provider_token_id' => (int) $connection->lastInsertId(),
+            'provider_configuration_id' => 1,
+            'user_id' => $contactId,
+            'is_revoked' => 0,
+        ]);
+        $connection->insert('session', ['session_id' => $sessionId, 'user_id' => $contactId, 'last_reload' => time(), 'ip_address' => '127.0.0.1']);
 
+        return $this->sendSessionCookie($sessionId);
+    }
+
+    /**
+     * @return array{Cookie: string} the headers to send
+     */
+    private function sendSessionCookie(string $sessionId): array
+    {
+        // the session is read from the cookie jar, the authenticator only checks a Cookie header is sent
+        self::getClient()?->getCookieJar()->set(new Cookie(self::SESSION_COOKIE_NAME, $sessionId));
+
+        return ['Cookie' => self::SESSION_COOKIE_NAME . '=' . $sessionId];
+    }
+
+    /**
+     * Starts from an empty centcore directory, under the var lib directory the test container gives the engine
+     * command sender: never the real one.
+     */
+    private function useTestVarLibDirectory(): void
+    {
+        $directory = self::getContainer()->getParameter('test.monitoring.var_lib_directory');
+        Assert::string($directory);
+        $this->varLibDirectory = $directory;
+
+        $filesystem = new Filesystem();
+        $filesystem->remove($this->varLibDirectory);
+        $filesystem->mkdir($this->varLibDirectory . '/centcore', 0o775);
+    }
+
+    /**
+     * Takes the centcore directory away, so that no command can be sent.
+     */
+    private function removeCentcoreDirectory(): void
+    {
+        Assert::string($this->varLibDirectory);
+        (new Filesystem())->remove($this->varLibDirectory . '/centcore');
+    }
+
+    private function removeTestVarLibDirectory(): void
+    {
         if ($this->varLibDirectory !== null) {
             (new Filesystem())->remove($this->varLibDirectory);
             $this->varLibDirectory = null;

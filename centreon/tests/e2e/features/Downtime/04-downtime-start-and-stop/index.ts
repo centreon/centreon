@@ -6,6 +6,7 @@ import { submitResultsViaClapi } from '../../../commons';
 import {
   downtimeLifecycleQuery,
   monitoredServiceQuery,
+  pickerDate,
   scheduleDowntimeThroughForm
 } from '../common';
 
@@ -101,12 +102,11 @@ const scheduleDowntime = (fixed: boolean): void => {
   const now = Math.floor(Date.now() / 1000);
 
   scheduleDowntimeThroughForm({
-    end: now + windowMinutes * 60,
+    end: pickerDate(now + windowMinutes * 60),
     flexibleDuration: fixed ? undefined : flexibleDurationSeconds,
     hostId: service.hostId,
-    name: `${service.hostName} / ${service.serviceDescription}`,
     serviceId: service.serviceId,
-    start: now
+    start: pickerDate(now)
   });
 };
 
@@ -121,7 +121,8 @@ beforeEach(() => {
 
 Given('a passive service is monitored', () => {
   // Pin the user timezone to Europe/Paris BEFORE logging in so the session
-  // picks it up, as the pages showing the downtime read it.
+  // picks it up: the form reads the wall-clock times typed in it, and the
+  // pages showing the downtime display them in it.
   cy.executeActionViaClapi({
     bodyContent: {
       action: 'SETPARAM',

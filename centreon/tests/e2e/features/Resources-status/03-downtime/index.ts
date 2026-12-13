@@ -29,11 +29,6 @@ beforeEach(() => {
     method: 'POST',
     url: `${INTERCEPTORS.api.monitor_resources}/downtime`
   }).as('postSaveDowntime');
-
-  cy.intercept({
-    method: 'GET',
-    url: INTERCEPTORS.pages.time_zone
-  }).as('getTimeZone');
 });
 
 Given('the user have the necessary rights to page Resource Status', () => {

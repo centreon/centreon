@@ -48,6 +48,9 @@ final class FakeMonitoredResourceRepository implements MonitoredResourceReposito
     /** when set, findGroupMembers() finds nothing, as if the groups were emptied once checked */
     public bool $groupsEmptied = false;
 
+    /** @var list<ActingUser> the actor of each findAccessible() call, in order */
+    public array $actors = [];
+
     /** @var array<string, MonitoredResource> the monitored resources, indexed by "<host id>:<service id>" */
     private array $resources = [];
 
@@ -69,6 +72,7 @@ final class FakeMonitoredResourceRepository implements MonitoredResourceReposito
     public function findAccessible(Collection $ids, ActingUser $actor): Collection
     {
         $this->lookups[] = array_values($ids->toArray());
+        $this->actors[] = $actor;
 
         $found = new Collection([], MonitoredResource::class);
         foreach ($ids as $id) {

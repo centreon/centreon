@@ -13,6 +13,7 @@ import {
   labelAuthor,
   labelClearFilters,
   labelComment,
+  labelFilters,
   labelHost,
   labelHosts,
   labelResourceType,
@@ -60,7 +61,7 @@ const Filters = (): JSX.Element => {
   ];
 
   return (
-    <div className="flex flex-col gap-3 p-4" data-testid="comments-filters">
+    <section aria-label={t(labelFilters)} className="flex flex-col gap-3 p-4">
       {textFilters.map(({ field, label }) => (
         <TextFilterField<FiltersModel>
           atoms={filterAtoms}
@@ -107,7 +108,7 @@ const Filters = (): JSX.Element => {
           {t(labelClearFilters)}
         </Button>
       </div>
-    </div>
+    </section>
   );
 };
 

@@ -65,12 +65,12 @@ final class CancelDowntimeProcessorTest extends ApiTestCase
         $this->hostId = $this->insertHost($this->hostName, $this->pollerId);
         $this->serviceId = $this->insertService($this->hostId, 'ping');
 
-        $this->useTemporaryVarLibDirectory();
+        $this->useTestVarLibDirectory();
     }
 
     protected function tearDown(): void
     {
-        $this->restoreVarLibDirectory();
+        $this->removeTestVarLibDirectory();
 
         parent::tearDown();
     }
@@ -96,6 +96,18 @@ final class CancelDowntimeProcessorTest extends ApiTestCase
         self::assertSame('', $response->getContent());
         self::assertSame(["EXTERNALCMD:{$holderId}:[<ts>] DEL_SVC_DOWNTIME;81"], $this->sentCommands($notBefore));
         self::assertCount(1, $this->centcoreEntries());
+    }
+
+    public function testADowntimeARecurrentDowntimeScheduledIsCancelledLikeAnyOther(): void
+    {
+        $downtimeId = $this->insertDowntime($this->hostId, columns: ['internal_id' => 82, 'comment_data' => '[Downtime cycle #4] Weekly backup']);
+        $this->login();
+        $notBefore = time();
+
+        $this->request('DELETE', self::URI . $downtimeId);
+
+        self::assertResponseStatusCodeSame(202);
+        self::assertSame(["EXTERNALCMD:{$this->pollerId}:[<ts>] DEL_HOST_DOWNTIME;82"], $this->sentCommands($notBefore));
     }
 
     public function testARestrictedUserWithTheRightsCancelsAHostDowntimeItsAccessGroupsGrant(): void
@@ -155,6 +167,19 @@ final class CancelDowntimeProcessorTest extends ApiTestCase
         self::assertSame([], $this->centcoreEntries());
     }
 
+    public function testAnIdBeyondTheIntegerRangeIsNotFound(): void
+    {
+        $this->login();
+
+        // one above PHP_INT_MAX, then far beyond it
+        $this->request('DELETE', self::URI . '9223372036854775808');
+        self::assertResponseStatusCodeSame(404);
+
+        $this->request('DELETE', self::URI . str_repeat('9', 40));
+        self::assertResponseStatusCodeSame(404);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
     public function testADowntimeOutsideTheScopeOfARestrictedUserIsNotFound(): void
     {
         $downtimeId = $this->insertDowntime($this->hostId, $this->serviceId);
@@ -173,7 +198,12 @@ final class CancelDowntimeProcessorTest extends ApiTestCase
      */
     public static function provideDowntimesThatCannotBeCancelled(): iterable
     {
-        yield 'finished' => [['started' => 1, 'actual_end_time' => 1_700_000_500], false, 'it is no longer scheduled or in progress.'];
+        // as the broker writes it once over: started and ended in the past
+        yield 'finished' => [
+            ['start_time' => 1_700_000_000, 'end_time' => 1_700_003_600, 'started' => 1, 'actual_start_time' => 1_700_000_000, 'actual_end_time' => 1_700_003_600],
+            false,
+            'it is no longer scheduled or in progress.',
+        ];
 
         yield 'cancelled' => [['cancelled' => 1, 'deletion_time' => 1_700_000_500], false, 'it is no longer scheduled or in progress.'];
 
@@ -211,8 +241,7 @@ final class CancelDowntimeProcessorTest extends ApiTestCase
     public function testItAnswersUnavailableWhenTheCommandCannotBeHandedToTheEngine(): void
     {
         $downtimeId = $this->insertDowntime($this->hostId);
-        $this->restoreVarLibDirectory();
-        $this->useTemporaryVarLibDirectory(withCentcore: false);
+        $this->removeCentcoreDirectory();
         $this->login();
 
         $this->request('DELETE', self::URI . $downtimeId);

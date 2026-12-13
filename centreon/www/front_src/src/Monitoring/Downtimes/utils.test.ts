@@ -2,7 +2,6 @@ import type { DowntimeFormValues } from './models';
 import {
   getWindowSeconds,
   hasHostTargets,
-  isActive,
   resolveWallTime,
   toAddDowntimesPayload,
   toDurationInput,
@@ -27,17 +26,6 @@ const values = (
   startTime: new Date('2030-01-10T10:00:17Z'),
   withServices: { checked: true },
   ...overrides
-});
-
-describe('isActive', () => {
-  it.each([
-    ['scheduled', true],
-    ['in_progress', true],
-    ['finished', false],
-    ['cancelled', false]
-  ] as const)('takes a %s downtime as active: %p', (status, expected) => {
-    expect(isActive({ status })).toBe(expected);
-  });
 });
 
 describe('toDurationInput', () => {

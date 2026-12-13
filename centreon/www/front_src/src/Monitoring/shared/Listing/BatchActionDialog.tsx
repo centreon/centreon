@@ -1,8 +1,9 @@
 import { Typography } from '@mui/material';
 
-import { Modal } from '@centreon/ui/components';
+import { Button, Modal } from '@centreon/ui/components';
 
-import { type PrimitiveAtom, useAtom } from 'jotai';
+import { type PrimitiveAtom, useAtom, useSetAtom } from 'jotai';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MonitoredResource } from '../models';
@@ -32,7 +33,6 @@ interface Labels {
 
 interface Props<T extends Item> {
   dialogAtom: PrimitiveAtom<BatchActionDialogState<T>>;
-  isMutating: boolean;
   labels: Labels;
   // Resolves with the ids that failed but may succeed when sent again.
   run: (ids: Array<number>) => Promise<Array<number>>;
@@ -44,32 +44,56 @@ interface Props<T extends Item> {
 // trying again; the rest of the selection stays.
 const BatchActionDialog = <T extends Item>({
   dialogAtom,
-  isMutating,
   labels,
   run,
   selectedAtom
 }: Props<T>): JSX.Element => {
   const { t } = useTranslation();
   const [{ isOpen, items }, setDialog] = useAtom(dialogAtom);
-  const [selected, setSelected] = useAtom(selectedAtom);
+  const setSelected = useSetAtom(selectedAtom);
+  // The whole batch: the mutation's own pending flag follows only the last
+  // request sent, which may be answered before the others.
+  const [isRunning, setIsRunning] = useState(false);
 
   const isSingle = items.length === 1;
 
-  const close = (): void => setDialog({ isOpen: false, items });
+  // An action under way cannot be walked away from: its outcome is reported
+  // in this dialog's place once every request is answered.
+  const close = (): void => {
+    if (isRunning) {
+      return;
+    }
+    setDialog((current) => ({ ...current, isOpen: false }));
+  };
 
+  // The selection is read once the requests are answered, so that rows
+  // ticked meanwhile are kept.
   const confirm = async (): Promise<void> => {
     const ids = items.map(({ id }) => id);
-    const retryableIds = await run(ids);
-    setSelected(
-      selected.filter(
-        ({ id }) => !ids.includes(id) || retryableIds.includes(id)
-      )
+    setIsRunning(true);
+    try {
+      const retryableIds = await run(ids);
+      setSelected((current) =>
+        current.filter(
+          ({ id }) => !ids.includes(id) || retryableIds.includes(id)
+        )
+      );
+    } finally {
+      setIsRunning(false);
+    }
+    // Closes only the dialog of this batch, should another one be open by now.
+    setDialog((current) =>
+      current.items === items ? { ...current, isOpen: false } : current
     );
-    close();
   };
 
   return (
-    <Modal onClose={close} open={isOpen} size="small">
+    <Modal
+      hasCloseButton={!isRunning}
+      onClose={close}
+      open={isOpen}
+      size="small"
+    >
       <Modal.Header>
         {isSingle
           ? t(labels.titleOne)
@@ -87,16 +111,28 @@ const BatchActionDialog = <T extends Item>({
             : t(labels.descriptionMany, { count: items.length })}
         </Typography>
       </Modal.Body>
-      <Modal.Actions
-        disabled={isMutating}
-        isDanger
-        labels={{
-          cancel: t(labels.dismiss),
-          confirm: t(isSingle ? labels.confirmOne : labels.confirmMany)
-        }}
-        onCancel={close}
-        onConfirm={confirm}
-      />
+      {/* Custom buttons: the default ones leave the dismiss one enabled while
+          busy. */}
+      <Modal.Actions>
+        <Button
+          disabled={isRunning}
+          onClick={close}
+          size="small"
+          variant="secondary"
+        >
+          {t(labels.dismiss)}
+        </Button>
+        <Button
+          disabled={isRunning}
+          isDanger
+          onClick={confirm}
+          size="small"
+          type="submit"
+          variant="primary"
+        >
+          {t(isSingle ? labels.confirmOne : labels.confirmMany)}
+        </Button>
+      </Modal.Actions>
     </Modal>
   );
 };

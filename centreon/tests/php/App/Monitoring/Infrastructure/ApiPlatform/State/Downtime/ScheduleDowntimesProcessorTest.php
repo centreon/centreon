@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Monitoring\Infrastructure\ApiPlatform\State\Downtime;
 
+use App\Monitoring\Application\Command\ScheduleDowntimesCommandHandler;
 use App\Monitoring\Domain\Repository\MonitoredResourceRepository;
 use App\Monitoring\Infrastructure\Dbal\DbalMonitoredResourceRepository;
 use App\Monitoring\Infrastructure\Dbal\MonitoredHostTransformer;
@@ -33,6 +34,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Tests\App\Monitoring\Infrastructure\ApiPlatform\DowntimesApiTestTrait;
 use Tests\App\Monitoring\Infrastructure\Double\GroupsEmptiedAfterChecksResourceRepository;
+use Tests\App\Monitoring\Infrastructure\Double\MembersUpToTheLimitResourceRepository;
 use Tests\App\Monitoring\Infrastructure\InsertsRealTimeRows;
 use Tests\App\Shared\ApiTestCase;
 
@@ -79,12 +81,12 @@ final class ScheduleDowntimesProcessorTest extends ApiTestCase
         $this->start = time() + 3600;
         $this->end = $this->start + 7200;
 
-        $this->useTemporaryVarLibDirectory();
+        $this->useTestVarLibDirectory();
     }
 
     protected function tearDown(): void
     {
-        $this->restoreVarLibDirectory();
+        $this->removeTestVarLibDirectory();
 
         parent::tearDown();
     }
@@ -451,6 +453,97 @@ final class ScheduleDowntimesProcessorTest extends ApiTestCase
         self::assertSame([], $this->centcoreEntries());
     }
 
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function provideTargetsExpandingBeyondTheMaximum(): iterable
+    {
+        yield 'a poller' => [['resources' => [], 'poller_ids' => ['poller']]];
+
+        yield 'a host with its services' => [['with_services' => true]];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    #[DataProvider('provideTargetsExpandingBeyondTheMaximum')]
+    public function testTargetsExpandingBeyondTheMaximumAreRefusedAndNothingIsSent(array $input): void
+    {
+        /** @var AccessScopeResolver $accessScopes */
+        $accessScopes = self::getContainer()->get(AccessScopeResolver::class);
+        self::getContainer()->set(MonitoredResourceRepository::class, new MembersUpToTheLimitResourceRepository(
+            new DbalMonitoredResourceRepository($this->realTimeConnection, $accessScopes, new MonitoredHostTransformer(), new MonitoredServiceTransformer()),
+            $this->pollerId,
+        ));
+        $this->login();
+        if (isset($input['poller_ids'])) {
+            $input['poller_ids'] = [$this->pollerId];
+        }
+
+        $this->schedule($input);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertJsonEquals([
+            'code' => 0,
+            'message' => sprintf(
+                'The targets expand to more than the %d hosts and services a request may schedule a downtime on. Nothing was sent.',
+                ScheduleDowntimesCommandHandler::MAX_TARGETS,
+            ),
+        ]);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
+    public function testThroughAPollerARestrictedUserReachesOnlyTheHostsItMaySee(): void
+    {
+        $this->insertHost('hidden-' . bin2hex(random_bytes(4)), $this->pollerId);
+        $user = $this->loginAsDowntimeUser($this->connection, self::ACL_ACCESS_READ_WRITE, [self::SCHEDULE_HOST_DOWNTIMES, self::SCHEDULE_SERVICE_DOWNTIMES]);
+        $this->grantAclResource($this->connection, $user['accessGroupId'], pollerIds: [$this->pollerId]);
+        $this->grantInAclCache($user['accessGroupId'], $this->hostId);
+        $notBefore = time();
+
+        $this->schedule(['resources' => [], 'poller_ids' => [$this->pollerId]]);
+
+        self::assertResponseStatusCodeSame(202);
+        // the other host of the poller, out of the user's sight, gets no downtime
+        self::assertSame(
+            ["EXTERNALCMD:{$this->pollerId}:[<ts>] SCHEDULE_HOST_DOWNTIME;{$this->hostName};{$this->start};{$this->end};1;0;7200;{$user['alias']};Disk replacement"],
+            $this->sentCommands($notBefore),
+        );
+    }
+
+    public function testThroughAServiceGroupARestrictedUserReachesOnlyTheServicesItMaySee(): void
+    {
+        $secretId = $this->insertService($this->hostId, 'secret');
+        $serviceGroupId = $this->insertServiceGroup('network-' . bin2hex(random_bytes(4)), [$this->hostId, $this->serviceId], [$this->hostId, $secretId]);
+        $user = $this->loginAsDowntimeUser($this->connection, self::ACL_ACCESS_READ_WRITE, [self::SCHEDULE_HOST_DOWNTIMES, self::SCHEDULE_SERVICE_DOWNTIMES]);
+        $this->grantAclResource($this->connection, $user['accessGroupId'], serviceGroupIds: [$serviceGroupId]);
+        $this->grantInAclCache($user['accessGroupId'], $this->hostId);
+        $this->grantInAclCache($user['accessGroupId'], $this->hostId, $this->serviceId);
+        $notBefore = time();
+
+        $this->schedule(['resources' => [], 'service_group_ids' => [$serviceGroupId]]);
+
+        self::assertResponseStatusCodeSame(202);
+        // the other service of the group, out of the user's sight, gets no downtime
+        self::assertSame(
+            ["EXTERNALCMD:{$this->pollerId}:[<ts>] SCHEDULE_SVC_DOWNTIME;{$this->hostName};ping;{$this->start};{$this->end};1;0;7200;{$user['alias']};Disk replacement"],
+            $this->sentCommands($notBefore),
+        );
+    }
+
+    public function testAnInvalidInputIsRefusedBeforeTheRightsOnItsTargetsAreChecked(): void
+    {
+        // the user may not schedule a downtime on a host: a valid request would answer 403
+        $user = $this->loginAsDowntimeUser($this->connection, self::ACL_ACCESS_READ_WRITE, [self::SCHEDULE_SERVICE_DOWNTIMES]);
+        $this->grantInAclCache($user['accessGroupId'], $this->hostId);
+
+        $this->schedule(['resources' => [['host_id' => $this->hostId]], 'comment' => '   ']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertJsonEquals(['code' => 422, 'message' => "[comment] This value should not be blank.\n"]);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
     public function testAnInvalidDateIsRefused(): void
     {
         $this->login();
@@ -497,8 +590,7 @@ final class ScheduleDowntimesProcessorTest extends ApiTestCase
 
     public function testItAnswersUnavailableWhenTheCommandsCannotBeHandedToTheEngines(): void
     {
-        $this->restoreVarLibDirectory();
-        $this->useTemporaryVarLibDirectory(withCentcore: false);
+        $this->removeCentcoreDirectory();
         $this->login();
 
         $this->schedule(['resources' => [['host_id' => $this->hostId]]]);

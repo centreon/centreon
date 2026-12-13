@@ -26,6 +26,7 @@ namespace App\Monitoring\Application\Command;
 use App\Monitoring\Domain\Exception\DowntimeNotCancellableException;
 use App\Monitoring\Domain\Exception\DowntimeNotFoundException;
 use App\Monitoring\Domain\Model\Downtime\Downtime;
+use App\Monitoring\Domain\Model\Downtime\DowntimeCancellationRefusalEnum;
 use App\Monitoring\Domain\Repository\DowntimeRepository;
 use App\Monitoring\Domain\Service\EngineCommandSenderInterface;
 use App\Shared\Application\Command\AsCommandHandler;
@@ -50,7 +51,7 @@ final readonly class CancelDowntimeCommandHandler
         }
 
         $refusal = $downtime->cancellationRefusalAt($this->clock->now());
-        if ($refusal instanceof \App\Monitoring\Domain\Model\Downtime\DowntimeCancellationRefusalEnum) {
+        if ($refusal instanceof DowntimeCancellationRefusalEnum) {
             throw new DowntimeNotCancellableException($downtime, $refusal);
         }
 

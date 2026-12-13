@@ -40,10 +40,14 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\GetCommentProvider;
 use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentsProvider;
 use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListHostChoicesProvider;
 use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListServiceChoicesProvider;
+use App\Security\Domain\Security\ApiAccessPermissionEnum;
 
 /**
  * The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the request answers
  * 202 once the engines are asked, and the change shows in the listing once the broker has stored it.
+ *
+ * Every operation is a realtime one: called with an API token, it also needs the contact's "Reach API Realtime"
+ * right, see RealtimeApiAccessVoter.
  */
 #[ApiResource(
     shortName: 'Comment',
@@ -58,7 +62,7 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListServic
                 responses: [
                     400 => new Model\Response('Invalid filter, sort or pagination parameter'),
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to list comments'),
+                    403 => new Model\Response('You are not allowed to list comments. ' . self::REALTIME_API_NOTE),
                 ],
                 parameters: [
                     new Model\Parameter('search', 'query', 'Plain text: keeps the comments whose host name, service name, author or text contains it', schema: ['type' => 'string']),
@@ -75,46 +79,54 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListServic
                 ],
             ),
             security: '
-                is_granted("' . CommentPermissionEnum::CanRead->value . '") or
-                is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")',
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and (
+                    is_granted("' . CommentPermissionEnum::CanRead->value . '") or
+                    is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")
+                )',
             securityMessage: 'You are not allowed to list comments',
         ),
         // The comment form's selectors, kept out of the OpenAPI documentation: no stability guarantee.
         new GetCollection(
             uriTemplate: '/monitoring/comments/hosts',
+            description: 'Forbidden without the right to comment hosts. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: HostChoiceOutput::class,
             provider: ListHostChoicesProvider::class,
             security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
                 is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '") and
                 is_granted("' . CommentPermissionEnum::CanCommentHosts->value . '")',
             securityMessage: 'You are not allowed to comment hosts',
         ),
         new GetCollection(
             uriTemplate: '/monitoring/comments/services',
+            description: 'Forbidden without the right to comment services. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: ServiceChoiceOutput::class,
             provider: ListServiceChoicesProvider::class,
             security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
                 is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '") and
                 is_granted("' . CommentPermissionEnum::CanCommentServices->value . '")',
             securityMessage: 'You are not allowed to comment services',
         ),
         new Get(
             uriTemplate: '/monitoring/comments/{id}',
-            requirements: ['id' => '[1-9]\d*'],
+            requirements: ['id' => self::ID_REQUIREMENT],
             provider: GetCommentProvider::class,
             openapi: new Model\Operation(
                 summary: 'Get an active comment',
                 responses: [
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to view comments'),
+                    403 => new Model\Response('You are not allowed to view comments. ' . self::REALTIME_API_NOTE),
                     404 => new Model\Response('Comment not found'),
                 ],
             ),
             security: '
-                is_granted("' . CommentPermissionEnum::CanRead->value . '") or
-                is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")',
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and (
+                    is_granted("' . CommentPermissionEnum::CanRead->value . '") or
+                    is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")
+                )',
             securityMessage: 'You are not allowed to view comments',
         ),
         new Post(
@@ -129,19 +141,21 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListServic
                 responses: [
                     202 => new Model\Response('The engines were asked to add the comments'),
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to comment these resources'),
+                    403 => new Model\Response('You are not allowed to add comments, or to comment these resources. ' . self::REALTIME_API_NOTE),
                     422 => new Model\Response('Invalid input'),
                     503 => new Model\Response('The commands could not be handed to the engines'),
                 ],
             ),
-            security: 'is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")',
+            security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
+                is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")',
             securityMessage: 'You are not allowed to add comments',
             securityPostValidation: 'is_granted("' . CommentActionEnum::Add->value . '", object)',
             securityPostValidationMessage: 'You are not allowed to comment these resources',
         ),
         new Delete(
             uriTemplate: '/monitoring/comments/{id}',
-            requirements: ['id' => '[1-9]\d*'],
+            requirements: ['id' => self::ID_REQUIREMENT],
             status: 202,
             output: false,
             provider: GetCommentProvider::class,
@@ -151,12 +165,14 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListServic
                 responses: [
                     202 => new Model\Response('The engine was asked to delete the comment'),
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to delete this comment'),
+                    403 => new Model\Response('You are not allowed to delete comments, or this comment. ' . self::REALTIME_API_NOTE),
                     404 => new Model\Response('Comment not found'),
                     503 => new Model\Response('The command could not be handed to the engine'),
                 ],
             ),
-            security: 'is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")',
+            security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
+                is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")',
             securityMessage: 'You are not allowed to delete comments',
             securityPostValidation: 'is_granted("' . CommentActionEnum::Delete->value . '", object)',
             securityPostValidationMessage: 'You are not allowed to delete this comment',
@@ -165,6 +181,12 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListServic
 )]
 final class CommentResource
 {
+    /** Why a caller holding the rights of an operation may still be refused it. */
+    public const REALTIME_API_NOTE = 'With an API token, the contact also needs the "Reach API Realtime" right.';
+
+    // At most 18 digits, so that every id the route takes fits in an int: a longer one is not found.
+    public const ID_REQUIREMENT = '[1-9]\d{0,17}';
+
     /**
      * @param 'host'|'service' $resourceType
      * @param string|null $text as stored: render it as plain text, never as HTML

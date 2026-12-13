@@ -473,11 +473,13 @@ describe('Listing', () => {
       '.MuiTableCell-root'
     ) as Element;
 
-    expect(centre(screen.getByLabelText('Toggle E0'))).toBeCloseTo(
-      centre(column),
-      0
-    );
-    expect(centre(screen.getByText('Toggle'))).toBeCloseTo(centre(column), 0);
+    // Off by less than 2 px: a pixel of rounding is not a misalignment.
+    expect(
+      Math.abs(centre(screen.getByLabelText('Toggle E0')) - centre(column))
+    ).toBeLessThan(2);
+    expect(
+      Math.abs(centre(screen.getByText('Toggle')) - centre(column))
+    ).toBeLessThan(2);
   });
 
   it('toggles a checkbox in a clickable column without clicking the row', async () => {

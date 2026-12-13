@@ -30,6 +30,7 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model;
+use App\Monitoring\Domain\Model\Resource\MonitoredGroupTypeEnum;
 use App\Monitoring\Domain\Security\DowntimeActionEnum;
 use App\Monitoring\Domain\Security\DowntimePermissionEnum;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\MonitoredResource\HostChoiceOutput;
@@ -41,11 +42,15 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\Downtime\ListDowntimesProvid
 use App\Monitoring\Infrastructure\ApiPlatform\State\Downtime\ScheduleDowntimesProcessor;
 use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListHostChoicesProvider;
 use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListServiceChoicesProvider;
+use App\Security\Domain\Security\ApiAccessPermissionEnum;
 
 /**
  * The downtimes of hosts and services: scheduled maintenance windows during which their alerts and notifications
  * are suspended. Scheduling and cancelling are asynchronous: the request answers 202 once the engines are asked,
  * and the change shows in the listing once the broker has stored it.
+ *
+ * Every operation is a realtime one: called with an API token, it also needs the contact's "Reach API Realtime"
+ * right, see RealtimeApiAccessVoter.
  */
 #[ApiResource(
     shortName: 'Downtime',
@@ -60,7 +65,7 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListServic
                 responses: [
                     400 => new Model\Response('Invalid filter, sort or pagination parameter'),
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to list downtimes'),
+                    403 => new Model\Response('You are not allowed to list downtimes. ' . self::REALTIME_API_NOTE),
                 ],
                 parameters: [
                     new Model\Parameter('search', 'query', 'Plain text: keeps the downtimes whose host name, service name, author or comment contains it', schema: ['type' => 'string']),
@@ -80,79 +85,93 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListServic
                 ],
             ),
             security: '
-                is_granted("' . DowntimePermissionEnum::CanRead->value . '") or
-                is_granted("' . DowntimePermissionEnum::CanReadAndWrite->value . '")',
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and (
+                    is_granted("' . DowntimePermissionEnum::CanRead->value . '") or
+                    is_granted("' . DowntimePermissionEnum::CanReadAndWrite->value . '")
+                )',
             securityMessage: 'You are not allowed to list downtimes',
         ),
         // The downtime form's selectors, kept out of the OpenAPI documentation: no stability guarantee.
         new GetCollection(
             uriTemplate: '/monitoring/downtimes/hosts',
+            description: 'Forbidden without the right to schedule host downtimes. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: HostChoiceOutput::class,
             provider: ListHostChoicesProvider::class,
             security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
                 is_granted("' . DowntimePermissionEnum::CanReadAndWrite->value . '") and
                 is_granted("' . DowntimePermissionEnum::CanScheduleHostDowntimes->value . '")',
             securityMessage: 'You are not allowed to schedule host downtimes',
         ),
         new GetCollection(
             uriTemplate: '/monitoring/downtimes/services',
+            description: 'Forbidden without the right to schedule service downtimes. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: ServiceChoiceOutput::class,
             provider: ListServiceChoicesProvider::class,
             security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
                 is_granted("' . DowntimePermissionEnum::CanReadAndWrite->value . '") and
                 is_granted("' . DowntimePermissionEnum::CanScheduleServiceDowntimes->value . '")',
             securityMessage: 'You are not allowed to schedule service downtimes',
         ),
         new GetCollection(
             uriTemplate: '/monitoring/downtimes/host-groups',
+            description: 'Forbidden without the right to schedule host downtimes. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: DowntimeGroupChoiceOutput::class,
             provider: ListDowntimeGroupChoicesProvider::class,
-            extraProperties: [ListDowntimeGroupChoicesProvider::GROUP_TYPE => ListDowntimeGroupChoicesProvider::HOST_GROUPS],
+            extraProperties: [ListDowntimeGroupChoicesProvider::GROUP_TYPE => MonitoredGroupTypeEnum::HostGroup->value],
             security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
                 is_granted("' . DowntimePermissionEnum::CanReadAndWrite->value . '") and
                 is_granted("' . DowntimePermissionEnum::CanScheduleHostDowntimes->value . '")',
             securityMessage: 'You are not allowed to schedule host downtimes',
         ),
         new GetCollection(
             uriTemplate: '/monitoring/downtimes/service-groups',
+            description: 'Forbidden without the right to schedule service downtimes. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: DowntimeGroupChoiceOutput::class,
             provider: ListDowntimeGroupChoicesProvider::class,
-            extraProperties: [ListDowntimeGroupChoicesProvider::GROUP_TYPE => ListDowntimeGroupChoicesProvider::SERVICE_GROUPS],
+            extraProperties: [ListDowntimeGroupChoicesProvider::GROUP_TYPE => MonitoredGroupTypeEnum::ServiceGroup->value],
             security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
                 is_granted("' . DowntimePermissionEnum::CanReadAndWrite->value . '") and
                 is_granted("' . DowntimePermissionEnum::CanScheduleServiceDowntimes->value . '")',
             securityMessage: 'You are not allowed to schedule service downtimes',
         ),
         new GetCollection(
             uriTemplate: '/monitoring/downtimes/pollers',
+            description: 'Forbidden without the right to schedule host downtimes. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: DowntimeGroupChoiceOutput::class,
             provider: ListDowntimeGroupChoicesProvider::class,
-            extraProperties: [ListDowntimeGroupChoicesProvider::GROUP_TYPE => ListDowntimeGroupChoicesProvider::POLLERS],
+            extraProperties: [ListDowntimeGroupChoicesProvider::GROUP_TYPE => MonitoredGroupTypeEnum::Poller->value],
             security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
                 is_granted("' . DowntimePermissionEnum::CanReadAndWrite->value . '") and
                 is_granted("' . DowntimePermissionEnum::CanScheduleHostDowntimes->value . '")',
             securityMessage: 'You are not allowed to schedule host downtimes',
         ),
         new Get(
             uriTemplate: '/monitoring/downtimes/{id}',
-            requirements: ['id' => '[1-9]\d*'],
+            requirements: ['id' => self::ID_REQUIREMENT],
             provider: GetDowntimeProvider::class,
             openapi: new Model\Operation(
                 summary: 'Get a downtime',
                 responses: [
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to view downtimes'),
+                    403 => new Model\Response('You are not allowed to view downtimes. ' . self::REALTIME_API_NOTE),
                     404 => new Model\Response('Downtime not found'),
                 ],
             ),
             security: '
-                is_granted("' . DowntimePermissionEnum::CanRead->value . '") or
-                is_granted("' . DowntimePermissionEnum::CanReadAndWrite->value . '")',
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and (
+                    is_granted("' . DowntimePermissionEnum::CanRead->value . '") or
+                    is_granted("' . DowntimePermissionEnum::CanReadAndWrite->value . '")
+                )',
             securityMessage: 'You are not allowed to view downtimes',
         ),
         new Post(
@@ -167,19 +186,21 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListServic
                 responses: [
                     202 => new Model\Response('The engines were asked to schedule the downtimes'),
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to schedule a downtime on these targets'),
+                    403 => new Model\Response('You are not allowed to schedule downtimes, or on these targets. ' . self::REALTIME_API_NOTE),
                     422 => new Model\Response('Invalid input'),
                     503 => new Model\Response('The commands could not be handed to the engines'),
                 ],
             ),
-            security: 'is_granted("' . DowntimePermissionEnum::CanReadAndWrite->value . '")',
+            security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
+                is_granted("' . DowntimePermissionEnum::CanReadAndWrite->value . '")',
             securityMessage: 'You are not allowed to schedule downtimes',
             securityPostValidation: 'is_granted("' . DowntimeActionEnum::Schedule->value . '", object)',
             securityPostValidationMessage: 'You are not allowed to schedule a downtime on these targets',
         ),
         new Delete(
             uriTemplate: '/monitoring/downtimes/{id}',
-            requirements: ['id' => '[1-9]\d*'],
+            requirements: ['id' => self::ID_REQUIREMENT],
             status: 202,
             output: false,
             provider: GetDowntimeProvider::class,
@@ -190,13 +211,15 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListServic
                 responses: [
                     202 => new Model\Response('The engine was asked to cancel the downtime'),
                     401 => new Model\Response('Authentication required'),
-                    403 => new Model\Response('You are not allowed to cancel this downtime'),
+                    403 => new Model\Response('You are not allowed to cancel downtimes, or this downtime. ' . self::REALTIME_API_NOTE),
                     404 => new Model\Response('Downtime not found'),
                     409 => new Model\Response('The downtime cannot be cancelled: it is no longer scheduled or in progress, the poller that held it was deleted, or the engine never gave it an id'),
                     503 => new Model\Response('The command could not be handed to the engine'),
                 ],
             ),
-            security: 'is_granted("' . DowntimePermissionEnum::CanReadAndWrite->value . '")',
+            security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
+                is_granted("' . DowntimePermissionEnum::CanReadAndWrite->value . '")',
             securityMessage: 'You are not allowed to cancel downtimes',
             securityPostValidation: 'is_granted("' . DowntimeActionEnum::Cancel->value . '", object)',
             securityPostValidationMessage: 'You are not allowed to cancel this downtime',
@@ -205,6 +228,12 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\MonitoredResource\ListServic
 )]
 final class DowntimeResource
 {
+    /** Why a caller holding the rights of an operation may still be refused it. */
+    public const REALTIME_API_NOTE = 'With an API token, the contact also needs the "Reach API Realtime" right.';
+
+    // At most 18 digits, so that every id the route takes fits in an int: a longer one is not found.
+    public const ID_REQUIREMENT = '[1-9]\d{0,17}';
+
     /**
      * @param 'host'|'service' $resourceType
      * @param string|null $comment as stored: render it as plain text, never as HTML

@@ -1,10 +1,20 @@
-import { getRequestCalls, waitForRequest } from '@test-setup/api';
-import { screen, waitFor } from '@testing-library/react';
+import {
+  getRequestCalls,
+  interceptRequest,
+  Method,
+  waitForRequest
+} from '@test-setup/api';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 
+import { labelCancel } from '../../shared/translatedLabels';
+import { getCommentEndpoint } from '../api/endpoints';
 import {
   labelDelete,
+  labelDeleteComment,
   labelDeleteCommentTitle,
+  labelDeleteSelection,
   labelDeletionRequested
 } from '../translatedLabels';
 import initialize, {
@@ -21,12 +31,22 @@ const initializeListing = async (
   await screen.findByText('Disk replaced');
 };
 
+const row = (text: string): HTMLElement =>
+  screen.getByText(text).closest('[role="row"]') as HTMLElement;
+
+// Every row has its own delete button, all named alike: found in the row.
+const deleteButtonOf = (text: string): HTMLElement =>
+  within(row(text)).getByRole('button', { name: labelDeleteComment });
+
+const selectionButtonName = (count: number): string =>
+  labelDeleteSelection.replace('{{count}}', String(count));
+
 export default () => {
   describe('Delete: ', () => {
     it('deletes a comment once confirmed, naming its resource', async () => {
       await initializeListing();
 
-      await userEvent.click(screen.getByTestId('delete-comment-1'));
+      await userEvent.click(deleteButtonOf('Disk replaced'));
 
       expect(
         await screen.findByText(labelDeleteCommentTitle)
@@ -50,7 +70,9 @@ export default () => {
 
       await userEvent.click(screen.getByLabelText('Select row 1'));
       await userEvent.click(screen.getByLabelText('Select row 2'));
-      await userEvent.click(screen.getByTestId('delete-comments'));
+      await userEvent.click(
+        screen.getByRole('button', { name: selectionButtonName(2) })
+      );
 
       expect(await screen.findByText('Delete 2 comments?')).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: labelDelete }));
@@ -65,9 +87,9 @@ export default () => {
     it('keeps the dialog away from a cancelled deletion', async () => {
       await initializeListing();
 
-      await userEvent.click(screen.getByTestId('delete-comment-1'));
+      await userEvent.click(deleteButtonOf('Disk replaced'));
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Cancel' })
+        await screen.findByRole('button', { name: labelCancel })
       );
 
       await waitFor(() => {
@@ -81,7 +103,9 @@ export default () => {
 
       await userEvent.click(screen.getByLabelText('Select row 1'));
       await userEvent.click(screen.getByLabelText('Select row 2'));
-      await userEvent.click(screen.getByTestId('delete-comments'));
+      await userEvent.click(
+        screen.getByRole('button', { name: selectionButtonName(2) })
+      );
       await userEvent.click(
         await screen.findByRole('button', { name: labelDelete })
       );
@@ -97,16 +121,16 @@ export default () => {
         screen.queryByText(labelDeletionRequested)
       ).not.toBeInTheDocument();
       // The failed one can be tried again.
-      expect(await screen.findByTestId('delete-comments')).toHaveTextContent(
-        'Delete (1)'
-      );
+      expect(
+        await screen.findByRole('button', { name: selectionButtonName(1) })
+      ).toBeInTheDocument();
       await waitForRequest('@getComments');
     });
 
     it('reports the reason of a refused deletion', async () => {
       await initializeListing({ deleteFails: [1] });
 
-      await userEvent.click(screen.getByTestId('delete-comment-1'));
+      await userEvent.click(deleteButtonOf('Disk replaced'));
       await userEvent.click(
         await screen.findByRole('button', { name: labelDelete })
       );
@@ -123,7 +147,9 @@ export default () => {
 
       await userEvent.click(screen.getByLabelText('Select row 1'));
       await userEvent.click(screen.getByLabelText('Select row 2'));
-      await userEvent.click(screen.getByTestId('delete-comments'));
+      await userEvent.click(
+        screen.getByRole('button', { name: selectionButtonName(1) })
+      );
 
       expect(
         await screen.findByText(labelDeleteCommentTitle)
@@ -141,7 +167,9 @@ export default () => {
 
       await userEvent.click(screen.getByLabelText('Select row 1'));
       await userEvent.click(screen.getByLabelText('Select row 2'));
-      await userEvent.click(screen.getByTestId('delete-comments'));
+      await userEvent.click(
+        screen.getByRole('button', { name: selectionButtonName(2) })
+      );
       await userEvent.click(
         await screen.findByRole('button', { name: labelDelete })
       );
@@ -151,15 +179,15 @@ export default () => {
           `None of the 2 comments could be deleted: ${deleteRefusedMessage}`
         )
       ).toBeInTheDocument();
-      expect(await screen.findByTestId('delete-comments')).toHaveTextContent(
-        'Delete (2)'
-      );
+      expect(
+        await screen.findByRole('button', { name: selectionButtonName(2) })
+      ).toBeInTheDocument();
     });
 
     it('takes a comment already gone as deleted', async () => {
       await initializeListing({ deleteGone: [1] });
 
-      await userEvent.click(screen.getByTestId('delete-comment-1'));
+      await userEvent.click(deleteButtonOf('Disk replaced'));
       await userEvent.click(
         await screen.findByRole('button', { name: labelDelete })
       );
@@ -174,7 +202,7 @@ export default () => {
       await initializeListing();
 
       await userEvent.click(screen.getByLabelText('Select row 2'));
-      await userEvent.click(screen.getByTestId('delete-comment-1'));
+      await userEvent.click(deleteButtonOf('Disk replaced'));
       await userEvent.click(
         await screen.findByRole('button', { name: labelDelete })
       );
@@ -183,9 +211,121 @@ export default () => {
       expect(
         await screen.findByText(labelDeletionRequested)
       ).toBeInTheDocument();
-      expect(screen.getByTestId('delete-comments')).toHaveTextContent(
-        'Delete (1)'
+      // Found once the dialog is gone: until then it hides the page.
+      expect(
+        await screen.findByRole('button', { name: selectionButtonName(1) })
+      ).toBeInTheDocument();
+    });
+    it('cannot be closed while a deletion is under way', async () => {
+      await initializeListing();
+
+      let answer = (): void => undefined;
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      interceptRequest(
+        Method.DELETE,
+        `**${getCommentEndpoint({ id: 1 })}`,
+        async () => {
+          await answered;
+
+          return new HttpResponse(null, { status: 202 });
+        },
+        'slowDeleteComment1'
       );
+
+      await userEvent.click(deleteButtonOf('Disk replaced'));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelDelete })
+      );
+
+      const dialog = screen.getByRole('dialog');
+      await waitFor(() => {
+        expect(
+          within(dialog).getByRole('button', { name: labelCancel })
+        ).toBeDisabled();
+      });
+      expect(
+        within(dialog).queryByRole('button', { name: 'close' })
+      ).not.toBeInTheDocument();
+
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(
+        document.querySelector('.MuiDialog-container') as HTMLElement
+      );
+      // Given time to close, which it must not do.
+      await expect(
+        waitFor(
+          () => {
+            expect(
+              screen.queryByText(labelDeleteCommentTitle)
+            ).not.toBeInTheDocument();
+          },
+          { timeout: 500 }
+        )
+      ).rejects.toThrow();
+
+      answer();
+
+      await waitForRequest('@slowDeleteComment1');
+      await waitFor(() => {
+        expect(
+          screen.queryByText(labelDeleteCommentTitle)
+        ).not.toBeInTheDocument();
+      });
+      expect(
+        await screen.findByText(labelDeletionRequested)
+      ).toBeInTheDocument();
+    });
+
+    it('keeps the dialog busy until every deletion of the selection is answered, and keeps the rows ticked meanwhile', async () => {
+      await initializeListing();
+
+      // The first request answers last: the dialog must wait for it too.
+      let answerFirst = (): void => undefined;
+      const firstAnswered = new Promise<void>((resolve) => {
+        answerFirst = resolve;
+      });
+      interceptRequest(
+        Method.DELETE,
+        `**${getCommentEndpoint({ id: 1 })}`,
+        async () => {
+          await firstAnswered;
+
+          return new HttpResponse(null, { status: 202 });
+        },
+        'slowDeleteComment1'
+      );
+
+      await userEvent.click(screen.getByLabelText('Select row 1'));
+      await userEvent.click(screen.getByLabelText('Select row 2'));
+      await userEvent.click(
+        screen.getByRole('button', { name: selectionButtonName(2) })
+      );
+      const confirm = await screen.findByRole('button', { name: labelDelete });
+      await userEvent.click(confirm);
+
+      await waitForRequest('@deleteComment2');
+      // Given time to re-enable, which it must not do.
+      await expect(
+        waitFor(
+          () => {
+            expect(confirm).toBeEnabled();
+          },
+          { timeout: 500 }
+        )
+      ).rejects.toThrow();
+
+      await userEvent.click(screen.getByLabelText('Select row 3'));
+      answerFirst();
+
+      await waitForRequest('@slowDeleteComment1');
+      expect(
+        await screen.findByText(labelDeletionRequested)
+      ).toBeInTheDocument();
+      expect(
+        await screen.findByRole('button', { name: selectionButtonName(1) })
+      ).toBeInTheDocument();
     });
 
     it('lets a forbidden deletion leave the selection, as it would be refused again', async () => {

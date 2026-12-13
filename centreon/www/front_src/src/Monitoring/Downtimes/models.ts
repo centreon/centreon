@@ -26,9 +26,9 @@ export interface Downtime extends MonitoredResource {
   entryTime?: string | null;
   fixed: boolean;
   id: number;
-  // Whether the API would cancel it: active, and its poller still known. Left
-  // out by an older API, the status alone then tells.
-  isCancellable?: boolean | null;
+  // Whether the API would cancel it: active, its poller still known, and its
+  // engine id given. The user's rights are not taken into account.
+  isCancellable: boolean;
   // Set by a recurrent downtime rather than by hand.
   isRecurrent: boolean;
   startTime?: string | null;

@@ -38,16 +38,17 @@ trait CommentsApiTestTrait
     private const COMMENT_SERVICES = 'service_comment';
 
     /**
-     * Logs in a new non-admin user whose only Access Group holds the Comments page, with the given access right,
-     * and the given action rules.
+     * Logs in, with an API token, a new non-admin user whose only Access Group holds the Comments page, with the
+     * given access right, and the given action rules.
      *
      * @param ?int $accessRight null for no page at all
      * @param list<string> $actions the action rules, e.g. host_comment
+     * @param bool $reachApiRealtime the contact's "Reach API Realtime" right, needed by a call with a token
      *
-     * @return array{alias: string, accessGroupId: int} the Access Group the ACL cache rows are granted to
+     * @return array{alias: string, contactId: int, accessGroupId: int} the Access Group the ACL cache rows are granted to
      */
-    private function loginAsCommentUser(Connection $connection, ?int $accessRight, array $actions = []): array
+    private function loginAsCommentUser(Connection $connection, ?int $accessRight, array $actions = [], bool $reachApiRealtime = true): array
     {
-        return $this->loginAsMonitoringUser($connection, self::COMMENTS_TOPOLOGY_PAGES, $accessRight, $actions);
+        return $this->loginAsMonitoringUser($connection, self::COMMENTS_TOPOLOGY_PAGES, $accessRight, $actions, $reachApiRealtime);
     }
 }

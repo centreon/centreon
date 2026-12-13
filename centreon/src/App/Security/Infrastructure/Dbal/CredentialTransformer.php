@@ -47,6 +47,7 @@ use App\Security\Domain\Aggregate\CredentialIdentifier;
 use App\Security\Domain\Aggregate\Permission;
 use App\Security\Domain\Aggregate\Role;
 use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Security\ApiAccessPermissionEnum;
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
@@ -141,6 +142,10 @@ final readonly class CredentialTransformer implements TransformerInterface
             foreach ($this->mapTopologyToPermissions($topology) as $permission) {
                 $credential->grantPermission($permission);
             }
+        }
+
+        if ((int) $from['c_reach_api_rt'] === 1) {
+            $credential->grantPermission(new Permission(ApiAccessPermissionEnum::CanReachRealtimeApi->value));
         }
 
         if ($from['c_admin'] === '1') {

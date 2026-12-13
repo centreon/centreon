@@ -53,7 +53,7 @@ const DurationField = ({ label }: InputPropsWithoutGroup): JSX.Element => {
   };
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-3">
+    <div className="grid grid-cols-2 items-start gap-3">
       <TextField
         dataTestId={label}
         error={error}

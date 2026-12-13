@@ -32,6 +32,7 @@ use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\Permission;
+use App\Security\Domain\Security\ApiAccessPermissionEnum;
 use App\Security\Infrastructure\Dbal\CredentialTransformer;
 use App\Security\Infrastructure\Dbal\DbalCredentialRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -297,6 +298,28 @@ final class CredentialTransformerTest extends TestCase
         self::assertFalse($notGranted->isPermissionGranted($permission));
     }
 
+    /**
+     * @return iterable<string, array{int|string|null, bool}>
+     */
+    public static function reachApiRealtimeProvider(): iterable
+    {
+        yield 'granted' => [1, true];
+
+        yield 'granted, read as a string' => ['1', true];
+
+        yield 'not granted' => [0, false];
+
+        yield 'never set' => [null, false];
+    }
+
+    #[DataProvider('reachApiRealtimeProvider')]
+    public function testTheReachApiRealtimeRightIsMappedToAPermission(int|string|null $reachApiRealtime, bool $expected): void
+    {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, reachApiRealtime: $reachApiRealtime);
+
+        self::assertSame($expected, $credential->isPermissionGranted(new Permission(ApiAccessPermissionEnum::CanReachRealtimeApi->value)));
+    }
+
     public function testIdentityIsMapped(): void
     {
         $credential = $this->transform(contactAdmin: false, isCloudAdmin: false);
@@ -310,14 +333,20 @@ final class CredentialTransformerTest extends TestCase
      * @param list<string> $topologyPermissions
      * @param list<string> $actionRules
      */
-    private function transform(bool $contactAdmin, bool $isCloudAdmin, array $topologyPermissions = [], array $actionRules = []): Credential
-    {
+    private function transform(
+        bool $contactAdmin,
+        bool $isCloudAdmin,
+        array $topologyPermissions = [],
+        array $actionRules = [],
+        int|string|null $reachApiRealtime = 0,
+    ): Credential {
         /** @var RowTypeAlias $row */
         $row = [
             'c_id' => 42,
             'c_alias' => 'jdoe',
             'c_admin' => $contactAdmin ? '1' : '0',
             'c_active' => '1',
+            'c_reach_api_rt' => $reachApiRealtime,
             'is_cloud_admin' => $isCloudAdmin,
             'topology_permissions' => $topologyPermissions,
             'action_rules' => $actionRules,

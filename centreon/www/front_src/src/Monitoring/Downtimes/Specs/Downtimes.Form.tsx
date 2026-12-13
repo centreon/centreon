@@ -1,5 +1,11 @@
 import { getRequestCalls, waitForRequest } from '@test-setup/api';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
@@ -645,6 +651,30 @@ export default () => {
         await within(screen.getByRole('dialog')).findByText('web-01')
       ).toBeInTheDocument();
       expect(screen.queryByText('evil')).not.toBeInTheDocument();
+    });
+
+    it('looks up again the resource of another link followed while the first answer is fresh', async () => {
+      // As the application's query client: an answer stays fresh 5 s.
+      initialize({ search: '?mode=add&host_id=10', staleTime: 5_000 });
+
+      expect(
+        await within(await screen.findByRole('dialog')).findByText('web-01')
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: labelCancel }));
+      await waitFor(() => {
+        expect(screen.queryByText(labelNewDowntime)).not.toBeInTheDocument();
+      });
+
+      act(() => {
+        window.history.pushState({}, '', '?mode=add&host_id=99');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+
+      await waitForRequest('@resolveUnknownHost');
+      expect(
+        await screen.findByText(labelInvalidDowntimeLink)
+      ).toBeInTheDocument();
+      expect(screen.queryByText(labelNewDowntime)).not.toBeInTheDocument();
     });
 
     it('opens no form on a link to a resource the API does not give', async () => {

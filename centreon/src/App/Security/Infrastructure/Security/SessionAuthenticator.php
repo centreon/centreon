@@ -45,6 +45,11 @@ use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPasspor
 
 final class SessionAuthenticator extends AbstractAuthenticator
 {
+    /**
+     * Set on the security token of a request authenticated by its session cookie: a call of the web interface.
+     */
+    public const SESSION_ATTRIBUTE = 'authenticated_by_session';
+
     public function __construct(
         private readonly CredentialRepository $credentialRepository,
         private readonly IdpFactory $idpFactory,
@@ -54,6 +59,12 @@ final class SessionAuthenticator extends AbstractAuthenticator
 
     public function supports(Request $request): bool
     {
+        // A call carrying a token is judged on that token alone: every supporting authenticator runs, and the
+        // last one to succeed would otherwise replace the token authentication with the session one.
+        if ($request->headers->has('X-AUTH-TOKEN')) {
+            return false;
+        }
+
         return $request->headers->has('Cookie') && $request->getSession()->getId();
     }
 
@@ -62,6 +73,14 @@ final class SessionAuthenticator extends AbstractAuthenticator
         return new SelfValidatingPassport(
             new UserBadge($request->getSession()->getId(), $this->getCredentialUser(...)),
         );
+    }
+
+    public function createToken(Passport $passport, string $firewallName): TokenInterface
+    {
+        $token = parent::createToken($passport, $firewallName);
+        $token->setAttribute(self::SESSION_ATTRIBUTE, true);
+
+        return $token;
     }
 
     public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): null

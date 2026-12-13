@@ -78,6 +78,9 @@ interface Props {
   permissionsArriveLater?: boolean;
   // The query string the page opens on.
   search?: string;
+  // How long an answer stays fresh, as the application's query client keeps
+  // it: none by default.
+  staleTime?: number;
   // The columns chosen, in the order they were chosen.
   selectedColumns?: Array<string>;
   // The filters a previous visit left.
@@ -111,6 +114,7 @@ const initialize = ({
   permissionsArriveLater = false,
   search = '',
   selectedColumns,
+  staleTime = 0,
   storedFilters,
   timezone
 }: Props = {}): RenderResult & { grantPermissions: () => void } => {
@@ -260,7 +264,7 @@ const initialize = ({
 
   // A client of its own, so no cache leaks from one test to the next.
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { gcTime: 0, retry: false } }
+    defaultOptions: { queries: { gcTime: 0, retry: false, staleTime } }
   });
 
   const renderResult = render(

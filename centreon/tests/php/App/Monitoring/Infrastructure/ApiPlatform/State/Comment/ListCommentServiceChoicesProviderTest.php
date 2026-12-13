@@ -139,12 +139,43 @@ final class ListCommentServiceChoicesProviderTest extends ApiTestCase
         self::assertSame([$webPingId], array_column($page['member'], 'service_id'));
     }
 
+    public function testTheHostAndServiceIdsNarrowTheChoicesWithinWhatTheUserMaySee(): void
+    {
+        $webId = $this->insertHost("{$this->tag}-web", $this->pollerId);
+        $grantedId = $this->insertService($webId, 'ping', displayName: 'Ping');
+        $hiddenId = $this->insertService($webId, 'disk');
+        $dbId = $this->insertHost("{$this->tag}-db", $this->pollerId);
+        $dbPingId = $this->insertService($dbId, 'ping');
+        $user = $this->loginAsCommentUser($this->connection, self::ACL_ACCESS_READ_WRITE, [self::COMMENT_SERVICES]);
+        $this->grantInAclCache($user['accessGroupId'], $webId, $grantedId);
+        $this->grantInAclCache($user['accessGroupId'], $dbId, $dbPingId);
+
+        $body = $this->request('GET', self::URI, ['query' => ['host_id' => (string) $webId, 'service_id' => (string) $grantedId]])->toArray();
+        self::assertResponseStatusCodeSame(200);
+        Assert::isList($body['member']);
+        Assert::allIsArray($body['member']);
+        self::assertSame([['host_id' => $webId, 'service_id' => $grantedId, 'name' => "{$this->tag}-web / Ping"]], array_map(
+            static fn (array $item): array => array_intersect_key($item, array_flip(['host_id', 'service_id', 'name'])),
+            $body['member'],
+        ));
+
+        // each id narrows on its own, and a service the user may not see, or asked on another host, is not found
+        self::assertSame([$grantedId], $this->serviceIds(['host_id' => (string) $webId]));
+        self::assertSame([$dbPingId], $this->serviceIds(['service_id' => (string) $dbPingId]));
+        self::assertSame([], $this->serviceIds(['host_id' => (string) $webId, 'service_id' => (string) $hiddenId]));
+        self::assertSame([], $this->serviceIds(['host_id' => (string) $dbId, 'service_id' => (string) $grantedId]));
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>}>
      */
     public static function provideBadParameters(): iterable
     {
         yield 'name without operator' => [['name' => 'web']];
+
+        yield 'host id not a positive integer' => [['host_id' => '0']];
+
+        yield 'service id not a positive integer' => [['service_id' => 'ping']];
 
         yield 'sort on an unknown field' => [['sort' => ['host_id' => 'asc']]];
     }
@@ -180,5 +211,21 @@ final class ListCommentServiceChoicesProviderTest extends ApiTestCase
         }
 
         return array_column($member, 'name');
+    }
+
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<int>
+     */
+    private function serviceIds(array $query): array
+    {
+        $body = $this->request('GET', self::URI, ['query' => $query])->toArray();
+        self::assertResponseStatusCodeSame(200);
+
+        /** @var list<array{service_id: int}> $member */
+        $member = $body['member'];
+
+        return array_column($member, 'service_id');
     }
 }

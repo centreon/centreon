@@ -1,8 +1,15 @@
-import { getRequestCalls, waitForRequest } from '@test-setup/api';
+import {
+  getRequestCalls,
+  interceptRequest,
+  Method,
+  waitForRequest
+} from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 
 import { labelServerUnreachable } from '../../shared/translatedLabels';
+import { getDowntimeEndpoint } from '../api/endpoints';
 import {
   labelCancelDowntime,
   labelCancelDowntimes,
@@ -278,6 +285,135 @@ export default () => {
       expect(
         await screen.findByRole('button', { name: 'Cancel (1)' })
       ).toBeInTheDocument();
+    });
+
+    it('cancels a downtime a recurrent schedule set, like any other', async () => {
+      await initializeListing();
+
+      await cancelFromRow('HTTP');
+      expect(
+        await screen.findByText(
+          'The downtime on web-01 / HTTP will be cancelled: alerts and notifications will no longer be suspended.'
+        )
+      ).toBeInTheDocument();
+      await confirm();
+
+      await waitForRequest('@cancelDowntime2');
+      expect(
+        await screen.findByText(labelCancellationRequested)
+      ).toBeInTheDocument();
+    });
+
+    it('cannot be closed while a cancellation is under way', async () => {
+      await initializeListing();
+
+      let answer = (): void => undefined;
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      interceptRequest(
+        Method.DELETE,
+        `**${getDowntimeEndpoint({ id: 1 })}`,
+        async () => {
+          await answered;
+
+          return new HttpResponse(null, { status: 202 });
+        },
+        'slowCancelDowntime1'
+      );
+
+      await cancelFromRow('Disk replacement');
+      await confirm();
+
+      const dialog = screen.getByRole('dialog');
+      await waitFor(() => {
+        expect(
+          within(dialog).getByRole('button', { name: labelKeep })
+        ).toBeDisabled();
+      });
+      expect(
+        within(dialog).queryByRole('button', { name: 'close' })
+      ).not.toBeInTheDocument();
+
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(
+        document.querySelector('.MuiDialog-container') as HTMLElement
+      );
+      // Given time to close, which it must not do.
+      await expect(
+        waitFor(
+          () => {
+            expect(
+              screen.queryByText(labelCancelDowntimeTitle)
+            ).not.toBeInTheDocument();
+          },
+          { timeout: 500 }
+        )
+      ).rejects.toThrow();
+
+      answer();
+
+      await waitForRequest('@slowCancelDowntime1');
+      await waitFor(() => {
+        expect(
+          screen.queryByText(labelCancelDowntimeTitle)
+        ).not.toBeInTheDocument();
+      });
+      expect(
+        await screen.findByText(labelCancellationRequested)
+      ).toBeInTheDocument();
+    });
+
+    it('keeps the dialog busy until every cancellation of the selection is answered', async () => {
+      await initializeListing();
+
+      // The first request answers last: the dialog must wait for it too.
+      let answerFirst = (): void => undefined;
+      const firstAnswered = new Promise<void>((resolve) => {
+        answerFirst = resolve;
+      });
+      interceptRequest(
+        Method.DELETE,
+        `**${getDowntimeEndpoint({ id: 1 })}`,
+        async () => {
+          await firstAnswered;
+
+          return new HttpResponse(null, { status: 202 });
+        },
+        'slowCancelDowntime1'
+      );
+
+      await selectRows(1, 2);
+      await userEvent.click(massCancelButton(2));
+      const dialog = await screen.findByRole('dialog');
+      const confirmButton = within(dialog).getByRole('button', {
+        name: labelCancelDowntimes
+      });
+      await userEvent.click(confirmButton);
+
+      await waitForRequest('@cancelDowntime2');
+      // Given time to re-enable, which it must not do.
+      await expect(
+        waitFor(
+          () => {
+            expect(confirmButton).toBeEnabled();
+          },
+          { timeout: 500 }
+        )
+      ).rejects.toThrow();
+
+      answerFirst();
+
+      await waitForRequest('@slowCancelDowntime1');
+      expect(
+        await screen.findByText(labelCancellationRequested)
+      ).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      // Both cancelled: they leave the selection.
+      expect(screen.getByLabelText('Select row 1')).not.toBeChecked();
+      expect(screen.getByLabelText('Select row 2')).not.toBeChecked();
     });
 
     it('shows the reason of a refusal with its quotes as written', async () => {

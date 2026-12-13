@@ -73,6 +73,12 @@ interface Props {
 
 type Target = { hostId: number; serviceId: number | null };
 
+interface AddFormDeepLinkState {
+  // A filter link is in the address, not applied yet: the listing would be
+  // asked for with the filters it is about to replace.
+  hasPendingFilterLink: boolean;
+}
+
 // Links from other pages, each read once then removed from the address, so
 // that a reload does not apply it again: `?mode=add` opens the add form, on
 // the resource it names if the user may see it, once the rights are known;
@@ -85,7 +91,7 @@ export const useAddFormDeepLink = ({
   labels,
   open,
   selectors
-}: Props): void => {
+}: Props): AddFormDeepLinkState => {
   const { t } = useTranslation();
   const { showWarningMessage } = useSnackbar();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -101,11 +107,17 @@ export const useAddFormDeepLink = ({
       ...(targetRef.current as Target)
     });
 
+  // Keyed by the ids looked up: another link followed while the first answer
+  // is still fresh must not be given it.
   const { fetchQuery: fetchHost } = useFetchQuery<ListingModel<SelectEntry>>({
     baseEndpoint: monitoringBaseEndpoint,
     decoder: namedChoicesDecoder,
     getEndpoint,
-    getQueryKey: () => ['deep-link-host', selectors.hosts],
+    getQueryKey: () => [
+      'deep-link-host',
+      selectors.hosts,
+      targetRef.current?.hostId ?? null
+    ],
     queryOptions: { enabled: false, suspense: false }
   });
   const { fetchQuery: fetchService } = useFetchQuery<ListingModel<SelectEntry>>(
@@ -113,7 +125,12 @@ export const useAddFormDeepLink = ({
       baseEndpoint: monitoringBaseEndpoint,
       decoder: serviceChoicesDecoder,
       getEndpoint,
-      getQueryKey: () => ['deep-link-service', selectors.services],
+      getQueryKey: () => [
+        'deep-link-service',
+        selectors.services,
+        targetRef.current?.hostId ?? null,
+        targetRef.current?.serviceId ?? null
+      ],
       queryOptions: { enabled: false, suspense: false }
     }
   );
@@ -235,4 +252,9 @@ export const useAddFormDeepLink = ({
     showWarningMessage,
     t
   ]);
+
+  return {
+    hasPendingFilterLink:
+      !!applyFilters && filterParameters.some((key) => searchParams.has(key))
+  };
 };

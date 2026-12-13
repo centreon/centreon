@@ -32,6 +32,9 @@ use App\Shared\Domain\Collection;
 
 final class FakeCommentRepository implements CommentRepository
 {
+    /** @var list<ActingUser> the actor of each findOne() call, in order */
+    public array $actors = [];
+
     /** @var array<int, Comment> the active comments findOne() and findAll() know, indexed by id */
     private array $stored = [];
 
@@ -57,6 +60,7 @@ final class FakeCommentRepository implements CommentRepository
 
     public function findOne(CommentId $id, ActingUser $actor): ?Comment
     {
+        $this->actors[] = $actor;
         if (! $actor->hasUnrestrictedResourceAccess() && isset($this->outOfRestrictedScope[$id->value])) {
             return null;
         }

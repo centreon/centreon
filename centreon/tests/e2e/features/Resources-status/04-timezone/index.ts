@@ -74,11 +74,6 @@ beforeEach(() => {
 
   cy.intercept({
     method: 'GET',
-    url: `${INTERCEPTORS.api.centreon_configuration_service}&action=list&e=enable&page_limit=60&page=1`
-  }).as('getServices');
-
-  cy.intercept({
-    method: 'GET',
     url: INTERCEPTORS.pages.time_zone
   }).as('getTimeZone');
 

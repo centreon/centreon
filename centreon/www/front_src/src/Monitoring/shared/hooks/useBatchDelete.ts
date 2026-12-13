@@ -18,7 +18,7 @@ const errorStatuses = [0, ...range(400, 600)];
 
 // Worth trying again: no answer, or the server failing. A refusal (403, 404,
 // 409) would be refused again.
-export const isRetryable = (statusCode: number): boolean =>
+const isRetryable = (statusCode: number): boolean =>
   statusCode === 0 || statusCode >= 500;
 
 interface Labels {
@@ -45,13 +45,12 @@ interface Props {
 interface UseBatchDeleteState {
   // Resolves with the ids whose request failed but may succeed if sent again.
   deleteItems: (ids: Array<number>) => Promise<Array<number>>;
-  isMutating: boolean;
 }
 
 // Sends a DELETE for each item, together, and reports the outcome of them all
-// at once: done when every request was accepted, partly done with the reason
-// of the first failure, or not done. A refused single item reports its reason
-// alone.
+// at once: done when every request was accepted, else partly done or not done,
+// with the distinct reasons of the failures, up to three of them and an
+// ellipsis for more. A refused single item reports its reason alone.
 export const useBatchDelete = ({
   getEndpoint,
   labels,
@@ -62,7 +61,7 @@ export const useBatchDelete = ({
   const { showErrorMessage, showSuccessMessage, showWarningMessage } =
     useSnackbar();
 
-  const { isMutating, mutateAsync } = useMutationQuery<object, { id: number }>({
+  const { mutateAsync } = useMutationQuery<object, { id: number }>({
     baseEndpoint: monitoringBaseEndpoint,
     getEndpoint,
     httpCodesBypassErrorSnackbar: errorStatuses,
@@ -137,5 +136,5 @@ export const useBatchDelete = ({
       .map(({ id }) => id);
   };
 
-  return { deleteItems, isMutating };
+  return { deleteItems };
 };

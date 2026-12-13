@@ -1,6 +1,9 @@
 import type { TFunction } from 'i18next';
 
-import { labelRequired } from '../../shared/translatedLabels';
+import {
+  labelCommentTooLong,
+  labelRequired
+} from '../../shared/translatedLabels';
 import type { DowntimeFormValues } from '../models';
 import {
   labelDurationFitsWindow,
@@ -8,6 +11,7 @@ import {
   labelEndAfterStart,
   labelEndBefore2100,
   labelEndInFuture,
+  labelInvalidDate,
   labelTargetsRequired
 } from '../translatedLabels';
 import { getValidationSchema } from './useValidationSchema';
@@ -122,5 +126,28 @@ describe('getValidationSchema', () => {
 
   it('asks for a comment', async () => {
     expect(await errorsOf(values({ comment: '   ' }))).toContain(labelRequired);
+  });
+
+  it('takes a comment up to 4096 characters, as the API counts them', async () => {
+    expect(await errorsOf(values({ comment: 'é'.repeat(4096) }))).toEqual([]);
+    expect(await errorsOf(values({ comment: 'é'.repeat(4097) }))).toContain(
+      labelCommentTooLong
+    );
+    // Counted once trimmed, as sent.
+    expect(
+      await errorsOf(values({ comment: ` ${'a'.repeat(4096)} ` }))
+    ).toEqual([]);
+  });
+
+  it('refuses a date it cannot read, saying so rather than asking for one', async () => {
+    const errors = await errorsOf(
+      values({ startTime: new Date('not a date') })
+    );
+
+    expect(errors).toContain(labelInvalidDate);
+    expect(errors).not.toContain(labelRequired);
+    expect(
+      await errorsOf(values({ endTime: new Date('not a date') }))
+    ).toContain(labelInvalidDate);
   });
 });

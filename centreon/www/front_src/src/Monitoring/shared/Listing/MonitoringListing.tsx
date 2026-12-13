@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 
 import { labelSelectAtLeastOneColumn } from '../translatedLabels';
 
-export interface ListingAtoms<Item, SortField extends string> {
+interface ListingAtoms<Item, SortField extends string> {
   limitAtom: PrimitiveAtom<number>;
   pageAtom: PrimitiveAtom<number>;
   selectedAtom: PrimitiveAtom<Array<Item>>;
