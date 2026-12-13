@@ -227,7 +227,7 @@ When('the user adds a comment to a configured passive service', () => {
       cy.visit(`/centreon/${String(href).replace(/^\.\//, '')}`);
     });
   cy.url().should('include', '/centreon/monitoring/comments');
-  cy.get('textarea[name="text"]').should('be.visible').type(link);
+  cy.get('textarea[data-testid="Comment"]').should('be.visible').type(link);
   cy.get('[data-testid="submit-comment"]').click();
 });
 
