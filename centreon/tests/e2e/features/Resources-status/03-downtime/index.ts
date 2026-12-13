@@ -224,18 +224,45 @@ Given('a resource is in downtime', () => {
 });
 
 Given('that you have to go to the downtime page', () => {
-  cy.visit(PAGES.monitoring.downtimesLegacy);
+  cy.visit(PAGES.monitoring.downtimes);
 });
 
+// The downtimes page is a React page: its listing is in the page, not in a legacy iframe.
+const downtimeRowCheckbox = (name: string): Cypress.Chainable =>
+  cy.contains('tr, [role="row"]', name).find('input[type="checkbox"]').first();
+
+// The engine applies a cancellation asynchronously: reload until the rows are
+// gone. Absence only counts on a loaded listing: rows that can be selected, or
+// the empty state.
+const waitUntilNotListed = (names: Array<string>): void => {
+  cy.waitUntil(
+    () =>
+      cy
+        .get('body')
+        .should(($body) => {
+          const hasRows =
+            $body.find('table tbody tr input[type="checkbox"]').length > 0;
+          const isEmpty = $body.text().includes('No downtime scheduled');
+          expect(hasRows || isEmpty, 'the listing is loaded').to.eq(true);
+        })
+        .then(($body) => {
+          const listing = $body.find('table, [role="table"]').text();
+          const isGone = names.every((name) => !listing.includes(name));
+          if (!isGone) {
+            cy.reload();
+          }
+
+          return isGone;
+        }),
+    {
+      interval: 5000,
+      timeout: 30000
+    }
+  );
+};
+
 When('I search for the resource currently "In Downtime" in the list', () => {
-  cy.wait('@getTimeZone').then(() => {
-    cy.getIframeBody()
-      .contains(serviceInDtName)
-      .parent()
-      .parent()
-      .find('input[type="checkbox"]:first')
-      .as('serviceInDT');
-  });
+  downtimeRowCheckbox(serviceInDtName).as('serviceInDT');
 });
 
 Then('the user starts downtime configuration on the resource', () => {
@@ -244,36 +271,15 @@ Then('the user starts downtime configuration on the resource', () => {
 });
 
 Then('the user cancels the downtime configuration', () => {
-  cy.getIframeBody().find('form input[name="submit2"]').as('cancelButton');
-
-  cy.window().then((win) => {
-    cy.stub(win, 'confirm').returns(true);
-  });
-
-  cy.get('@cancelButton').first().click();
+  cy.get('[data-testid="cancel-downtimes"]').click();
+  // the cancellation is confirmed in a dialog first
+  cy.get('[role="dialog"]')
+    .contains('button', /^Cancel downtimes?$/)
+    .click();
 });
 
 Then('the line disappears from the listing', () => {
-  cy.wait('@getTimeZone');
-  cy.waitUntil(
-    () => {
-      cy.getIframeBody().find('input[name="SearchB"]').click();
-      cy.wait('@getTimeZone');
-
-      return cy
-        .getIframeBody()
-        .find('.ListTable tr:not(.ListHeader)')
-        .first()
-        .children()
-        .then((val) => {
-          return val.text().trim() === 'No downtime scheduled';
-        });
-    },
-    {
-      interval: 5000,
-      timeout: 15000
-    }
-  );
+  waitUntilNotListed([serviceInDtName]);
 });
 
 Then('the user goes to the Resource Status page', () => {
@@ -351,21 +357,8 @@ Given('multiple resources are in downtime', () => {
 });
 
 When('I search for the resources currently "In Downtime" in the list', () => {
-  cy.wait('@getTimeZone').then(() => {
-    cy.getIframeBody()
-      .contains(serviceInDtName)
-      .parent()
-      .parent()
-      .find('input[type="checkbox"]:first')
-      .as('serviceInDT');
-
-    cy.getIframeBody()
-      .contains(secondServiceInDtName)
-      .parent()
-      .parent()
-      .find('input[type="checkbox"]:first')
-      .as('secondServiceInDT');
-  });
+  downtimeRowCheckbox(serviceInDtName).as('serviceInDT');
+  downtimeRowCheckbox(secondServiceInDtName).as('secondServiceInDT');
 });
 
 Then('the user starts downtime configuration on the resources', () => {
@@ -377,26 +370,7 @@ Then('the user starts downtime configuration on the resources', () => {
 });
 
 Then('the lines disappears from the listing', () => {
-  cy.wait('@getTimeZone');
-  cy.waitUntil(
-    () => {
-      cy.getIframeBody().find('input[name="SearchB"]').click();
-      cy.wait('@getTimeZone');
-
-      return cy
-        .getIframeBody()
-        .find('.ListTable tr:not(.ListHeader)')
-        .first()
-        .children()
-        .then((val) => {
-          return val.text().trim() === 'No downtime scheduled';
-        });
-    },
-    {
-      interval: 5000,
-      timeout: 15000
-    }
-  );
+  waitUntilNotListed([serviceInDtName, secondServiceInDtName]);
 });
 
 Then('the resources should not be in Downtime anymore', () => {

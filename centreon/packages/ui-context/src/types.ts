@@ -158,4 +158,5 @@ export interface UserPermissions {
   manage_miscellaneous_commands: boolean;
   create_edit_poller_cfg: boolean;
   monitoring_comment_write?: boolean;
+  monitoring_downtime_write?: boolean;
 }

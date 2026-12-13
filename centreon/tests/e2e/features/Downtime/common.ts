@@ -120,8 +120,10 @@ const isoDateInTz = (date: Date): string =>
  *  - one  -> the normal case.
  *  - two  -> fall-back repeated hour; `prefer` picks which one: 'earlier' (first
  *            occurrence, larger UTC offset) or 'later' (second, smaller offset).
- * The engine opens a downtime on the earlier occurrence and closes it on the
- * later one, so resolve a start with 'earlier' and an end with 'later'.
+ * The recurrent downtimes cron (the engine) opens a downtime on the earlier
+ * occurrence and closes it on the later one: resolve its start with 'earlier'
+ * and its end with 'later'. The form of the Downtimes page resolves a repeated
+ * time to its first occurrence: resolve both ends of a realtime case 'earlier'.
  */
 const clockTimeToInstant = (
   year: number,
@@ -182,8 +184,8 @@ const clockTimeToInstant = (
 
 // --- Test cases ------------------------------------------------------------
 
-// Realtime downtimes scheduled directly from the form (MON-164065).
-// DST contract enforced by centreonExternalCommand::getDowntimeTimestampFromDate.
+// Realtime downtimes scheduled from the form of the Downtimes page, which
+// turns the wall-clock times typed in the user's timezone into instants.
 const realtimeCases: Record<string, DstCase> = {
   fullFall: {
     end: { dayOffset: 0, time: '24:00' },
@@ -205,6 +207,8 @@ const realtimeCases: Record<string, DstCase> = {
     start: { dayOffset: 0, time: '00:00' },
     transition: 'spring'
   },
+  // The two gap cases describe the legacy form, which clamped or refused a time
+  // in the gap: their scenarios are ignored, see the feature file.
   insideGap: {
     end: { dayOffset: 0, time: '02:33' },
     expected: null,
@@ -435,6 +439,85 @@ const scheduledWindowFor = (
   return { end: parsedEnd, start: parsedStart };
 };
 
+interface DowntimeForm {
+  hostId: number;
+  serviceId: number;
+  /** "<host name> / <service description>", as the deep link names the service */
+  name: string;
+  /** absolute instants, in seconds, typed in the Europe/Paris timezone of the user */
+  start: number;
+  end: number;
+  /** seconds, for a flexible downtime; a fixed one when left out */
+  flexibleDuration?: number;
+}
+
+const pad = (value: number): string => String(value).padStart(2, '0');
+
+// An instant as the Downtimes page's date picker shows it in timezone,
+// `MM/DD/YYYY hh:mm AM`.
+const pickerDate = (seconds: number): string => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    day: '2-digit',
+    hour: '2-digit',
+    hour12: false,
+    minute: '2-digit',
+    month: '2-digit',
+    timeZone: timezone,
+    year: 'numeric'
+  })
+    .formatToParts(new Date(seconds * 1000))
+    .reduce(
+      (acc, part) => ({ ...acc, [part.type]: part.value }),
+      {} as Record<string, string>
+    );
+  // hour12:false can format midnight as "24" in some engines; normalise to 0.
+  const hours = Number(parts.hour) % 24;
+
+  return `${parts.month}/${parts.day}/${parts.year} ${pad(hours % 12 || 12)}:${parts.minute} ${hours < 12 ? 'AM' : 'PM'}`;
+};
+
+// The picker takes a date pasted over its whole value, as a user would paste it.
+const pasteDate = (label: string, value: string): void => {
+  cy.get(`input[data-testid="${label}"]`)
+    .click()
+    .type('{selectall}')
+    .trigger('paste', { clipboardData: { getData: () => value } });
+  cy.get(`input[data-testid="${label}"]`).should('have.value', value);
+};
+
+// Schedules a downtime on the service through the add form of the Downtimes
+// page, opened on the service by its deep link: the page sends the dates
+// picked with the offset of the user's timezone (web -> gorgone -> engine).
+const scheduleDowntimeThroughForm = ({
+  hostId,
+  serviceId,
+  name,
+  start,
+  end,
+  flexibleDuration
+}: DowntimeForm): void => {
+  cy.visit(
+    `/centreon/monitoring/downtimes?mode=add&host_id=${hostId}&service_id=${serviceId}&name=${encodeURIComponent(name)}`
+  );
+  cy.get('[data-testid="submit-downtime"]').should('be.visible');
+
+  pasteDate('Start', pickerDate(start));
+  pasteDate('End', pickerDate(end));
+
+  if (flexibleDuration !== undefined) {
+    cy.contains('button', 'Flexible').click();
+    cy.get('[data-testid="Unit"]').click();
+    cy.contains('[role="option"]', 'Seconds').click();
+    cy.get('input[data-testid="Duration"]')
+      .clear()
+      .type(String(flexibleDuration));
+  }
+
+  cy.get('[data-testid="submit-downtime"]').should('be.enabled').click();
+  // the form closes once the API has accepted the downtime
+  cy.get('[data-testid="submit-downtime"]').should('not.exist');
+};
+
 export {
   centralHost,
   downtimeLifecycleQuery,
@@ -446,6 +529,7 @@ export {
   readEmittedDowntimeCommands,
   realtimeCases,
   recurrentCases,
+  scheduleDowntimeThroughForm,
   scheduledWindowFor,
   transitionDay
 };

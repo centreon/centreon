@@ -109,12 +109,12 @@ $normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &
 };
 
 /**
- * Serves Monitoring > Downtimes > Comments with its React page. It keeps topology_page 21002, so the menu access
- * rights granted on it still apply. Idempotent: it only sets the row to what it must be.
+ * Serves a menu entry with its React page. It keeps its topology_page, so the menu access rights granted on it still
+ * apply. Idempotent: it only sets the row to what it must be.
  */
-$switchCommentsPageToReact = function () use ($pearDB, &$errorMessage, $version): void {
-    $errorMessage = 'Unable to switch the Comments menu to its React page';
-    LoggerUpgrade::create()->info($version, 'Switching the Monitoring > Downtimes > Comments menu to its React page');
+$switchPageToReact = function (int $page, string $url, string $label) use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = "Unable to switch the {$label} menu to its React page";
+    LoggerUpgrade::create()->info($version, "Switching the {$label} menu to its React page");
 
     $switchedCount = $pearDB->update(
         $pearDB->createQueryBuilder()
@@ -126,15 +126,15 @@ $switchCommentsPageToReact = function () use ($pearDB, &$errorMessage, $version)
             ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
             ->getQuery(),
         QueryParameters::create([
-            QueryParameter::string('url', '/monitoring/comments'),
+            QueryParameter::string('url', $url),
             QueryParameter::string('isReact', '1'),
             QueryParameter::string('show', '1'),
-            QueryParameter::int('page', 21002),
+            QueryParameter::int('page', $page),
         ])
     );
 
     if ($switchedCount > 0) {
-        LoggerUpgrade::create()->info($version, 'Switched the Comments menu to its React page');
+        LoggerUpgrade::create()->info($version, "Switched the {$label} menu to its React page");
 
         return;
     }
@@ -146,13 +146,13 @@ $switchCommentsPageToReact = function () use ($pearDB, &$errorMessage, $version)
             ->from('topology')
             ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
             ->getQuery(),
-        QueryParameters::create([QueryParameter::int('page', 21002)])
+        QueryParameters::create([QueryParameter::int('page', $page)])
     ) !== false;
 
     if ($isMenuPresent) {
-        LoggerUpgrade::create()->info($version, 'The Comments menu is already served by its React page');
+        LoggerUpgrade::create()->info($version, "The {$label} menu is already served by its React page");
     } else {
-        LoggerUpgrade::create()->warning($version, 'The Comments menu is missing: it was not switched to its React page');
+        LoggerUpgrade::create()->warning($version, "The {$label} menu is missing: it was not switched to its React page");
     }
 };
 
@@ -177,7 +177,8 @@ try {
     $normalizeGeoCoords('hostgroup', 'hg_id');
     $normalizeGeoCoords('servicegroup', 'sg_id');
     $normalizeGeoCoords('meta_service', 'meta_id');
-    $switchCommentsPageToReact();
+    $switchPageToReact(21002, '/monitoring/comments', 'Monitoring > Downtimes > Comments');
+    $switchPageToReact(21001, '/monitoring/downtimes', 'Monitoring > Downtimes > Downtimes');
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();

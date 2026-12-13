@@ -5,49 +5,38 @@ import { PAGES } from 'fixtures/shared/constants/pages';
 import {
   centralHost,
   expectedSeconds,
-  formDate,
   latestDowntimeQuery,
   monitoredServiceQuery,
   realtimeCases,
+  scheduleDowntimeThroughForm,
   transitionDay
 } from '../common';
 
 interface ResolvedService {
   hostId: number;
   serviceId: number;
+  serviceDescription: string;
 }
 
 let service: ResolvedService;
 let appliedKey: string;
 
+// The case's wall-clock times are typed in the form of the Downtimes page, in
+// the Europe/Paris timezone of the user: the page sends them with their offset.
+// The form resolves a repeated wall-clock time (fall back) to its first
+// occurrence, for the start as for the end: both are resolved 'earlier'.
 const applyRealtimeDowntime = (key: string): void => {
   appliedKey = key;
   const { transition, start, end } = realtimeCases[key];
   const day = transitionDay(transition);
 
-  cy.visit(
-    `${PAGES.monitoring.downtimesLegacy}&o=a&host_id=${service.hostId}&service_id=${service.serviceId}`
-  );
-  cy.waitForElementInIframe('#main-content', 'input[name="start_time"]');
-
-  cy.getIframeBody()
-    .find('input[name="start"]')
-    .clear()
-    .type(formDate(day, start.dayOffset));
-  cy.getIframeBody().find('input[name="start_time"]').clear().type(start.time);
-  cy.getIframeBody()
-    .find('input[name="end"]')
-    .clear()
-    .type(formDate(day, end.dayOffset));
-  cy.getIframeBody().find('input[name="end_time"]').clear().type(end.time);
-
-  // Guard: the datepicker JS can silently recompute end_time from the duration.
-  // Fail loudly if our value was overwritten rather than submit wrong data.
-  cy.getIframeBody()
-    .find('input[name="end_time"]')
-    .should('have.value', end.time);
-
-  cy.getIframeBody().find('input[name="submitA"]').click();
+  scheduleDowntimeThroughForm({
+    end: expectedSeconds(day, end, 'earlier'),
+    hostId: service.hostId,
+    name: `${centralHost} / ${service.serviceDescription}`,
+    serviceId: service.serviceId,
+    start: expectedSeconds(day, start, 'earlier')
+  });
 };
 
 beforeEach(() => {
@@ -57,10 +46,6 @@ beforeEach(() => {
   cy.intercept({ method: 'GET', url: INTERCEPTORS.api.navigation_list }).as(
     'getNavigationList'
   );
-
-  // The legacy downtime form alert()s when its moment.js (browser TZ) treats the
-  // DST wall-clock time as inconsistent. Accept it deterministically.
-  cy.on('window:alert', () => true);
 });
 
 // NB: the slash in "Europe/Paris" must be escaped — in a Cucumber Expression an
@@ -89,6 +74,7 @@ Given('a passive service is monitored', () => {
 
     service = {
       hostId: Number(rows[0].host_id),
+      serviceDescription: String(rows[0].service_description),
       serviceId: Number(rows[0].service_id)
     };
   });
@@ -145,10 +131,10 @@ Then(
       }
     );
 
-    // UI check: the scheduled downtime is visible in the monitoring list.
-    cy.visit(PAGES.monitoring.downtimesLegacy);
-    cy.waitForElementInIframe('#main-content', 'table');
-    cy.getIframeBody().contains('td', centralHost).should('be.visible');
+    // UI check: the scheduled downtime is visible in the monitoring list, a
+    // React page whose listing is in the page, not in a legacy iframe.
+    cy.visit(PAGES.monitoring.downtimes);
+    cy.contains('tr, [role="row"]', centralHost).should('be.visible');
   }
 );
 
@@ -167,9 +153,8 @@ Then('the downtime is not scheduled', () => {
   });
 
   // UI check: the monitoring list confirms nothing was scheduled.
-  cy.visit(PAGES.monitoring.downtimesLegacy);
-  cy.waitForElementInIframe('#main-content', 'table');
-  cy.getIframeBody().contains('No downtime scheduled').should('be.visible');
+  cy.visit(PAGES.monitoring.downtimes);
+  cy.contains('No downtime scheduled').should('be.visible');
 });
 
 afterEach(() => {

@@ -397,100 +397,83 @@ Then(
   }
 );
 
+// The time of day ("2:30 PM" or "14:30") a field or a listing row shows first.
+const firstTimeOf = (text: string): string => {
+  const [time] = text.match(/\d{1,2}:\d{2}(\s?[AP]M)?/i) ?? [''];
+
+  return time;
+};
+
 When('the user creates a downtime on a resource in Monitoring>Downtime', () => {
+  // The Downtimes page is a React page: its add form opens on a resource from a deep link.
+  cy.requestOnDatabase({
+    database: 'centreon_storage',
+    query: `SELECT s.host_id, s.service_id, h.name AS host_name FROM services s INNER JOIN hosts h ON h.host_id = s.host_id WHERE s.description = '${serviceInDtName}' AND s.enabled = 1 LIMIT 1`
+  }).then(([rows]) => {
+    const {
+      host_id: hostId,
+      service_id: serviceId,
+      host_name: hostName
+    } = rows[0];
+
+    cy.visit(
+      `${PAGES.monitoring.downtimes}?mode=add&host_id=${hostId}&service_id=${serviceId}&name=${encodeURIComponent(`${hostName} / ${serviceInDtName}`)}`
+    );
+  });
+
+  // The form starts the downtime now, in the timezone of the user.
   cy.waitUntil(
-    () => {
-      cy.visit('/centreon/main.php?p=21001&o=a'); // add downtime page
-
-      cy.wait(['@getTimeZone', '@getUserParameters']);
-
-      cy.get('iframe#main-content')
-        .its('0.contentDocument.body')
-        .find('tr#host_input .select2-container')
-        .should('be.visible');
-
-      return cy
+    () =>
+      cy
         .getTimeFromHeader()
-        .then((headerTime) => {
-          return cy
-            .get('iframe#main-content')
-            .its('0.contentDocument.body')
-            .find('input[name="start_time"]')
+        .then((headerTime) =>
+          cy
+            .get('input[data-testid="Start"]')
             .invoke('val')
-            .then((text) => {
-              return cy.wrap(
+            .then((value) =>
+              cy.wrap(
                 calculateMinuteInterval(
-                  convert12hFormatToDate(String(text)),
+                  convert12hFormatToDate(firstTimeOf(String(value))),
                   convert12hFormatToDate(headerTime)
                 )
-              );
-            });
-        })
-        .then((interval) => interval <= 2);
-    },
+              )
+            )
+        )
+        .then((interval) => interval <= 2),
     {
       errorMsg: 'Downtime start time is not equal to header time',
       timeout: 30000
     }
   );
 
-  cy.get('iframe#main-content')
-    .its('0.contentDocument.body')
-    .find('label[for="service"]')
-    .click();
-
-  cy.getIframeBody()
-    .find('tr#service_input .select2-container')
-    .should('be.visible')
-    .click();
-
-  cy.wait('@getServices');
-
-  cy.getIframeBody()
-    .find('ul[id="select2-service_id-results"] li')
-    .contains(serviceInDtName)
-    .eq(0)
-    .click();
-
-  cy.getIframeBody()
-    .find('input[name="submitA"]')
-    .eq(0)
-    .contains('Save')
-    .click();
-
-  cy.wait('@getTimeZone');
-
-  cy.url().should('match', /p=21001$/);
+  cy.get('[data-testid="submit-downtime"]').click();
+  cy.get('[data-testid="submit-downtime"]').should('not.exist');
 });
 
 Then(
   'date and time fields should be based on the custom timezone of the user in Monitoring>Downtime',
   () => {
+    // The engine applies the downtime asynchronously: reload until it is listed.
     cy.waitUntil(
-      () => {
-        cy.reload().wait(['@getTimeZone', '@getUserParameters']);
+      () =>
+        cy.get('body').then(($body) => {
+          const isListed = $body
+            .find('table, [role="table"]')
+            .text()
+            .includes(serviceInDtName);
+          if (!isListed) {
+            cy.reload();
+          }
 
-        return cy
-          .get('iframe#main-content')
-          .its('0.contentDocument.body')
-          .find('.ListTable tr:not(.ListHeader)')
-          .first()
-          .children()
-          .then((val) => {
-            return val.text().trim() !== 'No downtime scheduled';
-          });
-      },
-      {
-        timeout: 15000
-      }
+          return isListed;
+        }),
+      { interval: 5000, timeout: 30000 }
     );
 
-    cy.get('iframe#main-content')
-      .its('0.contentDocument.body')
-      .find('.ListTable td.isTimestamp')
-      .contains(/\d+:\d+/)
-      .then((el) => {
-        const downtimeStartTime = el.text().trim();
+    cy.contains('tr, [role="row"]', serviceInDtName)
+      .invoke('text')
+      .then((rowText) => {
+        const downtimeStartTime = firstTimeOf(rowText);
 
         cy.getTimeFromHeader().then((localTime: string) => {
           cy.log(`Downtime start time : ${downtimeStartTime}`);
@@ -498,7 +481,7 @@ Then(
           expect(
             calculateMinuteInterval(
               convert12hFormatToDate(localTime),
-              new Date(downtimeStartTime)
+              convert12hFormatToDate(downtimeStartTime)
             )
           ).to.be.lte(2);
         });
