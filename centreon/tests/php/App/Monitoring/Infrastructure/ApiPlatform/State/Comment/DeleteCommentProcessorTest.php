@@ -150,6 +150,19 @@ final class DeleteCommentProcessorTest extends ApiTestCase
         self::assertSame([], $this->centcoreEntries());
     }
 
+    public function testAnIdBeyondTheIntegerRangeIsNotFound(): void
+    {
+        $this->login();
+
+        // one above PHP_INT_MAX, then far beyond it
+        $this->request('DELETE', self::URI . '9223372036854775808');
+        self::assertResponseStatusCodeSame(404);
+
+        $this->request('DELETE', self::URI . str_repeat('9', 40));
+        self::assertResponseStatusCodeSame(404);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
     public function testACommentOutsideTheScopeOfARestrictedUserIsNotFound(): void
     {
         $commentId = $this->insertComment($this->hostId, $this->serviceId);

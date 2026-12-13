@@ -31,7 +31,6 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class CommentTargetInput
 {
     public function __construct(
-        #[Assert\NotNull]
         #[Assert\Positive]
         public int $hostId,
 

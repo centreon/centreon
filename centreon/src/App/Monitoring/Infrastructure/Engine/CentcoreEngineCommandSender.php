@@ -25,13 +25,14 @@ namespace App\Monitoring\Infrastructure\Engine;
 
 use App\Monitoring\Domain\Exception\EngineCommandsNotSentException;
 use App\Monitoring\Domain\Exception\UnaddressableResourceException;
+use App\Monitoring\Domain\Exception\UnwritableEngineCommandException;
 use App\Monitoring\Domain\Model\Comment\CommentText;
 use App\Monitoring\Domain\Model\Resource\MonitoredResource;
 use App\Monitoring\Domain\Service\EngineCommandSenderInterface;
 use App\Shared\Domain\Collection;
 use Psr\Clock\ClockInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Webmozart\Assert\Assert;
 
 /**
  * Hands external commands to Gorgone through the centcore directory, as legacy does: Gorgone reads every file
@@ -47,13 +48,18 @@ final readonly class CentcoreEngineCommandSender implements EngineCommandSenderI
         #[Autowire(env: '_CENTREON_VARLIB_')]
         private string $varLibDirectory,
         private ClockInterface $clock,
+        private LoggerInterface $logger,
     ) {
     }
 
     public function addComments(Collection $resources, string $author, CommentText $text, bool $persistent): void
     {
-        // The author is a field of the command: a semicolon would shift the fields after it.
+        // The author is a field of the command: a semicolon would shift the fields after it, and a control
+        // character would end the line.
         $author = str_replace(';', ' ', $author);
+        if (! CommentText::isSingleLine($author)) {
+            throw UnwritableEngineCommandException::author();
+        }
         $lines = [];
         foreach ($resources as $resource) {
             $lines[] = $this->line(
@@ -111,7 +117,9 @@ final readonly class CentcoreEngineCommandSender implements EngineCommandSenderI
         $line = sprintf('EXTERNALCMD:%d:[%d] %s', $pollerId, $this->clock->now()->getTimestamp(), implode(';', $fields));
 
         // A control character would end the line early, and what follows would be read as another command.
-        Assert::true(CommentText::isSingleLine($line), 'An external command must hold on one line.');
+        if (! CommentText::isSingleLine($line)) {
+            throw UnwritableEngineCommandException::command();
+        }
 
         return $line;
     }
@@ -127,22 +135,20 @@ final readonly class CentcoreEngineCommandSender implements EngineCommandSenderI
 
         $directory = $this->varLibDirectory . '/centcore';
         if (! is_dir($directory) || ! is_writable($directory)) {
-            throw new EngineCommandsNotSentException(sprintf('The centcore directory %s is not writable.', $directory));
+            $this->fail($directory, 'not a writable directory');
         }
 
         $name = 'external-cmd-' . str_replace('.', '', sprintf('%.6F', microtime(true))) . '-' . bin2hex(random_bytes(4));
         $temporaryFile = $directory . '/.' . $name . '.tmp';
+        error_clear_last();
         try {
             if (file_put_contents($temporaryFile, implode("\n", $lines) . "\n", LOCK_EX) === false
                 || ! rename($temporaryFile, $directory . '/' . $name . '.cmd')
             ) {
-                throw new EngineCommandsNotSentException(sprintf('The commands could not be written to %s.', $directory));
+                $this->fail($directory, error_get_last()['message'] ?? 'unknown error');
             }
         } catch (\ErrorException $exception) {
-            throw new EngineCommandsNotSentException(
-                sprintf('The commands could not be written to %s.', $directory),
-                previous: $exception,
-            );
+            $this->fail($directory, $exception->getMessage(), $exception);
         } finally {
             if (is_file($temporaryFile)) {
                 try {
@@ -152,5 +158,18 @@ final readonly class CentcoreEngineCommandSender implements EngineCommandSenderI
                 }
             }
         }
+    }
+
+    /**
+     * The caller is told nothing was sent; where and why stays in the logs, as the message reaches the API.
+     */
+    private function fail(string $directory, string $reason, ?\Throwable $previous = null): never
+    {
+        $this->logger->error('The engine commands could not be written to the centcore directory: none was sent.', [
+            'directory' => $directory,
+            'reason' => $reason,
+        ]);
+
+        throw new EngineCommandsNotSentException($previous);
     }
 }

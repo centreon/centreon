@@ -126,7 +126,7 @@ final class AddCommentsCommandHandlerTest extends TestCase
 
     public function testAnEngineFailureReachesTheCaller(): void
     {
-        $this->engineCommandSender->exception = new EngineCommandsNotSentException('centcore is not writable');
+        $this->engineCommandSender->exception = new EngineCommandsNotSentException();
 
         $this->expectException(EngineCommandsNotSentException::class);
 

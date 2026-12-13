@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Monitoring\Infrastructure\ApiPlatform;
 
 use Doctrine\DBAL\Connection;
+use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\Filesystem\Filesystem;
 use Webmozart\Assert\Assert;
 
@@ -42,6 +43,9 @@ trait CommentsApiTestTrait
     private const COMMENT_HOSTS = 'host_comment';
     private const COMMENT_SERVICES = 'service_comment';
 
+    // the session cookie of the mock session storage the test kernel uses
+    private const SESSION_COOKIE_NAME = 'MOCKSESSID';
+
     /**
      * _CENTREON_VARLIB_ as found in the ENV and SERVER superglobals before useTemporaryVarLibDirectory().
      *
@@ -52,22 +56,25 @@ trait CommentsApiTestTrait
     private ?string $varLibDirectory = null;
 
     /**
-     * Logs in a new non-admin user whose only Access Group holds the Comments page, with the given access right,
-     * and the given action rules.
+     * Logs in, with an API token, a new non-admin user whose only Access Group holds the Comments page, with the
+     * given access right, and the given action rules.
      *
      * @param ?int $accessRight null for no page at all
      * @param list<string> $actions the action rules, e.g. host_comment
+     * @param bool $reachApiRealtime the contact's "Reach API Realtime" right, needed by a call with a token
      *
-     * @return array{alias: string, accessGroupId: int} the Access Group the ACL cache rows are granted to
+     * @return array{alias: string, contactId: int, accessGroupId: int} the Access Group the ACL cache rows are granted to
      */
-    private function loginAsCommentUser(Connection $connection, ?int $accessRight, array $actions = []): array
+    private function loginAsCommentUser(Connection $connection, ?int $accessRight, array $actions = [], bool $reachApiRealtime = true): array
     {
         $alias = 'cmt' . bin2hex(random_bytes(6));
         self::createApiUser($connection, $alias, admin: false);
         $contactId = $connection->fetchOne('SELECT contact_id FROM contact WHERE contact_alias = :alias', ['alias' => $alias]);
         Assert::integerish($contactId);
+        $connection->update('contact', ['reach_api_rt' => $reachApiRealtime ? 1 : 0], ['contact_id' => (int) $contactId]);
 
         $connection->insert('acl_groups', ['acl_group_name' => "group-{$alias}", 'acl_group_alias' => "group-{$alias}", 'acl_group_activate' => '1']);
+
         $accessGroupId = (int) $connection->lastInsertId();
         $connection->insert('acl_group_contacts_relations', ['acl_group_id' => $accessGroupId, 'contact_contact_id' => (int) $contactId]);
 
@@ -97,7 +104,34 @@ trait CommentsApiTestTrait
 
         $this->login($alias);
 
-        return ['alias' => $alias, 'accessGroupId' => $accessGroupId];
+        return ['alias' => $alias, 'contactId' => (int) $contactId, 'accessGroupId' => $accessGroupId];
+    }
+
+    /**
+     * Swaps the API token of the logged-in user for a web interface session, as the login page opens one: the
+     * requests sent with the returned headers are authenticated by the session cookie alone.
+     *
+     * @return array{Cookie: string} the headers to send
+     */
+    private function switchToWebSession(Connection $connection, int $contactId): array
+    {
+        $this->logout();
+
+        $sessionId = bin2hex(random_bytes(16));
+        $connection->insert('security_token', ['token' => $sessionId, 'creation_date' => time(), 'expiration_date' => time() + 3600]);
+        $connection->insert('security_authentication_tokens', [
+            'token' => $sessionId,
+            'provider_token_id' => (int) $connection->lastInsertId(),
+            'provider_configuration_id' => 1,
+            'user_id' => $contactId,
+            'is_revoked' => 0,
+        ]);
+        $connection->insert('session', ['session_id' => $sessionId, 'user_id' => $contactId, 'last_reload' => time(), 'ip_address' => '127.0.0.1']);
+
+        // the session is read from the cookie jar, the authenticator only checks a Cookie header is sent
+        self::getClient()?->getCookieJar()->set(new Cookie(self::SESSION_COOKIE_NAME, $sessionId));
+
+        return ['Cookie' => self::SESSION_COOKIE_NAME . '=' . $sessionId];
     }
 
     /**

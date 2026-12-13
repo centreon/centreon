@@ -25,6 +25,7 @@ namespace App\Monitoring\Domain\Service;
 
 use App\Monitoring\Domain\Exception\EngineCommandsNotSentException;
 use App\Monitoring\Domain\Exception\UnaddressableResourceException;
+use App\Monitoring\Domain\Exception\UnwritableEngineCommandException;
 use App\Monitoring\Domain\Model\Comment\Comment;
 use App\Monitoring\Domain\Model\Comment\CommentText;
 use App\Monitoring\Domain\Model\Resource\MonitoredResource;
@@ -40,6 +41,7 @@ interface EngineCommandSenderInterface
      * @param Collection<MonitoredResource> $resources
      *
      * @throws UnaddressableResourceException when the name of a resource cannot be written in a command
+     * @throws UnwritableEngineCommandException when the author cannot be written in a command
      * @throws EngineCommandsNotSentException
      */
     public function addComments(Collection $resources, string $author, CommentText $text, bool $persistent): void;

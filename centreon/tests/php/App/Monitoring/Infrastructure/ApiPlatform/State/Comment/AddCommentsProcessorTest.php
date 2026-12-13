@@ -203,6 +203,69 @@ final class AddCommentsProcessorTest extends ApiTestCase
         self::assertSame([], $this->centcoreEntries());
     }
 
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function provideMistypedInputs(): iterable
+    {
+        yield 'a host id given as a string' => [['resources' => [['host_id' => '12']]]];
+
+        yield 'persistent given as a string' => [['persistent' => 'yes']];
+
+        yield 'resources given as an object' => [['resources' => ['host_id' => 12]]];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    #[DataProvider('provideMistypedInputs')]
+    public function testAMistypedInputIsRefused(array $input): void
+    {
+        $this->login();
+
+        $this->request('POST', self::URI, ['json' => [...['resources' => [['host_id' => $this->hostId]], 'text' => 'Rebooting'], ...$input]]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideUnsupportedContentTypes(): iterable
+    {
+        yield 'plain text' => ['text/plain', '{"resources":[{"host_id":1}],"text":"Rebooting"}'];
+
+        yield 'form' => ['application/x-www-form-urlencoded', 'resources[0][host_id]=1&text=Rebooting'];
+    }
+
+    #[DataProvider('provideUnsupportedContentTypes')]
+    public function testABodyNotInJsonIsRefused(string $contentType, string $body): void
+    {
+        $this->login();
+
+        $this->request('POST', self::URI, ['headers' => ['Content-Type' => $contentType], 'body' => $body]);
+
+        self::assertResponseStatusCodeSame(415);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
+    public function testAnAuthorAliasHoldingAControlCharacterIsRefused(): void
+    {
+        $alias = "cmt\t" . bin2hex(random_bytes(4));
+        self::createApiUser($this->connection, $alias, admin: true);
+        $this->login($alias);
+
+        $this->add([['host_id' => $this->hostId]]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertJsonEquals([
+            'code' => 0,
+            'message' => 'The comments cannot be signed with your alias: it holds a control character. Nothing was sent.',
+        ]);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
     public function testMoreTargetsThanTheMaximumAreRefused(): void
     {
         $this->login();

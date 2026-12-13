@@ -25,6 +25,7 @@ namespace Tests\App\Monitoring\Infrastructure\Engine;
 
 use App\Monitoring\Domain\Exception\EngineCommandsNotSentException;
 use App\Monitoring\Domain\Exception\UnaddressableResourceException;
+use App\Monitoring\Domain\Exception\UnwritableEngineCommandException;
 use App\Monitoring\Domain\Model\Comment\Comment;
 use App\Monitoring\Domain\Model\Comment\CommentId;
 use App\Monitoring\Domain\Model\Comment\CommentText;
@@ -34,7 +35,9 @@ use App\Monitoring\Infrastructure\Engine\CentcoreEngineCommandSender;
 use App\Shared\Domain\Collection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LogLevel;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\ErrorHandler\BufferingLogger;
 use Symfony\Component\Filesystem\Filesystem;
 
 final class CentcoreEngineCommandSenderTest extends TestCase
@@ -47,13 +50,16 @@ final class CentcoreEngineCommandSenderTest extends TestCase
 
     private CentcoreEngineCommandSender $sender;
 
+    private BufferingLogger $logger;
+
     protected function setUp(): void
     {
         $this->varLibDirectory = sys_get_temp_dir() . '/centcore-sender-' . bin2hex(random_bytes(6));
         $this->centcoreDirectory = $this->varLibDirectory . '/centcore';
         mkdir($this->centcoreDirectory, 0o775, true);
 
-        $this->sender = new CentcoreEngineCommandSender($this->varLibDirectory, new MockClock('@' . self::NOW));
+        $this->logger = new BufferingLogger();
+        $this->sender = new CentcoreEngineCommandSender($this->varLibDirectory, new MockClock('@' . self::NOW), $this->logger);
     }
 
     protected function tearDown(): void
@@ -205,7 +211,7 @@ final class CentcoreEngineCommandSenderTest extends TestCase
     #[DataProvider('provideAuthorsNotHoldingOnOneLine')]
     public function testAnAuthorThatWouldNotHoldOnOneLineIsRefusedAndNothingIsSent(string $author): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionObject(UnwritableEngineCommandException::author());
 
         try {
             $this->sender->addComments(
@@ -226,6 +232,26 @@ final class CentcoreEngineCommandSenderTest extends TestCase
         $this->expectException(EngineCommandsNotSentException::class);
 
         $this->sendOneDelete();
+    }
+
+    public function testAFailureTellsNothingOfTheServerToTheCallerAndLogsWhereItHappened(): void
+    {
+        rmdir($this->centcoreDirectory);
+
+        try {
+            $this->sendOneDelete();
+            self::fail('A missing centcore directory must fail the sending.');
+        } catch (EngineCommandsNotSentException $exception) {
+            self::assertSame('The commands could not be handed to the engines: nothing was sent.', $exception->getMessage());
+        }
+
+        $logs = $this->logger->cleanLogs();
+        self::assertCount(1, $logs);
+        self::assertIsArray($logs[0]);
+        [$level, , $context] = $logs[0];
+        self::assertSame(LogLevel::ERROR, $level);
+        self::assertIsArray($context);
+        self::assertSame($this->centcoreDirectory, $context['directory']);
     }
 
     public function testItFailsWhenTheCentcorePathIsNotADirectory(): void

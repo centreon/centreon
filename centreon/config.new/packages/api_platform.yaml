@@ -21,8 +21,9 @@ api_platform:
         App\MonitoringConfiguration\Domain\Exception\VaultPurgeFailedException: 502 # the change is committed, only the vault (an upstream dependency) failed
         App\MonitoringConfiguration\Domain\Exception\VaultWriteFailedException: 502 # nothing was saved, the vault (an upstream dependency) failed first
         App\Security\Domain\Exception\CredentialDisabledException: 401
-        App\Monitoring\Domain\Exception\EngineCommandsNotSentException: 503 # the engines could not be reached: nothing was sent
+        App\Monitoring\Domain\Exception\EngineCommandsNotSentException: 503 # the commands could not be written for Gorgone: nothing was sent
         App\Monitoring\Domain\Exception\UnaddressableResourceException: 422 # a stored host or service name cannot be written in an engine command: nothing was sent
+        App\Monitoring\Domain\Exception\UnwritableEngineCommandException: 422 # a field of an engine command, such as the author's alias, holds a control character: nothing was sent
         App\Upgrade\Domain\Exception\MigrationSetBusyException: 409
 
     defaults:

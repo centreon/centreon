@@ -38,10 +38,14 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\GetCommentProvider;
 use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentHostChoicesProvider;
 use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentServiceChoicesProvider;
 use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentsProvider;
+use App\Security\Domain\Security\ApiAccessPermissionEnum;
 
 /**
  * The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the request answers
  * 202 once the engines are asked, and the change shows in the listing once the broker has stored it.
+ *
+ * Every operation is a realtime one: called with an API token, it also needs the contact's "Reach API Realtime"
+ * right, see RealtimeApiAccessVoter.
  */
 #[ApiResource(
     shortName: 'Comment',
@@ -73,8 +77,10 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentsProvider
                 ],
             ),
             security: '
-                is_granted("' . CommentPermissionEnum::CanRead->value . '") or
-                is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")',
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and (
+                    is_granted("' . CommentPermissionEnum::CanRead->value . '") or
+                    is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")
+                )',
             securityMessage: 'You are not allowed to list comments',
         ),
         // The comment form's selectors, kept out of the OpenAPI documentation: no stability guarantee.
@@ -84,6 +90,7 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentsProvider
             output: CommentHostChoiceOutput::class,
             provider: ListCommentHostChoicesProvider::class,
             security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
                 is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '") and
                 is_granted("' . CommentPermissionEnum::CanCommentHosts->value . '")',
             securityMessage: 'You are not allowed to comment hosts',
@@ -94,13 +101,14 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentsProvider
             output: CommentServiceChoiceOutput::class,
             provider: ListCommentServiceChoicesProvider::class,
             security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
                 is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '") and
                 is_granted("' . CommentPermissionEnum::CanCommentServices->value . '")',
             securityMessage: 'You are not allowed to comment services',
         ),
         new Get(
             uriTemplate: '/monitoring/comments/{id}',
-            requirements: ['id' => '[1-9]\d*'],
+            requirements: ['id' => self::ID_REQUIREMENT],
             provider: GetCommentProvider::class,
             openapi: new Model\Operation(
                 summary: 'Get an active comment',
@@ -111,8 +119,10 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentsProvider
                 ],
             ),
             security: '
-                is_granted("' . CommentPermissionEnum::CanRead->value . '") or
-                is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")',
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and (
+                    is_granted("' . CommentPermissionEnum::CanRead->value . '") or
+                    is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")
+                )',
             securityMessage: 'You are not allowed to view comments',
         ),
         new Post(
@@ -132,14 +142,16 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentsProvider
                     503 => new Model\Response('The commands could not be handed to the engines'),
                 ],
             ),
-            security: 'is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")',
+            security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
+                is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")',
             securityMessage: 'You are not allowed to add comments',
             securityPostValidation: 'is_granted("' . CommentActionEnum::Add->value . '", object)',
             securityPostValidationMessage: 'You are not allowed to comment these resources',
         ),
         new Delete(
             uriTemplate: '/monitoring/comments/{id}',
-            requirements: ['id' => '[1-9]\d*'],
+            requirements: ['id' => self::ID_REQUIREMENT],
             status: 202,
             output: false,
             provider: GetCommentProvider::class,
@@ -154,7 +166,9 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentsProvider
                     503 => new Model\Response('The command could not be handed to the engine'),
                 ],
             ),
-            security: 'is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")',
+            security: '
+                is_granted("' . ApiAccessPermissionEnum::CanReachRealtimeApi->value . '") and
+                is_granted("' . CommentPermissionEnum::CanReadAndWrite->value . '")',
             securityMessage: 'You are not allowed to delete comments',
             securityPostValidation: 'is_granted("' . CommentActionEnum::Delete->value . '", object)',
             securityPostValidationMessage: 'You are not allowed to delete this comment',
@@ -163,6 +177,9 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\Comment\ListCommentsProvider
 )]
 final class CommentResource
 {
+    // At most 18 digits, so that every id the route takes fits in an int: a longer one is not found.
+    public const ID_REQUIREMENT = '[1-9]\d{0,17}';
+
     /**
      * @param 'host'|'service' $resourceType
      * @param string|null $text as stored: render it as plain text, never as HTML
