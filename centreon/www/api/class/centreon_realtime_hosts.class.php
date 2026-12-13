@@ -190,8 +190,10 @@ class CentreonRealtimeHosts extends CentreonRealtimeBase
             if (! is_numeric($this->instance)) {
                 throw new RestBadRequestException('Error, instance id must be numerical');
             }
-            $instanceConditions = ' AND h.instance_id = :instanceId ';
-            $queryValues['instanceId'] = (int) $this->instance;
+            $instanceConditions = ' AND h.instance_id IN (:instanceId, :instanceUid) ';
+            [$queryValues['instanceId'], $queryValues['instanceUid']] = $this->getRealtimeInstanceIds(
+                (int) $this->instance
+            );
         }
 
         $order = '';
@@ -297,6 +299,7 @@ class CentreonRealtimeHosts extends CentreonRealtimeBase
         }
         if (isset($queryValues['instanceId'])) {
             $stmt->bindParam(':instanceId', $queryValues['instanceId'], PDO::PARAM_INT);
+            $stmt->bindParam(':instanceUid', $queryValues['instanceUid'], PDO::PARAM_INT);
         }
 
         $stmt->bindParam(':offset', $queryValues['offset'], PDO::PARAM_INT);

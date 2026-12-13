@@ -35,7 +35,7 @@ permissions:
 jobs:
   config-validate:
     name: Validate base + overlay merge
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -53,7 +53,7 @@ jobs:
 
   https-up:
     name: HTTPS smoke (${{ matrix.os }})
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     if: ${{ github.event.pull_request.head.repo.fork != true }}
     needs: [config-validate]
     strategy:
@@ -75,7 +75,7 @@ jobs:
           persist-credentials: false
 
       - name: Login to internal registry
-        uses: docker/login-action@5e57cd118135c172c3672efd75eb46360885c0ef # v3.6.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
           username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}

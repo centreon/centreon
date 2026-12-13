@@ -8,7 +8,7 @@
 
 `src/Core` logs mostly through `Centreon\Domain\Log\LoggerTrait`, whose logger the container injects. A few classes use `Adaptation\Log\Logger`, an injected PSR-3 logger, `ExceptionLogger`, `CentreonLog` or `CentreonUserLog`. Without a rule, code keeps reaching for whichever entry point is nearest, and its lines land in different files with different shapes.
 
-`src/App` logs through Monolog, configured in `config.new/packages/monolog.yaml`. `Adaptation\Log`, introduced in [#8211](https://github.com/centreon/centreon/pull/8211) (see [logging.md](../logging.md)), builds its own Monolog logger **aligned with that configuration**, so that the logs are harmonised:
+`src/App` logs through Monolog, configured in `config.new/packages/monolog.yaml`. `Adaptation\Log`, introduced in [#8211](https://github.com/centreon/centreon/pull/8211) (see [logging.md](../guide/logging.md)), builds its own Monolog logger **aligned with that configuration**, so that the logs are harmonised:
 
 - each channel of `LogChannelEnum` is a channel declared in `monolog.yaml`;
 - in production, each channel writes to the same file, `<env>.<channel>.log` (`authentication` writes to `<env>.access.log`);
@@ -33,13 +33,11 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 
 Pass the business data as the log **context** (the second argument): identifiers and other non-secret scalar values, **never** a [secret](../glossary.md#secret), whatever its type, a raw form or request array, or a whole DTO. When you log a caught exception, put it under the context's **`exception`** key; `ExceptionFormatterProcessor` expands it. It does not log the exception's own context: when the caught exception is a `BusinessLogicException`, such as a `RepositoryException`, also spread its `getBusinessContext()` into the log context. **Never** put a secret in an exception message either: the message chain is logged unmasked. Do not put the caught exception's `getMessage()` in the message: the `exception` key already carries it, with its whole `previous` chain.
 
-An example is in [logging.md](../logging.md#14-logging-from-core).
-
 ## Consequences
 
 - `src/Core` and `src/App` lines land in the same files, with the same shape and the same masking.
 - The alignment is kept by hand: a channel that code outside `src/App` logs to must also be added to `LogChannelEnum`, with its file name. No test checks that the two match.
-- The alignment is not complete: the handlers and levels differ, on the `web` channel in production and on every channel in dev ([logging.md](../logging.md)).
+- The alignment is not complete: the handlers and levels differ, on the `web` channel in production and on every channel in dev ([logging.md](../guide/logging.md)).
 - Existing classes that get `LoggerInterface` by autowiring log without masking until they are touched.
 - No container configuration is needed: a class logs wherever it is built, as legacy code does.
 - A `Logger::create()` call cannot be replaced by a fake, so a test does not assert on its lines. A dedicated logger is a singleton: a test swaps its instance by reflection around a recording spy `LoggerInterface`, as the Pest file `LoginTest` does.
@@ -52,3 +50,7 @@ An example is in [logging.md](../logging.md#14-logging-from-core).
 
 - `src/Core` is fully migrated to `src/App`.
 - The `Adaptation` layer's logging is replaced, or it reads `monolog.yaml` itself instead of being aligned with it.
+
+## Relates to
+
+- [logging.md — 14. Logging from Core](../guide/logging.md#14-logging-from-core)

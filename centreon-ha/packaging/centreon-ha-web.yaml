@@ -11,7 +11,7 @@ description: |
   Centreon High Availability.
   This add-on is built to manage a failover solution for Centreon.
   It provides scripts and config files for central servers.
-  Commit: @COMMIT_HASH@
+  Commit: ${COMMIT_HASH}
 vendor: "Centreon"
 homepage: "https://github.com/centreon/centreon"
 license: "Apache-2.0"

@@ -119,10 +119,19 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Host\PutHostPro
                     . 'free "_<n>" suffix. Unitary, not a bulk operation.',
                 responses: [
                     204 => new Model\Response('Host duplicated'),
-                    403 => new Model\Response('You are not allowed to duplicate hosts'),
+                    403 => new Model\Response('You are not allowed to duplicate hosts, or the license no longer '
+                        . 'allows one of its templates or the service template of one of its services'),
                     404 => new Model\Response('Host not found'),
                     409 => new Model\Response('A host with the generated name already exists'),
-                    422 => new Model\Response('The generated host name would exceed the maximum length'),
+                    422 => new Model\Response(
+                        'The generated host name would exceed the maximum length',
+                        new \ArrayObject([
+                            'application/json' => ['schema' => [
+                                'type' => 'object',
+                                'properties' => ['code' => ['type' => 'integer'], 'message' => ['type' => 'string']],
+                            ]],
+                        ]),
+                    ),
                 ],
             ),
             security: "is_granted('" . HostPermissionEnum::CanReadAndWrite->value . "')",

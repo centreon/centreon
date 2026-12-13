@@ -47,7 +47,7 @@ jobs:
       github.event_name == 'schedule' &&
       github.ref_name == 'develop' &&
       github.event.pull_request.head.repo.fork != true
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: write
@@ -76,7 +76,7 @@ jobs:
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
       github.event.pull_request.head.repo.fork != true
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: write
@@ -175,7 +175,7 @@ jobs:
             "STABILITY=${{ needs.get-environment.outputs.stability }}"
             "PHP_VERSION=${{ needs.get-environment.outputs.php_version }}"
           pull: true
-          outputs: type=image,push=true,annotation-index.org.opencontainers.image.description=Centreon web dependencies image
+          outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true,annotation-index.org.opencontainers.image.description=Centreon web dependencies image
           tags: ${{ steps.docker_tags.outputs.tags_deps }}
           labels: ${{ steps.meta.outputs.labels }}
 
@@ -198,7 +198,7 @@ jobs:
             "STABILITY=${{ needs.get-environment.outputs.stability }}"
             "PHP_VERSION=${{ needs.get-environment.outputs.php_version }}"
           pull: false
-          outputs: type=image,push=true,annotation-index.org.opencontainers.image.description=Centreon web dependencies collect image
+          outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true,annotation-index.org.opencontainers.image.description=Centreon web dependencies collect image
           tags: ${{ steps.docker_tags.outputs.tags_deps_collect }}
           labels: ${{ steps.meta.outputs.labels }}
 

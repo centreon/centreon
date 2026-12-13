@@ -1,4 +1,4 @@
-import configuration from '../../packages/js-config/cypress/e2e/configuration';
+import configuration from '@centreon/e2e-config/cypress/e2e/configuration';
 
 export default configuration({
   envFile: `${__dirname}/../../../.env`,

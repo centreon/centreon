@@ -98,7 +98,6 @@ use App\MonitoringConfiguration\Domain\Repository\GraphTemplateRepository;
 use App\MonitoringConfiguration\Domain\Repository\HostRepository;
 use App\MonitoringConfiguration\Domain\Repository\MediaRepository;
 use App\MonitoringConfiguration\Domain\Repository\NotificationContactRepository;
-use App\MonitoringConfiguration\Domain\Repository\OptionRepository;
 use App\MonitoringConfiguration\Domain\Repository\ServiceCategoryRepository;
 use App\MonitoringConfiguration\Domain\Repository\ServiceGroupRepository;
 use App\MonitoringConfiguration\Domain\Repository\ServiceRepository;
@@ -116,6 +115,7 @@ use App\Shared\Domain\Collection;
 use App\Shared\Domain\Event\EventBus;
 use App\Shared\Domain\Exception\AggregateConflictException;
 use App\Shared\Domain\Exception\AggregateNotFoundException;
+use App\Shared\Domain\Repository\OptionRepository;
 use App\Shared\Domain\VaultInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
@@ -126,7 +126,6 @@ use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeGraphTemplateRep
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeHostRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeNotificationContactRepository;
-use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeOptionRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeServiceCategoryRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeServiceGroupRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeServiceRepository;
@@ -138,6 +137,7 @@ use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeTrapRepository;
 use Tests\App\Security\Infrastructure\Double\FakeResourceAccessRepository;
 use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 use Tests\App\Shared\Double\EventBusSpy;
+use Tests\App\Shared\Double\FakeOptionRepository;
 use Tests\App\Shared\Double\FakeVault;
 use Tests\App\Shared\Infrastructure\Messenger\Double\LoggerSpy;
 
@@ -969,12 +969,12 @@ final class UpdateServiceCommandHandlerTest extends KernelTestCase
     }
 
     /**
-     * A change limited to what the log leaves out is written, its side effects run, but it writes no line.
+     * A change limited to the contacts, the relations or the macros is written and logged.
      *
      * @param \Closure(self): UpdateServiceCommand $command
      */
-    #[DataProvider('unloggedChangeProvider')]
-    public function testAnUnloggedChangeWritesNoLine(\Closure $command): void
+    #[DataProvider('relationOrMacroChangeProvider')]
+    public function testARelationMacroOrContactChangeIsLogged(\Closure $command): void
     {
         $this->seedEveryReference();
 
@@ -983,13 +983,13 @@ final class UpdateServiceCommandHandlerTest extends KernelTestCase
         self::assertCount(1, $this->serviceRepository->updatedServices);
         $events = $this->eventBus->getDispatchedEvents(ServiceUpdated::class);
         self::assertCount(1, $events);
-        self::assertFalse($events[0]->loggable);
+        self::assertTrue($events[0]->loggable);
     }
 
     /**
      * @return iterable<string, array{\Closure(self): UpdateServiceCommand}>
      */
-    public static function unloggedChangeProvider(): iterable
+    public static function relationOrMacroChangeProvider(): iterable
     {
         yield 'contacts' => [static fn (self $test): UpdateServiceCommand => $test->command(notifications: $test->notifications(contactIds: [31, 32]))];
 
@@ -1102,8 +1102,8 @@ final class UpdateServiceCommandHandlerTest extends KernelTestCase
     }
 
     /**
-     * A password rewritten under the same key keeps the same reference: it is still a change, written and
-     * notified (not logged: macros are not).
+     * A password rewritten under the same key keeps the same reference: it is still a change, written, notified
+     * and logged, like the SNMP community of a host.
      */
     public function testARewrittenPasswordIsAChange(): void
     {
@@ -1116,7 +1116,7 @@ final class UpdateServiceCommandHandlerTest extends KernelTestCase
         self::assertCount(1, $this->serviceRepository->updatedServices);
         $events = $this->eventBus->getDispatchedEvents(ServiceUpdated::class);
         self::assertCount(1, $events);
-        self::assertFalse($events[0]->loggable);
+        self::assertTrue($events[0]->loggable);
     }
 
     /**

@@ -958,10 +958,10 @@ $form->addElement('select', 'esi_icon_image', _('Icon'), $extImg, [
     'onkeyup' => 'this.blur();this.focus();',
 ]);
 
-$form->registerRule('validate_geo_coords', 'function', 'validateGeoCoords');
+$form->registerRule('validate_geo_coords', 'callback', 'validateGeoCoords');
 $form->addElement('text', 'geo_coords', _('Geographic coordinates'), $attrsText);
 $form->addRule('geo_coords', _('geo coords are not valid'), 'validate_geo_coords');
-$form->applyFilter('geo_coords', 'truncateGeoCoords');
+$form->applyFilter('geo_coords', 'filterGeoCoords');
 
 // Criticality
 $criticality = new CentreonCriticality($pearDB);

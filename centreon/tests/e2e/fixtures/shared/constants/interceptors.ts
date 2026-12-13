@@ -14,6 +14,7 @@ export const INTERCEPTORS = {
     events_view_users: '/centreon/api/latest/users/filters/events-view',
     monitor_event_view: '/monitor/api/latest/users/filters/events-view',
     monitor_resources: '/centreon/api/latest/monitoring/resources',
+    monitor_resources_check: '/centreon/api/latest/monitoring/resources/check',
     realtime_monitoring_servers: '/centreon/api/latest/monitoring/servers',
     authentication_provider: '/centreon/api/latest/administration/authentication/providers',
     local_authentication: '/centreon/api/latest/authentication/providers/configurations/local',
@@ -42,6 +43,8 @@ export const INTERCEPTORS = {
     monitor_resources_details: '/monitor/api/latest/monitoring/resources/hosts/*/services/*'
   },
   pages: {
+    event_logs_export: '/centreon/include/eventLogs/export/data.php',
+    event_logs_search: '/centreon/include/eventLogs/xml/data.php',
     time_zone: '/centreon/include/common/userTimezone.php',
     monitor_time_zone: '/monitor/include/common/userTimezone.php',
     centreon_proxy: '/centreon/include/common/webServices/rest/internal.php?object=centreon_proxy',

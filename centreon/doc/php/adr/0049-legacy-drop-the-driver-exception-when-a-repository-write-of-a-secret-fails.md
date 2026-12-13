@@ -34,3 +34,7 @@ Apply the rule to every new or touched repository method that writes a secret.
 - MySQL and MariaDB stop quoting values in their error messages.
 - The logging pipeline masks driver messages reliably.
 - No legacy code remains.
+
+## Relates to
+
+- [database.md — 3. Repository failure](../guide/database.md#3-repository-failure)

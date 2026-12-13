@@ -42,12 +42,15 @@ const OpenTicket = ({ row }: ComponentColumnProps): ReactElement => {
     or(isHost, isService)
   );
 
+  // A host row has no parent: the host is the row itself
+  const hostID = isHost ? row?.id : row?.parent?.id;
+
   const createServiceTicket = (): void => {
-    setResourcesToOpenTicket([{ hostID: row?.parent.id, serviceID: row?.id }]);
+    setResourcesToOpenTicket([{ hostID, serviceID: row?.id }]);
   };
 
   const createHostTicket = (): void => {
-    setResourcesToOpenTicket([{ hostID: row?.parent.id }]);
+    setResourcesToOpenTicket([{ hostID }]);
   };
 
   const ticket = row?.extra?.open_tickets?.tickets;

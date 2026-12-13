@@ -58,9 +58,11 @@ export const PAGES = {
     dashboardsLibrary: '/centreon/home/dashboards/library',
     downtimesLegacy: '/centreon/main.php?p=21001',
     eventLogsLegacy: '/centreon/main.php?p=20301',
+    eventLogsCsvExport: '/centreon/include/eventLogs/export/data.php',
     recurrentDowntimesLegacy: '/centreon/main.php?p=21003',
     performancesGraphsLegacy: '/centreon/main.php?p=20401',
     virtualMetricsLegacy: '/centreon/main.php?p=20408',
-    statusDetailsServicesLegacy: '/centreon/main.php?p=20201'
+    statusDetailsServicesLegacy: '/centreon/main.php?p=20201',
+    statusDetailsServicesLegacyFrame: '/centreon/main.get.php?p=20201'
   }
 };

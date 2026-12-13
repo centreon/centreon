@@ -30,6 +30,7 @@ use App\MonitoringConfiguration\Infrastructure\Dbal\DbalServiceSeverityRepositor
 use App\MonitoringConfiguration\Infrastructure\Dbal\ServiceSeverityTransformer;
 use App\Security\Domain\Aggregate\AccessScope;
 use App\Security\Domain\Service\AccessScopeResolver;
+use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -74,6 +75,16 @@ final class DbalServiceSeverityRepositoryTest extends KernelTestCase
         $names = $this->names($this->repository->findAll(ServiceSeverityCriteria::unscoped()->withName($this->tag)));
 
         self::assertSame(["severity-{$this->tag}"], $names);
+    }
+
+    public function testItReadsTheLevel(): void
+    {
+        $this->insertSeverity("sev-{$this->tag}", level: -5);
+
+        $result = iterator_to_array($this->repository->findAll(ServiceSeverityCriteria::unscoped()->withName($this->tag)));
+
+        self::assertCount(1, $result);
+        self::assertSame(-5, $result[0]->level->value);
     }
 
     public function testItIncludesDisabledSeverities(): void
@@ -132,7 +143,7 @@ final class DbalServiceSeverityRepositoryTest extends KernelTestCase
 
         // page 2 @ 1 item/page proves the OFFSET arithmetic (a page-1 request cannot)
         $result = $this->repository->findAll(
-            ServiceSeverityCriteria::unscoped()->withName("pg-{$this->tag}-")->withPagination(2, 1)
+            ServiceSeverityCriteria::unscoped()->withName("pg-{$this->tag}-")->withPagination(new Pagination(2, 1))
         );
 
         self::assertInstanceOf(Paginator::class, $result);
@@ -175,7 +186,7 @@ final class DbalServiceSeverityRepositoryTest extends KernelTestCase
         $this->resourceAccessRepository->serviceSeverityScope = AccessScope::restrictedTo(ServiceSeverityId::class, []);
 
         $result = $this->repository->findAll(
-            ServiceSeverityCriteria::forActor(TestActingUsers::restricted(42))->withName($this->tag)->withPagination(1, 10)
+            ServiceSeverityCriteria::forActor(TestActingUsers::restricted(42))->withName($this->tag)->withPagination(new Pagination(1, 10))
         );
 
         self::assertInstanceOf(Paginator::class, $result);
@@ -188,6 +199,31 @@ final class DbalServiceSeverityRepositoryTest extends KernelTestCase
         $severityId = $this->insertSeverity("sev-{$this->tag}", activate: '0');
 
         self::assertSame("sev-{$this->tag}", $this->repository->findNameById(new ServiceSeverityId($severityId))?->value);
+    }
+
+    public function testFindByIdResolvesASeverityDisabledOrNot(): void
+    {
+        $severityId = $this->insertSeverity("sev-{$this->tag}", activate: '0', level: 7);
+
+        $severity = $this->repository->findById(new ServiceSeverityId($severityId));
+
+        self::assertNotNull($severity);
+        self::assertSame(
+            [$severityId, "sev-{$this->tag}", 7],
+            [$severity->id()->value, $severity->name->value, $severity->level->value],
+        );
+    }
+
+    public function testFindByIdIgnoresACategoryAnUnknownAndANamelessId(): void
+    {
+        $categoryId = $this->insertCategory("cat-{$this->tag}");
+        $nullNameId = $this->insertSeverity(null);
+        $emptyNameId = $this->insertSeverity('');
+
+        self::assertNull($this->repository->findById(new ServiceSeverityId($categoryId)));
+        self::assertNull($this->repository->findById(new ServiceSeverityId($nullNameId)));
+        self::assertNull($this->repository->findById(new ServiceSeverityId($emptyNameId)));
+        self::assertNull($this->repository->findById(new ServiceSeverityId($emptyNameId + 1000000)));
     }
 
     public function testFindNameByIdIgnoresACategoryAnUnknownAndANamelessId(): void
@@ -238,13 +274,13 @@ final class DbalServiceSeverityRepositoryTest extends KernelTestCase
         return (int) $this->connection->lastInsertId();
     }
 
-    private function insertSeverity(?string $name, string $activate = '1'): int
+    private function insertSeverity(?string $name, string $activate = '1', int $level = 1): int
     {
         // a service category carrying a level is a service severity
         $this->connection->insert('service_categories', [
             'sc_name' => $name,
             'sc_description' => $name,
-            'level' => 1,
+            'level' => $level,
             'sc_activate' => $activate,
         ]);
 

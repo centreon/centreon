@@ -39,6 +39,10 @@ msgstr " Le fuseau horaire utilisé est celui configuré dans vos paramètres ut
 msgid " to "
 msgstr " à la "
 
+#: centreon/www/install/front_translate.php
+msgid "\"None\" can't be combined with other options. Set this list to Replace, or services with other options won't be updated."
+msgstr "« Aucun » ne peut pas être combiné avec d'autres options. Passez cette liste en mode Remplacer, sinon les services ayant d'autres options ne seront pas mis à jour."
+
 #: centreon/www/install/react_translation.php
 #, php-format
 msgid "%s is not valid."
@@ -3752,6 +3756,12 @@ msgstr "Services critiques"
 #: centreon/www/install/front_translate.php
 msgid "Critical status services"
 msgstr "Services au statut Critique"
+
+msgid "{{status}} — {{unhandled}} unhandled out of {{total}}"
+msgstr "{{status}} — {{unhandled}} non traité(s) sur {{total}}"
+
+msgid "{{status}} — {{total}} in total"
+msgstr "{{status}} — {{total}} au total"
 
 #: centreon/www/install/front_translate.php
 msgid "Critical threshold"
@@ -9138,7 +9148,6 @@ msgstr "Type de ressource incorrect : %s"
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
-#: centreon/www/install/front_translate.php
 msgid "Incremental"
 msgstr "Incrémentale"
 
@@ -10097,6 +10106,10 @@ msgstr "Adresse d'écoute (optionnel)"
 #: centreon/www/install/centreon_broker_translation.php
 msgid "Listening port"
 msgstr "Port d'écoute"
+
+#: centreon/www/install/front_translate.php
+msgid "Lists set to Replace will overwrite the corresponding lists of all selected services. If you leave a list set to Replace blank, its existing entries will be deleted from all selected services. Entries you don't have access to are unaffected."
+msgstr "Les listes en mode Remplacer écraseront les listes correspondantes de tous les services sélectionnés. Si vous laissez vide une liste en mode Remplacer, ses entrées existantes seront supprimées de tous les services sélectionnés. Les entrées auxquelles vous n'avez pas accès ne sont pas modifiées."
 
 #: centreon/www/include/home/customViews/formLoad.php
 msgid "Load a public view"
@@ -13711,13 +13724,16 @@ msgstr "Renommer"
 msgid "Reordering cancelled, row {{position}} returned to its original position"
 msgstr "Réorganisation annulée, la ligne {{position}} a retrouvé sa position d'origine"
 
+#: centreon/www/install/front_translate.php
+msgid "Replace"
+msgstr "Remplacer"
+
 #: centreon/www/include/configuration/configObject/contact/formContact.php
 #: centreon/www/include/configuration/configObject/contact_template_model/formContactTemplateModel.php
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
-#: centreon/www/install/front_translate.php
 msgid "Replacement"
 msgstr "Remplacement"
 
@@ -14257,6 +14273,10 @@ msgstr "Les règles sont utilisées pour permettre aux utilisateurs d'accéder a
 #: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
 msgid "Run monitoring engine debug (-v)"
 msgstr "Lancer le débogage du moteur de supervision (-v)"
+
+#: centreon/www/include/eventLogs/viewLog.php
+msgid "Run query"
+msgstr "Exécuter la requête"
 
 #: centreon/www/install/front_translate.php
 msgid "Run the following command on each host you want to monitor with the agent."
@@ -15790,6 +15810,14 @@ msgstr "Certains collecteurs ne sont pas à jour en base de données ; vérifiez
 #: centreon/www/install/front_translate.php
 msgid "Some examples:"
 msgstr "Quelques exemples :"
+
+#: centreon/www/include/monitoring/recurrentDowntime/downtime.php
+msgid ""
+"Some recurring downtimes were not processed because you don't have access "
+"to all of their resources"
+msgstr ""
+"Certaines plages de maintenance récurrentes n'ont pas été traitées car vous "
+"n'avez pas la permission d'accéder à toutes les ressources liées"
 
 #: centreon/www/install/dashboard_widgets.php
 msgid "Sort by"
@@ -17811,6 +17839,12 @@ msgstr "Indéterminé"
 msgid "Undo"
 msgstr "Annuler"
 
+msgid "Unexpected response from the server"
+msgstr "Réponse inattendue du serveur"
+
+msgid "{{id}}: {{message}}"
+msgstr "{{id}} : {{message}}"
+
 #: centreon/www/install/dashboard_widgets.php
 #: centreon/www/install/front_translate.php
 msgid "Unhandled"
@@ -18749,6 +18783,10 @@ msgid "Welcome to the notifications interface"
 msgstr "Bienvenue dans l'interface de gestion des notifications"
 
 #: centreon/www/install/front_translate.php
+msgid "When services inherit contacts and contact groups only from their host, their own contacts and contact groups are removed. Only those you have access to are affected."
+msgstr "Lorsque les services héritent uniquement des contacts et groupes de contacts de leur hôte, leurs propres contacts et groupes de contacts sont supprimés. Seuls ceux auxquels vous avez accès sont concernés."
+
+#: centreon/www/install/front_translate.php
 msgid "Which endpoint does the conditions attribute path come from?"
 msgstr "De quel point d'entrée provient le chemin de l'attribut des conditions ?"
 
@@ -19285,6 +19323,24 @@ msgstr "Vous ne pouvez pas changer votre mot de passe car le délai avant change
 #: centreon/www/install/smarty_translate.php
 msgid "You can't edit this downtime because you don't have access to all of its resources"
 msgstr "Vous ne pouvez pas éditer cette plage de maintenance car vous n'avez pas la permission d'accéder à toutes les ressources liées"
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to disabled resources"
+msgstr ""
+"Vous ne pouvez pas appliquer une plage de maintenance à des ressources "
+"désactivées"
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to resources you don't have access to"
+msgstr ""
+"Vous ne pouvez pas appliquer une plage de maintenance à des ressources "
+"auxquelles vous n'avez pas accès"
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply this downtime because this service is not linked to this host"
+msgstr ""
+"Vous ne pouvez pas appliquer cette plage de maintenance car ce service "
+"n'est pas lié à cet hôte"
 
 #: centreon/www/install/smarty_translate.php
 msgid "You cannot add more charts. The maximum charts is "
@@ -20058,6 +20114,12 @@ msgstr "à"
 #: centreon/www/include/Administration/configChangelog/viewLogs.php
 msgid "unknown"
 msgstr "inconnu"
+
+msgid "Update successful"
+msgstr "Mise à jour réussie"
+
+msgid "Installation successful"
+msgstr "Installation réussie"
 
 #: centreon/www/install/front_translate.php
 msgid "updated"
@@ -23108,10 +23170,6 @@ msgid "Release"
 msgstr "Version"
 
 #: unknown
-msgid "Replace"
-msgstr "Remplacer"
-
-#: unknown
 msgid "Replace existing ones"
 msgstr "Remplacer les fichiers existants"
 
@@ -24694,17 +24752,3 @@ msgstr "alerte"
 #: unknown
 msgid "will display resources with host name starting by'"
 msgstr "affichera les ressources avec un nom d'hôte commençant par"
-
-
-#: centreon/www/install/front_translate.php
-msgid "Lists set to Replace will overwrite the corresponding lists of all selected services. If you leave a list set to Replace blank, its existing entries will be deleted from all selected services. Entries you don't have access to are unaffected."
-msgstr "Les listes en mode Remplacer écraseront les listes correspondantes de tous les services sélectionnés. Si vous laissez vide une liste en mode Remplacer, ses entrées existantes seront supprimées de tous les services sélectionnés. Les entrées auxquelles vous n'avez pas accès ne sont pas modifiées."
-
-
-#: centreon/www/install/front_translate.php
-msgid "\"None\" can't be combined with other options. Set this list to Replace, or services with other options won't be updated."
-msgstr "« Aucun » ne peut pas être combiné avec d'autres options. Passez cette liste en mode Remplacer, sinon les services ayant d'autres options ne seront pas mis à jour."
-
-#: centreon/www/install/front_translate.php
-msgid "When services inherit contacts and contact groups only from their host, their own contacts and contact groups are removed. Only those you have access to are affected."
-msgstr "Lorsque les services héritent uniquement des contacts et groupes de contacts de leur hôte, leurs propres contacts et groupes de contacts sont supprimés. Seuls ceux auxquels vous avez accès sont concernés."

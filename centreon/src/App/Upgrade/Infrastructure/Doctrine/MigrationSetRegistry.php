@@ -31,8 +31,6 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final readonly class MigrationSetRegistry
 {
-    private const string WEB_TABLE = 'doctrine_migration_versions';
-
     public function __construct(
         #[Autowire(param: 'kernel.project_dir')]
         private string $projectDir,
@@ -50,7 +48,7 @@ final readonly class MigrationSetRegistry
                 'default',
                 $this->moduleNamespace($set->module),
                 $this->modulesDir . '/' . $set->module . '/migrations',
-                $this->table($set),
+                $set->metadataTable(),
             );
         }
 
@@ -59,13 +57,13 @@ final readonly class MigrationSetRegistry
                 'realtime',
                 'Centreon\Migrations\Realtime',
                 $this->projectDir . '/migrations/realtime',
-                $this->table($set),
+                $set->metadataTable(),
             ),
             WebMigrationSetEnum::Configuration => new MigrationSetConfiguration(
                 'default',
                 'Centreon\Migrations\Configuration',
                 $this->projectDir . '/migrations/configuration',
-                $this->table($set),
+                $set->metadataTable(),
             ),
             null => throw new \LogicException(sprintf('The %s is neither a module nor a Centreon Web set.', $set->label())),
         };
@@ -151,13 +149,5 @@ final readonly class MigrationSetRegistry
     private function moduleNamespace(string $module): string
     {
         return str_replace('-', '', ucwords($module, '-')) . '\Migrations';
-    }
-
-    /**
-     * Each Centreon Web set has its own table in its database, each module a suffixed one.
-     */
-    private function table(MigrationSet $set): string
-    {
-        return $set->module === null ? self::WEB_TABLE : self::WEB_TABLE . '_' . str_replace('-', '_', $set->module);
     }
 }

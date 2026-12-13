@@ -19,8 +19,10 @@
  *
  */
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ConnectionInterface;
 use Adaptation\Database\Connection\Exception\ConnectionException;
+use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use Adaptation\Log\LoggerUpgrade;
 
 require_once __DIR__ . '/../../../bootstrap.php';
@@ -36,20 +38,74 @@ $errorMessage = '';
 
 // TODO add your functions here
 
-$createAclFingerprintTable = function () use ($pearDBO, &$errorMessage, $version): void {
-    $errorMessage = 'Unable to create the centreon_acl_checksum table';
-    LoggerUpgrade::create()->info($version, 'Creating the centreon_acl_checksum table');
+/**
+ * Rewrites each geographic coordinates value of a table to its stored form, and clears the invalid ones.
+ */
+$normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = "Unable to normalize the geographic coordinates of the {$table} table";
+    LoggerUpgrade::create()->info($version, "Normalizing the geographic coordinates of the {$table} table");
 
-    // Fingerprint of the centreon_acl rows of each access group: centAcl.php skips the groups whose rows did not change.
-    $pearDBO->executeStatement(
-        <<<'SQL'
-            CREATE TABLE IF NOT EXISTS `centreon_acl_checksum` (
-                `group_id` int(11) NOT NULL,
-                `checksum` char(32) NOT NULL,
-                PRIMARY KEY (`group_id`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8
-            SQL
+    /** @var array<int|string, string> $storedCoords */
+    $storedCoords = $pearDB->fetchAllKeyValue(
+        $pearDB->createQueryBuilder()
+            ->select($idColumn, 'geo_coords')
+            ->from($table)
+            ->where($pearDB->createExpressionBuilder()->isNotNull('geo_coords'))
+            ->getQuery()
     );
+
+    $normalizedCount = 0;
+    $clearedIds = [];
+    $updateQuery = $pearDB->createQueryBuilder()
+        ->update($table)
+        ->set('geo_coords', ':geoCoords')
+        ->where($pearDB->createExpressionBuilder()->equal($idColumn, ':id'))
+        ->getQuery();
+    foreach ($storedCoords as $id => $coords) {
+        $normalizedCoords = CentreonUtils::normalizeStoredGeoCoords($coords);
+        if ($normalizedCoords === $coords) {
+            continue;
+        }
+
+        $pearDB->update(
+            $updateQuery,
+            QueryParameters::create([
+                QueryParameter::string('geoCoords', $normalizedCoords),
+                QueryParameter::int('id', (int) $id),
+            ])
+        );
+        if ($normalizedCoords === null && trim($coords) !== '') {
+            $clearedIds[] = $id;
+        } else {
+            $normalizedCount++;
+        }
+    }
+
+    if ($normalizedCount === 0 && $clearedIds === []) {
+        LoggerUpgrade::create()->info($version, "Geographic coordinates of the {$table} table already normalized");
+
+        return;
+    }
+
+    if ($normalizedCount > 0) {
+        LoggerUpgrade::create()->info(
+            $version,
+            sprintf('Normalized %d geographic coordinates of the %s table', $normalizedCount, $table)
+        );
+    }
+
+    if ($clearedIds !== []) {
+        LoggerUpgrade::create()->warning(
+            $version,
+            sprintf(
+                'Cleared %d invalid geographic coordinates of the %s table (%s: [%s])',
+                count($clearedIds),
+                $table,
+                $idColumn,
+                implode(', ', $clearedIds)
+            )
+        );
+    }
 };
 
 try {
@@ -57,7 +113,6 @@ try {
 
     // DDL statements for real time database
     // TODO add your function calls to update the real time database structure here
-    $createAclFingerprintTable();
 
     // DDL statements for configuration database
     // TODO add your function calls to update the configuration database structure here
@@ -69,6 +124,11 @@ try {
     }
 
     // TODO add your function calls to update the configuration database data here
+    $normalizeGeoCoords('host', 'host_id');
+    $normalizeGeoCoords('service', 'service_id');
+    $normalizeGeoCoords('hostgroup', 'hg_id');
+    $normalizeGeoCoords('servicegroup', 'sg_id');
+    $normalizeGeoCoords('meta_service', 'meta_id');
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();

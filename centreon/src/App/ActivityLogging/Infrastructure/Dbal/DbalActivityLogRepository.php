@@ -44,6 +44,9 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
 {
     private const TABLE_NAME = 'log_action';
     private const DETAIL_TABLE_NAME = 'log_action_modification';
+
+    // log_action_modification.field_value is a TEXT column: 65,535 bytes at most.
+    private const MAX_FIELD_VALUE_BYTES = 65535;
     private const TARGET_TYPE_VALUE_MAP = [
         TargetTypeEnum::Command->value => 'command',
         TargetTypeEnum::Host->value => 'host',
@@ -191,7 +194,10 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
                 ...$detailParameters,
                 $detail['action_log_id'],
                 $detail['field_name'],
-                $detail['field_value'],
+                // A value too long for the column is cut rather than refused: in strict mode the insert would fail,
+                // and with it the change being logged (a host or a service whose macro names add up to more than the column holds).
+                // Cut on a character boundary, so a multibyte character is never split.
+                mb_strcut($detail['field_value'], 0, self::MAX_FIELD_VALUE_BYTES, 'UTF-8'),
             ];
         }
 
