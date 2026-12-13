@@ -121,6 +121,19 @@ export const customFetch = <T>({
           return data;
         })
         .catch(() => {
+          // A write refused without a readable body, such as a 401 or a 503
+          // from a proxy, is still an error.
+          if (!response.ok && !equals(method, Method.GET)) {
+            const defaultError = { code: -1, message: defaultFailureMessage };
+            catchError({ data: defaultError, statusCode: response.status });
+
+            return {
+              isError: true,
+              message: defaultFailureMessage,
+              statusCode: response.status
+            };
+          }
+
           if (equals(method, Method.GET)) {
             return {
               isError: true,
@@ -129,6 +142,7 @@ export const customFetch = <T>({
             };
           }
 
+          // A write answered without a body, such as a 202, succeeded.
           return null;
         });
     })

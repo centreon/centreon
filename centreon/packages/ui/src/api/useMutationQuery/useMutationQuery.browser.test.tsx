@@ -1,8 +1,13 @@
 import { rs } from '@rstest/core';
-import { interceptAPIRequest, waitForRequest } from '@test-setup/api';
+import {
+  interceptAPIRequest,
+  interceptRequest,
+  waitForRequest
+} from '@test-setup/api';
 import { render } from '@test-setup/render';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 
 import SnackbarProvider from '../../Snackbar/SnackbarProvider';
 import TestQueryProvider from '../TestQueryProvider';
@@ -150,5 +155,63 @@ describe('useMutationQuery', () => {
     await expect(
       screen.findByText('custom error message', {}, { timeout: 500 })
     ).rejects.toThrow();
+  });
+
+  it('reports an error answered without a body as an error', async () => {
+    rs.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onSuccess = rs.fn();
+    const onError = rs.fn();
+
+    interceptRequest(
+      Method.POST,
+      './api/latest/endpoint',
+      () => new HttpResponse(null, { status: 503 }),
+      'bodilessError'
+    );
+    render(
+      <SnackbarProvider>
+        <TestQueryProvider>
+          <TestComponent
+            defaultFailureMessage="the request failed"
+            method={Method.POST}
+            onError={onError}
+            onSuccess={onSuccess}
+          />
+        </TestQueryProvider>
+      </SnackbarProvider>
+    );
+
+    await userEvent.click(screen.getByRole('button'));
+
+    await waitForRequest('@bodilessError');
+    expect(await screen.findByText('the request failed')).toBeVisible();
+    expect(onError).toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('reports a write accepted without a body as a success', async () => {
+    const onSuccess = rs.fn();
+
+    interceptRequest(
+      Method.POST,
+      './api/latest/endpoint',
+      () => new HttpResponse(null, { status: 202 }),
+      'accepted'
+    );
+    render(
+      <SnackbarProvider>
+        <TestQueryProvider>
+          <TestComponent method={Method.POST} onSuccess={onSuccess} />
+        </TestQueryProvider>
+      </SnackbarProvider>
+    );
+
+    await userEvent.click(screen.getByRole('button'));
+
+    await waitForRequest('@accepted');
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalled();
+    });
+    expect(onSuccess.mock.calls[0][0]).toBeNull();
   });
 });

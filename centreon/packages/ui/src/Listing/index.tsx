@@ -1,4 +1,4 @@
-import { Box, LinearProgress, Table, TableBody } from '@mui/material';
+import { Box, LinearProgress, Table, TableBody, TableRow } from '@mui/material';
 
 import { ListingVariant } from '@centreon/ui-context';
 
@@ -102,6 +102,13 @@ export interface Props<TRow> {
   displayCustomListing?: boolean;
   getHighlightRowCondition?: (row: TRow) => boolean;
   getId?: (row: TRow) => RowId;
+  // Rows drawn across the whole table, such as the header of a group of the
+  // rows that follow: neither selectable nor clickable, and not counted by
+  // the selection of all rows.
+  groupRows?: {
+    Component: (props: { row: TRow }) => JSX.Element;
+    isGroupRow: (row: TRow) => boolean;
+  };
   headerMemoProps?: Array<unknown>;
   innerScrollDisabled?: boolean;
   isResponsive?: boolean;
@@ -180,6 +187,7 @@ const Listing = <
   onSelectRows = (): void => undefined,
   onSort,
   getId = ({ id }): RowId => id,
+  groupRows,
   headerMemoProps = [],
   predefinedRowsSelection = [],
   actionsBarMemoProps = [],
@@ -293,6 +301,13 @@ const Listing = <
   );
   const { isShiftKeyDown } = useKeyObserver();
 
+  const isGroupRow = (row: TRow): boolean => !!groupRows?.isGroupRow(row);
+  const isRowCheckDisabled = (row: TRow): boolean =>
+    isGroupRow(row) || disableRowCheckCondition(row);
+  const checkableRowCount = rowsToDisplay.filter(
+    (row) => !isGroupRow(row)
+  ).length;
+
   const haveSameId = (row: TRow, rowToCompare: TRow): boolean =>
     equals(getId(row), getId(rowToCompare));
 
@@ -307,7 +322,7 @@ const Listing = <
       event.target.checked &&
       event.target.getAttribute('data-indeterminate') === 'false'
     ) {
-      onSelectRows(reject(disableRowCheckCondition, rowsToDisplay));
+      onSelectRows(reject(isRowCheckDisabled, rowsToDisplay));
       setLastSelectionIndex(null);
 
       return;
@@ -320,7 +335,7 @@ const Listing = <
   const onSelectRowsWithCondition = (
     condition: (row: TRow) => boolean
   ): void => {
-    onSelectRows(reject(disableRowCheckCondition, filter(condition, rows)));
+    onSelectRows(reject(isRowCheckDisabled, filter(condition, rows)));
     setLastSelectionIndex(null);
   };
 
@@ -390,7 +405,7 @@ const Listing = <
         rowsToDisplay
       );
 
-      onSelectRows(reject(disableRowCheckCondition, selectedRowsFromTheStart));
+      onSelectRows(reject(isRowCheckDisabled, selectedRowsFromTheStart));
 
       return;
     }
@@ -412,7 +427,7 @@ const Listing = <
       );
       onSelectRows(
         reject(
-          disableRowCheckCondition,
+          isRowCheckDisabled,
           getSelectedRowsWithShiftKey({
             compareFunction: gt,
             comparisonSliceEndIndex: -1,
@@ -434,7 +449,7 @@ const Listing = <
     );
     onSelectRows(
       reject(
-        disableRowCheckCondition,
+        isRowCheckDisabled,
         getSelectedRowsWithShiftKey({
           compareFunction: lt,
           comparisonSliceEndIndex: length(newSelection),
@@ -467,7 +482,7 @@ const Listing = <
 
     setLastSelectionIndex(selectedRowIndex);
 
-    if (disableRowCheckCondition(row)) {
+    if (isRowCheckDisabled(row)) {
       return;
     }
 
@@ -607,7 +622,7 @@ const Listing = <
                     onSelectRowsWithCondition={onSelectRowsWithCondition}
                     onSort={onSort}
                     predefinedRowsSelection={predefinedRowsSelection}
-                    rowCount={rowsToDisplay.length}
+                    rowCount={checkableRowCount}
                     selectedRowCount={selectedRows.length}
                     sortField={sortField}
                     sortOrder={sortOrder}
@@ -624,6 +639,27 @@ const Listing = <
                         getSubItemRowId(row)
                       );
                       const isRowHovered = equals(hoveredRowId, getRowId(row));
+
+                      if (groupRows && isGroupRow(row)) {
+                        return (
+                          <TableRow
+                            className="contents"
+                            component="div"
+                            key={getRowId(row)}
+                          >
+                            <Cell
+                              className="p-0"
+                              disableRowCondition={disableRowConditionForCell}
+                              isRowHovered={false}
+                              role="rowheader"
+                              row={row}
+                              style={{ gridColumn: '1 / -1' }}
+                            >
+                              <groupRows.Component row={row} />
+                            </Cell>
+                          </TableRow>
+                        );
+                      }
 
                       return (
                         <ListingRow
