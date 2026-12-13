@@ -84,6 +84,11 @@ final class SynchronizeMediaProcessorTest extends ApiTestCase
             ['folders_added' => 2, 'images_added' => 3, 'images_removed' => 1, 'files_skipped' => 3],
             array_intersect_key($response->toArray(), array_flip(['folders_added', 'images_added', 'images_removed', 'files_skipped'])),
         );
+        self::assertSame(
+            ['dashboards/thumbnail.png', 'fresh/chart.svg', 'logos/kept.png', 'logos/new.png'],
+            $this->registeredImages(['logos', 'fresh', 'dashboards', 'bad name']),
+            'Each file found on disk is registered once, or skipped; the image whose file is gone is forgotten.',
+        );
         self::assertNotNull($this->imageRow($keptId));
         self::assertNull($this->imageRow($goneId));
         self::assertSame(1, $this->countImagesNamed('new.png'));
@@ -178,9 +183,12 @@ final class SynchronizeMediaProcessorTest extends ApiTestCase
         chmod($path, 0o000);
         $this->login();
 
-        $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
+        try {
+            $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
+        } finally {
+            chmod($path, 0o644);
+        }
 
-        chmod($path, 0o644);
         self::assertSame(1, $body['files_skipped']);
         self::assertSame(0, $this->countImagesNamed('locked.png'));
     }
@@ -207,6 +215,48 @@ final class SynchronizeMediaProcessorTest extends ApiTestCase
         $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
 
         self::assertSame([0, 1], [$body['folders_added'], $body['images_added']]);
+    }
+
+    public function testTheImagesOfAFolderThatCannotBeTraversedAreKept(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            self::markTestSkipped('Root traverses any directory.');
+        }
+
+        $lockedId = $this->insertFolder('locked');
+        $this->insertImage($lockedId, 'logo.png', ImageFixtures::png());
+        $this->insertImage($lockedId, 'gone.png', null);
+        $this->insertFolder('logos');
+        chmod($this->mediaPath('locked'), 0o600);
+        $this->login();
+
+        try {
+            $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
+        } finally {
+            chmod($this->mediaPath('locked'), 0o775);
+        }
+
+        self::assertSame(0, $body['images_removed']);
+        self::assertSame(['locked/gone.png', 'locked/logo.png'], $this->registeredImages(['locked']));
+    }
+
+    public function testLegacyFoldersOfInvalidNamesNeitherBreakNorLoseAnything(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => 'cisco.v2', 'dir_alias' => 'cisco.v2']);
+        $invalidId = (int) $this->connection->lastInsertId();
+        $this->insertImage($invalidId, 'router.png', ImageFixtures::png());
+        $this->connection->insert('view_img_dir', ['dir_name' => 'my icons', 'dir_alias' => 'my_icons']);
+        $renamedId = (int) $this->connection->lastInsertId();
+        $this->insertImage($renamedId, 'switch.png', ImageFixtures::png());
+        $this->insertFolder('logos');
+        $this->writeMediaFile('logos', 'new.png', ImageFixtures::png());
+        $this->login();
+
+        $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([0, 1, 0], [$body['folders_added'], $body['images_added'], $body['images_removed']]);
+        self::assertSame(['cisco.v2/router.png', 'logos/new.png', 'my_icons/switch.png'], $this->registeredImages(['cisco.v2', 'my_icons', 'logos']));
     }
 
     public function testASecondRunChangesNothing(): void

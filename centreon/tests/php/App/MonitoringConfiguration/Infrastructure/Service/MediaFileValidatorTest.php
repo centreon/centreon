@@ -114,13 +114,20 @@ final class MediaFileValidatorTest extends TestCase
         $this->validator->validateContent(ImageFixtures::truncatedPng(), MediaExtensionEnum::Png);
     }
 
-    public function testAnImageLargerThanTheAllowedPixelsIsRefusedBeforeDecoding(): void
+    public function testAnImageOfMorePixelsThanTheCapIsRefused(): void
     {
         $this->expectException(InvalidMediaFileException::class);
         $this->expectExceptionMessage('The image could not be decoded.');
 
-        // 5,000 x 4,000 is above MAX_PIXELS: GD is never asked to allocate it
-        $this->validator->validateContent(ImageFixtures::pngHeader(5_000, 4_000), MediaExtensionEnum::Png);
+        // a valid 3 x 3 image is 9 pixels
+        (new MediaFileValidator(maxPixels: 8))->validateContent(ImageFixtures::png(3, 3), MediaExtensionEnum::Png);
+    }
+
+    public function testAnImageOfExactlyTheCapIsAccepted(): void
+    {
+        $png = ImageFixtures::png(3, 3);
+
+        self::assertSame($png, (new MediaFileValidator(maxPixels: 9))->validateContent($png, MediaExtensionEnum::Png));
     }
 
     public function testAnEmptyContentIsRefused(): void

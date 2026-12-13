@@ -129,6 +129,41 @@ final class CreateMediaFolderProcessorTest extends ApiTestCase
     }
 
     /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideBodiesThatAreNotJson(): iterable
+    {
+        yield 'plain text' => ['text/plain', 'logos'];
+
+        yield 'a form' => ['application/x-www-form-urlencoded', 'name=logos'];
+    }
+
+    #[DataProvider('provideBodiesThatAreNotJson')]
+    public function testABodyThatIsNotJsonIsAnUnsupportedMediaType(string $contentType, string $body): void
+    {
+        $this->login();
+
+        $this->request('POST', self::URI, ['headers' => ['Content-Type' => $contentType], 'body' => $body]);
+
+        self::assertResponseStatusCodeSame(415);
+        self::assertFalse($this->connection->fetchOne("SELECT dir_id FROM view_img_dir WHERE dir_name = 'logos'"));
+        self::assertSame([], $this->mediaRootEntries());
+    }
+
+    public function testADirectoryOnlyOnDiskIsAFieldErrorChangingNothing(): void
+    {
+        $this->writeMediaFile('stray', 'loose.png', 'png');
+        $this->login();
+
+        $response = $this->request('POST', self::URI, ['json' => ['name' => 'stray']]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('[name] A directory named "stray" already exists on disk: synchronize the images first.', $this->errorMessage($response));
+        self::assertFalse($this->connection->fetchOne("SELECT dir_id FROM view_img_dir WHERE dir_name = 'stray'"));
+        self::assertSame(['stray', 'stray/loose.png'], $this->mediaRootEntries());
+    }
+
+    /**
      * @return iterable<string, array{array<string, mixed>, string}>
      */
     public static function provideInvalidFolders(): iterable

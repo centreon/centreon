@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform;
 
 use App\Shared\Infrastructure\ApiPlatform\SameOriginRequestListener;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Contracts\HttpClient\ResponseInterface;
@@ -245,6 +246,28 @@ trait ImagesApiTestTrait
 
         /** @var list<array<string, mixed>> $members */
         return $members;
+    }
+
+    /**
+     * @param list<string> $directories
+     *
+     * @return list<string> the images registered in these directories, as "directory/file", sorted
+     */
+    private function registeredImages(array $directories): array
+    {
+        $images = $this->connection->fetchFirstColumn(
+            "SELECT CONCAT(COALESCE(NULLIF(dir.dir_alias, ''), dir.dir_name), '/', img.img_path) AS image
+             FROM view_img img
+             INNER JOIN view_img_dir_relation rel ON rel.img_img_id = img.img_id
+             INNER JOIN view_img_dir dir ON dir.dir_id = rel.dir_dir_parent_id
+             WHERE COALESCE(NULLIF(dir.dir_alias, ''), dir.dir_name) IN (?)
+             ORDER BY image",
+            [$directories],
+            [ArrayParameterType::STRING],
+        );
+        Assert::allString($images);
+
+        return $images;
     }
 
     private function countImagesNamed(string $filename): int

@@ -33,6 +33,7 @@ use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsExcepti
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
 use App\MonitoringConfiguration\Domain\Exception\ReservedMediaFolderNameException;
+use App\MonitoringConfiguration\Domain\Exception\SharedMediaDirectoryException;
 use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\NoValue;
 use PHPUnit\Framework\TestCase;
@@ -189,6 +190,32 @@ final class UpdateMediaFolderCommandHandlerTest extends TestCase
         $this->expectException(MediaStorageFailedException::class);
 
         ($this->handler)($this->command(name: 'brands'));
+    }
+
+    public function testRenamingAFolderSharingItsDirectoryIsRefused(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(3), new MediaDirectory('logos')));
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(8), new MediaDirectory('Logos_old'), null, new MediaDirectory('logos')));
+
+        $this->expectException(SharedMediaDirectoryException::class);
+
+        try {
+            ($this->handler)(new UpdateMediaFolderCommand(new MediaDirectoryId(3), new MediaDirectory('brand'), new NoValue(), TestActingUsers::unrestricted()));
+        } finally {
+            self::assertSame([], $this->folderRepository->updated);
+            self::assertSame([], $this->storage->calls);
+        }
+    }
+
+    public function testCommentingAFolderSharingItsDirectoryIsAllowed(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(3), new MediaDirectory('logos')));
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(8), new MediaDirectory('Logos_old'), null, new MediaDirectory('logos')));
+
+        ($this->handler)(new UpdateMediaFolderCommand(new MediaDirectoryId(3), new NoValue(), 'Brand', TestActingUsers::unrestricted()));
+
+        self::assertSame([3], $this->folderRepository->updated);
+        self::assertSame([], $this->storage->calls);
     }
 
     private function folder(): MediaFolder

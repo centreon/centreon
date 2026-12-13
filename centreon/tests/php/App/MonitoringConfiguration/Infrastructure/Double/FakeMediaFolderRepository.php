@@ -53,6 +53,9 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
     /** @var list<int> ids passed to {@see lock()} */
     public array $locked = [];
 
+    /** How many times {@see lockAll()} was called. */
+    public int $lockedAll = 0;
+
     public ?OperationJournal $journal = null;
 
     /** @var array<int, MediaFolder> */
@@ -89,7 +92,11 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
      */
     public function findAll(MediaFolderCriteria $criteria): \IteratorAggregate&\Countable
     {
-        return new Collection(array_values($this->stored), MediaFolder::class);
+        $folders = array_values($this->stored);
+        // as the SQL: by name, then by id
+        usort($folders, static fn (MediaFolder $first, MediaFolder $second): int => [$first->name->value, $first->id()->value] <=> [$second->name->value, $second->id()->value]);
+
+        return new Collection($folders, MediaFolder::class);
     }
 
     public function findOneInUserFolders(MediaDirectoryId $id, ActingUser $actor): ?MediaFolder
@@ -111,8 +118,11 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
      */
     public function findOneByName(MediaDirectory $name): ?MediaFolder
     {
-        foreach ($this->stored as $folder) {
-            if (mb_strtolower($folder->name->value) === mb_strtolower($name->value)) {
+        // as the SQL: on the name or the directory, without regard to case, the oldest first
+        $stored = $this->stored;
+        ksort($stored);
+        foreach ($stored as $folder) {
+            if (in_array(mb_strtolower($name->value), [mb_strtolower($folder->name->value), mb_strtolower($folder->directory->value)], true)) {
                 return $folder;
             }
         }
@@ -144,6 +154,23 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
     {
         $this->locked[] = $id->value;
         $this->journal?->record("db:lock-folder:{$id->value}");
+    }
+
+    public function lockAll(): void
+    {
+        $this->lockedAll++;
+        $this->journal?->record('db:lock-all-folders');
+    }
+
+    public function existsAnotherInDirectory(MediaFolder $folder): bool
+    {
+        foreach ($this->stored as $id => $stored) {
+            if ($id !== $folder->id()->value && $stored->directory->value === $folder->directory->value) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function add(MediaFolder $folder): void

@@ -40,6 +40,9 @@ final class CentreonACLMenuTest extends TestCase
     /** @var list<int> the topology ids granted, in order */
     private array $granted = [];
 
+    /** @var list<int> the topology ids revoked, in order */
+    private array $revoked = [];
+
     public function testTheFormerPathOfTheImagesMenuResolvesToItsNewPath(): void
     {
         self::assertSame(['Administration', 'Images'], CentreonACLMenu::resolveMovedMenuPath(['Administration', 'Parameters', 'Images']));
@@ -71,6 +74,21 @@ final class CentreonACLMenuTest extends TestCase
         $this->aclMenu()->grantRo('access;0;Administration;Parameters;Images');
 
         self::assertSame([50, 178], $this->granted);
+    }
+
+    /**
+     * Revoking acts with the children flag set, as for any menu.
+     */
+    public function testRevokingTheFormerPathRevokesTheImagesMenu(): void
+    {
+        $this->aclMenu()->revoke('access;1;Administration;Parameters;Images;');
+        $formerPath = $this->revoked;
+
+        $this->revoked = [];
+        $this->aclMenu()->revoke('access;1;Administration;Images;');
+
+        self::assertSame([178], $formerPath);
+        self::assertSame($formerPath, $this->revoked);
     }
 
     private function aclMenu(): CentreonACLMenu
@@ -108,9 +126,11 @@ final class CentreonACLMenuTest extends TestCase
         $row = false;
         if (str_starts_with($query, 'INSERT INTO acl_topology_relations')) {
             $this->granted[] = (int) $parameters[1];
+        } elseif (str_starts_with($query, 'DELETE FROM acl_topology_relations')) {
+            $this->revoked[] = (int) $parameters[1];
         } elseif (str_contains($query, 'topology_parent IS NULL')) {
             $row = $this->find($topology, (string) $parameters[0], null);
-        } elseif (str_contains($query, 'topology_parent = ?')) {
+        } elseif (str_contains($query, 'topology_parent = ?') && isset($parameters[2])) {
             $row = $this->find($topology, (string) $parameters[0], (int) $parameters[2]);
         }
 

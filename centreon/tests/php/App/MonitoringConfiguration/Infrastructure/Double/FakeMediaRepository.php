@@ -122,7 +122,7 @@ final class FakeMediaRepository implements MediaRepository
     public function findOneInUserFolders(MediaId $id, ActingUser $actor): ?Media
     {
         $media = $this->stored[$id->value] ?? null;
-        if (! $media instanceof Media || $media->directory->isSystem()) {
+        if (! $media instanceof Media || $media->directory->isSystem() || $media->folderName->isSystem()) {
             return null;
         }
 

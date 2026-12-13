@@ -81,6 +81,23 @@ final class DeleteMediaFolderProcessorTest extends ApiTestCase
         self::assertSame(['dashboards', 'dashboards/thumbnail.png'], $this->mediaRootEntries());
     }
 
+    public function testAFolderSharingItsDirectoryWithAnotherIsNotDeleted(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $this->insertImage($folderId, 'logo.png', 'png');
+        $this->connection->insert('view_img_dir', ['dir_name' => 'Logos_old', 'dir_alias' => 'logos']);
+        $otherId = (int) $this->connection->lastInsertId();
+        $this->insertImage($otherId, 'other.png', 'png');
+        $this->login();
+
+        $response = $this->request('DELETE', self::URI . $folderId);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('Another folder keeps its files in the same directory on disk: rename or delete that folder first.', $this->errorMessage($response));
+        self::assertSame(['logos', 'logos/logo.png', 'logos/other.png'], $this->mediaRootEntries());
+        self::assertSame('2', $this->fetchString('SELECT COUNT(*) FROM view_img_dir_relation WHERE dir_dir_parent_id IN (?, ?)', [$folderId, $otherId]));
+    }
+
     public function testAnUnknownFolderIsNotFound(): void
     {
         $this->login();

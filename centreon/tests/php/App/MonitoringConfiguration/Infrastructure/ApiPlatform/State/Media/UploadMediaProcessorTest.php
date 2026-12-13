@@ -415,9 +415,12 @@ final class UploadMediaProcessorTest extends ApiTestCase
         chmod($this->mediaPath('logos'), 0o555);
         $this->login();
 
-        $this->request('POST', self::URI, self::multipart(['folder_id' => (string) $folderId], ['file' => $this->uploadedFile('logo.png', ImageFixtures::png())]));
+        try {
+            $this->request('POST', self::URI, self::multipart(['folder_id' => (string) $folderId], ['file' => $this->uploadedFile('logo.png', ImageFixtures::png())]));
+        } finally {
+            chmod($this->mediaPath('logos'), 0o775);
+        }
 
-        chmod($this->mediaPath('logos'), 0o775);
         self::assertResponseStatusCodeSame(500);
         self::assertSame(0, $this->countImagesNamed('logo.png'));
         self::assertSame(['logos'], $this->mediaRootEntries());

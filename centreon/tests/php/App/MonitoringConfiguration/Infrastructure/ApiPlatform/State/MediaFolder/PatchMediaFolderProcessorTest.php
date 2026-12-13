@@ -86,6 +86,35 @@ final class PatchMediaFolderProcessorTest extends ApiTestCase
         self::assertSame(['brand', 'brand/logo.png'], $this->mediaRootEntries());
     }
 
+    public function testRenamingAFolderSharingItsDirectoryIsAConflict(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $this->insertImage($folderId, 'logo.png', 'png');
+        $this->connection->insert('view_img_dir', ['dir_name' => 'Logos_old', 'dir_alias' => 'logos']);
+        $this->login();
+
+        $this->request('PATCH', self::URI . $folderId, self::PATCH + ['json' => ['name' => 'brand']]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('logos', $this->fetchString('SELECT dir_name FROM view_img_dir WHERE dir_id = ?', [$folderId]));
+        self::assertSame(['logos', 'logos/logo.png'], $this->mediaRootEntries());
+    }
+
+    public function testRenamingOntoADirectoryOnlyOnDiskIsAFieldErrorChangingNothing(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $this->insertImage($folderId, 'logo.png', 'png');
+        $this->writeMediaFile('stray', 'loose.png', 'png');
+        $this->login();
+
+        $response = $this->request('PATCH', self::URI . $folderId, self::PATCH + ['json' => ['name' => 'stray']]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('[name] A directory named "stray" already exists on disk: synchronize the images first.', $this->errorMessage($response));
+        self::assertSame('logos', $this->fetchString('SELECT dir_alias FROM view_img_dir WHERE dir_id = ?', [$folderId]));
+        self::assertSame(['logos', 'logos/logo.png', 'stray', 'stray/loose.png'], $this->mediaRootEntries());
+    }
+
     public function testItClearsTheComment(): void
     {
         $folderId = $this->insertFolder('logos', 'Brand');

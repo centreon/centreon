@@ -148,6 +148,45 @@ final class DbalMediaFolderRepositoryTest extends KernelTestCase
         self::assertSame($folderId, $this->repository->findOneByName(new MediaDirectory("locked-{$this->tag}"))?->id()->value);
     }
 
+    public function testALegacyFolderOfAnInvalidDirectoryIsLeftOutAndAnInvalidNameGivesWayToTheDirectory(): void
+    {
+        $validId = $this->insertFolder("valid-{$this->tag}");
+        $this->connection->insert('view_img_dir', ['dir_name' => "cisco.v2-{$this->tag}", 'dir_alias' => "cisco.v2-{$this->tag}"]);
+        $this->connection->insert('view_img_dir', ['dir_name' => "my icons {$this->tag}", 'dir_alias' => "my_icons-{$this->tag}"]);
+
+        $renamedId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('view_img_dir', ['dir_name' => "trailing-{$this->tag}\n", 'dir_alias' => "trailing-{$this->tag}\n"]);
+
+        $folders = iterator_to_array($this->repository->findAll(MediaFolderCriteria::unscoped()->withSearch($this->tag)));
+
+        self::assertSame(
+            [$renamedId => "my_icons-{$this->tag}", $validId => "valid-{$this->tag}"],
+            array_column(array_map(static fn (MediaFolder $folder): array => ['id' => $folder->id()->value, 'name' => $folder->name->value], $folders), 'name', 'id'),
+        );
+    }
+
+    public function testExistsAnotherInDirectoryTellsAFolderSharingItsDirectory(): void
+    {
+        $firstId = $this->insertFolder("shared-{$this->tag}");
+        $this->connection->insert('view_img_dir', ['dir_name' => "Shared_old-{$this->tag}", 'dir_alias' => "shared-{$this->tag}"]);
+        $aloneId = $this->insertFolder("alone-{$this->tag}");
+        $this->insertFolder("Alone-{$this->tag}x");
+
+        self::assertTrue($this->repository->existsAnotherInDirectory(new MediaFolder(new MediaDirectoryId($firstId), new MediaDirectory("shared-{$this->tag}"))));
+        self::assertFalse($this->repository->existsAnotherInDirectory(new MediaFolder(new MediaDirectoryId($aloneId), new MediaDirectory("alone-{$this->tag}"))));
+    }
+
+    public function testLockAllRunsAsALockingRead(): void
+    {
+        $this->insertFolder("all-{$this->tag}");
+        $this->connection->beginTransaction();
+
+        $this->repository->lockAll();
+
+        $this->connection->rollBack();
+        self::assertNotNull($this->repository->findOneByName(new MediaDirectory("all-{$this->tag}")));
+    }
+
     public function testFindOneByNameComparesWithoutRegardToCase(): void
     {
         $folderId = $this->insertFolder("Logos-{$this->tag}");

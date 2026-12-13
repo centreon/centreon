@@ -35,6 +35,7 @@ use App\MonitoringConfiguration\Domain\Exception\MediaAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
+use App\MonitoringConfiguration\Domain\Exception\UnmovableMediaException;
 use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\NoValue;
 use PHPUnit\Framework\TestCase;
@@ -275,6 +276,23 @@ final class UpdateMediaCommandHandlerTest extends TestCase
         ($this->handler)($this->command(folderId: self::ICONS));
 
         self::assertSame('db:lock-folder:' . self::ICONS, $this->journal->entries[0]);
+    }
+
+    public function testAnImageStoredUnderAPathCannotBeRenamedNorMovedButCanBeCommented(): void
+    {
+        $this->storeImage(77, '../escape.png', self::LOGOS, 'logos');
+
+        try {
+            ($this->handler)($this->command(baseName: 'brand', id: 77));
+            self::fail('The rename must be refused.');
+        } catch (UnmovableMediaException) {
+            self::assertSame([], $this->mediaRepository->updated);
+        }
+
+        ($this->handler)($this->command(comment: 'Kept', id: 77));
+
+        self::assertSame([77], $this->mediaRepository->updated);
+        self::assertSame([], array_filter($this->storage->calls, static fn (string $call): bool => str_starts_with($call, 'move:')));
     }
 
     private function image(): Media

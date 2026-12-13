@@ -240,6 +240,30 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         self::assertSame("Brand-{$this->tag}", $media->folderName->value);
     }
 
+    public function testTheMediaOfALegacyFolderOfAnInvalidDirectoryOrOfABlankNameAreLeftOut(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => "cisco.v2-{$this->tag}", 'dir_alias' => "cisco.v2-{$this->tag}"]);
+        $invalidDirId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('view_img_dir', ['dir_name' => "my icons {$this->tag}", 'dir_alias' => "my_icons-{$this->tag}"]);
+        $renamedDirId = (int) $this->connection->lastInsertId();
+        $hiddenId = $this->insertMedia("in-invalid-{$this->tag}.png", $invalidDirId);
+        $shownId = $this->insertMedia("in-renamed-{$this->tag}.png", $renamedDirId);
+        $validId = $this->insertMedia("in-valid-{$this->tag}.png", $this->defaultDirId);
+        $this->connection->insert('view_img', ['img_name' => 'blank', 'img_path' => '  ']);
+        $blankId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $this->defaultDirId, 'img_img_id' => $blankId]);
+
+        $names = $this->names($this->repository->findAll(MediaCriteria::unscoped()->withSearch($this->tag)));
+        $byIds = $this->repository->findByIds(new Collection([new MediaId($hiddenId), new MediaId($shownId), new MediaId($validId), new MediaId($blankId)], MediaId::class))->toArray();
+
+        self::assertSame(["in-renamed-{$this->tag}.png", "in-valid-{$this->tag}.png"], $names);
+        $ids = array_keys($byIds);
+        sort($ids);
+        self::assertSame([$shownId, $validId], $ids);
+        self::assertSame("my_icons-{$this->tag}", $byIds[$shownId]->folderName->value);
+        self::assertNull($this->repository->findOneInUserFolders(new MediaId($hiddenId), TestActingUsers::unrestricted()));
+    }
+
     public function testAFolderWithoutAliasKeepsItsNameAsDirectory(): void
     {
         $this->connection->insert('view_img_dir', ['dir_name' => "noalias-{$this->tag}", 'dir_alias' => '']);

@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Infrastructure\FileSystem;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryStateEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFileInfo;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
 use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
@@ -62,6 +63,10 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
 
     public function findFileInfo(MediaDirectory $directory, MediaName $name): ?MediaFileInfo
     {
+        if (! $name->isPlainFileName()) {
+            return null;
+        }
+
         $path = $this->filePath($directory, $name);
         clearstatcache(true, $path);
         if (! is_file($path)) {
@@ -75,6 +80,22 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
         }
 
         return new MediaFileInfo($size, new \DateTimeImmutable('@' . $modifiedAt));
+    }
+
+    public function inspectDirectory(MediaDirectory $directory): MediaDirectoryStateEnum
+    {
+        $path = $this->directoryPath($directory);
+        clearstatcache(true, $path);
+        if (! file_exists($path)) {
+            return MediaDirectoryStateEnum::Missing;
+        }
+
+        // listing needs the read right, reaching a file the execute right
+        if (! is_dir($path) || ! is_readable($path) || ! is_executable($path)) {
+            return MediaDirectoryStateEnum::Unreadable;
+        }
+
+        return MediaDirectoryStateEnum::Readable;
     }
 
     public function exists(MediaDirectory $directory, MediaName $name): bool
@@ -233,7 +254,8 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
 
     public function scan(): array
     {
-        if (! is_dir($this->rootPath) || ! is_readable($this->rootPath)) {
+        // a root that cannot be traversed would make every file look missing
+        if (! is_dir($this->rootPath) || ! is_readable($this->rootPath) || ! is_executable($this->rootPath)) {
             throw MediaRootUnavailableException::unreadable();
         }
 
@@ -258,6 +280,9 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
                 continue;
             }
             try {
+                if (! $directory->isReadable() || ! $directory->isExecutable()) {
+                    throw new \UnexpectedValueException('Unreadable directory.');
+                }
                 $files = new \DirectoryIterator($directory->getPathname());
             } catch (\UnexpectedValueException) {
                 // an unreadable folder lists no new file; its registered images are judged one by one

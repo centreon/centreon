@@ -25,6 +25,7 @@ namespace App\MonitoringConfiguration\Application\Command;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryStateEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFileInfo;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaSynchronizationSummary;
@@ -72,6 +73,8 @@ final readonly class SynchronizeMediaCommandHandler
      */
     public function __invoke(SynchronizeMediaCommand $command): MediaSynchronizationSummary
     {
+        // a second synchronization waits for this one, rather than registering the same files again
+        $this->folderRepository->lockAll();
         $found = $this->storage->scan();
         if ($found === []) {
             throw MediaRootUnavailableException::empty();
@@ -85,10 +88,13 @@ final readonly class SynchronizeMediaCommandHandler
 
         /** @var array<string, array<string, true>> $registered */
         $registered = [];
+        /** @var array<string, MediaDirectoryStateEnum> $directoryStates */
+        $directoryStates = [];
         $imagesRemoved = 0;
         foreach ($this->mediaRepository->findAll(MediaCriteria::unscoped()) as $media) {
             $registered[$media->directory->value][$media->name->value] = true;
-            if ($this->isGone($media)) {
+            $directoryStates[$media->directory->value] ??= $this->storage->inspectDirectory($media->directory);
+            if ($this->isGone($media, $directoryStates[$media->directory->value])) {
                 $this->mediaRepository->delete($media->id());
                 $imagesRemoved++;
             }
@@ -131,11 +137,16 @@ final readonly class SynchronizeMediaCommandHandler
     }
 
     /**
-     * A name legacy stored with a path is kept: no file check may follow it.
+     * Gone only when its directory is gone, or when its directory can be read and its file is missing. A directory
+     * that cannot be read tells nothing of its files, and a name legacy stored with a path cannot be checked.
      */
-    private function isGone(Media $media): bool
+    private function isGone(Media $media, MediaDirectoryStateEnum $directoryState): bool
     {
-        return $media->name->isPlainFileName() && ! $this->storage->exists($media->directory, $media->name);
+        return match ($directoryState) {
+            MediaDirectoryStateEnum::Missing => true,
+            MediaDirectoryStateEnum::Unreadable => false,
+            MediaDirectoryStateEnum::Readable => $media->name->isPlainFileName() && ! $this->storage->exists($media->directory, $media->name),
+        };
     }
 
     private function register(MediaFolder $folder, string $filename): bool

@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Infrastructure\FileSystem;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryStateEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
 use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
 use App\MonitoringConfiguration\Domain\Exception\MediaRootUnavailableException;
@@ -293,6 +294,103 @@ final class MediaFileStorageTest extends TestCase
         self::assertSame([], $this->storage->scan());
     }
 
+    public function testInspectDirectoryTellsAMissingAReadableAndAnUnreadableDirectory(): void
+    {
+        mkdir($this->mediaPath('logos'));
+        // a file where the directory should be: there, but nothing can be listed in it
+        $this->writeMediaFile('', 'not_a_dir', 'x');
+
+        self::assertSame(MediaDirectoryStateEnum::Missing, $this->storage->inspectDirectory(new MediaDirectory('missing')));
+        self::assertSame(MediaDirectoryStateEnum::Readable, $this->storage->inspectDirectory(new MediaDirectory('logos')));
+        self::assertSame(MediaDirectoryStateEnum::Unreadable, $this->storage->inspectDirectory(new MediaDirectory('not_a_dir')));
+    }
+
+    public function testADirectoryThatCannotBeTraversedIsUnreadableAndLeftOutOfTheScan(): void
+    {
+        $this->skipAsRoot();
+        $this->writeMediaFile('locked', 'logo.png', 'png');
+        $this->writeMediaFile('logos', 'logo.png', 'png');
+        chmod($this->mediaPath('locked'), 0o600);
+
+        try {
+            self::assertSame(MediaDirectoryStateEnum::Unreadable, $this->storage->inspectDirectory(new MediaDirectory('locked')));
+            self::assertSame(['logos' => ['logo.png']], $this->storage->scan());
+        } finally {
+            chmod($this->mediaPath('locked'), 0o775);
+        }
+    }
+
+    public function testARootThatCannotBeListedIsRefused(): void
+    {
+        $this->skipAsRoot();
+        $root = (string) $this->mediaRoot;
+        chmod($root, 0o300);
+
+        try {
+            $this->expectException(MediaRootUnavailableException::class);
+            $this->storage->scan();
+        } finally {
+            chmod($root, 0o775);
+        }
+    }
+
+    public function testARootThatCannotBeTraversedIsRefused(): void
+    {
+        $this->skipAsRoot();
+        $root = (string) $this->mediaRoot;
+        chmod($root, 0o600);
+
+        try {
+            $this->expectException(MediaRootUnavailableException::class);
+            $this->storage->scan();
+        } finally {
+            chmod($root, 0o775);
+        }
+    }
+
+    public function testFileInfoOfANameHoldingAPathIsNull(): void
+    {
+        $this->writeMediaFile('logos', 'x.png', 'png');
+
+        self::assertNull($this->storage->findFileInfo(new MediaDirectory('logos'), new MediaName('../logos/x.png')));
+    }
+
+    public function testWritingOverASymbolicLinkReplacesTheLinkNotItsTarget(): void
+    {
+        $target = $this->writeMediaFile('elsewhere', 'target.png', 'original');
+        mkdir($this->mediaPath('logos'));
+        symlink($target, $this->mediaPath('logos', 'logo.png'));
+
+        $this->storage->write(new MediaDirectory('logos'), new MediaName('logo.png'), 'new');
+
+        self::assertSame('original', file_get_contents($target));
+        self::assertFalse(is_link($this->mediaPath('logos', 'logo.png')));
+        self::assertSame('new', file_get_contents($this->mediaPath('logos', 'logo.png')));
+    }
+
+    public function testDeletingASymbolicLinkRemovesOnlyTheLink(): void
+    {
+        $target = $this->writeMediaFile('elsewhere', 'target.png', 'original');
+        mkdir($this->mediaPath('logos'));
+        symlink($target, $this->mediaPath('logos', 'logo.png'));
+
+        $this->storage->delete(new MediaDirectory('logos'), new MediaName('logo.png'));
+
+        self::assertFileExists($target);
+        self::assertFalse(is_link($this->mediaPath('logos', 'logo.png')));
+    }
+
+    public function testDeletingALinkedDirectoryRemovesOnlyTheLink(): void
+    {
+        $target = $this->writeMediaFile('elsewhere', 'target.png', 'original');
+        symlink($this->mediaPath('elsewhere'), $this->mediaPath('linked'));
+
+        $this->storage->deleteDirectory(new MediaDirectory('linked'));
+
+        self::assertFileExists($target);
+        self::assertFalse(is_link($this->mediaPath('linked')));
+    }
+
     public function testExistsFollowsSymbolicLinks(): void
     {
         $target = $this->writeMediaFile('elsewhere', 'target.png', 'png');
@@ -362,5 +460,12 @@ final class MediaFileStorageTest extends TestCase
         // a legacy row holding such a name must still be deletable: its file step is skipped
         $this->storage->delete(new MediaDirectory('logos'), new MediaName($name));
         self::assertFileExists($this->mediaPath('logos', 'x.png'));
+    }
+
+    private function skipAsRoot(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            self::markTestSkipped('Root reads and traverses any directory.');
+        }
     }
 }

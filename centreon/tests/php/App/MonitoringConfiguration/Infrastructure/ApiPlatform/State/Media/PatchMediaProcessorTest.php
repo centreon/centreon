@@ -154,6 +154,42 @@ final class PatchMediaProcessorTest extends ApiTestCase
         self::assertFileExists($this->mediaPath($folder, 'logo.png'));
     }
 
+    public function testALegacyImageStoredUnderAPathCanBeCommentedButNotRenamed(): void
+    {
+        $folderId = $this->insertFolder('logos');
+        $this->writeMediaFile('logos', 'escape.png', 'png');
+        $imageId = $this->insertImage($folderId, '../logos/escape.png', null);
+        $this->login();
+
+        $response = $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['name' => 'renamed']]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('The stored name of this image holds a path: it can only be commented or deleted.', $this->errorMessage($response));
+        self::assertSame('../logos/escape.png', $this->imageRow($imageId)['img_path'] ?? null);
+        self::assertSame(['logos', 'logos/escape.png'], $this->mediaRootEntries());
+
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['comment' => 'Legacy']]);
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame('Legacy', $this->imageRow($imageId)['img_comment'] ?? null);
+    }
+
+    public function testMovingIntoAndOutOfALegacyFolderUsesItsDirectory(): void
+    {
+        $logosId = $this->insertFolder('logos');
+        $brandId = $this->insertFolder('Brand', directory: 'brand_dir');
+        $imageId = $this->insertImage($logosId, 'logo.png', 'png');
+        $this->login();
+
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['folder_id' => $brandId]]);
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame(['brand_dir', 'brand_dir/logo.png', 'logos'], $this->mediaRootEntries());
+
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['folder_id' => $logosId]]);
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame(['brand_dir', 'logos', 'logos/logo.png'], $this->mediaRootEntries());
+    }
+
     public function testAnUnknownImageIsNotFound(): void
     {
         $this->login();

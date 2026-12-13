@@ -39,6 +39,7 @@ use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaFileStorage
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaFileValidator;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaFolderRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaRepository;
+use Tests\App\MonitoringConfiguration\Infrastructure\Double\OperationJournal;
 
 final class SynchronizeMediaCommandHandlerTest extends TestCase
 {
@@ -347,6 +348,45 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
 
         self::assertEquals(new MediaSynchronizationSummary(0, 1, 0, 0), $summary);
         self::assertSame(['brand_dir/logo.png'], $this->imagePaths());
+    }
+
+    public function testTheImagesOfAFolderThatCannotBeReadAreKept(): void
+    {
+        $this->storeFolder(3, 'logos');
+        $this->storeImage(40, 3, 'logos', 'logo.png');
+        $this->storage->addFile('logos', 'logo.png', 'bytes');
+        $this->storage->unreadableDirectories['logos'] = true;
+        $this->storage->directories['icons'] = true;
+
+        $summary = ($this->handler)(new SynchronizeMediaCommand());
+
+        self::assertSame(0, $summary->imagesRemoved);
+        self::assertSame([], $this->mediaRepository->deleted);
+    }
+
+    public function testAnImageWhoseLinkTargetIsGoneIsForgotten(): void
+    {
+        $this->storeFolder(3, 'logos');
+        $this->storeImage(40, 3, 'logos', 'logo.png');
+        $this->storage->addFile('logos', 'logo.png', 'bytes');
+        $this->storage->danglingLinks['logos/logo.png'] = true;
+
+        $summary = ($this->handler)(new SynchronizeMediaCommand());
+
+        self::assertSame(1, $summary->imagesRemoved);
+    }
+
+    public function testItLocksEveryFolderBeforeReadingAnything(): void
+    {
+        $journal = new OperationJournal();
+        $this->folderRepository->journal = $journal;
+        $this->mediaRepository->journal = $journal;
+        $this->storeFolder(3, 'logos');
+        $this->storage->addFile('logos', 'new.png', 'bytes');
+
+        ($this->handler)(new SynchronizeMediaCommand());
+
+        self::assertSame('db:lock-all-folders', $journal->entries[0]);
     }
 
     public function testTheDanglingFolderLinksAreCleanedUp(): void

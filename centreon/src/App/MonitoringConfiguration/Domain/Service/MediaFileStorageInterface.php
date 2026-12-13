@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Domain\Service;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryStateEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFileInfo;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
 use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
@@ -37,9 +38,15 @@ use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
 interface MediaFileStorageInterface
 {
     /**
-     * The size and modification time of the file, null when it is missing.
+     * The size and modification time of the file, null when it is missing, cannot be reached, or when the stored
+     * name holds a path and so names no file of the folder.
      */
     public function findFileInfo(MediaDirectory $directory, MediaName $name): ?MediaFileInfo;
+
+    /**
+     * Whether the directory of a folder is there, and whether its files can be listed and reached.
+     */
+    public function inspectDirectory(MediaDirectory $directory): MediaDirectoryStateEnum;
 
     /**
      * Whether the file is there, a symbolic link to a file included, as legacy's file_exists() told.
@@ -103,7 +110,9 @@ interface MediaFileStorageInterface
      *
      * Symbolic links are not listed: a file is registered only when it really is in its folder.
      *
-     * @throws MediaRootUnavailableException when the media root is missing, not a directory or unreadable
+     * A directory that cannot be read is left out: {@see inspectDirectory()} tells it apart from a missing one.
+     *
+     * @throws MediaRootUnavailableException when the media root is missing, not a directory or cannot be listed or traversed
      *
      * @return array<string, list<string>> file names by directory name
      */

@@ -29,6 +29,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\MediaAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\UnmovableMediaException;
 use App\MonitoringConfiguration\Domain\Repository\MediaFolderRepository;
 use App\MonitoringConfiguration\Domain\Repository\MediaRepository;
 use App\MonitoringConfiguration\Domain\Service\MediaFileStorageInterface;
@@ -54,6 +55,7 @@ final readonly class UpdateMediaCommandHandler
      * @throws MediaNotFoundException
      * @throws MediaFolderNotFoundException
      * @throws MediaAlreadyExistsException
+     * @throws UnmovableMediaException
      */
     public function __invoke(UpdateMediaCommand $command): void
     {
@@ -80,6 +82,9 @@ final readonly class UpdateMediaCommandHandler
 
         $relocated = ! $media->directory->equals($fromDirectory) || ! $media->name->equals($fromName);
         if ($relocated) {
+            if (! $fromName->isPlainFileName()) {
+                throw new UnmovableMediaException($command->id);
+            }
             $this->assertNameIsFree($media);
         }
 

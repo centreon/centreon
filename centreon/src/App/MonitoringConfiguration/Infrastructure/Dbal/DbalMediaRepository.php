@@ -141,7 +141,7 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
         }
 
         $qb = $this->selectMedia();
-        $qb->where($qb->expr()->in('img.img_id', $qb->createNamedParameter(array_values($idValues), ArrayParameterType::INTEGER)));
+        $qb->andWhere($qb->expr()->in('img.img_id', $qb->createNamedParameter(array_values($idValues), ArrayParameterType::INTEGER)));
 
         /** @var array<RowTypeAlias> $rows */
         $rows = $qb->executeQuery()->fetchAllAssociative();
@@ -158,7 +158,7 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
     {
         $scope = $this->accessScopes->imageFolders($actor);
         $qb = $this->selectMedia();
-        $qb->where($qb->expr()->eq('img.img_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
+        $qb->andWhere($qb->expr()->eq('img.img_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
         self::excludeSystemFolders($qb, 'dir');
 
         /** @var RowTypeAlias|false $row */
@@ -175,7 +175,7 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
     public function findOneByName(MediaDirectoryId $folderId, MediaName $name): ?Media
     {
         $qb = $this->selectMedia();
-        $qb->where($qb->expr()->eq('dir.dir_id', $qb->createNamedParameter($folderId->value, ParameterType::INTEGER)))
+        $qb->andWhere($qb->expr()->eq('dir.dir_id', $qb->createNamedParameter($folderId->value, ParameterType::INTEGER)))
             // Binary comparison: the file system tells "Logo.png" from "logo.png", the column collation does not.
             ->andWhere('CAST(img.img_path AS BINARY) = CAST(' . $qb->createNamedParameter($name->value) . ' AS BINARY)')
             ->orderBy('img.img_id')
@@ -264,20 +264,27 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
         return (int) $delete->executeStatement();
     }
 
+    /**
+     * The media that can be built: a file name, in a folder whose directory a folder may have.
+     */
     private function selectMedia(): QueryBuilder
     {
-        return $this->connection->createQueryBuilder()
+        $qb = $this->connection->createQueryBuilder()
             ->select(
                 'img.img_id AS id',
                 'img.img_path AS name',
                 'img.img_comment AS comment',
                 'dir.dir_id AS directory_id',
                 self::directoryColumn('dir') . ' AS directory',
-                'dir.dir_name AS folder_name',
+                self::folderNameColumn('dir') . ' AS folder_name',
             )
             ->from(self::TABLE_NAME, 'img')
             ->innerJoin('img', self::DIR_RELATION_TABLE_NAME, 'rel', 'rel.img_img_id = img.img_id')
             ->innerJoin('rel', self::DIR_TABLE_NAME, 'dir', 'dir.dir_id = rel.dir_dir_parent_id');
+        $qb->andWhere("TRIM(img.img_path) <> ''");
+        self::onlyValidDirectories($qb, 'dir');
+
+        return $qb;
     }
 
     private function filterByCriteria(QueryBuilder $qb, MediaCriteria $criteria): void

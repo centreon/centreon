@@ -116,6 +116,28 @@ final class ListMediaImagesProviderTest extends ApiTestCase
         self::assertSame(3, $image['size']);
     }
 
+    public function testLegacyRowsThatCannotBeShownAreLeftOutWithoutBreakingTheListing(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => 'cisco.v2', 'dir_alias' => 'cisco.v2']);
+        $this->insertImage((int) $this->connection->lastInsertId(), 'router.png', 'r');
+        $this->connection->insert('view_img_dir', ['dir_name' => 'my icons', 'dir_alias' => 'my_icons']);
+        $this->insertImage((int) $this->connection->lastInsertId(), 'switch.png', 's');
+        $logosId = $this->insertFolder('logos');
+        $this->insertImage($logosId, '../logos/escape.png', null);
+        $this->insertImage($logosId, 'logo.png', 'l');
+        $this->login();
+
+        /** @var list<array{path: string, folder: array{name: string}, size?: int}> $members */
+        $members = $this->members($this->request('GET', self::URI));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            ['logos/../logos/escape.png', 'logos/logo.png', 'my_icons/switch.png'],
+            array_map(static fn (array $image): string => $image['folder']['name'] . '/' . $image['path'], $members),
+        );
+        self::assertArrayNotHasKey('size', $members[0], 'A name holding a path names no file: no size is read for it.');
+    }
+
     public function testAnImageWhoseFileIsMissingHasNoSizeNorTime(): void
     {
         $this->insertImage($this->insertFolder('logos'), 'gone.png', null);

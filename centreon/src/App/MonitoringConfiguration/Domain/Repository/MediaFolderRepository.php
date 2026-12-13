@@ -74,6 +74,18 @@ interface MediaFolderRepository
      */
     public function lock(MediaDirectoryId $id): void;
 
+    /**
+     * Locks every folder, and the creation of new ones, until the current transaction ends: a synchronization
+     * runs alone.
+     */
+    public function lockAll(): void;
+
+    /**
+     * Whether another folder keeps its files in the same directory, which legacy let happen: changing the
+     * directory of one would change the other's files.
+     */
+    public function existsAnotherInDirectory(MediaFolder $folder): bool;
+
     public function add(MediaFolder $folder): void;
 
     public function update(MediaFolder $folder): void;

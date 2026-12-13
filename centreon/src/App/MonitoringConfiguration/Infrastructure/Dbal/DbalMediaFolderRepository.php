@@ -123,7 +123,7 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
         }
 
         $qb = $this->selectFolders();
-        $qb->where($qb->expr()->eq('dir.dir_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
+        $qb->andWhere($qb->expr()->eq('dir.dir_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
         self::excludeSystemFolders($qb, 'dir');
 
         /** @var RowTypeAlias|false $row */
@@ -135,7 +135,7 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
     public function findOneByName(MediaDirectory $name): ?MediaFolder
     {
         $qb = $this->selectFolders();
-        $qb->where($qb->expr()->or(
+        $qb->andWhere($qb->expr()->or(
             $qb->expr()->eq('dir.dir_name', $qb->createNamedParameter($name->value)),
             $qb->expr()->eq('dir.dir_alias', $qb->createNamedParameter($name->value)),
         ))
@@ -209,6 +209,30 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
         $qb->executeQuery()->fetchOne();
     }
 
+    public function lockAll(): void
+    {
+        // a locking read over the whole table also locks the gap after its last row, so no folder is created meanwhile
+        $this->connection->createQueryBuilder()
+            ->select('dir.dir_id')
+            ->from(DbalMediaRepository::DIR_TABLE_NAME, 'dir')
+            ->forUpdate()
+            ->executeQuery()
+            ->fetchFirstColumn();
+    }
+
+    public function existsAnotherInDirectory(MediaFolder $folder): bool
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('1')
+            ->from(DbalMediaRepository::DIR_TABLE_NAME, 'dir')
+            ->where($qb->expr()->neq('dir.dir_id', $qb->createNamedParameter($folder->id()->value, ParameterType::INTEGER)))
+            // binary comparison: the file system tells "Logos" from "logos"
+            ->andWhere('CAST(' . self::directoryColumn('dir') . ' AS BINARY) = CAST(' . $qb->createNamedParameter($folder->directory->value) . ' AS BINARY)')
+            ->setMaxResults(1);
+
+        return $qb->executeQuery()->fetchOne() !== false;
+    }
+
     public function add(MediaFolder $folder): void
     {
         $this->connection->insert(DbalMediaRepository::DIR_TABLE_NAME, [
@@ -253,11 +277,17 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
         $this->connection->delete(DbalMediaRepository::DIR_TABLE_NAME, ['dir_id' => $id->value]);
     }
 
+    /**
+     * The folders that can be built: a directory a folder may have, and a name that falls back to it.
+     */
     private function selectFolders(): QueryBuilder
     {
-        return $this->connection->createQueryBuilder()
-            ->select('dir.dir_id AS id', 'dir.dir_name AS name', 'dir.dir_comment AS comment', self::directoryColumn('dir') . ' AS directory')
+        $qb = $this->connection->createQueryBuilder()
+            ->select('dir.dir_id AS id', self::folderNameColumn('dir') . ' AS name', 'dir.dir_comment AS comment', self::directoryColumn('dir') . ' AS directory')
             ->from(DbalMediaRepository::DIR_TABLE_NAME, 'dir');
+        self::onlyValidDirectories($qb, 'dir');
+
+        return $qb;
     }
 
     /**

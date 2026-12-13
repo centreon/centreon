@@ -48,6 +48,14 @@ final readonly class MediaFileValidator implements MediaFileValidatorInterface
      */
     private const SVG_CONTENT_TYPES = ['image/svg+xml', 'image/svg', 'text/xml', 'application/xml', 'text/plain'];
 
+    /**
+     * @param int $maxPixels the largest image decoded, {@see MAX_PIXELS} but in tests
+     */
+    public function __construct(
+        private int $maxPixels = self::MAX_PIXELS,
+    ) {
+    }
+
     public function validateUploadedFile(string $path, MediaExtensionEnum $extension): string
     {
         if (! is_file($path) || ! is_readable($path)) {
@@ -107,7 +115,7 @@ final readonly class MediaFileValidator implements MediaFileValidatorInterface
         set_error_handler(static fn (): bool => true);
         try {
             $size = getimagesizefromstring($content);
-            if ($size === false || $size[0] < 1 || $size[1] < 1 || $size[0] * $size[1] > self::MAX_PIXELS) {
+            if ($size === false || $size[0] < 1 || $size[1] < 1 || $this->maxPixels < $size[0] * $size[1]) {
                 throw InvalidMediaFileException::undecodable();
             }
 

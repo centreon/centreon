@@ -7758,7 +7758,7 @@ paths:
         '404':
           description: 'Image not found'
         '409':
-          description: 'The target folder already holds an image of that name'
+          description: 'The target folder already holds an image of that name, or the image is stored under a name holding a path: it can only be commented or deleted'
         '415':
           description: 'The body is not sent as application/merge-patch+json'
         '422':
@@ -7893,7 +7893,7 @@ paths:
         '409':
           description: 'A folder of that name exists'
         '422':
-          description: 'Invalid input'
+          description: 'Invalid input, or a directory of that name exists on disk without a folder'
           content:
             application/ld+json:
               schema:
@@ -7919,7 +7919,7 @@ paths:
                 $ref: '#/components/schemas/Error'
           links: {}
       summary: 'Create an empty image folder'
-      description: 'Its directory is created on disk. A folder whose name differs only by case is a conflict, and so is a directory of that name found on disk: a synchronization registers it.'
+      description: 'Its directory is created on disk. A folder whose name differs only by case is a conflict; a directory of that name found on disk without a folder is an invalid name: a synchronization registers it.'
       parameters: []
       requestBody:
         description: 'The new MediaFolder resource'
@@ -7978,6 +7978,8 @@ paths:
           description: 'You are not allowed to manage image folders'
         '404':
           description: 'Image folder not found'
+        '409':
+          description: 'Another folder keeps its files in the same directory'
       summary: 'Delete an image folder with its images'
       description: 'Its directory and files are deleted. What referenced its images is left without image.'
       parameters:
@@ -8006,11 +8008,11 @@ paths:
         '404':
           description: 'Image folder not found'
         '409':
-          description: 'A folder of that name exists'
+          description: 'A folder of that name exists, or another folder keeps its files in the same directory'
         '415':
           description: 'The body is not sent as application/merge-patch+json'
         '422':
-          description: 'Invalid input'
+          description: 'Invalid input, or a directory of that name exists on disk without a folder'
           content:
             application/ld+json:
               schema:

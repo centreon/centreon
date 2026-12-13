@@ -29,6 +29,7 @@ use App\MonitoringConfiguration\Domain\Exception\MediaDirectoryOnDiskException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\ReservedMediaFolderNameException;
+use App\MonitoringConfiguration\Domain\Exception\SharedMediaDirectoryException;
 use App\MonitoringConfiguration\Domain\Repository\MediaFolderRepository;
 use App\MonitoringConfiguration\Domain\Service\MediaFileStorageInterface;
 use App\Shared\Application\Command\AsCommandHandler;
@@ -52,6 +53,7 @@ final readonly class UpdateMediaFolderCommandHandler
      * @throws MediaFolderNotFoundException
      * @throws ReservedMediaFolderNameException
      * @throws MediaFolderAlreadyExistsException
+     * @throws SharedMediaDirectoryException
      * @throws MediaDirectoryOnDiskException
      */
     public function __invoke(UpdateMediaFolderCommand $command): void
@@ -71,6 +73,11 @@ final readonly class UpdateMediaFolderCommandHandler
             $holder = $this->folderRepository->findOneByName($command->name);
             if ($holder instanceof MediaFolder && $holder->id()->value !== $folder->id()->value) {
                 throw new MediaFolderAlreadyExistsException($command->name);
+            }
+
+            // renaming moves the directory, which another folder may keep its files in
+            if (! $command->name->equals($formerDirectory) && $this->folderRepository->existsAnotherInDirectory($folder)) {
+                throw new SharedMediaDirectoryException($command->id);
             }
 
             $folder->rename($command->name);

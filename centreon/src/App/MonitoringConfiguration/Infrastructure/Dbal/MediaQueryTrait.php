@@ -114,6 +114,31 @@ trait MediaQueryTrait
     }
 
     /**
+     * The name of a folder as shown: legacy accepted names a folder may not have now ("my icons"), which give way
+     * to its directory.
+     */
+    private static function folderNameColumn(string $alias): string
+    {
+        return "CASE WHEN {$alias}.dir_name REGEXP :mediaDirectoryPattern THEN {$alias}.dir_name ELSE " . self::directoryColumn($alias) . ' END';
+    }
+
+    /**
+     * Leaves out a folder whose directory a folder may not have now, which legacy accepted ("cisco.v2"): no file
+     * operation could name it. It stays in the database, untouched.
+     */
+    private static function onlyValidDirectories(QueryBuilder $qb, string $alias): void
+    {
+        $qb->andWhere(self::directoryColumn($alias) . ' REGEXP :mediaDirectoryPattern');
+        self::bindDirectoryPattern($qb);
+    }
+
+    private static function bindDirectoryPattern(QueryBuilder $qb): void
+    {
+        // the SQL counterpart of MediaDirectory::PATTERN: "\z", as "$" would also match before a final newline
+        $qb->setParameter('mediaDirectoryPattern', '^[a-zA-Z0-9_-]+\\z');
+    }
+
+    /**
      * Leaves out a folder whose name or directory is a system one.
      */
     private static function excludeSystemFolders(QueryBuilder $qb, string $alias): void

@@ -258,7 +258,7 @@ use App\Shared\Infrastructure\ApiPlatform\SameOriginRequestListener;
                     401 => new Model\Response('Authentication required'),
                     403 => new Model\Response('You are not allowed to update images'),
                     404 => new Model\Response('Image not found'),
-                    409 => new Model\Response('The target folder already holds an image of that name'),
+                    409 => new Model\Response('The target folder already holds an image of that name, or the image is stored under a name holding a path: it can only be commented or deleted'),
                     415 => new Model\Response('The body is not sent as application/merge-patch+json'),
                     422 => new Model\Response('Invalid input'),
                 ],
