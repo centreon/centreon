@@ -26,7 +26,7 @@ const useColumns = (): UseColumnsState => {
       disablePadding: false,
       // Mandatory: DataCell falls back to an empty string, not to `row[id]`.
       getFormattedString: ({ alias }: Record<string, unknown>) =>
-        truncate({ content: alias as string, maxLength: 50 }),
+        truncate({ content: (alias as string | null) ?? '', maxLength: 50 }),
       id: 'alias',
       label: t(labelAlias),
       // The API sorts on the name and the status only.

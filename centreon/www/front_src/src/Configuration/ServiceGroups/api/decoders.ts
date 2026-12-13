@@ -4,8 +4,13 @@ import { JsonDecoder } from 'ts.data.json';
 
 import type { ServiceGroupDetail, ServiceGroupListItem } from '../models';
 
+// Unset fields are left out of the response or sent as null.
+const optionalStringDecoder = JsonDecoder.optional(
+  JsonDecoder.nullable(JsonDecoder.string)
+);
+
 const serviceGroupFields = {
-  alias: JsonDecoder.string,
+  alias: optionalStringDecoder,
   id: JsonDecoder.number,
   isActivated: JsonDecoder.boolean,
   name: JsonDecoder.string
@@ -23,11 +28,6 @@ export const serviceGroupsListDecoder = buildListingDecoder({
   entityDecoderName: 'Service group',
   listingDecoderName: 'Service groups list'
 });
-
-// Unset fields are left out of the response, not sent as null.
-const optionalStringDecoder = JsonDecoder.optional(
-  JsonDecoder.nullable(JsonDecoder.string)
-);
 
 export const serviceGroupDetailDecoder = JsonDecoder.object<ServiceGroupDetail>(
   {

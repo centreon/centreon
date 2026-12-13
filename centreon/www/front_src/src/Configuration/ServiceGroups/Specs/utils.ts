@@ -34,6 +34,23 @@ export const getListingResponse = () => ({
   totalItems: 3
 });
 
+// A group without an alias: the column is optional in the database.
+export const getListingWithoutAliasResponse = () => ({
+  ...getListingResponse(),
+  member: [
+    {
+      '@id': '/centreon/api/configuration/service_groups/4',
+      '@type': 'ServiceGroup',
+      activated: true,
+      alias: null,
+      id: 4,
+      name: 'no-alias-sg'
+    },
+    ...getListingResponse().member
+  ],
+  totalItems: 4
+});
+
 export const emptyListingResponse = {
   '@context': '/centreon/api/contexts/ServiceGroup',
   '@id': '/centreon/api/configuration/service_groups',

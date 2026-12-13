@@ -13,6 +13,7 @@ import {
   labelWelcomeToServiceGroups
 } from '../translatedLabels';
 import initialize from './initialize';
+import { getListingWithoutAliasResponse } from './utils';
 
 export default () => {
   describe('Listing: ', () => {
@@ -67,6 +68,15 @@ export default () => {
       expect(
         screen.getByTestId(listingDataTestIds.row.enableDisable(1))
       ).toBeVisible();
+    });
+
+    it('lists a group that has no alias', async () => {
+      initialize({ listingResponse: getListingWithoutAliasResponse() });
+
+      await waitForRequest('@getAllServiceGroups');
+
+      expect(await screen.findByText('no-alias-sg')).toBeVisible();
+      expect(screen.getByText('web-sg')).toBeVisible();
     });
 
     it('sorts on the status through `activated`', async () => {

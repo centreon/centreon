@@ -1,5 +1,6 @@
 export interface ServiceGroupListItem {
-  alias: string;
+  // Optional in the database: a group made through CLAPI may have none.
+  alias?: string | null;
   id: number;
   isActivated: boolean;
   name: string;

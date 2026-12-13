@@ -36,12 +36,14 @@ interface Props {
   deleteFails?: Array<number>;
   hasWriteAccess?: boolean;
   isEmpty?: boolean;
+  listingResponse?: object;
 }
 
 const initialize = ({
   deleteFails = [],
   hasWriteAccess = true,
-  isEmpty = false
+  isEmpty = false,
+  listingResponse
 }: Props = {}): RenderResult => {
   i18next.use(initReactI18next).init({
     lng: 'en',
@@ -66,7 +68,8 @@ const initialize = ({
     alias: 'getAllServiceGroups',
     method: Method.GET,
     path: `**${serviceGroupsListEndpoint}?**`,
-    response: isEmpty ? emptyListingResponse : getListingResponse()
+    response:
+      listingResponse ?? (isEmpty ? emptyListingResponse : getListingResponse())
   });
 
   // Every write names one group, so each row has its own intercepts.
