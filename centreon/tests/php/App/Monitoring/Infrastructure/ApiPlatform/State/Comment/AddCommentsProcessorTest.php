@@ -319,6 +319,21 @@ final class AddCommentsProcessorTest extends ApiTestCase
         self::assertSame([], $this->centcoreEntries());
     }
 
+    public function testAResourceOfADeletedPollerIsRefusedLikeAnUnknownOne(): void
+    {
+        $deletedPollerId = $this->insertPoller();
+        $this->realTimeConnection->update('instances', ['deleted' => 1], ['instance_id' => $deletedPollerId]);
+        $hostId = $this->insertHost('gone-' . bin2hex(random_bytes(4)), $deletedPollerId);
+        $this->login();
+
+        // no engine would receive the command: nothing is commented, not even the host still monitored
+        $this->add([['host_id' => $this->hostId], ['host_id' => $hostId]]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertJsonEquals(['code' => 422, 'message' => "[resources] One or more resources do not exist or are not accessible.\n"]);
+        self::assertSame([], $this->centcoreEntries());
+    }
+
     public function testItAnswersUnavailableWhenTheCommandsCannotBeHandedToTheEngines(): void
     {
         $this->removeCentcoreDirectory();

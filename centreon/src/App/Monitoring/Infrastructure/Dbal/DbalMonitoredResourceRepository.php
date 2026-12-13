@@ -160,7 +160,10 @@ final readonly class DbalMonitoredResourceRepository implements MonitoredResourc
     }
 
     /**
-     * The enabled hosts the scope allows. A host is granted by its ACL row without a service.
+     * The enabled hosts of existing pollers the scope allows. A host is granted by its ACL row without a service.
+     *
+     * A deleted poller keeps its row, flagged deleted: no engine would receive the commands sent to its hosts,
+     * and the comments listing leaves it out too.
      *
      * @param AccessScope<AccessGroupId> $scope
      */
@@ -169,6 +172,7 @@ final readonly class DbalMonitoredResourceRepository implements MonitoredResourc
         $qb = $this->connection->createQueryBuilder();
         $qb->select('h.host_id', 'h.name', 'h.instance_id')
             ->from('hosts', 'h')
+            ->innerJoin('h', 'instances', 'i', 'i.instance_id = h.instance_id AND i.deleted = 0')
             ->where('h.enabled = 1');
         $this->restrictToScope($qb, $scope, 'acl.service_id IS NULL');
 
@@ -176,7 +180,8 @@ final readonly class DbalMonitoredResourceRepository implements MonitoredResourc
     }
 
     /**
-     * The enabled services of enabled hosts the scope allows. A service is granted by its own ACL row.
+     * The enabled services of enabled hosts of existing pollers the scope allows, as for the hosts. A service is
+     * granted by its own ACL row.
      *
      * @param AccessScope<AccessGroupId> $scope
      */
@@ -186,6 +191,7 @@ final readonly class DbalMonitoredResourceRepository implements MonitoredResourc
         $qb->select('s.host_id', 's.service_id', 's.description', 's.display_name', 'h.name AS host_name', 'h.instance_id')
             ->from('services', 's')
             ->innerJoin('s', 'hosts', 'h', 'h.host_id = s.host_id AND h.enabled = 1')
+            ->innerJoin('h', 'instances', 'i', 'i.instance_id = h.instance_id AND i.deleted = 0')
             ->where('s.enabled = 1');
         $this->restrictToScope($qb, $scope, 'acl.service_id = s.service_id');
 

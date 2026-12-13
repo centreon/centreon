@@ -86,7 +86,6 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
         // The comment form's selectors, kept out of the OpenAPI documentation: no stability guarantee.
         new GetCollection(
             uriTemplate: '/monitoring/comments/hosts',
-            description: 'Forbidden without the right to comment hosts. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: CommentHostChoiceOutput::class,
             provider: ListCommentHostChoicesProvider::class,
@@ -98,7 +97,6 @@ use App\Security\Domain\Security\ApiAccessPermissionEnum;
         ),
         new GetCollection(
             uriTemplate: '/monitoring/comments/services',
-            description: 'Forbidden without the right to comment services. ' . self::REALTIME_API_NOTE,
             openapi: false,
             output: CommentServiceChoiceOutput::class,
             provider: ListCommentServiceChoicesProvider::class,

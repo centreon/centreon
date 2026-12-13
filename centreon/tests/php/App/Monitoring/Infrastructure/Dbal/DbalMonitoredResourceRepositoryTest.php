@@ -118,6 +118,30 @@ final class DbalMonitoredResourceRepositoryTest extends KernelTestCase
         self::assertCount(0, $found);
     }
 
+    public function testWhatADeletedPollerHeldIsNeitherFoundNorListed(): void
+    {
+        $deletedPollerId = $this->insertPoller();
+        // a deleted poller keeps its row, flagged deleted; a poller row removed takes its hosts along (foreign key)
+        $this->realTimeConnection->update('instances', ['deleted' => 1], ['instance_id' => $deletedPollerId]);
+        $onDeletedId = $this->insertHost("{$this->tag}-deleted", $deletedPollerId);
+        $serviceOnDeletedId = $this->insertService($onDeletedId, 'ping', displayName: 'Ping');
+        $hostId = $this->insertHost("{$this->tag}-web", $this->pollerId);
+
+        $found = $this->repository->findAccessible(
+            $this->ids(
+                new MonitoredResourceId($onDeletedId),
+                new MonitoredResourceId($onDeletedId, $serviceOnDeletedId),
+                new MonitoredResourceId($hostId),
+            ),
+            TestActingUsers::unrestricted(),
+        );
+
+        self::assertSame(["{$hostId}:"], $this->keys($found));
+        // the choices offered are the resources that can be commented
+        self::assertSame(["{$hostId}:"], $this->keys($this->repository->findHosts($this->criteria(TestActingUsers::unrestricted()))));
+        self::assertSame([], $this->keys($this->repository->findServices($this->criteria(TestActingUsers::unrestricted()))));
+    }
+
     public function testAServiceIsFoundOnlyOnTheHostItWasAskedOn(): void
     {
         $webId = $this->insertHost("{$this->tag}-web", $this->pollerId);
