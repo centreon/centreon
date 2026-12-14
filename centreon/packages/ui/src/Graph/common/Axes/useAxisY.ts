@@ -1,7 +1,7 @@
 import { useTheme } from '@mui/material';
 
 import type { Axis } from '@visx/visx';
-import { isNil } from 'ramda';
+import { equals, isNil } from 'ramda';
 import { useMemo } from 'react';
 
 import { formatMetricValueWithUnit, getUnits } from '../timeSeries';
@@ -74,9 +74,13 @@ const useAxisY = ({
         value: value as number
       }) as string;
 
-      // The unit is already conveyed via the legend; strip it from every
-      // individual tick value instead of repeating it on each one.
-      return formattedValue.replace(/[a-zA-Z%]+$/, '').trimEnd();
+      // The legend shows the unit: drop a bare unit from the ticks, keep a
+      // prefixed one (1.5 KiB) so the magnitude stays readable.
+      const unitSuffix = equals(unit, '%') ? unit : ` ${unit}`;
+
+      return unit && formattedValue.endsWith(unitSuffix)
+        ? formattedValue.slice(0, -unitSuffix.length)
+        : formattedValue;
     };
 
   const labelProps = ({
