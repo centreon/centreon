@@ -176,8 +176,14 @@ const ReactRouterContent = ({
               const isPublicPage = [routeMap.logout, routeMap.about].includes(
                 path
               );
+              // DEMO ONLY, do not merge: the Service Templates page has no
+              // topology row yet, so allowedPages never matches it.
+              const isLocalServiceTemplatesPreview =
+                path === routeMap.serviceTemplates;
               const isAllowed =
-                isPublicPage || isAllowedPage({ allowedPages, path });
+                isPublicPage ||
+                isLocalServiceTemplatesPreview ||
+                isAllowedPage({ allowedPages, path });
 
               return (
                 <Route

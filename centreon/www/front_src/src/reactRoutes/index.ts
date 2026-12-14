@@ -74,6 +74,11 @@ const reactRoutes = [
   {
     comp: lazy(() => import('../Configuration/Commands')),
     path: routeMap.commands
+  },
+  // DEMO ONLY, do not merge: the Service Templates page, mounted locally.
+  {
+    comp: lazy(() => import('../Configuration/ServiceTemplates')),
+    path: routeMap.serviceTemplates
   }
 ];
 
