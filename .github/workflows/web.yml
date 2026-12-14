@@ -2136,9 +2136,9 @@ jobs:
           IMAGE_TAG: ${{ needs.dockerize-trapd-image.outputs.image_tag }}
           VERSION_TAG: ${{ needs.dockerize-trapd-image.outputs.version_tag }}
         run: |
-          digest=$(docker buildx imagetools inspect "$IMAGE_BASE:$VERSION_TAG" --format '{{json .Manifest}}' | jq -r '.digest // ""')
+          digest=$(docker buildx imagetools inspect "$IMAGE_BASE:$IMAGE_TAG" --format '{{json .Manifest}}' | jq -r '.digest // ""')
           if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "::error::No index digest for $IMAGE_BASE:$VERSION_TAG"
+            echo "::error::No index digest for $IMAGE_BASE:$IMAGE_TAG"
             exit 1
           fi
           jq -n --arg name "$IMAGE_NAME" --arg version "$VERSION_TAG" --arg tag "$IMAGE_TAG" \
@@ -2150,6 +2150,7 @@ jobs:
 
       - name: Upload the image manifest
         if: steps.record-image.outcome == 'success'
+        continue-on-error: true
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: docker-image-manifest-${{ matrix.component }}-${{ matrix.operating_system }}
