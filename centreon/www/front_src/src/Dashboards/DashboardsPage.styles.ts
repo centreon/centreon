@@ -14,10 +14,14 @@ export const useDashboardsPageStyles = makeStyles()((theme) => ({
     height: theme.spacing(4),
     textTransform: 'none'
   },
+  // Separated from the content by the page divider, 8px below the content
+  // as the header has 8px above it.
   headerRow: {
     alignItems: 'center',
+    borderBottom: `1px solid ${theme.palette.divider}`,
     display: 'flex',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    paddingBottom: theme.spacing(1)
   },
   titleDescription: {
     color: theme.palette.header.page.description,

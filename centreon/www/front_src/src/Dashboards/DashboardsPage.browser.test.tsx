@@ -148,4 +148,40 @@ describe('Dashboards library height', () => {
       });
     });
   });
+
+  it('separates the header from the listing with the page divider', async () => {
+    initialize({ height: 900, viewMode: ViewMode.Cards, width: 1440 });
+
+    expect(await screen.findByText('Dashboard 30')).toBeInTheDocument();
+
+    const header = document.querySelector('#header') as HTMLElement;
+    const headerRow = header.firstElementChild as HTMLElement;
+    const title = screen.getByLabelText('page header title');
+    const listing = document.querySelector(
+      '[data-testid="frame"] #page-body > div'
+    ) as HTMLElement;
+
+    const { borderBottomColor, borderBottomStyle, borderBottomWidth } =
+      getComputedStyle(headerRow);
+
+    expect([borderBottomWidth, borderBottomStyle, borderBottomColor]).toEqual([
+      '1px',
+      'solid',
+      'rgb(227, 227, 227)'
+    ]);
+    // 8px between the content and the line, as above the content.
+    expect(
+      headerRow.getBoundingClientRect().top - header.getBoundingClientRect().top
+    ).toBe(8);
+    expect(
+      headerRow.getBoundingClientRect().bottom -
+        1 -
+        title.getBoundingClientRect().bottom
+    ).toBeGreaterThanOrEqual(8);
+    // 12px between the line and the listing.
+    expect(
+      listing.getBoundingClientRect().top -
+        headerRow.getBoundingClientRect().bottom
+    ).toBe(12);
+  });
 });

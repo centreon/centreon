@@ -52,10 +52,14 @@ export const useDashboardStyles = makeStyles()((theme) => ({
     gap: theme.spacing(1.5),
     justifyContent: 'flex-end'
   },
+  // Separated from the content by the page divider, 8px below the content
+  // as the header has 8px above it.
   headerRow: {
     alignItems: 'center',
+    borderBottom: `1px solid ${theme.palette.divider}`,
     display: 'flex',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    paddingBottom: theme.spacing(1)
   },
   // Quick access, then the title group, centered on the header buttons.
   headerStart: {

@@ -645,6 +645,18 @@ describe('Dashboard', () => {
       );
     });
 
+    it('separates the header from the widgets with the page divider', () => {
+      initializeAndMount(editorRoles);
+
+      cy.waitForRequest('@getDashboardDetails');
+
+      cy.get('#header > div')
+        .first()
+        .should('have.css', 'border-bottom-width', '1px')
+        .and('have.css', 'border-bottom-style', 'solid')
+        .and('have.css', 'padding-bottom', '8px');
+    });
+
     it('has header buttons of the same height', () => {
       initializeAndMount(editorRoles);
 
