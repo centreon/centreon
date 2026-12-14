@@ -1,10 +1,19 @@
 const generatedCommandsFile =
   '/var/cache/centreon/config/engine/1/commands.cfg';
 
-const multiLineCommandOptions = ['--warning=80', '--critical=90'];
+const commandLineParts = [
+  '$USER1$/check_dummy --mode=cpu',
+  '--warning=80',
+  '--critical=90'
+];
 
-const buildMultiLineCommandLine = (): string =>
-  ['$USER1$/check_dummy --mode=cpu', ...multiLineCommandOptions].join('\n');
+const buildMultiLineCommandLine = (): string => commandLineParts.join('\n');
+
+const buildExpectedCommandLine = (isShellEnabled: boolean): string => {
+  const commandLine = commandLineParts.join(' ');
+
+  return isShellEnabled ? `/bin/sh -c '${commandLine}'` : commandLine;
+};
 
 const extractCommandLine = (
   commandsFile: string,
@@ -19,8 +28,8 @@ const extractCommandLine = (
 };
 
 export {
+  buildExpectedCommandLine,
   buildMultiLineCommandLine,
   extractCommandLine,
-  generatedCommandsFile,
-  multiLineCommandOptions
+  generatedCommandsFile
 };
