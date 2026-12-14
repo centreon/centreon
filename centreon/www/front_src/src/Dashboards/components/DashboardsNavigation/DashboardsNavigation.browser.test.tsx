@@ -6,7 +6,7 @@ import {
 
 import { interceptAPIRequest, Method } from '@test-setup/api';
 import { render } from '@test-setup/render';
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
 import { createStore, Provider } from 'jotai';
@@ -17,13 +17,9 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import type { FederatedModule } from '../../../federatedModules/models';
 import navigationAtom from '../../../Navigation/navigationAtoms';
 import { dashboardsEndpoint } from '../../api/endpoints';
-import {
-  labelCreateADashboard,
-  labelDashboards,
-  labelPlaylists
-} from '../../translatedLabels';
+import { labelCreateADashboard, labelPlaylists } from '../../translatedLabels';
 import { DashboardsQuickAccessMenu } from '../DashboardLibrary/DashboardsQuickAccess/DashboardsQuickAccessMenu';
-import DashboardsTitle from './DashboardsTitle';
+import PlaylistsButton from './PlaylistsButton';
 import { playlistsRoute } from './usePlaylistsNavigation';
 
 const libraryRoute = '/home/dashboards/library';
@@ -83,63 +79,61 @@ beforeAll(() => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 });
 
-describe('Dashboards library title', () => {
+describe('Dashboards library playlists button', () => {
   beforeEach(() => {
     expect.hasAssertions();
   });
 
-  it('displays the dashboards and playlists tabs when the playlists page is available', async () => {
-    initialize({ component: <DashboardsTitle /> });
+  it('opens the playlists when the playlists page is available', async () => {
+    initialize({ component: <PlaylistsButton /> });
 
-    const tabs = screen.getByRole('tablist', { name: 'page header title' });
+    const button = screen.getByRole('button', { name: labelPlaylists });
 
-    expect(
-      within(tabs).getByRole('tab', { name: labelDashboards })
-    ).toHaveAttribute('aria-selected', 'true');
-    expect(
-      within(tabs).getByRole('tab', { name: labelPlaylists })
-    ).toHaveAttribute('aria-selected', 'false');
+    // Framed like the dashboard header buttons.
+    expect(button.getBoundingClientRect().height).toBe(32);
+    expect(getComputedStyle(button).borderTopColor).toBe('rgb(227, 227, 227)');
 
-    await userEvent.click(
-      within(tabs).getByRole('tab', { name: labelPlaylists })
-    );
+    await userEvent.click(button);
 
     expect(await screen.findByText('Playlists page')).toBeVisible();
   });
 
-  it('displays the plain title when no installed module serves the playlists page', () => {
-    initialize({ component: <DashboardsTitle />, modules: [] });
+  it('is hidden when no installed module serves the playlists page', () => {
+    initialize({ component: <PlaylistsButton />, modules: [] });
 
-    expect(screen.getByLabelText('page header title')).toHaveTextContent(
-      /^Dashboards$/
-    );
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: labelPlaylists })
+    ).not.toBeInTheDocument();
   });
 
-  it('displays the plain title when the feature flag of the playlists page is off', () => {
+  it('is hidden when the feature flag of the playlists page is off', () => {
     initialize({
-      component: <DashboardsTitle />,
+      component: <PlaylistsButton />,
       featureFlags: { playlists: false },
       modules: [playlistsModule('playlists')]
     });
 
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: labelPlaylists })
+    ).not.toBeInTheDocument();
   });
 
-  it('displays the tabs when the feature flag of the playlists page is on', () => {
+  it('is displayed when the feature flag of the playlists page is on', () => {
     initialize({
-      component: <DashboardsTitle />,
+      component: <PlaylistsButton />,
       featureFlags: { playlists: true },
       modules: [playlistsModule('playlists')]
     });
 
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: labelPlaylists })).toBeVisible();
   });
 
-  it('displays the plain title when the user is not allowed to see the playlists page', () => {
-    initialize({ component: <DashboardsTitle />, isAllowed: false });
+  it('is hidden when the user is not allowed to see the playlists page', () => {
+    initialize({ component: <PlaylistsButton />, isAllowed: false });
 
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: labelPlaylists })
+    ).not.toBeInTheDocument();
   });
 });
 

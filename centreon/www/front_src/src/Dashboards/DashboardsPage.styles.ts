@@ -1,40 +1,23 @@
 import { makeStyles } from 'tss-react/mui';
 
 export const useDashboardsPageStyles = makeStyles()((theme) => ({
+  // Framed like the header buttons of a dashboard.
+  headerButton: {
+    '&:hover': {
+      backgroundColor: theme.palette.action.hover,
+      borderColor: theme.palette.divider
+    },
+    backgroundColor: theme.palette.background.paper,
+    borderColor: theme.palette.divider,
+    borderRadius: theme.spacing(0.5),
+    color: theme.palette.primary.main,
+    height: theme.spacing(4),
+    textTransform: 'none'
+  },
   headerRow: {
     alignItems: 'center',
     display: 'flex',
     justifyContent: 'space-between'
-  },
-  tab: {
-    '&:focus-visible': {
-      outline: `2px solid ${theme.palette.primary.main}`,
-      outlineOffset: theme.spacing(0.25)
-    },
-    '&:hover': {
-      color: theme.palette.header.page.title
-    },
-    background: 'none',
-    border: 'none',
-    borderBottom: '2px solid transparent',
-    color: theme.palette.text.secondary,
-    cursor: 'pointer',
-    fontFamily: theme.typography.fontFamily,
-    fontSize: '20px',
-    fontWeight: theme.typography.fontWeightMedium,
-    padding: 0,
-    whiteSpace: 'nowrap'
-  },
-  tabActive: {
-    borderBottomColor: theme.palette.primary.main,
-    color: theme.palette.header.page.title,
-    cursor: 'default',
-    fontWeight: 700
-  },
-  tabs: {
-    alignItems: 'baseline',
-    display: 'flex',
-    gap: theme.spacing(2)
   },
   titleDescription: {
     color: theme.palette.header.page.description,
