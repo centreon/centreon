@@ -25,6 +25,7 @@ namespace App\MonitoringConfiguration\Domain\Repository;
 
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceChoice\ServiceChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceChoiceCriteria;
+use App\Shared\Domain\Collection;
 
 interface ServiceChoiceRepository
 {
@@ -35,7 +36,12 @@ interface ServiceChoiceRepository
      * A host or a service without a name is never offered. Only the page the criteria's pagination asks for,
      * if any.
      *
-     * @return \IteratorAggregate<int, ServiceChoice>&\Countable
+     * @return Collection<ServiceChoice>
      */
-    public function findAll(ServiceChoiceCriteria $criteria): \IteratorAggregate&\Countable;
+    public function findAll(ServiceChoiceCriteria $criteria): Collection;
+
+    /**
+     * The number of choices {@see findAll()} offers for the criteria, whatever its pagination.
+     */
+    public function countAll(ServiceChoiceCriteria $criteria): int;
 }

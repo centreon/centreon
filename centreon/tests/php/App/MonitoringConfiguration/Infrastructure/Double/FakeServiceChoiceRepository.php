@@ -40,7 +40,7 @@ final class FakeServiceChoiceRepository implements ServiceChoiceRepository
     /** @var list<int> service ids never offered to an actor whose access is restricted */
     public array $hiddenFromRestrictedActorIds = [];
 
-    public function findAll(ServiceChoiceCriteria $criteria): \IteratorAggregate&\Countable
+    public function findAll(ServiceChoiceCriteria $criteria): Collection
     {
         $isRestricted = ! $criteria->accessScope(
             static fn (ActingUser $actor): AccessScope => $actor->hasUnrestrictedResourceAccess()
@@ -60,5 +60,10 @@ final class FakeServiceChoiceRepository implements ServiceChoiceRepository
             )),
             ServiceChoice::class,
         );
+    }
+
+    public function countAll(ServiceChoiceCriteria $criteria): int
+    {
+        return count($this->findAll($criteria));
     }
 }
