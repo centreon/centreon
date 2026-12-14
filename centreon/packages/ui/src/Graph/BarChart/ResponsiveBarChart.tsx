@@ -208,6 +208,7 @@ const ResponsiveBarChart = ({
       graphHeight,
       graphWidth,
       isHorizontal,
+      isLegendDisplayed: legend?.display ?? true,
       leftScale,
       rightScale
     });
@@ -299,6 +300,7 @@ const ResponsiveBarChart = ({
             graphHeight={graphHeight}
             graphWidth={graphWidth - (isHorizontal ? 0 : margin.left - 15)}
             gridLinesType={axis?.gridLinesType}
+            isLegendDisplayed={displayLegend}
             leftScale={leftScale}
             maxLeftAxisCharacters={maxLeftAxisCharacters}
             orientation={isHorizontal ? 'horizontal' : 'vertical'}

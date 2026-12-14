@@ -32,6 +32,17 @@ interface Props {
   isHorizontal: boolean;
 }
 
+// One decimal, more below 1 so that the ticks of a small range differ.
+const getDecimalPlaces = (value: number): number => {
+  const absoluteValue = Math.abs(value);
+
+  if (equals(absoluteValue, 0) || absoluteValue >= 1) {
+    return 1;
+  }
+
+  return Math.min(4, Math.ceil(-Math.log10(absoluteValue)) + 1);
+};
+
 const useAxisY = ({
   data,
   graphHeight,
@@ -69,16 +80,18 @@ const useAxisY = ({
 
       const formattedValue = formatMetricValueWithUnit({
         base: data.baseAxis,
-        decimalPlaces: 1,
+        decimalPlaces: getDecimalPlaces(value as number),
         unit,
         value: value as number
       }) as string;
 
-      // The legend shows the unit: drop a bare unit from the ticks, keep a
-      // prefixed one (1.5 KiB) so the magnitude stays readable.
+      // When the legend shows the unit, drop a bare unit from the ticks, keep
+      // a prefixed one (1.5 KiB) so the magnitude stays readable.
       const unitSuffix = equals(unit, '%') ? unit : ` ${unit}`;
 
-      return unit && formattedValue.endsWith(unitSuffix)
+      return data.isLegendDisplayed &&
+        unit &&
+        formattedValue.endsWith(unitSuffix)
         ? formattedValue.slice(0, -unitSuffix.length)
         : formattedValue;
     };

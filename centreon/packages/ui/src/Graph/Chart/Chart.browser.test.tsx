@@ -942,6 +942,29 @@ describe('Lines and bars', () => {
     expect(getNormalizedChart()).toMatchSnapshot();
   });
 
+  it('labels each axis with its unit', async () => {
+    initialize({ data: dataPingServiceLines });
+
+    await checkGraphWidth();
+
+    await expectTextVisible(/^ms$/);
+    await expectTextVisible(/^%$/);
+  });
+
+  it('keeps the units on the ticks when the legend is hidden', async () => {
+    initialize({
+      data: dataPingServiceLines,
+      legend: { display: false, mode: 'grid', placement: 'bottom' },
+      max: 0.1,
+      min: 0.01
+    });
+
+    await expectVisible(() => element('path[data-metric="1"]'));
+
+    await expectTextVisible(/^0\.1 ms$/);
+    await expectTextVisible(/^0\.1%$/);
+  });
+
   it('displays graph according to min and max boundaries for a unit', async () => {
     initialize({
       boundariesUnit: 'ms',

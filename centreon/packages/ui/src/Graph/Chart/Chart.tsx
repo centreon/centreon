@@ -233,6 +233,7 @@ const Chart = ({
       graphHeight,
       graphWidth,
       isHorizontal: false,
+      isLegendDisplayed: legend?.display ?? true,
       leftScale,
       rightScale
     });
@@ -335,6 +336,7 @@ const Chart = ({
                 graphHeight={graphHeight}
                 graphWidth={graphWidth}
                 gridLinesType={axis?.gridLinesType}
+                isLegendDisplayed={displayLegend}
                 leftScale={leftScale}
                 maxLeftAxisCharacters={maxLeftAxisCharacters}
                 rightScale={rightScale}

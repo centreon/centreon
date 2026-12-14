@@ -92,7 +92,7 @@ const Axes = ({
         top={isHorizontal ? height - margin.bottom : 0}
       />
 
-      {axisLeft.displayUnit && data.axisYLeft?.onUnitChange && (
+      {axisLeft.displayUnit && (
         <UnitLabel
           onUnitChange={data.axisYLeft?.onUnitChange}
           unit={axisLeft.unit}
@@ -133,7 +133,7 @@ const Axes = ({
           top={isHorizontal ? 0 : height - margin.bottom}
         />
       )}
-      {axisRight.displayUnit && data.axisYRight?.onUnitChange && (
+      {axisRight.displayUnit && (
         <UnitLabel
           onUnitChange={data.axisYRight?.onUnitChange}
           unit={axisRight.unit}

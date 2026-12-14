@@ -14,6 +14,7 @@ interface UseComputeYAxisMaxCharactersProps {
   graphWidth: number;
   graphHeight: number;
   isHorizontal: boolean;
+  isLegendDisplayed?: boolean;
   leftScale: ScaleLinear<number, number, never>;
   rightScale: ScaleLinear<number, number, never>;
 }
@@ -30,12 +31,14 @@ export const useComputeYAxisMaxCharacters = ({
   graphWidth,
   graphHeight,
   isHorizontal,
+  isLegendDisplayed,
   leftScale,
   rightScale
 }: UseComputeYAxisMaxCharactersProps): UseComputteYAxisMaxCharactersState => {
   const { axisLeft, axisRight } = useAxisY({
     data: {
       baseAxis: base,
+      isLegendDisplayed,
       lines: displayedLines,
       ...axis
     },
