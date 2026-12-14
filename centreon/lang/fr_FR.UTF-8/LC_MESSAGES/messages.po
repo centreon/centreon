@@ -24752,3 +24752,31 @@ msgstr "alerte"
 #: unknown
 msgid "will display resources with host name starting by'"
 msgstr "affichera les ressources avec un nom d'hôte commençant par"
+
+#: unknown
+msgid "Service templates"
+msgstr "Modèles de services"
+
+#: unknown
+msgid "Welcome to the Service templates interface!"
+msgstr "Bienvenue dans l'interface des modèles de services !"
+
+#: unknown
+msgid "Create a service template"
+msgstr "Créer un modèle de service"
+
+#: unknown
+msgid "Service template deleted"
+msgstr "Modèle de service supprimé"
+
+#: unknown
+msgid "Service templates deleted"
+msgstr "Modèles de services supprimés"
+
+#: unknown
+msgid "Service template duplicated"
+msgstr "Modèle de service dupliqué"
+
+#: unknown
+msgid "Service templates duplicated"
+msgstr "Modèles de services dupliqués"
