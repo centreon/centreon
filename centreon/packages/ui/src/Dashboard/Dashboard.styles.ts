@@ -192,8 +192,7 @@ export const useDashboardItemStyles = makeStyles<{ hasHeader: boolean }>()(
         },
       '&:hover .cf-widget-overlay-info, &:focus-within .cf-widget-overlay-info':
         {
-          opacity: 0,
-          pointerEvents: 'none'
+          opacity: 0
         },
       position: 'absolute',
       right: theme.spacing(1),
@@ -211,11 +210,13 @@ export const useDashboardItemStyles = makeStyles<{ hasHeader: boolean }>()(
       pointerEvents: 'none',
       transition: theme.transitions.create('opacity')
     },
+    // Read-only: clicks go through to the actions underneath.
     widgetOverlayInfo: {
       alignItems: 'center',
       display: 'flex',
       inset: 0,
       justifyContent: 'center',
+      pointerEvents: 'none',
       position: 'absolute',
       transition: theme.transitions.create('opacity')
     },

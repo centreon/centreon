@@ -191,6 +191,34 @@ describe('Dashboard item drag', () => {
     );
   });
 
+  it('lets a click reach the item actions without hovering the item first', async () => {
+    render(
+      <DashboardLayout.Layout layout={dashboardLayout}>
+        {dashboardLayout.map(({ i, content }) => (
+          <DashboardLayout.Item
+            id={i}
+            key={i}
+            overlayActions={<button type="button">actions</button>}
+            overlayInfo={<span>info</span>}
+          >
+            {[<Typography key="content">{content}</Typography>]}
+          </DashboardLayout.Item>
+        ))}
+      </DashboardLayout.Layout>
+    );
+
+    const [actions] = await screen.findAllByText('actions');
+
+    // Once the grid has laid the items out.
+    await waitFor(() => {
+      const { height, left, top, width } = actions.getBoundingClientRect();
+
+      expect(
+        document.elementFromPoint(left + width / 2, top + height / 2)
+      ).toBe(actions);
+    });
+  });
+
   it('keeps 12px between the grid edges and the items by default', async () => {
     initializeMovable();
 
