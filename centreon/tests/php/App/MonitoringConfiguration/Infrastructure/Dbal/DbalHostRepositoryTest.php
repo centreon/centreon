@@ -574,6 +574,17 @@ final class DbalHostRepositoryTest extends KernelTestCase
         self::assertNull($host->snmpCommunity);
     }
 
+    public function testAHostWithAnUnknownSnmpVersionFailsToLoad(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $hostId = $this->createHost('server-01', $pollerId);
+        $this->connection->update('host', ['host_snmp_version' => 'v9'], ['host_id' => $hostId]);
+
+        $this->expectException(\ValueError::class);
+
+        $this->findHost($hostId);
+    }
+
     public function testUpdateKeepsTheNotificationsOfALoadedHost(): void
     {
         $pollerId = $this->createPoller('Central');
