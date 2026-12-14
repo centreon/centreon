@@ -79,7 +79,7 @@ const Item = ({
     [className, isResizing]
   );
 
-  // Only the drag handle starts a drag, not the content of the widget.
+  // The grid only starts a drag from the drag handle (see Layout).
   const listeners = {
     onMouseDown,
     onMouseUp,
@@ -101,6 +101,7 @@ const Item = ({
   return useMemoComponent({
     Component: (
       <div
+        {...listeners}
         className={sanitizedReactGridLayoutClassName}
         ref={ref}
         style={{
@@ -165,7 +166,6 @@ const Item = ({
                         >
                           {canControl && (
                             <div
-                              {...listeners}
                               className={cx(
                                 'cf-widget-drag-handle',
                                 classes.widgetOverlayDragHandle

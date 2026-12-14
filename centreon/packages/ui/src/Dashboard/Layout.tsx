@@ -82,6 +82,8 @@ const DashboardLayout = <T extends LayoutItem>({
           {({ width }): ReactElement => (
             <Box className={classes.container}>
               <ReactGridLayout
+                // A drag starts from the handle only, with any pointer.
+                dragConfig={{ handle: '.cf-widget-drag-handle' }}
                 gridConfig={{
                   cols: columns,
                   containerPadding: [containerPadding, containerPadding],

@@ -203,4 +203,36 @@ describe('Dashboard item drag', () => {
         grid.getBoundingClientRect().left
     ).toBe(12);
   });
+
+  it('starts a touch drag from the handle only', async () => {
+    initializeMovable();
+
+    const handle = await screen.findByTestId('a_move_panel');
+    const touch = (element: Element, x: number, y: number) => {
+      const point = new Touch({
+        clientX: x,
+        clientY: y,
+        identifier: 0,
+        target: element
+      });
+
+      return { changedTouches: [point], touches: [point] };
+    };
+
+    const content = screen.getByText('Panel 1');
+    fireEvent.touchStart(content, touch(content, 20, 20));
+    fireEvent.touchMove(content, touch(content, 300, 200));
+
+    expect(getGridItem('Panel 1')).not.toHaveClass('react-draggable-dragging');
+    fireEvent.touchEnd(content, touch(content, 300, 200));
+
+    const { left, top } = handle.getBoundingClientRect();
+    fireEvent.touchStart(handle, touch(handle, left + 2, top + 2));
+    fireEvent.touchMove(handle, touch(handle, left + 300, top + 200));
+
+    await waitFor(() =>
+      expect(getGridItem('Panel 1')).toHaveClass('react-draggable-dragging')
+    );
+    fireEvent.touchEnd(handle, touch(handle, left + 300, top + 200));
+  });
 });
