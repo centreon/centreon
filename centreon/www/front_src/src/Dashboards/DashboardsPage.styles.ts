@@ -38,8 +38,7 @@ export const useDashboardsPageStyles = makeStyles()((theme) => ({
   },
   titleDescription: {
     color: theme.palette.header.page.description,
-    fontSize: '14px',
-    marginLeft: theme.spacing(3)
+    fontSize: '14px'
   },
   titleGroup: {
     alignItems: 'baseline',
