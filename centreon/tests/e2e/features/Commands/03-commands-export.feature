@@ -3,9 +3,6 @@ Feature: Export of a command line written on several lines
   I want a command written on several lines to be exported on one valid line
   So that the plugin receives every option
 
-  # Exporting the configuration and reading the generated files is an administrator task,
-  # so only the administrator persona is covered.
-
   Background:
     Given an administrator is logged in a Centreon server
 
