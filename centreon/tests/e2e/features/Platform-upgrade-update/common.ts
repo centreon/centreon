@@ -675,7 +675,7 @@ const prepareUpdateFileForUpgrade = (): Cypress.Chainable => {
 
         // If version-specific file does not exist => copy content from Update-next.php
         return cy
-          .exec(`ls ../../www/install/php/Update-next.php || echo ""`)
+          .execOnHost(`ls ../../www/install/php/Update-next.php || echo ""`)
           .then((result) => {
             const updateNextFile = result.stdout.trim();
             if (!updateNextFile) {
