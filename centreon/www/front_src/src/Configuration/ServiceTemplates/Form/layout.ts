@@ -1,10 +1,11 @@
 import type { TFunction } from 'i18next';
 
-import { 
-  schedulingColumns,stackedColumns, 
+import {
+  schedulingColumns,
   stackedColumns,
-  twoColumnsFromNarrow,twoColumnsFromWide, 
-  twoColumnsFromWide} from '../../ResourceForm/grid';
+  twoColumnsFromNarrow,
+  twoColumnsFromWide
+} from '../../ResourceForm/grid';
 import {
   getPlacedBlockIds as getLayoutBlockIds,
   type LayoutNode,
