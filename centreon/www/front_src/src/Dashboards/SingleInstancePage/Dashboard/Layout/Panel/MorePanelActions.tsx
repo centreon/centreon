@@ -85,6 +85,11 @@ const MorePanelActions = ({
 
     close();
 
+    // A viewer only reads the properties: the dashboard stays in view mode.
+    if (!canEdit) {
+      return;
+    }
+
     switchPanelsEditionMode(true);
     searchParams.set('edit', 'true');
     setSearchParams(searchParams);

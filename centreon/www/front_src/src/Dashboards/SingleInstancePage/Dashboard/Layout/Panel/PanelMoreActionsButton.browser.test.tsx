@@ -9,7 +9,11 @@ import { createStore, Provider } from 'jotai';
 import { initReactI18next } from 'react-i18next';
 import { MemoryRouter } from 'react-router';
 
-import { dashboardAtom, hasEditPermissionAtom } from '../../atoms';
+import {
+  dashboardAtom,
+  hasEditPermissionAtom,
+  isEditingAtom
+} from '../../atoms';
 import type { Panel } from '../../models';
 import {
   labelDuplicate,
@@ -123,6 +127,20 @@ describe('Widget more actions', () => {
       labelEditWidget,
       labelDuplicate
     ]);
+  });
+
+  it('keeps the dashboard out of edition when a viewer opens the widget properties', async () => {
+    const store = initialize({ setRefreshCount: rs.fn() });
+
+    await openMenu();
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: labelViewProperties })
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole('menuitem')).not.toBeInTheDocument()
+    );
+    expect(store.get(isEditingAtom)).toBe(false);
   });
 
   it('opens Resources Status in a new tab from the menu when the widget has a link', async () => {
