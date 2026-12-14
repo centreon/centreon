@@ -2,16 +2,16 @@ import { InputType, type SelectEntry } from '@centreon/ui';
 
 import { number, object, string } from 'yup';
 
-import { optionalNamedEntityDecoder } from '../../../ResourceForm/api/decoders';
-import { getBlock } from '../../../ResourceForm/grid';
+import { optionalNamedEntityDecoder } from '../api/decoders';
+import { getBlock } from '../grid';
 import type {
   FieldBlock,
   NamedEntity,
+  PlatformContext,
   ResourceOptions
-} from '../../../ResourceForm/models';
-import { buildSelector } from '../../../ResourceForm/selector';
-import { labelRequired } from '../../../ResourceForm/translatedLabels';
-import { labelTemplate } from '../../translatedLabels';
+} from '../models';
+import { buildSelector } from '../selector';
+import { labelRequired } from '../translatedLabels';
 
 interface TemplateDetail {
   template: NamedEntity | null;
@@ -19,32 +19,42 @@ interface TemplateDetail {
 
 const templateSchema = object({ id: number(), name: string() }).nullable();
 
-// The one template a service inherits from directly (a host has a list). The
-// API requires one on a cloud platform. A mass change does not move it, so the
-// block is left out of one.
+// The one template a service or a service template inherits from directly (a
+// host has a list). A mass change does not move it, so the block is left out
+// of one.
 export const getTemplateBlock = ({
-  resource: { baseEndpoint, idPrefix },
-  serviceTemplatesEndpoint
+  endpoint,
+  isRequired = () => false,
+  label,
+  payloadKey,
+  resource: { baseEndpoint, idPrefix }
 }: {
+  // The selector of the templates to pick from.
+  endpoint: string;
+  // Where the API refuses a resource without one, such as a service on a
+  // cloud platform.
+  isRequired?: (context: PlatformContext) => boolean;
+  // Untranslated.
+  label: string;
+  payloadKey: string;
   resource: ResourceOptions;
-  serviceTemplatesEndpoint: string;
 }): FieldBlock<TemplateDetail> => ({
   defaultValues: { template: null },
   detailDecoders: { template: optionalNamedEntityDecoder('Template') },
-  getInputs: ({ isCloudPlatform, t }) => ({
+  getInputs: (context) => ({
     templates: getBlock({
       columns: [
         {
           connectedAutocomplete: buildSelector({
             baseEndpoint,
-            endpoint: serviceTemplatesEndpoint,
+            endpoint,
             getOptionLabel: (option) => (option as SelectEntry)?.name,
             queryKey: `${idPrefix}-template`
           }),
           dataTestId: `${idPrefix}-template`,
           fieldName: 'template',
-          label: t(labelTemplate),
-          required: isCloudPlatform,
+          label: context.t(label),
+          required: isRequired(context),
           type: InputType.SingleConnectedAutocomplete
         }
       ],
@@ -52,15 +62,15 @@ export const getTemplateBlock = ({
       name: 'template'
     })
   }),
-  getSchema: ({ isCloudPlatform, t }) => ({
-    template: isCloudPlatform
-      ? templateSchema.required(t(labelRequired))
+  getSchema: (context) => ({
+    template: isRequired(context)
+      ? templateSchema.required(context.t(labelRequired))
       : templateSchema
   }),
   isAvailable: ({ isMassChange }) => !isMassChange,
   toPayload: (values) => {
     const { template } = values as { template?: NamedEntity | null };
 
-    return { service_template_id: template?.id ?? null };
+    return { [payloadKey]: template?.id ?? null };
   }
 });
