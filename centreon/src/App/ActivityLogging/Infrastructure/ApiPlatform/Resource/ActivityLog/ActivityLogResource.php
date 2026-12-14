@@ -44,7 +44,7 @@ use App\ActivityLogging\Infrastructure\ApiPlatform\State\ActivityLog\ListActivit
                 description: 'Lists the configuration changes, most recent first. Pages are numbered and carry no total: a full page links to the next one.',
                 parameters: [
                     new Model\Parameter(
-                        name: 'object_name[lk]',
+                        name: 'target_name[lk]',
                         in: 'query',
                         description: 'Logs whose object name contains this text, case-insensitive',
                         required: false,

@@ -103,7 +103,7 @@ final class ListActivityLogsProviderTest extends ApiTestCase
         $systemLogId = $this->insertLog(random_int(1_000_000_000, 2_000_000_000), 'hostgroup', "{$tag}-group", 1_700_000_100, null);
         $deletedActorLogId = $this->insertLog(random_int(1_000_000_000, 2_000_000_000), 'command', "{$tag}-command", 1_700_000_200, $deletedContactId);
 
-        $response = $this->request('GET', self::ENDPOINT, ['query' => ['object_name' => ['lk' => $tag]]]);
+        $response = $this->request('GET', self::ENDPOINT, ['query' => ['target_name' => ['lk' => $tag]]]);
 
         self::assertResponseIsSuccessful();
         /** @var array<string, mixed> $body */
@@ -147,7 +147,7 @@ final class ListActivityLogsProviderTest extends ApiTestCase
         $this->login();
         $massChangeId = $this->insertLog(random_int(1_000_000_000, 2_000_000_000), 'command', "{$tag}-command", 1_700_000_000, null, action: 'mc');
 
-        $response = $this->request('GET', self::ENDPOINT, ['query' => ['object_name' => ['lk' => $tag], 'action' => 'Update']]);
+        $response = $this->request('GET', self::ENDPOINT, ['query' => ['target_name' => ['lk' => $tag], 'action' => 'Update']]);
 
         self::assertResponseIsSuccessful();
         /** @var array<string, mixed> $body */
@@ -169,10 +169,10 @@ final class ListActivityLogsProviderTest extends ApiTestCase
             $this->insertLog($index, 'host', "{$tag}-{$index}", 1_700_000_000 + $index, null);
         }
 
-        $fullPage = $this->request('GET', self::ENDPOINT, ['query' => ['object_name' => ['lk' => $tag], 'itemsPerPage' => 2]])->toArray();
-        $lastPage = $this->request('GET', self::ENDPOINT, ['query' => ['object_name' => ['lk' => $tag], 'itemsPerPage' => 2, 'page' => 2]])->toArray();
-        $fullLastPage = $this->request('GET', self::ENDPOINT, ['query' => ['object_name' => ['lk' => $tag], 'itemsPerPage' => 3]])->toArray();
-        $emptyPage = $this->request('GET', self::ENDPOINT, ['query' => ['object_name' => ['lk' => $tag], 'itemsPerPage' => 3, 'page' => 2]])->toArray();
+        $fullPage = $this->request('GET', self::ENDPOINT, ['query' => ['target_name' => ['lk' => $tag], 'itemsPerPage' => 2]])->toArray();
+        $lastPage = $this->request('GET', self::ENDPOINT, ['query' => ['target_name' => ['lk' => $tag], 'itemsPerPage' => 2, 'page' => 2]])->toArray();
+        $fullLastPage = $this->request('GET', self::ENDPOINT, ['query' => ['target_name' => ['lk' => $tag], 'itemsPerPage' => 3]])->toArray();
+        $emptyPage = $this->request('GET', self::ENDPOINT, ['query' => ['target_name' => ['lk' => $tag], 'itemsPerPage' => 3, 'page' => 2]])->toArray();
 
         self::assertCount(2, $this->members($fullPage));
         self::assertArrayHasKey('next', $this->view($fullPage));

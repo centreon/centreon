@@ -105,12 +105,12 @@ final class ListActivityLogsProviderLogicTest extends TestCase
 
     public function testItRejectsANameFilterWithoutOperator(): void
     {
-        $this->assertBadRequest(['object_name' => 'cpu'], 'The "object_name" filter must use the "object_name[lk]=value" format.');
+        $this->assertBadRequest(['target_name' => 'cpu'], 'The "target_name" filter must use the "target_name[lk]=value" format.');
 
-        $this->provide(['object_name' => ['lk' => 'cpu']]);
+        $this->provide(['target_name' => ['lk' => 'cpu']]);
         self::assertSame('cpu', $this->requestedCriteria()->getName());
 
-        $this->provide(['object_name' => ['eq' => 'cpu', 'lk' => '']]);
+        $this->provide(['target_name' => ['eq' => 'cpu', 'lk' => '']]);
         self::assertNull($this->requestedCriteria()->getName());
     }
 

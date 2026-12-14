@@ -126,7 +126,7 @@ final readonly class ListActivityLogsProvider implements ProviderInterface
      */
     private function applyFilters(array $filters, ActivityLogCriteria $criteria): ActivityLogCriteria
     {
-        if (($name = $this->handleLikeFilter($filters['object_name'] ?? null, 'object_name')) !== null) {
+        if (($name = $this->handleLikeFilter($filters['target_name'] ?? null, 'target_name')) !== null) {
             $criteria = $criteria->withName($name);
         }
 
