@@ -3,11 +3,13 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { listingDataTestIds } from '../../ConfigurationBase/Listing/dataTestIds';
-import { labelEnableDisable } from '../../ConfigurationBase/translatedLabels';
 import {
   labelAlias,
+  labelEnableDisable,
+  labelName
+} from '../../ConfigurationBase/translatedLabels';
+import {
   labelCreateServiceGroup,
-  labelName,
   labelServiceGroups,
   labelServiceGroupsDescription,
   labelWelcomeToServiceGroups

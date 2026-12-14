@@ -3,6 +3,7 @@ import { Method } from '@centreon/ui';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { labelAlias, labelName } from '../ConfigurationBase/translatedLabels';
 import { type APIType, FieldType, type FilterConfiguration } from '../models';
 import {
   getDuplicateServiceGroupEndpoint,
@@ -12,7 +13,7 @@ import {
   serviceGroupsListDecoder,
   serviceGroupsListEndpoint
 } from './api';
-import { labelAlias, labelName, labelStatus } from './translatedLabels';
+import { labelStatus } from './translatedLabels';
 
 interface UseServiceGroupsState {
   api: APIType;

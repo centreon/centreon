@@ -2,7 +2,10 @@ import { type Column, ColumnType, truncate } from '@centreon/ui';
 
 import { useTranslation } from 'react-i18next';
 
-import { labelAlias, labelName } from '../translatedLabels';
+import {
+  labelAlias,
+  labelName
+} from '../../ConfigurationBase/translatedLabels';
 
 interface UseColumnsState {
   columns: Array<Column>;

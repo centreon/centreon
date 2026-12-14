@@ -3,11 +3,13 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
+  labelAlias,
   labelClear,
   labelFilters,
+  labelName,
   labelSearch
 } from '../../ConfigurationBase/translatedLabels';
-import { labelAlias, labelName, labelStatus } from '../translatedLabels';
+import { labelStatus } from '../translatedLabels';
 import initialize from './initialize';
 
 const openAdvancedFilters = async (): Promise<HTMLElement> => {

@@ -185,6 +185,8 @@ export interface APIType {
   isSingleDuplicate?: boolean;
   // The query parameter the search bar fills, for an endpoint that searches
   // several fields at once. Without it, the bar edits the `name` filter.
+  // JSON-LD only (`apiFormat: 'JSON-LD'`): with the Standard format the
+  // search bar would have no effect.
   searchQueryParameter?: string;
   // Row duplicate asks the copy's name and POSTs `{ name }`; needs a per-id `duplicate` endpoint.
   isDuplicateWithName?: boolean;
