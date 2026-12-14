@@ -93,6 +93,17 @@ const getScrollingAncestor = (element: HTMLElement): HTMLElement | null => {
     : getScrollingAncestor(parent);
 };
 
+const getSearchField = (): HTMLElement =>
+  screen
+    .getByPlaceholderText('Search')
+    .closest('.MuiInputBase-root') as HTMLElement;
+
+const getCenter = (element: HTMLElement): number => {
+  const { left, right } = element.getBoundingClientRect();
+
+  return (left + right) / 2;
+};
+
 const viewports = [
   { height: 900, width: 1440 },
   { height: 1080, width: 1920 }
@@ -178,10 +189,60 @@ describe('Dashboards library height', () => {
         1 -
         title.getBoundingClientRect().bottom
     ).toBeGreaterThanOrEqual(8);
-    // 12px between the line and the listing.
+    // 12px between the line and the toolbar, then between the toolbar and
+    // the cards.
+    const add = screen.getByTestId('create-dashboard');
+    const firstCard = document.querySelector(
+      '[data-item-title]'
+    ) as HTMLElement;
+
+    // Within a pixel: the toolbar is centered on the pagination row.
     expect(
-      listing.getBoundingClientRect().top -
-        headerRow.getBoundingClientRect().bottom
-    ).toBe(12);
+      Math.abs(
+        add.getBoundingClientRect().top -
+          headerRow.getBoundingClientRect().bottom -
+          12
+      )
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(
+        firstCard.getBoundingClientRect().top -
+          add.getBoundingClientRect().bottom -
+          12
+      )
+    ).toBeLessThanOrEqual(1);
+    expect(listing).toBeVisible();
+  });
+
+  [1440, 1920].forEach((width) => {
+    it(`centers the search on the toolbar at ${width}px`, async () => {
+      initialize({ height: 900, viewMode: ViewMode.Cards, width });
+
+      expect(await screen.findByText('Dashboard 30')).toBeInTheDocument();
+
+      const search = getSearchField();
+      const listing = document.querySelector(
+        '[data-testid="frame"] #page-body > div'
+      ) as HTMLElement;
+
+      expect(
+        Math.abs(getCenter(search) - getCenter(listing))
+      ).toBeLessThanOrEqual(1);
+    });
+  });
+
+  it('keeps the search clear of the side groups at 1280px', async () => {
+    initialize({ height: 800, viewMode: ViewMode.Cards, width: 1280 });
+
+    expect(await screen.findByText('Dashboard 30')).toBeInTheDocument();
+
+    const search = getSearchField().getBoundingClientRect();
+    const leftGroup = (
+      screen.getByTestId('create-dashboard').parentElement as HTMLElement
+    ).getBoundingClientRect();
+    const pagination = screen.getByText(/of 30/).getBoundingClientRect();
+
+    expect(search.left).toBeGreaterThan(leftGroup.right);
+    expect(search.right).toBeLessThan(pagination.left);
   });
 });

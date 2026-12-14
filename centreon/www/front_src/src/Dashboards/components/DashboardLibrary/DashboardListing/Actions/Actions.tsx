@@ -22,7 +22,6 @@ const Actions = ({ openConfig }: { openConfig: () => void }): JSX.Element => {
       <Box className={classes.filter}>
         <Filter />
       </Box>
-      <Box className={classes.spacer} />
     </Box>
   );
 };
