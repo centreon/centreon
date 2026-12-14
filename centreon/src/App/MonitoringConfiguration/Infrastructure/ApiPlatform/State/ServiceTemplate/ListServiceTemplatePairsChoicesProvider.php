@@ -32,6 +32,7 @@ use App\MonitoringConfiguration\Domain\Repository\ServiceTemplatePairChoiceRepos
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\ServiceTemplate\ServiceTemplatePairChoicesOutput;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
+use App\Shared\Domain\Repository\Paginator;
 use App\Shared\Infrastructure\ApiPlatform\State\FilterAwareProviderTrait;
 use App\Shared\Infrastructure\ApiPlatform\State\PaginationResolver;
 use App\Shared\Infrastructure\TransformerInterface;
@@ -74,14 +75,20 @@ final readonly class ListServiceTemplatePairsChoicesProvider implements Provider
             $criteria = $criteria->withHostTemplateOrServiceTemplateName($search);
         }
 
+        $choices = $this->repository->findAll($criteria);
         $outputs = new Collection(
-            array_map($this->transformer->transform(...), $this->repository->findAll($criteria)->toArray()),
+            array_map($this->transformer->transform(...), iterator_to_array($choices, false)),
             ServiceTemplatePairChoicesOutput::class,
         );
-        if (! $pagination instanceof Pagination) {
+        if (! $choices instanceof Paginator) {
             return $outputs;
         }
 
-        return new TraversablePaginator($outputs->getIterator(), $pagination->page, $pagination->itemsPerPage, $this->repository->countAll($criteria));
+        return new TraversablePaginator(
+            $outputs->getIterator(),
+            $choices->getCurrentPage(),
+            $choices->getItemsPerPage(),
+            $choices->getTotalItems()
+        );
     }
 }
