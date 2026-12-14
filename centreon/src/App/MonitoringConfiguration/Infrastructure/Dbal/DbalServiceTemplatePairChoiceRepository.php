@@ -31,7 +31,6 @@ use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
-use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
@@ -62,12 +61,11 @@ final readonly class DbalServiceTemplatePairChoiceRepository extends DbalReposit
     ) {
     }
 
-    public function findAll(ServiceTemplatePairChoiceCriteria $criteria): \IteratorAggregate&\Countable
+    public function findAll(ServiceTemplatePairChoiceCriteria $criteria): Collection
     {
         $qb = $this->matching($criteria);
         if (! $qb instanceof QueryBuilder) {
-            // An empty set of pairs matches nothing: the result still keeps the paginator envelope.
-            return $this->emptyResult($criteria, ServiceTemplatePairChoice::class);
+            return new Collection([], ServiceTemplatePairChoice::class);
         }
 
         $qb->select('ht.host_id', 'ht.host_name', 'st.service_id', 'st.service_description')
@@ -79,29 +77,22 @@ final readonly class DbalServiceTemplatePairChoiceRepository extends DbalReposit
             ->addOrderBy('ht.host_id')
             ->addOrderBy('st.service_id');
 
-        $pagination = $criteria->getPagination();
-        if (! $pagination instanceof Pagination) {
-            /** @var list<RowTypeAlias> $rows */
-            $rows = $qb->executeQuery()->fetchAllAssociative();
-
-            return $this->createServiceTemplatePairChoices($rows);
+        if (($pagination = $criteria->getPagination()) instanceof Pagination) {
+            $this->applyPagination($qb, $pagination);
         }
-
-        $this->applyPagination($qb, $pagination);
-
-        // Total across all pages: countMatching clones $qb and strips its grouping, sort and pagination. A link row
-        // may be duplicated: a pair counts once.
-        $count = $this->countMatching($qb, 'COUNT(DISTINCT ht.host_id, st.service_id)');
 
         /** @var list<RowTypeAlias> $rows */
         $rows = $qb->executeQuery()->fetchAllAssociative();
 
-        return new InMemoryPaginator(
-            items: $this->createServiceTemplatePairChoices($rows),
-            totalItems: $count,
-            currentPage: $pagination->page,
-            itemsPerPage: $pagination->itemsPerPage,
-        );
+        return $this->createServiceTemplatePairChoices($rows);
+    }
+
+    public function countAll(ServiceTemplatePairChoiceCriteria $criteria): int
+    {
+        $qb = $this->matching($criteria);
+
+        // A link row may be duplicated: a pair counts once.
+        return $qb instanceof QueryBuilder ? $this->countMatching($qb, 'COUNT(DISTINCT ht.host_id, st.service_id)') : 0;
     }
 
     /**
