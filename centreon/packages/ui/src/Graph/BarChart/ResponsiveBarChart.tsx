@@ -204,6 +204,8 @@ const ResponsiveBarChart = ({
   const leftScale = yScalesPerUnit[firstUnit ?? allUnits[0]];
   const rightScale = yScalesPerUnit[secondUnit ?? allUnits[1]];
 
+  const displayLegend = legend?.display ?? true;
+
   const { maxLeftAxisCharacters, maxRightAxisCharacters } =
     useComputeYAxisMaxCharacters({
       axis,
@@ -212,7 +214,7 @@ const ResponsiveBarChart = ({
       graphHeight,
       graphWidth,
       isHorizontal,
-      isLegendDisplayed: legend?.display ?? true,
+      isLegendDisplayed: displayLegend,
       leftScale,
       rightScale
     });
@@ -228,8 +230,6 @@ const ResponsiveBarChart = ({
     },
     useDeepCompare([lines])
   );
-
-  const displayLegend = legend?.display ?? true;
 
   const showGridLines = useMemo(
     () => isNil(axis?.showGridLines) || axis?.showGridLines,

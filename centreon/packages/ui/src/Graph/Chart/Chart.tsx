@@ -225,6 +225,8 @@ const Chart = ({
   const leftScale = yScalesPerUnit[fallbackLeftUnit];
   const rightScale = yScalesPerUnit[fallbackRightUnit];
 
+  const displayLegend = legend?.display ?? true;
+
   const { maxLeftAxisCharacters, maxRightAxisCharacters } =
     useComputeYAxisMaxCharacters({
       axis,
@@ -233,7 +235,7 @@ const Chart = ({
       graphHeight,
       graphWidth,
       isHorizontal: false,
-      isLegendDisplayed: legend?.display ?? true,
+      isLegendDisplayed: displayLegend,
       leftScale,
       rightScale
     });
@@ -270,7 +272,6 @@ const Chart = ({
     xScale
   });
 
-  const displayLegend = legend?.display ?? true;
   const displayTooltip = !isNil(tooltip?.renderComponent);
 
   const showGridLines = useMemo(
