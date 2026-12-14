@@ -119,7 +119,7 @@ const PanelsLayout = ({
                     }
               }
               overlayInfo={
-                // Not on public and playlist pages, as before.
+                // No refresh time on public and playlist pages.
                 isAddWidgetPanel || !displayMoreActions
                   ? undefined
                   : () => (

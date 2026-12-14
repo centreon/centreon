@@ -2,7 +2,7 @@ import { TestQueryProvider } from '@centreon/ui';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@test-setup/render';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
 import { MemoryRouter } from 'react-router';
 
@@ -83,5 +83,41 @@ describe('Dashboard panels on a public page', () => {
       document.querySelector('.cf-widget-overlay-info')
     ).not.toBeInTheDocument();
     expect(screen.queryByText('0s')).not.toBeInTheDocument();
+  });
+});
+
+describe('Dashboard panels on a dashboard page', () => {
+  beforeEach(() => {
+    expect.hasAssertions();
+  });
+
+  it('displays the time since the last refresh of the widget data', async () => {
+    const store = createStore();
+    store.set(dashboardAtom, { layout: panels });
+    const queryClient = new QueryClient();
+    // Data of the widget, as once fetched.
+    queryClient.setQueryData(['/widgets/text_1', 'data'], {});
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Provider store={store}>
+          <MemoryRouter>
+            <PanelsLayout
+              canEdit={false}
+              dashboardId={1}
+              isStatic
+              panels={panels}
+            />
+          </MemoryRouter>
+        </Provider>
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('Widget')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        document.querySelector('.cf-widget-overlay-info')
+      ).toHaveTextContent('0s')
+    );
   });
 });
