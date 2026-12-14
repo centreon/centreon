@@ -27,7 +27,6 @@ import { DashboardConfigModal } from '../../components/DashboardLibrary/Dashboar
 import { useDashboardConfig } from '../../components/DashboardLibrary/DashboardConfig/useDashboardConfig';
 import FavoriteAction from '../../components/DashboardLibrary/DashboardListing/Actions/favoriteAction';
 import { DashboardsQuickAccessMenu } from '../../components/DashboardLibrary/DashboardsQuickAccess/DashboardsQuickAccessMenu';
-import DashboardNavbar from '../../components/DashboardNavbar/DashboardNavbar';
 import { AddWidgetButton } from './AddEditWidget';
 import { dashboardAtom, isEditingAtom, refreshCountsAtom } from './atoms';
 import { DashboardEditActions } from './components/DashboardEdit/DashboardEditActions';
@@ -223,7 +222,6 @@ const Dashboard = (): ReactElement => {
             )}
           </div>
         </div>
-        <DashboardNavbar />
       </PageLayout.Header>
       <PageLayout.Body>
         <div className={classes.body}>

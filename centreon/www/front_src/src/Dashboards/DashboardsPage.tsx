@@ -9,13 +9,10 @@ import { DashboardAccessRightsModal } from './components/DashboardLibrary/Dashbo
 import { DashboardConfigModal } from './components/DashboardLibrary/DashboardConfig/DashboardConfigModal';
 import DeleteDashboardModal from './components/DashboardLibrary/DeleteDashboardModal';
 import DuplicateDashboardModal from './components/DashboardLibrary/DuplicateDashboardModal';
-import DashboardNavbar from './components/DashboardNavbar/DashboardNavbar';
 import DashboardPageLayout from './components/DashboardPageLayout';
+import DashboardsTitle from './components/DashboardsNavigation/DashboardsTitle';
 import { useDashboardsPageStyles } from './DashboardsPage.styles';
-import {
-  labelDashboards,
-  labelDashboardsDescription
-} from './translatedLabels';
+import { labelDashboardsDescription } from './translatedLabels';
 
 const DashboardsPage = (): ReactElement => {
   const { t } = useTranslation();
@@ -26,13 +23,7 @@ const DashboardsPage = (): ReactElement => {
       <PageLayout.Header>
         <div className={classes.headerRow}>
           <div className={classes.titleGroup}>
-            <Typography
-              aria-label="page header title"
-              className={classes.titleText}
-              variant="h1"
-            >
-              {t(labelDashboards)}
-            </Typography>
+            <DashboardsTitle />
             <Divider
               className={classes.titleSeparator}
               flexItem
@@ -46,7 +37,6 @@ const DashboardsPage = (): ReactElement => {
               {t(labelDashboardsDescription)}
             </Typography>
           </div>
-          <DashboardNavbar />
         </div>
       </PageLayout.Header>
       <PageLayout.Body>

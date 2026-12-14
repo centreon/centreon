@@ -1,4 +1,5 @@
 export const labelDashboards = 'Dashboards';
+export const labelPlaylists = 'Playlists';
 export const labelDashboardsDescription =
   'Visualize and monitor your infrastructure through customizable dashboards';
 export const labelCreateADashboard = 'Create a dashboard';

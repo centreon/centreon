@@ -2,10 +2,17 @@ import AddIcon from '@mui/icons-material/Add';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { CircularProgress } from '@mui/material';
 
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Menu } from '../..';
 import { labelLoading } from './translatedLabels';
+
+interface FooterAction {
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+}
 
 interface NamedEntity {
   id: number | string;
@@ -16,6 +23,8 @@ type Props = {
   buttonClassName?: string;
   create?: () => void;
   elements: Array<NamedEntity>;
+  // Shown after the "go back" button
+  footerActions?: Array<FooterAction>;
   goBack: () => void;
   isActive: (id: number | string) => boolean;
   isDisabled?: (id: number | string) => boolean;
@@ -32,6 +41,7 @@ type Props = {
 export const PageQuickAccess = ({
   buttonClassName,
   elements,
+  footerActions,
   isActive,
   isDisabled,
   isLoading,
@@ -78,6 +88,17 @@ export const PageQuickAccess = ({
           >
             {t(labels.goBack)}
           </Button>
+          {footerActions?.map(({ icon, label, onClick }) => (
+            <Button
+              icon={icon}
+              iconVariant="start"
+              key={label}
+              onClick={onClick}
+              variant="ghost"
+            >
+              {t(label)}
+            </Button>
+          ))}
           {create && (
             <Button
               icon={<AddIcon />}
