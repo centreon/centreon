@@ -39,8 +39,8 @@ bundle_s3_check_aws
 if [[ -d "$MANIFESTS_DIR" ]]; then
   while IFS= read -r -d '' manifest; do
     # shellcheck disable=SC2016 # jq variables, not shell ones
-    if ! jq -c '.distrib as $d | .packages[]
-          | {name, version, release, arch, distrib: $d, sha256, repository}
+    if ! jq -c '.distrib as $d | (.package_type | select(. == "rpm" or . == "deb")) as $t | .packages[]
+          | {type: $t, name, version, release, arch, distrib: $d, sha256, repository}
           | with_entries(select(.value != null))' "$manifest" >> "$WORK/packages.jsonl"; then
       echo "::error::Unreadable delivery manifest $manifest"
       exit 1
@@ -53,11 +53,28 @@ if [[ "$STATE" == "success" && "$PACKAGES" == "[]" ]]; then
   echo "::warning::Successful delivery but no package found in the manifests of the run (artifact download failed?)"
 fi
 
+# docker images from the image manifests of the run (one per image whose validated tag was promoted)
+: > "$WORK/images.jsonl"
+if [[ -d "${IMAGE_MANIFESTS_DIR:-}" ]]; then
+  while IFS= read -r -d '' manifest; do
+    if ! jq -c -e '{type: "docker-image", name, version, tag, digest, repository}
+          | select(all(.[]; type == "string" and . != "") and (.digest | test("\\Asha256:[0-9a-f]{64}\\z")))' \
+        "$manifest" >> "$WORK/images.jsonl"; then
+      # an image is not a delivery: the component is reported without it
+      echo "::warning::Invalid docker image manifest $manifest, image not recorded"
+    fi
+  done < <(find "$IMAGE_MANIFESTS_DIR" -name docker-image-manifest.json -print0)
+fi
+IMAGES=$(jq -s -c 'unique_by(.repository, .digest) | sort_by(.name)' "$WORK/images.jsonl")
+echo "$(jq length <<< "$IMAGES") docker image(s) found in the manifests"
+
 SECTION=$(jq -n -c \
   --arg repo "$REPO" --arg state "$STATE" --arg commit "$GITHUB_SHA" --arg run_url "$RUN_URL" \
   --argjson attempt "${GITHUB_RUN_ATTEMPT:-1}" --arg finished_at "$NOW" --argjson packages "$PACKAGES" \
+  --argjson images "$IMAGES" \
   '{repo: $repo, state: $state, commit: $commit, run_url: $run_url, attempt: $attempt,
-    finished_at: $finished_at, packages: $packages}')
+    finished_at: $finished_at, packages: $packages}
+   + (if ($images | length) > 0 then {images: $images} else {} end)')
 
 jq -n -c --argjson section "$SECTION" --arg bundle "$BUNDLE" --arg component "$COMPONENT" --argjson jobs "$JOBS" \
   '{schema_version: 1, bundle: $bundle, component: $component} + $section + {delivery_jobs: $jobs}' \
@@ -80,7 +97,7 @@ echo "Updated s3://$BUCKET/$PREFIX/global-build-status.json: $COMPONENT=$STATE, 
 {
   echo "### Bundle status: $BUNDLE"
   echo ""
-  echo "| component | state | packages | bundle |"
-  echo "|---|---|---|---|"
-  echo "| $COMPONENT | $STATE | $(jq length <<< "$PACKAGES") | $STATUS |"
+  echo "| component | state | packages | images | bundle |"
+  echo "|---|---|---|---|---|"
+  echo "| $COMPONENT | $STATE | $(jq length <<< "$PACKAGES") | $(jq length <<< "$IMAGES") | $STATUS |"
 } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"

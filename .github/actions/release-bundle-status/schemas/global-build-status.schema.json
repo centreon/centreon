@@ -31,7 +31,8 @@
           "repo": {"type": "string"}, "state": {"enum": ["success", "failed", "cancelled"]},
           "commit": {"type": "string"}, "run_url": {"type": "string"}, "attempt": {"type": "integer", "minimum": 1},
           "finished_at": {"type": "string", "format": "date-time"},
-          "packages": {"type": "array", "items": {"$ref": "component.schema.json#/$defs/package"}}
+          "packages": {"type": "array", "items": {"$ref": "component.schema.json#/$defs/package"}},
+          "images": {"type": "array", "items": {"$ref": "component.schema.json#/$defs/image"}}
         }
       }
     }
