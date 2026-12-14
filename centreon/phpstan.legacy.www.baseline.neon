@@ -260,12 +260,6 @@ parameters:
 			path: www/include/configuration/configObject/service/DB-Func.php
 
 		-
-			message: '#^Class CentreonUtils referenced with incorrect case\: centreonUtils\.$#'
-			identifier: class.nameCase
-			count: 3
-			path: www/include/configuration/configObject/servicegroup/DB-Func.php
-
-		-
 			message: '#^Class CentreonTimeperiodRenderer referenced with incorrect case\: CentreonTimePeriodRenderer\.$#'
 			identifier: class.nameCase
 			count: 1

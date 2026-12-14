@@ -38,8 +38,6 @@ on:
       - dev-[2-9][0-9].[0-9][0-9].x
       - master
       - "[2-9][0-9].[0-9][0-9].x"
-      - "release-[2-9][0-9].[0-9][0-9]-next"
-      - "hotfix-[2-9][0-9].[0-9][0-9]-next"
     paths:
       - ".github/docker/centreon-trapd/**"
       - ".github/scripts/centreon-trapd-docker-boot-test.sh"
@@ -69,7 +67,7 @@ jobs:
       github.run_attempt == 1 &&
       github.event_name == 'schedule' &&
       github.ref_name == 'develop'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: write
@@ -204,7 +202,7 @@ jobs:
       labels: ${{ needs.get-environment.outputs.labels }}
 
   check-version-consistency:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [get-environment]
@@ -319,7 +317,7 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -351,7 +349,7 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -364,7 +362,7 @@ jobs:
         with:
           php-version: ${{ needs.get-environment.outputs.php_version }}
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Create configuration file
         run: cp config/centreon.config.php.template config/centreon.config.php
@@ -395,7 +393,7 @@ jobs:
         ! contains(needs.*.result, 'cancelled')
       )
     # needed to deliver sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: read
@@ -450,7 +448,7 @@ jobs:
         shell: bash
 
   frontend-web-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       checks: write
@@ -473,7 +471,7 @@ jobs:
           lint_path: ./www/front_src/
 
   frontend-type-check:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [changes, get-environment]
@@ -492,7 +490,7 @@ jobs:
           dependencies_lock_file: ${{ env.base_directory }}/pnpm-lock.yaml
 
   frontend-unit-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       checks: write
@@ -567,7 +565,7 @@ jobs:
       with_rstest: true
 
   backend-unit-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       checks: write
@@ -588,7 +586,7 @@ jobs:
           php-version: ${{ needs.get-environment.outputs.php_version }}
           coverage: none
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Create configuration file
         run: cp config/centreon.config.php.template config/centreon.config.php
@@ -621,7 +619,7 @@ jobs:
           format: "php-junit"
 
   backend-integration-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [get-environment, changes, backend-unit-test]
@@ -716,7 +714,7 @@ jobs:
           echo "::endgroup::"
 
   backend-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [changes, get-environment]
@@ -736,7 +734,7 @@ jobs:
           php-version: ${{ needs.get-environment.outputs.php_version }}
           coverage: none
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Install dependencies for PHP quality tools
         run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress --quiet --no-scripts
@@ -938,7 +936,7 @@ jobs:
         shell: bash
 
   gherkin-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [get-environment, changes]
@@ -974,7 +972,7 @@ jobs:
         with:
           frontend_directory: ${{ env.e2e_directory }}
           module_name: ${{ env.base_directory }}
-          dependencies_lock_file: ${{ env.base_directory }}/pnpm-lock.yaml
+          dependencies_lock_file: ${{ env.e2e_directory }}/pnpm-lock.yaml
           pat: ${{ github.event.pull_request.head.repo.fork == true && github.token || secrets.PERSONAL_ACCESS_TOKEN }}
           lint_path: './features'
 
@@ -1010,7 +1008,7 @@ jobs:
         include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
 
     name: package ${{ matrix.distrib }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: read
@@ -1135,14 +1133,11 @@ jobs:
           upload_artifacts: ${{ needs.get-environment.outputs.is_nightly == 'true' || contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
 
   dockerize:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [get-environment, changes, package]
     permissions:
       contents: read
-      packages: read
-      actions: write
-    outputs:
-      image_tag: ${{ steps.image_tag.outputs.tag }}
+      packages: write
     if: |
       needs.changes.outputs.trigger_packaging == 'true' &&
       needs.get-environment.outputs.skip_workflow == 'false' &&
@@ -1216,6 +1211,14 @@ jobs:
           username: ${{ secrets.HARBOR_CENTREON_PUSH_USERNAME }}
           password: ${{ secrets.HARBOR_CENTREON_PUSH_TOKEN }}
 
+      - name: Login to ghcr.io
+        if: ${{ github.event.pull_request.head.repo.fork != true }}
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Get FROM image tag
         id: from_image_version
         uses: ./.github/actions/get-docker-from-image-version
@@ -1254,9 +1257,11 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
+          # fork PRs cannot push: their image is only named for the local archive
           images: |
-            docker.centreon.com/centreon/${{ env.project }}-${{ matrix.operating_system }}
-            docker.centreon.com/centreon/${{ env.project }}-slim-${{ matrix.operating_system }}
+            name=docker.centreon.com/centreon/${{ env.project }}-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork != true }}
+            name=ghcr.io/centreon/${{ env.project }}-${{ matrix.operating_system }}-test,enable=${{ github.event.pull_request.head.repo.fork != true }}
+            name=${{ env.project }}-${{ matrix.operating_system }},enable=${{ github.event.pull_request.head.repo.fork == true }}
           tags: |
             type=raw,value=${{ steps.image_tag.outputs.tag }}
             type=raw,value=${{ steps.image_tag.outputs.additional_tag }},enable=${{ steps.image_tag.outputs.additional_tag != '' }}
@@ -1278,43 +1283,40 @@ jobs:
             "IS_CLOUD=${{ needs.get-environment.outputs.is_cloud }}"
             "PHP_VERSION=${{ needs.get-environment.outputs.php_version }}"
           pull: true
-          push: ${{ github.event.pull_request.head.repo.fork != true }}
-          load: true
+          # one export: zstd layers pushed to both registries, or an archive for fork PRs (they cannot push)
+          outputs: ${{ github.event.pull_request.head.repo.fork == true && format('type=docker,dest=./docker-image/{0}-{1}.tar', env.project, matrix.operating_system) || 'type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true' }}
+          # no attestation: each tag is a single-platform manifest, one ghcr version per tag
+          provenance: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-      - name: Store slim image in local archive
-        env:
-          OPERATING_SYSTEM: ${{ matrix.operating_system }}
-          IMAGE_VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          docker tag "docker.centreon.com/centreon/$project-slim-$OPERATING_SYSTEM:$IMAGE_VERSION" "$project-slim-$OPERATING_SYSTEM:$IMAGE_VERSION"
-          mkdir -p docker-image
-          docker save --output "./docker-image/$project-slim-$OPERATING_SYSTEM.tar" "$project-slim-$OPERATING_SYSTEM:$IMAGE_VERSION"
-        shell: bash
-
-      - name: Clear previous docker image from cache
+      # fatal: the ghcr tags are mutable, an index would leave untagged versions behind
+      - name: Check ghcr.io image manifest
         if: ${{ github.event.pull_request.head.repo.fork != true }}
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPERATING_SYSTEM: ${{ matrix.operating_system }}
-          IMAGE_VERSION: ${{ steps.meta.outputs.version }}
+          IMAGE_TAG: ${{ steps.image_tag.outputs.tag }}
+          ADDITIONAL_TAG: ${{ steps.image_tag.outputs.additional_tag }}
         run: |
-          # Delete by id: the delete-by-key endpoint also removes the keys of the branches whose name starts with this one.
-          CACHE_KEY="docker-image-$project-slim-$OPERATING_SYSTEM-$IMAGE_VERSION"
-          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/caches" -f key="$CACHE_KEY" -f ref="$GITHUB_REF" \
-            --jq ".actions_caches[] | select(.key == \"$CACHE_KEY\") | .id" |
-            while read -r CACHE_ID; do
-              gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$CACHE_ID"
-              echo "Deleted cache $CACHE_ID ($CACHE_KEY on $GITHUB_REF)."
-            done
+          set -euo pipefail
+          DST="ghcr.io/centreon/$project-$OPERATING_SYSTEM-test"
+          for tag in "$IMAGE_TAG" $ADDITIONAL_TAG; do
+            MEDIA_TYPE=$(docker buildx imagetools inspect --raw "$DST:$tag" | jq -r '.mediaType')
+            echo "$DST:$tag: $MEDIA_TYPE"
+            if [[ "$MEDIA_TYPE" == *index* || "$MEDIA_TYPE" == *list* ]]; then
+              echo "::error::$DST:$tag is not a single-platform manifest"
+              exit 1
+            fi
+          done
         shell: bash
 
-      - name: Store slim image in cache
+      # fork PRs only: they cannot push to ghcr.io (run_id in the key: never a stale image)
+      - name: Store web image in cache
+        if: ${{ github.event.pull_request.head.repo.fork == true }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ./docker-image
-          key: docker-image-${{ env.project }}-slim-${{ matrix.operating_system }}-${{ steps.meta.outputs.version }}
+          key: docker-image-${{ env.project }}-${{ matrix.operating_system }}-${{ steps.meta.outputs.version }}-${{ github.run_id }}
 
   xray-prepare-test-plan:
     permissions:
@@ -1341,6 +1343,7 @@ jobs:
   bruno-api-test:
     permissions:
       contents: read
+      packages: read
     needs: [get-environment, changes, xray-prepare-test-plan, dockerize]
     if: |
       needs.changes.outputs.trigger_api_testing == 'true' &&
@@ -1357,7 +1360,7 @@ jobs:
     uses: ./.github/workflows/bruno-api-test.yml
     with:
       collection_path: centreon/tests/api/web-api-workspace/collections
-      image_name: centreon-web-slim
+      image_name: centreon-web
       operating_system: ${{ matrix.operating_system }}
       database_image: bitnamilegacy/${{ matrix.database }}
       major_version: ${{ needs.get-environment.outputs.major_version }}
@@ -1369,6 +1372,7 @@ jobs:
       minor_version: ${{ needs.get-environment.outputs.minor_version }}
       database_name: ${{ matrix.database }}
       upload_artifacts: ${{ contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
+      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-{0}-test', matrix.operating_system) || '' }}
     secrets:
       registry_username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
       registry_password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
@@ -1382,7 +1386,7 @@ jobs:
     if: |
       !cancelled() &&
       needs.bruno-api-test.result == 'failure'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     outputs:
@@ -1452,13 +1456,14 @@ jobs:
       package_cache_key: ${{ format('{0}-{1}-{2}', github.sha, github.run_id, case(matrix.operating_system == 'alma10', 'rpm-el10', matrix.operating_system == 'alma9', 'rpm-el9', 'deb-trixie') ) }}
       package_directory: fixtures/packages
       test_tags: ${{ needs.changes.outputs.trigger_upgrade_testing == 'true' && matrix.test_tags || format('{0} and not @update and not @upgrade', matrix.test_tags) }}
-      dependencies_lock_file: centreon/pnpm-lock.yaml
+      dependencies_lock_file: centreon/tests/e2e/pnpm-lock.yaml
       jira_test_plan_key: ${{ needs.xray-prepare-test-plan.outputs.jira_test_plan_key }}
       xray_test_plan_issue_id: ${{ needs.xray-prepare-test-plan.outputs.xray_test_plan_issue_id }}
       database_name: ${{ matrix.database }}
       is_cloud: ${{ needs.get-environment.outputs.is_cloud }}
       is_nightly: ${{ needs.get-environment.outputs.is_nightly }}
       labels: ${{ needs.get-environment.outputs.labels }}
+      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-{0}-test', matrix.operating_system) || '' }}
     secrets:
       registry_username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
       registry_password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
@@ -1479,7 +1484,7 @@ jobs:
       needs.get-environment.outputs.is_nightly == 'true' &&
       needs.xray-prepare-test-plan.outputs.jira_test_plan_key != '' &&
       needs.e2e-test.result != 'skipped'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     continue-on-error: true
@@ -1489,18 +1494,17 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            .github/actions
             centreon/tests/e2e/features
 
       - name: Authenticate with Xray API
         id: generate-xray-token
-        uses: ./.github/actions/xray-api-auth
+        uses: centreon/github-actions/xray/auth@xray/v1
         with:
           client_id: ${{ secrets.XRAY_CLIENT_ID }}
           client_secret: ${{ secrets.XRAY_CLIENT_SECRET }}
 
       - name: Sync Xray Gherkin definitions
-        uses: ./.github/actions/xray-sync-gherkin
+        uses: centreon/github-actions/xray/sync-gherkin@xray/v1
         with:
           features_dir: centreon/tests/e2e/features
           xray_token: ${{ steps.generate-xray-token.outputs.xray_token }}
@@ -1510,7 +1514,7 @@ jobs:
       - name: Detect scenarios without Xray Test
         id: detect-untagged
         if: ${{ !cancelled() }}
-        uses: ./.github/actions/xray-provision-tests
+        uses: centreon/github-actions/xray/provision-tests@xray/v1
         with:
           features_dir: centreon/tests/e2e/features
           dry_run: "true"
@@ -1520,7 +1524,7 @@ jobs:
     if: |
       !cancelled() &&
       needs.e2e-test.result == 'failure'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     outputs:
@@ -1576,7 +1580,7 @@ jobs:
       ! cancelled() &&
       ! contains(needs.*.result, 'failure') &&
       ! contains(needs.*.result, 'cancelled')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write
@@ -1594,6 +1598,7 @@ jobs:
       image_tag: ${{ steps.compute-tag.outputs.tag }}
       additional_tag: ${{ steps.compute-tag.outputs.additional_tag }}
       version_tag: ${{ steps.compute-tag.outputs.version_tag }}
+      line_tag: ${{ steps.compute-tag.outputs.line_tag }}
 
     steps:
       - name: Checkout sources
@@ -1671,6 +1676,14 @@ jobs:
           else
             echo "version_tag=" >> "$GITHUB_OUTPUT"
           fi
+
+          # Testing bundle tag: also move the line tag (release-XX.YY-next / hotfix-XX.YY-next),
+          # so the latest validated image of the line is reachable whichever bundle built it.
+          if [[ "$RAW_REF" =~ ^testing-(cloud|onprem)-(release|hotfix)-[0-9]{8}-([0-9]{2}\.[0-9]{2})-[1-9][0-9]*$ ]]; then
+            echo "line_tag=${BASH_REMATCH[2]}-${BASH_REMATCH[3]}-next" >> "$GITHUB_OUTPUT"
+          else
+            echo "line_tag=" >> "$GITHUB_OUTPUT"
+          fi
         shell: bash
 
       - name: Compute build date
@@ -1741,7 +1754,7 @@ jobs:
       ! cancelled() &&
       needs.dockerize-trapd-image.result == 'success' &&
       needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -1818,7 +1831,7 @@ jobs:
       ! cancelled() &&
       needs.dockerize-trapd-image.result == 'success' &&
       needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -1884,7 +1897,7 @@ jobs:
       always() &&
       needs.get-environment.outputs.skip_workflow == 'false' &&
       (needs.docker-boot-test.result != 'skipped' || needs.docker-config-wiring-test.result != 'skipped')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -1924,7 +1937,7 @@ jobs:
       ! cancelled() &&
       needs.dockerize-trapd-image.result == 'success' &&
       needs.get-environment.outputs.skip_workflow == 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -2063,7 +2076,8 @@ jobs:
   promote-docker-tag:
     # Handles both mutually-exclusive cases produced by "Compute Docker tag":
     # the develop floating tag (additional_tag) and the deterministic
-    # release/hotfix version tag (version_tag) — one job, one mechanism,
+    # release/hotfix version tag (version_tag), plus the testing line tag
+    # (line_tag, set with version_tag) — one job, one mechanism,
     # instead of two near-identical jobs. Only reached after
     # docker-boot-test/docker-config-wiring-test have both passed for this
     # exact image — promote-docker-to-ghcr looks up version_tag on the
@@ -2075,7 +2089,7 @@ jobs:
       ! contains(needs.*.result, 'failure') &&
       ! contains(needs.*.result, 'cancelled') &&
       (needs.dockerize-trapd-image.outputs.additional_tag != '' || needs.dockerize-trapd-image.outputs.version_tag != '')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     strategy:
@@ -2100,11 +2114,14 @@ jobs:
         env:
           IMAGE_BASE: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/${{ matrix.component }}-${{ matrix.operating_system }}
           SOURCE_TAG: ${{ needs.dockerize-trapd-image.outputs.image_tag }}
-          TARGET_TAG: ${{ needs.dockerize-trapd-image.outputs.additional_tag || needs.dockerize-trapd-image.outputs.version_tag }}
+          TARGET_TAGS: ${{ needs.dockerize-trapd-image.outputs.additional_tag }} ${{ needs.dockerize-trapd-image.outputs.version_tag }} ${{ needs.dockerize-trapd-image.outputs.line_tag }}
         run: |
-          docker buildx imagetools create \
-            --tag "$IMAGE_BASE:$TARGET_TAG" \
-            "$IMAGE_BASE:$SOURCE_TAG"
+          read -r -a tags <<< "$TARGET_TAGS"
+          args=()
+          for tag in "${tags[@]}"; do
+            args+=(--tag "$IMAGE_BASE:$tag")
+          done
+          docker buildx imagetools create "${args[@]}" "$IMAGE_BASE:$SOURCE_TAG"
         shell: bash
 
   deliver-sources:
@@ -2146,7 +2163,7 @@ jobs:
           minor_version: ${{ needs.get-environment.outputs.minor_version }}
 
   build-openapi-documentation:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs: [get-environment]
@@ -2200,7 +2217,7 @@ jobs:
     uses: ./.github/workflows/set-pull-request-skip-label.yml
 
   clear-branch-cache:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: write
@@ -2231,7 +2248,7 @@ jobs:
         shell: bash
 
   create-jira-nightly-ticket:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: read
@@ -2522,7 +2539,7 @@ jobs:
       always() &&
       startsWith(github.ref, 'refs/tags/testing-') &&
       needs.get-environment.outputs.stability == 'testing'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write

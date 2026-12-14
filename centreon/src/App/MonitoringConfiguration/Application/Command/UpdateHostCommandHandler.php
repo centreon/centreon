@@ -297,13 +297,15 @@ final readonly class UpdateHostCommandHandler
         $snmpCommunityRewritten = $this->isRewrittenInVault($command->snmpCommunity);
 
         $activationFlipped = $existingHost->activated !== $host->activated;
-        $loggedChange = $snmpCommunityRewritten || $this->hasLoggedChange($existingHost, $host);
-        // Macros and contacts are compared by hasSameConfigurationAs() but never logged by legacy, so
-        // they count among the unlogged changes, with the relations.
-        $unloggedChange = $passwordRewritten
-            || $extraSeverities
+        // Any change but an activation flip, which gets its own line, is logged, the relations and the macros
+        // included.
+        $loggedChange = $snmpCommunityRewritten
+            || $passwordRewritten
             || ! $host->hasSameConfigurationAs($existingHost)
             || ! $host->hasSameRelationsAs($existingHost);
+        // Dropping the extra severities legacy left on the host changes no logged value: the severity
+        // the host keeps is the one already logged.
+        $unloggedChange = $extraSeverities;
 
         if (! $activationFlipped && ! $loggedChange && ! $unloggedChange) {
             return $host;
@@ -332,10 +334,9 @@ final readonly class UpdateHostCommandHandler
         if ($loggedChange) {
             $this->eventBus->fire(new HostUpdated($host, $command->actor->userId->value, $previousPollerId));
         } elseif ($unloggedChange && ! $activationFlipped) {
-            // Only properties legacy never logs changed (host groups, templates, categories, parent/
-            // child hosts, macros or notification contacts). The side effects (engine flag, ACL reload)
-            // must still run: fire a non-loggable event. (When activation also flipped, the
-            // enable/disable event above already runs them.)
+            // Only the extra severities were dropped. The side effects (engine flag, ACL reload) must
+            // still run: fire a non-loggable event. (When activation also flipped, the enable/disable
+            // event above already runs them.)
             $this->eventBus->fire(new HostUpdated($host, $command->actor->userId->value, $previousPollerId, loggable: false));
         }
 
@@ -367,37 +368,6 @@ final readonly class UpdateHostCommandHandler
         }
 
         return $host;
-    }
-
-    /**
-     * Whether a property legacy records as a "change" line differs: everything
-     * {@see Host::hasSameConfigurationAs()} compares but the macros and the notification contacts,
-     * which legacy leaves out of that diff. Both are taken from $before on the compared copy.
-     */
-    private function hasLoggedChange(Host $before, Host $after): bool
-    {
-        $beforeNotifications = $before->notifications;
-        $afterNotifications = $after->notifications;
-
-        $comparable = $after->with(
-            checkOptions: $after->checkOptions->with(macros: $before->checkOptions->macros),
-            notifications: $afterNotifications instanceof Notifications
-                ? new Notifications(
-                    enabled: $afterNotifications->enabled,
-                    contactIds: $beforeNotifications->contactIds ?? new Collection([], NotificationContactId::class),
-                    contactGroupIds: $beforeNotifications->contactGroupIds ?? new Collection([], ContactGroupId::class),
-                    options: $afterNotifications->options,
-                    interval: $afterNotifications->interval,
-                    periodId: $afterNotifications->periodId,
-                    firstDelay: $afterNotifications->firstDelay,
-                    recoveryDelay: $afterNotifications->recoveryDelay,
-                    contactAdditiveInheritance: $afterNotifications->contactAdditiveInheritance,
-                    contactGroupAdditiveInheritance: $afterNotifications->contactGroupAdditiveInheritance,
-                )
-                : null,
-        );
-
-        return ! $comparable->hasSameConfigurationAs($before);
     }
 
     /**

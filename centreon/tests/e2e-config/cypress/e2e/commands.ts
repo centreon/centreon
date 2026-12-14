@@ -5,6 +5,9 @@ import 'cypress-wait-until';
 import './commands/configuration';
 import './commands/monitoring';
 
+import { CopyToContainerContentType, PatternType } from './enums';
+import type { ExecOnHostResult } from './exec-on-host';
+
 import installLogsCollector from 'cypress-terminal-report/src/installLogsCollector';
 
 installLogsCollector({
@@ -12,18 +15,15 @@ installLogsCollector({
   enableExtendedCollector: true
 });
 
+export { CopyToContainerContentType, PatternType };
+
 const apiBase = '/centreon/api';
 const apiActionV1 = `${apiBase}/index.php`;
 const apiLoginV2 = '/centreon/authentication/providers/configurations/local';
 
 const artifactIllegalCharactersMatcher = /[,\s/|<>*?:"]/g;
 
-export enum PatternType {
-  contains = '*',
-  endsWith = '$',
-  equals = '',
-  startsWith = '^'
-}
+const exposedValue = (name: string) => Cypress.expose(name);
 
 interface GetByLabelProps {
   label: string;
@@ -59,9 +59,27 @@ Cypress.Commands.add(
   }
 );
 
+Cypress.Commands.add(
+  'execOnHost',
+  (command: string, options?: ExecOnHostOptions): Cypress.Chainable<ExecOnHostResult> => {
+    const timeout = options?.timeout ?? Cypress.config('taskTimeout');
+
+    // The task kills the command first, so its error reaches the test.
+    return cy.task(
+      'execOnHost',
+      {
+        command,
+        failOnNonZeroExit: options?.failOnNonZeroExit ?? true,
+        timeout
+      },
+      { timeout: timeout + 5000 }
+    );
+  }
+);
+
 Cypress.Commands.add('getWebVersion', (): Cypress.Chainable => {
   return cy
-    .exec(
+    .execOnHost(
       `bash -c "grep version ../../www/install/insertBaseConf.sql | cut -d \\' -f 4 | awk 'NR==2'"`
     )
     .then(({ stdout }) => {
@@ -158,20 +176,72 @@ Cypress.Commands.add(
   }
 );
 
+const navigationMenuPopover = '[data-testid="navigation-menu-popover"]';
+
+// The root items open their popover from the collapsed menu, whose state is
+// kept across reloads: an expanded menu is collapsed first.
+const collapseNavigationMenu = (): void => {
+  cy.get('[data-testid="sidebar"]').then(($sidebar) => {
+    const closePanel = $sidebar.find(
+      '[data-testid="navigation-menu-collapse"]'
+    );
+
+    if (closePanel.length > 0) {
+      cy.wrap(closePanel).click();
+    }
+  });
+};
+
+// Kept as "hover" for compatibility: the root items now open on click.
 Cypress.Commands.add(
   'hoverRootMenuItem',
   (rootItemNumber: number): Cypress.Chainable => {
+    collapseNavigationMenu();
+
     return cy
-      .get('div[data-testid="sidebar"] li')
+      .get('[data-testid="sidebar"] > ul > li')
       .eq(rootItemNumber)
-      .trigger('mouseover');
+      // A root item without children is a link.
+      .find('a, [role="button"]')
+      .first()
+      .then(($rootItem) => {
+        // A second click would close an already open popover.
+        if ($rootItem.attr('aria-expanded') !== 'true') {
+          cy.wrap($rootItem).click();
+        }
+      });
   }
 );
 
 Cypress.Commands.add(
   'clickSubRootMenuItem',
   (page: string): Cypress.Chainable => {
-    return cy.get('div[data-cy="collapse"]').eq(1).contains(page).click();
+    return cy.get(navigationMenuPopover).then(($popover) => {
+      // A page first: a submenu can share its name with one of its pages.
+      const hasPage =
+        $popover
+          .find('a')
+          .filter((_, link) => (link.textContent ?? '').includes(page))
+          .length > 0;
+
+      if (hasPage) {
+        return cy.wrap($popover).contains('a', page).click();
+      }
+
+      // A submenu is not a link: it leads to its first page, as it used to.
+      return cy
+        .wrap($popover)
+        .contains('button', page)
+        .then(($subMenu) => {
+          if ($subMenu.attr('aria-expanded') !== 'true') {
+            cy.wrap($subMenu).click();
+          }
+        })
+        .closest('.MuiAccordion-root')
+        .find('a')
+        .first()
+        .click();
+    });
   }
 );
 
@@ -184,20 +254,34 @@ interface NavigateToProps {
 Cypress.Commands.add(
   'navigateTo',
   ({ rootItemNumber, subMenu, page }: NavigateToProps): void => {
-    if (subMenu) {
-      cy.hoverRootMenuItem(rootItemNumber)
-        .contains(subMenu)
-        .trigger('mouseover')
-        .get('.MuiCollapse-wrapper')
-        .find('div[data-cy="collapse"]')
-        .should('be.visible')
-        .and('contain', page);
+    cy.hoverRootMenuItem(rootItemNumber).then(($rootItem) => {
+      // A root item without children is the page itself: no popover.
+      if ($rootItem.is('a')) {
+        return;
+      }
 
-      cy.clickSubRootMenuItem(page);
+      cy.get(navigationMenuPopover).should('be.visible');
 
-      return;
-    }
-    cy.hoverRootMenuItem(rootItemNumber).contains(page).click({ force: true });
+      if (!subMenu) {
+        cy.clickSubRootMenuItem(page);
+
+        return;
+      }
+
+      cy.get(navigationMenuPopover)
+        // MUI renders the submenu headers as buttons.
+        .contains('button', subMenu)
+        .then(($subMenu) => {
+          if ($subMenu.attr('aria-expanded') !== 'true') {
+            cy.wrap($subMenu).click();
+          }
+        })
+        // Only this submenu: a closing sibling can list a page with the same
+        // name until its animation ends.
+        .closest('.MuiAccordion-root')
+        .contains('a', page)
+        .click();
+    });
   }
 );
 
@@ -266,11 +350,6 @@ Cypress.Commands.add(
     });
   }
 );
-
-export enum CopyToContainerContentType {
-  Directory = 'directory',
-  File = 'file'
-}
 
 interface CopyToContainerProps {
   destination: string;
@@ -548,7 +627,6 @@ interface StartContainersProps {
   openidImage?: string;
   profiles?: Array<string>;
   samlImage?: string;
-  useSlim?: boolean;
   webOs?: string;
   webVersion?: string;
 }
@@ -557,20 +635,19 @@ Cypress.Commands.add(
   'startContainers',
   ({
     composeFile,
-    databaseImage = Cypress.env('DATABASE_IMAGE'),
-    dbConfiguration = Cypress.env('MYSQL_DB_CONFIGURATION'),
-    dbStorage = Cypress.env('MYSQL_DB_STORAGE'),
+    databaseImage = exposedValue('DATABASE_IMAGE'),
+    dbConfiguration = exposedValue('MYSQL_DB_CONFIGURATION'),
+    dbStorage = exposedValue('MYSQL_DB_STORAGE'),
     moduleName = 'centreon-web',
-    openidImage = `ghcr.io/centreon/centreon/keycloak:${Cypress.env(
+    openidImage = `ghcr.io/centreon/centreon/keycloak:${exposedValue(
       'OPENID_IMAGE_VERSION'
     )}`,
     profiles = [],
-    samlImage = `ghcr.io/centreon/centreon/keycloak:${Cypress.env(
+    samlImage = `ghcr.io/centreon/centreon/keycloak:${exposedValue(
       'SAML_IMAGE_VERSION'
     )}`,
-    useSlim = true,
-    webOs = Cypress.env('WEB_IMAGE_OS'),
-    webVersion = Cypress.env('WEB_IMAGE_VERSION')
+    webOs = exposedValue('WEB_IMAGE_OS'),
+    webVersion = exposedValue('WEB_IMAGE_VERSION')
   }: StartContainersProps = {}): Cypress.Chainable => {
     cy.log('Starting containers ...');
 
@@ -580,9 +657,7 @@ Cypress.Commands.add(
       composeFilePath = `${cypressDir}/../../../.github/docker/docker-compose.yml`;
     }
 
-    const slimSuffix = useSlim ? '-slim' : '';
-
-    const webImage = `docker.centreon.com/centreon/${moduleName}${slimSuffix}-${webOs}:${webVersion}`;
+    const webImage = `docker.centreon.com/centreon/${moduleName}-${webOs}:${webVersion}`;
 
     const timeout = 1200_000; // 20 minutes because docker pull can be very slow (mainly keycloak)
     const cypressTaskTimeout = Cypress.config('taskTimeout') || 600_000;
@@ -644,7 +719,7 @@ Cypress.Commands.add(
 
     return cy
       .createDirectory(logDirectory)
-      .exec(`chmod -R 755 "${logDirectory}"`)
+      .execOnHost(`chmod -R 755 "${logDirectory}"`)
       .wrap(logDirectory);
   }
 );
@@ -663,7 +738,7 @@ Cypress.Commands.add(
       let targetPhpLogs = `${logDirectory}/prod.web.log`;
       let sourceApacheLogs = '/var/log/apache2';
       let targetApacheLogs = `${logDirectory}/apache2`;
-      if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
+      if (exposedValue('WEB_IMAGE_OS').includes('alma')) {
         sourcePhpLogs = '/var/log/php-fpm';
         targetPhpLogs = `${logDirectory}/php`;
         sourceApacheLogs = '/var/log/httpd';
@@ -701,14 +776,58 @@ Cypress.Commands.add(
           name,
           source: sourceApacheLogs,
         })
-        .exec(`chmod -R 755 "${logDirectory}"`);
+        .execOnHost(`chmod -R 755 "${logDirectory}"`);
       });
 });
+
+// Root suite of the spec, captured from the first test that starts.
+let rootSuite: Mocha.Suite | undefined;
+// A retried test ends as passed: keep track of its failed attempts.
+let hasFailedAttempt = false;
+
+afterEach(function () {
+  if (this.currentTest?.state === 'failed') {
+    hasFailedAttempt = true;
+  }
+});
+
+beforeEach(function () {
+  let suite = this.currentTest?.parent;
+  while (suite?.parent) {
+    suite = suite.parent;
+  }
+  rootSuite = suite;
+});
+
+const getTestStates = (suite: Mocha.Suite): Array<string | undefined> => [
+  ...suite.tests.map(({ state }) => state),
+  ...suite.suites.flatMap(getTestStates)
+];
+
+// True when at least one test of the spec passed and none failed so far, hooks included.
+// No started test means a before hook failed.
+const hasNothingFailed = (): boolean => {
+  const states = rootSuite ? getTestStates(rootSuite) : [];
+
+  return (
+    !hasFailedAttempt && states.includes('passed') && !states.includes('failed')
+  );
+};
 
 Cypress.Commands.add('stopContainers', (): Cypress.Chainable => {
   cy.log('Stopping containers ...');
 
   const name = 'web';
+
+  // In CI, logs are only uploaded when the job fails: skip the copy when nothing failed.
+  // A failure of the stop itself or of a later hook is not covered.
+  if (exposedValue('IS_CI') && hasNothingFailed()) {
+    return cy.visitEmptyPage().task(
+      'stopContainers',
+      {},
+      { timeout: 600000 }
+    );
+  }
 
   return cy
     .visitEmptyPage()
@@ -729,7 +848,7 @@ Cypress.Commands.add('stopContainers', (): Cypress.Chainable => {
           });
         })
         .copyWebContainerLogs({ name })
-        .exec(`chmod -R 755 "${logDirectory}"`)
+        .execOnHost(`chmod -R 755 "${logDirectory}"`)
         .task(
           'stopContainers',
           {},
@@ -996,21 +1115,30 @@ Cypress.Commands.add('insertDashboardWithDoubleWidget', (dashboardBody, patchBod
   });
 });
 
+interface ExecOnHostOptions {
+  failOnNonZeroExit?: boolean;
+  timeout?: number;
+}
+
 declare global {
   namespace Cypress {
     interface Chainable {
       clickSubRootMenuItem: (page: string) => Cypress.Chainable;
       copyFromContainer: (
         props: CopyFromContainerProps,
-        options?: Partial<Cypress.ExecOptions>
+        options?: Partial<Cypress.Timeoutable>
       ) => Cypress.Chainable;
       copyToContainer: (
         props: CopyToContainerProps,
-        options?: Partial<Cypress.ExecOptions>
+        options?: Partial<Cypress.Timeoutable>
       ) => Cypress.Chainable;
       copyWebContainerLogs: (props: CopyWebContainerLogsProps) => Cypress.Chainable;
       createDirectory: (directoryPath: string) => Cypress.Chainable;
       ensureUserTokenApiV1: () => Cypress.Chainable;
+      execOnHost: (
+        command: string,
+        options?: ExecOnHostOptions
+      ) => Cypress.Chainable<ExecOnHostResult>;
       execInContainer: (
         props: ExecInContainerProps,
         options?: ExecInContainerOptions
@@ -1088,7 +1216,6 @@ declare global {
         moduleName,
         openidImage,
         profiles,
-        useSlim,
         webOs,
         webVersion
       }?: StartContainersProps) => Cypress.Chainable;

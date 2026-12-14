@@ -15,6 +15,8 @@ import {
 } from 'testcontainers';
 import { createConnection } from 'mysql2/promise';
 
+import { execOnHost } from './exec-on-host';
+
 interface Containers {
   [key: string]: StartedTestContainer;
 }
@@ -112,6 +114,7 @@ export default (on: Cypress.PluginEvents): void => {
 
       return null;
     },
+    execOnHost,
     execInContainer: async ({ command, name }) => {
       const { exitCode, output } = await getContainer(name).exec([
         "bash",
@@ -301,9 +304,6 @@ export default (on: Cypress.PluginEvents): void => {
           }
         });
       });
-    },
-    fileExists: async ( filePath ) => {
-      return fs.existsSync(filePath);
     },
     getExportedFile({ downloadsFolder }: { downloadsFolder: string }): string {
       const files = fs

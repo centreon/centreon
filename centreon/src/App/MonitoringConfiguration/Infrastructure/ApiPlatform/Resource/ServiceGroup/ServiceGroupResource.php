@@ -25,10 +25,14 @@ namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Servic
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
-use ApiPlatform\Metadata\NotExposed;
+use ApiPlatform\OpenApi\Model;
+use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\GetServiceGroupProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\ListServiceGroupsChoicesProvider;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\ListServiceGroupsProvider;
 
 #[ApiResource(
     shortName: 'ServiceGroup',
@@ -42,17 +46,112 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\Li
             output: ServiceGroupChoicesOutput::class,
             provider: ListServiceGroupsChoicesProvider::class,
         ),
-        // temporary, to make itemUriTemplate work
-        new NotExposed(uriTemplate: '/configuration/service_groups/{id}'),
+        new GetCollection(
+            uriTemplate: '/configuration/service_groups',
+            provider: ListServiceGroupsProvider::class,
+            itemUriTemplate: '/configuration/service_groups/{id}',
+            output: ServiceGroupCollectionOutput::class,
+            openapi: new Model\Operation(
+                summary: 'List service groups',
+                responses: [
+                    400 => new Model\Response('Invalid filter, sort or pagination parameter'),
+                    401 => new Model\Response('Authentication required'),
+                    403 => new Model\Response('You are not allowed to list service groups'),
+                ],
+                parameters: [
+                    new Model\Parameter(
+                        name: 'search',
+                        in: 'query',
+                        description: 'Plain text: keeps the service groups whose name or alias contains it',
+                        required: false,
+                        schema: ['type' => 'string'],
+                    ),
+                    new Model\Parameter(
+                        name: 'name[lk]',
+                        in: 'query',
+                        description: 'Keeps the service groups whose name contains the value',
+                        required: false,
+                        schema: ['type' => 'string'],
+                    ),
+                    new Model\Parameter(
+                        name: 'alias[lk]',
+                        in: 'query',
+                        description: 'Keeps the service groups whose alias contains the value',
+                        required: false,
+                        schema: ['type' => 'string'],
+                    ),
+                    new Model\Parameter(
+                        name: 'activated',
+                        in: 'query',
+                        description: 'Keeps the enabled (true) or the disabled (false) service groups',
+                        required: false,
+                        schema: ['type' => 'boolean'],
+                    ),
+                    new Model\Parameter(
+                        name: 'sort[name]',
+                        in: 'query',
+                        description: 'Sort by name (default: name ascending)',
+                        required: false,
+                        schema: ['type' => 'string', 'enum' => ['asc', 'desc']],
+                    ),
+                    new Model\Parameter(
+                        name: 'sort[activated]',
+                        in: 'query',
+                        description: 'Sort by status',
+                        required: false,
+                        schema: ['type' => 'string', 'enum' => ['asc', 'desc']],
+                    ),
+                ],
+            ),
+            security: '
+                is_granted("' . ServiceGroupPermissionEnum::CanRead->value . '") or
+                is_granted("' . ServiceGroupPermissionEnum::CanReadAndWrite->value . '")',
+            securityMessage: 'You are not allowed to list service groups',
+        ),
+        new Get(
+            uriTemplate: '/configuration/service_groups/{id}',
+            requirements: ['id' => '[1-9]\d*'],
+            provider: GetServiceGroupProvider::class,
+            openapi: new Model\Operation(
+                summary: 'Get a service group',
+                description: 'Services and resource access rules list only what the user can see. `resource_access_rules` is returned on Cloud only.',
+                responses: [
+                    401 => new Model\Response('Authentication required'),
+                    403 => new Model\Response('You are not allowed to view service groups'),
+                    404 => new Model\Response('Service group not found'),
+                ],
+            ),
+            security: '
+                is_granted("' . ServiceGroupPermissionEnum::CanRead->value . '") or
+                is_granted("' . ServiceGroupPermissionEnum::CanReadAndWrite->value . '")',
+            securityMessage: 'You are not allowed to view service groups',
+        ),
     ],
 )]
 final class ServiceGroupResource
 {
+    /** @var list<ServiceGroupServiceOutput> */
+    public array $services = [];
+
+    /** @var list<ServiceGroupServiceTemplateOutput> */
+    public array $serviceTemplates = [];
+
+    /** @var ?list<ServiceGroupResourceAccessRuleOutput> Cloud only */
+    public ?array $resourceAccessRules = null;
+
     public function __construct(
-        #[ApiProperty(identifier: true)]
+        #[ApiProperty(identifier: true, writable: false)]
         public int $id,
 
         public string $name,
+
+        public ?string $alias = null,
+
+        public ?string $geoCoords = null,
+
+        public ?string $comment = null,
+
+        public bool $activated = true,
     ) {
     }
 }

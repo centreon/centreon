@@ -24,3 +24,7 @@ Settled in [#12148](https://github.com/centreon/centreon/pull/12148).
 ## When to Amend
 
 - rstest's node mode replaces Jest for pure logic.
+
+## Relates to
+
+- [MIGRATING_FROM_CYPRESS.md](../../../test-setup/MIGRATING_FROM_CYPRESS.md)

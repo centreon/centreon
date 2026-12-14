@@ -111,4 +111,11 @@ final class MigrationSetTest extends TestCase
         self::assertTrue(MigrationSet::isModuleName(str_repeat('a', 35)));
         self::assertTrue(MigrationSet::isModuleName('centreon-map4'));
     }
+
+    public function testEachSetHasItsOwnMetadataTable(): void
+    {
+        self::assertSame('doctrine_migration_versions', MigrationSet::web(WebMigrationSetEnum::Realtime)->metadataTable());
+        self::assertSame('doctrine_migration_versions', MigrationSet::web(WebMigrationSetEnum::Configuration)->metadataTable());
+        self::assertSame('doctrine_migration_versions_centreon_open_tickets', MigrationSet::module('centreon-open-tickets')->metadataTable());
+    }
 }

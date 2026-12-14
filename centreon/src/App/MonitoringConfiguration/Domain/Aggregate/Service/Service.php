@@ -182,17 +182,18 @@ final class Service extends AggregateRoot implements AclScopedInterface, PollerS
     }
 
     /**
-     * Builds a copy of this service attached to $hostId, with no id until it is persisted.
+     * Builds a copy of this service attached to $hostId, named $name (the source's name when omitted), with no id
+     * until it is persisted.
      *
      * Every other field is carried over verbatim, the state of its host included: the host copy has the source
      * host's activation and poller. The check options are supplied by the caller, because re-minting a vaulted
      * secret into the copy's own vault entry needs the vault (infrastructure), which the aggregate must not reach.
      */
-    public function duplicate(HostId $hostId, ServiceCheckOptions $checkOptions): self
+    public function duplicate(HostId $hostId, ServiceCheckOptions $checkOptions, ?ServiceName $name = null): self
     {
         return new self(
             id: null,
-            name: $this->name,
+            name: $name ?? $this->name,
             hostId: $hostId,
             hostActivated: $this->hostActivated,
             hostPollerId: $this->hostPollerId,
@@ -212,9 +213,9 @@ final class Service extends AggregateRoot implements AclScopedInterface, PollerS
     }
 
     /**
-     * Every field the activity log records, contacts and contact groups included (through
+     * Every field of the service, macros, contacts and contact groups included (through
      * ServiceNotifications::equals()), the host among them: everything but the activation, the state of the host
-     * as loaded, and the relations, which {@see hasSameRelationsAs()} compares.
+     * as loaded, and the relations, which {@see hasSameRelationsAs()} compares. The activity log records both.
      */
     public function hasSameConfigurationAs(self $other): bool
     {
@@ -230,8 +231,8 @@ final class Service extends AggregateRoot implements AclScopedInterface, PollerS
     }
 
     /**
-     * The relations left out of {@see hasSameConfigurationAs()}, none of which the activity log records: service
-     * groups, categories and traps compared as sets, and the severity.
+     * The relations left out of {@see hasSameConfigurationAs()}: service groups, categories and traps compared as
+     * sets, and the severity.
      */
     public function hasSameRelationsAs(self $other): bool
     {

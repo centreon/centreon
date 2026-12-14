@@ -72,7 +72,8 @@ bundle_s3_update_global() {
     fi
 
     # complete once every repository taking part in the bundle (bundle_repos, recorded by each
-    # trigger) has reported, and every component they expect reported success
+    # trigger) has reported, and every component they expect reported success; a repository expecting
+    # nothing counts as reported, so a bundle with nothing to build is complete after the last record
     jq --arg kind "$kind" --arg name "$name" --slurpfile section "$section_file" \
        --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
       .[$kind][$name] = $section[0]
@@ -80,7 +81,7 @@ bundle_s3_update_global() {
       | ([.repos[]?.expected[]?] | unique) as $expected
       | ([.repos[]?.bundle_repos[]?] | unique) as $bundle_repos
       | (.repos // {} | keys) as $reported
-      | .status = (if ($expected | length) > 0
+      | .status = (if ($reported | length) > 0
                      and ($bundle_repos - $reported | length) == 0
                      and ([$expected[] as $c | .components[$c].state] | all(. == "success"))
                    then "complete" else "incomplete" end)

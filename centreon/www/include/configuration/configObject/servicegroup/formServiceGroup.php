@@ -98,10 +98,10 @@ $form->addElement('header', 'information', _('General Information'));
 $form->addElement('text', 'sg_name', _('Name'), $attrsText);
 $form->addElement('text', 'sg_alias', _('Description'), $attrsText);
 
-$form->registerRule('validate_geo_coords', 'function', 'validateGeoCoords');
+$form->registerRule('validate_geo_coords', 'callback', 'validateGeoCoords');
 $form->addElement('text', 'geo_coords', _('Geo coordinates'), $attrsText);
 $form->addRule('geo_coords', _('geo coords are not valid'), 'validate_geo_coords');
-$form->applyFilter('geo_coords', 'truncateGeoCoords');
+$form->applyFilter('geo_coords', 'filterGeoCoords');
 
 $form->addElement('header', 'relation', _('Relations'));
 

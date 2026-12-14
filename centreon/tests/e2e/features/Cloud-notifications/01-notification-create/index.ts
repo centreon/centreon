@@ -1,4 +1,4 @@
-import { CopyToContainerContentType } from '@centreon/e2e-config/cypress/e2e/commands';
+import { CopyToContainerContentType } from '@centreon/e2e-config/cypress/e2e/enums';
 
 import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
 import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
@@ -11,6 +11,7 @@ import {
 import data from '../../../fixtures/notifications/data-for-notification.json';
 import {
   enableNotificationFeature,
+  getConfirmedServicesCountQuery,
   initializeDataFiles,
   notificationSentCheck,
   notificationSentCount,
@@ -36,11 +37,11 @@ beforeEach(() => {
   cy.loginByTypeOfUser({ jsonName: 'admin' });
   cy.intercept({
     method: 'GET',
-    url: `${INTERCEPTORS.api.notifications_configuration}/?page=1&limit=10*`
+    url: `${INTERCEPTORS.api.notifications_configuration}?page=1&limit=10*`
   }).as('getNotifications');
   cy.intercept({
     method: 'GET',
-    url: `${INTERCEPTORS.api.users_configuration}/?page=1*`
+    url: `${INTERCEPTORS.api.users_configuration}?page=1*`
   }).as('getUsers');
   cy.intercept({
     method: 'GET',
@@ -249,17 +250,35 @@ When('the hard state has been reached', () => {
       }
     ]);
   } else {
-    // One count query: a condition per service made the logged query exhaust the browser memory
-    cy.waitUntil(
-      () =>
-        cy
-          .requestOnDatabase({
-            database: 'centreon_storage',
-            query: `SELECT COUNT(resource_id) AS count_services FROM resources WHERE enabled = 1 AND type = 0 AND name REGEXP '^service_[0-9]+$' AND CAST(SUBSTRING(name, 9) AS UNSIGNED) BETWEEN 13 AND 999 AND status = 0 AND status_confirmed = 1`
-          })
-          .then(([rows]) => rows[0].count_services >= 987),
-      { interval: 5000, timeout: 600000 }
-    );
+    cy.fixture('notifications/payload-check.json').then((payloadCheck) => {
+      // One count query: a condition per service made the logged query exhaust the browser memory
+      cy.waitUntil(
+        () =>
+          cy
+            .requestOnDatabase({
+              database: 'centreon_storage',
+              query: getConfirmedServicesCountQuery()
+            })
+            .then(([rows]) => {
+              if (rows[0].count_services >= 987) {
+                return true;
+              }
+
+              // Checks sent while the engine reloads are lost: send them again.
+              // A 5xx during the reload must not fail the test: keep polling.
+              return cy
+                .request({
+                  body: payloadCheck,
+                  failOnStatusCode: false,
+                  method: 'POST',
+                  timeout: 120000,
+                  url: INTERCEPTORS.api.monitor_resources_check
+                })
+                .then(() => false);
+            }),
+        { interval: 20000, timeout: 600000 }
+      );
+    });
   }
 });
 
@@ -416,7 +435,7 @@ When(
         body: payloadCheck,
         method: 'POST',
         timeout: 120000,
-        url: '/centreon/api/latest/monitoring/resources/check'
+        url: INTERCEPTORS.api.monitor_resources_check
       }).then((response) => {
         expect(response.status).to.eq(204);
       });
