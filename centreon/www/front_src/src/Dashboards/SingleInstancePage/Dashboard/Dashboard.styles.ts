@@ -57,6 +57,17 @@ export const useDashboardStyles = makeStyles()((theme) => ({
     display: 'flex',
     justifyContent: 'space-between'
   },
+  // Quick access, then the title group, centered on the header buttons.
+  headerStart: {
+    alignItems: 'center',
+    display: 'flex',
+    gap: theme.spacing(1.5),
+    minWidth: 0
+  },
+  quickAccess: {
+    display: 'flex',
+    flexShrink: 0
+  },
   titleDescription: {
     color: theme.palette.header.page.description,
     fontSize: '14px',

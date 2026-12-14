@@ -13,6 +13,7 @@ interface NamedEntity {
 }
 
 type Props = {
+  buttonClassName?: string;
   create?: () => void;
   elements: Array<NamedEntity>;
   goBack: () => void;
@@ -29,6 +30,7 @@ type Props = {
 };
 
 export const PageQuickAccess = ({
+  buttonClassName,
   elements,
   isActive,
   isDisabled,
@@ -43,7 +45,7 @@ export const PageQuickAccess = ({
 
   return (
     <Menu>
-      <Menu.Button data-testid="quickaccess" />
+      <Menu.Button className={buttonClassName} data-testid="quickaccess" />
       <Menu.Items>
         <div
           className="max-h-[50vh] overflow-y-auto"

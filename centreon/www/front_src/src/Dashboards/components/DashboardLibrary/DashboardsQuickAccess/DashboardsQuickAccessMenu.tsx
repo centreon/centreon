@@ -20,10 +20,12 @@ import { pageAtom, searchAtom } from '../DashboardListing/atom';
 import { useDashboardsQuickAccess } from './useDashboardsQuickAccess';
 
 type DashboardsQuickAccessMenuProps = {
+  buttonClassName?: string;
   dashboard?: Dashboard;
 };
 
 const DashboardsQuickAccessMenu = ({
+  buttonClassName,
   dashboard
 }: DashboardsQuickAccessMenuProps): ReactElement => {
   const { dashboards, isLoading, loadMoreRef } = useDashboardsQuickAccess();
@@ -54,6 +56,7 @@ const DashboardsQuickAccessMenu = ({
 
   return (
     <PageLayout.QuickAccess
+      buttonClassName={buttonClassName}
       create={createDashboard}
       elements={dashboards}
       goBack={navigateToDashboardLibrary}

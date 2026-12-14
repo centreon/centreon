@@ -34,7 +34,9 @@ import {
 } from '../../testsUtils';
 import {
   labelAddAContact,
+  labelCreateADashboard,
   labelDashboardAddedToFavorites,
+  labelDashboards,
   labelDashboardUpdated,
   labelDelete,
   labelExpand,
@@ -617,6 +619,47 @@ const initializeMultiWidgetDashboard = (): {
 };
 
 describe('Dashboard', () => {
+  describe('Header', () => {
+    it('opens the quick access to the other dashboards from the start of the header', () => {
+      initializeAndMount(editorRoles);
+
+      cy.waitForRequest('@getDashboardDetails');
+
+      cy.findByTestId('quickaccess').as('quickAccess').should('be.visible');
+      cy.findByLabelText('page header title').then(([title]) => {
+        cy.get('@quickAccess').then(([quickAccess]) => {
+          expect(quickAccess.getBoundingClientRect().right).to.be.lessThan(
+            title.getBoundingClientRect().left
+          );
+        });
+      });
+
+      cy.get('@quickAccess').click();
+
+      cy.findByTestId('quickaccess-elements')
+        .contains('My Dashboard 2')
+        .should('be.visible');
+      cy.findByRole('button', { name: labelDashboards }).should('be.visible');
+      cy.findByRole('button', { name: labelCreateADashboard }).should(
+        'be.visible'
+      );
+    });
+
+    it('has header buttons of the same height', () => {
+      initializeAndMount(editorRoles);
+
+      cy.waitForRequest('@getDashboardDetails');
+
+      cy.findByTestId('quickaccess').then(([quickAccess]) => {
+        cy.findByTestId('share').then(([share]) => {
+          expect(quickAccess.getBoundingClientRect().height).to.equal(
+            share.getBoundingClientRect().height
+          );
+        });
+      });
+    });
+  });
+
   describe('Roles', () => {
     it('has access to the dashboard edition features when the user has the editor role', () => {
       initializeAndMount(editorRoles);

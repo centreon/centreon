@@ -26,6 +26,7 @@ import { DashboardAccessRightsModal } from '../../components/DashboardLibrary/Da
 import { DashboardConfigModal } from '../../components/DashboardLibrary/DashboardConfig/DashboardConfigModal';
 import { useDashboardConfig } from '../../components/DashboardLibrary/DashboardConfig/useDashboardConfig';
 import FavoriteAction from '../../components/DashboardLibrary/DashboardListing/Actions/favoriteAction';
+import { DashboardsQuickAccessMenu } from '../../components/DashboardLibrary/DashboardsQuickAccess/DashboardsQuickAccessMenu';
 import DashboardNavbar from '../../components/DashboardNavbar/DashboardNavbar';
 import { AddWidgetButton } from './AddEditWidget';
 import { dashboardAtom, isEditingAtom, refreshCountsAtom } from './atoms';
@@ -37,6 +38,11 @@ import { useCanEditProperties } from './hooks/useCanEditDashboard';
 import useDashboardDetails, { routerParams } from './hooks/useDashboardDetails';
 import { useFullscreen } from './hooks/useFullscreen';
 import Layout from './Layout';
+
+// Framed like the other header buttons. Tailwind, as the menu button is
+// styled with it: `!` wins over its height and text color.
+const quickAccessButtonClassName =
+  'h-8! min-w-0 gap-0 rounded-sm border border-solid border-divider px-1 text-primary-main! data-[is-active=false]:bg-background-paper data-[is-active=false]:hover:bg-action-hover';
 
 const Dashboard = (): ReactElement => {
   const { classes } = useDashboardStyles();
@@ -104,31 +110,39 @@ const Dashboard = (): ReactElement => {
     <PageLayout>
       <PageLayout.Header>
         <div className={classes.headerRow}>
-          <div className={classes.titleGroup}>
-            <Typography
-              aria-label="page header title"
-              className={classes.titleText}
-              variant="h1"
-            >
-              {dashboard?.name || ''}
-            </Typography>
-            {dashboard?.description && (
-              <>
-                <Divider
-                  className={classes.titleSeparator}
-                  flexItem
-                  orientation="vertical"
-                />
-                <Typography
-                  aria-label="page header description"
-                  className={classes.titleDescription}
-                  title={dashboard.description}
-                  variant="body2"
-                >
-                  {dashboard.description}
-                </Typography>
-              </>
-            )}
+          <div className={classes.headerStart}>
+            <nav className={classes.quickAccess}>
+              <DashboardsQuickAccessMenu
+                buttonClassName={quickAccessButtonClassName}
+                dashboard={dashboard}
+              />
+            </nav>
+            <div className={classes.titleGroup}>
+              <Typography
+                aria-label="page header title"
+                className={classes.titleText}
+                variant="h1"
+              >
+                {dashboard?.name || ''}
+              </Typography>
+              {dashboard?.description && (
+                <>
+                  <Divider
+                    className={classes.titleSeparator}
+                    flexItem
+                    orientation="vertical"
+                  />
+                  <Typography
+                    aria-label="page header description"
+                    className={classes.titleDescription}
+                    title={dashboard.description}
+                    variant="body2"
+                  >
+                    {dashboard.description}
+                  </Typography>
+                </>
+              )}
+            </div>
           </div>
           <div
             className={classes.headerActionsRow}
