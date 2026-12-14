@@ -76,7 +76,10 @@ Given('a dashboard having a configured web page widget', () => {
 When('the dashboard administrator clicks on the favourite icon', () => {
   cy.getByTestId({ testId: 'FavoriteIconButton' }).click();
   cy.wait('@addFavorites');
-  cy.contains('Show only dashboards added to favorites').click();
+  cy.getByLabel({
+    label: 'Show only dashboards added to favorites',
+    tag: 'button'
+  }).click();
 
   cy.wait('@getFavorites').then((interception) => {
     expect(interception.response?.statusCode).to.eq(200);
@@ -109,7 +112,10 @@ When(
   () => {
     cy.getByTestId({ testId: 'FavoriteIconButton' }).eq(0).click();
     cy.wait('@deleteFavorites');
-    cy.contains('Show only dashboards added to favorites').click();
+    cy.getByLabel({
+      label: 'Show only dashboards added to favorites',
+      tag: 'button'
+    }).click();
 
     cy.wait('@getFavorites').then((interception) => {
       expect(interception.response?.statusCode).to.eq(200);
