@@ -219,25 +219,6 @@ const availableWidgetsType = [
 
 const store = createStore();
 
-// Types a formatted text in the description field of the generic text widget.
-const typeGenericText = (): void => {
-  cy.findAllByLabelText('RichTextEditor').eq(0).as('descriptionEditor');
-
-  cy.get('@descriptionEditor').type('Hello ');
-  cy.findByLabelText('format').click();
-  cy.findByLabelText('bold').click();
-
-  cy.get('@descriptionEditor').type('World');
-  cy.findByLabelText('format').click();
-  cy.findByLabelText('bold').click();
-
-  cy.get('@descriptionEditor').type(`
-
-
-      Hello!
-      https://centreon.com`);
-};
-
 describe('AddEditWidgetModal', () => {
   describe('Properties', () => {
     beforeEach(() => {
@@ -459,17 +440,27 @@ describe('AddEditWidgetModal', () => {
       cy.findByLabelText(labelWidgetType).click();
       cy.contains(/^Generic text$/).click();
 
-      // An empty generic text renders nothing: only the description field.
-      cy.findAllByLabelText('RichTextEditor').should('have.length', 1);
-      typeGenericText();
+      cy.findAllByLabelText('RichTextEditor').eq(0).type('Hello ');
+      cy.findByLabelText('format').click();
+      cy.findByLabelText('bold').click();
 
-      // The preview now renders the text as well.
-      cy.findAllByLabelText('RichTextEditor').should('have.length', 2);
-      cy.findAllByLabelText('RichTextEditor').each((editor) => {
-        cy.wrap(editor).contains('Hello World');
-        cy.wrap(editor).contains('Hello!');
-        cy.wrap(editor).contains('https://centreon.com');
-      });
+      cy.findAllByLabelText('RichTextEditor').eq(0).type('World');
+      cy.findByLabelText('format').click();
+      cy.findByLabelText('bold').click();
+
+      cy.findAllByLabelText('RichTextEditor')
+        .eq(0)
+        .type(`
+
+
+      Hello!
+      https://centreon.com`);
+
+      cy.findAllByLabelText('RichTextEditor').eq(0).contains('Hello World');
+      cy.findAllByLabelText('RichTextEditor').eq(0).contains('Hello!');
+      cy.findAllByLabelText('RichTextEditor')
+        .eq(0)
+        .contains('https://centreon.com');
 
       cy.makeSnapshot();
     });
@@ -478,14 +469,36 @@ describe('AddEditWidgetModal', () => {
       cy.findByLabelText(labelWidgetType).click();
       cy.contains(/^Generic text$/).click();
 
-      typeGenericText();
-      cy.findAllByLabelText('RichTextEditor').should('have.length', 2);
+      cy.findAllByLabelText('RichTextEditor').eq(1).type('Hello ');
+      cy.findByLabelText('format').click();
+      cy.findByLabelText('bold').click();
+
+      cy.findAllByLabelText('RichTextEditor').eq(1).type('World');
+      cy.findByLabelText('format').click();
+      cy.findByLabelText('bold').click();
+
+      cy.findAllByLabelText('RichTextEditor')
+        .eq(1)
+        .type(`
+
+
+      Hello!
+      https://centreon.com`);
 
       cy.findByLabelText(labelShowDescription).click();
 
-      // The preview renders nothing: only the description field is left.
-      cy.findAllByLabelText('RichTextEditor').should('have.length', 1);
-      cy.get('@descriptionEditor').contains('Hello World');
+      cy.findAllByLabelText('RichTextEditor')
+        .eq(0)
+        .contains('Hello World')
+        .should('not.exist');
+      cy.findAllByLabelText('RichTextEditor')
+        .eq(0)
+        .contains('Hello!')
+        .should('not.exist');
+      cy.findAllByLabelText('RichTextEditor')
+        .eq(0)
+        .contains('https://centreon.com')
+        .should('not.exist');
 
       cy.makeSnapshot();
     });

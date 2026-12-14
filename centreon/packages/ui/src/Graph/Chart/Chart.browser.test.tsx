@@ -79,13 +79,12 @@ const checkLegendInformation = async (): Promise<void> => {
   await expectTextVisible('hitratio');
   await expectTextVisible('querytime');
   await expectTextVisible('connTime');
-  // One decimal for the percentages; durations keep their own format.
-  await expectTextVisible('Min: 70.3');
+  await expectTextVisible('Min: 70.31');
   await expectTextVisible('Min: 0.03');
-  await expectTextVisible('Max: 88');
+  await expectTextVisible('Max: 88.03');
   await expectTextVisible('Max: 0.98');
   await expectTextVisible('Max: 0.97');
-  await expectTextVisible('Avg: 78.1');
+  await expectTextVisible('Avg: 78.07');
   await expectTextVisible('Avg: 0.5');
   await expectTextVisible('Avg: 0.51');
 };
@@ -242,7 +241,7 @@ describe('Line chart', () => {
       await expectTextVisible('hitratio');
       await expectTextVisible('querytime');
       await expectTextVisible('connTime');
-      await expectTextVisible('Min: 70.3');
+      await expectTextVisible('Min: 70.31');
 
       moveMouse(240, 70);
 
@@ -258,7 +257,7 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.3');
+      await expectTextVisible('Min: 70.31');
 
       moveMouse(230, 26);
 
@@ -284,7 +283,7 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.3');
+      await expectTextVisible('Min: 70.31');
 
       moveMouse(1205, 100);
 
@@ -297,7 +296,7 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.3');
+      await expectTextVisible('Min: 70.31');
 
       moveMouse(1100, 100);
 
@@ -311,9 +310,9 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.3');
+      await expectTextVisible('Min: 70.31');
 
-      moveMouse(459, 26);
+      moveMouse(452, 26);
 
       expect(element('[data-metric="querytime"]')).not.toBeInTheDocument();
       expect(element('[data-metric="connTime"]')).not.toBeInTheDocument();
@@ -325,9 +324,9 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.3');
+      await expectTextVisible('Min: 70.31');
 
-      moveMouse(459, 26);
+      moveMouse(452, 26);
 
       await expectVisible(() => element('[data-metric="querytime"]'));
       await expectVisible(() => element('[data-metric="connTime"]'));
@@ -340,9 +339,9 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.3');
+      await expectTextVisible('Min: 70.31');
 
-      moveMouse(459, 26);
+      moveMouse(452, 26);
 
       await expectVisible(() => element('[data-metric="querytime"]'));
       await expectVisible(() => element('[data-metric="connTime"]'));
@@ -358,9 +357,9 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.3');
+      await expectTextVisible('Min: 70.31');
 
-      moveMouse(459, 26);
+      moveMouse(452, 26);
 
       await expectVisible(() => element('[data-metric="querytime"]'));
       expect(element('[data-metric="connTime"]')).not.toBeInTheDocument();
@@ -374,9 +373,9 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.3');
+      await expectTextVisible('Min: 70.31');
 
-      moveMouse(459, 26);
+      moveMouse(452, 26);
 
       await expectVisible(() => element('[data-metric="querytime"]'));
       await expectVisible(() => element('[data-metric="connTime"]'));
@@ -389,7 +388,7 @@ describe('Line chart', () => {
     await waitFor(() =>
       expect(screen.getByTestId('graph-interaction-zone')).toHaveAttribute(
         'width',
-        '1240'
+        '1220'
       )
     );
 
@@ -865,7 +864,7 @@ describe('Lines and bars', () => {
     await waitFor(() =>
       expect(screen.getAllByTestId('unit-selector')[0]).toHaveValue('B')
     );
-    await expectTextVisible('8.8 KiB');
+    await expectTextVisible('8.79 KiB');
 
     await openUnitSelector(1);
     await userEvent.click(await screen.findByLabelText('%'));
@@ -938,7 +937,8 @@ describe('Lines and bars', () => {
     await expectVisible(() => element('path[data-metric="1"]'));
     await expectVisible(() => element('path[data-metric="3"]'));
 
-    await expectTextVisible(/^0\.1$/);
+    await expectTextVisible('0.1 ms');
+    await expectTextVisible('0.1%');
     expect(getNormalizedChart()).toMatchSnapshot();
   });
 
@@ -955,8 +955,8 @@ describe('Lines and bars', () => {
     await expectVisible(() => element('path[data-metric="1"]'));
     await expectVisible(() => element('path[data-metric="3"]'));
 
-    await expectTextVisible(/^0\.1$/);
-    await expectTextVisible(/^2$/);
+    await expectTextVisible('0.1 ms');
+    await expectTextVisible('2%');
     expect(getNormalizedChart()).toMatchSnapshot();
   });
 

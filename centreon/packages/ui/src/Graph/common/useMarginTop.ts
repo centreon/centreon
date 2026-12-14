@@ -1,14 +1,21 @@
+import { identity } from 'ramda';
 import { useMemo } from 'react';
 
 import { margin } from '../Chart/common';
 
 export const useMarginTop = ({
-  title
+  title,
+  units
 }: {
   title?: string;
   units: Array<string>;
 }): number => {
-  const marginTop = useMemo(() => (title ? margin.top : 4), [title]);
+  const hasUnits = useMemo(() => units.some(identity), [units]);
+
+  const marginTop = useMemo(
+    () => (title || hasUnits ? margin.top : 4),
+    [title, hasUnits]
+  );
 
   return marginTop;
 };
