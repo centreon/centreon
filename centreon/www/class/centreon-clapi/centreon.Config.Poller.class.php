@@ -506,6 +506,8 @@ class CentreonConfigPoller
                     if (posix_getuid() === 0) {
                         @chown($file, $apacheUser);
                         @chgrp($file, $apacheUser);
+                        // Writable by the group too, as the web export leaves them: Gorgone is in the apache group.
+                        @chmod($file, 0664);
                     }
                 }
                 foreach (glob($Nagioscfg['cfg_dir'] . '/*.DEBUG') as $file) {
@@ -574,9 +576,12 @@ class CentreonConfigPoller
             // VMWare configuration
             $listVmWareFile = glob($this->vmWareCachePath . '/' . $pollerId . '/*.json');
             if (is_array($listVmWareFile) && count($listVmWareFile) > 0) {
-                if (! copy($listVmWareFile[0], _CENTREON_ETC_ . '/centreon_vmware.json')) {
+                $vmWareConfigurationFile = _CENTREON_ETC_ . '/centreon_vmware.json';
+                if (! copy($listVmWareFile[0], $vmWareConfigurationFile)) {
                     $msg_copy .= _('Could not copy VMWare configuration file') . " - KO\n";
                     $return = 1;
+                } else {
+                    $this->setVmWareConfigurationFileRights($vmWareConfigurationFile, $apacheUser);
                 }
             }
 
@@ -751,6 +756,23 @@ class CentreonConfigPoller
         }
 
         return $pollerState;
+    }
+
+    /**
+     * Gives the VMWare configuration file the rights of the generated one (660 apache centreon), so that the web
+     * server and Gorgone can overwrite it at the next export: run as root, copy() creates it owned by root.
+     */
+    private function setVmWareConfigurationFileRights(string $file, string $apacheUser): void
+    {
+        $isRoot = posix_getuid() === 0;
+        if (! $isRoot && posix_getuid() !== fileowner($file)) {
+            return;
+        }
+        @chmod($file, 0660);
+        @chgrp($file, self::CENTREON_SYSTEM_USER);
+        if ($isRoot && $apacheUser !== '') {
+            @chown($file, $apacheUser);
+        }
     }
 
     /**
