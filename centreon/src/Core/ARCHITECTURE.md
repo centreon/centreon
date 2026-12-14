@@ -35,6 +35,11 @@ Controller (`Infrastructure/API/<UseCase>/`) → use case (`Application/UseCase/
 - Routes: `*Route.yaml` and `#[Route]` on `*Controller.php`, loaded by `config/routes/centreon.yaml`.
 - Service wiring: `config/packages/Centreon.yaml`, plus the context's `Infrastructure/Configuration/symfony.yaml`.
 
+## Rules
+
+- A new `json_encode()` / `json_decode()` call passes `JSON_THROW_ON_ERROR`; an existing call gets the flag only once
+  its callers no longer rely on a `false` or `null` result.
+
 ## Guides
 
 - [Database access](../../doc/php/guide/database.md): applying the database ADRs outside `src/App`.

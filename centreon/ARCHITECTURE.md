@@ -27,11 +27,6 @@
 
 - PHP tests: `tests/php/`, mirroring `src/`. Run: [`tests/php/README.md`](tests/php/README.md). Write: [testing guide](doc/php/guide/testing.md).
 
-### Rules
-
-- `src/Core`, legacy: a new `json_encode()` / `json_decode()` call passes `JSON_THROW_ON_ERROR`; an existing call gets
-  the flag only once its callers no longer rely on a `false` or `null` result.
-
 ## Frontend (React / TypeScript)
 
 - App: `www/front_src/src/`. Shared packages: `packages/` (`@centreon/ui`, `@centreon/ui-context`,

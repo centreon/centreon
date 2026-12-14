@@ -29,6 +29,11 @@ plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
 - Symfony routes: `config/routes/Centreon/*.yaml` → controllers in `src/Centreon/Application/Controller/`,
   under `/api/{version}`.
 
+## Rules
+
+- A new `json_encode()` / `json_decode()` call passes `JSON_THROW_ON_ERROR`; an existing call gets the flag only once
+  its callers no longer rely on a `false` or `null` result.
+
 ## Guides
 
 - [Database access](../doc/php/guide/database.md#2-legacy-code): applying the database ADRs in legacy code.
