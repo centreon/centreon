@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 
 import { useDashboardStyles } from './Dashboard.styles';
+import { dashboardGridPadding } from './Layout/constants';
 
 const layout = [
   { h: 3, i: 'a', w: 6, x: 0, y: 0 },
@@ -38,6 +39,7 @@ const Page = ({ isEditing }: { isEditing: boolean }): JSX.Element => {
       <PageLayout.Body>
         <div className={classes.body}>
           <DashboardLayout.Layout
+            containerPadding={dashboardGridPadding}
             displayGrid={isEditing}
             isStatic={!isEditing}
             layout={layout}

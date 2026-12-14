@@ -7,18 +7,15 @@ import { type Layout, LayoutItem, ReactGridLayout } from 'react-grid-layout';
 import { ParentSize, useMemoComponent } from '..';
 import { isResizingItemAtom } from './atoms';
 import { useDashboardLayoutStyles } from './Dashboard.styles';
-import {
-  getColumnsFromScreenSize,
-  getLayout,
-  gridPadding,
-  rowHeight
-} from './utils';
+import { getColumnsFromScreenSize, getLayout, rowHeight } from './utils';
 import 'react-grid-layout/css/styles.css';
 
 interface DashboardLayoutProps<T> {
   additionalMemoProps?: Array<unknown>;
   changeLayout?: (newLayout: Layout) => void;
   children: Array<ReactElement>;
+  // Space between the grid edges, outlined while editing, and the items.
+  containerPadding?: number;
   displayGrid?: boolean;
   isStatic?: boolean;
   layout: Array<T>;
@@ -40,6 +37,7 @@ const DashboardLayout = <T extends LayoutItem>({
   changeLayout,
   layout,
   isStatic = false,
+  containerPadding = 12,
   displayGrid = false,
   additionalMemoProps = []
 }: DashboardLayoutProps<T>): ReactElement => {
@@ -86,7 +84,7 @@ const DashboardLayout = <T extends LayoutItem>({
               <ReactGridLayout
                 gridConfig={{
                   cols: columns,
-                  containerPadding: [gridPadding, gridPadding],
+                  containerPadding: [containerPadding, containerPadding],
                   margin: [12, 12],
                   rowHeight
                 }}
@@ -112,6 +110,7 @@ const DashboardLayout = <T extends LayoutItem>({
       currentLayout,
       isStatic,
       displayGrid,
+      containerPadding,
       ...additionalMemoProps
     ]
   });

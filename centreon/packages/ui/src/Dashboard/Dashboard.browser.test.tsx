@@ -190,4 +190,17 @@ describe('Dashboard item drag', () => {
       expect(getComputedStyle(overlayActions).opacity).toBe('1')
     );
   });
+
+  it('keeps 12px between the grid edges and the items by default', async () => {
+    initializeMovable();
+
+    await screen.findByTestId('a_move_panel');
+
+    const grid = document.querySelector('.react-grid-layout') as HTMLElement;
+
+    expect(
+      getGridItem('Panel 1').getBoundingClientRect().left -
+        grid.getBoundingClientRect().left
+    ).toBe(12);
+  });
 });

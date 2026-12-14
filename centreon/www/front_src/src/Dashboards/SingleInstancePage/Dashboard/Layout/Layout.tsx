@@ -20,6 +20,7 @@ import PanelMoreActionsButton from './Panel/PanelMoreActionsButton';
 interface Props {
   canEdit?: boolean;
   changeLayout?: (newLayout: Array<Layout>) => void;
+  containerPadding?: number;
   dashboardId: number | string;
   displayMoreActions?: boolean;
   isEditing?: boolean;
@@ -34,6 +35,7 @@ const PanelsLayout = ({
   panels,
   isStatic,
   changeLayout,
+  containerPadding,
   canEdit,
   setRefreshCount,
   displayMoreActions = true,
@@ -51,6 +53,7 @@ const PanelsLayout = ({
     <DashboardLayout.Layout
       additionalMemoProps={[dashboardId]}
       changeLayout={changeLayout}
+      containerPadding={containerPadding}
       displayGrid={isEditing}
       isStatic={isStatic}
       layout={panels}
@@ -98,6 +101,10 @@ const PanelsLayout = ({
                   ? undefined
                   : (headerData) => {
                       const expandableData = getExpandableData(headerData);
+
+                      if (!displayMoreActions && !expandableData) {
+                        return null;
+                      }
 
                       return !displayMoreActions ||
                         expandableData?.isExpanded ? (

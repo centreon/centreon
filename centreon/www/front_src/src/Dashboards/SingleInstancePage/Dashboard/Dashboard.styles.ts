@@ -1,6 +1,6 @@
-import { gridPadding } from '@centreon/ui';
-
 import { makeStyles } from 'tss-react/mui';
+
+import { dashboardGridPadding } from './Layout/constants';
 
 export const useDashboardStyles = makeStyles()((theme) => ({
   body: {
@@ -12,9 +12,9 @@ export const useDashboardStyles = makeStyles()((theme) => ({
     flexDirection: 'column',
     // The widgets 12px below the header divider and aligned with the header
     // content, the grid padding around them.
-    marginLeft: -gridPadding,
-    marginRight: -gridPadding,
-    marginTop: `calc(${theme.spacing(1.5)} - ${gridPadding}px)`,
+    marginLeft: -dashboardGridPadding,
+    marginRight: -dashboardGridPadding,
+    marginTop: `calc(${theme.spacing(1.5)} - ${dashboardGridPadding}px)`,
     minHeight: 0,
     overflow: 'hidden'
   },
