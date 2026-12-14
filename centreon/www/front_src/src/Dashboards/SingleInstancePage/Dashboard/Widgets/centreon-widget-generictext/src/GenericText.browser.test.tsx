@@ -3,31 +3,29 @@ import { screen } from '@testing-library/react';
 
 import GenericText from '.';
 
-const paragraph = (text?: string): string =>
+const textNode = (text: string): object => ({
+  detail: 0,
+  format: 0,
+  mode: 'normal',
+  style: '',
+  text,
+  type: 'text',
+  version: 1
+});
+
+const block = (text?: string, tag?: string): object => ({
+  children: text ? [textNode(text)] : [],
+  direction: 'ltr',
+  format: '',
+  indent: 0,
+  ...(tag ? { tag, type: 'heading' } : { type: 'paragraph' }),
+  version: 1
+});
+
+const richText = (...children: Array<object>): string =>
   JSON.stringify({
     root: {
-      children: [
-        {
-          children: text
-            ? [
-                {
-                  detail: 0,
-                  format: 0,
-                  mode: 'normal',
-                  style: '',
-                  text,
-                  type: 'text',
-                  version: 1
-                }
-              ]
-            : [],
-          direction: 'ltr',
-          format: '',
-          indent: 0,
-          type: 'paragraph',
-          version: 1
-        }
-      ],
+      children,
       direction: 'ltr',
       format: '',
       indent: 0,
@@ -35,6 +33,8 @@ const paragraph = (text?: string): string =>
       version: 1
     }
   });
+
+const paragraph = (text?: string): string => richText(block(text));
 
 const initialize = (description: {
   content?: string;
@@ -57,8 +57,26 @@ describe('Generic text widget', () => {
     expect(await screen.findByText('Section title')).toBeVisible();
   });
 
+  it('displays the text when it follows an empty line', async () => {
+    initialize({
+      content: richText(block(), block('Section title')),
+      enabled: true
+    });
+
+    expect(await screen.findByText('Section title')).toBeVisible();
+  });
+
   it('renders nothing when the description is empty', () => {
     const widget = initialize({ content: paragraph(), enabled: true });
+
+    expect(widget).toBeEmptyDOMElement();
+  });
+
+  it('renders nothing when the description only holds blank lines', () => {
+    const widget = initialize({
+      content: richText(block('   '), block(), block('\t')),
+      enabled: true
+    });
 
     expect(widget).toBeEmptyDOMElement();
   });
@@ -78,4 +96,5 @@ describe('Generic text widget', () => {
     expect(widget).toBeEmptyDOMElement();
     expect(screen.queryByText('Section title')).not.toBeInTheDocument();
   });
+
 });
