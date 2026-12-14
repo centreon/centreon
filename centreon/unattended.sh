@@ -1665,6 +1665,8 @@ function export_central_configuration() {
 		return 0
 	fi
 
+	# Empty the login response (it holds the token): a transport failure leaves the file untouched.
+	: > "$api_body"
 	http_code=$(curl "${curl_opts[@]}" --output "$api_body" --write-out '%{http_code}' \
 		"${scheme}://${central_ip}/centreon/api/latest/configuration/monitoring-servers/generate" \
 		--header "X-AUTH-TOKEN: ${token}") || http_code="000"
