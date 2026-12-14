@@ -47,7 +47,7 @@ const PanelHeader = ({
     <CardHeader
       action={
         displayMoreActions && isWebPageWidget ? (
-          <div className={classes.panelActionsIcons}>
+          <div className={classes.panelActionsIcons} data-thumbnail-exclude>
             <IconButton
               onClick={refresWebpageWidget}
               size="small"

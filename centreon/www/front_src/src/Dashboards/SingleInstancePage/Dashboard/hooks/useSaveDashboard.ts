@@ -5,7 +5,6 @@ import { useTheme } from '@mui/material';
 import { Method, useMutationQuery, useSnackbar } from '@centreon/ui';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { toBlob } from 'html-to-image';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { isEmpty, isNil } from 'ramda';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +14,7 @@ import { resource } from '../../../api/models';
 import { dashboardAtom, switchPanelsEditionModeDerivedAtom } from '../atoms';
 import { Panel, PanelDetailsToAPI } from '../models';
 import { labelYourDashboardHasBeenSaved } from '../translatedLabels';
+import { captureDashboardThumbnail } from './dashboardThumbnail';
 import { routerParams } from './useDashboardDetails';
 
 const formatPanelsToAPI = (layout: Array<Panel>): Array<PanelDetailsToAPI> =>
@@ -120,12 +120,11 @@ const useSaveDashboard = (): UseSaveDashboardState => {
 
     dataToFormData({ formData, panels: formatPanelsToAPI(dashboard.layout) });
 
-    const node = document.querySelector('.react-grid-layout') as HTMLElement;
+    const grid = document.querySelector('.react-grid-layout') as HTMLElement;
 
-    toBlob(node, {
+    captureDashboardThumbnail({
       backgroundColor: theme.palette.background.default,
-      height: 360,
-      skipFonts: true
+      grid
     })
       .then((blob) => {
         formData.append('thumbnail_data', blob, `dashboard-${dashboardId}.png`);

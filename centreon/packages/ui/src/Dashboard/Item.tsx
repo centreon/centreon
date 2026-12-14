@@ -155,6 +155,8 @@ const Item = ({
                         'cf-widget-overlay-corner',
                         classes.widgetOverlayCorner
                       )}
+                      // Left out of the dashboard thumbnails.
+                      data-thumbnail-exclude
                     >
                       {childrenOverlayActions && (
                         <div
