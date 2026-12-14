@@ -1,6 +1,11 @@
 import type { TFunction } from 'i18next';
 
-import { labelAdvanced, labelGeneralInformation } from '../translatedLabels';
+import {
+  labelAdvanced,
+  labelGeneralInformation,
+  labelMonitoringEngineSchedulingOptions,
+  labelServiceMonitoringProperties
+} from '../translatedLabels';
 import { getPlacedBlockIds, layout, placeBlocks } from './layout';
 import {
   getAvailableSections,
@@ -59,10 +64,34 @@ describe('layout', () => {
     const shown = getSectionLabels({ isCloudPlatform: false, t });
 
     expect(shown[0]).toBe(labelGeneralInformation);
+    expect(shown[1]).toBe(labelServiceMonitoringProperties);
     expect(shown).toEqual(
       layout.map(({ label }) => label).filter((label) => shown.includes(label))
     );
   });
+
+  // The check numbers stay on cloud, where the Yes / No / Default buttons go.
+  it.each(contexts.filter(([, { isMassChange }]) => !isMassChange))(
+    'shows the monitoring engine and scheduling options section (%s)',
+    (_name, context) => {
+      expect(getSectionLabels(context)).toContain(
+        labelMonitoringEngineSchedulingOptions
+      );
+      const blockIds = Object.keys(getBlocks(context));
+
+      expect(blockIds).toEqual(
+        expect.arrayContaining([
+          'notesAndIcons',
+          'actionUrl',
+          'checkPeriodAndIntervals'
+        ])
+      );
+      expect(blockIds.includes('activeAndPassiveChecks')).toBe(
+        !context.isCloudPlatform
+      );
+      expect(blockIds).not.toContain('actionUrlAndGeoCoordinates');
+    }
+  );
 
   it.each([false, true])(
     'shows the advanced section last (cloud: %s)',

@@ -24804,3 +24804,7 @@ msgstr "Modèle de service créé"
 #: unknown
 msgid "Service template updated"
 msgstr "Modèle de service mis à jour"
+
+#: unknown
+msgid "Linked host templates"
+msgstr "Modèles d'hôte liés"

@@ -143,7 +143,10 @@ export default () => {
 
       await waitFor(() => expect(getEventHandler()).toBeInTheDocument());
 
-      expect(await screen.findByText(labelAdvanced)).toBeInTheDocument();
+      // The section heading, apart from its tab.
+      expect(
+        await screen.findByText(labelAdvanced, { selector: 'h6' })
+      ).toBeInTheDocument();
       expect(screen.queryByText(/perf data/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/parallel/i)).not.toBeInTheDocument();
     });

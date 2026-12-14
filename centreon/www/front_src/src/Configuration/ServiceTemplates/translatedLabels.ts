@@ -34,10 +34,24 @@ export const labelServiceTemplateBasicInformation =
 // Service monitoring properties
 
 // Relations
+export const labelLinkedHostTemplates = 'Linked host templates';
+// The Services msgids, so both forms read the same.
+export {
+  labelServiceCategories,
+  labelServiceGraphTemplate as labelGraphTemplate,
+  labelServiceSeverity,
+  labelServiceTraps
+} from '../Services/translatedLabels';
 
 // Monitoring engine / Scheduling options
+export const labelMonitoringEngine = 'Monitoring engine';
+export const labelSchedulingOptions = 'Scheduling options';
 
 // Notifications
+// The services' notification types, same msgids.
+export const labelRecovery = 'Recovery';
+export const labelFlapping = 'Flapping';
+export const labelDowntimeScheduled = 'Downtime Scheduled';
 
 // Advanced
 // Same msgid as the Services form's flap thresholds.
