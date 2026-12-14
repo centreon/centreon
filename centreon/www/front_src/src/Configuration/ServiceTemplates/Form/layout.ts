@@ -1,6 +1,10 @@
 import type { TFunction } from 'i18next';
 
-import { stackedColumns, twoColumnsFromWide } from '../../ResourceForm/grid';
+import { 
+  schedulingColumns,stackedColumns, 
+  stackedColumns,
+  twoColumnsFromNarrow,twoColumnsFromWide, 
+  twoColumnsFromWide} from '../../ResourceForm/grid';
 import {
   getPlacedBlockIds as getLayoutBlockIds,
   type LayoutNode,
@@ -11,9 +15,11 @@ import {
 import {
   labelAdvanced,
   labelGeneralInformation,
+  labelMonitoringEngine,
   labelMonitoringEngineSchedulingOptions,
   labelNotifications,
   labelRelations,
+  labelSchedulingOptions,
   labelServiceMonitoringProperties
 } from '../translatedLabels';
 import { type BlockId, type Blocks, serviceTemplateResource } from './sections';
@@ -28,15 +34,69 @@ export const layout: Array<LayoutSection> = [
   },
   {
     label: labelServiceMonitoringProperties,
-    nodes: []
+    nodes: [
+      {
+        // As a service's: the command on the left, over the parent template;
+        // the macros on the right.
+        className: twoColumnsFromWide,
+        columnSeparator: true,
+        columns: [
+          {
+            className: stackedColumns,
+            columns: ['checkCommand', 'templates'],
+            name: 'check-command-template'
+          },
+          'macros'
+        ],
+        name: 'check-command-layout'
+      }
+    ]
   },
   {
     label: labelRelations,
-    nodes: []
+    nodes: [
+      {
+        // The linked host templates and traps on the left, the
+        // classification of the template on the right, as on a service.
+        className: twoColumnsFromNarrow,
+        columnSeparator: true,
+        columns: [
+          {
+            className: stackedColumns,
+            columns: ['linkedHostTemplates', 'snmpTraps'],
+            name: 'relations-links'
+          },
+          {
+            className: stackedColumns,
+            columns: ['categories', 'severity', 'graphTemplate'],
+            name: 'relations-classification'
+          }
+        ],
+        name: 'relations-layout'
+      }
+    ]
   },
   {
     label: labelMonitoringEngineSchedulingOptions,
-    nodes: []
+    nodes: [
+      {
+        // Note, note URL, icon and alt icon | action URL: as a service's,
+        // without the geographic coordinates.
+        className: twoColumnsFromNarrow,
+        columns: ['notesAndIcons', 'actionUrl'],
+        name: 'monitoring-engine',
+        title: labelMonitoringEngine
+      },
+      {
+        // The check numbers, then the Yes / No / Default buttons, which a
+        // cloud platform leaves out.
+        className: schedulingColumns,
+        columnSeparator: true,
+        columns: ['checkPeriodAndIntervals', 'activeAndPassiveChecks'],
+        name: 'scheduling-options',
+        title: labelSchedulingOptions
+      }
+    ]
   },
   {
     // Absent on cloud, where no notification block is available. As the
