@@ -2,8 +2,7 @@
 
 Hexagonal architecture, served by the legacy kernel (`config/`) under `/api/{version}`.
 Terms: see the PHP glossary.
-Decisions: ADRs whose scope includes `Core` (files `NNNN-core-*.md`,
-plus ADR-0010); `APIP` and `Legacy` ADRs do not apply here.
+Decisions: ADRs whose scope includes `Core` (files `NNNN-core-*.md`); `APIP` and `Legacy` ADRs do not apply here.
 
 ## Contexts
 
@@ -39,6 +38,8 @@ Controller (`Infrastructure/API/<UseCase>/`) → use case (`Application/UseCase/
 
 - A new `json_encode()` / `json_decode()` call passes `JSON_THROW_ON_ERROR`; an existing call gets the flag only once
   its callers no longer rely on a `false` or `null` result (enforced in review only).
+- A new repository file extends `Core\Common\Infrastructure\Repository\DatabaseRepository`, never
+  `AbstractRepositoryRDB` or `AbstractRepositoryDRB`, which hand over a `\PDO`; a new method keeps its class's `extends`.
 - A new method returning a set of objects returns an `App\Shared\Domain\Collection` built with the class of its items;
   no new `ObjectCollection` subclass. Arrays of scalars or enums stay arrays.
 - A new throw of a Domain or Application exception builds it through a named static factory of its context's exception
