@@ -321,6 +321,7 @@ const InteractionWithGraph = ({
         <Annotations
           data={annotationData?.data as Array<TimelineEvent>}
           graphHeight={graphHeight - margin.bottom}
+          graphMarginLeft={graphMarginLeft}
           graphSvgRef={graphSvgRef}
           graphWidth={graphWidth}
           xScale={xScale}
@@ -330,6 +331,7 @@ const InteractionWithGraph = ({
         <TimeShiftZones
           graphHeight={graphHeight}
           graphWidth={graphWidth}
+          marginLeft={computeGElementMarginLeft(maxLeftAxisCharacters)}
           {...timeShiftZonesData}
         />
       )}

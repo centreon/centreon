@@ -20,6 +20,7 @@ export interface TimelineEvent {
   type: string;
 }
 
-export interface Args extends Omit<Props, 'graphWidth' | 'graphSvgRef'> {
+export interface Args
+  extends Omit<Props, 'graphMarginLeft' | 'graphWidth' | 'graphSvgRef'> {
   annotationHoveredId: number;
 }

@@ -41,6 +41,7 @@ interface Props
     | 'lineStyle'
     | 'barStyle'
     | 'additionalLines'
+    | 'annotationEvent'
     | 'min'
     | 'max'
     | 'boundariesUnit'
@@ -133,6 +134,7 @@ const initialize = ({
   lineStyle,
   barStyle,
   additionalLines,
+  annotationEvent,
   min,
   max,
   boundariesUnit,
@@ -143,6 +145,7 @@ const initialize = ({
       <WrapperChart
         {...argumentsData}
         additionalLines={additionalLines}
+        annotationEvent={annotationEvent}
         axis={axis}
         barStyle={barStyle}
         boundariesUnit={boundariesUnit}
@@ -197,6 +200,23 @@ const moveMouse = (x: number, y: number): void => {
 
   fireEvent.mouseOver(zone, position);
   fireEvent.mouseMove(zone, position);
+};
+
+// Hovers the time at `index` among the `count` evenly spaced times of the data.
+const moveMouseToTime = ({
+  count,
+  index,
+  y
+}: {
+  count: number;
+  index: number;
+  y: number;
+}): void => {
+  const width = Number(
+    screen.getByTestId('graph-interaction-zone').getAttribute('width')
+  );
+
+  moveMouse((width * index) / (count - 1), y);
 };
 
 // Cypress `.parent().click()` clicks the select the parent wraps.
@@ -286,8 +306,14 @@ describe('Line chart', () => {
 
       await expectTextVisible('Min: 70.3');
 
-      moveMouse(1205, 100);
+      // querytime has no value over its last 7 times, the others have one.
+      moveMouseToTime({
+        count: dataLastDayWithNullValues.times.length,
+        index: 282,
+        y: 100
+      });
 
+      await expectVisible(() => element('[data-metric="connTime"]'));
       expect(element('[data-metric="querytime"]')).not.toBeInTheDocument();
       expect(getNormalizedChart()).toMatchSnapshot();
     });
@@ -299,7 +325,11 @@ describe('Line chart', () => {
 
       await expectTextVisible('Min: 70.3');
 
-      moveMouse(1100, 100);
+      moveMouseToTime({
+        count: dataLastDayWithIncompleteValues.times.length,
+        index: 260,
+        y: 100
+      });
 
       await expectVisible(() => element('[data-metric="querytime"]'));
       await expectVisible(() => element('[data-metric="hitratio"]'));
@@ -708,6 +738,54 @@ describe('Line chart', () => {
       expect(document.querySelectorAll('circle')).toHaveLength(288);
       expect(getNormalizedChart()).toMatchSnapshot();
     });
+  });
+});
+
+describe('Interactions', () => {
+  it('displays the backward time shift icon at the left edge of the chart', async () => {
+    initialize({});
+
+    await checkGraphWidth();
+
+    fireEvent.mouseOver(
+      document.querySelector('rect.visx-bar[x="-30"][width="30"]') as Element
+    );
+
+    const icon = await screen.findByLabelText('labelBackward');
+    const chart = icon.closest('svg[aria-label="graph"]') as Element;
+
+    expect(icon.getBoundingClientRect().left).toBeCloseTo(
+      chart.getBoundingClientRect().left,
+      0
+    );
+  });
+
+  it('highlights the annotation under the mouse', async () => {
+    initialize({
+      annotationEvent: {
+        data: [
+          {
+            contact: { name: 'admin' },
+            content: 'Restarted',
+            date: '2023-06-19T05:05:00+02:00',
+            id: 1,
+            type: 'comment'
+          }
+        ]
+      }
+    });
+
+    await checkGraphWidth();
+
+    const line = (await screen.findByLabelText('Comment'))
+      .closest('g')
+      ?.parentElement?.querySelector('line') as Element;
+
+    expect(line).toHaveAttribute('stroke-width', '1');
+
+    moveMouse(Number(line.getAttribute('x1')), 100);
+
+    await waitFor(() => expect(line).toHaveAttribute('stroke-width', '3'));
   });
 });
 

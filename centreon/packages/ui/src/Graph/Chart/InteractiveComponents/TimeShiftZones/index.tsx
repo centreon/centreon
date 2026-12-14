@@ -4,7 +4,6 @@ import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
 import { equals, isNil, negate } from 'ramda';
 import { useState } from 'react';
 
-import { margin } from '../../common';
 import type { GraphInterval, Interval } from '../../models';
 import { TimeShiftDirection } from './models';
 import TimeShiftIcon, { timeShiftIconSize } from './TimeShiftIcon';
@@ -15,18 +14,19 @@ interface Props {
   graphHeight: number;
   graphInterval: GraphInterval;
   graphWidth: number;
+  // The room left of the plot, for the tick labels of the left axis.
+  marginLeft: number;
 }
 
 const TimeShiftZones = ({
   graphHeight,
   graphWidth,
   getInterval,
-  graphInterval
+  graphInterval,
+  marginLeft
 }: Props): JSX.Element => {
   const [directionHovered, setDirectionHovered] =
     useState<TimeShiftDirection | null>(null);
-
-  const marginLeft = margin.left;
 
   const isBackward = equals(directionHovered, TimeShiftDirection.backward);
   const displayIcon = !isNil(directionHovered);
