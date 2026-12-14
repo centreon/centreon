@@ -3,7 +3,7 @@ import { userAtom } from '@centreon/ui-context';
 import { rs } from '@rstest/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@test-setup/render';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
 
 import { subscribeToClock } from '../../hooks/sharedClock';
@@ -14,14 +14,12 @@ const path = '/widgets/graph';
 interface InitializeProps {
   ids?: Array<string>;
   locale?: string;
-  setRefreshCount?: (id: string) => void;
   withData?: boolean;
 }
 
 const initialize = ({
   ids = ['a'],
   locale = 'en',
-  setRefreshCount,
   withData = true
 }: InitializeProps): QueryClient => {
   // No garbage collection: its timers would add up to the clock's.
@@ -41,12 +39,7 @@ const initialize = ({
     <QueryClientProvider client={queryClient}>
       <Provider store={store}>
         {ids.map((id) => (
-          <PanelLastRefresh
-            id={id}
-            key={id}
-            path={path}
-            setRefreshCount={setRefreshCount}
-          />
+          <PanelLastRefresh id={id} key={id} path={path} />
         ))}
       </Provider>
     </QueryClientProvider>
@@ -129,42 +122,10 @@ describe('Widget last refresh indicator', () => {
     expect(screen.queryByText('0s')).not.toBeInTheDocument();
   });
 
-  it('refreshes the widget when the indicator is clicked', () => {
-    const setRefreshCount = rs.fn();
-    initialize({ setRefreshCount });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-
-    expect(setRefreshCount).toHaveBeenCalledWith('a');
-  });
-
-  it('is a button reachable with the keyboard', () => {
-    initialize({ setRefreshCount: rs.fn() });
-
-    const button = screen.getByRole('button', { name: 'Refresh' });
-    button.focus();
-
-    expect(button.tagName).toBe('BUTTON');
-    expect(document.activeElement).toBe(button);
-    expect(button).toHaveTextContent('0s');
-  });
-
-  it('is plain text when the widget cannot be refreshed', () => {
+  it('is plain text, not a control', () => {
     initialize({});
 
-    expect(screen.getByText('0s')).toBeVisible();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-  });
-
-  it('is plain text while the widget data is fetched', async () => {
-    const queryClient = initialize({ setRefreshCount: rs.fn() });
-
-    expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible();
-
-    fetchWidgetData(queryClient);
-    await flushQueries();
-
-    expect(screen.getByText('0s')).toBeVisible();
+    expect(screen.getByText('0s').tagName).toBe('P');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
