@@ -72,8 +72,6 @@ export const labelUserDeleted = 'User deleted';
 export const labelShareWithContacts = 'Share with contacts';
 export const labelSaveYourDashboardForThumbnail =
   'Save your dashboard to generate a thumbnail';
-export const labelDataDisplayedForRepresentativeUse =
-  'Thumbnails show a snapshot of your data, taken when the dashboard is saved';
 export const labelExpand = 'Expand';
 export const labelReduce = 'Reduce';
 export const labelFavoriteFilter = 'Show only dashboards added to favorites';

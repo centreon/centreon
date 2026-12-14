@@ -1,5 +1,3 @@
-import { alpha } from '@mui/material';
-
 import { makeStyles } from 'tss-react/mui';
 
 export const usePanelHeaderStyles = makeStyles()((theme) => ({
@@ -45,16 +43,6 @@ export const usePanelHeaderStyles = makeStyles()((theme) => ({
     cursor: 'pointer',
     fontSize: '12px',
     whiteSpace: 'nowrap'
-  },
-  panelResourceLink: {
-    '&:hover': {
-      boxShadow: `0 0 0 4px ${alpha(theme.palette.primary.main, 0.15)}`
-    },
-    borderRadius: '50%',
-    display: 'inline-flex',
-    opacity: 0,
-    pointerEvents: 'none',
-    transition: theme.transitions.create(['opacity', 'box-shadow'])
   },
   panelTitle: {
     fontSize: '14px',

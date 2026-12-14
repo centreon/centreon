@@ -141,10 +141,6 @@ export const useDashboardLayoutStyles = makeStyles<boolean>()(
 export const useDashboardItemStyles = makeStyles<{ hasHeader: boolean }>()(
   (theme, { hasHeader }) => ({
     widgetContainer: {
-      '&:hover .cf-panel-resource-link': {
-        opacity: 1,
-        pointerEvents: 'auto'
-      },
       '&[data-padding="false"]': {
         padding: 0
       },
