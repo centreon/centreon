@@ -36,6 +36,8 @@ export const labelServiceTemplateBasicInformation =
 // Relations
 
 // Monitoring engine / Scheduling options
+export const labelMonitoringEngine = 'Monitoring engine';
+export const labelSchedulingOptions = 'Scheduling options';
 
 // Notifications
 
