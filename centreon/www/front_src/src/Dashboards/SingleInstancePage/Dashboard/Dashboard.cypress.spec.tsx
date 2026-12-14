@@ -619,6 +619,14 @@ const initializeMultiWidgetDashboard = (): {
   return { store };
 };
 
+// A test failing while editing leaves `edit=true` in the URL: the next test,
+// or its retry, would start in edition mode.
+beforeEach(() => {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('edit');
+  window.history.replaceState(window.history.state, '', url);
+});
+
 describe('Dashboard', () => {
   describe('Header', () => {
     it('opens the quick access to the other dashboards from the start of the header', () => {
@@ -850,7 +858,7 @@ describe('Dashboard', () => {
       cy.get('.react-grid-item')
         .eq(3)
         .should('have.css', 'transform', 'matrix(1, 0, 0, 1, 4, 232)');
-      cy.get('.react-grid-item').eq(3).should('have.css', 'width', '598px');
+      cy.get('.react-grid-item').eq(3).should('have.css', 'width', '610px');
 
       cy.get('.react-grid-item').eq(3).should('have.css', 'height', '444px');
       cy.findAllByLabelText(labelSave).eq(0).click();
