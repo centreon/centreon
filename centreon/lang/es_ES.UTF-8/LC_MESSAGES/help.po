@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Centreon web\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2026-12-11 17:34+0000\n"
+"PO-Revision-Date: 2026-12-15 10:34+0000\n"
 "Last-Translator: admin <noreply@centreon.com>\n"
 "Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/26-10/web-help-26-10/es/>\n"
 "Language: es_ES\n"
@@ -681,10 +681,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Define the number of \"time units\" to wait before re-notifying a contact that this service is still in a warning or critical condition. With the default time unit of 60s, this number will mean multiples of 1 minute. A value of 0 disables re-notifications of contacts about problems for this service - only one problem notification will be sent out. (default value: 30)"
-msgstr ""
-"Establece el número de \"unidades de tiempo\" para pasar antes de notificar a un contacto nuevamente sobre el estado no disponible o inalcanzable de este servicio. \n"
-"Con la unidad predeterminada de 60, este número será un múltiplo de 1 minuto. \n"
-"Un valor de 0 desactiva la re-notificación de contactos sobre problemas con este servicio; se enviará una única notificación cuando se detecte un problema."
+msgstr "Defina el número de \"unidades de tiempo\" a esperar antes de volver a notificar un contacto que este servicio sigue en estado de alerta o crítico. Con la unidad de tiempo predeterminada de 60 s, este número significará múltiplos de 1 minuto. Un valor de 0 deshabilita la repetición de notificaciones a contactos sobre problemas para este servicio, solo se enviará una notificación de problema. (valor predeterminado: 30)"
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "Define the number of \"time units\" to wait before scheduling a re-check for this host after a non-UP state was detected. With the default time unit of 60s, this number will mean multiples of 1 minute. Once the host has been retried max_check_attempts times without a change in its status, it will revert to being scheduled at its \"normal\" check interval rate."
@@ -695,10 +692,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Define the number of \"time units\" to wait before scheduling a re-check for this service after a non-OK state was detected. With the default time unit of 60s, this number will mean multiples of 1 minute. Once the service has been retried max_check_attempts times without a change in its status, it will revert to being scheduled at its \"normal\" check interval rate. (default value: 1)"
-msgstr ""
-"Establece el número de \"unidades de tiempo\" que deben transcurrir antes de programar un nuevo control de este servicio después de que se haya detectado un estado no disponible. \n"
-"Con la unidad predeterminada de 60, este número será un múltiplo de 1 minuto. \n"
-"Si el estado de este servicio es idéntico después de ser reprogramado tantas veces como se especifica en la opción \"Número de comprobaciones antes de la validación de estado\", el intervalo de control se revertirá al definido en la opción de intervalo de verificación."
+msgstr "Defina el número de \"unidades de tiempo\" a esperar antes de programar un nuevo control de este servicio tras detectar un estado otro que OK. Con la unidad de tiempo predeterminada de 60 s, este número significará múltiplos de 1 minuto. Si el servicio ha sido recomprobado max_check_attempts veces sin cambio en su estado, volverá a ser programado a su tasa de intervalo de comprobación \"normal\". (valor predeterminado: 1)"
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "Define the number of \"time units\" to wait before sending out the first problem notification when this host enters a non-UP state. With the default time unit of 60s, this number will mean multiples of 1 minute. If you set this value to 0, monitoring engine will start sending out notifications immediately."
@@ -709,10 +703,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Define the number of \"time units\" to wait before sending out the first problem notification when this service enters a non-OK state. With the default time unit of 60s, this number will mean multiples of 1 minute. If you set this value to 0, monitoring engine will start sending out notifications immediately."
-msgstr ""
-"Establezca el número de \"unidades de tiempo\" para esperar antes de enviar la primera notificación de problema cuando este servicio entra en un estado de no OK. \n"
-"Con la unidad predeterminada de 60, este número representa múltiplos de 1 minuto. \n"
-"Si establece este valor en 0, el motor de monitoreo comenzará a enviar notificaciones de inmediato."
+msgstr "Defina el número de \"unidades de tiempo\" a esperar antes de enviar la primera notificación de problema cuando este servicio entra en un estado no OK. Con la unidad de tiempo predeterminada de 60 s, este número significará múltiplos de 1 minuto. Si establece este valor en 0, el motor de monitoreo comenzará a enviar notificaciones inmediatamente."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "Define the number of \"time units\" to wait before sending out the recovery notification when this host enters an UP state. With the default time unit of 60s, this number will mean multiples of 1 minute. If you set this value to 0, monitoring engine will start sending out notifications immediately."
@@ -758,10 +749,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Define the number of times that monitoring engine will retry the service check command if it returns any state other than an OK state. Setting this value to 1 will cause monitoring engine to generate an alert without retrying the service check again. (default value: 0)"
-msgstr ""
-"Establece el número de veces que el motor de monitoreo reintentará el comando de control de servicio si devuelve cualquier otro estado que no sea el estado OK. \n"
-"Establecer este valor en 1 generará una alerta sin reintento. \n"
-"(por defecto: 0)"
+msgstr "Defina el número de veces que el motor de monitoreo reintentará el comando de comprobación del servicio si este devuelve un estado diferente a OK. Establecer este valor en 1 hará que el motor de monitoreo genere una alerta sin reintentar comprobar del servicio. (valor predeterminado: 0)"
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Define the password for the centreon login here."
@@ -792,14 +780,11 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Define the states of the service for which notifications should be sent out. If you specify None as an option, no service notifications will be sent out. If you do not specify any notification options, monitoring engine will assume that you want notifications to be sent out for all possible states."
-msgstr ""
-"Defina los estados de servicio para los cuales se enviarán las notificaciones. \n"
-"Si no especifica ninguna opción, no se enviará ninguna notificación. \n"
-"Si no especifica las opciones de notificación, el motor de monitoreo asumirá que desea que se envíen notificaciones para todos los estados posibles."
+msgstr "Defina los estados del servicio para los cuales se enviarán las notificaciones. Si no especifica ninguna opción, no se enviarán ninguna notificación. Si no especifica las opciones de notificación, el motor de monitoreo asumirá que desea que se envíen notificaciones para todos los estados posibles."
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Define which service states \"stalking\" is enabled for."
-msgstr "Determina si el seguimiento preciso de los cambios de estado está habilitado."
+msgstr "Defina para qué estados del servicio está habilitado el \"stalking\"."
 
 #: centreon/www/include/configuration/configObject/traps/help.php
 msgid "Defines the trap execution method"
