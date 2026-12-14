@@ -38,5 +38,9 @@ export const labelServiceTemplateBasicInformation =
 // Monitoring engine / Scheduling options
 
 // Notifications
+// The services' notification types, same msgids.
+export const labelRecovery = 'Recovery';
+export const labelFlapping = 'Flapping';
+export const labelDowntimeScheduled = 'Downtime Scheduled';
 
 // Advanced

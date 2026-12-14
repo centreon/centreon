@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 
+import { stackedColumns, twoColumnsFromWide } from '../../ResourceForm/grid';
 import {
   getPlacedBlockIds as getLayoutBlockIds,
   type LayoutNode,
@@ -38,8 +39,24 @@ export const layout: Array<LayoutSection> = [
     nodes: []
   },
   {
+    // Absent on cloud, where no notification block is available. As the
+    // service form: recipients on the left, when to notify on the right.
     label: labelNotifications,
-    nodes: []
+    nodes: [
+      {
+        className: twoColumnsFromWide,
+        columnSeparator: true,
+        columns: [
+          'notificationRecipients',
+          {
+            className: stackedColumns,
+            columns: ['notifyOn', 'notificationDelays'],
+            name: 'notifications-when'
+          }
+        ],
+        name: 'notifications-layout'
+      }
+    ]
   },
   {
     label: labelAdvanced,
