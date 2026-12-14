@@ -108,7 +108,6 @@ export const labelStart = 'Start';
 export const labelEnd = 'End';
 export const labelBaseColor = 'Base color';
 export const labelRefresh = 'Refresh';
-export const labelRefreshThePage = 'Refresh the page';
 export const labelEnterFullscreen = 'Enter fullscreen';
 export const labelExitFullscreen = 'Exit fullscreen';
 export const labelDuplicate = 'Duplicate';

@@ -81,17 +81,7 @@ const PanelsLayout = ({
               hasVisibleHeader={isAddWidgetPanel || hasTitle}
               header={
                 isAddWidgetPanel || hasTitle
-                  ? () => (
-                      <>
-                        {!isAddWidgetPanel && (
-                          <PanelHeader
-                            displayMoreActions={displayMoreActions}
-                            id={i}
-                            name={name}
-                          />
-                        )}
-                      </>
-                    )
+                  ? () => <>{!isAddWidgetPanel && <PanelHeader id={i} />}</>
                   : undefined
               }
               id={i}

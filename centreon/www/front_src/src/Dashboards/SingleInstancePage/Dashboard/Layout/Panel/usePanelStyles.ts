@@ -9,12 +9,6 @@ export const usePanelHeaderStyles = makeStyles()((theme) => ({
     textOverflow: 'clip',
     whiteSpace: 'nowrap'
   },
-  panelActionsIcons: {
-    columnGap: theme.spacing(1.5),
-    display: 'flex',
-    flexDirection: 'row',
-    marginRight: theme.spacing(1)
-  },
   panelContent: {
     height: '100%',
     overflow: 'auto'

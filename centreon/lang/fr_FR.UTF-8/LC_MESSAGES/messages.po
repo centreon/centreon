@@ -13584,9 +13584,6 @@ msgstr "Réduire"
 msgid "Refresh"
 msgstr "Actualiser"
 
-msgid "Refresh the page"
-msgstr "Actualiser la page"
-
 msgid "Enter fullscreen"
 msgstr "Passer en plein écran"
 
