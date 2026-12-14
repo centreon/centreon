@@ -1654,8 +1654,8 @@ function play_update_api () {
 
 	log "INFO" "Update Centreon using API"
 
-	local api_body message modules widgets widget clear_line status status_message
-	local -a widget_information
+	local api_body message modules module widgets widget clear_line status status_message
+	local -a module_information widget_information
 	api_body=$(mktemp)
 
 	# APIv2 login -> token
@@ -1696,44 +1696,25 @@ function play_update_api () {
 		--header "centreon-auth-token: ${tokenv1}"
 	message=$(cat "$api_body")
 
-	# Update each outdated module
+	# Update each module whose current version differs from the available one
 	# '[]?' tolerates a valid "no modules" response (empty/missing list); a jq parse error
 	# (malformed/non-JSON body) still exits non-zero and fails hard.
-	local outdated_modules=()
-	modules=$(echo "${message}" | jq -r '.result.module.entities[]? | select(.version.outdated == true) | .id') || error_and_exit "Failed to parse the module list from the API response (invalid JSON)"
-	if [ -n "${modules}" ]; then
-		mapfile -t outdated_modules <<< "${modules}"
-	fi
-	local module
-	for module in "${outdated_modules[@]}"; do
-		# Not 502/504: the update may still run behind a gateway timeout, and the next one would overlap it.
-		API_EXTRA_OK="500" api_curl "update of ${module} module" "$api_body" \
-			"${central_ip}/centreon/api/index.php?object=centreon_module&action=update&id=${module}&type=module&clearCache=0" \
-			--request POST \
-			--header "centreon-auth-token: ${tokenv1}"
-		status=$(jq '.status' "$api_body") || true
-		status_message=$(jq -r '.result.message // empty' "$api_body") || true
-		if [[ "${API_HTTP_CODE}" != "200" ]]; then
-			log "WARN" "Error during update of ${module} module: HTTP ${API_HTTP_CODE}"
-		elif [[ "${status}" != "true" ]]; then
-			log "WARN" "Error during update of ${module} module: ${status_message:-$(head -c 400 "$api_body" | tr -d '\n')}"
+	modules=$(echo "${message}" | jq '.result.module.entities[]? | "\(.id)|\(.version.current)|\(.version.available)"') || error_and_exit "Failed to parse the module list from the API response (invalid JSON)"
+	for module in ${modules}; do
+		clear_line=$(sed -e 's/^"//' -e 's/"$//' <<< "${module}")
+		IFS="|" read -a module_information <<< "${clear_line}"
+		if [ "${module_information[1]}" != "${module_information[2]}" ]; then
+			api_curl "update of ${module_information[0]} module" "$api_body" \
+				"${central_ip}/centreon/api/index.php?object=centreon_module&action=update&id=${module_information[0]}&type=module" \
+				--request POST \
+				--header "centreon-auth-token: ${tokenv1}"
+			status=$(jq '.status' "$api_body") || true
+			status_message=$(jq '.result.message' "$api_body") || true
+			if [ "${status}" = "false" ]; then
+				log "WARN" "Error during update of ${module_information[0]} module: ${status_message}"
+			fi
 		fi
 	done
-	if [[ "${#outdated_modules[@]}" -gt 0 ]]; then
-		# 404: older releases lack this action, but ignore clearCache=0, so each of their updates cleared the cache.
-		API_EXTRA_OK="404 500 502 504" api_curl "cache clear" "$api_body" \
-			"${central_ip}/centreon/api/index.php?object=centreon_module&action=clearCache" \
-			--request POST \
-			--header "centreon-auth-token: ${tokenv1}"
-		status=$(jq '.status' "$api_body") || true
-		if [[ "${API_HTTP_CODE}" != "404" ]] && [[ "${API_HTTP_CODE}" != "200" || "${status}" != "true" ]]; then
-			local web_user="apache"
-			if [[ "${detected_os_release}" =~ debian-release-.* ]]; then
-				web_user="www-data"
-			fi
-			log "WARN" "The cache could not be cleared (HTTP ${API_HTTP_CODE}): run su - ${web_user} -s /bin/bash -c '/usr/share/centreon/bin/console cache:clear && /usr/share/centreon/bin/console.new cache:clear'"
-		fi
-	fi
 
 	# Update each widget whose current version differs from the available one
 	# see the module list above: tolerate an empty list, fail hard on malformed JSON.
