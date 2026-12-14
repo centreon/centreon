@@ -238,17 +238,20 @@ const initializeAndMount = ({
   const navigate = cy.stub();
   cy.stub(routerHooks, 'useNavigate').returns(navigate);
 
+  // The library fills the height of the page, as in the app.
   cy.mount({
     Component: (
-      <SnackbarProvider>
-        <TestQueryProvider>
-          <BrowserRouter>
-            <Provider store={store}>
-              <DashboardsPage />
-            </Provider>
-          </BrowserRouter>
-        </TestQueryProvider>
-      </SnackbarProvider>
+      <div style={{ height: '90vh' }}>
+        <SnackbarProvider>
+          <TestQueryProvider>
+            <BrowserRouter>
+              <Provider store={store}>
+                <DashboardsPage />
+              </Provider>
+            </BrowserRouter>
+          </TestQueryProvider>
+        </SnackbarProvider>
+      </div>
     )
   });
 
@@ -965,12 +968,20 @@ describe('Dashboards', () => {
 
       cy.findByLabelText(labelFavoriteFilter).click();
       cy.waitForRequest('@getFavoritesList');
-      cy.findByTestId('FavoriteIcon').should('be.visible');
+      cy.findByLabelText(labelFavoriteFilter).should(
+        'have.attr',
+        'aria-pressed',
+        'true'
+      );
       cy.makeSnapshot();
 
       cy.findByLabelText(labelFavoriteFilter).click();
       cy.waitForRequest('@getDashboards');
-      cy.findByTestId('FavoriteBorderIcon').should('be.visible');
+      cy.findByLabelText(labelFavoriteFilter).should(
+        'have.attr',
+        'aria-pressed',
+        'false'
+      );
     });
   });
 });

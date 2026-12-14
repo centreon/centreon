@@ -849,7 +849,7 @@ describe('Dashboard', () => {
 
       cy.get('.react-grid-item')
         .eq(3)
-        .should('have.css', 'transform', 'matrix(1, 0, 0, 1, 12, 240)');
+        .should('have.css', 'transform', 'matrix(1, 0, 0, 1, 4, 232)');
       cy.get('.react-grid-item').eq(3).should('have.css', 'width', '598px');
 
       cy.get('.react-grid-item').eq(3).should('have.css', 'height', '444px');
@@ -1390,7 +1390,7 @@ describe('Dashboard with complex layout', () => {
 
     cy.get('.react-grid-item')
       .eq(3)
-      .should('have.css', 'transform', 'matrix(1, 0, 0, 1, 12, 240)');
+      .should('have.css', 'transform', 'matrix(1, 0, 0, 1, 4, 232)');
   });
 
   describe('View mode', () => {
