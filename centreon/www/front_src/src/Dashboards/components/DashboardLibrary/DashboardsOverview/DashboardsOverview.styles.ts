@@ -1,9 +1,12 @@
 import { makeStyles } from 'tss-react/mui';
 
 export const useStyles = makeStyles()((theme) => ({
+  // Fills the page body, the listing scrolling inside. With the body
+  // padding, 20px are left below.
   container: {
-    height: `calc(100vh - ${theme.spacing(20)})`,
-    overflowY: 'auto',
+    marginBottom: theme.spacing(1),
+    minHeight: 0,
+    overflow: 'hidden',
     width: '100%'
   },
   dashboardItemContainer: {
