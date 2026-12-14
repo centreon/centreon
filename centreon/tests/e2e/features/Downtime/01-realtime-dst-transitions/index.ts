@@ -9,6 +9,7 @@ import {
   latestDowntimeQuery,
   monitoredServiceQuery,
   realtimeCases,
+  stubIframeAlert,
   transitionDay
 } from '../common';
 
@@ -29,6 +30,7 @@ const applyRealtimeDowntime = (key: string): void => {
     `${PAGES.monitoring.downtimesLegacy}&o=a&host_id=${service.hostId}&service_id=${service.serviceId}`
   );
   cy.waitForElementInIframe('#main-content', 'input[name="start_time"]');
+  stubIframeAlert();
 
   cy.getIframeBody()
     .find('input[name="start"]')

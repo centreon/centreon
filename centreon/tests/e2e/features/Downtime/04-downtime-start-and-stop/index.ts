@@ -3,7 +3,11 @@ import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
 import { PAGES } from 'fixtures/shared/constants/pages';
 
 import { submitResultsViaClapi } from '../../../commons';
-import { downtimeLifecycleQuery, monitoredServiceQuery } from '../common';
+import {
+  downtimeLifecycleQuery,
+  monitoredServiceQuery,
+  stubIframeAlert
+} from '../common';
 
 interface ResolvedService {
   hostId: number;
@@ -128,6 +132,7 @@ const scheduleDowntime = (fixed: boolean): void => {
     `${PAGES.monitoring.downtimesLegacy}&o=a&host_id=${service.hostId}&service_id=${service.serviceId}`
   );
   cy.waitForElementInIframe('#main-content', 'input[name="start_time"]');
+  stubIframeAlert();
 
   cy.getIframeBody().find('input[name="start"]').clear().type(start.date);
   cy.getIframeBody().find('input[name="start_time"]').clear().type(start.time);
