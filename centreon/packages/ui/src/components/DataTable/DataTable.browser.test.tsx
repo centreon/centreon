@@ -4,6 +4,7 @@ import { Box } from '@mui/material';
 import { rs } from '@rstest/core';
 import { render } from '@test-setup/render';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { IconButton } from '../..';
 import { ColumnType, type RowRecord } from '../../Listing/models';
@@ -35,11 +36,13 @@ const CardActions = (): JSX.Element => {
 interface InitializeDataTableGridProps {
   hasActions: boolean;
   hasCardAction: boolean;
+  onClick?: () => void;
 }
 
 const initializeDataTableGrid = ({
   hasActions,
-  hasCardAction
+  hasCardAction,
+  onClick
 }: InitializeDataTableGridProps): void => {
   // A 1200px-wide parent: the viewport width is fixed.
   render(
@@ -52,6 +55,7 @@ const initializeDataTableGrid = ({
             hasActions={hasActions}
             hasCardAction={hasCardAction}
             key={title}
+            onClick={onClick}
             title={title}
           />
         ))}
@@ -203,6 +207,55 @@ describe('DataTable: Grid', () => {
       expect(within(card).getByLabelText('view')).toBeVisible();
       expect(within(card).getByLabelText('Delete')).toBeVisible();
     });
+  });
+});
+
+// What a real pointer hits at the center of the element.
+const clickAsPointer = async (element: HTMLElement): Promise<void> => {
+  const { left, top, width, height } = element.getBoundingClientRect();
+
+  await userEvent.click(
+    document.elementFromPoint(left + width / 2, top + height / 2) as Element
+  );
+};
+
+describe('DataTable: Grid card action', () => {
+  beforeEach(() => {
+    expect.hasAssertions();
+  });
+
+  it('opens the item when its title, description or thumbnail area is clicked', async () => {
+    const onClick = rs.fn();
+    initializeDataTableGrid({ hasActions: true, hasCardAction: true, onClick });
+
+    await clickAsPointer(await screen.findByText('Entity 0'));
+    await clickAsPointer(screen.getByText('Description 0'));
+
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens the item once from its thumbnail button, with the keyboard too', async () => {
+    const onClick = rs.fn();
+    initializeDataTableGrid({ hasActions: true, hasCardAction: true, onClick });
+
+    const [view] = await screen.findAllByLabelText('view');
+    await userEvent.click(view);
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    view.focus();
+    await userEvent.keyboard('{Enter}');
+
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not open the item when one of its actions is clicked', async () => {
+    const onClick = rs.fn();
+    initializeDataTableGrid({ hasActions: true, hasCardAction: true, onClick });
+
+    await clickAsPointer((await screen.findAllByLabelText('Delete'))[0]);
+
+    expect(onClick).not.toHaveBeenCalled();
   });
 });
 

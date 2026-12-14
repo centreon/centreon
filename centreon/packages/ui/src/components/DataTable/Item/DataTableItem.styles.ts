@@ -7,6 +7,7 @@ const useStyles = makeStyles()((theme) => ({
     justifyContent: 'space-between'
   },
   cardActions: {
+    cursor: 'default',
     flexShrink: 0,
     padding: 0
   },
@@ -15,8 +16,7 @@ const useStyles = makeStyles()((theme) => ({
     display: 'flex',
     gap: theme.spacing(1),
     justifyContent: 'space-between',
-    padding: theme.spacing(2),
-    zIndex: 1
+    padding: theme.spacing(2)
   },
   cardContentText: {
     minWidth: 0
@@ -25,6 +25,9 @@ const useStyles = makeStyles()((theme) => ({
     '&:hover img[alt*="thumbnail"]': {
       transform: 'scale(1.1)',
       transformOrigin: 'center'
+    },
+    '&[data-clickable="true"]': {
+      cursor: 'pointer'
     },
     // The height follows the column width: tiles keep their shape.
     aspectRatio: '4 / 3',

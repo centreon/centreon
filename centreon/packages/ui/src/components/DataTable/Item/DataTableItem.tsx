@@ -6,12 +6,7 @@ import {
   Typography as MuiTypography
 } from '@mui/material';
 
-import React, {
-  forwardRef,
-  type ReactElement,
-  type RefObject,
-  useMemo
-} from 'react';
+import { forwardRef, type ReactElement, type RefObject } from 'react';
 
 import { useStyles } from './DataTableItem.styles';
 
@@ -40,15 +35,24 @@ const DataTableItem = forwardRef(
   ): ReactElement => {
     const { classes } = useStyles();
 
-    const ActionArea = useMemo(
-      () => (hasCardAction ? MuiCardActionArea : React.Fragment),
-      [hasCardAction]
+    const thumbnailImage = thumbnail && (
+      <img
+        alt={`thumbnail-${title}-${description}`}
+        className={classes.thumbnail}
+        data-testid={`thumbnail-${title}-${description}`}
+        loading="lazy"
+        src={thumbnail}
+      />
     );
 
     return (
+      // The whole card opens the item: a click anywhere but on its actions
+      // reaches the card, the thumbnail button gives it to the keyboard.
       <MuiCard
         className={classes.dataTableItem}
+        data-clickable={hasCardAction}
         data-item-title={title}
+        onClick={hasCardAction ? () => onClick?.() : undefined}
         ref={ref as RefObject<HTMLDivElement>}
         variant="outlined"
       >
@@ -68,26 +72,24 @@ const DataTableItem = forwardRef(
             )}
           </div>
           {hasActions && (
-            <MuiCardActions className={classes.cardActions}>
+            <MuiCardActions
+              className={classes.cardActions}
+              onClick={(event) => event.stopPropagation()}
+            >
               {Actions}
             </MuiCardActions>
           )}
         </MuiCardContent>
-        <ActionArea
-          aria-label="view"
-          className={classes.thumbnailArea}
-          onClick={() => onClick?.()}
-        >
-          {thumbnail && (
-            <img
-              alt={`thumbnail-${title}-${description}`}
-              className={classes.thumbnail}
-              data-testid={`thumbnail-${title}-${description}`}
-              loading="lazy"
-              src={thumbnail}
-            />
-          )}
-        </ActionArea>
+        {hasCardAction ? (
+          <MuiCardActionArea
+            aria-label="view"
+            className={classes.thumbnailArea}
+          >
+            {thumbnailImage}
+          </MuiCardActionArea>
+        ) : (
+          <div className={classes.thumbnailArea}>{thumbnailImage}</div>
+        )}
       </MuiCard>
     );
   }
