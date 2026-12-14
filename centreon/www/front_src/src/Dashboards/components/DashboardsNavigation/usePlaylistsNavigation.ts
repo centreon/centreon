@@ -5,13 +5,16 @@ import {
 } from '@centreon/ui-context';
 
 import { useAtomValue } from 'jotai';
-import { equals, flatten, isNil } from 'ramda';
+import { equals, isNil } from 'ramda';
 import { useNavigate } from 'react-router';
 
-import useNavigation from '../../../Navigation/useNavigation';
+import { useIsPageAllowed } from '../../../Configuration/useIsPageAllowed';
 import { DashboardLayout } from '../../models';
 
 export const playlistsRoute = `/home/dashboards/${DashboardLayout.Playlist}`;
+
+// The menu entry that grants the playlists page, as it does the dashboards.
+const dashboardsMenuRoute = '/home/dashboards';
 
 interface UsePlaylistsNavigationState {
   canNavigateToPlaylists: boolean;
@@ -19,11 +22,12 @@ interface UsePlaylistsNavigationState {
 }
 
 // The playlists page comes from an extension: it can be reached only when an
-// installed module serves it, its feature flag is on and the user may see it.
+// installed module serves it, its feature flag is on and the user is allowed
+// the dashboards menu entry, which the platform defines for both pages.
 export const usePlaylistsNavigation = (): UsePlaylistsNavigationState => {
   const federatedModules = useAtomValue(federatedModulesAtom);
   const featureFlags = useAtomValue(featureFlagsDerivedAtom);
-  const { allowedPages } = useNavigation();
+  const isAllowed = useIsPageAllowed(dashboardsMenuRoute);
   const navigate = useNavigate();
 
   const isServed = (federatedModules || []).some(({ federatedPages }) =>
@@ -33,10 +37,6 @@ export const usePlaylistsNavigation = (): UsePlaylistsNavigationState => {
         (isNil(featureFlag) ||
           Boolean(featureFlags?.[featureFlag as keyof FeatureFlags]))
     )
-  );
-
-  const isAllowed = flatten(allowedPages || []).some((allowedPage) =>
-    playlistsRoute.includes(allowedPage)
   );
 
   return {

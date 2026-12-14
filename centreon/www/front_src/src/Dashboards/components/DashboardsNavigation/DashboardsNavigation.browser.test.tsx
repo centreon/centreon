@@ -37,14 +37,14 @@ const playlistsModule = (featureFlag?: string): FederatedModule => ({
 interface InitializeProps {
   component: ReactElement;
   featureFlags?: Record<string, boolean>;
-  isAllowed?: boolean;
+  allowedPage?: string;
   modules?: Array<FederatedModule>;
 }
 
 const initialize = ({
   component,
   featureFlags = {},
-  isAllowed = true,
+  allowedPage = '/home/dashboards',
   modules = [playlistsModule()]
 }: InitializeProps): void => {
   const store = createStore();
@@ -55,9 +55,7 @@ const initialize = ({
     isCloudPlatform: false
   });
   store.set(navigationAtom, {
-    result: isAllowed
-      ? [{ is_react: true, label: 'Dashboards', url: '/home/dashboards' }]
-      : [{ is_react: true, label: 'Resources', url: '/monitoring/resources' }],
+    result: [{ is_react: true, label: 'Page', url: allowedPage }],
     status: true
   });
 
@@ -128,8 +126,22 @@ describe('Dashboards library playlists button', () => {
     expect(screen.getByRole('button', { name: labelPlaylists })).toBeVisible();
   });
 
+  it('is hidden when only a page whose path starts the same is allowed', () => {
+    initialize({
+      allowedPage: '/home/dashboard',
+      component: <PlaylistsButton />
+    });
+
+    expect(
+      screen.queryByRole('button', { name: labelPlaylists })
+    ).not.toBeInTheDocument();
+  });
+
   it('is hidden when the user is not allowed to see the playlists page', () => {
-    initialize({ component: <PlaylistsButton />, isAllowed: false });
+    initialize({
+      allowedPage: '/monitoring/resources',
+      component: <PlaylistsButton />
+    });
 
     expect(
       screen.queryByRole('button', { name: labelPlaylists })
