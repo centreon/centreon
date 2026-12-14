@@ -7,7 +7,12 @@ import { type Layout, LayoutItem, ReactGridLayout } from 'react-grid-layout';
 import { ParentSize, useMemoComponent } from '..';
 import { isResizingItemAtom } from './atoms';
 import { useDashboardLayoutStyles } from './Dashboard.styles';
-import { getColumnsFromScreenSize, getLayout, rowHeight } from './utils';
+import {
+  getColumnsFromScreenSize,
+  getLayout,
+  gridPadding,
+  rowHeight
+} from './utils';
 import 'react-grid-layout/css/styles.css';
 
 interface DashboardLayoutProps<T> {
@@ -79,7 +84,12 @@ const DashboardLayout = <T extends LayoutItem>({
           {({ width }): ReactElement => (
             <Box className={classes.container}>
               <ReactGridLayout
-                gridConfig={{ cols: columns, margin: [12, 12], rowHeight }}
+                gridConfig={{
+                  cols: columns,
+                  containerPadding: [gridPadding, gridPadding],
+                  margin: [12, 12],
+                  rowHeight
+                }}
                 layout={currentLayout}
                 onLayoutChange={changeLayout}
                 onResizeStart={startResize}

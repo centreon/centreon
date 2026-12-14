@@ -120,20 +120,21 @@ export const useDashboardLayoutStyles = makeStyles<boolean>()(
       height: '100%',
       position: 'relative'
     },
-    // Outlines the grid while editing. The border is always there,
-    // transparent at rest, so that toggling edition does not shift the layout.
+    // Outlines the grid while editing, around the widgets: an outline, which
+    // takes no room, so that toggling edition does not move them.
     editZone: {
-      border: '1px dashed transparent',
       borderRadius: theme.spacing(1),
+      outline: '1px dashed transparent',
+      outlineOffset: '-1px',
       overflowX: 'hidden',
       overflowY: 'auto',
-      transition: theme.transitions.create('border-color', {
+      transition: theme.transitions.create('outline-color', {
         duration: 150,
         easing: theme.transitions.easing.easeOut
       })
     },
     editZoneActive: {
-      borderColor: theme.palette.primary.main
+      outlineColor: theme.palette.primary.main
     }
   })
 );
