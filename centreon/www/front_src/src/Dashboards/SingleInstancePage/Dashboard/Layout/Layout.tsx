@@ -114,6 +114,7 @@ const PanelsLayout = ({
                               ? getLinkToResourceStatusPage(data, name, options)
                               : undefined
                           }
+                          name={name}
                           pageType={getPageType(data)}
                           setRefreshCount={setRefreshCount}
                         />

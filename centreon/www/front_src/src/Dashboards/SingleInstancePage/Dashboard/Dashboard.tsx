@@ -18,7 +18,7 @@ import { PageLayout } from '@centreon/ui/components';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { inc } from 'ramda';
-import { type ReactElement, useEffect, useState } from 'react';
+import { type ReactElement, useEffect } from 'react';
 
 import { type Dashboard as DashboardType, resource } from '../../api/models';
 import { isSharesOpenAtom } from '../../atoms';
@@ -35,6 +35,7 @@ import DeleteWidgetModal from './components/DeleteWidgetModal';
 import { useDashboardStyles } from './Dashboard.styles';
 import { useCanEditProperties } from './hooks/useCanEditDashboard';
 import useDashboardDetails, { routerParams } from './hooks/useDashboardDetails';
+import { useFullscreen } from './hooks/useFullscreen';
 import Layout from './Layout';
 
 const Dashboard = (): ReactElement => {
@@ -56,29 +57,7 @@ const Dashboard = (): ReactElement => {
 
   const { canEdit } = useCanEditProperties();
 
-  const [isFullscreen, setIsFullscreen] = useState(
-    Boolean(document.fullscreenElement)
-  );
-
-  useEffect(() => {
-    const onFullscreenChange = (): void => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
-
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-
-    return () =>
-      document.removeEventListener('fullscreenchange', onFullscreenChange);
-  }, []);
-
-  const toggleFullscreen = (): void => {
-    if (document.fullscreenElement) {
-      document.exitFullscreen?.();
-
-      return;
-    }
-    document.getElementById('page')?.requestFullscreen?.();
-  };
+  const { isFullscreen, toggleFullscreen } = useFullscreen('page');
 
   const refreshIframes = () => {
     const iframes = document.querySelectorAll(
@@ -197,20 +176,22 @@ const Dashboard = (): ReactElement => {
                   >
                     <SettingsIcon fontSize="small" />
                   </MuiIconButton>
-                  <MuiIconButton
-                    aria-label="fullscreen"
-                    className={classes.headerActionButton}
-                    data-testid="fullscreen"
-                    onClick={toggleFullscreen}
-                    size="small"
-                  >
-                    {isFullscreen ? (
-                      <FullscreenExitIcon fontSize="small" />
-                    ) : (
-                      <FullscreenIcon fontSize="small" />
-                    )}
-                  </MuiIconButton>
                 </>
+              )}
+              {!isEditing && (
+                <MuiIconButton
+                  aria-label="fullscreen"
+                  className={classes.headerActionButton}
+                  data-testid="fullscreen"
+                  onClick={toggleFullscreen}
+                  size="small"
+                >
+                  {isFullscreen ? (
+                    <FullscreenExitIcon fontSize="small" />
+                  ) : (
+                    <FullscreenIcon fontSize="small" />
+                  )}
+                </MuiIconButton>
               )}
             </span>
             {canEdit && (
