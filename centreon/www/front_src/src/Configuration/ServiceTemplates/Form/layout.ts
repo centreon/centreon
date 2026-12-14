@@ -1,6 +1,10 @@
 import type { TFunction } from 'i18next';
 
-import { stackedColumns, twoColumnsFromNarrow } from '../../ResourceForm/grid';
+import {
+  stackedColumns,
+  twoColumnsFromNarrow,
+  twoColumnsFromWide
+} from '../../ResourceForm/grid';
 import {
   getPlacedBlockIds as getLayoutBlockIds,
   type LayoutNode,
@@ -28,7 +32,23 @@ export const layout: Array<LayoutSection> = [
   },
   {
     label: labelServiceMonitoringProperties,
-    nodes: []
+    nodes: [
+      {
+        // As a service's: the command on the left, over the parent template;
+        // the macros on the right.
+        className: twoColumnsFromWide,
+        columnSeparator: true,
+        columns: [
+          {
+            className: stackedColumns,
+            columns: ['checkCommand', 'templates'],
+            name: 'check-command-template'
+          },
+          'macros'
+        ],
+        name: 'check-command-layout'
+      }
+    ]
   },
   {
     label: labelRelations,

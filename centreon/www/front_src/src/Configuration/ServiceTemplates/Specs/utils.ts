@@ -105,8 +105,38 @@ const getGeneralInformationDetail = (id: number): Detail => ({
   is_locked: id === 3
 });
 
-// Service monitoring properties.
-const getMonitoringPropertiesDetail = (_id: number): Detail => ({});
+// Service monitoring properties. 1 has a parent, its own command, arguments
+// and macros: its own, a stored password (no value sent back) and one
+// inherited from its parent. 2 is partial: no parent, no command, the keys
+// left out (`skip_null_values`). 3 inherits everything from its parent 4.
+const getMonitoringPropertiesDetail = (id: number): Detail => {
+  if (id === 1) {
+    return {
+      check_options: {
+        args: ['80', '90'],
+        command: {
+          id: 9,
+          is_centreon_monitoring_agent: false,
+          name: 'check-centreon-cpu'
+        },
+        macros: [
+          { id: 1, is_password: false, name: 'WARNING', value: '80' },
+          { id: 2, is_password: true, name: 'API_TOKEN' },
+          {
+            id: 11,
+            is_password: false,
+            name: 'TIMEOUT',
+            parent: 'template',
+            value: '10'
+          }
+        ]
+      },
+      template: { id: 2, name: 'generic-service' }
+    };
+  }
+
+  return id === 3 ? { template: { id: 4, name: 'OS-Linux-SNMP-cpu' } } : {};
+};
 
 // Relations. Template 1 has every relation; 2 an empty list for each, no
 // severity nor graph template; 3 and 4 leave every key out
@@ -173,9 +203,17 @@ const getSelectorResponse = (
 // What each selector of the form answers, by endpoint. Each section fills in
 // its own lines.
 export const getFormSelectorResponses = (): Record<string, Detail> => ({
-  [serviceTemplateFormCommandsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormCommandsEndpoint]: getSelectorResponse([
+    { id: 8, name: 'check-centreon-ping' },
+    { id: 9, name: 'check-centreon-cpu' }
+  ]),
   [serviceTemplateFormTimePeriodsEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormServiceTemplatesEndpoint]: getSelectorResponse(),
+  // The route leaves the edited template and its descendants out: the
+  // mock answers the same whatever it is given.
+  [serviceTemplateFormServiceTemplatesEndpoint]: getSelectorResponse([
+    { id: 2, name: 'generic-service' },
+    { id: 4, name: 'OS-Linux-SNMP-cpu' }
+  ]),
   [serviceTemplateFormHostTemplatesEndpoint]: getSelectorResponse([
     { id: 11, name: 'OS-Linux-SNMP' },
     { id: 12, name: 'OS-Windows-SNMP' },
@@ -201,4 +239,24 @@ export const getFormSelectorResponses = (): Record<string, Detail> => ({
   [serviceTemplateFormContactsEndpoint]: getSelectorResponse(),
   [serviceTemplateFormContactGroupsEndpoint]: getSelectorResponse(),
   [serviceTemplateFormMediasEndpoint]: getSelectorResponse()
+});
+
+// What parent template 2 lends: its own macros, one it inherits and one of its
+// command. `skip_null_values` drops a null `parent`, `value` or `id`.
+export const getParentTemplateMacrosResponse = () => ({
+  '@type': 'ServiceTemplateMacrosOutput',
+  id: 2,
+  macros: [
+    { id: 31, is_password: false, name: 'TIMEOUT', value: '10' },
+    { id: 32, is_password: true, name: 'SNMP_COMMUNITY' },
+    {
+      id: 33,
+      is_password: false,
+      name: 'RETRIES',
+      parent: 'template',
+      value: '3'
+    },
+    { is_password: false, name: 'PORT', parent: 'command', value: '' }
+  ],
+  name: 'generic-service'
 });
