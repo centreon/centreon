@@ -127,7 +127,7 @@ jobs:
 
       - name: Detect relevant E2E specs
         id: list-features
-        uses: centreon/github-actions/cypress-e2e/test-list@7378a1060a2a1a031cf5ae46164d4795cbbd542d # MON-219734-cypress-run
+        uses: centreon/github-actions/cypress-e2e/test-list@cypress-e2e/v1
         with:
           module_name: ${{ inputs.module_name }}
           feature_directory: ${{ inputs.features_path }}
@@ -301,7 +301,7 @@ jobs:
         shell: bash
 
       - name: Cypress end-to-end testing
-        uses: centreon/github-actions/cypress-e2e/run@7378a1060a2a1a031cf5ae46164d4795cbbd542d # MON-219734-cypress-run
+        uses: centreon/github-actions/cypress-e2e/run@cypress-e2e/v1
         with:
           working_directory: ${{ inputs.module_name }}/tests/e2e
           feature: ${{ matrix.feature }}
@@ -364,7 +364,7 @@ jobs:
 
     steps:
       - name: Publish report
-        uses: centreon/github-actions/cypress-e2e/report@7378a1060a2a1a031cf5ae46164d4795cbbd542d # MON-219734-cypress-run
+        uses: centreon/github-actions/cypress-e2e/report@cypress-e2e/v1
         with:
           artifact_prefix: ${{ inputs.name }}-${{ inputs.os }}-${{ needs.cypress-e2e-test-list.outputs.db_id }}
           run_result: ${{ needs.cypress-e2e-test-run.result }}
