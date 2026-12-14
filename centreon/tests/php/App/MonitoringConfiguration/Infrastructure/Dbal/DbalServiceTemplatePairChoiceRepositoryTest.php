@@ -32,6 +32,7 @@ use App\MonitoringConfiguration\Infrastructure\Dbal\DbalServiceTemplatePairChoic
 use App\MonitoringConfiguration\Infrastructure\Dbal\ServiceTemplatePairChoiceTransformer;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
+use App\Shared\Domain\Repository\Paginator;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
@@ -72,13 +73,19 @@ final class DbalServiceTemplatePairChoiceRepositoryTest extends KernelTestCase
         $this->connection->insert('host_service_relation', ['hostgroup_hg_id' => (int) $this->connection->lastInsertId(), 'service_service_id' => $this->insertServiceTemplate("hg-{$this->tag}")]);
         $this->link($dbId, $this->insertServiceTemplate(null));
         $this->link($dbId, $this->insertServiceTemplate(''));
-        $this->link($this->insertHostTemplate(null), $this->insertServiceTemplate("{$this->tag}-y"));
-        $this->link($this->insertHostTemplate(''), $this->insertServiceTemplate("{$this->tag}-z"));
+        $this->link($dbId, $this->insertServiceTemplate('   '));
+        $this->link($this->insertHostTemplate(null), $this->insertServiceTemplate("{$this->tag}-x"));
+        $this->link($this->insertHostTemplate(''), $this->insertServiceTemplate("{$this->tag}-y"));
+        $this->link($this->insertHostTemplate('   '), $this->insertServiceTemplate("{$this->tag}-z"));
         $criteria = $this->search($this->tag);
+        $all = $this->repository->findAll($criteria);
+        $secondPage = $this->repository->findAll($criteria->withPagination(new Pagination(2, 2)));
 
-        self::assertSame(["db-{$this->tag} / Ping", "web-{$this->tag} / HTTP", "web-{$this->tag} / Ping"], $this->labels($this->repository->findAll($criteria)));
-        self::assertSame(["web-{$this->tag} / Ping"], $this->labels($this->repository->findAll($criteria->withPagination(new Pagination(2, 2)))));
-        self::assertSame(3, $this->repository->countAll($criteria->withPagination(new Pagination(2, 2))));
+        self::assertSame(["db-{$this->tag} / Ping", "web-{$this->tag} / HTTP", "web-{$this->tag} / Ping"], $this->labels($all));
+        self::assertNotInstanceOf(Paginator::class, $all);
+        self::assertSame(["web-{$this->tag} / Ping"], $this->labels($secondPage));
+        self::assertInstanceOf(Paginator::class, $secondPage);
+        self::assertSame(3, $secondPage->getTotalItems());
     }
 
     public function testTheSearchMatchesEitherNameAndTakesWildcardsLiterally(): void
