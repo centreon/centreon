@@ -33,7 +33,6 @@ use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
-use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
@@ -71,12 +70,11 @@ final readonly class DbalServiceChoiceRepository extends DbalRepository implemen
         Assert::stringNotEmpty($realTimeDatabaseName);
     }
 
-    public function findAll(ServiceChoiceCriteria $criteria): \IteratorAggregate&\Countable
+    public function findAll(ServiceChoiceCriteria $criteria): Collection
     {
         $qb = $this->matching($criteria);
         if (! $qb instanceof QueryBuilder) {
-            // Nothing granted, or an empty set of ids, gives an empty result that keeps the paginator envelope.
-            return $this->emptyResult($criteria, ServiceChoice::class);
+            return new Collection([], ServiceChoice::class);
         }
 
         $qb->select('h.host_id', 'h.host_name', 's.service_id', 's.service_description')
@@ -85,28 +83,24 @@ final readonly class DbalServiceChoiceRepository extends DbalRepository implemen
             ->addOrderBy('s.service_description')
             ->addOrderBy('s.service_id');
 
-        $pagination = $criteria->getPagination();
-        if (! $pagination instanceof Pagination) {
-            /** @var list<RowTypeAlias> $rows */
-            $rows = $qb->executeQuery()->fetchAllAssociative();
-
-            return $this->createServiceChoices($rows);
+        if (($pagination = $criteria->getPagination()) instanceof Pagination) {
+            $this->applyPagination($qb, $pagination);
         }
-
-        $this->applyPagination($qb, $pagination);
-
-        // total across all pages: countMatching clones $qb and strips its sort/pagination
-        $count = $this->countMatching($qb, 'COUNT(*)');
 
         /** @var list<RowTypeAlias> $rows */
         $rows = $qb->executeQuery()->fetchAllAssociative();
 
-        return new InMemoryPaginator(
-            items: $this->createServiceChoices($rows),
-            totalItems: $count,
-            currentPage: $pagination->page,
-            itemsPerPage: $pagination->itemsPerPage,
-        );
+        return $this->createServiceChoices($rows);
+    }
+
+    public function countAll(ServiceChoiceCriteria $criteria): int
+    {
+        $qb = $this->matching($criteria);
+        if (! $qb instanceof QueryBuilder) {
+            return 0;
+        }
+
+        return $this->countMatching($qb, 'COUNT(*)');
     }
 
     /**
