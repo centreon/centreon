@@ -44,7 +44,9 @@ export const useComputeYAxisMaxCharacters = ({
     },
     graphHeight,
     graphWidth,
-    isHorizontal
+    isHorizontal,
+    leftScale,
+    rightScale
   });
 
   // Always add a space in case the algorithm does not compute the displayed value in axis.

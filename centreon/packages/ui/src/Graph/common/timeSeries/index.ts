@@ -736,6 +736,18 @@ const registerSecondsUnitToNumeral = (): null => {
 
 registerSecondsUnitToNumeral();
 
+// One decimal, two significant digits below 1 so that a small value does not
+// round to 0.
+const getSignificantDecimalPlaces = (value: number): number => {
+  const absoluteValue = Math.abs(value);
+
+  if (equals(absoluteValue, 0) || absoluteValue >= 1) {
+    return 1;
+  }
+
+  return Math.min(4, Math.ceil(-Math.log10(absoluteValue)) + 1);
+};
+
 const getBase1024 = ({
   unit,
   base
@@ -961,6 +973,7 @@ export {
   bisectDate,
   formatMetricValue,
   formatMetricValueWithUnit,
+  getBase1024,
   getDates,
   getInvertedStackedLines,
   getLineData,
@@ -973,6 +986,7 @@ export {
   getMin,
   getNotInvertedStackedLines,
   getScale,
+  getSignificantDecimalPlaces,
   getSortedStackedLines,
   getStackedMetricValues,
   getTime,
