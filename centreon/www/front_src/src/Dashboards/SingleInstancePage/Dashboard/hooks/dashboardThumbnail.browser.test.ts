@@ -1,17 +1,45 @@
 import {
+  blurCanvas,
   captureDashboardThumbnail,
   getThumbnailArea,
+  getThumbnailSize,
   isNodeInThumbnail,
   thumbnailExcludeAttribute
 } from './dashboardThumbnail';
-
-const container = { height: 800, width: 1200 };
 
 const element = (html: string): Element => {
   const wrapper = document.createElement('div');
   wrapper.innerHTML = html;
 
   return wrapper.firstElementChild as Element;
+};
+
+// A canvas, black on its left half and white on its right half.
+const createHalfBlackCanvas = (): HTMLCanvasElement => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 60;
+  canvas.height = 30;
+  const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+  context.fillStyle = 'white';
+  context.fillRect(0, 0, 60, 30);
+  context.fillStyle = 'black';
+  context.fillRect(0, 0, 30, 30);
+
+  return canvas;
+};
+
+const getRed = (canvas: HTMLCanvasElement, x: number, y: number): number =>
+  (canvas.getContext('2d') as CanvasRenderingContext2D).getImageData(x, y, 1, 1)
+    .data[0];
+
+const toCanvas = async (blob: Blob): Promise<HTMLCanvasElement> => {
+  const image = await createImageBitmap(blob);
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  (canvas.getContext('2d') as CanvasRenderingContext2D).drawImage(image, 0, 0);
+
+  return canvas;
 };
 
 describe('Dashboard thumbnail', () => {
@@ -47,59 +75,62 @@ describe('Dashboard thumbnail', () => {
   });
 
   describe('getThumbnailArea', () => {
-    it('captures the top of the grid, at most in the card ratio, when there is no widget', () => {
-      expect(getThumbnailArea({ container, items: [] })).toEqual({
-        height: 800,
+    it('captures the top of the grid over its whole width, in the card ratio', () => {
+      expect(getThumbnailArea({ width: 1200 })).toEqual({
+        height: 900,
         left: 0,
         top: 0,
         width: 1200
       });
-      expect(
-        getThumbnailArea({ container: { height: 300, width: 1200 }, items: [] })
-      ).toEqual({ height: 300, left: 0, top: 0, width: 1200 });
     });
+  });
 
-    it('fits the placed widgets with a margin, lengthened downwards when too wide', () => {
-      expect(
-        getThumbnailArea({
-          container,
-          items: [
-            { height: 200, left: 8, top: 8, width: 584 },
-            { height: 200, left: 608, top: 8, width: 584 }
-          ]
-        })
-      ).toEqual({ height: 900, left: 0, top: 0, width: 1200 });
+  describe('getThumbnailSize', () => {
+    it('makes thumbnails at most 480px wide, in the card ratio', () => {
+      expect(getThumbnailSize({ width: 1200 })).toEqual({
+        height: 360,
+        width: 480
+      });
+      expect(getThumbnailSize({ width: 300 })).toEqual({
+        height: 225,
+        width: 300
+      });
     });
+  });
 
-    it('widens the area on both sides within the grid when it is too tall', () => {
-      expect(
-        getThumbnailArea({
-          container,
-          items: [{ height: 584, left: 408, top: 108, width: 184 }]
-        })
-      ).toEqual({ height: 600, left: 100, top: 100, width: 800 });
-    });
+  describe('blurCanvas', () => {
+    [true, false].forEach((supportsFilter) => {
+      it(`blurs the picture ${supportsFilter ? 'with a canvas filter' : 'by downscaling it, without canvas filters'}`, () => {
+        const blurred = blurCanvas(createHalfBlackCanvas(), supportsFilter);
 
-    it('keeps the widened area within the grid', () => {
-      expect(
-        getThumbnailArea({
-          container,
-          items: [{ height: 584, left: 8, top: 8, width: 184 }]
-        })
-      ).toEqual({ height: 600, left: 0, top: 0, width: 800 });
+        expect([blurred.width, blurred.height]).toEqual([60, 30]);
+        // The edge between black and white is no longer sharp.
+        expect(getRed(blurred, 29, 15)).toBeGreaterThan(0);
+        expect(getRed(blurred, 30, 15)).toBeLessThan(255);
+      });
     });
   });
 
   describe('captureDashboardThumbnail', () => {
-    it('captures the placed widgets only, without their chrome', async () => {
+    it('captures nothing when there is no grid', async () => {
+      expect(
+        await captureDashboardThumbnail({
+          backgroundColor: 'white',
+          grid: null
+        })
+      ).toBeNull();
+    });
+
+    it('captures a small blurred picture of the first screen, without the widget chrome', async () => {
       const grid = document.createElement('div');
       grid.className = 'react-grid-layout';
       grid.style.cssText =
-        'position: relative; width: 1200px; height: 800px; background: white';
+        'position: relative; width: 1200px; height: 2000px; background: white';
       grid.innerHTML = `
-        <div class="react-grid-item" style="position: absolute; left: 408px; top: 108px; width: 184px; height: 584px; background: rgb(0, 0, 255)">
-          <div ${thumbnailExcludeAttribute} style="position: absolute; right: 0; top: 0; width: 40px; height: 40px; background: rgb(255, 0, 0)"></div>
-        </div>`;
+        <div class="react-grid-item" style="position: absolute; left: 0; top: 0; width: 600px; height: 450px; background: rgb(0, 0, 255)">
+          <div ${thumbnailExcludeAttribute} style="position: absolute; right: 0; top: 0; width: 200px; height: 200px; background: rgb(255, 0, 0)"></div>
+        </div>
+        <div class="react-grid-item" style="position: absolute; left: 0; top: 1500px; width: 1200px; height: 400px; background: rgb(0, 128, 0)"></div>`;
       document.body.appendChild(grid);
 
       const blob = await captureDashboardThumbnail({
@@ -108,31 +139,23 @@ describe('Dashboard thumbnail', () => {
       });
       grid.remove();
 
-      const image = await createImageBitmap(blob as Blob);
-      const canvas = document.createElement('canvas');
-      canvas.width = image.width;
-      canvas.height = image.height;
-      const context = canvas.getContext('2d') as CanvasRenderingContext2D;
-      context.drawImage(image, 0, 0);
-
-      const scale = image.width / 800;
+      const picture = await toCanvas(blob as Blob);
       const pixel = (x: number, y: number): Array<number> =>
         Array.from(
-          context.getImageData(
-            Math.round(x * scale),
-            Math.round(y * scale),
+          (picture.getContext('2d') as CanvasRenderingContext2D).getImageData(
+            x,
+            y,
             1,
             1
           ).data
         ).slice(0, 3);
 
-      // The 800×600 area around the widget, at the card ratio.
-      expect(image.width / image.height).toBeCloseTo(4 / 3, 2);
-      // The widget, then the place of its chrome, drawn as the widget.
-      expect(pixel(400, 300)).toEqual([0, 0, 255]);
-      expect(pixel(480, 30)).toEqual([0, 0, 255]);
-      // The background around it.
-      expect(pixel(100, 300)).toEqual([255, 255, 255]);
+      expect([picture.width, picture.height]).toEqual([480, 360]);
+      // The widget, with no trace of its chrome (top right of it).
+      expect(pixel(120, 90)).toEqual([0, 0, 255]);
+      expect(pixel(220, 30)).toEqual([0, 0, 255]);
+      // The background, and nothing of the widget below the first screen.
+      expect(pixel(400, 300)).toEqual([255, 255, 255]);
     });
   });
 });

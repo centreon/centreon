@@ -1,5 +1,4 @@
-import { toBlob } from 'html-to-image';
-import { isEmpty } from 'ramda';
+import { toCanvas } from 'html-to-image';
 
 // Set on the widget chrome (overlay, menus) to leave it out of thumbnails.
 export const thumbnailExcludeAttribute = 'data-thumbnail-exclude';
@@ -10,10 +9,13 @@ const excludedSelectors = [
   '.react-grid-placeholder'
 ];
 
-// The library cards show thumbnails in 4:3.
+// The library cards show thumbnails in 4:3, at most 480px wide, blurred:
+// the layout of the dashboard is recognizable, not its details.
 const thumbnailRatio = 4 / 3;
-const thumbnailPadding = 8;
-const maxThumbnailWidth = 1024;
+const maxThumbnailWidth = 480;
+const blurRadius = 2;
+// Without canvas filters: drawn this many times smaller, then enlarged.
+const fallbackDownscale = 6;
 
 export interface Area {
   height: number;
@@ -22,106 +24,106 @@ export interface Area {
   width: number;
 }
 
+interface Size {
+  height: number;
+  width: number;
+}
+
 // Whether a node is drawn in the thumbnail: the widget chrome is not.
 export const isNodeInThumbnail = (node: Node): boolean =>
   !(node instanceof Element) ||
   !excludedSelectors.some((selector) => node.matches(selector));
 
-interface GetThumbnailAreaProps {
-  container: Pick<Area, 'height' | 'width'>;
-  items: Array<Area>;
-}
+// The first screen of the dashboard: the top of the grid, over its whole
+// width, in the card ratio.
+export const getThumbnailArea = ({ width }: { width: number }): Area => ({
+  height: width / thumbnailRatio,
+  left: 0,
+  top: 0,
+  width
+});
 
-// The area of the grid to capture, relative to it: the placed widgets with
-// a small margin, widened or lengthened towards the card ratio.
-export const getThumbnailArea = ({
-  container,
-  items
-}: GetThumbnailAreaProps): Area => {
-  if (isEmpty(items)) {
-    return {
-      height: Math.min(container.height, container.width / thumbnailRatio),
-      left: 0,
-      top: 0,
-      width: container.width
-    };
-  }
-
-  const left = Math.max(
-    0,
-    Math.min(...items.map((item) => item.left)) - thumbnailPadding
-  );
-  const top = Math.max(
-    0,
-    Math.min(...items.map((item) => item.top)) - thumbnailPadding
-  );
-  const right = Math.min(
-    container.width,
-    Math.max(...items.map((item) => item.left + item.width)) + thumbnailPadding
-  );
-  const bottom =
-    Math.max(...items.map((item) => item.top + item.height)) + thumbnailPadding;
-
-  const width = right - left;
-  const height = bottom - top;
-
-  // Too wide: lengthen downwards, on the background.
-  if (width / height > thumbnailRatio) {
-    return { height: width / thumbnailRatio, left, top, width };
-  }
-
-  // Too tall: widen on both sides, within the grid.
-  const wantedWidth = height * thumbnailRatio;
-  const grownRight = Math.min(
-    container.width,
-    Math.max(0, left - (wantedWidth - width) / 2) + wantedWidth
-  );
-  const grownLeft = Math.max(0, grownRight - wantedWidth);
-
-  return { height, left: grownLeft, top, width: grownRight - grownLeft };
-};
-
-const getRelativeArea = (element: Element, container: DOMRect): Area => {
-  const { height, left, top, width } = element.getBoundingClientRect();
+export const getThumbnailSize = ({ width }: { width: number }): Size => {
+  const thumbnailWidth = Math.min(width, maxThumbnailWidth);
 
   return {
-    height,
-    left: left - container.left,
-    top: top - container.top,
-    width
+    height: Math.round(thumbnailWidth / thumbnailRatio),
+    width: Math.round(thumbnailWidth)
   };
 };
 
+const createCanvas = ({ height, width }: Size): HTMLCanvasElement => {
+  const canvas = document.createElement('canvas');
+  canvas.height = height;
+  canvas.width = width;
+
+  return canvas;
+};
+
+export const blurCanvas = (
+  source: HTMLCanvasElement,
+  supportsFilter = 'filter' in CanvasRenderingContext2D.prototype
+): HTMLCanvasElement => {
+  const canvas = createCanvas(source);
+  const context = canvas.getContext('2d');
+
+  if (!context) {
+    return source;
+  }
+
+  if (supportsFilter) {
+    context.filter = `blur(${blurRadius}px)`;
+    context.drawImage(source, 0, 0);
+
+    return canvas;
+  }
+
+  const small = createCanvas({
+    height: Math.max(1, Math.round(source.height / fallbackDownscale)),
+    width: Math.max(1, Math.round(source.width / fallbackDownscale))
+  });
+  small.getContext('2d')?.drawImage(source, 0, 0, small.width, small.height);
+
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(small, 0, 0, canvas.width, canvas.height);
+
+  return canvas;
+};
+
+const toPngBlob = (canvas: HTMLCanvasElement): Promise<Blob | null> =>
+  new Promise((resolve) => {
+    canvas.toBlob(resolve, 'image/png');
+  });
+
 interface CaptureDashboardThumbnailProps {
   backgroundColor: string;
-  grid: HTMLElement;
+  grid: HTMLElement | null;
 }
 
-// A picture of the placed widgets of the grid, without their chrome.
-export const captureDashboardThumbnail = ({
+// A small, blurred picture of the first screen of the grid, without the
+// widget chrome. Null when there is no grid to capture.
+export const captureDashboardThumbnail = async ({
   backgroundColor,
   grid
 }: CaptureDashboardThumbnailProps): Promise<Blob | null> => {
-  const gridBox = grid.getBoundingClientRect();
-  const items = Array.from(
-    grid.querySelectorAll('.react-grid-item:not(.react-grid-placeholder)')
-  ).map((item) => getRelativeArea(item, gridBox));
+  const width = grid?.getBoundingClientRect().width ?? 0;
 
-  const area = getThumbnailArea({ container: gridBox, items });
+  if (!grid || width <= 0) {
+    return null;
+  }
 
-  return toBlob(grid, {
+  const area = getThumbnailArea({ width });
+  const size = getThumbnailSize({ width });
+
+  const picture = await toCanvas(grid, {
     backgroundColor,
     filter: isNodeInThumbnail,
     height: area.height,
-    pixelRatio: Math.min(
-      window.devicePixelRatio || 1,
-      maxThumbnailWidth / area.width
-    ),
+    pixelRatio: size.width / area.width,
     skipFonts: true,
-    style: {
-      transform: `translate(${-area.left}px, ${-area.top}px)`,
-      transformOrigin: 'top left'
-    },
     width: area.width
   });
+
+  return toPngBlob(blurCanvas(picture));
 };

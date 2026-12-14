@@ -120,17 +120,24 @@ const useSaveDashboard = (): UseSaveDashboardState => {
 
     dataToFormData({ formData, panels: formatPanelsToAPI(dashboard.layout) });
 
-    const grid = document.querySelector('.react-grid-layout') as HTMLElement;
+    const grid = document.querySelector<HTMLElement>('.react-grid-layout');
 
     captureDashboardThumbnail({
       backgroundColor: theme.palette.background.default,
       grid
     })
       .then((blob) => {
+        if (!blob) {
+          return;
+        }
+
         formData.append('thumbnail_data', blob, `dashboard-${dashboardId}.png`);
         formData.append('thumbnail[directory]', 'dashboards');
         formData.append('thumbnail[name]', `dashboard-${dashboardId}.png`);
       })
+      // The dashboard is saved without a new thumbnail when it cannot be
+      // captured.
+      .catch(() => undefined)
       .finally(() => {
         mutateAsync({
           payload: formData
