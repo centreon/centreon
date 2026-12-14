@@ -108,8 +108,33 @@ const getGeneralInformationDetail = (id: number): Detail => ({
 // Service monitoring properties.
 const getMonitoringPropertiesDetail = (_id: number): Detail => ({});
 
-// Relations.
-const getRelationsDetail = (_id: number): Detail => ({});
+// Relations. Template 1 has every relation; 2 an empty list for each, no
+// severity nor graph template; 3 and 4 leave every key out
+// (`skip_null_values`), and open on none.
+const getRelationsDetail = (id: number): Detail => {
+  if (id === 1) {
+    return {
+      categories: [{ id: 3, name: 'Web' }],
+      graph_template: { id: 7, name: 'CPU' },
+      host_templates: [
+        { id: 11, name: 'OS-Linux-SNMP' },
+        { id: 12, name: 'OS-Windows-SNMP' }
+      ],
+      severity: { id: 1, level: 2, name: 'Major' },
+      traps: [{ id: 21, name: 'linkDown', vendor: { id: 3, name: 'Generic' } }]
+    };
+  }
+
+  return id === 2
+    ? {
+        categories: [],
+        graph_template: null,
+        host_templates: [],
+        severity: null,
+        traps: []
+      }
+    : {};
+};
 
 // Monitoring engine / Scheduling options.
 const getSchedulingDetail = (_id: number): Detail => ({});
@@ -151,11 +176,28 @@ export const getFormSelectorResponses = (): Record<string, Detail> => ({
   [serviceTemplateFormCommandsEndpoint]: getSelectorResponse(),
   [serviceTemplateFormTimePeriodsEndpoint]: getSelectorResponse(),
   [serviceTemplateFormServiceTemplatesEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormHostTemplatesEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormServiceCategoriesEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormServiceSeveritiesEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormGraphTemplatesEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormTrapsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormHostTemplatesEndpoint]: getSelectorResponse([
+    { id: 11, name: 'OS-Linux-SNMP' },
+    { id: 12, name: 'OS-Windows-SNMP' },
+    { id: 13, name: 'App-DB-MySQL' }
+  ]),
+  [serviceTemplateFormServiceCategoriesEndpoint]: getSelectorResponse([
+    { id: 3, name: 'Web' },
+    { id: 4, name: 'Database' }
+  ]),
+  [serviceTemplateFormServiceSeveritiesEndpoint]: getSelectorResponse([
+    { id: 1, level: 2, name: 'Major' },
+    { id: 2, level: 1, name: 'Critical' }
+  ]),
+  [serviceTemplateFormGraphTemplatesEndpoint]: getSelectorResponse([
+    { id: 7, name: 'CPU' },
+    { id: 8, name: 'Memory' }
+  ]),
+  // The vendor apart, as the services trap selector sends it.
+  [serviceTemplateFormTrapsEndpoint]: getSelectorResponse([
+    { id: 21, name: 'linkDown', vendor: { id: 3, name: 'Generic' } },
+    { id: 22, name: 'linkUp', vendor: { id: 3, name: 'Generic' } }
+  ]),
   [serviceTemplateFormContactsEndpoint]: getSelectorResponse(),
   [serviceTemplateFormContactGroupsEndpoint]: getSelectorResponse(),
   [serviceTemplateFormMediasEndpoint]: getSelectorResponse()
