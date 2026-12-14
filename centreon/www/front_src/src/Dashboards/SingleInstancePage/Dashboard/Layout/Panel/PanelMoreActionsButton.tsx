@@ -7,6 +7,7 @@ import { useAtom, useSetAtom } from 'jotai';
 import { equals } from 'ramda';
 import { type MouseEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useHref } from 'react-router';
 
 import { duplicatePanelDerivedAtom, isEditingAtom } from '../../atoms';
 import useResetDashboardFromSavedState from '../../hooks/useResetDashboardFromSavedState';
@@ -64,9 +65,12 @@ const PanelMoreActionsButton = ({
 
   const page = t(pageType || labelResourcesStatus);
 
+  // With the base path of the app, as a router link would have it.
+  const resourceStatusHref = useHref(linkToResourceStatus ?? '');
+
   const openResourceStatus = (): void => {
     changeViewMode?.();
-    window.open(linkToResourceStatus, '_blank', 'noopener,noreferrer');
+    window.open(resourceStatusHref, '_blank', 'noopener,noreferrer');
     closeMoreActions();
   };
 

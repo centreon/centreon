@@ -25,6 +25,7 @@ const linkToResourceStatus = '/monitoring/resources?filter=host';
 const url = 'https://docs.centreon.com/';
 
 interface InitializeProps {
+  basename?: string;
   canEdit?: boolean;
   changeViewMode?: () => void;
   link?: string;
@@ -33,6 +34,7 @@ interface InitializeProps {
 }
 
 const initialize = ({
+  basename,
   canEdit = false,
   changeViewMode,
   link,
@@ -59,7 +61,10 @@ const initialize = ({
 
   render(
     <TestQueryProvider>
-      <MemoryRouter>
+      <MemoryRouter
+        basename={basename}
+        initialEntries={[`${basename ?? ''}/home/dashboards/library/1`]}
+      >
         <Provider store={store}>
           <PanelMoreActionsButton
             changeViewMode={changeViewMode}
@@ -133,6 +138,22 @@ describe('Widget more actions', () => {
     expect(changeViewMode).toHaveBeenCalled();
     expect(open).toHaveBeenCalledWith(
       linkToResourceStatus,
+      '_blank',
+      'noopener,noreferrer'
+    );
+  });
+
+  it('opens Resources Status under the base path of the app', async () => {
+    const open = rs.spyOn(window, 'open').mockImplementation(() => null);
+    initialize({ basename: '/centreon', link: linkToResourceStatus });
+
+    await openMenu();
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: labelSeeMoreOnResourcesStatus })
+    );
+
+    expect(open).toHaveBeenCalledWith(
+      `/centreon${linkToResourceStatus}`,
       '_blank',
       'noopener,noreferrer'
     );
