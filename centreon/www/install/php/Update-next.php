@@ -128,7 +128,23 @@ $cleanHostSnmpVersions = function () use ($pearDB, &$errorMessage, $version): vo
     $errorMessage = 'Unable to reset the invalid SNMP versions of hosts and host templates';
     LoggerUpgrade::create()->info($version, 'Resetting the invalid SNMP versions of hosts and host templates to NULL');
 
-    $updatedRows = $pearDB->update(
+    /** @var array<int|string, string> $invalidVersions */
+    $invalidVersions = $pearDB->fetchAllKeyValue(
+        <<<'SQL'
+            SELECT `host_id`, `host_snmp_version`
+            FROM `host`
+            WHERE `host_snmp_version` IS NOT NULL
+                AND BINARY `host_snmp_version` NOT IN ('1', '2c', '3')
+            SQL
+    );
+
+    if ($invalidVersions === []) {
+        LoggerUpgrade::create()->info($version, 'No invalid SNMP version on hosts and host templates');
+
+        return;
+    }
+
+    $pearDB->update(
         <<<'SQL'
             UPDATE `host`
             SET `host_snmp_version` = NULL
@@ -137,7 +153,18 @@ $cleanHostSnmpVersions = function () use ($pearDB, &$errorMessage, $version): vo
             SQL
     );
 
-    LoggerUpgrade::create()->info($version, "Reset the SNMP version of {$updatedRows} hosts and host templates");
+    LoggerUpgrade::create()->warning(
+        $version,
+        sprintf(
+            'Reset %d invalid SNMP versions of hosts and host templates to NULL (host_id => previous value: [%s])',
+            count($invalidVersions),
+            implode(', ', array_map(
+                static fn (int|string $id, string $snmpVersion): string => sprintf("%d => '%s'", $id, $snmpVersion),
+                array_keys($invalidVersions),
+                $invalidVersions
+            ))
+        )
+    );
 };
 
 try {
