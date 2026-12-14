@@ -23,6 +23,9 @@ export const useDashboardsPageStyles = makeStyles()((theme) => ({
     justifyContent: 'space-between',
     paddingBottom: theme.spacing(1)
   },
+  page: {
+    backgroundColor: theme.palette.background.paper
+  },
   titleDescription: {
     color: theme.palette.header.page.description,
     fontSize: '14px'

@@ -72,6 +72,9 @@ export const useDashboardStyles = makeStyles()((theme) => ({
     gap: theme.spacing(1.5),
     minWidth: 0
   },
+  page: {
+    backgroundColor: theme.palette.background.paper
+  },
   quickAccess: {
     display: 'flex',
     flexShrink: 0

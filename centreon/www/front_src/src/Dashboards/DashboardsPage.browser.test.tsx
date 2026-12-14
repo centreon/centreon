@@ -245,4 +245,14 @@ describe('Dashboards library height', () => {
     expect(search.left).toBeGreaterThan(leftGroup.right);
     expect(search.right).toBeLessThan(pagination.left);
   });
+
+  it('lays the library on the paper background', async () => {
+    initialize({ height: 900, viewMode: ViewMode.Cards, width: 1440 });
+
+    expect(await screen.findByText('Dashboard 30')).toBeInTheDocument();
+    expect(
+      getComputedStyle(document.querySelector('#page') as HTMLElement)
+        .backgroundColor
+    ).toBe('rgb(255, 255, 255)');
+  });
 });

@@ -22,7 +22,7 @@ const DashboardsPage = (): ReactElement => {
   const { classes } = useDashboardsPageStyles();
 
   return (
-    <PageLayout>
+    <PageLayout className={classes.page}>
       <PageLayout.Header>
         <div className={classes.headerRow}>
           <div className={classes.titleGroup}>

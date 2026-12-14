@@ -106,7 +106,7 @@ const Dashboard = (): ReactElement => {
   }, []);
 
   return (
-    <PageLayout>
+    <PageLayout className={classes.page}>
       <PageLayout.Header>
         <div className={classes.headerRow}>
           <div className={classes.headerStart}>
