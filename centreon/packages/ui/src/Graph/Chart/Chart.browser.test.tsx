@@ -468,6 +468,27 @@ describe('Line chart', () => {
       expect(element('[data-display-side="true"]')).toBeInTheDocument();
       expect(element('[data-as-list="true"]')).toBeInTheDocument();
     });
+
+    it('keeps the significant decimals of the values below 1', async () => {
+      initialize({
+        data: {
+          ...dataLastDay,
+          metrics: dataLastDay.metrics.map((metric) => {
+            if (equals(metric.metric, 'hitratio')) {
+              return { ...metric, minimum_value: 0.42 };
+            }
+
+            return equals(metric.metric, 'connTime')
+              ? { ...metric, minimum_value: 0.05, unit: '' }
+              : metric;
+          })
+        }
+      });
+
+      await expectTextVisible('Min: 0.42');
+      await expectTextVisible('Min: 0.05');
+      await expectTextVisible('Max: 88');
+    });
   });
 
   describe('Axis', () => {
