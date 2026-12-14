@@ -11,12 +11,22 @@ export const useActionsStyles = makeStyles()((theme) => ({
   },
   // Centered on the whole toolbar, pagination included: positioned against
   // the library container. Narrower when the toolbar is, to stay clear of
-  // the side groups.
+  // the side groups, and back in the flow of the toolbar when it is small.
   filter: {
+    '@container (max-width: 900px)': {
+      flex: 1,
+      left: 'auto',
+      marginLeft: theme.spacing(2),
+      maxWidth: theme.spacing(70),
+      position: 'static',
+      transform: 'none',
+      width: 'auto'
+    },
     '& .MuiInputBase-root': {
       height: theme.spacing(4)
     },
     left: '50%',
+    minWidth: theme.spacing(30),
     position: 'absolute',
     transform: 'translateX(-50%)',
     width: `min(${theme.spacing(70)}, calc(100% - ${theme.spacing(90)}))`

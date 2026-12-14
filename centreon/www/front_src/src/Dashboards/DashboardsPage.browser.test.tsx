@@ -214,7 +214,7 @@ describe('Dashboards library height', () => {
     expect(listing).toBeVisible();
   });
 
-  [1440, 1920].forEach((width) => {
+  [1280, 1440, 1920].forEach((width) => {
     it(`centers the search on the toolbar at ${width}px`, async () => {
       initialize({ height: 900, viewMode: ViewMode.Cards, width });
 
@@ -254,5 +254,47 @@ describe('Dashboards library height', () => {
       getComputedStyle(document.querySelector('#page') as HTMLElement)
         .backgroundColor
     ).toBe('rgb(255, 255, 255)');
+  });
+
+  const overlaps = (first: DOMRect, second: DOMRect): boolean =>
+    first.left < second.right &&
+    second.left < first.right &&
+    first.top < second.bottom &&
+    second.top < first.bottom;
+
+  it('keeps the toolbar usable on a narrow page', async () => {
+    initialize({ height: 800, viewMode: ViewMode.Cards, width: 800 });
+
+    expect(await screen.findByText('Dashboard 30')).toBeInTheDocument();
+
+    const search = getSearchField().getBoundingClientRect();
+    const leftGroup = (
+      screen.getByTestId('create-dashboard').parentElement as HTMLElement
+    ).getBoundingClientRect();
+    const pagination = screen.getByText(/of 30/).getBoundingClientRect();
+
+    expect(search.width).toBeGreaterThanOrEqual(200);
+    expect(overlaps(search, leftGroup)).toBe(false);
+    expect(overlaps(search, pagination)).toBe(false);
+  });
+
+  [
+    { columns: 5, width: 1440 },
+    { columns: 3, width: 800 }
+  ].forEach(({ columns, width }) => {
+    it(`displays ${columns} cards per row at ${width}px`, async () => {
+      initialize({ height: 800, viewMode: ViewMode.Cards, width });
+
+      expect(await screen.findByText('Dashboard 30')).toBeInTheDocument();
+
+      const cards = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-item-title]')
+      );
+      const firstRowTop = cards[0].getBoundingClientRect().top;
+
+      expect(
+        cards.filter((card) => card.getBoundingClientRect().top === firstRowTop)
+      ).toHaveLength(columns);
+    });
   });
 });

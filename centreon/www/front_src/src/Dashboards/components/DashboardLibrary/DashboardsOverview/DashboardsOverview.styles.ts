@@ -5,6 +5,8 @@ export const useStyles = makeStyles()((theme) => ({
   // spacing, its toolbar is 12px below the header divider, as a dashboard
   // grid; with the body padding, 20px are left below.
   container: {
+    // The toolbar adapts to the width of the library.
+    containerType: 'inline-size',
     marginBottom: theme.spacing(1),
     minHeight: 0,
     overflow: 'hidden',
