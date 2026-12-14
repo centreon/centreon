@@ -90,7 +90,8 @@ describe('Dashboard', () => {
       expect(panel1.width).toBeGreaterThan(0);
       expect(panel3.top).toBe(panel1.top);
       expect(panel3.left).toBeGreaterThan(panel1.right);
-      expect(panel3.width).toBe(panel1.width);
+      // Each edge is rounded on its own: equal spans may differ by 1px.
+      expect(Math.abs(panel3.width - panel1.width)).toBeLessThanOrEqual(1);
       expect(panel3.height).toBeGreaterThan(panel1.height);
     });
 

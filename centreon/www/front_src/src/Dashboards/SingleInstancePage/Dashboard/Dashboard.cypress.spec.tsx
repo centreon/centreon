@@ -65,6 +65,7 @@ import {
   labelManualRefreshOnly,
   labelMoreActions,
   labelPleaseContactYourAdministrator,
+  labelRefresh,
   labelSave,
   labelTitle,
   labelViewProperties,
@@ -190,6 +191,21 @@ const checkElement = ({ isExpanded, content }: CheckElement) => {
   cy.findByRole('dialog').as('modal');
 
   cy.get('@modal').contains(content, { timeout: 120000 });
+};
+
+// The "See more" links live in the widget menu and open a new tab.
+const openSeeMoreFromWidgetMenu = ({
+  index,
+  label
+}: {
+  index: number;
+  label: string;
+}): void => {
+  cy.window().then((win) => {
+    cy.stub(win, 'open').as('windowOpen');
+  });
+  cy.findAllByLabelText(labelMoreActions).eq(index).click();
+  cy.findByRole('menuitem', { name: label }).click();
 };
 
 const takeSnapshot = ({ widgetName, titleSnapshot }: TakeSnapshot) => {
@@ -647,8 +663,7 @@ describe('Dashboard', () => {
         const widgetName = widget.moduleName;
 
         cy.findByLabelText(widgetName)
-          .parentsUntil('[data-can-move="false"]')
-          .last()
+          .closest('.MuiCard-root')
           .as('header')
           .scrollIntoView();
         waitWidgetData({ isExpanded: false, widgetName });
@@ -821,9 +836,8 @@ describe('Dashboard', () => {
 
       cy.findByLabelText(labelEditDashboard).click();
 
-      cy.get('[data-can-move="true"]')
+      cy.get('.react-grid-item .MuiCard-root')
         .eq(0)
-        .parent()
         .should('have.css', 'height')
         .and('equal', '216px');
 
@@ -834,9 +848,8 @@ describe('Dashboard', () => {
         .realMouseMove(-70, -70)
         .realMouseUp();
 
-      cy.get('[data-can-move="true"]')
+      cy.get('.react-grid-item .MuiCard-root')
         .eq(0)
-        .parent()
         .should('have.css', 'height');
 
       cy.findAllByLabelText(labelSave).eq(0).click();
@@ -1105,45 +1118,56 @@ describe('Dashboard', () => {
   });
 
   describe('Dataset', () => {
-    it('displays header link to Resources Status when the widget has resources compatible with Resource Status', () => {
+    it('opens Resources Status from the widget menu when the widget has resources compatible with Resource Status', () => {
       initializeAndMount({
         ...editorRoles,
         detailsWithData: true
       });
 
-      cy.findAllByTestId('See more on the Resources Status page')
-        .eq(0)
-        .should(
-          'have.attr',
-          'href',
-          '/monitoring/resources?filter=%7B%22criterias%22%3A%5B%7B%22name%22%3A%22resource_types%22%2C%22value%22%3A%5B%5D%7D%2C%7B%22name%22%3A%22statuses%22%2C%22value%22%3A%5B%5D%7D%2C%7B%22name%22%3A%22states%22%2C%22value%22%3A%5B%5D%7D%2C%7B%22name%22%3A%22parent_name%22%2C%22value%22%3A%5B%7B%22id%22%3A%22%5C%5CbMy%20host%5C%5Cb%22%2C%22name%22%3A%22My%20host%22%7D%5D%7D%2C%7B%22name%22%3A%22search%22%2C%22value%22%3A%22%22%7D%5D%7D&fromTopCounter=true'
-        );
+      openSeeMoreFromWidgetMenu({
+        index: 0,
+        label: 'See more on the Resources Status page'
+      });
+
+      cy.get('@windowOpen').should(
+        'have.been.calledWith',
+        '/monitoring/resources?filter=%7B%22criterias%22%3A%5B%7B%22name%22%3A%22resource_types%22%2C%22value%22%3A%5B%5D%7D%2C%7B%22name%22%3A%22statuses%22%2C%22value%22%3A%5B%5D%7D%2C%7B%22name%22%3A%22states%22%2C%22value%22%3A%5B%5D%7D%2C%7B%22name%22%3A%22parent_name%22%2C%22value%22%3A%5B%7B%22id%22%3A%22%5C%5CbMy%20host%5C%5Cb%22%2C%22name%22%3A%22My%20host%22%7D%5D%7D%2C%7B%22name%22%3A%22search%22%2C%22value%22%3A%22%22%7D%5D%7D&fromTopCounter=true'
+      );
     });
 
-    it('displays header link to Resources Status when the widget has resources compatible with Resource Status and the widget is single metric', () => {
+    it('opens Resources Status from the widget menu when the widget has resources compatible with Resource Status and the widget is single metric', () => {
       initializeAndMount({
         ...editorRoles,
         detailsWithData: true
       });
 
-      cy.findAllByTestId('See more on the Resources Status page')
-        .eq(2)
-        .should(
-          'have.attr',
-          'href',
-          '/monitoring/resources?details=%7B%22id%22%3Anull%2C%22resourcesDetailsEndpoint%22%3A%22%2Fapi%2Flatest%2Fmonitoring%2Fresources%2Fhosts%2Fundefined%2Fservices%2Fundefined%22%2C%22selectedTimePeriodId%22%3A%22last_24_h%22%2C%22tab%22%3A%22graph%22%2C%22tabParameters%22%3A%7B%7D%7D&filter=%7B%22criterias%22%3A%5B%7B%22name%22%3A%22resource_types%22%2C%22value%22%3A%5B%7B%22id%22%3A%22service%22%2C%22name%22%3A%22Service%22%7D%5D%7D%2C%7B%22name%22%3A%22h.name%22%2C%22value%22%3A%5B%7B%22id%22%3A%22%5C%5CbCentreon-Server%5C%5Cb%22%2C%22name%22%3A%22Centreon-Server%22%7D%5D%7D%2C%7B%22name%22%3A%22name%22%2C%22value%22%3A%5B%7B%22id%22%3A%22%5C%5CbPing%5C%5Cb%22%2C%22name%22%3A%22Ping%22%7D%5D%7D%2C%7B%22name%22%3A%22search%22%2C%22value%22%3A%22%22%7D%5D%7D&fromTopCounter=true'
-        );
+      openSeeMoreFromWidgetMenu({
+        index: 2,
+        label: 'See more on the Resources Status page'
+      });
+
+      cy.get('@windowOpen').should(
+        'have.been.calledWith',
+        '/monitoring/resources?details=%7B%22id%22%3Anull%2C%22resourcesDetailsEndpoint%22%3A%22%2Fapi%2Flatest%2Fmonitoring%2Fresources%2Fhosts%2Fundefined%2Fservices%2Fundefined%22%2C%22selectedTimePeriodId%22%3A%22last_24_h%22%2C%22tab%22%3A%22graph%22%2C%22tabParameters%22%3A%7B%7D%7D&filter=%7B%22criterias%22%3A%5B%7B%22name%22%3A%22resource_types%22%2C%22value%22%3A%5B%7B%22id%22%3A%22service%22%2C%22name%22%3A%22Service%22%7D%5D%7D%2C%7B%22name%22%3A%22h.name%22%2C%22value%22%3A%5B%7B%22id%22%3A%22%5C%5CbCentreon-Server%5C%5Cb%22%2C%22name%22%3A%22Centreon-Server%22%7D%5D%7D%2C%7B%22name%22%3A%22name%22%2C%22value%22%3A%5B%7B%22id%22%3A%22%5C%5CbPing%5C%5Cb%22%2C%22name%22%3A%22Ping%22%7D%5D%7D%2C%7B%22name%22%3A%22search%22%2C%22value%22%3A%22%22%7D%5D%7D&fromTopCounter=true'
+      );
     });
 
-    it('displays header link to Business activity when the widget has only business activities', () => {
+    it('opens the Business activity page from the widget menu when the widget has only business activities', () => {
       initializeAndMount({
         ...editorRoles,
         detailsWithData: true
       });
 
-      cy.findAllByTestId('See more on the Business Activity page')
-        .eq(0)
-        .should('have.attr', 'href', '/monitoring/bam/bas/1');
+      openSeeMoreFromWidgetMenu({
+        index: 1,
+        label: 'See more on the Business Activity page'
+      });
+
+      cy.get('@windowOpen').should(
+        'have.been.calledWith',
+        '/monitoring/bam/bas/1',
+        '_blank'
+      );
       cy.makeSnapshot();
     });
   });
@@ -1165,10 +1189,14 @@ describe('Dashboard', () => {
         .should('have.attr', 'src', 'https://react.dev/');
     });
 
-    it('displays widget refresh buttons', () => {
+    it('displays a refresh entry in the menu of each widget', () => {
       cy.findAllByTestId('Webpage Display').should('have.length', 2);
 
-      cy.findAllByTestId('UpdateIcon').should('have.length', 2);
+      [0, 1].forEach((index) => {
+        cy.findAllByLabelText(labelMoreActions).eq(index).click();
+        cy.findByRole('menuitem', { name: labelRefresh }).click();
+        cy.findByRole('menuitem', { name: labelRefresh }).should('not.exist');
+      });
     });
   });
 

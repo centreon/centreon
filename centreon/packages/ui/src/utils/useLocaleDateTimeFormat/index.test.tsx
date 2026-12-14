@@ -17,7 +17,7 @@ dayjs.extend(localizedFormatPlugin);
 
 let context: LocaleDateTimeFormat;
 
-const TestComponent = (): JSX.Element => {
+const TestComponent = ({ locale }: { locale: string }): JSX.Element => {
 	const localeDateTimeFormat = useLocaleDateTimeFormat();
 	const setUser = useSetAtom(userAtom);
 
@@ -27,24 +27,24 @@ const TestComponent = (): JSX.Element => {
 			canManageApiTokens: false,
 			default_page: "/monitoring/resources",
 			isExportButtonEnabled: false,
-			locale: "en",
+			locale,
 			name: "admin",
 			themeMode: ThemeMode.light,
 			timezone: "Europe/Paris",
 			use_deprecated_pages: false,
 			user_interface_density: ListingVariant.compact,
 		});
-	}, [setUser]);
+	}, [setUser, locale]);
 
 	context = localeDateTimeFormat;
 
 	return <div />;
 };
 
-const renderLocaleDateTimeFormat = (): RenderResult => {
+const renderLocaleDateTimeFormat = (locale = "en"): RenderResult => {
 	return render(
 		<Provider>
-			<TestComponent />
+			<TestComponent locale={locale} />
 		</Provider>,
 	);
 };
@@ -99,6 +99,21 @@ describe(useLocaleDateTimeFormat, () => {
 			const formattedDateTime = context.toHumanizedDuration(22141);
 
 			expect(formattedDateTime).toEqual("6h 9m 1s");
+		});
+
+		it("keeps only the given number of largest units, rounded", () => {
+			renderLocaleDateTimeFormat();
+
+			expect(context.toHumanizedDuration(22141, 1)).toEqual("6h");
+			expect(context.toHumanizedDuration(22141, 2)).toEqual("6h 9m");
+			expect(context.toHumanizedDuration(135, 1)).toEqual("2m");
+			expect(context.toHumanizedDuration(15, 1)).toEqual("15s");
+		});
+
+		it("uses the short units of the user locale", () => {
+			renderLocaleDateTimeFormat("fr_FR");
+
+			expect(context.toHumanizedDuration(2 * 86400, 1)).toEqual("2j");
 		});
 	});
 });

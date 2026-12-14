@@ -1,0 +1,169 @@
+import { TestQueryProvider } from '@centreon/ui';
+
+import { rs } from '@rstest/core';
+import { render } from '@test-setup/render';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import i18next from 'i18next';
+import { createStore, Provider } from 'jotai';
+import { initReactI18next } from 'react-i18next';
+import { MemoryRouter } from 'react-router';
+
+import { dashboardAtom, hasEditPermissionAtom } from '../../atoms';
+import type { Panel } from '../../models';
+import {
+  labelDuplicate,
+  labelEditWidget,
+  labelMoreActions,
+  labelRefresh,
+  labelViewProperties
+} from '../../translatedLabels';
+import PanelMoreActionsButton from './PanelMoreActionsButton';
+
+const labelSeeMoreOnResourcesStatus = 'See more on the Resources Status page';
+const linkToResourceStatus = '/monitoring/resources?filter=host';
+const url = 'https://docs.centreon.com/';
+
+interface InitializeProps {
+  canEdit?: boolean;
+  changeViewMode?: () => void;
+  link?: string;
+  name?: string;
+  setRefreshCount?: (id: string) => void;
+}
+
+const initialize = ({
+  canEdit = false,
+  changeViewMode,
+  link,
+  name = 'centreon-widget-graph',
+  setRefreshCount
+}: InitializeProps): ReturnType<typeof createStore> => {
+  const store = createStore();
+
+  store.set(hasEditPermissionAtom, canEdit);
+  store.set(dashboardAtom, {
+    layout: [
+      {
+        h: 3,
+        i: 'a',
+        name,
+        options: { name: 'Widget', url },
+        panelConfiguration: { path: '/widgets/graph' },
+        w: 6,
+        x: 0,
+        y: 0
+      } as unknown as Panel
+    ]
+  });
+
+  render(
+    <TestQueryProvider>
+      <MemoryRouter>
+        <Provider store={store}>
+          <PanelMoreActionsButton
+            changeViewMode={changeViewMode}
+            id="a"
+            linkToResourceStatus={link}
+            name={name}
+            setRefreshCount={setRefreshCount}
+          />
+        </Provider>
+      </MemoryRouter>
+    </TestQueryProvider>
+  );
+
+  return store;
+};
+
+const openMenu = async (): Promise<void> => {
+  await userEvent.click(screen.getByLabelText(labelMoreActions));
+};
+
+const menuItemNames = (): Array<string> =>
+  screen.getAllByRole('menuitem').map(({ textContent }) => textContent ?? '');
+
+beforeAll(() => {
+  i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
+});
+
+describe('Widget more actions', () => {
+  beforeEach(() => {
+    expect.hasAssertions();
+  });
+
+  it('refreshes the widget from the Refresh entry, first in the menu', async () => {
+    const setRefreshCount = rs.fn();
+    initialize({ setRefreshCount });
+
+    await openMenu();
+
+    expect(menuItemNames()).toEqual([labelRefresh, labelViewProperties]);
+
+    await userEvent.click(screen.getByRole('menuitem', { name: labelRefresh }));
+
+    expect(setRefreshCount).toHaveBeenCalledWith('a');
+    await waitFor(() =>
+      expect(screen.queryByRole('menuitem')).not.toBeInTheDocument()
+    );
+  });
+
+  it('lists the Refresh entry before the edition entries when the user can edit', async () => {
+    initialize({ canEdit: true, setRefreshCount: rs.fn() });
+
+    await openMenu();
+
+    expect(menuItemNames().slice(0, 3)).toEqual([
+      labelRefresh,
+      labelEditWidget,
+      labelDuplicate
+    ]);
+  });
+
+  it('opens Resources Status in a new tab from the menu when the widget has a link', async () => {
+    const open = rs.spyOn(window, 'open').mockImplementation(() => null);
+    const changeViewMode = rs.fn();
+    initialize({ changeViewMode, link: linkToResourceStatus });
+
+    await openMenu();
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: labelSeeMoreOnResourcesStatus })
+    );
+
+    expect(changeViewMode).toHaveBeenCalled();
+    expect(open).toHaveBeenCalledWith(
+      linkToResourceStatus,
+      '_blank',
+      'noopener,noreferrer'
+    );
+  });
+
+  it('does not offer Resources Status when the widget has no link', async () => {
+    initialize({});
+
+    await openMenu();
+
+    expect(
+      screen.queryByRole('menuitem', { name: labelSeeMoreOnResourcesStatus })
+    ).not.toBeInTheDocument();
+  });
+
+  it('reloads the page of a web page widget from the Refresh entry', async () => {
+    const setRefreshCount = rs.fn();
+    const store = initialize({
+      name: 'centreon-widget-webpage',
+      setRefreshCount
+    });
+    const urls: Array<string> = [];
+    store.sub(dashboardAtom, () => {
+      urls.push(store.get(dashboardAtom).layout[0].options?.url as string);
+    });
+
+    await openMenu();
+    await userEvent.click(screen.getByRole('menuitem', { name: labelRefresh }));
+
+    // The iframe source changes, then gets back to the page.
+    await waitFor(() => expect(urls).toEqual([`${url} `, url]));
+    expect(setRefreshCount).not.toHaveBeenCalled();
+  });
+});

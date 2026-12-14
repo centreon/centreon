@@ -53,6 +53,7 @@ import {
   labelDescription,
   labelDuplicate,
   labelDuplicateDashboard,
+  labelFavoriteFilter,
   labelName,
   labelSave,
   labelSaveYourDashboardForThumbnail,
@@ -958,16 +959,18 @@ describe('Dashboards', () => {
       });
     });
 
-    it('displays the favorites dashboard when the checkbox filter is selected.', () => {
+    it('displays the favorites dashboard when the favorite filter is toggled on', () => {
       initializeAndMount({});
       cy.waitForRequest('@getDashboards');
 
-      cy.get('[type="checkbox"]').check();
+      cy.findByLabelText(labelFavoriteFilter).click();
       cy.waitForRequest('@getFavoritesList');
+      cy.findByTestId('FavoriteIcon').should('be.visible');
       cy.makeSnapshot();
 
-      cy.get('[type="checkbox"]').uncheck();
+      cy.findByLabelText(labelFavoriteFilter).click();
       cy.waitForRequest('@getDashboards');
+      cy.findByTestId('FavoriteBorderIcon').should('be.visible');
     });
   });
 });
