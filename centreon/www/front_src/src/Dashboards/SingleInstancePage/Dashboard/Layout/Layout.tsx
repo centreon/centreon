@@ -129,7 +129,8 @@ const PanelsLayout = ({
                     }
               }
               overlayInfo={
-                isAddWidgetPanel
+                // Not on public and playlist pages, as before.
+                isAddWidgetPanel || !displayMoreActions
                   ? undefined
                   : () => (
                       <PanelLastRefresh

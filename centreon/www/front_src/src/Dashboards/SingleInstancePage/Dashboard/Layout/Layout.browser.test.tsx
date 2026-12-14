@@ -1,5 +1,6 @@
 import { TestQueryProvider } from '@centreon/ui';
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@test-setup/render';
 import { screen } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
@@ -52,5 +53,35 @@ describe('Dashboard panels on a public page', () => {
     expect(
       document.querySelector('.cf-widget-overlay-actions')
     ).not.toBeInTheDocument();
+  });
+
+  it('displays no time since the last refresh', async () => {
+    const store = createStore();
+    store.set(dashboardAtom, { layout: panels });
+    const queryClient = new QueryClient();
+    // Data of the widget, as once fetched.
+    queryClient.setQueryData(['/widgets/text_1', 'data'], {});
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Provider store={store}>
+          <MemoryRouter>
+            <PanelsLayout
+              canEdit={false}
+              dashboardId={1}
+              displayMoreActions={false}
+              isStatic
+              panels={panels}
+            />
+          </MemoryRouter>
+        </Provider>
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('Widget')).toBeInTheDocument();
+    expect(
+      document.querySelector('.cf-widget-overlay-info')
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('0s')).not.toBeInTheDocument();
   });
 });
