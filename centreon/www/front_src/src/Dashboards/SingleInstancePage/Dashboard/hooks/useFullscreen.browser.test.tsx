@@ -192,4 +192,16 @@ describe('Dashboard fullscreen', () => {
 
     expect(document.fullscreenElement).toBeNull();
   });
+
+  it('keeps a fullscreen it did not enter when the dashboard is left', async () => {
+    const { unmount } = initialize();
+
+    // Entered elsewhere in the app, with the F key for instance.
+    await act(() => document.body.requestFullscreen());
+    await expectFullscreen(false);
+
+    unmount();
+
+    expect(document.fullscreenElement).toBe(document.body);
+  });
 });
