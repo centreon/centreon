@@ -105,11 +105,66 @@ const getGeneralInformationDetail = (id: number): Detail => ({
   is_locked: id === 3
 });
 
-// Service monitoring properties.
-const getMonitoringPropertiesDetail = (_id: number): Detail => ({});
+// Service monitoring properties. 1 has a parent, its own command, arguments
+// and macros: its own, a stored password (no value sent back) and one
+// inherited from its parent. 2 is partial: no parent, no command, the keys
+// left out (`skip_null_values`). 3 inherits everything from its parent 4.
+const getMonitoringPropertiesDetail = (id: number): Detail => {
+  if (id === 1) {
+    return {
+      check_options: {
+        args: ['80', '90'],
+        command: {
+          id: 9,
+          is_centreon_monitoring_agent: false,
+          name: 'check-centreon-cpu'
+        },
+        macros: [
+          { id: 1, is_password: false, name: 'WARNING', value: '80' },
+          { id: 2, is_password: true, name: 'API_TOKEN' },
+          {
+            id: 11,
+            is_password: false,
+            name: 'TIMEOUT',
+            parent: 'template',
+            value: '10'
+          }
+        ]
+      },
+      template: { id: 2, name: 'generic-service' }
+    };
+  }
 
-// Relations.
-const getRelationsDetail = (_id: number): Detail => ({});
+  return id === 3 ? { template: { id: 4, name: 'OS-Linux-SNMP-cpu' } } : {};
+};
+
+// Relations. Template 1 has every relation; 2 an empty list for each, no
+// severity nor graph template; 3 and 4 leave every key out
+// (`skip_null_values`), and open on none.
+const getRelationsDetail = (id: number): Detail => {
+  if (id === 1) {
+    return {
+      categories: [{ id: 3, name: 'Web' }],
+      graph_template: { id: 7, name: 'CPU' },
+      host_templates: [
+        { id: 11, name: 'OS-Linux-SNMP' },
+        { id: 12, name: 'OS-Windows-SNMP' }
+      ],
+      severity: { id: 1, level: 2, name: 'Major' },
+      traps: [{ id: 21, name: 'linkDown', vendor: { id: 3, name: 'Generic' } }]
+    };
+  }
+
+  return id === 2
+    ? {
+        categories: [],
+        graph_template: null,
+        host_templates: [],
+        severity: null,
+        traps: []
+      }
+    : {};
+};
 
 // Monitoring engine / Scheduling options: 1 every field set, a retry interval
 // left out; 3 (locked) a few; 2 and 4 none (`skip_null_values`). Never
@@ -174,21 +229,64 @@ const getSelectorResponse = (
 // What each selector of the form answers, by endpoint. Each section fills in
 // its own lines.
 export const getFormSelectorResponses = (): Record<string, Detail> => ({
-  [serviceTemplateFormCommandsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormCommandsEndpoint]: getSelectorResponse([
+    { id: 8, name: 'check-centreon-ping' },
+    { id: 9, name: 'check-centreon-cpu' }
+  ]),
   [serviceTemplateFormTimePeriodsEndpoint]: getSelectorResponse([
     { id: 20, name: '24x7' },
     { id: 21, name: 'workhours' }
   ]),
-  [serviceTemplateFormServiceTemplatesEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormHostTemplatesEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormServiceCategoriesEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormServiceSeveritiesEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormGraphTemplatesEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormTrapsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormServiceTemplatesEndpoint]: getSelectorResponse([
+    { id: 2, name: 'generic-service' },
+    { id: 4, name: 'OS-Linux-SNMP-cpu' }
+  ]),
+  [serviceTemplateFormHostTemplatesEndpoint]: getSelectorResponse([
+    { id: 11, name: 'OS-Linux-SNMP' },
+    { id: 12, name: 'OS-Windows-SNMP' },
+    { id: 13, name: 'App-DB-MySQL' }
+  ]),
+  [serviceTemplateFormServiceCategoriesEndpoint]: getSelectorResponse([
+    { id: 3, name: 'Web' },
+    { id: 4, name: 'Database' }
+  ]),
+  [serviceTemplateFormServiceSeveritiesEndpoint]: getSelectorResponse([
+    { id: 1, level: 2, name: 'Major' },
+    { id: 2, level: 1, name: 'Critical' }
+  ]),
+  [serviceTemplateFormGraphTemplatesEndpoint]: getSelectorResponse([
+    { id: 7, name: 'CPU' },
+    { id: 8, name: 'Memory' }
+  ]),
+  // The vendor apart, as the services trap selector sends it.
+  [serviceTemplateFormTrapsEndpoint]: getSelectorResponse([
+    { id: 21, name: 'linkDown', vendor: { id: 3, name: 'Generic' } },
+    { id: 22, name: 'linkUp', vendor: { id: 3, name: 'Generic' } }
+  ]),
   [serviceTemplateFormContactsEndpoint]: getSelectorResponse(),
   [serviceTemplateFormContactGroupsEndpoint]: getSelectorResponse(),
   [serviceTemplateFormMediasEndpoint]: getSelectorResponse([
     { id: 12, name: 'cpu.png', url: serviceTemplateIcon },
     { id: 13, name: 'disk.png', url: serviceTemplateIcon }
   ])
+});
+
+// What parent template 2 lends: its own macros, one it inherits and one of its
+// command. `skip_null_values` drops a null `parent`, `value` or `id`.
+export const getParentTemplateMacrosResponse = () => ({
+  '@type': 'ServiceTemplateMacrosOutput',
+  id: 2,
+  macros: [
+    { id: 31, is_password: false, name: 'TIMEOUT', value: '10' },
+    { id: 32, is_password: true, name: 'SNMP_COMMUNITY' },
+    {
+      id: 33,
+      is_password: false,
+      name: 'RETRIES',
+      parent: 'template',
+      value: '3'
+    },
+    { is_password: false, name: 'PORT', parent: 'command', value: '' }
+  ],
+  name: 'generic-service'
 });

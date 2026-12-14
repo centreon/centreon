@@ -154,8 +154,11 @@ export default () => {
       const note = await getInput(testIds.note);
 
       await waitFor(() => expect(note).toHaveValue('Generic service'));
+      // The section heading, apart from its tab once the form has several.
       expect(
-        screen.getByText(labelMonitoringEngineSchedulingOptions)
+        screen.getByText(labelMonitoringEngineSchedulingOptions, {
+          selector: 'h6'
+        })
       ).toBeInTheDocument();
       expect(screen.getByText(labelMonitoringEngine)).toBeInTheDocument();
       expect(screen.getByText(labelSchedulingOptions)).toBeInTheDocument();

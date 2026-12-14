@@ -21654,3 +21654,7 @@ msgstr ""
 #: unknown
 msgid "Service template updated"
 msgstr ""
+
+#: unknown
+msgid "Linked host templates"
+msgstr ""
