@@ -30,6 +30,7 @@ use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
+use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\QueryBuilder;
@@ -59,7 +60,7 @@ final readonly class DbalServiceTemplatePairChoiceRepository extends DbalReposit
     ) {
     }
 
-    public function findAll(ServiceTemplatePairChoiceCriteria $criteria): Collection
+    public function findAll(ServiceTemplatePairChoiceCriteria $criteria): \IteratorAggregate&\Countable
     {
         $qb = $this->matching($criteria)
             ->select('ht.host_id', 'ht.host_name', 'st.service_id', 'st.service_description')
@@ -70,23 +71,30 @@ final readonly class DbalServiceTemplatePairChoiceRepository extends DbalReposit
             ->addOrderBy('st.service_description')
             ->addOrderBy('ht.host_id')
             ->addOrderBy('st.service_id');
-        if (($pagination = $criteria->getPagination()) instanceof Pagination) {
-            $this->applyPagination($qb, $pagination);
+
+        $pagination = $criteria->getPagination();
+        if (! $pagination instanceof Pagination) {
+            /** @var list<RowTypeAlias> $rows */
+            $rows = $qb->executeQuery()->fetchAllAssociative();
+
+            return $this->createServiceTemplatePairChoices($rows);
         }
+
+        $this->applyPagination($qb, $pagination);
+
+        // Total across all pages: countMatching clones $qb and strips its grouping, sort and pagination. A link row
+        // may be duplicated: a pair counts once.
+        $count = $this->countMatching($qb, 'COUNT(DISTINCT ht.host_id, st.service_id)');
 
         /** @var list<RowTypeAlias> $rows */
         $rows = $qb->executeQuery()->fetchAllAssociative();
 
-        return new Collection(
-            array_map(fn (array $row): ServiceTemplatePairChoice => $this->transformer->transform($row), $rows),
-            ServiceTemplatePairChoice::class,
+        return new InMemoryPaginator(
+            items: $this->createServiceTemplatePairChoices($rows),
+            totalItems: $count,
+            currentPage: $pagination->page,
+            itemsPerPage: $pagination->itemsPerPage,
         );
-    }
-
-    public function countAll(ServiceTemplatePairChoiceCriteria $criteria): int
-    {
-        // A link row may be duplicated: a pair counts once.
-        return $this->countMatching($this->matching($criteria), 'COUNT(DISTINCT ht.host_id, st.service_id)');
     }
 
     /**
@@ -98,7 +106,8 @@ final readonly class DbalServiceTemplatePairChoiceRepository extends DbalReposit
         $qb->from('host_service_relation', 'hsr')
             ->innerJoin('hsr', 'host', 'ht', "ht.host_id = hsr.host_host_id AND ht.host_register = '0'")
             ->innerJoin('hsr', 'service', 'st', "st.service_id = hsr.service_service_id AND st.service_register = '0'")
-            // Both names are nullable columns: a nameless row is left out rather than failing the whole listing.
+            // Both names are nullable columns: a nameless row is left out rather than failing the whole listing. A
+            // blank name is left out too: the columns' PAD SPACE collation makes it equal to ''.
             ->where("ht.host_name IS NOT NULL AND ht.host_name != ''")
             ->andWhere("st.service_description IS NOT NULL AND st.service_description != ''");
 
@@ -111,5 +120,18 @@ final readonly class DbalServiceTemplatePairChoiceRepository extends DbalReposit
         }
 
         return $qb;
+    }
+
+    /**
+     * @param list<RowTypeAlias> $rows
+     *
+     * @return Collection<ServiceTemplatePairChoice>
+     */
+    private function createServiceTemplatePairChoices(array $rows): Collection
+    {
+        return new Collection(
+            array_map(fn (array $row): ServiceTemplatePairChoice => $this->transformer->transform($row), $rows),
+            ServiceTemplatePairChoice::class,
+        );
     }
 }
