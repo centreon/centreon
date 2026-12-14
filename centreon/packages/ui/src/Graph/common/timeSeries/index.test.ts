@@ -405,6 +405,22 @@ describe('timeSeries', () => {
         );
       }
     );
+
+    it('rounds to the given number of decimal places', () => {
+      expect(
+        formatMetricValue({ decimalPlaces: 1, unit: '', value: 0.16 })
+      ).toEqual('0.2');
+      expect(
+        formatMetricValue({ decimalPlaces: 1, unit: '', value: 218857269 })
+      ).toEqual('218.9m');
+      expect(
+        formatMetricValueWithUnit({
+          decimalPlaces: 1,
+          unit: '%',
+          value: 12.345
+        })
+      ).toEqual('12.3%');
+    });
   });
 
   describe('getSortedStackedLines', () => {

@@ -14,24 +14,7 @@ exports[`Line chart > Axis > displays as centered to zero when the prop is set 1
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -129,24 +112,7 @@ exports[`Line chart > Axis > displays only horizontal lines when the prop is set
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -244,24 +210,7 @@ exports[`Line chart > Axis > displays only vertical lines when the prop is set 1
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -359,24 +308,7 @@ exports[`Line chart > Axis > does not display axis borders when the prop is set 
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -473,24 +405,7 @@ exports[`Line chart > Axis > does not display grids when the prop is set 1`] = `
     class="visx-group"
     transform="translate(n, n)"
   >
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -588,24 +503,7 @@ exports[`Line chart > Axis > rotates the tick label when the props is set 1`] = 
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -703,24 +601,7 @@ exports[`Line chart > Legend > displays the legend in list mode when the corresp
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -818,24 +699,7 @@ exports[`Line chart > Line style > displays lines with a custom line width when 
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -933,24 +797,7 @@ exports[`Line chart > Line style > displays only one line with custom style when
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -3353,24 +3200,7 @@ exports[`Line chart > Line style > displays the curve in a natural style when th
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -3468,24 +3298,7 @@ exports[`Line chart > Line style > displays the curve in a step style when the p
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -3624,24 +3437,7 @@ exports[`Line chart > Line style > shows points when the prop is set 1`] = `
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <circle
@@ -10651,24 +10447,7 @@ exports[`Line chart > Line style > shows the area when the prop is set 1`] = `
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -10766,24 +10545,7 @@ exports[`Line chart > Tooltip > displays a metric highlighted when the graph is 
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <line
         class="visx-line"
@@ -10931,24 +10693,7 @@ exports[`Line chart > Tooltip > displays a tooltip when the graph is hovered 1`]
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <line
         class="visx-line"
@@ -11096,24 +10841,7 @@ exports[`Line chart > Tooltip > displays the tooltip with defined values when th
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <line
         class="visx-line"
@@ -11261,24 +10989,7 @@ exports[`Line chart > Tooltip > does not display the tooltip when null values ar
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <line
         class="visx-line"
@@ -11307,6 +11018,14 @@ exports[`Line chart > Tooltip > does not display the tooltip when null values ar
         y2="n"
       />
       <g>
+        <circle
+          cx="n"
+          cy="n"
+          fill="rgba(102, 153, 204, 0.5)"
+          r="n"
+          stroke="rgb(102, 153, 204)"
+          stroke-width="2"
+        />
         <path
           class="visx-linepath"
           d="ML"
@@ -11320,6 +11039,14 @@ exports[`Line chart > Tooltip > does not display the tooltip when null values ar
         />
       </g>
       <g>
+        <circle
+          cx="n"
+          cy="n"
+          fill="rgba(204, 153, 153, 0.5)"
+          r="n"
+          stroke="rgb(204, 153, 153)"
+          stroke-width="2"
+        />
         <path
           class="visx-linepath"
           d="ML"
@@ -11402,24 +11129,7 @@ exports[`Line chart > Tooltip > does not display the tooltip when the correspond
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <line
         class="visx-line"
@@ -11567,24 +11277,7 @@ exports[`Line chart > Tooltip > sorts metrics by their value is ascending when t
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <line
         class="visx-line"
@@ -11732,24 +11425,7 @@ exports[`Line chart > Tooltip > sorts metrics by their value is descending when 
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <line
         class="visx-line"
@@ -11897,16 +11573,7 @@ exports[`Line chart > displays the curves with different shades when curves have
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -12530,24 +12197,7 @@ exports[`Lines and bars > displays additional lines when props are set 1`] = `
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -12714,24 +12364,7 @@ exports[`Lines and bars > displays graph according to min and max boundaries 1`]
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -12870,24 +12503,7 @@ exports[`Lines and bars > displays graph according to min and max boundaries for
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <path
@@ -13026,24 +12642,7 @@ exports[`Lines and bars > displays lines and bars in the same chart 1`] = `
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        B
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g
       class="visx-group"
       transform="translate(n, n)"
@@ -13388,24 +12987,7 @@ exports[`Lines and bars > displays lines and bars in the same chart centered in 
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        B
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g
       class="visx-group"
       transform="translate(n, n)"
@@ -13750,24 +13332,7 @@ exports[`Lines and bars > displays mixed lines and bars in the same chart 1`] = 
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g
       class="visx-group"
       transform="translate(n, n)"
@@ -14127,24 +13692,7 @@ exports[`Lines and bars > displays mixed lines and bars in the same chart center
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g
       class="visx-group"
       transform="translate(n, n)"
@@ -14504,24 +14052,7 @@ exports[`Lines and bars > displays stacked lines and bars in the same chart 1`] 
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        B
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g
       class="visx-group"
       transform="translate(n, n)"
@@ -14881,24 +14412,7 @@ exports[`Lines and bars > displays stacked lines and bars in the same chart cent
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        B
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g
       class="visx-group"
       transform="translate(n, n)"
@@ -15258,24 +14772,7 @@ exports[`Lines and bars > displays stacked lines and bars when a line and a bar 
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        B
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g
       class="visx-group"
       transform="translate(n, n)"
@@ -15636,24 +15133,7 @@ exports[`Time areas > draws each time area with its background, pattern and labe
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        s
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-    </g>
+    <g />
     <g>
       <g
         data-testid="time-area"

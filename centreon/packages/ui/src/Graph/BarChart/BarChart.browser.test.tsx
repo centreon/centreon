@@ -111,10 +111,16 @@ const expectVisibleText = async (text: RegExp): Promise<void> => {
 };
 
 const checkAxes = async (): Promise<void> => {
-  await expectVisibleText(/0 ms/);
+  await expectVisibleText(/^0$/);
   await expectVisibleText(/20/);
   await expectVisibleText(/:40 AM/);
 };
+
+// Negative tick labels, leaving out the hidden node that measures them.
+const getNegativeTicks = (): Array<HTMLElement> =>
+  screen
+    .queryAllByText(/^-[\d.]+$/)
+    .filter(({ id }) => id !== '__react_svg_text_measurement_id');
 
 const getBar = (testIdPrefix: string): Element =>
   document.querySelector(`[data-testid^="${testIdPrefix}"]`) as Element;
@@ -244,7 +250,7 @@ describe('Bar chart', () => {
 
       await expectVisibleTestId('stacked-bar-3-0-0.08084');
       expectBarDirection({ orientation, testId: 'stacked-bar-3-0-0.08084' });
-      expect(screen.queryAllByText(/^-[\d.]+ ms$/)).toHaveLength(0);
+      expect(getNegativeTicks()).toHaveLength(0);
       expect(getNormalizedChart()).toMatchSnapshot();
     });
 
@@ -256,7 +262,7 @@ describe('Bar chart', () => {
 
       await expectVisibleTestId('stacked-bar-3-0-0.08084');
       expectBarDirection({ orientation, testId: 'stacked-bar-3-0-0.08084' });
-      expect(screen.getAllByText(/^-[\d.]+ ms$/).length).toBeGreaterThan(0);
+      expect(getNegativeTicks().length).toBeGreaterThan(0);
       expect(getNormalizedChart()).toMatchSnapshot();
     });
 
@@ -338,7 +344,7 @@ describe('Bar chart', () => {
     });
 
     await checkWidth();
-    await expectVisibleText(/0 ms/);
+    await expectVisibleText(/^0$/);
     await expectVisibleText(/:40 AM/);
 
     const tooltip = await hoverBarUntilTooltip('stacked-bar-1-0-0.05296');
@@ -372,7 +378,7 @@ describe('Bar chart', () => {
     });
 
     await checkWidth();
-    await expectVisibleText(/0 ms/);
+    await expectVisibleText(/^0$/);
     await expectVisibleText(/:40 AM/);
 
     const tooltip = await hoverBarUntilTooltip('stacked-bar-1-0-0.05296');
@@ -432,8 +438,7 @@ describe('Bar chart', () => {
 
     await expectVisibleText(/05\/31\/2023/);
     await expectVisibleText(/06\/07\/2023/);
-    await expectVisibleText(/1 s/);
-    await expectVisibleText(/1%/);
+    await expectVisibleText(/^1$/);
   });
 
   it('displays the stacked bar chart correctly when a point is missing compare to the time serie', async () => {

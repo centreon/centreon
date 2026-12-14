@@ -14,24 +14,7 @@ exports[`Bar chart > displays a tooltip when a single bar is hovered 1`] = `
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <rect
@@ -608,24 +591,7 @@ exports[`Bar chart > displays the bar chart horizontally 1`] = `
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <rect
@@ -1202,24 +1168,7 @@ exports[`Bar chart > displays the bar chart horizontally centered in zero 1`] = 
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <rect
@@ -1796,24 +1745,7 @@ exports[`Bar chart > displays the bar chart vertically 1`] = `
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g
       class="visx-group"
       transform="translate(n, n)"
@@ -2352,24 +2284,7 @@ exports[`Bar chart > displays the bar chart vertically centered in zero 1`] = `
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g
       class="visx-group"
       transform="translate(n, n)"
@@ -2908,14 +2823,7 @@ exports[`Bar chart > displays the stacked bar chart correctly when a point is mi
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      />
-    </g>
+    <g />
     <g>
       <g>
         <rect
@@ -3333,24 +3241,7 @@ exports[`Bar chart > displays the stacked bar chart horizontally 1`] = `
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <rect
@@ -3927,24 +3818,7 @@ exports[`Bar chart > displays the stacked bar chart vertically 1`] = `
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g
       class="visx-group"
       transform="translate(n, n)"
@@ -4483,24 +4357,7 @@ exports[`Bar chart > displays the stacked bar chart with bars stacked together 1
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <rect
@@ -4920,24 +4777,7 @@ exports[`Bar chart > does not display a tooltip when a bar is hovered and a prop
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g>
       <g>
         <rect
@@ -5514,24 +5354,7 @@ exports[`Bar chart time areas > draws a time area along the time axis of a horiz
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g>
       <g
         data-testid="time-area"
@@ -6121,24 +5944,7 @@ exports[`Bar chart time areas > draws a time area along the time axis of a verti
     transform="translate(n, n)"
   >
     <g />
-    <g>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        %
-      </text>
-      <text
-        font-family="Roboto, sans-serif"
-        font-size="10"
-        x="n"
-        y="n"
-      >
-        ms
-      </text>
-    </g>
+    <g />
     <g>
       <g
         data-testid="time-area"
