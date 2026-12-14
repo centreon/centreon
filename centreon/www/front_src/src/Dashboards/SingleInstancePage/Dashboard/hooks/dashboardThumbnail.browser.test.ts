@@ -1,6 +1,7 @@
 import {
-  blurCanvas,
   captureDashboardThumbnail,
+  enlargePreview,
+  getPreviewSize,
   getThumbnailArea,
   getThumbnailSize,
   isNodeInThumbnail,
@@ -98,15 +99,29 @@ describe('Dashboard thumbnail', () => {
     });
   });
 
-  describe('blurCanvas', () => {
-    [true, false].forEach((supportsFilter) => {
-      it(`blurs the picture ${supportsFilter ? 'with a canvas filter' : 'by downscaling it, without canvas filters'}`, () => {
-        const blurred = blurCanvas(createHalfBlackCanvas(), supportsFilter);
+  describe('getPreviewSize', () => {
+    it('draws the dashboard 80px wide before enlarging it', () => {
+      expect(getPreviewSize({ width: 1200 })).toEqual({
+        height: 60,
+        width: 80
+      });
+      expect(getPreviewSize({ width: 60 })).toEqual({ height: 45, width: 60 });
+    });
+  });
 
-        expect([blurred.width, blurred.height]).toEqual([60, 30]);
+  describe('enlargePreview', () => {
+    [true, false].forEach((supportsFilter) => {
+      it(`enlarges the preview, smoothed, ${supportsFilter ? 'with' : 'without'} canvas filters`, () => {
+        const enlarged = enlargePreview(
+          createHalfBlackCanvas(),
+          { height: 360, width: 480 },
+          supportsFilter
+        );
+
+        expect([enlarged.width, enlarged.height]).toEqual([480, 360]);
         // The edge between black and white is no longer sharp.
-        expect(getRed(blurred, 29, 15)).toBeGreaterThan(0);
-        expect(getRed(blurred, 30, 15)).toBeLessThan(255);
+        expect(getRed(enlarged, 238, 180)).toBeGreaterThan(0);
+        expect(getRed(enlarged, 241, 180)).toBeLessThan(255);
       });
     });
   });
@@ -121,7 +136,7 @@ describe('Dashboard thumbnail', () => {
       ).toBeNull();
     });
 
-    it('captures a small blurred picture of the first screen, without the widget chrome', async () => {
+    it('captures a blurred preview of the first screen, without the widget chrome nor fine details', async () => {
       const grid = document.createElement('div');
       grid.className = 'react-grid-layout';
       grid.style.cssText =
@@ -130,6 +145,7 @@ describe('Dashboard thumbnail', () => {
         <div class="react-grid-item" style="position: absolute; left: 0; top: 0; width: 600px; height: 450px; background: rgb(0, 0, 255)">
           <div ${thumbnailExcludeAttribute} style="position: absolute; right: 0; top: 0; width: 200px; height: 200px; background: rgb(255, 0, 0)"></div>
         </div>
+        <div style="position: absolute; left: 900px; top: 0; width: 2px; height: 900px; background: black"></div>
         <div class="react-grid-item" style="position: absolute; left: 0; top: 1500px; width: 1200px; height: 400px; background: rgb(0, 128, 0)"></div>`;
       document.body.appendChild(grid);
 
@@ -151,11 +167,18 @@ describe('Dashboard thumbnail', () => {
         ).slice(0, 3);
 
       expect([picture.width, picture.height]).toEqual([480, 360]);
-      // The widget, with no trace of its chrome (top right of it).
-      expect(pixel(120, 90)).toEqual([0, 0, 255]);
-      expect(pixel(220, 30)).toEqual([0, 0, 255]);
-      // The background, and nothing of the widget below the first screen.
-      expect(pixel(400, 300)).toEqual([255, 255, 255]);
+      // The widget is recognizable, without its chrome (top right of it).
+      const [red, , blue] = pixel(100, 90);
+      expect(blue).toBeGreaterThan(200);
+      expect(red).toBeLessThan(60);
+      const [chromeRed, , chromeBlue] = pixel(200, 40);
+      expect(chromeBlue).toBeGreaterThan(chromeRed);
+      // A 2px line, a fine detail, is no longer drawn as such.
+      expect(Math.min(...pixel(360, 200))).toBeGreaterThan(100);
+      // Nothing of the widget below the first screen.
+      const [, green] = pixel(240, 350);
+      expect(green).toBeGreaterThan(200);
+      expect(pixel(240, 350)[0]).toBeGreaterThan(200);
     });
   });
 });

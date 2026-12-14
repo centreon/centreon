@@ -9,13 +9,13 @@ const excludedSelectors = [
   '.react-grid-placeholder'
 ];
 
-// The library cards show thumbnails in 4:3, at most 480px wide, blurred:
-// the layout of the dashboard is recognizable, not its details.
+// The library cards show thumbnails in 4:3, at most 480px wide. They are
+// drawn 80px wide then enlarged and smoothed: the layout and colors of the
+// dashboard are recognizable, its text is not.
 const thumbnailRatio = 4 / 3;
 const maxThumbnailWidth = 480;
-const blurRadius = 2;
-// Without canvas filters: drawn this many times smaller, then enlarged.
-const fallbackDownscale = 6;
+const previewWidth = 80;
+const smoothingBlurRadius = 3;
 
 export interface Area {
   height: number;
@@ -60,33 +60,32 @@ const createCanvas = ({ height, width }: Size): HTMLCanvasElement => {
   return canvas;
 };
 
-export const blurCanvas = (
-  source: HTMLCanvasElement,
+// The size the dashboard is drawn at before being enlarged.
+export const getPreviewSize = ({ width }: { width: number }): Size =>
+  getThumbnailSize({ width: Math.min(width, previewWidth) });
+
+// Enlarges the small preview to the thumbnail size, smoothed, and blurred
+// where canvas filters are supported to hide the enlarged pixels.
+export const enlargePreview = (
+  preview: HTMLCanvasElement,
+  size: Size,
   supportsFilter = 'filter' in CanvasRenderingContext2D.prototype
 ): HTMLCanvasElement => {
-  const canvas = createCanvas(source);
+  const canvas = createCanvas(size);
   const context = canvas.getContext('2d');
 
   if (!context) {
-    return source;
+    return preview;
   }
-
-  if (supportsFilter) {
-    context.filter = `blur(${blurRadius}px)`;
-    context.drawImage(source, 0, 0);
-
-    return canvas;
-  }
-
-  const small = createCanvas({
-    height: Math.max(1, Math.round(source.height / fallbackDownscale)),
-    width: Math.max(1, Math.round(source.width / fallbackDownscale))
-  });
-  small.getContext('2d')?.drawImage(source, 0, 0, small.width, small.height);
 
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
-  context.drawImage(small, 0, 0, canvas.width, canvas.height);
+
+  if (supportsFilter) {
+    context.filter = `blur(${smoothingBlurRadius}px)`;
+  }
+
+  context.drawImage(preview, 0, 0, canvas.width, canvas.height);
 
   return canvas;
 };
@@ -101,8 +100,8 @@ interface CaptureDashboardThumbnailProps {
   grid: HTMLElement | null;
 }
 
-// A small, blurred picture of the first screen of the grid, without the
-// widget chrome. Null when there is no grid to capture.
+// A blurred preview of the first screen of the grid, without the widget
+// chrome. Null when there is no grid to capture.
 export const captureDashboardThumbnail = async ({
   backgroundColor,
   grid
@@ -114,16 +113,16 @@ export const captureDashboardThumbnail = async ({
   }
 
   const area = getThumbnailArea({ width });
-  const size = getThumbnailSize({ width });
+  const previewSize = getPreviewSize({ width });
 
-  const picture = await toCanvas(grid, {
+  const preview = await toCanvas(grid, {
     backgroundColor,
     filter: isNodeInThumbnail,
     height: area.height,
-    pixelRatio: size.width / area.width,
+    pixelRatio: previewSize.width / area.width,
     skipFonts: true,
     width: area.width
   });
 
-  return toPngBlob(blurCanvas(picture));
+  return toPngBlob(enlargePreview(preview, getThumbnailSize({ width })));
 };
