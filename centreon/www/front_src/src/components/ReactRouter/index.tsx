@@ -11,7 +11,7 @@ import {
 import { animated, useTransition } from '@react-spring/web';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useAtomValue } from 'jotai';
-import { flatten, isNil, not } from 'ramda';
+import { equals, flatten, isNil, not } from 'ramda';
 import { lazy, Suspense } from 'react';
 import { Route, Routes, useLocation, useParams } from 'react-router';
 
@@ -154,6 +154,13 @@ const ReactRouterContent = ({
   pathname
 }: Props): JSX.Element => {
   const parameters = useParams();
+  const location = useLocation();
+
+  // The page shown gets the whole location, query string included, so it can
+  // read its deep link (`?id=`, `?mode=`). A page leaving through the
+  // transition keeps its own pathname only.
+  const isCurrentPage = equals(location.pathname, pathname);
+  const routesLocation = isCurrentPage ? location : pathname;
 
   const featureFlags = useAtomValue(featureFlagsDerivedAtom);
 
@@ -161,7 +168,7 @@ const ReactRouterContent = ({
     Component: (
       <Suspense fallback={<PageSkeleton />}>
         <QueryClientProvider client={client}>
-          <Routes location={pathname}>
+          <Routes location={routesLocation}>
             {...deprecatedRoutes
               .filter((route) => !route.ignoreWhen?.(pathname))
               .map(({ deprecatedRoute, newRoute }) => (
@@ -219,6 +226,7 @@ const ReactRouterContent = ({
       federatedModules,
       allowedPages,
       pathname,
+      isCurrentPage && location.search,
       parameters,
       deprecatedRoutes
     ]
