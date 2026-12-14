@@ -619,8 +619,8 @@ const initializeMultiWidgetDashboard = (): {
   return { store };
 };
 
-// A test failing while editing leaves `edit=true` in the URL: the next test,
-// or its retry, would start in edition mode.
+// A test ending in edition mode leaves `edit=true` in the URL: the next test,
+// or a retry, would start in edition mode.
 beforeEach(() => {
   const url = new URL(window.location.href);
   url.searchParams.delete('edit');
@@ -1391,6 +1391,7 @@ describe('Dashboard with complex layout', () => {
 
     cy.waitForRequest('@getDashboardDetails');
 
+    cy.findByLabelText(labelEditDashboard).click();
     cy.findByLabelText(labelAddAWidget).click();
     cy.findByLabelText(labelWidgetType).click();
     cy.contains('Allows you to add free text').click();
