@@ -43,12 +43,19 @@ interface Props {
   isAdditiveInheritanceEnabled?: boolean;
   isCloudPlatform?: boolean;
   isEmpty?: boolean;
+  // The templates whose partial update the server refuses.
+  patchFails?: Array<number>;
   search?: string;
 }
 
 const nameConflict = {
   response: { code: 409, message: 'The name is already used' },
   statusCode: 409
+};
+
+const updateRefused = {
+  response: { code: 422, message: 'Update refused' },
+  statusCode: 422
 };
 
 interface InitializeResult extends RenderResult {
@@ -70,6 +77,7 @@ const initialize = ({
   isAdditiveInheritanceEnabled = false,
   isCloudPlatform = false,
   isEmpty = false,
+  patchFails = [],
   search = ''
 }: Props = {}): InitializeResult => {
   i18next.use(initReactI18next).init({
@@ -98,6 +106,15 @@ const initialize = ({
     response: isEmpty ? emptyListingResponse : getListingResponse()
   });
 
+  // No body on success, as the server answers a partial update.
+  const getPatchAnswer = (id: number) => {
+    if (hasNameConflict) {
+      return nameConflict;
+    }
+
+    return patchFails.includes(id) ? updateRefused : { statusCode: 204 };
+  };
+
   // Every row, the locked one included: a write to it must show in the calls.
   [1, 2, 3].forEach((id) => {
     interceptAPIRequest({
@@ -116,8 +133,7 @@ const initialize = ({
       alias: `updateServiceTemplate${id}`,
       method: Method.PATCH,
       path: `**${getServiceTemplateEndpoint({ id })}`,
-      // No body on success, as the server answers a partial update.
-      ...(hasNameConflict ? nameConflict : { statusCode: 204 })
+      ...getPatchAnswer(id)
     });
   });
 
