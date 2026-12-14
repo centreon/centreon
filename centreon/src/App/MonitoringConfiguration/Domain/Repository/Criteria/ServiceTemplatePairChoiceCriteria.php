@@ -28,7 +28,7 @@ use App\Shared\Domain\Repository\PaginableCriteriaTrait;
 use Webmozart\Assert\Assert;
 
 /**
- * Never scoped to an actor, as the legacy selector: every pair is listed whoever asks.
+ * Never scoped to an actor: every pair is listed whoever asks.
  */
 final class ServiceTemplatePairChoiceCriteria implements PaginableCriteria
 {
