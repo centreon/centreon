@@ -40,9 +40,15 @@ export const usePanelHeaderStyles = makeStyles()((theme) => ({
   },
   panelLastRefresh: {
     color: theme.palette.text.disabled,
-    cursor: 'pointer',
     fontSize: '12px',
     whiteSpace: 'nowrap'
+  },
+  panelLastRefreshButton: {
+    '&:focus-visible': {
+      outline: `2px solid ${theme.palette.primary.main}`
+    },
+    borderRadius: theme.shape.borderRadius,
+    fontFamily: theme.typography.fontFamily
   },
   panelTitle: {
     fontSize: '14px',

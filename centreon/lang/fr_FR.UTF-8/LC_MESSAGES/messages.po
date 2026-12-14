@@ -13587,6 +13587,12 @@ msgstr "Actualiser"
 msgid "Refresh the page"
 msgstr "Actualiser la page"
 
+msgid "Enter fullscreen"
+msgstr "Passer en plein écran"
+
+msgid "Exit fullscreen"
+msgstr "Quitter le plein écran"
+
 #: centreon/www/include/Administration/parameters/general/form.php
 msgid "Refresh Interval for monitoring"
 msgstr "Intervalle de rafraîchissement pour la page de supervision"

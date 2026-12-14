@@ -173,4 +173,21 @@ describe('Dashboard item drag', () => {
 
     expect(getGridItem('Panel 1')).not.toHaveClass('react-draggable-dragging');
   });
+
+  it('reveals the item actions when one of them has the keyboard focus', async () => {
+    initializeMovable();
+
+    const [actions] = await screen.findAllByText('actions');
+    const overlayActions = actions.closest(
+      '.cf-widget-overlay-actions'
+    ) as HTMLElement;
+
+    expect(getComputedStyle(overlayActions).opacity).toBe('0');
+
+    actions.focus();
+
+    await waitFor(() =>
+      expect(getComputedStyle(overlayActions).opacity).toBe('1')
+    );
+  });
 });

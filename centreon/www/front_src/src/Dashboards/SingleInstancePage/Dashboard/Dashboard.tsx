@@ -19,6 +19,7 @@ import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { inc } from 'ramda';
 import { type ReactElement, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { type Dashboard as DashboardType, resource } from '../../api/models';
 import { isSharesOpenAtom } from '../../atoms';
@@ -37,6 +38,7 @@ import { useCanEditProperties } from './hooks/useCanEditDashboard';
 import useDashboardDetails, { routerParams } from './hooks/useDashboardDetails';
 import { useFullscreen } from './hooks/useFullscreen';
 import Layout from './Layout';
+import { labelEnterFullscreen, labelExitFullscreen } from './translatedLabels';
 
 // Framed like the other header buttons. Tailwind, as the menu button is
 // styled with it: `!` wins over its height and text color.
@@ -44,6 +46,7 @@ const quickAccessButtonClassName =
   'h-8! min-w-0 gap-0 rounded-sm border border-solid border-divider px-1 text-primary-main! data-[is-active=false]:bg-background-paper data-[is-active=false]:hover:bg-action-hover';
 
 const Dashboard = (): ReactElement => {
+  const { t } = useTranslation();
   const { classes } = useDashboardStyles();
 
   const { dashboardId } = routerParams.useParams();
@@ -193,7 +196,9 @@ const Dashboard = (): ReactElement => {
               )}
               {!isEditing && (
                 <MuiIconButton
-                  aria-label="fullscreen"
+                  aria-label={t(
+                    isFullscreen ? labelExitFullscreen : labelEnterFullscreen
+                  )}
                   className={classes.headerActionButton}
                   data-testid="fullscreen"
                   onClick={toggleFullscreen}

@@ -23,7 +23,7 @@ const initialize = ({
   locale = 'en',
   setRefreshCount,
   withData = true
-}: InitializeProps): void => {
+}: InitializeProps): QueryClient => {
   // No garbage collection: its timers would add up to the clock's.
   const queryClient = new QueryClient({
     defaultOptions: { queries: { gcTime: Number.POSITIVE_INFINITY } }
@@ -51,6 +51,38 @@ const initialize = ({
       </Provider>
     </QueryClientProvider>
   );
+
+  return queryClient;
+};
+
+// Starts a fetch of the widget data, and returns how to end it.
+const fetchWidgetData = (queryClient: QueryClient): (() => void) => {
+  let resolve: (data: object) => void = () => undefined;
+
+  act(() => {
+    queryClient
+      .fetchQuery({
+        queryFn: () =>
+          new Promise<object>((resolveFetch) => {
+            resolve = resolveFetch;
+          }),
+        queryKey: [`${path}_a`, 'metrics'],
+        staleTime: 0
+      })
+      .catch(() => undefined);
+  });
+
+  return () => resolve({});
+};
+
+// Lets the query notifications, scheduled on timers, through.
+const flushQueries = async (): Promise<void> => {
+  for (const _ of [1, 2, 3]) {
+    await act(async () => {
+      await Promise.resolve();
+      rs.advanceTimersByTime(1);
+    });
+  }
 };
 
 const advanceTime = (milliseconds: number): void => {
@@ -101,9 +133,58 @@ describe('Widget last refresh indicator', () => {
     const setRefreshCount = rs.fn();
     initialize({ setRefreshCount });
 
-    fireEvent.click(screen.getByText('0s'));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
     expect(setRefreshCount).toHaveBeenCalledWith('a');
+  });
+
+  it('is a button reachable with the keyboard', () => {
+    initialize({ setRefreshCount: rs.fn() });
+
+    const button = screen.getByRole('button', { name: 'Refresh' });
+    button.focus();
+
+    expect(button.tagName).toBe('BUTTON');
+    expect(document.activeElement).toBe(button);
+    expect(button).toHaveTextContent('0s');
+  });
+
+  it('is plain text when the widget cannot be refreshed', () => {
+    initialize({});
+
+    expect(screen.getByText('0s')).toBeVisible();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('is plain text while the widget data is fetched', async () => {
+    const queryClient = initialize({ setRefreshCount: rs.fn() });
+
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible();
+
+    fetchWidgetData(queryClient);
+    await flushQueries();
+
+    expect(screen.getByText('0s')).toBeVisible();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('starts again from 0s when the widget data is fetched again', async () => {
+    const queryClient = initialize({});
+
+    advanceTime(15_000);
+
+    expect(screen.getByText('15s')).toBeVisible();
+
+    const endFetch = fetchWidgetData(queryClient);
+    await flushQueries();
+
+    expect(screen.getByText('0s')).toBeVisible();
+
+    endFetch();
+    await flushQueries();
+    advanceTime(3_000);
+
+    expect(screen.getByText('2s')).toBeVisible();
   });
 
   it('runs a single clock for every indicator', () => {

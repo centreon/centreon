@@ -180,18 +180,21 @@ export const useDashboardItemStyles = makeStyles<{ hasHeader: boolean }>()(
       transition: theme.transitions.create(['box-shadow', 'opacity'])
     },
     widgetOverlayCorner: {
-      '&:hover .cf-widget-drag-handle': {
+      // Also revealed when a control inside has the keyboard focus.
+      '&:hover .cf-widget-drag-handle, &:focus-within .cf-widget-drag-handle': {
         opacity: 1,
         pointerEvents: 'auto'
       },
-      '&:hover .cf-widget-overlay-actions': {
-        boxShadow: `0 0 0 4px ${alpha(theme.palette.primary.main, 0.15)}`,
-        opacity: 1
-      },
-      '&:hover .cf-widget-overlay-info': {
-        opacity: 0,
-        pointerEvents: 'none'
-      },
+      '&:hover .cf-widget-overlay-actions, &:focus-within .cf-widget-overlay-actions':
+        {
+          boxShadow: `0 0 0 4px ${alpha(theme.palette.primary.main, 0.15)}`,
+          opacity: 1
+        },
+      '&:hover .cf-widget-overlay-info, &:focus-within .cf-widget-overlay-info':
+        {
+          opacity: 0,
+          pointerEvents: 'none'
+        },
       position: 'absolute',
       right: theme.spacing(1),
       top: theme.spacing(1),

@@ -22,6 +22,7 @@ const FavoriteFilter = () => {
 
   return (
     <IconButton
+      aria-pressed={checked}
       ariaLabel={t(labelFavoriteFilter)}
       className={cx(classes.container, checked && classes.containerActive)}
       onClick={toggle}

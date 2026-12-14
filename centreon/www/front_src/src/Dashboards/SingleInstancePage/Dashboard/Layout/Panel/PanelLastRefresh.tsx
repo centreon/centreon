@@ -1,4 +1,4 @@
-import { Typography } from '@mui/material';
+import { ButtonBase, Typography } from '@mui/material';
 
 import { Tooltip } from '@centreon/ui/components';
 
@@ -23,7 +23,7 @@ const PanelLastRefresh = ({
   path,
   setRefreshCount
 }: Props): JSX.Element | null => {
-  const { classes } = usePanelHeaderStyles();
+  const { classes, cx } = usePanelHeaderStyles();
   const { t } = useTranslation();
 
   const widgetPrefixQuery = `${path}_${id}`;
@@ -43,18 +43,24 @@ const PanelLastRefresh = ({
     return null;
   }
 
-  const refresh = (): void => {
-    setRefreshCount?.(id);
-  };
+  // Plain text where the widget cannot be refreshed (public pages) or while
+  // it is.
+  if (!setRefreshCount || isFetching) {
+    return (
+      <Typography className={classes.panelLastRefresh}>
+        {labelLastRefresh}
+      </Typography>
+    );
+  }
 
   return (
     <Tooltip followCursor={false} label={t(labelRefresh)} placement="top">
-      <Typography
-        className={classes.panelLastRefresh}
-        onClick={isFetching ? undefined : refresh}
+      <ButtonBase
+        className={cx(classes.panelLastRefresh, classes.panelLastRefreshButton)}
+        onClick={() => setRefreshCount(id)}
       >
         {labelLastRefresh}
-      </Typography>
+      </ButtonBase>
     </Tooltip>
   );
 };

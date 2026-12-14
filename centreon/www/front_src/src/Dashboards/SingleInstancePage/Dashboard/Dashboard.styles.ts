@@ -45,7 +45,7 @@ export const useDashboardStyles = makeStyles()((theme) => ({
       gap: theme.spacing(1.5)
     },
     '&[data-fullscreen="true"]': {
-      '&:hover': {
+      '&:hover, &:focus-within': {
         opacity: 1
       },
       opacity: 0,

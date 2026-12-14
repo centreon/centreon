@@ -61,6 +61,7 @@ import {
   labelDuplicate,
   labelEditDashboard,
   labelEditWidget,
+  labelEnterFullscreen,
   labelGlobalRefreshInterval,
   labelIfYouClickOnDiscard,
   labelInterval,
@@ -655,6 +656,14 @@ describe('Dashboard', () => {
         .should('have.css', 'border-bottom-width', '1px')
         .and('have.css', 'border-bottom-style', 'solid')
         .and('have.css', 'padding-bottom', '8px');
+    });
+
+    it('names the fullscreen button after what it does', () => {
+      initializeAndMount(editorRoles);
+
+      cy.waitForRequest('@getDashboardDetails');
+
+      cy.findByLabelText(labelEnterFullscreen).should('be.visible');
     });
 
     it('has header buttons of the same height', () => {
