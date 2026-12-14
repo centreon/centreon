@@ -25565,3 +25565,27 @@ msgstr ""
 #: unknown
 msgid "Service templates duplicated"
 msgstr ""
+
+#: unknown
+msgid "Service template basic information"
+msgstr ""
+
+#: unknown
+msgid "Add a service template"
+msgstr ""
+
+#: unknown
+msgid "Modify a service template"
+msgstr ""
+
+#: unknown
+msgid "View a service template"
+msgstr ""
+
+#: unknown
+msgid "Service template created"
+msgstr ""
+
+#: unknown
+msgid "Service template updated"
+msgstr ""

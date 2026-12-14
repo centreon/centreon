@@ -2,6 +2,9 @@ import { SnackbarProvider } from '@centreon/ui';
 import {
   defaultLimitPerPageAtom,
   intervalLengthAtom,
+  isAdditiveInheritanceEnabledAtom,
+  type PlatformFeatures,
+  platformFeaturesAtom,
   type UserPermissions,
   userPermissionsAtom
 } from '@centreon/ui-context';
@@ -25,14 +28,28 @@ import {
   getServiceTemplateEndpoint,
   serviceTemplatesListEndpoint
 } from '../api/endpoints';
-import { emptyListingResponse, getListingResponse } from './utils';
+import {
+  emptyListingResponse,
+  getFormSelectorResponses,
+  getListingResponse,
+  getServiceTemplateResponse
+} from './utils';
 
 interface Props {
+  // The server refuses the name of a template it saves, as already taken.
+  hasNameConflict?: boolean;
   hasWriteAccess?: boolean;
   intervalLength?: number;
+  isAdditiveInheritanceEnabled?: boolean;
+  isCloudPlatform?: boolean;
   isEmpty?: boolean;
   search?: string;
 }
+
+const nameConflict = {
+  response: { code: 409, message: 'The name is already used' },
+  statusCode: 409
+};
 
 interface InitializeResult extends RenderResult {
   // Failed queries by key, including ones that never sent a request.
@@ -47,8 +64,11 @@ export const getHeaderLabels = (): Array<string | null> =>
   ).map(({ textContent }) => textContent);
 
 const initialize = ({
+  hasNameConflict = false,
   hasWriteAccess = true,
   intervalLength = 60,
+  isAdditiveInheritanceEnabled = false,
+  isCloudPlatform = false,
   isEmpty = false,
   search = ''
 }: Props = {}): InitializeResult => {
@@ -68,6 +88,8 @@ const initialize = ({
   } as UserPermissions);
   store.set(defaultLimitPerPageAtom, 10);
   store.set(intervalLengthAtom, intervalLength);
+  store.set(platformFeaturesAtom, { isCloudPlatform } as PlatformFeatures);
+  store.set(isAdditiveInheritanceEnabledAtom, isAdditiveInheritanceEnabled);
 
   interceptAPIRequest({
     alias: 'getAllServiceTemplates',
@@ -89,6 +111,43 @@ const initialize = ({
       method: Method.POST,
       path: `**${getDuplicateServiceTemplateEndpoint({ id })}`,
       response: {}
+    });
+    interceptAPIRequest({
+      alias: `updateServiceTemplate${id}`,
+      method: Method.PATCH,
+      path: `**${getServiceTemplateEndpoint({ id })}`,
+      // No body on success, as the server answers a partial update.
+      ...(hasNameConflict ? nameConflict : { statusCode: 204 })
+    });
+  });
+
+  // Every template the listing names opens the form: its rows and their
+  // parents.
+  [1, 2, 3, 4].forEach((id) => {
+    interceptAPIRequest({
+      alias: `getServiceTemplate${id}`,
+      method: Method.GET,
+      path: `**${getServiceTemplateEndpoint({ id })}`,
+      response: getServiceTemplateResponse(id)
+    });
+  });
+
+  interceptAPIRequest({
+    alias: 'createServiceTemplate',
+    method: Method.POST,
+    path: `**${serviceTemplatesListEndpoint}`,
+    ...(hasNameConflict
+      ? nameConflict
+      : { response: { id: 5, name: 'new-template' }, statusCode: 201 })
+  });
+
+  // The form's selectors.
+  Object.entries(getFormSelectorResponses()).forEach(([path, response]) => {
+    interceptAPIRequest({
+      alias: `getForm-${path.split('/').pop()}`,
+      method: Method.GET,
+      path: `**${path}?**`,
+      response
     });
   });
 
