@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: Centreon web 2.x\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2026-12-11 17:35+0000\n"
+"PO-Revision-Date: 2026-12-15 10:34+0000\n"
 "Last-Translator: admin <noreply@centreon.com>\n"
 "Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/26-10/web-messages-26-10/es/>\n"
 "Language: es_ES\n"
@@ -4970,7 +4970,7 @@ msgstr "Hosts desactivados"
 #: centreon/www/include/configuration/configObject/service/listServiceByHost.php
 #: centreon/www/install/front_translate.php
 msgid "Disabled hosts"
-msgstr "Hosts desactivados"
+msgstr "Hosts deshabilitados"
 
 #: centreon/www/install/front_translate.php
 msgid "Disacknowledge"
@@ -5658,7 +5658,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Edit modal"
-msgstr ""
+msgstr "Ventana de edición"
 
 #: centreon/www/install/front_translate.php
 msgid "Edit name"
@@ -20674,7 +20674,7 @@ msgstr "No está permitido acceder a la definición de objeto."
 
 #: centreon/www/include/configuration/configObject/service/formService.php
 msgid "You are not allowed to access this service"
-msgstr "No tienes permitido acceder a este servicio."
+msgstr "No tiene permiso para acceder a este servicio"
 
 #: centreon/www/include/configuration/configObject/service_categories/formServiceCategories.php
 msgid "You are not allowed to access this service category"
@@ -22923,7 +22923,7 @@ msgstr "Cambiar opciones de actualización"
 
 #: unknown
 msgid "Changes to the envelope size will be applied only from now on."
-msgstr "Los cambios en el tamaño del sobre se aplicarán inmediatamente."
+msgstr "Los cambios en el tamaño del sobre se aplicarán solo a partir de ahora."
 
 #: unknown
 msgid "Check Beta"
@@ -25482,7 +25482,7 @@ msgstr "Puede ver la lista completa del proyecto Centeronsur Github"
 # msgstr ""
 #: unknown
 msgid "You have unsaved changes, do you want to proceed?"
-msgstr "No ha guardado los cambios, ¿quiere continuar?"
+msgstr "Tiene cambios sin guardar. ¿Desea continuar?"
 
 #: unknown
 msgid "You must set a poller for generate configuration."
