@@ -16,34 +16,26 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 | [0009](0009-apip-aggregates-readonly-by-default.md)                 | Make aggregate properties `readonly` by default, and mutate them only through business methods | APIP  | Accepted |
 | [0012](0012-apip-change-aggregate-internals-through-the-root.md)    | Change an aggregate's inner entities and value objects only through its aggregate root         | APIP  | Accepted |
 | [0044](0044-apip-back-every-enum-with-a-business-value.md)          | Back every new `src/App` enum with a business value, a string by default                       | APIP  | Accepted |
-| [0058](0058-apip-return-a-collection-for-a-set-of-objects.md)       | Return a `Collection` for a set of objects, never an array of objects                          | APIP  | Accepted |
 | [0065](0065-apip-keep-the-api-format-out-of-the-domain.md)          | Keep the API format out of the `src/App` Domain                                                | APIP  | Accepted |
 | [0071](0071-apip-read-the-current-time-from-the-clock.md)           | Read the current time in `src/App` from an injected `ClockInterface`                           | APIP  | Accepted |
 | [0045](0045-core-back-every-enum-with-a-business-value.md)          | Back every new `src/Core` enum with a business value, a string by default                      | Core  | Accepted |
-| [0059](0059-core-return-a-collection-for-a-set-of-objects.md)       | Return a `Collection` for a set of objects in `src/Core`, never an array of objects            | Core  | Accepted |
 | [0066](0066-core-keep-the-api-format-out-of-the-src-core-domain.md) | Keep the API format out of the `src/Core` Domain                                               | Core  | Accepted |
 
 ## Project structure
 
-| ADR                                                                                             | Decision                                                                                             | Scope | Status   |
-| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----- | -------- |
-| [0002](0002-apip-name-domain-folder-model.md)                                                   | Name the domain folder `Model`, not `Aggregate`                                                      | APIP  | Accepted |
-| [0019](0019-apip-group-per-aggregate-only-domain-model-and-apiplatform.md)                      | Group classes per aggregate only in the Domain model and ApiPlatform layers                          | APIP  | Accepted |
-| [0042](0042-apip-suffix-interfaces-except-domain-repositories.md)                               | Suffix every new `src/App` interface with `Interface`, except a repository interface                 | APIP  | Accepted |
-| [0056](0056-apip-keep-only-domain-typed-ports-and-business-rules-in-domain-service.md)          | Keep only domain-typed ports and pure business rules in `Domain/Service`                             | APIP  | Accepted |
-| [0060](0060-apip-name-a-fetch-find-when-it-may-be-missing-and-get-when-it-must-exist.md)        | Name a `src/App` fetch `find*` when its result may be missing, and `get*` when it must exist         | APIP  | Accepted |
-| [0072](0072-apip-wire-services-with-autowiring-and-attributes.md)                               | Wire `src/App` services with autowiring and attributes, not with service definitions                 | APIP  | Accepted |
-| [0043](0043-core-suffix-every-src-core-interface-with-interface.md)                             | Suffix every new `src/Core` interface with `Interface`, repository interfaces included               | Core  | Accepted |
-| [0052](0052-core-name-repository-interfaces-read-or-write-and-implementations-after-storage.md) | Name a `src/Core` repository interface `Read*` or `Write*`, and its implementation after its storage | Core  | Accepted |
-| [0061](0061-core-name-a-fetch-find-when-it-may-be-missing-and-get-when-it-must-exist.md)        | Name a `src/Core` fetch `find*` when its result may be missing, and `get*` when it must exist        | Core  | Accepted |
+| ADR                                                                                    | Decision                                                                             | Scope | Status   |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----- | -------- |
+| [0002](0002-apip-name-domain-folder-model.md)                                          | Name the domain folder `Model`, not `Aggregate`                                      | APIP  | Accepted |
+| [0019](0019-apip-group-per-aggregate-only-domain-model-and-apiplatform.md)             | Group classes per aggregate only in the Domain model and ApiPlatform layers          | APIP  | Accepted |
+| [0056](0056-apip-keep-only-domain-typed-ports-and-business-rules-in-domain-service.md) | Keep only domain-typed ports and pure business rules in `Domain/Service`             | APIP  | Accepted |
+| [0072](0072-apip-wire-services-with-autowiring-and-attributes.md)                      | Wire `src/App` services with autowiring and attributes, not with service definitions | APIP  | Accepted |
 
 ## Transformers
 
-| ADR                                                       | Decision                                                                  | Scope | Status   |
-| --------------------------------------------------------- | ------------------------------------------------------------------------- | ----- | -------- |
-| [0003](0003-apip-name-transformers-after-their-output.md) | Name a Transformer after the object it produces                           | APIP  | Accepted |
-| [0004](0004-apip-transformers-are-dedicated-classes.md)   | Implement Transformers as dedicated classes behind `TransformerInterface` | APIP  | Accepted |
-| [0068](0068-apip-keep-transformers-free-of-io.md)         | Keep `src/App` Transformers free of I/O                                   | APIP  | Accepted |
+| ADR                                                     | Decision                                                                  | Scope | Status   |
+| ------------------------------------------------------- | ------------------------------------------------------------------------- | ----- | -------- |
+| [0004](0004-apip-transformers-are-dedicated-classes.md) | Implement Transformers as dedicated classes behind `TransformerInterface` | APIP  | Accepted |
+| [0068](0068-apip-keep-transformers-free-of-io.md)       | Keep `src/App` Transformers free of I/O                                   | APIP  | Accepted |
 
 ## Legacy boundaries
 
@@ -93,12 +85,6 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 | [0013](0013-apip-messages-carry-serializable-values-only.md) | Make commands, queries and events carry serializable values only                          | APIP  | Accepted |
 | [0014](0014-apip-one-aggregate-per-command.md)               | Change one aggregate per command, and let other aggregates react through events           | APIP  | Accepted |
 | [0020](0020-apip-let-the-command-bus-own-the-transaction.md) | Let the command bus own the transaction, and keep handlers free of transaction management | APIP  | Accepted |
-
-## Error handling
-
-| ADR                                                                        | Decision                                                | Scope | Status   |
-| -------------------------------------------------------------------------- | ------------------------------------------------------- | ----- | -------- |
-| [0067](0067-core-build-src-core-exceptions-with-named-static-factories.md) | Build `src/Core` exceptions with named static factories | Core  | Accepted |
 
 ## Security
 
