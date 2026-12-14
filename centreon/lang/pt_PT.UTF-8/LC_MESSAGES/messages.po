@@ -24022,3 +24022,31 @@ msgstr ""
 #: unknown
 msgid "Linked host templates"
 msgstr ""
+
+#: unknown
+msgid "Lists set to Replace will overwrite the corresponding lists of all selected service templates. If you leave a list set to Replace blank, its existing entries will be deleted from all selected service templates. Entries you don't have access to are unaffected."
+msgstr ""
+
+#: unknown
+msgid "\"None\" can't be combined with other options. Set this list to Replace, or service templates with other options won't be updated."
+msgstr ""
+
+#: unknown
+msgid "Service templates updated"
+msgstr ""
+
+#: unknown
+msgid "Failed to update the service template"
+msgstr ""
+
+#: unknown
+msgid "Failed to update the service templates"
+msgstr ""
+
+#: unknown
+msgid "The changes will be applied to {{count}} service template."
+msgstr ""
+
+#: unknown
+msgid "The changes will be applied to {{count}} service templates."
+msgstr ""
