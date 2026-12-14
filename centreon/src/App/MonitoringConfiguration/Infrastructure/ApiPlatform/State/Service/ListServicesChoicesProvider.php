@@ -33,7 +33,6 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Service\Serv
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
-use App\Shared\Domain\Repository\Paginator;
 use App\Shared\Infrastructure\ApiPlatform\State\FilterAwareProviderTrait;
 use App\Shared\Infrastructure\ApiPlatform\State\PaginationResolver;
 use App\Shared\Infrastructure\TransformerInterface;
@@ -82,20 +81,14 @@ final readonly class ListServicesChoicesProvider implements ProviderInterface
             $criteria = $criteria->withHostOrServiceName($search);
         }
 
-        $choices = $this->repository->findAll($criteria);
         $outputs = new Collection(
-            array_map($this->transformer->transform(...), iterator_to_array($choices, false)),
+            array_map($this->transformer->transform(...), $this->repository->findAll($criteria)->toArray()),
             ServiceChoicesOutput::class,
         );
-        if (! $choices instanceof Paginator) {
+        if (! $pagination instanceof Pagination) {
             return $outputs;
         }
 
-        return new TraversablePaginator(
-            $outputs->getIterator(),
-            $choices->getCurrentPage(),
-            $choices->getItemsPerPage(),
-            $choices->getTotalItems()
-        );
+        return new TraversablePaginator($outputs->getIterator(), $pagination->page, $pagination->itemsPerPage, $this->repository->countAll($criteria));
     }
 }

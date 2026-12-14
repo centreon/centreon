@@ -28,7 +28,6 @@ use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceTemplatePairCh
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalServiceTemplatePairChoiceRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\ServiceTemplatePairChoiceTransformer;
 use App\Shared\Domain\Repository\Pagination;
-use App\Shared\Domain\Repository\Paginator;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
@@ -78,10 +77,8 @@ final class DbalServiceTemplatePairChoiceRepositoryTest extends KernelTestCase
         $secondPage = $this->repository->findAll($criteria->withPagination(new Pagination(2, 2)));
 
         self::assertSame(["db-{$this->tag} / Ping", "web-{$this->tag} / HTTP", "web-{$this->tag} / Ping"], $this->labels($all));
-        self::assertNotInstanceOf(Paginator::class, $all);
         self::assertSame(["web-{$this->tag} / Ping"], $this->labels($secondPage));
-        self::assertInstanceOf(Paginator::class, $secondPage);
-        self::assertSame(3, $secondPage->getTotalItems());
+        self::assertSame(3, $this->repository->countAll($criteria->withPagination(new Pagination(2, 2))));
     }
 
     public function testTheSearchMatchesEitherNameAndTakesWildcardsLiterally(): void

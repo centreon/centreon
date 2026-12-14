@@ -25,6 +25,7 @@ namespace App\MonitoringConfiguration\Domain\Repository;
 
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplatePairChoice\ServiceTemplatePairChoice;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceTemplatePairChoiceCriteria;
+use App\Shared\Domain\Collection;
 
 interface ServiceTemplatePairChoiceRepository
 {
@@ -32,7 +33,12 @@ interface ServiceTemplatePairChoiceRepository
      * One choice per (host template, service template) link, ordered by host template name, then service template
      * name. A template without a name is never offered. Only the page the criteria's pagination asks for, if any.
      *
-     * @return \IteratorAggregate<int, ServiceTemplatePairChoice>&\Countable
+     * @return Collection<ServiceTemplatePairChoice>
      */
-    public function findAll(ServiceTemplatePairChoiceCriteria $criteria): \IteratorAggregate&\Countable;
+    public function findAll(ServiceTemplatePairChoiceCriteria $criteria): Collection;
+
+    /**
+     * The number of choices {@see findAll()} offers for the criteria, whatever its pagination.
+     */
+    public function countAll(ServiceTemplatePairChoiceCriteria $criteria): int;
 }
