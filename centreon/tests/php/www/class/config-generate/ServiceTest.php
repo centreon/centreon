@@ -101,3 +101,21 @@ it('keeps the exported description when reloading a reduced row', function (): v
     expect(($this->getProperty)('service_cache')[5])->toBe($this->fullRow)
         ->and(($this->getProperty)('releasedServiceIds'))->toBe([]);
 });
+
+it('keeps the exported row and skips the generation when a reduced row can no longer be reloaded', function (): void {
+    $this->service->setExpectedGenerations([5 => 1]);
+    ($this->generate)(5);
+    $reducedRow = ($this->getProperty)('service_cache')[5];
+
+    // The service was disabled during the export: no active row comes back.
+    $statement = $this->createMock(PDOStatement::class);
+    $statement->method('fetchAll')->willReturn([]);
+    ($this->setProperty)('stmt_service', $statement);
+
+    $reloaded = (new ReflectionMethod(Service::class, 'reloadReleasedService'))->invoke($this->service, 5);
+
+    expect($reloaded)->toBeFalse()
+        ->and(($this->getProperty)('service_cache')[5])->toBe($reducedRow)
+        ->and($reducedRow['service_description'])->toBe('Ping')
+        ->and(($this->getProperty)('releasedServiceIds'))->toBe([5 => true]);
+});

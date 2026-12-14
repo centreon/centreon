@@ -140,8 +140,8 @@ class Service extends AbstractService
 
         $this->buildCache();
 
-        if (isset($this->releasedServiceIds[$serviceId])) {
-            $this->reloadReleasedService($serviceId);
+        if (isset($this->releasedServiceIds[$serviceId]) && ! $this->reloadReleasedService($serviceId)) {
+            return null;
         }
         if (($this->use_cache == 0 || $byHg == 1) && ! isset($this->service_cache[$serviceId])) {
             $this->getServiceFromId($serviceId);
@@ -511,17 +511,25 @@ class Service extends AbstractService
     /**
      * A service generated more times than counted (a link added during the export) gets its whole row back.
      * The description already exported is kept, so that index_data matches the files of every host.
+     * A service disabled or deleted since then keeps its reduced row and is not generated again.
      *
      * @throws PDOException
+     * @return bool whether the service can be generated again
      */
-    private function reloadReleasedService(int $serviceId): void
+    private function reloadReleasedService(int $serviceId): bool
     {
-        unset($this->releasedServiceIds[$serviceId]);
-        $exportedDescription = $this->service_cache[$serviceId]['service_description'] ?? null;
+        $releasedRow = $this->service_cache[$serviceId];
         $this->getServiceFromId($serviceId);
-        if ($exportedDescription !== null && isset($this->service_cache[$serviceId])) {
-            $this->service_cache[$serviceId]['service_description'] = $exportedDescription;
+        if (! isset($this->service_cache[$serviceId])) {
+            $this->service_cache[$serviceId] = $releasedRow;
+
+            return false;
         }
+
+        unset($this->releasedServiceIds[$serviceId]);
+        $this->service_cache[$serviceId]['service_description'] = $releasedRow['service_description'];
+
+        return true;
     }
 
     private function getServiceFromId(int $serviceId): void

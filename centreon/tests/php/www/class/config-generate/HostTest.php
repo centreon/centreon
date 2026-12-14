@@ -176,3 +176,31 @@ it('keeps the hosts and names read at the start of the export when loading a bat
         ->and(array_column($hosts, 'host_name'))->toBe(['alpha', 'beta', 'gamma'])
         ->and($hosts[2]['host_address'])->toBe('10.0.0.2');
 });
+
+it('loads the relations of a batch by host, without checking the poller again', function (): void {
+    // Host 1 was moved to another poller during the export: its relations are still loaded.
+    $fetchCount = 0;
+    $statement = $this->createMock(PDOStatement::class);
+    $statement->method('fetch')->willReturnCallback(
+        function () use (&$fetchCount): array|false {
+            return $fetchCount++ % 2 === 0 ? [1, 10] : false;
+        }
+    );
+    $statement->expects($this->never())->method('bindParam');
+    $statement->method('bindValue')->with($this->logicalNot($this->equalTo(':poller_id')))->willReturn(true);
+    $db = $this->createMock(PDO::class);
+    $db->method('prepare')
+        ->with($this->logicalNot($this->stringContains('nagios_server_id')))
+        ->willReturn($statement);
+    $backend = (new ReflectionClass(Backend::class))->newInstanceWithoutConstructor();
+    $backend->db = $db;
+    (new ReflectionProperty(Host::class, 'backend_instance'))->setValue($this->host, $backend);
+    (new ReflectionProperty(Host::class, 'hosts'))->setValue($this->host, [1 => ['host_id' => 1, 'host_name' => 'alpha']]);
+
+    ($this->callPrivate)('preloadHostRelations', [1]);
+
+    $host = (new ReflectionProperty(Host::class, 'hosts'))->getValue($this->host)[1];
+    foreach (['htpl', 'contacts_cache', 'contact_groups_cache', 'hostCategories', 'hg', 'parents_cache', 'services_cache', 'services_hg_cache'] as $relation) {
+        expect($host[$relation])->toBe([10]);
+    }
+});

@@ -194,7 +194,7 @@ class Host extends AbstractHost
                 if ($hostIds === []) {
                     continue;
                 }
-                $this->preloadHostRelations((int) $pollerId, $hostIds);
+                $this->preloadHostRelations($hostIds);
             }
             [
                 $hostInheritanceLines,
@@ -714,57 +714,51 @@ class Host extends AbstractHost
      *
      * @throws PDOException
      */
-    private function preloadHostRelations(int $pollerId, array $hostIds): void
+    private function preloadHostRelations(array $hostIds): void
     {
         $relations = [
             // key in $host => query returning (host_host_id, value) for the hosts of the batch,
             // with the same filters and order as the per-host query it replaces; a query without
-            // order is sorted anyway, so that two exports of the same configuration are identical
+            // order is sorted anyway, so that two exports of the same configuration are identical.
+            // Like those queries, they do not check the poller again: a host moved during the export
+            // is still exported with its relations, as read at the start.
             'htpl' => 'SELECT htr.host_host_id, htr.host_tpl_id
                 FROM host_template_relation htr
-                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = htr.host_host_id
-                WHERE nhr.nagios_server_id = :poller_id AND nhr.host_host_id IN ({hostIds})
+                WHERE htr.host_host_id IN ({hostIds})
                 ORDER BY htr.host_host_id, htr.`order` ASC',
             'contacts_cache' => "SELECT chr.host_host_id, chr.contact_id
                 FROM contact_host_relation chr
                 INNER JOIN contact ON contact.contact_id = chr.contact_id AND contact.contact_activate = '1'
-                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = chr.host_host_id
-                WHERE nhr.nagios_server_id = :poller_id AND nhr.host_host_id IN ({hostIds})
+                WHERE chr.host_host_id IN ({hostIds})
                 ORDER BY chr.host_host_id, chr.contact_id",
             'contact_groups_cache' => "SELECT cghr.host_host_id, cghr.contactgroup_cg_id
                 FROM contactgroup_host_relation cghr
                 INNER JOIN contactgroup cg ON cg.cg_id = cghr.contactgroup_cg_id AND cg.cg_activate = '1'
-                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = cghr.host_host_id
-                WHERE nhr.nagios_server_id = :poller_id AND nhr.host_host_id IN ({hostIds})
+                WHERE cghr.host_host_id IN ({hostIds})
                 ORDER BY cghr.host_host_id, cghr.contactgroup_cg_id",
             'hostCategories' => 'SELECT hcr.host_host_id, hcr.hostcategories_hc_id
                 FROM hostcategories_relation hcr
-                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hcr.host_host_id
-                WHERE nhr.nagios_server_id = :poller_id AND nhr.host_host_id IN ({hostIds})
+                WHERE hcr.host_host_id IN ({hostIds})
                 ORDER BY hcr.host_host_id, hcr.hostcategories_hc_id',
             'hg' => "SELECT hgr.host_host_id, hgr.hostgroup_hg_id
                 FROM hostgroup_relation hgr
                 INNER JOIN hostgroup hg ON hg.hg_id = hgr.hostgroup_hg_id AND hg.hg_activate = '1'
-                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hgr.host_host_id
-                WHERE nhr.nagios_server_id = :poller_id AND nhr.host_host_id IN ({hostIds})
+                WHERE hgr.host_host_id IN ({hostIds})
                 ORDER BY hgr.host_host_id, hgr.hgr_id",
             'parents_cache' => 'SELECT hhr.host_host_id, hhr.host_parent_hp_id
                 FROM host_hostparent_relation hhr
-                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hhr.host_host_id
-                WHERE nhr.nagios_server_id = :poller_id AND nhr.host_host_id IN ({hostIds})
+                WHERE hhr.host_host_id IN ({hostIds})
                 ORDER BY hhr.host_host_id, hhr.host_parent_hp_id',
             'services_cache' => 'SELECT hsr.host_host_id, hsr.service_service_id
                 FROM host_service_relation hsr
-                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hsr.host_host_id
-                WHERE nhr.nagios_server_id = :poller_id AND nhr.host_host_id IN ({hostIds}) AND hsr.service_service_id IS NOT NULL
+                WHERE hsr.host_host_id IN ({hostIds}) AND hsr.service_service_id IS NOT NULL
                 ORDER BY hsr.host_host_id, hsr.hsr_id',
             // STRAIGHT_JOIN and FORCE INDEX: see DbReadServiceRepository::findServiceIdsLinkedToHostsThroughHostGroups().
             'services_hg_cache' => 'SELECT STRAIGHT_JOIN hgr.host_host_id, hsr.service_service_id
-                FROM ns_host_relation nhr
-                INNER JOIN hostgroup_relation hgr ON hgr.host_host_id = nhr.host_host_id
+                FROM hostgroup_relation hgr
                 INNER JOIN host_service_relation hsr FORCE INDEX (hostgroup_index)
                     ON hsr.hostgroup_hg_id = hgr.hostgroup_hg_id
-                WHERE nhr.nagios_server_id = :poller_id AND nhr.host_host_id IN ({hostIds})
+                WHERE hgr.host_host_id IN ({hostIds})
                 ORDER BY hgr.host_host_id, hsr.hsr_id',
         ];
 
@@ -775,7 +769,6 @@ class Host extends AbstractHost
             }
 
             $stmt = $this->backend_instance->db->prepare(str_replace('{hostIds}', $inClause, $query));
-            $stmt->bindValue(':poller_id', $pollerId, PDO::PARAM_INT);
             foreach ($hostIdParameters as $parameter => $hostId) {
                 $stmt->bindValue($parameter, $hostId, PDO::PARAM_INT);
             }
