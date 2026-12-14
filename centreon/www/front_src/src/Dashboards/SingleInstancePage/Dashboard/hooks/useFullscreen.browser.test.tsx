@@ -1,73 +1,195 @@
-import { rs } from '@rstest/core';
-import { act, renderHook } from '@testing-library/react';
+import { TestQueryProvider } from '@centreon/ui';
 
+import { rs } from '@rstest/core';
+import { interceptAPIRequest, Method } from '@test-setup/api';
+import { render } from '@test-setup/render';
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import i18next from 'i18next';
+import { createStore, Provider } from 'jotai';
+import { initReactI18next } from 'react-i18next';
+import { MemoryRouter } from 'react-router';
+
+import { dashboardsEndpoint } from '../../../api/endpoints';
+import { DashboardsQuickAccessMenu } from '../../../components/DashboardLibrary/DashboardsQuickAccess/DashboardsQuickAccessMenu';
+import { dashboardAtom } from '../atoms';
+import PanelMoreActionsButton from '../Layout/Panel/PanelMoreActionsButton';
+import type { Panel } from '../models';
+import { labelMoreActions, labelRefresh } from '../translatedLabels';
 import { useFullscreen } from './useFullscreen';
 
-let page: HTMLDivElement;
+const labelToggle = 'Toggle fullscreen';
+
+// The Fullscreen API is shared by the whole browser and needs a real user
+// gesture: it is faked, with the same contract.
 let fullscreenElement: Element | null = null;
 
-const changeFullscreenElement = (element: Element | null): void => {
+const changeFullscreenElement = (element: Element | null): Promise<void> => {
   fullscreenElement = element;
-  act(() => {
-    document.dispatchEvent(new Event('fullscreenchange'));
-  });
+  document.dispatchEvent(new Event('fullscreenchange'));
+
+  return Promise.resolve();
 };
 
-describe('useFullscreen', () => {
+const fakeFullscreenApi = (): void => {
+  fullscreenElement = null;
+  rs.spyOn(Document.prototype, 'fullscreenElement', 'get').mockImplementation(
+    () => fullscreenElement
+  );
+  rs.spyOn(Document.prototype, 'fullscreenEnabled', 'get').mockReturnValue(
+    true
+  );
+  rs.spyOn(Element.prototype, 'requestFullscreen').mockImplementation(function (
+    this: Element
+  ) {
+    return changeFullscreenElement(this);
+  });
+  rs.spyOn(Document.prototype, 'exitFullscreen').mockImplementation(() =>
+    changeFullscreenElement(null)
+  );
+};
+
+const Header = (): JSX.Element => {
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
+
+  return (
+    <div data-fullscreen={isFullscreen} data-testid="header">
+      <button onClick={toggleFullscreen} type="button">
+        {labelToggle}
+      </button>
+      <DashboardsQuickAccessMenu />
+      <PanelMoreActionsButton id="a" setRefreshCount={rs.fn()} />
+    </div>
+  );
+};
+
+const initialize = (): { unmount: () => void } => {
+  fakeFullscreenApi();
+  interceptAPIRequest({
+    alias: 'getDashboards',
+    method: Method.GET,
+    path: `${dashboardsEndpoint}?**`,
+    response: {
+      meta: { limit: 20, page: 1, total: 1 },
+      result: [
+        {
+          created_at: '2023-12-19T23:31:04+00:00',
+          created_by: { id: 2, name: 'Tom' },
+          description: null,
+          id: 2,
+          is_favorite: false,
+          name: 'Other dashboard',
+          own_role: 'viewer',
+          shares: { contact_groups: [], contacts: [] },
+          thumbnail: null,
+          updated_at: '2023-12-19T23:31:13+00:00',
+          updated_by: { id: 2, name: 'Tom' }
+        }
+      ]
+    }
+  });
+
+  const store = createStore();
+  store.set(dashboardAtom, {
+    layout: [
+      {
+        h: 3,
+        i: 'a',
+        name: 'centreon-widget-graph',
+        options: { name: 'Widget' },
+        panelConfiguration: { path: '/widgets/graph' },
+        w: 6,
+        x: 0,
+        y: 0
+      } as unknown as Panel
+    ]
+  });
+
+  return render(
+    <TestQueryProvider>
+      <Provider store={store}>
+        <MemoryRouter>
+          <Header />
+        </MemoryRouter>
+      </Provider>
+    </TestQueryProvider>
+  );
+};
+
+const expectFullscreen = (isFullscreen: boolean): Promise<void> =>
+  waitFor(() =>
+    expect(screen.getByTestId('header')).toHaveAttribute(
+      'data-fullscreen',
+      `${isFullscreen}`
+    )
+  );
+
+beforeAll(() => {
+  i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
+});
+
+describe('Dashboard fullscreen', () => {
   beforeEach(() => {
     expect.hasAssertions();
-
-    page = document.createElement('div');
-    page.id = 'page';
-    document.body.appendChild(page);
-
-    fullscreenElement = null;
-    Object.defineProperty(document, 'fullscreenElement', {
-      configurable: true,
-      get: () => fullscreenElement
-    });
   });
 
   afterEach(() => {
-    page.remove();
-    // Back to the browser's own property.
-    delete (document as { fullscreenElement?: Element | null })
-      .fullscreenElement;
+    rs.restoreAllMocks();
   });
 
-  it('puts the page in fullscreen when it is not', () => {
-    const requestFullscreen = rs.fn(() => Promise.resolve());
-    page.requestFullscreen = requestFullscreen;
-    const { result } = renderHook(() => useFullscreen('page'));
+  it('puts the whole document in fullscreen, then leaves it', async () => {
+    initialize();
 
-    expect(result.current.isFullscreen).toBe(false);
+    await userEvent.click(screen.getByText(labelToggle));
 
-    result.current.toggleFullscreen();
+    await expectFullscreen(true);
+    expect(document.fullscreenElement).toBe(document.body);
 
-    expect(requestFullscreen).toHaveBeenCalled();
+    await userEvent.click(screen.getByText(labelToggle));
+
+    await expectFullscreen(false);
+    expect(document.fullscreenElement).toBeNull();
   });
 
-  it('leaves fullscreen when the page is in fullscreen', () => {
-    const exitFullscreen = rs
-      .spyOn(document, 'exitFullscreen')
-      .mockImplementation(() => Promise.resolve());
-    const { result } = renderHook(() => useFullscreen('page'));
+  it('keeps the menus visible in fullscreen', async () => {
+    initialize();
 
-    changeFullscreenElement(page);
-    result.current.toggleFullscreen();
+    await userEvent.click(screen.getByText(labelToggle));
+    await expectFullscreen(true);
 
-    expect(exitFullscreen).toHaveBeenCalled();
+    await userEvent.click(screen.getByTestId('quickaccess'));
+    const quickAccess = await screen.findByText('Other dashboard');
+
+    expect(quickAccess).toBeVisible();
+    expect(document.fullscreenElement?.contains(quickAccess)).toBe(true);
+
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByLabelText(labelMoreActions));
+    const refresh = await screen.findByRole('menuitem', { name: labelRefresh });
+
+    expect(refresh).toBeVisible();
+    expect(document.fullscreenElement?.contains(refresh)).toBe(true);
   });
 
-  it('follows the fullscreen state of the browser', () => {
-    const { result } = renderHook(() => useFullscreen('page'));
+  it('follows a fullscreen left with the Escape key', async () => {
+    initialize();
 
-    changeFullscreenElement(page);
+    await userEvent.click(screen.getByText(labelToggle));
+    await expectFullscreen(true);
 
-    expect(result.current.isFullscreen).toBe(true);
+    await act(() => changeFullscreenElement(null));
 
-    changeFullscreenElement(null);
+    await expectFullscreen(false);
+  });
 
-    expect(result.current.isFullscreen).toBe(false);
+  it('leaves the fullscreen it entered when the dashboard is left', async () => {
+    const { unmount } = initialize();
+
+    await userEvent.click(screen.getByText(labelToggle));
+    await expectFullscreen(true);
+
+    unmount();
+
+    expect(document.fullscreenElement).toBeNull();
   });
 });

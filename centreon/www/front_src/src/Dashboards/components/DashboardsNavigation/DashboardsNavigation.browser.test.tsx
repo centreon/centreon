@@ -143,7 +143,7 @@ describe('Dashboards quick access', () => {
     interceptAPIRequest({
       alias: 'getDashboards',
       method: Method.GET,
-      path: `**${dashboardsEndpoint}?**`,
+      path: `${dashboardsEndpoint}?**`,
       response: {
         meta: { limit: 20, page: 1, search: {}, sort_by: {}, total: 1 },
         result: []

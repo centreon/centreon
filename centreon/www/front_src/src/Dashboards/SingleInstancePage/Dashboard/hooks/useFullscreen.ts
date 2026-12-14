@@ -1,36 +1,56 @@
-import { useEffect, useState } from 'react';
+import { useFullscreen as useAppFullscreen } from '@centreon/ui';
+
+import { useEffect, useRef } from 'react';
 
 interface UseFullscreenState {
   isFullscreen: boolean;
   toggleFullscreen: () => void;
 }
 
-// Puts the element with the given id in fullscreen, or leaves fullscreen.
-export const useFullscreen = (elementId: string): UseFullscreenState => {
-  const [isFullscreen, setIsFullscreen] = useState(() =>
-    Boolean(document.fullscreenElement)
-  );
+// The app-wide fullscreen mode, the one of the F key: the whole document goes
+// fullscreen and the app hides its menu and header. Menus, tooltips and
+// dialogs, rendered at the end of the body, thus stay visible.
+export const useFullscreen = (): UseFullscreenState => {
+  const {
+    exitFullscreen,
+    isFullscreenActivated,
+    resetVariables,
+    toggleFullscreen
+  } = useAppFullscreen();
+
+  const hasEnteredFullscreenRef = useRef(false);
+  const exitFullscreenRef = useRef(exitFullscreen);
+  exitFullscreenRef.current = exitFullscreen;
 
   useEffect(() => {
+    // Escape leaves fullscreen without going through the toggle.
     const onFullscreenChange = (): void => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      if (!document.fullscreenElement) {
+        resetVariables();
+      }
     };
 
     document.addEventListener('fullscreenchange', onFullscreenChange);
 
     return () =>
       document.removeEventListener('fullscreenchange', onFullscreenChange);
-  }, []);
+  }, [resetVariables]);
 
-  const toggleFullscreen = (): void => {
-    if (document.fullscreenElement) {
-      document.exitFullscreen?.();
+  // Leaving the dashboard leaves the fullscreen it entered.
+  useEffect(
+    () => () => {
+      if (hasEnteredFullscreenRef.current && document.fullscreenElement) {
+        exitFullscreenRef.current();
+      }
+    },
+    []
+  );
 
-      return;
+  return {
+    isFullscreen: isFullscreenActivated,
+    toggleFullscreen: (): void => {
+      hasEnteredFullscreenRef.current = !isFullscreenActivated;
+      toggleFullscreen(document.body);
     }
-
-    document.getElementById(elementId)?.requestFullscreen?.();
   };
-
-  return { isFullscreen, toggleFullscreen };
 };

@@ -62,7 +62,7 @@ const Dashboard = (): ReactElement => {
 
   const { canEdit } = useCanEditProperties();
 
-  const { isFullscreen, toggleFullscreen } = useFullscreen('page');
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   const refreshIframes = () => {
     const iframes = document.querySelectorAll(
