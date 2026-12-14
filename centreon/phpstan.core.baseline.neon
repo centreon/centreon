@@ -678,6 +678,12 @@ parameters:
 			path: src/Core/Security/Authentication/Domain/Provider/OpenIdProvider.php
 
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: src/Core/Security/Authentication/Infrastructure/Api/Login/SAML/SLSController.php
+
+		-
 			message: '#^\[CENTREON\-RULE\]\: \(RepositoryNameCustomRule\) Repository name must start with data storage prefix \(i\.e\. ''Db'', ''Redis'', etc\.\), which may be followed by ''Read'' or ''Write'' and context mention\.$#'
 			count: 1
 			path: src/Core/Security/Authentication/Infrastructure/Repository/DbReadTokenRepositoryInterface.php

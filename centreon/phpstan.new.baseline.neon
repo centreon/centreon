@@ -1,6 +1,18 @@
 parameters:
 	ignoreErrors:
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: src/Adaptation/Log/LoggerAuthentication.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/ActivityLogging/Domain/Aggregate/ActivityLog.php
+
+		-
 			message: '#^The class App\\MonitoringConfiguration\\Application\\Command\\CreateHostTemplateCommandHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
 			identifier: logger.layer
 			count: 1
@@ -97,16 +109,166 @@ parameters:
 			path: src/App/MonitoringConfiguration/Application/EventHandler/PurgeServiceVaultEventHandler.php
 
 		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Event/HostMassChanged.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Event/HostServicesDeploymentRequested.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Event/HostServicesDuplicationRequested.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Event/HostTemplateServicesCleanupRequested.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Event/HostTemplateVaultPurgeRequested.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Event/HostVaultPurgeRequested.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Event/ServiceMassChanged.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Event/ServiceVaultPurgeRequested.php
+
+		-
+			message: '#^Do not read the current time with time\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 2
+			path: src/App/MonitoringConfiguration/Infrastructure/Dbal/DbalPollerTokenRepository.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 2
+			path: src/App/Security/Domain/Aggregate/Token.php
+
+		-
+			message: '#^Negated boolean expression is always true\.$#'
+			identifier: booleanNot.alwaysTrue
+			count: 1
+			path: src/App/Security/Infrastructure/Dbal/CredentialTransformer.php
+
+		-
+			message: '#^Offset ''ROLE_ADD_HOST…''\|''ROLE_ADD_SERVICE…''\|''ROLE_CANCEL_HOST…''\|''ROLE_CANCEL_SERVICE…''\|''ROLE_CREATE_EDIT…''\|''ROLE_DELETE_POLLER…''\|''ROLE_DISPLAY_COMMAND''\|''ROLE_DISPLAY_TOP…''\|''ROLE_GENERATE…''\|''ROLE_HOST…''\|''ROLE_HOST_ADD…''\|''ROLE_HOST_CHECK''\|''ROLE_HOST_FORCED…''\|''ROLE_HOST_SUBMIT…''\|''ROLE_MANAGE_CHECK…''\|''ROLE_MANAGE…''\|''ROLE_MANAGE_TOKENS''\|''ROLE_SEE_CHECK…''\|''ROLE_SEE_DISCOVERY…''\|''ROLE_SEE…''\|''ROLE_SERVICE…''\|''ROLE_SERVICE_ADD…''\|''ROLE_SERVICE_CHECK''\|''ROLE_SERVICE_FORCED…''\|''ROLE_SERVICE_SUBMIT…'' on array\{create_edit_poller_cfg\: ''can_create_edit…'', see_check_commands\: ''can_read_command…'', manage_check_commands\: ''can_read_and_write…'', see_notification_commands\: ''can_read_command…'', manage_notification_commands\: ''can_read_and_write…'', see_discovery_commands\: ''can_read_command…'', manage_discovery_commands\: ''can_read_and_write…'', see_miscellaneous_commands\: ''can_read_command…'', \.\.\.\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/App/Security/Infrastructure/Dbal/CredentialTransformer.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: src/App/Security/Infrastructure/Dbal/CredentialTransformer.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 2
+			path: src/App/Security/Infrastructure/Dbal/DbalTokenRepository.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 2
+			path: src/App/Security/Infrastructure/Idp/OpenIdIdp.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/Security/Infrastructure/Security/TokenAuthenticator.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/Shared/Domain/Event/AggregateCreated.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/Shared/Domain/Event/AggregateDeleted.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/Shared/Domain/Event/AggregateDuplicated.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/Shared/Domain/Event/AggregateUpdated.php
+
+		-
 			message: '#^Trait App\\Shared\\Domain\\Repository\\SearchableCriteriaTrait is used zero times and is not analysed\.$#'
 			identifier: trait.unused
 			count: 1
 			path: src/App/Shared/Domain/Repository/SearchableCriteriaTrait.php
 
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: src/App/Shared/Infrastructure/FsEngineSecretsRepository.php
+
+		-
+			message: '#^Method App\\Shared\\Infrastructure\\Symfony\\Kernel\:\:configureContainer\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: src/App/Shared/Infrastructure/Symfony/Kernel.php
+
+		-
+			message: '#^Do not read the current time with date\(\) without a timestamp\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/Upgrade/Infrastructure/Dbal/DbalUpdateRepository.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: src/App/Upgrade/Infrastructure/Dbal/DbalWidgetRepository.php
+
+		-
 			message: '#^The class App\\Upgrade\\Infrastructure\\Dbal\\DbalWidgetRepository must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
 			identifier: logger.layer
 			count: 1
 			path: src/App/Upgrade/Infrastructure/Dbal/DbalWidgetRepository.php
+
+		-
+			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
+			identifier: clock.now
+			count: 1
+			path: src/App/Upgrade/Infrastructure/Doctrine/MigrationGenerator.php
 
 		-
 			message: '#^The class App\\Upgrade\\Infrastructure\\FileSystem\\FileSystemUpdateRepository must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
