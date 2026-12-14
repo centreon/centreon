@@ -1,7 +1,7 @@
 import { Typography } from '@mui/material';
 
 import { render } from '@test-setup/render';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import type { LayoutItem } from 'react-grid-layout';
 
 import { DashboardLayout } from '.';
@@ -104,5 +104,73 @@ describe('Dashboard', () => {
     expect(panel2.left).toBeGreaterThan(panel1.left);
     expect(panel2.left).toBeLessThan(panel1.right);
     expect(panel4.top).toBeGreaterThan(panel2.bottom);
+  });
+});
+
+const initializeMovable = (): void => {
+  render(
+    <DashboardLayout.Layout layout={dashboardLayout}>
+      {dashboardLayout.map(({ i, content }) => (
+        <DashboardLayout.Item
+          canMove
+          id={i}
+          key={i}
+          overlayActions={<button type="button">actions</button>}
+        >
+          {[<Typography key="content">{content}</Typography>]}
+        </DashboardLayout.Item>
+      ))}
+    </DashboardLayout.Layout>
+  );
+};
+
+const getGridItem = (content: string): HTMLElement =>
+  screen.getByText(content).closest('.react-grid-item') as HTMLElement;
+
+// Presses on the element, then moves the pointer away.
+const pressAndMove = (element: HTMLElement): void => {
+  const { left, top } = element.getBoundingClientRect();
+
+  fireEvent.mouseDown(element, {
+    button: 0,
+    clientX: left + 2,
+    clientY: top + 2
+  });
+  fireEvent.mouseMove(document, { clientX: left + 300, clientY: top + 200 });
+};
+
+describe('Dashboard item drag', () => {
+  beforeEach(() => {
+    expect.hasAssertions();
+  });
+
+  afterEach(() => {
+    fireEvent.mouseUp(document);
+  });
+
+  it('displays a drag handle on movable items', async () => {
+    initializeMovable();
+
+    expect(await screen.findByTestId('a_move_panel')).toBeInTheDocument();
+    expect(screen.getAllByTestId(/_move_panel$/)).toHaveLength(4);
+  });
+
+  it('starts a drag from the handle', async () => {
+    initializeMovable();
+
+    pressAndMove(await screen.findByTestId('a_move_panel'));
+
+    await waitFor(() =>
+      expect(getGridItem('Panel 1')).toHaveClass('react-draggable-dragging')
+    );
+  });
+
+  it('does not start a drag from the content of the item', async () => {
+    initializeMovable();
+
+    await screen.findByTestId('a_move_panel');
+    pressAndMove(screen.getByText('Panel 1'));
+
+    expect(getGridItem('Panel 1')).not.toHaveClass('react-draggable-dragging');
   });
 });

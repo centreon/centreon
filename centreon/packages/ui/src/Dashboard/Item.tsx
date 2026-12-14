@@ -79,13 +79,12 @@ const Item = ({
     [className, isResizing]
   );
 
+  // Only the drag handle starts a drag, not the content of the widget.
   const listeners = {
     onMouseDown,
     onMouseUp,
     onTouchEnd
   };
-
-  const cardContainerListeners = !hasHeader ? listeners : {};
 
   useEffect(() => {
     if (isNil(ref?.current)) {
@@ -102,7 +101,6 @@ const Item = ({
   return useMemoComponent({
     Component: (
       <div
-        {...cardContainerListeners}
         className={sanitizedReactGridLayoutClassName}
         ref={ref}
         style={{
