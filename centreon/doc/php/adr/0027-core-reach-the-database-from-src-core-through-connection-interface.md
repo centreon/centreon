@@ -34,8 +34,6 @@ In any new repository, method or class of `src/Core`:
 - Where the builder cannot express the statement (`UNION`, a CTE, `ON DUPLICATE KEY UPDATE`), and only there, write the SQL as a literal string whose values are named placeholders bound through `QueryParameters`.
 - Bind an `IN` list with `createMultipleBindParameters()` from `SqlMultipleBindTrait`, never its `createMultipleBindQuery()`, which binds through `\PDO`, and return before the query when the list is empty: `IN ()` is invalid SQL.
 
-Examples are in [database.md](../database.md#1-core-repository).
-
 ## Consequences
 
 - The `\PDO` surface stays out of new code, and every value reaches the database as a typed, bound parameter.
@@ -49,3 +47,7 @@ Examples are in [database.md](../database.md#1-core-repository).
 
 - `src/Core` is fully migrated to `src/App`.
 - The `Adaptation` layer's database interfaces are replaced.
+
+## Relates to
+
+- [database.md — 1. Core repository](../guide/database.md#1-core-repository)

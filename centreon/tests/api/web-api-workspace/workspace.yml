@@ -24,6 +24,8 @@ collections:
     path: "collections/Service_Template"
   - name: "Service"
     path: "collections/Service"
+  - name: "Service_Duplication"
+    path: "collections/Service_Duplication"
   - name: "Service_Category"
     path: "collections/Service_Category"
   - name: "Service_Group"

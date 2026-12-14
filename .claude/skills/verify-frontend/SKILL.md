@@ -38,7 +38,7 @@ the change, fix what it reports, and run it again.
   update snapshots to make it pass.
 - A visual snapshot failure: look at the `*.diff.png` of that spec. Update
   that one spec's snapshots only if the change is intended (see the commands
-  in `.claude/rules/frontend.md`).
+  in `centreon/www/front_src/ARCHITECTURE.md#commands`).
 - `TIMEOUT`: a step hung (often a browser) and was killed. Run it again.
 - Setup errors come with a hint (`pnpm install`, `pnpm rstest:install`,
   `pnpm cypress:install` in `centreon/`): run it once, then verify again.

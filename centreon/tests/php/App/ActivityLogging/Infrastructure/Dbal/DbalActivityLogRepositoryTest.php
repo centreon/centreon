@@ -474,6 +474,34 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         }
     }
 
+    /**
+     * A value longer than the TEXT column is cut to fit, on a character boundary, instead of making the insert fail.
+     */
+    public function testAValueTooLongForTheColumnIsCutToFit(): void
+    {
+        // 2 bytes per character, 80,000 bytes in all: the cut cannot fall on the 65,535th byte without splitting one.
+        $tooLong = str_repeat('é', 40000);
+        $activityLog = new ActivityLog(
+            id: null,
+            action: ActionEnum::Add,
+            actor: new Actor(id: new ActorId(1)),
+            target: new Target(
+                id: new TargetId(1),
+                name: new TargetName('too-long-detail'),
+                type: TargetTypeEnum::ServiceCategory,
+            ),
+            performedAt: (new \DateTimeImmutable())->setTime(0, 0),
+            details: ['macroValue' => $tooLong, 'other' => 'kept'],
+        );
+
+        $this->repository->add($activityLog);
+
+        $found = $this->repository->find($activityLog->id());
+        self::assertNotNull($found);
+        self::assertSame(str_repeat('é', 32767), $found->details['macroValue']);
+        self::assertSame('kept', $found->details['other']);
+    }
+
     private function logFor(TargetTypeEnum $type, string $name): ActivityLog
     {
         return new ActivityLog(

@@ -188,8 +188,8 @@ jobs:
           password: ${{ secrets.registry_password }}
 
       # Image saved by the dockerize job, without web_image_ghcr only (fork PRs cannot push to ghcr.io).
-      - name: Restore slim image from cache
-        id: cache-docker-slim
+      - name: Restore web image from cache
+        id: cache-docker-web
         if: ${{ inputs.web_image_ghcr == '' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
@@ -200,8 +200,8 @@ jobs:
         env:
           SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
 
-      - name: Load slim image
-        if: ${{ steps.cache-docker-slim.outputs.cache-hit == 'true' }}
+      - name: Load web image
+        if: ${{ steps.cache-docker-web.outputs.cache-hit == 'true' }}
         env:
           IMAGE_TAG: ${{ steps.image_tag.outputs.tag }}
           REGISTRY_URL: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}

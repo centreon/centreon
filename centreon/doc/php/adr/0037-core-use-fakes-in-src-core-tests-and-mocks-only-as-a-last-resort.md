@@ -6,7 +6,7 @@
 
 ## Context
 
-`src/Core` tests replace their dependencies with mocks built by PHPUnit's `createMock()`. Most of the mocked types are interfaces: the repository interfaces, `ContactInterface`, the presenters. A fake can replace any of them. Some are concrete classes that the tested code type-hints directly, even when they implement an interface (`OptionService` implements `OptionServiceInterface`): a fake would have to extend them and rebuild a constructor and dependencies the test does not control.
+`src/Core` tests replace their dependencies with [mocks](../glossary.md#test-double) built by PHPUnit's `createMock()`. Most of the mocked types are interfaces: the repository interfaces, `ContactInterface`, the presenters. A fake can replace any of them. Some are concrete classes that the tested code type-hints directly, even when they implement an interface (`OptionService` implements `OptionServiceInterface`): a fake would have to extend them and rebuild a constructor and dependencies the test does not control.
 
 `tests/php/mock` (`Centreon\Test\Mock\`) holds doubles of legacy globals, such as `CentreonDB` and `PEAR`. `src/Core` code gets its dependencies injected, so it has no use for them.
 

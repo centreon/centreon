@@ -1,4 +1,4 @@
-import { PatternType } from '@centreon/e2e-config/cypress/e2e/commands';
+import { PatternType } from '@centreon/e2e-config/cypress/e2e/enums';
 
 import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
 import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
@@ -277,13 +277,13 @@ When(
       .clear({ force: true });
     cy.getByTestId({ testId: 'RichTextEditor' })
       .get('[contenteditable="true"]')
-      .type('Link to google website{selectall}', { force: true });
+      .type('Link to example website{selectall}', { force: true });
     cy.getByTestId({ testId: 'link' }).click({ force: true });
     cy.getByLabel({ label: 'Edit link', tag: 'button' }).click();
     cy.getByTestId({ testId: 'InputLinkField' })
       .eq(1)
-      .type('www.google.com{enter}', { force: true });
-    cy.contains('www.google.com').should('be.visible');
+      .type('www.example.com{enter}', { force: true });
+    cy.contains('www.example.com').should('be.visible');
     cy.getByTestId({ testId: 'confirm' }).click();
     cy.getByTestId({ testId: 'save_dashboard' }).click();
   }
@@ -292,14 +292,14 @@ When(
 Then(
   'the link is clickable on the dashboard view page and redirects to the proper website',
   () => {
-    cy.contains('Link to google website')
+    cy.contains('Link to example website')
       .should('have.attr', 'href')
-      .and('equal', 'https://www.google.com');
-    cy.contains('Link to google website')
+      .and('equal', 'https://www.example.com');
+    cy.contains('Link to example website')
       .should('have.attr', 'target')
       .and('equal', '_blank');
-    cy.contains('Link to google website').invoke('attr', 'target', '_self');
-    cy.contains('Link to google website').click({ force: true });
-    cy.url().should('equal', 'https://www.google.com/');
+    cy.contains('Link to example website').invoke('attr', 'target', '_self');
+    cy.contains('Link to example website').click({ force: true });
+    cy.url().should('equal', 'https://www.example.com/');
   }
 );

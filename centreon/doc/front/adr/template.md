@@ -21,3 +21,9 @@ Settled in [#NNNN](https://github.com/centreon/centreon/pull/NNNN).
 ## When to Amend
 
 - [The facts that would reopen this decision.]
+
+## Relates to
+
+[Optional: omit this section when no guide applies.]
+
+- [<guide>.md — <section>](<path to the guide>#<section-anchor>)

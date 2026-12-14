@@ -33,6 +33,8 @@ use PDOException;
  */
 class CentreonUtils
 {
+    public const INVALID_GEO_COORDS = 'Invalid geo coords';
+
     /** @var string */
     private static $clapiUserName;
 
@@ -106,17 +108,21 @@ class CentreonUtils
     }
 
     /**
-     * @param string $coords -90.0,180.0
-     * @return bool
+     * Returns the stored form of geographic coordinates given to CLAPI.
+     *
+     * @param string $coords
+     *
+     * @throws CentreonClapiException
+     *
+     * @return string|null null when the value is empty or whitespace only, to clear the coordinates
      */
-    public static function validateGeoCoords($coords): bool
+    public static function normalizeGeoCoords(string $coords): ?string
     {
-        return (bool) (
-            preg_match(
-                '/^[-+]?([1-8]?\d(\.\d+)?|90(\.0+)?),\s*[-+]?(180(\.0+)?|((1[0-7]\d)|([1-9]?\d))(\.\d+)?)$/',
-                $coords
-            )
-        );
+        try {
+            return \CentreonUtils::normalizeGeoCoords($coords);
+        } catch (\InvalidArgumentException) {
+            throw new CentreonClapiException(self::INVALID_GEO_COORDS);
+        }
     }
 
     /**

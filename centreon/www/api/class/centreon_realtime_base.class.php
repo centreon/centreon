@@ -19,6 +19,10 @@
  *
  */
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\Exception\ConnectionException;
+use Adaptation\Database\Connection\ValueObject\QueryParameter;
+
 require_once _CENTREON_PATH_ . '/www/class/centreonDB.class.php';
 require_once __DIR__ . '/webService.class.php';
 require_once __DIR__ . '/../../include/common/common-Func.php';
@@ -123,6 +127,24 @@ class CentreonRealtimeBase extends CentreonWebService
             parent::authorize($action, $user, $isInternal)
             || ($user && $user->hasAccessRestApiRealtime())
         );
+    }
+
+    /**
+     * Real-time data of a poller is stored under its id or its UID.
+     *
+     * @throws ConnectionException
+     * @return array{int, int} the poller id and its UID
+     */
+    protected function getRealtimeInstanceIds(int $pollerId): array
+    {
+        $uid = $this->pearDB->fetchOne(
+            <<<'SQL'
+                SELECT `uid` FROM `nagios_server` WHERE `id` = :pollerId
+                SQL,
+            QueryParameters::create([QueryParameter::int('pollerId', $pollerId)])
+        );
+
+        return [$pollerId, is_numeric($uid) ? (int) $uid : $pollerId];
     }
 
     /**
