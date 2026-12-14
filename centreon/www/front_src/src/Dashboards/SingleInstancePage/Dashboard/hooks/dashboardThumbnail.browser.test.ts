@@ -33,6 +33,10 @@ const getRed = (canvas: HTMLCanvasElement, x: number, y: number): number =>
   (canvas.getContext('2d') as CanvasRenderingContext2D).getImageData(x, y, 1, 1)
     .data[0];
 
+const getAlpha = (canvas: HTMLCanvasElement, x: number, y: number): number =>
+  (canvas.getContext('2d') as CanvasRenderingContext2D).getImageData(x, y, 1, 1)
+    .data[3];
+
 const toCanvas = async (blob: Blob): Promise<HTMLCanvasElement> => {
   const image = await createImageBitmap(blob);
   const canvas = document.createElement('canvas');
@@ -123,6 +127,21 @@ describe('Dashboard thumbnail', () => {
         expect(getRed(enlarged, 238, 180)).toBeGreaterThan(0);
         expect(getRed(enlarged, 241, 180)).toBeLessThan(255);
       });
+    });
+
+    it('keeps the edges opaque when blurring', () => {
+      const enlarged = enlargePreview(
+        createHalfBlackCanvas(),
+        { height: 360, width: 480 },
+        true
+      );
+
+      expect([
+        getAlpha(enlarged, 0, 0),
+        getAlpha(enlarged, 479, 0),
+        getAlpha(enlarged, 0, 359),
+        getAlpha(enlarged, 479, 359)
+      ]).toEqual([255, 255, 255, 255]);
     });
   });
 

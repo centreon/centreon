@@ -81,11 +81,21 @@ export const enlargePreview = (
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
 
+  // Drawn past the edges by the reach of the blur, which would otherwise mix
+  // the transparent outside into them.
+  const bleed = supportsFilter ? smoothingBlurRadius * 3 : 0;
+
   if (supportsFilter) {
     context.filter = `blur(${smoothingBlurRadius}px)`;
   }
 
-  context.drawImage(preview, 0, 0, canvas.width, canvas.height);
+  context.drawImage(
+    preview,
+    -bleed,
+    -bleed,
+    canvas.width + bleed * 2,
+    canvas.height + bleed * 2
+  );
 
   return canvas;
 };
