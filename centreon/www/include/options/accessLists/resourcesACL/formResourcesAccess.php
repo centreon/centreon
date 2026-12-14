@@ -31,7 +31,61 @@ if (! isset($centreon)) {
     exit();
 }
 
+/**
+ * Resolve display names for a bounded list of already-linked ids.
+ *
+ * Used only to pre-populate the select2 widgets below with the handful of
+ * items already attached to *this* ACL resource (never the full catalog),
+ * so the lookup stays cheap regardless of platform size. Callers are
+ * expected to catch the same exceptions as the other queries in this file.
+ *
+ * @throws ValueObjectException
+ * @throws CollectionException
+ * @throws ConnectionException
+ *
+ * @return array<string,int> name => id, ready to use as select2 'defaultDataset'
+ */
+function fetchNamesByIds($pearDB, string $table, string $idColumn, string $nameColumn, array $ids): array
+{
+    $names = [];
+    if ($ids === []) {
+        return $names;
+    }
+
+    $placeholders = [];
+    $parameters = [];
+    foreach (array_values($ids) as $index => $id) {
+        $placeholders[] = ':id' . $index;
+        $parameters[] = QueryParameter::int('id' . $index, (int) $id);
+    }
+
+    $rows = $pearDB->fetchAllAssociative(
+        'SELECT ' . $idColumn . ', ' . $nameColumn . ' FROM ' . $table
+        . ' WHERE ' . $idColumn . ' IN (' . implode(',', $placeholders) . ')',
+        new QueryParameters($parameters)
+    );
+
+    foreach ($rows as $row) {
+        $names[$row[$nameColumn]] = $row[$idColumn];
+    }
+
+    return $names;
+}
+
 // Database retrieve information for LCA
+$allHostsChecked = false;
+$allHostgroupsChecked = false;
+$allServicegroupsChecked = false;
+$defaultGroups = [];
+$defaultPollers = [];
+$defaultHosts = [];
+$defaultHostExcludes = [];
+$defaultHostgroups = [];
+$defaultServiceCategories = [];
+$defaultHostCategories = [];
+$defaultServiceGroups = [];
+$defaultMetaServices = [];
+
 if ($o === RESOURCE_ACCESS_MODIFY || $o === RESOURCE_ACCESS_WATCH) {
 
     try {
@@ -45,6 +99,10 @@ if ($o === RESOURCE_ACCESS_MODIFY || $o === RESOURCE_ACCESS_WATCH) {
         );
 
         $acl = array_map('myDecode', $aclResourceInformation);
+
+        $allHostsChecked = ($acl['all_hosts'] ?? '0') === '1';
+        $allHostgroupsChecked = ($acl['all_hostgroups'] ?? '0') === '1';
+        $allServicegroupsChecked = ($acl['all_servicegroups'] ?? '0') === '1';
 
         // poller relations
         $acl['acl_pollers'] = $pearDB->fetchFirstColumn(
@@ -105,6 +163,32 @@ if ($o === RESOURCE_ACCESS_MODIFY || $o === RESOURCE_ACCESS_WATCH) {
             'SELECT DISTINCT dir_id FROM acl_resources_image_folder_relations WHERE acl_res_id = :resourceAccessId',
             $queryParameters
         );
+
+        // Resolve display names only for the (small) set of ids already linked to
+        // this rule. No full-catalog query happens here: the browsable option
+        // lists for these fields are served on demand by the select2 'ajax'
+        // widgets below instead.
+        //
+        // When the corresponding "include all ..." flag is already on,
+        // individual selections are moot (and may be large/stale leftovers from
+        // before the flag was switched on) - don't resolve or embed them at all.
+        $defaultGroups = fetchNamesByIds($pearDB, 'acl_groups', 'acl_group_id', 'acl_group_name', $acl['acl_groups']);
+        $defaultPollers = fetchNamesByIds($pearDB, 'nagios_server', 'id', 'name', $acl['acl_pollers']);
+        $defaultHosts = $allHostsChecked
+            ? []
+            : fetchNamesByIds($pearDB, 'host', 'host_id', 'host_name', $acl['acl_hosts']);
+        $defaultHostExcludes = $allHostgroupsChecked
+            ? []
+            : fetchNamesByIds($pearDB, 'host', 'host_id', 'host_name', $acl['acl_hostexclude']);
+        $defaultHostgroups = $allHostgroupsChecked
+            ? []
+            : fetchNamesByIds($pearDB, 'hostgroup', 'hg_id', 'hg_name', $acl['acl_hostgroup']);
+        $defaultServiceCategories = fetchNamesByIds($pearDB, 'service_categories', 'sc_id', 'sc_name', $acl['acl_sc']);
+        $defaultHostCategories = fetchNamesByIds($pearDB, 'hostcategories', 'hc_id', 'hc_name', $acl['acl_hc']);
+        $defaultServiceGroups = $allServicegroupsChecked
+            ? []
+            : fetchNamesByIds($pearDB, 'servicegroup', 'sg_id', 'sg_name', $acl['acl_sg']);
+        $defaultMetaServices = fetchNamesByIds($pearDB, 'meta_service', 'meta_id', 'meta_name', $acl['acl_meta']);
     } catch (ValueObjectException|CollectionException|ConnectionException $e) {
         $exception = new RepositoryException(
             message: 'Error while retrieving ACL information',
@@ -117,29 +201,17 @@ if ($o === RESOURCE_ACCESS_MODIFY || $o === RESOURCE_ACCESS_WATCH) {
     }
 }
 
-// GET ALL data that will fill the selectors
+// GET data that will fill the Image Folders selector - the only remaining
+// advmultiselect-backed field. All other large-scale selectors (groups,
+// pollers, hosts, hostgroups, servicegroups, categories, meta services) are
+// now ajax-backed select2 widgets, so their full catalogs are no longer
+// preloaded here: previously this block unconditionally loaded every row of
+// every one of those tables into PHP arrays on *every* page view, which is
+// what produced a multi-hundred-thousand-option dual-listbox payload on large
+// platforms. Image folders (`view_img_dir`) stays as-is: it's a small,
+// bounded, admin-curated media directory list, not part of that problem, and
+// there is no existing ajax REST endpoint for it.
 try {
-    $groups = [];
-    $accessGroups = $pearDB->fetchAllAssociative('SELECT acl_group_id, acl_group_name FROM acl_groups ORDER BY acl_group_name');
-
-    foreach ($accessGroups as $accessGroup) {
-        $groups[$accessGroup['acl_group_id']] = HtmlSanitizer::createfromstring($accessGroup['acl_group_name'])->getstring();
-    }
-
-    $pollers = [];
-    $monitoringServers = $pearDB->fetchAllAssociative('SELECT id, name FROM nagios_server ORDER BY name');
-
-    foreach ($monitoringServers as $monitoringServer) {
-        $pollers[$monitoringServer['id']] = HtmlSanitizer::createfromstring($monitoringServer['name'])->getstring();
-    }
-
-    $hosts = $pearDB->fetchAllKeyValue("SELECT host_id, host_name FROM host WHERE host_register = '1' ORDER BY host_name");
-    $hostsToExclude = $hosts;
-    $hostGroups = $pearDB->fetchAllKeyValue('SELECT hg_id, hg_name FROM hostgroup ORDER BY hg_name');
-    $serviceCategories = $pearDB->fetchAllKeyValue('SELECT sc_id, sc_name FROM service_categories ORDER BY sc_name');
-    $hostCategories = $pearDB->fetchAllKeyValue('SELECT hc_id, hc_name FROM hostcategories ORDER BY hc_name');
-    $serviceGroups = $pearDB->fetchAllKeyValue('SELECT sg_id, sg_name FROM servicegroup ORDER BY sg_name');
-    $metaServices = $pearDB->fetchAllKeyValue('SELECT meta_id, meta_name FROM meta_service ORDER BY meta_name');
     $imageFolders = $pearDB->fetchAllKeyValue("SELECT dir_id, dir_name FROM view_img_dir WHERE dir_name NOT IN ('dashboards', 'ppm', 'centreon-map') ORDER BY dir_name");
 } catch (ConnectionException $e) {
     $exception = new RepositoryException(
@@ -167,6 +239,8 @@ $attrsTextarea = [
 ];
 $eTemplate = '<table><tr><td><div class="ams">{label_2}</div>{unselected}</td><td align="center">{add}<br />'
 . '<br /><br />{remove}</td><td><div class="ams">{label_3}</div>{selected}</td></tr></table>';
+
+const RESOURCES_ACCESS_BASE_ROUTE = './api/internal.php';
 
 // Form begin
 $form = new HTML_QuickFormCustom('Form', 'POST', '?p=' . $p);
@@ -234,18 +308,19 @@ $form->addGroup($allImageFolders, 'all_image_folders', _('Include all image fold
 // Contact implied
 $form->addElement('header', 'contacts_infos', _('People linked to this Access list'));
 
-$ams1 = $form->addElement(
-    'advmultiselect',
+$form->addElement(
+    'select2',
     'acl_groups',
-    [_('Linked Groups'), _('Available'), _('Selected')],
-    $groups,
-    $attrsAdvSelect,
-    SORT_ASC
+    _('Linked Groups'),
+    [],
+    [
+        'datasourceOrigin' => 'ajax',
+        'availableDatasetRoute' => RESOURCES_ACCESS_BASE_ROUTE
+            . '?object=centreon_administration_aclgroup&action=list',
+        'multiple' => true,
+        'defaultDataset' => $defaultGroups,
+    ]
 );
-$ams1->setButtonAttributes('add', ['value' => _('Add'), 'class' => 'btc bt_success']);
-$ams1->setButtonAttributes('remove', ['value' => _('Remove'), 'class' => 'btc bt_danger']);
-$ams1->setElementTemplate($eTemplate);
-echo $ams1->getElementJs(false);
 
 $form->addElement('header', 'Host_infos', _('Shared Resources'));
 $form->addElement('header', 'Image_Folder_info', _('Shared image folders'));
@@ -280,121 +355,119 @@ $form->addElement(
 );
 
 // Pollers
-$ams0 = $form->addElement(
-    'advmultiselect',
+$form->addElement(
+    'select2',
     'acl_pollers',
-    [_('Poller Filter'), _('Available'), _('Selected')],
-    $pollers,
-    $attrsAdvSelect,
-    SORT_ASC
+    _('Poller Filter'),
+    [],
+    [
+        'datasourceOrigin' => 'ajax',
+        'availableDatasetRoute' => RESOURCES_ACCESS_BASE_ROUTE . '?object=centreon_configuration_poller&action=list',
+        'multiple' => true,
+        'defaultDataset' => $defaultPollers,
+    ]
 );
-$ams0->setButtonAttributes('add', ['value' => _('Add'), 'class' => 'btc bt_success']);
-$ams0->setButtonAttributes('remove', ['value' => _('Remove'), 'class' => 'btc bt_danger']);
-$ams0->setElementTemplate($eTemplate);
-echo $ams0->getElementJs(false);
 
 // Hosts
-$attrsAdvSelect['id'] = 'hostAdvancedSelect';
-$ams2 = $form->addElement(
-    'advmultiselect',
+$form->addElement(
+    'select2',
     'acl_hosts',
-    [_('Hosts'), _('Available'), _('Selected')],
-    $hosts,
-    $attrsAdvSelect,
-    SORT_ASC
+    _('Hosts'),
+    [],
+    [
+        'datasourceOrigin' => 'ajax',
+        'availableDatasetRoute' => RESOURCES_ACCESS_BASE_ROUTE . '?object=centreon_configuration_host&action=list',
+        'multiple' => true,
+        'defaultDataset' => $defaultHosts,
+    ]
 );
-$ams2->setButtonAttributes('add', ['value' => _('Add'), 'class' => 'btc bt_success']);
-$ams2->setButtonAttributes('remove', ['value' => _('Remove'), 'class' => 'btc bt_danger']);
-$ams2->setElementTemplate($eTemplate);
-echo $ams2->getElementJs(false);
 
 // Host Groups
-$attrsAdvSelect['id'] = 'hostgroupAdvancedSelect';
-$ams2 = $form->addElement(
-    'advmultiselect',
+$form->addElement(
+    'select2',
     'acl_hostgroup',
-    [_('Host Groups'), _('Available'), _('Selected')],
-    $hostGroups,
-    $attrsAdvSelect,
-    SORT_ASC
+    _('Host Groups'),
+    [],
+    [
+        'datasourceOrigin' => 'ajax',
+        'availableDatasetRoute' => RESOURCES_ACCESS_BASE_ROUTE
+            . '?object=centreon_configuration_hostgroup&action=list',
+        'multiple' => true,
+        'defaultDataset' => $defaultHostgroups,
+    ]
 );
-$ams2->setButtonAttributes('add', ['value' => _('Add'), 'class' => 'btc bt_success']);
-$ams2->setButtonAttributes('remove', ['value' => _('Remove'), 'class' => 'btc bt_danger']);
-$ams2->setElementTemplate($eTemplate);
-echo $ams2->getElementJs(false);
 
-unset($attrsAdvSelect['id']);
-
-$ams2 = $form->addElement(
-    'advmultiselect',
+$form->addElement(
+    'select2',
     'acl_hostexclude',
-    [_('Exclude hosts from selected host groups'), _('Available'), _('Selected')],
-    $hostsToExclude,
-    $attrsAdvSelect,
-    SORT_ASC
+    _('Exclude hosts from selected host groups'),
+    [],
+    [
+        'datasourceOrigin' => 'ajax',
+        'availableDatasetRoute' => RESOURCES_ACCESS_BASE_ROUTE . '?object=centreon_configuration_host&action=list',
+        'multiple' => true,
+        'defaultDataset' => $defaultHostExcludes,
+    ]
 );
-$ams2->setButtonAttributes('add', ['value' => _('Add'), 'class' => 'btc bt_success']);
-$ams2->setButtonAttributes('remove', ['value' => _('Remove'), 'class' => 'btc bt_danger']);
-$ams2->setElementTemplate($eTemplate);
-echo $ams2->getElementJs(false);
 
 // Service Filters
-$ams2 = $form->addElement(
-    'advmultiselect',
+$form->addElement(
+    'select2',
     'acl_sc',
-    [_('Service Category Filter'), _('Available'), _('Selected')],
-    $serviceCategories,
-    $attrsAdvSelect,
-    SORT_ASC
+    _('Service Category Filter'),
+    [],
+    [
+        'datasourceOrigin' => 'ajax',
+        'availableDatasetRoute' => RESOURCES_ACCESS_BASE_ROUTE
+            . '?object=centreon_configuration_servicecategory&action=list',
+        'multiple' => true,
+        'defaultDataset' => $defaultServiceCategories,
+    ]
 );
-$ams2->setButtonAttributes('add', ['value' => _('Add'), 'class' => 'btc bt_success']);
-$ams2->setButtonAttributes('remove', ['value' => _('Remove'), 'class' => 'btc bt_danger']);
-$ams2->setElementTemplate($eTemplate);
-echo $ams2->getElementJs(false);
 
 // Host Filters
-$ams2 = $form->addElement(
-    'advmultiselect',
+$form->addElement(
+    'select2',
     'acl_hc',
-    [_('Host Category Filter'), _('Available'), _('Selected')],
-    $hostCategories,
-    $attrsAdvSelect,
-    SORT_ASC
+    _('Host Category Filter'),
+    [],
+    [
+        'datasourceOrigin' => 'ajax',
+        'availableDatasetRoute' => RESOURCES_ACCESS_BASE_ROUTE
+            . '?object=centreon_configuration_hostcategory&action=list',
+        'multiple' => true,
+        'defaultDataset' => $defaultHostCategories,
+    ]
 );
-$ams2->setButtonAttributes('add', ['value' => _('Add'), 'class' => 'btc bt_success']);
-$ams2->setButtonAttributes('remove', ['value' => _('Remove'), 'class' => 'btc bt_danger']);
-$ams2->setElementTemplate($eTemplate);
-echo $ams2->getElementJs(false);
 
 // Service Groups Add
-$attrsAdvSelect['id'] = 'servicegroupAdvancedSelect';
-$ams2 = $form->addElement(
-    'advmultiselect',
+$form->addElement(
+    'select2',
     'acl_sg',
-    [_('Service Groups'), _('Available'), _('Selected')],
-    $serviceGroups,
-    $attrsAdvSelect,
-    SORT_ASC
+    _('Service Groups'),
+    [],
+    [
+        'datasourceOrigin' => 'ajax',
+        'availableDatasetRoute' => RESOURCES_ACCESS_BASE_ROUTE
+            . '?object=centreon_configuration_servicegroup&action=list',
+        'multiple' => true,
+        'defaultDataset' => $defaultServiceGroups,
+    ]
 );
-$ams2->setButtonAttributes('add', ['value' => _('Add'), 'class' => 'btc bt_success']);
-$ams2->setButtonAttributes('remove', ['value' => _('Remove'), 'class' => 'btc bt_danger']);
-$ams2->setElementTemplate($eTemplate);
-echo $ams2->getElementJs(false);
-unset($attrsAdvSelect['id']);
 
 // Meta Services
-$ams2 = $form->addElement(
-    'advmultiselect',
+$form->addElement(
+    'select2',
     'acl_meta',
-    [_('Meta Services'), _('Available'), _('Selected')],
-    $metaServices,
-    $attrsAdvSelect,
-    SORT_ASC
+    _('Meta Services'),
+    [],
+    [
+        'datasourceOrigin' => 'ajax',
+        'availableDatasetRoute' => RESOURCES_ACCESS_BASE_ROUTE . '?object=centreon_configuration_meta&action=list',
+        'multiple' => true,
+        'defaultDataset' => $defaultMetaServices,
+    ]
 );
-$ams2->setButtonAttributes('add', ['value' => _('Add'), 'class' => 'btc bt_success']);
-$ams2->setButtonAttributes('remove', ['value' => _('Remove'), 'class' => 'btc bt_danger']);
-$ams2->setElementTemplate($eTemplate);
-echo $ams2->getElementJs(false);
 
 // Images
 $attrsAdvSelect['id'] = 'imageFolderAdvancedSelect';
@@ -521,7 +594,15 @@ if ($form->validate()) {
 ?>
 <script type='text/javascript'>
     function toggleTableDeps(element) {
-        jQuery(element).parents('td.FormRowValue:first').children('table').toggle(
+        // Targets a stable wrapper span instead of a literal <table>: the old
+        // advmultiselect widget always rendered its own <table>, which is what
+        // this used to look for; select2 doesn't render one, so the lookup is
+        // pinned to an explicit '.acl-toggle-target' wrapper added around the
+        // governed fields in formResourcesAccess.ihtml instead. This also
+        // covers the Image folders field, which still uses advmultiselect
+        // today but would silently stop hiding on check if that ever changes,
+        // same as it did for hosts/host groups/service groups here.
+        jQuery(element).parents('td.FormRowValue:first').children('.acl-toggle-target').toggle(
             !jQuery(element).is(':checked')
         );
     }
