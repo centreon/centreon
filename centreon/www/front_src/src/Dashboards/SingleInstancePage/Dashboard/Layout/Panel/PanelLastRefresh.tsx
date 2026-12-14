@@ -1,50 +1,32 @@
-// @ts-nocheck
-// TODO: re-enable type-check after fixing this file
 import { Typography } from '@mui/material';
 
-import { useDeepCompare } from '@centreon/ui';
 import { Tooltip } from '@centreon/ui/components';
 
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
-import { useAtomValue } from 'jotai';
-import { equals, isEmpty } from 'ramda';
-import { useMemo } from 'react';
+import { isEmpty } from 'ramda';
 import { useTranslation } from 'react-i18next';
 
-import { dashboardAtom } from '../../atoms';
 import { useLastRefresh } from '../../hooks/useLastRefresh';
 import { labelRefresh } from '../../translatedLabels';
 import { usePanelHeaderStyles } from './usePanelStyles';
 
 interface Props {
   id: string;
+  path?: string;
   setRefreshCount?: (id: string) => void;
 }
 
-/**
- * Small "last updated" indicator shared by every widget, titled or not, via
- * the floating overlay (see Item.tsx's overlayInfo / Layout.tsx) so its
- * behavior and position stay identical regardless of whether the widget
- * has a title bar.
- */
+// Time since the widget data was last fetched, in the floating overlay of
+// every widget. A click refreshes the widget.
 const PanelLastRefresh = ({
   id,
+  path,
   setRefreshCount
 }: Props): JSX.Element | null => {
   const { classes } = usePanelHeaderStyles();
   const { t } = useTranslation();
 
-  const dashboard = useAtomValue(dashboardAtom);
-
-  const panel = useMemo(
-    () => dashboard.layout.find((dashbordPanel) => equals(dashbordPanel.i, id)),
-    useDeepCompare([dashboard.layout])
-  );
-
-  const widgetPrefixQuery = useMemo(
-    () => `${panel?.panelConfiguration.path}_${id}`,
-    [panel?.panelConfiguration.path, id]
-  );
+  const widgetPrefixQuery = `${path}_${id}`;
 
   const queryClient = useQueryClient();
   const isFetching = useIsFetching({ queryKey: [widgetPrefixQuery] });
@@ -69,7 +51,7 @@ const PanelLastRefresh = ({
     <Tooltip followCursor={false} label={t(labelRefresh)} placement="top">
       <Typography
         className={classes.panelLastRefresh}
-        onClick={!isFetching ? refresh : undefined}
+        onClick={isFetching ? undefined : refresh}
       >
         {labelLastRefresh}
       </Typography>

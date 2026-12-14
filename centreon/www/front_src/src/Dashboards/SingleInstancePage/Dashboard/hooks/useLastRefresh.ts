@@ -1,16 +1,19 @@
 import { useLocaleDateTimeFormat } from '@centreon/ui';
 
 import { equals } from 'ramda';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
+
+import { getClockTime, subscribeToClock } from './sharedClock';
 
 interface UseLastRefreshState {
   labelLastRefresh: string;
 }
 
+// Time since the last fetch, as "15s" or "2m". The component only renders
+// again when the label changes, not at every tick of the shared clock.
 export const useLastRefresh = (isFetching: number): UseLastRefreshState => {
   const previousIsFetchingRef = useRef<number | null>(null);
   const lastRefreshDateRef = useRef<number>(Date.now());
-  const [, forceRender] = useState(0);
   const { toHumanizedDuration } = useLocaleDateTimeFormat();
 
   const hasFetchStateChanged = !equals(
@@ -24,19 +27,17 @@ export const useLastRefresh = (isFetching: number): UseLastRefreshState => {
 
   previousIsFetchingRef.current = isFetching;
 
-  useEffect(() => {
-    const intervalId = setInterval(() => {
-      forceRender((count) => count + 1);
-    }, 1000);
+  const getLabel = (): string => {
+    // The clock may be up to a tick behind the last fetch.
+    const elapsedSeconds = Math.max(
+      0,
+      Math.floor((getClockTime() - lastRefreshDateRef.current) / 1_000)
+    );
 
-    return () => clearInterval(intervalId);
-  }, []);
-
-  const elapsedSeconds = Math.floor(
-    (Date.now() - lastRefreshDateRef.current) / 1000
-  );
-
-  return {
-    labelLastRefresh: toHumanizedDuration(elapsedSeconds, 1)
+    return toHumanizedDuration(elapsedSeconds, 1);
   };
+
+  const labelLastRefresh = useSyncExternalStore(subscribeToClock, getLabel);
+
+  return { labelLastRefresh };
 };

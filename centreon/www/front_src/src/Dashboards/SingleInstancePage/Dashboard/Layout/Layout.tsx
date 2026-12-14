@@ -127,6 +127,7 @@ const PanelsLayout = ({
                   : () => (
                       <PanelLastRefresh
                         id={i}
+                        path={panelConfiguration?.path}
                         setRefreshCount={setRefreshCount}
                       />
                     )
