@@ -46,6 +46,7 @@ describe('trapDecoder', () => {
 describe('getSnmpTrapsBlock', () => {
   const block = getSnmpTrapsBlock({
     endpoint: '/configuration/services/traps',
+    label: 'Service Trap Relation',
     resource: {
       baseEndpoint: '/configuration/services',
       idPrefix: 'service-form'

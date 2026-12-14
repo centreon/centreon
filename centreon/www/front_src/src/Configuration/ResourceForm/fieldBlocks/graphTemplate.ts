@@ -1,21 +1,20 @@
 import { InputType, type SelectEntry } from '@centreon/ui';
 
-import { optionalNamedEntityDecoder } from '../../../ResourceForm/api/decoders';
-import type {
-  FieldBlock,
-  NamedEntity,
-  ResourceOptions
-} from '../../../ResourceForm/models';
-import { buildSelector } from '../../../ResourceForm/selector';
-import { labelServiceGraphTemplate } from '../../translatedLabels';
+import { optionalNamedEntityDecoder } from '../api/decoders';
+import type { FieldBlock, NamedEntity, ResourceOptions } from '../models';
+import { buildSelector } from '../selector';
 
-// How the service's performance data is graphed. On-premise only: its selector
-// route exists on-premise only, and the cloud API refuses the field.
+// How the performance data of a service or a service template is graphed.
+// On-premise only: its selector route exists on-premise only, and the cloud
+// API refuses the field.
 export const getGraphTemplateBlock = ({
   endpoint,
+  label,
   resource: { baseEndpoint, idPrefix }
 }: {
   endpoint: string;
+  // Untranslated.
+  label: string;
   resource: ResourceOptions;
 }): FieldBlock<{ graphTemplate: NamedEntity | null }> => ({
   defaultValues: { graphTemplate: null },
@@ -33,7 +32,7 @@ export const getGraphTemplateBlock = ({
       }),
       dataTestId: `${idPrefix}-graph-template`,
       fieldName: 'graphTemplate',
-      label: t(labelServiceGraphTemplate),
+      label: t(label),
       type: InputType.SingleConnectedAutocomplete
     }
   }),
