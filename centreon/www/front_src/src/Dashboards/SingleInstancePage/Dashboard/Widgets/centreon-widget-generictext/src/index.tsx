@@ -1,7 +1,5 @@
 import { RichTextEditor } from '@centreon/ui';
 
-import { makeStyles } from 'tss-react/mui';
-
 import { isRichTextEditorEmpty } from '../../../utils';
 
 interface Props {
@@ -13,15 +11,7 @@ interface Props {
   };
 }
 
-const useStyles = makeStyles()(() => ({
-  content: {
-    marginTop: '-8px'
-  }
-}));
-
 const GenericText = ({ panelOptions }: Props): JSX.Element | null => {
-  const { classes } = useStyles();
-
   const displayDescription =
     panelOptions?.description?.enabled &&
     panelOptions?.description?.content &&
@@ -33,7 +23,6 @@ const GenericText = ({ panelOptions }: Props): JSX.Element | null => {
 
   return (
     <RichTextEditor
-      contentClassName={classes.content}
       disabled
       editable={false}
       editorState={panelOptions?.description?.content}

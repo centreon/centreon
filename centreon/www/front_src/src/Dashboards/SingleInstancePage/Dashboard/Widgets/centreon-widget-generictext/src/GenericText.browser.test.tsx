@@ -1,3 +1,5 @@
+import { DashboardLayout, rowHeight } from '@centreon/ui';
+
 import { render } from '@test-setup/render';
 import { screen } from '@testing-library/react';
 
@@ -97,4 +99,37 @@ describe('Generic text widget', () => {
     expect(screen.queryByText('Section title')).not.toBeInTheDocument();
   });
 
+  it('does not clip the heading of a one row high widget', async () => {
+    render(
+      <div style={{ height: rowHeight, width: 600 }}>
+        <DashboardLayout.Item header={<div style={{ height: 36 }} />} id="text">
+          {[
+            // Mirrors the scrollable content of a dashboard panel.
+            <div
+              data-testid="panel-content"
+              key="content"
+              style={{ height: '100%', overflow: 'auto' }}
+            >
+              <GenericText
+                panelOptions={{
+                  description: {
+                    content: richText(block('Section title', 'h3')),
+                    enabled: true
+                  }
+                }}
+              />
+            </div>
+          ]}
+        </DashboardLayout.Item>
+      </div>
+    );
+
+    const heading = (await screen.findByText('Section title')).closest('h3');
+    const panelContent = screen.getByTestId('panel-content');
+
+    expect(heading?.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      panelContent.getBoundingClientRect().top
+    );
+    expect(panelContent.scrollTop).toBe(0);
+  });
 });
