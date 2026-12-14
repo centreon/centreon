@@ -26,8 +26,7 @@ const useStyles = makeStyles()((theme) => ({
       transform: 'scale(1.1)',
       transformOrigin: 'center'
     },
-    // Height follows the column width so tiles keep the same shape on
-    // every screen size instead of a fixed pixel height.
+    // The height follows the column width: tiles keep their shape.
     aspectRatio: '4 / 3',
     borderRadius: theme.shape.borderRadius,
     display: 'flex',

@@ -22,14 +22,8 @@ interface PanelHeaderProps {
   name: string;
 }
 
-/**
- * Title strip for widgets that have a title. The "last updated" indicator,
- * the "more actions" (…) trigger and the drag handle all live in a single
- * floating overlay shared with titleless widgets (see Item.tsx's
- * overlayInfo / overlayActions, Layout.tsx, PanelLastRefresh,
- * PanelMoreActionsButton) so the interaction is identical either way,
- * rather than duplicated here.
- */
+// Title strip of a titled widget. The refresh indicator, the menu and the
+// drag handle live in the floating overlay shared with titleless widgets.
 const PanelHeader = ({
   id,
   displayMoreActions,

@@ -13,8 +13,8 @@ const useStyles = makeStyles()((theme) => ({
       },
       display: 'grid',
       gridGap: theme.spacing(2),
-      // Always 5 equal columns whatever the screen width; minmax(0, …)
-      // prevents a long title from widening its own column.
+      // Five equal columns at any width: minmax(0, …) keeps a long title
+      // from widening its column.
       gridTemplateColumns: 'repeat(5, minmax(0, 1fr))'
     },
     '&[data-variant="listing"]': {

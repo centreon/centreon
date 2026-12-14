@@ -120,9 +120,8 @@ export const useDashboardLayoutStyles = makeStyles<boolean>()(
       height: '100%',
       position: 'relative'
     },
-    // Thin outline around the grid while the dashboard is being edited, so
-    // the editable area is visible. The border is always reserved
-    // (transparent at rest) to avoid a layout shift when toggling edit mode.
+    // Outlines the grid while editing. The border is always there,
+    // transparent at rest, so that toggling edition does not shift the layout.
     editZone: {
       border: '1px dashed transparent',
       borderRadius: theme.spacing(1),
