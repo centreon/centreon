@@ -40,3 +40,5 @@ export const labelServiceTemplateBasicInformation =
 // Notifications
 
 // Advanced
+// Same msgid as the Services form's flap thresholds.
+export { labelMustBeIntegerBetweenZeroAndOneHundred } from '../Services/translatedLabels';

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-import { labelGeneralInformation } from '../translatedLabels';
+import { labelAdvanced, labelGeneralInformation } from '../translatedLabels';
 import { getPlacedBlockIds, layout, placeBlocks } from './layout';
 import {
   getAvailableSections,
@@ -63,6 +63,15 @@ describe('layout', () => {
       layout.map(({ label }) => label).filter((label) => shown.includes(label))
     );
   });
+
+  it.each([false, true])(
+    'shows the advanced section last (cloud: %s)',
+    (isCloudPlatform) => {
+      const shown = getSectionLabels({ isCloudPlatform, t });
+
+      expect(shown[shown.length - 1]).toBe(labelAdvanced);
+    }
+  );
 
   it('has no general information section in a mass change', () => {
     expect(
