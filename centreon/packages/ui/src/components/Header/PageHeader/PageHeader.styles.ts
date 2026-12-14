@@ -29,10 +29,10 @@ const useStyles = makeStyles()((theme) => ({
   },
   pageHeader: {
     alignItems: 'center',
-    borderBottom: `2px solid ${theme.palette.header.page.border}`,
+    borderBottom: `1px solid ${theme.palette.divider}`,
     display: 'flex',
     gap: theme.spacing(4),
-    paddingBottom: theme.spacing(0.5)
+    paddingBottom: theme.spacing(1)
   },
   pageHeaderActions: {
     '& > button': {
