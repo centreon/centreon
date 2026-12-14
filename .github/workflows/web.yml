@@ -2125,7 +2125,10 @@ jobs:
         shell: bash
 
       # Read by release-bundle-status: the bundle records the image the stable promotion will copy.
+      # An image is not a delivery: a failure here only leaves the image out of the bundle status.
       - name: Record the validated image for the bundle status
+        id: record-image
+        continue-on-error: true
         if: startsWith(github.ref, 'refs/tags/testing-') && needs.dockerize-trapd-image.outputs.version_tag != ''
         env:
           IMAGE_BASE: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/${{ matrix.component }}-${{ matrix.operating_system }}
@@ -2146,12 +2149,12 @@ jobs:
         shell: bash
 
       - name: Upload the image manifest
-        if: startsWith(github.ref, 'refs/tags/testing-') && needs.dockerize-trapd-image.outputs.version_tag != ''
+        if: steps.record-image.outcome == 'success'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: docker-image-manifest-${{ matrix.component }}-${{ matrix.operating_system }}
           path: docker-image-manifest.json
-          retention-days: 1
+          retention-days: 7
           overwrite: true
 
   deliver-sources:

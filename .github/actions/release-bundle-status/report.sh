@@ -39,7 +39,7 @@ bundle_s3_check_aws
 if [[ -d "$MANIFESTS_DIR" ]]; then
   while IFS= read -r -d '' manifest; do
     # shellcheck disable=SC2016 # jq variables, not shell ones
-    if ! jq -c '.distrib as $d | (.package_type | select(. == "rpm" or . == "deb")) as $t | .packages[]
+    if ! jq -c '.distrib as $d | (.package_type | if . == "rpm" or . == "deb" then . else null end) as $t | .packages[]
           | {type: $t, name, version, release, arch, distrib: $d, sha256, repository}
           | with_entries(select(.value != null))' "$manifest" >> "$WORK/packages.jsonl"; then
       echo "::error::Unreadable delivery manifest $manifest"
@@ -65,7 +65,7 @@ if [[ -d "${IMAGE_MANIFESTS_DIR:-}" ]]; then
     fi
   done < <(find "$IMAGE_MANIFESTS_DIR" -name docker-image-manifest.json -print0)
 fi
-IMAGES=$(jq -s -c 'unique_by(.repository, .digest) | sort_by(.name)' "$WORK/images.jsonl")
+IMAGES=$(jq -s -c 'sort_by(.name, .tag) | unique_by(.repository, .digest)' "$WORK/images.jsonl")
 echo "$(jq length <<< "$IMAGES") docker image(s) found in the manifests"
 
 SECTION=$(jq -n -c \
