@@ -464,6 +464,18 @@ final class ChangeHistoryBuilderTest extends TestCase
         self::assertContainsEquals(new FieldChange('macro_', self::MASK_BEFORE, self::MASK_AFTER), $this->build($log, [$log]));
     }
 
+    /**
+     * PHP turns a numeric field name into an integer array key.
+     */
+    public function testItReplaysALogWithMacroNamesAndANumericFieldName(): void
+    {
+        /** @var array<string, string> $details */
+        $details = ['macroInput' => 'X', '123' => 'value'];
+        $log = $this->log(TargetTypeEnum::Host, ActionEnum::Update, $details);
+
+        self::assertContainsEquals(new FieldChange('macroInput', null, 'X'), $this->build($log, [$log]));
+    }
+
     public function testItMasksTheBeforeOfAValueMaskedWhenRecorded(): void
     {
         $clapi = $this->log(TargetTypeEnum::Host, ActionEnum::Add, ['macro_X' => 'secret']);
