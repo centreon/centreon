@@ -39,4 +39,12 @@ interface LlmClientFactoryInterface
      * @throws LlmConfigurationException when the AI provider configuration does not allow the request
      */
     public function forProvider(AiProvider $aiProvider): LlmClientInterface;
+
+    /**
+     * Build a client for a configuration-time check (connection test, model
+     * discovery), usable before the provider is saved.
+     *
+     * @throws LlmConfigurationException when a type that needs a token is given none
+     */
+    public function forConnectionTest(ConnectionSpec $spec): LlmClientInterface;
 }

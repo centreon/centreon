@@ -45,10 +45,15 @@ final readonly class LlmResponse
     /**
      * Why the request got no answer, for the handler to return on a
      * FailsAfterCommitResult: the bus throws it once the handler has returned,
-     * not from inside it. Null when it was answered.
+     * not from inside it. Null when it was answered, or when the request requires
+     * no answer (a connection test: the provider did answer).
      */
     public function failureFor(LlmRequest $request): ?LlmRequestFailedException
     {
+        if (! $request->requiresAnswer) {
+            return null;
+        }
+
         if ($this->refusal !== null) {
             return LlmRequestFailedException::fromRefusal($this->refusal);
         }

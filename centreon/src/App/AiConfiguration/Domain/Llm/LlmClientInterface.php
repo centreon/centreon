@@ -38,4 +38,27 @@ interface LlmClientInterface
      * @throws LlmRequestFailedException when the provider can not be reached or rejects the request
      */
     public function complete(LlmRequest $request): LlmResponse;
+
+    /**
+     * Send a request and stream the completion.
+     *
+     * The generator yields text deltas as they arrive; once iteration is over,
+     * the full response is available through the generator return value. A
+     * refused or empty answer is returned, not thrown: the caller checks
+     * LlmResponse::failureFor().
+     *
+     * @throws LlmRequestFailedException when the provider can not be reached or rejects the request
+     *
+     * @return \Generator<int, string, void, LlmResponse>
+     */
+    public function stream(LlmRequest $request): \Generator;
+
+    /**
+     * List the model identifiers the provider exposes.
+     *
+     * @throws LlmRequestFailedException when the provider can not be reached or rejects the request
+     *
+     * @return list<string>
+     */
+    public function listModels(): array;
 }

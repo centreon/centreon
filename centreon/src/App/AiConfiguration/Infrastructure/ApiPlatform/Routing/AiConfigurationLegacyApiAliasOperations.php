@@ -39,6 +39,9 @@ final class AiConfigurationLegacyApiAliasOperations implements LegacyApiAliasOpe
             '_api_/administration/ai-providers/{id}_get',
             '_api_/administration/ai-providers/{id}_patch',
             '_api_/administration/ai-providers/{id}_delete',
+            '_api_/administration/ai-providers/{id}/test_post',
+            '_api_/administration/ai-providers/discover-models_post',
+            '_api_/administration/ai-providers/test-connection_post',
         ];
     }
 }

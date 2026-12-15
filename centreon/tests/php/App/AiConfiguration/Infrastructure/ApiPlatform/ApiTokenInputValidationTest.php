@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\ApiPlatform;
 
+use App\AiConfiguration\Infrastructure\ApiPlatform\Dto\DiscoverModelsInput;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Dto\TestConnectionInput;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderResource;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\CreateAiProviderResource;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -66,5 +68,9 @@ final class ApiTokenInputValidationTest extends TestCase
         yield 'create' => [CreateAiProviderResource::class];
 
         yield 'update' => [AiProviderResource::class];
+
+        yield 'test connection' => [TestConnectionInput::class];
+
+        yield 'discover models' => [DiscoverModelsInput::class];
     }
 }

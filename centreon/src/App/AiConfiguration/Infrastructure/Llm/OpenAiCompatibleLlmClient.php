@@ -73,8 +73,8 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
 
     public function complete(LlmRequest $request): LlmResponse
     {
-        $response = $this->send($request);
-        $data = $this->decodeOrFail($response, self::TIMEOUT_SECONDS);
+        $response = $this->send($request, stream: false);
+        $data = $this->decodeOrFail($response, $this->timeoutFor($request));
 
         $choice = ProviderPayload::array(ProviderPayload::array($data['choices'] ?? null)[0] ?? null);
         $message = $choice['message'] ?? null;
@@ -98,6 +98,137 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
             truncated: $finishReason === 'length',
             refusal: $this->refusalOf(ProviderPayload::string($message['refusal'] ?? null) ?? '', $finishReason),
         );
+    }
+
+    public function stream(LlmRequest $request): \Generator
+    {
+        $timeout = $this->timeoutFor($request);
+        // a rejected request comes with the status, before any chunk
+        $response = $this->send($request, stream: true);
+
+        $parser = new ServerSentEventParser();
+        $thinkBlockFilter = new ThinkBlockFilter();
+        $content = '';
+        $model = '';
+        $inputTokens = 0;
+        $outputTokens = 0;
+        $truncated = false;
+        $refusal = '';
+        $finishReason = null;
+
+        try {
+            foreach ($this->httpClient->stream($response) as $chunk) {
+                foreach ($parser->push($chunk->getContent()) as $payload) {
+                    if ($payload === '[DONE]') {
+                        continue;
+                    }
+
+                    try {
+                        $event = ProviderPayload::array(json_decode($payload, true, 512, \JSON_THROW_ON_ERROR));
+                    } catch (\JsonException) {
+                        // a malformed event is skipped
+                        $event = [];
+                    }
+
+                    if (isset($event['error'])) {
+                        throw LlmRequestFailedException::fromInvalidResponse(
+                            ProviderPayload::errorMessage($event, $this->apiToken) ?? 'unknown streaming error'
+                        );
+                    }
+
+                    $usage = ProviderPayload::array($event['usage'] ?? null);
+                    $choice = ProviderPayload::array(ProviderPayload::array($event['choices'] ?? null)[0] ?? null);
+                    $delta = ProviderPayload::array($choice['delta'] ?? null);
+
+                    $model = ProviderPayload::string($event['model'] ?? null) ?? $model;
+                    if (isset($usage['prompt_tokens'])) {
+                        $inputTokens = ProviderPayload::tokenCount($usage['prompt_tokens']);
+                    }
+                    if (isset($usage['completion_tokens'])) {
+                        $outputTokens = ProviderPayload::tokenCount($usage['completion_tokens']);
+                    }
+                    $finishReason = ProviderPayload::string($choice['finish_reason'] ?? null) ?? $finishReason;
+                    if ($finishReason === 'length') {
+                        $truncated = true;
+                    }
+                    $refusal .= ProviderPayload::string($delta['refusal'] ?? null) ?? '';
+
+                    $text = $thinkBlockFilter->push($this->textOf($delta['content'] ?? null));
+                    if ($text !== '') {
+                        $content .= $text;
+
+                        yield $text;
+                    }
+                }
+            }
+        } catch (TimeoutExceptionInterface $exception) {
+            throw LlmRequestFailedException::fromTimeout($timeout, $exception);
+        } catch (TransportExceptionInterface $exception) {
+            throw LlmRequestFailedException::fromTransportError($exception->getMessage(), $exception);
+        }
+
+        $text = $thinkBlockFilter->finish();
+        if ($text !== '') {
+            $content .= $text;
+
+            yield $text;
+        }
+
+        return new LlmResponse(
+            $content,
+            $model,
+            new LlmUsage($inputTokens, $outputTokens),
+            $truncated,
+            $this->refusalOf($refusal, $finishReason),
+        );
+    }
+
+    public function listModels(): array
+    {
+        // the models endpoint sits next to chat completions (/v1/models)
+        $url = rtrim($this->endpointUrl->value, '/')
+            . str_replace('/chat/completions', '/models', $this->chatCompletionsPath);
+
+        try {
+            $response = $this->httpClient->request('GET', $url, [
+                ...$this->authentication(),
+                'timeout' => self::TIMEOUT_SECONDS,
+                // the provider's answer is reported back: never follow it elsewhere
+                'max_redirects' => 0,
+            ]);
+        } catch (TransportExceptionInterface $exception) {
+            throw LlmRequestFailedException::fromTransportError($exception->getMessage(), $exception);
+        }
+
+        $data = $this->decodeOrFail($response, self::TIMEOUT_SECONDS);
+
+        $ids = [];
+        foreach (ProviderPayload::array($data['data'] ?? null) as $model) {
+            $model = ProviderPayload::array($model);
+            $id = ProviderPayload::string($model['id'] ?? null);
+            if ($id === null) {
+                continue;
+            }
+            if ($id === '') {
+                continue;
+            }
+
+            // a provider that advertises chat capability (e.g. Mistral) is
+            // authoritative; otherwise (OpenAI and most compatible servers
+            // expose no capability) drop ids that are clearly not chat models
+            $chatCapability = ProviderPayload::array($model['capabilities'] ?? null)['completion_chat'] ?? null;
+            if ($chatCapability === false) {
+                continue;
+            }
+            if ($chatCapability === null && $this->looksNonChat($id)) {
+                continue;
+            }
+
+            $ids[] = $id;
+        }
+        sort($ids);
+
+        return array_values(array_unique($ids));
     }
 
     /**
@@ -142,12 +273,36 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
     }
 
     /**
+     * Heuristic for the providers that expose no capability metadata: drop ids
+     * that clearly name a non-chat model (embeddings, audio, image, …).
+     */
+    private function looksNonChat(string $id): bool
+    {
+        // audio is intentionally absent: gpt-4o-audio/gpt-audio do chat
+        // completions. "instruct" is absent too: it is legacy-completions-only
+        // at OpenAI but names plenty of chat models on compatible servers.
+        $markers = [
+            'embed', 'tts', 'whisper', 'dall-e', 'dalle', 'imagen', 'image',
+            'sora', 'video', 'realtime', 'computer-use', 'moderation', 'rerank',
+            'ocr', 'guardrail', 'stable-diffusion', 'canvas', 'davinci', 'babbage',
+        ];
+        $id = mb_strtolower($id);
+        foreach ($markers as $marker) {
+            if (str_contains($id, $marker)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @throws LlmRequestFailedException when the request fails or the provider answers with an error status
      */
-    private function send(LlmRequest $request): ResponseInterface
+    private function send(LlmRequest $request, bool $stream): ResponseInterface
     {
-        $response = $this->sendRequest($request);
-        $this->assertSuccessful($response, self::TIMEOUT_SECONDS);
+        $response = $this->sendRequest($request, $stream);
+        $this->assertSuccessful($response, $this->timeoutFor($request));
 
         return $response;
     }
@@ -155,7 +310,7 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
     /**
      * @throws LlmRequestFailedException when the request can not be sent
      */
-    private function sendRequest(LlmRequest $request): ResponseInterface
+    private function sendRequest(LlmRequest $request, bool $stream): ResponseInterface
     {
         $messages = array_map(
             static fn (LlmMessage $message): array => [
@@ -171,19 +326,32 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
         $payload = [
             $this->maxTokensField => $request->maxTokens,
             'messages' => $messages,
-            'model' => $this->resolveTierModel($request->tier)->value,
+            'model' => ($request->model ?? $this->resolveTierModel($request->tier))->value,
         ];
+        if ($stream) {
+            $payload['stream'] = true;
+        }
 
         try {
             return $this->httpClient->request('POST', $this->chatCompletionsUrl(), [
                 ...$this->authentication(),
                 'json' => $payload,
-                'timeout' => self::TIMEOUT_SECONDS,
+                'timeout' => $this->timeoutFor($request),
                 'max_redirects' => 0,
             ]);
         } catch (TransportExceptionInterface $exception) {
             throw LlmRequestFailedException::fromTransportError($exception->getMessage(), $exception);
         }
+    }
+
+    private function chatCompletionsUrl(): string
+    {
+        return rtrim($this->endpointUrl->value, '/') . $this->chatCompletionsPath;
+    }
+
+    private function timeoutFor(LlmRequest $request): int
+    {
+        return $request->timeoutSeconds ?? self::TIMEOUT_SECONDS;
     }
 
     private function resolveTierModel(LlmModelTierEnum $tier): ModelName
@@ -192,11 +360,6 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
             LlmModelTierEnum::Default => $this->defaultModel,
             LlmModelTierEnum::Fast => $this->fastModel ?? $this->defaultModel,
         };
-    }
-
-    private function chatCompletionsUrl(): string
-    {
-        return rtrim($this->endpointUrl->value, '/') . $this->chatCompletionsPath;
     }
 
     /**
