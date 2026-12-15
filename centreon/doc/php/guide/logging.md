@@ -33,7 +33,7 @@ Every dispatch on the platform Messenger buses produces three records on the Mon
 | Handler clean return    | `info` (`Handled …`)                                                                      | `LoggingMiddleware` |
 | Handler throw           | `warning` (domain rejection → 4xx) / `critical` (unexpected → 5xx) (`Failed to handle …`) | `LoggingMiddleware` |
 
-On `command.bus`, a failure carried by a result adds an `info` line from `ThrowResultFailureMiddleware` before the failure record.
+On `command.bus`, a failure carried by a result adds an `info` line from `ThrowResultFailureMiddleware` before the failure record, and a retryable database failure adds an `error` line from `DoctrineTransactionMiddleware` (see [§3](#3-doctrinetransactionmiddleware)).
 
 Exceptions thrown **outside** the bus (controllers, ApiPlatform state providers, event listeners, legacy code) take a different path (typically the `request` or `app` channel) but converge on the same shape thanks to the **platform processors** (registered globally, see [§8](#8-processor-scope)):
 
@@ -135,12 +135,15 @@ public function handle(Envelope $envelope, StackInterface $stack): Envelope
 }
 ```
 
+The snippet leaves out one step: before rethrowing, a `RetryableException` is replaced by `ConcurrentUpdateException` and logged (see "A retryable failure becomes a 409" below).
+
 Key points:
 
 - **Wired on `command.bus` only.** Queries do not benefit from it (no transaction on pure reads), and this is by design: `query.bus` handlers must not write anything.
 - **DBAL connection.** The middleware is autowired on `doctrine.dbal.default_connection`. Legacy repositories that go through direct PDO (cf. the dual Centreon connection — `ContactRepositoryRDB`, `DbReadAccessGroupRepository`) are **not covered** by this transaction. Any transactional write must therefore go through DBAL to commit alongside the rest of the command.
 - **Granularity = 1 command = 1 transaction.** All mutations emitted by a handler (through several aggregate repositories or several calls on the same one) commit or roll back as a block. This is the guarantee that frees handlers from any `beginTransaction` / `commit` boilerplate.
 - **On throw.** The rollback is complete then the exception is propagated to the next middleware, `ThrowResultFailureMiddleware`, which passes it through to the `LoggingMiddleware`, which logs the error **after** the rollback. The log therefore reflects the final persistent state, not the "transaction in progress" state.
+- **A retryable failure becomes a 409.** A `Doctrine\DBAL\Exception\RetryableException` (deadlock, lock wait timeout) from the handler or the commit is rolled back, then replaced by `ConcurrentUpdateException` with no previous exception. A `RetryableException` is also found behind a DBAL exception's `previous` chain (a failed savepoint rollback), but not behind an application exception. The middleware logs the original at `error` (class, code, message, frames, SQL state, and the outer DBAL exception as `cause` when it was found behind one). The level is `error` because `web_finger_crossed` only flushes a request's buffer from `error` up: at `warning` the line would not reach `prod.web.log`. Then `LoggingMiddleware` logs `ConcurrentUpdateException` as a warning (`ExpectedFailureInterface`).
 - **A failing rollback never replaces the cause.** When the server already ended the transaction (deadlock victim, lost connection), the rollback itself fails with "There is no active transaction". That DBAL failure is logged at `debug` level and absorbed, and the original exception is the one propagated. Any other `Throwable` raised by the rollback is not absorbed.
 - **Nesting uses savepoints.** Wiring a second transactional middleware or reopening a transaction from the handler opens a nested transaction that DBAL maps to a savepoint (`SAVEPOINT`, `RELEASE SAVEPOINT`, `ROLLBACK TO SAVEPOINT`): the inner commit is only a savepoint, and the outer transaction can still roll it back. If a write path must live outside the bus (CLI, batch), introduce a `TransactionalRunnerInterface` port at that boundary rather than reinventing the transaction on the handler side.
 

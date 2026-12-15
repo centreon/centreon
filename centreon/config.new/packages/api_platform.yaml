@@ -14,6 +14,7 @@ api_platform:
         App\MonitoringConfiguration\Domain\Exception\InvalidServiceTemplateAliasException: 422 # a stored alias that cannot name a service fails the deployment
         App\MonitoringConfiguration\Domain\Exception\HostTemplateLockedException: 400
         App\Shared\Domain\Exception\AggregateNotFoundException: 404
+        App\Shared\Domain\Exception\ConcurrentUpdateException: 409 # a deadlock or lock wait timeout: the client can try again
         App\MonitoringConfiguration\Domain\Exception\UnlicensedHostTemplatesException: 403 # duplicating a host the license no longer allows; before AggregateConflictException, as the first match wins. A payload's template_ids stays a 422, see InvalidReferenceExceptionListener
         App\MonitoringConfiguration\Domain\Exception\UnlicensedServiceTemplatesException: 403 # duplicating a service or a host the license no longer allows; a payload's service_template_id stays a 422, see InvalidReferenceExceptionListener
         App\Shared\Domain\Exception\AggregateConflictException: 409 # unless the failed criteria name an input field, see InvalidReferenceExceptionListener
