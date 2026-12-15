@@ -62,6 +62,12 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
 
     public function unlinkServiceGroup(ServiceGroupId $serviceGroupId): void
     {
+        $this->connection->executeStatement(
+            'UPDATE acl_resources SET changed = 1'
+            . ' WHERE acl_res_id IN (SELECT acl_res_id FROM acl_resources_sg_relations WHERE sg_id = :serviceGroupId)',
+            ['serviceGroupId' => $serviceGroupId->value],
+            ['serviceGroupId' => ParameterType::INTEGER],
+        );
         $this->connection->delete('acl_resources_sg_relations', ['sg_id' => $serviceGroupId->value], ['sg_id' => ParameterType::INTEGER]);
     }
 
@@ -91,6 +97,12 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
             'acl_resources_sg_relations',
             ['sg_id' => $serviceGroupId->value, 'acl_res_id' => $datasetId->value],
             ['sg_id' => ParameterType::INTEGER, 'acl_res_id' => ParameterType::INTEGER],
+        );
+        $this->connection->update(
+            'acl_resources',
+            ['changed' => 1],
+            ['acl_res_id' => $datasetId->value],
+            ['changed' => ParameterType::INTEGER, 'acl_res_id' => ParameterType::INTEGER],
         );
     }
 
@@ -139,6 +151,12 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
 
     public function deleteDataset(DatasetId $datasetId): void
     {
+        $this->connection->executeStatement(
+            'UPDATE acl_groups SET acl_group_changed = 1'
+            . ' WHERE acl_group_id IN (SELECT acl_group_id FROM acl_res_group_relations WHERE acl_res_id = :datasetId)',
+            ['datasetId' => $datasetId->value],
+            ['datasetId' => ParameterType::INTEGER],
+        );
         $this->connection->delete('acl_resources', ['acl_res_id' => $datasetId->value], ['acl_res_id' => ParameterType::INTEGER]);
     }
 
