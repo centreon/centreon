@@ -88,30 +88,44 @@ class GenerateAllConfigurations
             throw ConfigurationMonitoringServerException::errorRetrievingMonitoringServers($ex);
         }
 
-        $lastMonitoringServerId = 0;
-        try {
-            foreach ($monitoringServers as $monitoringServer) {
-                $lastMonitoringServerId = $monitoringServer->getId();
-                if ($lastMonitoringServerId === null) {
-                    $this->error('Monitoring server id from repository is null');
-                    continue;
-                }
-                if ($monitoringServer->isActivate() === false) {
-                    $this->info('Monitoring server #' . $lastMonitoringServerId . ' is disabled');
-                    continue;
-                }
-                $this->info('Generate configuration files for monitoring server #' . $lastMonitoringServerId);
-                $this->configurationRepository->generateConfiguration($lastMonitoringServerId);
-                $this->info('Move configuration files for monitoring server #' . $lastMonitoringServerId);
-                $this->configurationRepository->moveExportFiles($lastMonitoringServerId);
+        $monitoringServerIds = [];
+        foreach ($monitoringServers as $monitoringServer) {
+            $monitoringServerId = $monitoringServer->getId();
+            if ($monitoringServerId === null) {
+                $this->error('Monitoring server id from repository is null');
+
+                continue;
             }
-        } catch (TimeoutException $ex) {
-            throw ConfigurationMonitoringServerException::timeout($lastMonitoringServerId, $ex->getMessage());
-        } catch (\Exception $ex) {
-            throw ConfigurationMonitoringServerException::errorOnGeneration(
-                $lastMonitoringServerId,
-                $ex->getMessage()
-            );
+            if ($monitoringServer->isActivate() === false) {
+                $this->info('Monitoring server #' . $monitoringServerId . ' is disabled');
+
+                continue;
+            }
+            $monitoringServerIds[] = $monitoringServerId;
         }
+        if ($monitoringServerIds === []) {
+            return;
+        }
+
+        $this->info('Generate and move configuration files for monitoring servers #' . implode(', #', $monitoringServerIds));
+        $errors = $this->configurationRepository->generateAndMoveConfigurations($monitoringServerIds);
+        if ($errors === []) {
+            return;
+        }
+
+        $errorMessages = [];
+        $hasTimeout = false;
+        foreach ($errors as $monitoringServerId => $error) {
+            $errorMessages[$monitoringServerId] = $error->getMessage();
+            $hasTimeout = $hasTimeout || $error instanceof TimeoutException;
+        }
+        ksort($errorMessages);
+
+        // A timeout keeps its own exception so that the API still suggests the legacy export menu.
+        if ($hasTimeout) {
+            throw ConfigurationMonitoringServerException::timeoutOnServers($errorMessages);
+        }
+
+        throw ConfigurationMonitoringServerException::errorOnGenerations($errorMessages);
     }
 }

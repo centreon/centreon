@@ -67,6 +67,14 @@ class ConfigurationMonitoringServerException extends \Exception
     }
 
     /**
+     * @param array<int, string> $errorMessages error message of each failed monitoring server, by id
+     */
+    public static function errorOnGenerations(array $errorMessages): self
+    {
+        return new self(sprintf(_('Generation error on monitoring servers: %s'), self::joinErrors($errorMessages)));
+    }
+
+    /**
      * @param int $monitoringServerId
      * @param string $errorMessage
      * @return self
@@ -92,5 +100,26 @@ class ConfigurationMonitoringServerException extends \Exception
     public static function timeout(int $monitoringServerId, string $message): TimeoutException
     {
         return new TimeoutException(sprintf(_('Error on monitoring server #%d: %s'), $monitoringServerId, $message));
+    }
+
+    /**
+     * @param array<int, string> $errorMessages error message of each failed monitoring server, by id
+     */
+    public static function timeoutOnServers(array $errorMessages): TimeoutException
+    {
+        return new TimeoutException(sprintf(_('Error on monitoring servers: %s'), self::joinErrors($errorMessages)));
+    }
+
+    /**
+     * @param array<int, string> $errorMessages
+     */
+    private static function joinErrors(array $errorMessages): string
+    {
+        $parts = [];
+        foreach ($errorMessages as $monitoringServerId => $errorMessage) {
+            $parts[] = sprintf('#%d: %s', $monitoringServerId, $errorMessage);
+        }
+
+        return implode('; ', $parts);
     }
 }

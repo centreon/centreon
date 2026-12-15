@@ -56,6 +56,26 @@ class MonitoringServerConfigurationRepositoryFile implements MonitoringServerCon
     }
 
     /**
+     * The files are included in this process, so the servers are exported one after the other.
+     *
+     * @inheritDoc
+     */
+    public function generateAndMoveConfigurations(array $monitoringServerIds): array
+    {
+        $errors = [];
+        foreach ($monitoringServerIds as $monitoringServerId) {
+            try {
+                $this->generateConfiguration($monitoringServerId);
+                $this->moveExportFiles($monitoringServerId);
+            } catch (\Throwable $ex) {
+                $errors[$monitoringServerId] = $ex;
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
      * @inheritDoc
      */
     public function reloadConfiguration(int $monitoringServerId): void

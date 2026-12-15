@@ -12,6 +12,7 @@ jms_serializer:
                 path: '%kernel.project_dir%/config/packages/serializer/Core'
 parameters:
     curl.timeout: 60
+    configuration_export.max_concurrency: 4
     db.max_items_by_request: 1000
     api.max_items_by_request: 100
     api.max_query_string_length: 2048
@@ -228,6 +229,8 @@ services:
         calls:
             -   method: setTimeout
                 arguments: ['%curl.timeout%']
+            -   method: setMaxConcurrentExports
+                arguments: ['%configuration_export.max_concurrency%']
 
     # Platform topology register server
     Centreon\Domain\PlatformTopology\Interfaces\PlatformTopologyServiceInterface:

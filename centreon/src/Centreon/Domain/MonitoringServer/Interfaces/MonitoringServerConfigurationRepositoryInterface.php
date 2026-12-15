@@ -49,6 +49,16 @@ interface MonitoringServerConfigurationRepositoryInterface
     public function moveExportFiles(int $monitoringServerId): void;
 
     /**
+     * Generates then moves the configuration files of each monitoring server, several servers at a time.
+     * A failing server does not stop the others.
+     *
+     * @param int[] $monitoringServerIds
+     *
+     * @return array<int, \Throwable> the error of each failed monitoring server, by monitoring server id
+     */
+    public function generateAndMoveConfigurations(array $monitoringServerIds): array;
+
+    /**
      * @param int $monitoringServerId
      * @throws RepositoryException
      * @throws TimeoutException
