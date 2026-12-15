@@ -24931,6 +24931,19 @@ msgid "Only the {{max}} most severe of the selected resources are analyzed"
 msgstr "Seules les {{max}} ressources sélectionnées les plus critiques sont analysées"
 
 #: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "Explain graph"
+msgstr "Expliquer le graphique"
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "AI graph explanation — {{name}}"
+msgstr "Explication du graphique par IA — {{name}}"
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "AI-generated from the displayed metrics: verify before acting."
+msgstr ""
+"Généré par l'IA à partir des métriques affichées : à vérifier avant d'agir."
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
 msgid "AI explanation — {{name}}"
 msgstr "Explication par IA — {{name}}"
 
@@ -25229,6 +25242,10 @@ msgstr "La réponse a été tronquée : elle a atteint sa limite de longueur."
 #: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
 msgid "The server's answer could not be read"
 msgstr "La réponse du serveur n'a pas pu être lue"
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "Only the first {{max}} metrics were analyzed"
+msgstr "Seules les {{max}} premières métriques ont été analysées"
 
 #: centreon/www/install/front_translate.php
 msgid "Close panel"

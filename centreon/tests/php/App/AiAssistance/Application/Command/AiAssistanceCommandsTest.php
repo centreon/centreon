@@ -26,8 +26,11 @@ namespace Tests\App\AiAssistance\Application\Command;
 use App\AiAssistance\Application\Command\CorrelateAlertsCommand;
 use App\AiAssistance\Application\Command\CorrelateAlertsResult;
 use App\AiAssistance\Application\Command\CorrelatedResource;
+use App\AiAssistance\Application\Command\ExplainGraphCommand;
+use App\AiAssistance\Application\Command\ExplainGraphResult;
 use App\AiAssistance\Application\Command\ExplainResourceCommand;
 use App\AiAssistance\Application\Command\ExplainResourceResult;
+use App\AiAssistance\Application\Command\GraphMetric;
 use App\AiAssistance\Application\Command\IncidentEvent;
 use App\AiAssistance\Application\Command\SummarizeIncidentCommand;
 use App\AiAssistance\Application\Command\SummarizeIncidentResult;
@@ -47,6 +50,8 @@ final class AiAssistanceCommandsTest extends TestCase
     public static function provideCommands(): iterable
     {
         yield 'correlate alerts' => [CorrelateAlertsCommand::class];
+
+        yield 'explain graph' => [ExplainGraphCommand::class];
 
         yield 'explain resource' => [ExplainResourceCommand::class];
 
@@ -72,6 +77,8 @@ final class AiAssistanceCommandsTest extends TestCase
     public static function provideResults(): iterable
     {
         yield 'correlate alerts' => [CorrelateAlertsResult::class];
+
+        yield 'explain graph' => [ExplainGraphResult::class];
 
         yield 'explain resource' => [ExplainResourceResult::class];
 
@@ -110,6 +117,8 @@ final class AiAssistanceCommandsTest extends TestCase
         yield 'incident event content' => [IncidentEvent::class, 'content'];
 
         yield 'correlated resource output' => [CorrelatedResource::class, 'information'];
+
+        yield 'graph performance data' => [ExplainGraphCommand::class, 'performanceData'];
     }
 
     /**
@@ -159,6 +168,10 @@ final class AiAssistanceCommandsTest extends TestCase
 
         yield 'correlated resource output' => [
             static fn (string $text): object => new CorrelatedResource('Ping', 'service', 'CRITICAL', information: $text),
+        ];
+
+        yield 'graph performance data' => [
+            static fn (string $text): object => new ExplainGraphCommand('Ping', 'service', [new GraphMetric('rta')], performanceData: $text),
         ];
     }
 

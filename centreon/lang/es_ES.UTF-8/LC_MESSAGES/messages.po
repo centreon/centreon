@@ -25958,6 +25958,18 @@ msgstr ""
 msgid "Only the {{max}} most severe of the selected resources are analyzed"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "Explain graph"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "AI graph explanation — {{name}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "AI-generated from the displayed metrics: verify before acting."
+msgstr ""
+
 #: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
 msgid "AI provider created"
 msgstr ""
@@ -26016,4 +26028,8 @@ msgstr ""
 
 #: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
 msgid "The server's answer could not be read"
+msgstr ""
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "Only the first {{max}} metrics were analyzed"
 msgstr ""

@@ -31,6 +31,16 @@ export const resourceExplanationResponse = {
   model
 };
 
+export const summary =
+  '## Summary\n\n- Ping lost all packets and was acknowledged.';
+
+export const incidentSummaryResponse = { model, summary };
+
+export const graphExplanationResponse = {
+  explanation: '## Reading\n\n- Round-trip time is stable around 5ms.',
+  model
+};
+
 // The resources the Ask AI explanation runs on: what the listing displays.
 export const displayedListing = {
   meta: { limit: 30, page: 1, total: 2 },
@@ -48,11 +58,6 @@ export const displayedListing = {
     }
   ]
 } as unknown as ResourceListing;
-
-export const summary =
-  '## Summary\n\n- Ping lost all packets and was acknowledged.';
-
-export const incidentSummaryResponse = { model, summary };
 
 export const timelineEndpoint = '/monitoring/hosts/1/services/1/timeline';
 
@@ -104,6 +109,24 @@ export const selectedResources = [
     type: 'host'
   }
 ] as unknown as Array<Resource>;
+
+export const graphDetails = {
+  name: 'Ping',
+  parent: { id: 1, name: 'db-server-01' },
+  performance_data: 'rta=5ms;200;500;0; pl=0%;20;60;0;100',
+  type: 'service'
+} as unknown as ResourceDetails;
+
+export const graphMetrics = [
+  {
+    average: 6.5,
+    current: 5,
+    maximum: 12,
+    minimum: 2,
+    name: 'Round-Trip-Time Average (ms)',
+    unit: 'ms'
+  }
+];
 
 export const aiErrorMessage = 'The AI provider did not answer';
 

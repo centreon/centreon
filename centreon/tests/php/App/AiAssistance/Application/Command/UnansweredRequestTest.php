@@ -26,8 +26,11 @@ namespace Tests\App\AiAssistance\Application\Command;
 use App\AiAssistance\Application\Command\CorrelateAlertsCommand;
 use App\AiAssistance\Application\Command\CorrelateAlertsCommandHandler;
 use App\AiAssistance\Application\Command\CorrelatedResource;
+use App\AiAssistance\Application\Command\ExplainGraphCommand;
+use App\AiAssistance\Application\Command\ExplainGraphCommandHandler;
 use App\AiAssistance\Application\Command\ExplainResourceCommand;
 use App\AiAssistance\Application\Command\ExplainResourceCommandHandler;
+use App\AiAssistance\Application\Command\GraphMetric;
 use App\AiAssistance\Application\Command\IncidentEvent;
 use App\AiAssistance\Application\Command\SummarizeIncidentCommand;
 use App\AiAssistance\Application\Command\SummarizeIncidentCommandHandler;
@@ -77,6 +80,10 @@ final class UnansweredRequestTest extends TestCase
     {
         yield 'correlate alerts' => [static fn (LlmClientFactoryInterface $factory): ?LlmRequestFailedException => new CorrelateAlertsCommandHandler($factory)(
             new CorrelateAlertsCommand([new CorrelatedResource('Ping', 'service', 'CRITICAL')])
+        )->failure()];
+
+        yield 'explain graph' => [static fn (LlmClientFactoryInterface $factory): ?LlmRequestFailedException => new ExplainGraphCommandHandler($factory)(
+            new ExplainGraphCommand('Ping', 'service', [new GraphMetric('rta', 'ms', 1.0, 2.0, 1.5, 1.0)])
         )->failure()];
 
         yield 'explain resource' => [static fn (LlmClientFactoryInterface $factory): ?LlmRequestFailedException => new ExplainResourceCommandHandler($factory)(
