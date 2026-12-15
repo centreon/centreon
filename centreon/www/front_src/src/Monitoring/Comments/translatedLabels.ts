@@ -70,6 +70,8 @@ export const labelDiscardChangesDescription =
   'The comment you started will be lost.';
 export const labelDiscard = 'Discard';
 export const labelKeepEditing = 'Keep editing';
+export const labelSave = 'Save';
+export const labelClose = 'Close';
 
 export const labelNotAllowedToComment =
   'You are not allowed to comment this resource';

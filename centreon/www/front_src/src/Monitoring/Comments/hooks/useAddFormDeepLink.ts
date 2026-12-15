@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useAddressSearchParams } from '../../shared/hooks/useAddressSearchParams';
-import { addFormResourcesAtom, isAddModalOpenAtom } from '../atoms';
+import { addFormResourcesAtom, isAddFormOpenAtom } from '../atoms';
 import {
   labelInvalidCommentLink,
   labelNotAllowedToComment
@@ -31,7 +31,7 @@ export const useAddFormDeepLink = (): void => {
   const { t } = useTranslation();
   const { showWarningMessage } = useSnackbar();
   const [searchParams, setSearchParams] = useAddressSearchParams();
-  const setIsAddModalOpen = useSetAtom(isAddModalOpenAtom);
+  const setIsAddFormOpen = useSetAtom(isAddFormOpenAtom);
   const setAddFormResources = useSetAtom(addFormResourcesAtom);
   const { canAdd, canCommentHosts, canCommentServices, isLoaded } =
     usePermissions();
@@ -84,7 +84,7 @@ export const useAddFormDeepLink = (): void => {
       );
     }
 
-    setIsAddModalOpen(true);
+    setIsAddFormOpen(true);
   }, [
     canAdd,
     canCommentHosts,
@@ -92,7 +92,7 @@ export const useAddFormDeepLink = (): void => {
     isLoaded,
     searchParams,
     setAddFormResources,
-    setIsAddModalOpen,
+    setIsAddFormOpen,
     setSearchParams,
     showWarningMessage,
     t

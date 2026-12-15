@@ -7,8 +7,8 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { equals, isNil } from 'ramda';
 import { useTranslation } from 'react-i18next';
 
-import { filtersAtom, isAddModalOpenAtom } from './atoms';
-import AddCommentModal from './Form/AddCommentModal';
+import { filtersAtom, isAddFormOpenAtom } from './atoms';
+import AddCommentPanel from './Form/AddCommentPanel';
 import { useAddFormDeepLink } from './hooks/useAddFormDeepLink';
 import { useComments } from './hooks/useComments';
 import { usePermissions } from './hooks/usePermissions';
@@ -28,7 +28,7 @@ const Page = (): JSX.Element => {
   const { t } = useTranslation();
   const { canAdd } = usePermissions();
   const filters = useAtomValue(filtersAtom);
-  const setIsAddModalOpen = useSetAtom(isAddModalOpenAtom);
+  const setIsAddFormOpen = useSetAtom(isAddFormOpenAtom);
 
   const { data, hasFailed, isLoading } = useComments();
   useAddFormDeepLink();
@@ -57,7 +57,7 @@ const Page = (): JSX.Element => {
             description: t(labelNoCommentDescription),
             title: t(labelNoComment)
           }}
-          onCreate={() => setIsAddModalOpen(true)}
+          onCreate={() => setIsAddFormOpen(true)}
         />
       );
     }
@@ -72,7 +72,8 @@ const Page = (): JSX.Element => {
   };
 
   return (
-    <PageLayout>
+    // Relative: the add panel spans the page, from its top.
+    <PageLayout className="relative">
       <PageLayout.Header>
         <PageHeader>
           <PageHeader.Main>
@@ -106,7 +107,7 @@ const Page = (): JSX.Element => {
           {renderBody()}
         </DataTable>
       </PageLayout.Body>
-      <AddCommentModal />
+      <AddCommentPanel />
       <DeleteDialog />
     </PageLayout>
   );

@@ -1,10 +1,11 @@
 import { getRequestCalls, waitForRequest } from '@test-setup/api';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
   labelAdd,
   labelAddComment,
+  labelClose,
   labelCommentAdditionRequested,
   labelCommentText,
   labelDiscard,
@@ -12,6 +13,7 @@ import {
   labelInvalidCommentLink,
   labelKeepOnRestart,
   labelNotAllowedToComment,
+  labelSave,
   labelSelectHosts,
   labelSelectServices
 } from '../translatedLabels';
@@ -56,9 +58,9 @@ const pickService = async (name: string): Promise<string | null> => {
   );
 };
 
-// The form's own Add, not the one of the page behind the dialog.
+// The save action of the panel header.
 const getSubmitButton = (): HTMLElement =>
-  within(screen.getByRole('dialog')).getByRole('button', { name: labelAdd });
+  screen.getByRole('button', { name: labelSave });
 
 // What the add answers when refused without a body: the default message of
 // the request.
@@ -119,7 +121,7 @@ export default () => {
       await openForm();
 
       await userEvent.type(screen.getByLabelText(labelCommentText), 'Draft');
-      await userEvent.keyboard('{Escape}');
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
 
       expect(
         await screen.findByText(labelDiscardChangesTitle)
@@ -129,6 +131,17 @@ export default () => {
       await waitFor(() => {
         expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
       });
+    });
+
+    it('closes an untouched form without asking', async () => {
+      await openForm();
+
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
+
+      await waitFor(() => {
+        expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+      });
+      expect(screen.queryByText(labelDiscardChangesTitle)).toBeNull();
     });
 
     it('opens on the service a deep link names', async () => {

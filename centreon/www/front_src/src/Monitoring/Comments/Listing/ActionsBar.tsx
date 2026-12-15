@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next';
 import {
   deleteDialogAtom,
   filtersAtom,
-  isAddModalOpenAtom,
+  isAddFormOpenAtom,
   selectedCommentsAtom
 } from '../atoms';
 import { commentsQueryKey } from '../hooks/useComments';
@@ -142,7 +142,7 @@ const ActionsBar = (): JSX.Element => {
 
   const selectedComments = useAtomValue(selectedCommentsAtom);
   const openDeleteDialog = useSetAtom(deleteDialogAtom);
-  const setIsAddModalOpen = useSetAtom(isAddModalOpenAtom);
+  const setIsAddFormOpen = useSetAtom(isAddFormOpenAtom);
 
   // The selection may hold comments on a kind of resource the user may not comment.
   const deletableComments = selectedComments.filter(canDelete);
@@ -154,7 +154,7 @@ const ActionsBar = (): JSX.Element => {
           data-testid="add-comment"
           icon={<Add />}
           iconVariant="start"
-          onClick={() => setIsAddModalOpen(true)}
+          onClick={() => setIsAddFormOpen(true)}
           size="medium"
         >
           {t(labelAdd)}
