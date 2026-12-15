@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Dbal;
 
+use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\DatasetFilter;
 use App\Security\Domain\Aggregate\DatasetFilterId;
 use App\Security\Domain\Aggregate\DatasetId;
@@ -44,6 +45,7 @@ final readonly class DatasetFilterTransformer implements TransformerInterface
             id: new DatasetFilterId((int) $from['id']),
             datasetId: new DatasetId((int) $from['acl_resource_id']),
             datasetName: $from['acl_res_name'],
+            ruleId: new AccessGroupId((int) $from['acl_group_id']),
             type: $from['type'],
             resourceIds: $from['resource_ids'],
         );

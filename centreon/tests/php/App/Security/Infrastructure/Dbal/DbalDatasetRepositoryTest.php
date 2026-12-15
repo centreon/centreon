@@ -66,6 +66,23 @@ final class DbalDatasetRepositoryTest extends KernelTestCase
         self::assertSame([$datasetId], $this->resourceIdsOf($otherGroupId));
     }
 
+    public function testUnlinkingAServiceGroupFlagsTheAclResourcesThatHeldItOnly(): void
+    {
+        $serviceGroupId = $this->insertServiceGroup();
+        $ruleId = $this->insertRule();
+        $datasetId = $this->insertDataset($ruleId);
+        $onPremiseResourceId = $this->insertAclResource(cloudSpecific: false);
+        $otherDatasetId = $this->insertDataset($ruleId);
+        $this->linkServiceGroup($datasetId, $serviceGroupId);
+        $this->linkServiceGroup($onPremiseResourceId, $serviceGroupId);
+
+        $this->repository->unlinkServiceGroup(new ServiceGroupId($serviceGroupId));
+
+        self::assertSame(1, $this->changedFlagOf($datasetId));
+        self::assertSame(1, $this->changedFlagOf($onPremiseResourceId));
+        self::assertSame(0, $this->changedFlagOf($otherDatasetId));
+    }
+
     public function testItReadsTheFiltersOfARuleHighestDatasetFirst(): void
     {
         $ruleId = $this->insertRule();
@@ -82,14 +99,37 @@ final class DbalDatasetRepositoryTest extends KernelTestCase
 
         self::assertSame(
             [
-                [$parentFilterId, $newerDatasetId, null, 'hostgroup', '1'],
-                [$childFilterId, $newerDatasetId, null, 'host', null],
-                [$olderFilterId, $olderDatasetId, 'dataset_for_rule_x_1', 'servicegroup', '3,4'],
+                [$parentFilterId, $newerDatasetId, null, $ruleId, 'hostgroup', '1'],
+                [$childFilterId, $newerDatasetId, null, $ruleId, 'host', null],
+                [$olderFilterId, $olderDatasetId, 'dataset_for_rule_x_1', $ruleId, 'servicegroup', '3,4'],
             ],
-            array_map(
-                static fn (DatasetFilter $filter): array => [$filter->id->value, $filter->datasetId->value, $filter->datasetName, $filter->type, $filter->resourceIds],
-                $filters->toArray(),
-            ),
+            $this->describe($filters->toArray()),
+        );
+    }
+
+    public function testItReadsTheServiceGroupFiltersOfEveryRule(): void
+    {
+        $ruleId = $this->insertRule();
+        $otherRuleId = $this->insertRule();
+        $datasetId = $this->insertDataset($ruleId, 'dataset_for_rule_x_1');
+        $otherDatasetId = $this->insertDataset($otherRuleId, null);
+        $parentFilterId = $this->insertFilter($datasetId, $ruleId, 'hostgroup', '1');
+        $childFilterId = $this->insertFilter($datasetId, $ruleId, 'servicegroup', '3', parentId: $parentFilterId);
+        $otherFilterId = $this->insertFilter($otherDatasetId, $otherRuleId, 'servicegroup', '');
+        $this->connection->insert('dataset_filters', ['type' => 'servicegroup', 'acl_group_id' => $ruleId, 'resource_ids' => '9']);
+        $this->connection->insert('dataset_filters', ['type' => 'servicegroup', 'acl_resource_id' => $datasetId, 'resource_ids' => '9']);
+
+        $filters = array_filter(
+            $this->repository->findServiceGroupFilters()->toArray(),
+            static fn (DatasetFilter $filter): bool => \in_array($filter->ruleId->value, [$ruleId, $otherRuleId], true),
+        );
+
+        self::assertSame(
+            [
+                [$childFilterId, $datasetId, 'dataset_for_rule_x_1', $ruleId, 'servicegroup', '3'],
+                [$otherFilterId, $otherDatasetId, null, $otherRuleId, 'servicegroup', ''],
+            ],
+            $this->describe($filters),
         );
     }
 
@@ -103,9 +143,13 @@ final class DbalDatasetRepositoryTest extends KernelTestCase
         $serviceGroupId = $this->insertServiceGroup();
         $datasetId = $this->insertDataset($this->insertRule());
 
+        $otherDatasetId = $this->insertDataset($this->insertRule());
+
         $this->repository->linkServiceGroup(new DatasetId($datasetId), new ServiceGroupId($serviceGroupId));
 
         self::assertSame([$datasetId], $this->resourceIdsOf($serviceGroupId));
+        self::assertSame(1, $this->changedFlagOf($datasetId));
+        self::assertSame(0, $this->changedFlagOf($otherDatasetId));
     }
 
     public function testItRewritesTheResourceIdsOfOneFilterOnly(): void
@@ -157,6 +201,51 @@ final class DbalDatasetRepositoryTest extends KernelTestCase
         );
     }
 
+    public function testDeletingADatasetDeletesItsFiltersAndLinksOnly(): void
+    {
+        $serviceGroupId = $this->insertServiceGroup();
+        $ruleId = $this->insertRule();
+        $datasetId = $this->insertDataset($ruleId);
+        $otherDatasetId = $this->insertDataset($ruleId);
+        $this->insertFilter($datasetId, $ruleId, 'servicegroup', (string) $serviceGroupId);
+        $otherFilterId = $this->insertFilter($otherDatasetId, $ruleId, 'servicegroup', (string) $serviceGroupId);
+        $this->linkServiceGroup($datasetId, $serviceGroupId);
+        $this->linkServiceGroup($otherDatasetId, $serviceGroupId);
+        $otherRuleId = $this->insertRule();
+        $this->connection->update('acl_groups', ['acl_group_changed' => 0], ['acl_group_id' => $ruleId]);
+        $this->connection->update('acl_groups', ['acl_group_changed' => 0], ['acl_group_id' => $otherRuleId]);
+
+        $this->repository->deleteDataset(new DatasetId($datasetId));
+
+        self::assertSame([1], $this->ids('SELECT acl_group_changed FROM acl_groups WHERE acl_group_id = ?', $ruleId));
+        self::assertSame([0], $this->ids('SELECT acl_group_changed FROM acl_groups WHERE acl_group_id = ?', $otherRuleId));
+
+        self::assertSame([], $this->ids('SELECT acl_res_id FROM acl_resources WHERE acl_res_id = ?', $datasetId));
+        self::assertSame([$otherDatasetId], $this->ids('SELECT acl_res_id FROM acl_res_group_relations WHERE acl_group_id = ?', $ruleId));
+        self::assertSame([$otherFilterId], $this->ids('SELECT id FROM dataset_filters WHERE acl_group_id = ?', $ruleId));
+        self::assertSame([$otherDatasetId], $this->resourceIdsOf($serviceGroupId));
+    }
+
+    /**
+     * @param array<DatasetFilter> $filters
+     *
+     * @return list<array{int, int, ?string, int, ?string, ?string}>
+     */
+    private function describe(array $filters): array
+    {
+        return array_values(array_map(
+            static fn (DatasetFilter $filter): array => [
+                $filter->id->value,
+                $filter->datasetId->value,
+                $filter->datasetName,
+                $filter->ruleId->value,
+                $filter->type,
+                $filter->resourceIds,
+            ],
+            $filters,
+        ));
+    }
+
     /**
      * @return list<int>
      */
@@ -174,6 +263,11 @@ final class DbalDatasetRepositoryTest extends KernelTestCase
         $values = $this->connection->fetchFirstColumn($sql, [$parameter]);
 
         return array_map(static fn (int|string $value): int => (int) $value, $values);
+    }
+
+    private function changedFlagOf(int $resourceId): int
+    {
+        return $this->ids('SELECT COALESCE(changed, 0) FROM acl_resources WHERE acl_res_id = ?', $resourceId)[0];
     }
 
     private function resourceIdsOfFilter(int $filterId): mixed
@@ -209,7 +303,7 @@ final class DbalDatasetRepositoryTest extends KernelTestCase
 
     private function insertAclResource(bool $cloudSpecific = true, ?string $name = null): int
     {
-        $this->connection->insert('acl_resources', ['acl_res_name' => $name, 'acl_res_activate' => '1', 'cloud_specific' => $cloudSpecific ? 1 : 0]);
+        $this->connection->insert('acl_resources', ['acl_res_name' => $name, 'acl_res_activate' => '1', 'changed' => 0, 'cloud_specific' => $cloudSpecific ? 1 : 0]);
 
         return (int) $this->connection->lastInsertId();
     }
