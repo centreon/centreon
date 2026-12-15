@@ -1698,16 +1698,19 @@ function play_update_api () {
 	[ -n "${token}" ] || error_and_exit "Unable to extract the API token from the login response"
 	log "DEBUG" "APIv2 token: ${token}"
 
-	# Trigger the centreon-web update. 204 = done; 404 is tolerated (returned when there is
-	# nothing to update on this version).
-	API_EXTRA_OK="404"
 	api_curl "Centreon Web update" "$api_body" \
 		"${central_ip}/centreon/api/latest/platform/updates" \
-		--request PATCH \
+		--request POST \
 		--header "X-AUTH-TOKEN: ${token}" \
 		--header 'Content-Type: application/json' \
 		--data '{"components":[{"name":"centreon-web"}]}'
-	API_EXTRA_OK=""
+
+	api_curl "Centreon installation status" "$api_body" \
+		"${central_ip}/centreon/api/latest/platform/installation/status" \
+		--request GET
+	if [ "$(jq '.has_upgrade_available' "$api_body")" != "false" ]; then
+		error_and_exit "Centreon Web update did not complete: an upgrade is still available (response: $(head -c 400 "$api_body" | tr -d '\n'))"
+	fi
 	log "INFO" "Centreon Web update completed"
 
 	# APIv1 login -> tokenv1
