@@ -21951,6 +21951,30 @@ msgstr ""
 msgid "AI budget reached for the current period"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "Analyze"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "AI analysis"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "AI-generated from the selected resources: verify before acting."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Analyze the selected resources together to surface a likely common cause"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Select at least one resource to analyze"
+msgstr ""
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "Only the {{max}} most severe of the selected resources are analyzed"
+msgstr ""
+
 #: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
 msgid "AI provider created"
 msgstr ""

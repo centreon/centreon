@@ -23,6 +23,9 @@ declare(strict_types=1);
 
 namespace Tests\App\AiAssistance\Application\Command;
 
+use App\AiAssistance\Application\Command\CorrelateAlertsCommand;
+use App\AiAssistance\Application\Command\CorrelateAlertsCommandHandler;
+use App\AiAssistance\Application\Command\CorrelatedResource;
 use App\AiAssistance\Application\Command\ExplainResourceCommand;
 use App\AiAssistance\Application\Command\ExplainResourceCommandHandler;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
@@ -62,6 +65,10 @@ final class UnansweredRequestTest extends TestCase
      */
     public static function provideHandlers(): iterable
     {
+        yield 'correlate alerts' => [static fn (LlmClientFactoryInterface $factory): ?LlmRequestFailedException => new CorrelateAlertsCommandHandler($factory)(
+            new CorrelateAlertsCommand([new CorrelatedResource('Ping', 'service', 'CRITICAL')])
+        )->failure()];
+
         yield 'explain resource' => [static fn (LlmClientFactoryInterface $factory): ?LlmRequestFailedException => new ExplainResourceCommandHandler($factory)(
             new ExplainResourceCommand('Ping', 'service', 'CRITICAL')
         )->failure()];

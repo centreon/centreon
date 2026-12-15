@@ -65,6 +65,10 @@ final class UsageRecordingTest extends AiAssistanceApiTestCase
     public static function provideAssistanceEndpoints(): iterable
     {
         yield 'resource explanation' => ['/api/latest/ai/resource-explanation', self::PAYLOAD, 'resource_explanation'];
+
+        yield 'alert correlation' => ['/api/latest/ai/alert-correlation', [
+            'resources' => [['name' => 'Ping', 'resource_type' => 'service', 'status' => 'CRITICAL']],
+        ], 'alert_correlation'];
     }
 
     public function testAnAnswerIsReturnedAndItsUsageRecorded(): void

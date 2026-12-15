@@ -24869,10 +24869,39 @@ msgid "Explain"
 msgstr "Expliquer"
 
 #: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "Analyze"
+msgstr "Analyser"
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "AI analysis"
+msgstr "Analyse par IA"
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "AI-generated from the selected resources: verify before acting."
+msgstr ""
+"Généré par l'IA à partir des ressources sélectionnées : à vérifier avant "
+"d'agir."
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
 msgid "AI-generated from the selected resource: verify before acting."
 msgstr ""
 "Généré par l'IA à partir de la ressource sélectionnée : à vérifier avant "
 "d'agir."
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid ""
+"Analyze the selected resources together to surface a likely common cause"
+msgstr ""
+"Analyser ensemble les ressources sélectionnées pour faire ressortir une "
+"cause commune probable"
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "Select at least one resource to analyze"
+msgstr "Sélectionnez au moins une ressource à analyser"
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "Only the {{max}} most severe of the selected resources are analyzed"
+msgstr "Seules les {{max}} ressources sélectionnées les plus critiques sont analysées"
 
 #: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
 msgid "AI explanation — {{name}}"

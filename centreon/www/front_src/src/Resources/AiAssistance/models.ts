@@ -11,6 +11,12 @@ export interface ExplainResourceResult {
   truncated?: boolean;
 }
 
+export interface CorrelateAlertsResult {
+  analysis: string;
+  model: string;
+  truncated?: boolean;
+}
+
 // What the result dialog shows, whatever the feature.
 export interface AiResult {
   content: string;

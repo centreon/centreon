@@ -24,10 +24,11 @@ declare(strict_types=1);
 namespace App\AiConfiguration\Domain\Llm;
 
 /**
- * The AI feature that issued an LLM request.
+ * The AI feature that issued an LLM request, recorded on each usage log entry.
  */
 enum AiFeatureEnum: string
 {
     case ResourceExplanation = 'resource_explanation';
+    case AlertCorrelation = 'alert_correlation';
     case ConnectionTest = 'connection_test';
 }
