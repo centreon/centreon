@@ -11,15 +11,11 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 
 ## Domain model
 
-| ADR                                                                 | Decision                                                                                       | Scope | Status   |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----- | -------- |
-| [0009](0009-apip-aggregates-readonly-by-default.md)                 | Make aggregate properties `readonly` by default, and mutate them only through business methods | APIP  | Accepted |
-| [0012](0012-apip-change-aggregate-internals-through-the-root.md)    | Change an aggregate's inner entities and value objects only through its aggregate root         | APIP  | Accepted |
-| [0044](0044-apip-back-every-enum-with-a-business-value.md)          | Back every new `src/App` enum with a business value, a string by default                       | APIP  | Accepted |
-| [0065](0065-apip-keep-the-api-format-out-of-the-domain.md)          | Keep the API format out of the `src/App` Domain                                                | APIP  | Accepted |
-| [0071](0071-apip-read-the-current-time-from-the-clock.md)           | Read the current time in `src/App` from an injected `ClockInterface`                           | APIP  | Accepted |
-| [0045](0045-core-back-every-enum-with-a-business-value.md)          | Back every new `src/Core` enum with a business value, a string by default                      | Core  | Accepted |
-| [0066](0066-core-keep-the-api-format-out-of-the-src-core-domain.md) | Keep the API format out of the `src/Core` Domain                                               | Core  | Accepted |
+| ADR                                                        | Decision                                                                  | Scope | Status   |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------- | ----- | -------- |
+| [0044](0044-apip-back-every-enum-with-a-business-value.md) | Back every new `src/App` enum with a business value, a string by default  | APIP  | Accepted |
+| [0071](0071-apip-read-the-current-time-from-the-clock.md)  | Read the current time in `src/App` from an injected `ClockInterface`      | APIP  | Accepted |
+| [0045](0045-core-back-every-enum-with-a-business-value.md) | Back every new `src/Core` enum with a business value, a string by default | Core  | Accepted |
 
 ## Project structure
 
@@ -35,13 +31,11 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 | ADR                                                     | Decision                                                                  | Scope | Status   |
 | ------------------------------------------------------- | ------------------------------------------------------------------------- | ----- | -------- |
 | [0004](0004-apip-transformers-are-dedicated-classes.md) | Implement Transformers as dedicated classes behind `TransformerInterface` | APIP  | Accepted |
-| [0068](0068-apip-keep-transformers-free-of-io.md)       | Keep `src/App` Transformers free of I/O                                   | APIP  | Accepted |
 
 ## Legacy boundaries
 
 | ADR                                                                          | Decision                                                                        | Scope  | Status   |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------ | -------- |
-| [0005](0005-apip-isolate-legacy-in-infrastructure-legacy.md)                 | Isolate legacy code used from `src/App` in `Infrastructure/Legacy` adapters     | APIP   | Accepted |
 | [0006](0006-legacy-expose-symfony-services-to-legacy-via-service-locator.md) | Give legacy code access to Symfony services through a dedicated service locator | Legacy | Accepted |
 
 ## Logging
@@ -61,7 +55,6 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 | [0028](0028-legacy-reach-the-database-from-legacy-code-through-connection-interface.md) | Reach the database from legacy code only through `ConnectionInterface` and its builders    | Legacy | Accepted |
 | [0030](0030-legacy-make-legacy-repositories-throw-repository-exception.md)              | Make legacy repositories throw a `RepositoryException`, never log or swallow a failure     | Legacy | Accepted |
 
-
 ## API
 
 | ADR                                                         | Decision                                                                                            | Scope | Status   |
@@ -74,7 +67,6 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 
 | ADR                                                          | Decision                                                                                  | Scope | Status   |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ----- | -------- |
-| [0013](0013-apip-messages-carry-serializable-values-only.md) | Make commands, queries and events carry serializable values only                          | APIP  | Accepted |
 | [0014](0014-apip-one-aggregate-per-command.md)               | Change one aggregate per command, and let other aggregates react through events           | APIP  | Accepted |
 | [0020](0020-apip-let-the-command-bus-own-the-transaction.md) | Let the command bus own the transaction, and keep handlers free of transaction management | APIP  | Accepted |
 
