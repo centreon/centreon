@@ -1,6 +1,6 @@
 import { useFormikContext } from 'formik';
 import { type PrimitiveAtom, useSetAtom } from 'jotai';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import type { FormActions } from './FormPanel';
 
@@ -23,6 +23,10 @@ const PublishedActions = ({ atoms, requiresChange = true }: Props): null => {
 
   const { dirty, isSubmitting, isValid, submitForm } = useFormikContext();
 
+  // The header learns of a submit one render late: a second click in between
+  // must not send the form twice.
+  const isSendingRef = useRef(false);
+
   useEffect(() => {
     setIsFormDirty(dirty);
   }, [dirty, setIsFormDirty]);
@@ -31,7 +35,14 @@ const PublishedActions = ({ atoms, requiresChange = true }: Props): null => {
     setFormActions({
       canSubmit: (!requiresChange || dirty) && isValid && !isSubmitting,
       submit: () => {
-        submitForm();
+        if (isSendingRef.current) {
+          return;
+        }
+
+        isSendingRef.current = true;
+        submitForm().finally(() => {
+          isSendingRef.current = false;
+        });
       }
     });
   }, [

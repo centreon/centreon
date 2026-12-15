@@ -151,6 +151,7 @@ const initialize = ({
 }: Props = {}): RenderResult & {
   grantPermissions: () => void;
   receiveDefaults: (received: Partial<DowntimeDefaults>) => void;
+  store: ReturnType<typeof createStore>;
 } => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
@@ -319,7 +320,7 @@ const initialize = ({
     </SnackbarProvider>
   );
 
-  return { ...renderResult, grantPermissions, receiveDefaults };
+  return { ...renderResult, grantPermissions, receiveDefaults, store };
 };
 
 export default initialize;

@@ -11,10 +11,18 @@ import {
   useSetAtom,
   type WritableAtom
 } from 'jotai';
-import { type ReactNode, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { makeStyles } from 'tss-react/mui';
 
+import useAvailableWidth from '../../../Configuration/ConfigurationBase/Panel/useAvailableWidth';
 import {
   labelClose,
   labelDiscard,
@@ -30,7 +38,7 @@ export interface FormActions {
 
 export const formPanelTestId = 'add-form-panel';
 
-// The widths of the configuration form panel, so the pages look alike.
+// Narrower than the configuration form panel: these forms hold a few fields.
 const defaultWidth = 720;
 const minWidth = 480;
 
@@ -87,6 +95,35 @@ const FormPanel = ({
   const [width, setWidth] = useState(() =>
     Math.min(defaultWidth, window.innerWidth * 0.85)
   );
+  // The shared panel caps its width by the window only, and the page is
+  // narrower: past its edge, the resize handle could no longer be reached.
+  const { availableWidth, ref: pageRef } = useAvailableWidth();
+  const panelWidth = availableWidth ? Math.min(width, availableWidth) : width;
+
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Focus moves into the panel as it opens, and back to what opened it.
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    panelRef.current?.focus();
+
+    return () => {
+      if (opener?.isConnected) {
+        opener.focus();
+      }
+    };
+  }, [isOpen]);
+
+  // Leaving the page closes the form: it would otherwise reopen on return.
+  useEffect(() => () => close(), [close]);
 
   const requestClose = (): void => {
     if (isFormDirty) {
@@ -98,29 +135,47 @@ const FormPanel = ({
     close();
   };
 
+  const closeOnEscape = (event: KeyboardEvent): void => {
+    // A field handling Escape itself, such as an open list of choices.
+    if (event.key !== 'Escape' || event.defaultPrevented) {
+      return;
+    }
+
+    requestClose();
+  };
+
   const canSubmit = !!formActions?.canSubmit;
   const labelSubmit = t(labels.submit ?? labelSave);
 
   return (
     <>
       {/* Transparent to the pointer: the listing beside the panel stays usable. */}
-      <Box sx={{ inset: 0, pointerEvents: 'none', position: 'absolute' }}>
+      <Box
+        ref={pageRef}
+        sx={{ inset: 0, pointerEvents: 'none', position: 'absolute' }}
+      >
         {isOpen && (
           <Box
+            aria-labelledby={titleId}
+            onKeyDown={closeOnEscape}
+            ref={panelRef}
+            role="region"
             sx={{
               bottom: 0,
+              outline: 'none',
               pointerEvents: 'auto',
               position: 'absolute',
               right: 0,
               top: 0,
               zIndex: 10
             }}
+            tabIndex={-1}
           >
             <Panel
               className={cx(classes.panel, 'shadow-lg')}
               header={
                 <Box className="flex min-w-0 items-center gap-2 py-1">
-                  <Typography className="truncate" variant="h6">
+                  <Typography className="truncate" id={titleId} variant="h6">
                     {t(labels.title)}
                   </Typography>
                   <Box className="ml-auto flex items-center gap-1">
@@ -140,7 +195,7 @@ const FormPanel = ({
               labelClose={t(labelClose)}
               // Already below its minimum on a narrow page: dragging must not
               // push it back out.
-              minWidth={Math.min(minWidth, width)}
+              minWidth={Math.min(minWidth, panelWidth)}
               onClose={requestClose}
               onResize={setWidth}
               // Unmounted on close: the form starts afresh at each opening.
@@ -149,7 +204,7 @@ const FormPanel = ({
                   {children}
                 </div>
               }
-              width={width}
+              width={panelWidth}
             />
           </Box>
         )}

@@ -15,10 +15,12 @@ import {
   labelComment,
   labelDiscard,
   labelHosts,
+  labelKeepEditing,
   labelRightsNotLoaded,
   labelServerUnreachable,
   labelServices
 } from '../../shared/translatedLabels';
+import { isAddFormOpenAtom } from '../atoms';
 import type { AddDowntimesPayload } from '../models';
 import {
   labelDiscardChangesTitle,
@@ -84,7 +86,6 @@ const typeDuration = async (value: string): Promise<void> => {
   await userEvent.type(field, value);
 };
 
-// The save action of the panel header.
 const getSubmitButton = (): HTMLElement =>
   screen.getByRole('button', { name: labelSchedule });
 
@@ -274,7 +275,9 @@ export default () => {
       );
       await typeDuration('3');
       expect(await screen.findByText(labelDurationFitsWindow)).toBeVisible();
-      expect(getSubmitButton()).toBeDisabled();
+      await waitFor(() => {
+        expect(getSubmitButton()).toBeDisabled();
+      });
 
       await typeDuration('2');
       const payload = await submit();
@@ -351,7 +354,9 @@ export default () => {
       await setDate(labelEnd, pickerDate(1, 1, 10, 0, year - 3));
 
       expect(await screen.findByText(labelEndAfterStart)).toBeVisible();
-      expect(getSubmitButton()).toBeDisabled();
+      await waitFor(() => {
+        expect(getSubmitButton()).toBeDisabled();
+      });
       expect(getRequestCalls('@addDowntimes')).toHaveLength(0);
     });
 
@@ -405,7 +410,9 @@ export default () => {
       await typeDuration('2');
 
       expect(await screen.findByText(labelDurationFitsWindow)).toBeVisible();
-      expect(getSubmitButton()).toBeDisabled();
+      await waitFor(() => {
+        expect(getSubmitButton()).toBeDisabled();
+      });
     });
 
     it('reports a flexible duration that new dates no longer fit', async () => {
@@ -417,7 +424,9 @@ export default () => {
       await setDate(labelEnd, pickerDate(1, 15, 10, 30));
 
       expect(await screen.findByText(labelDurationFitsWindow)).toBeVisible();
-      expect(getSubmitButton()).toBeDisabled();
+      await waitFor(() => {
+        expect(getSubmitButton()).toBeDisabled();
+      });
     });
 
     it.each(['1.5', '2e1'])(
@@ -515,6 +524,64 @@ export default () => {
       await waitFor(() => {
         expect(screen.queryByText(labelNewDowntime)).not.toBeInTheDocument();
       });
+    });
+
+    it('keeps what was typed when the discard is declined', async () => {
+      await openForm();
+
+      await userEvent.type(screen.getByLabelText(labelComment), ' and more');
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelKeepEditing })
+      );
+
+      await waitFor(() => {
+        expect(screen.queryByText(labelDiscardChangesTitle)).toBeNull();
+      });
+      expect(
+        (screen.getByLabelText(labelComment) as HTMLTextAreaElement).value
+      ).toMatch(/ and more$/);
+    });
+
+    it('does not keep the resource of a deep link for the next add', async () => {
+      initialize({ search: '?mode=add&host_id=10&name=web-01' });
+
+      await screen.findByText(labelNewDowntime);
+      expect(within(getPanel()).getByText('web-01')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
+      await waitFor(() => {
+        expect(screen.queryByText(labelNewDowntime)).not.toBeInTheDocument();
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: labelAdd }));
+      await screen.findByText(labelNewDowntime);
+
+      expect(within(getPanel()).queryByText('web-01')).toBeNull();
+      await waitFor(() => {
+        expect(getSubmitButton()).toBeDisabled();
+      });
+    });
+
+    it('closes the form when the page is left', async () => {
+      const { store, unmount } = initialize();
+      await waitForRequest('@getDowntimes');
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelAdd })
+      );
+      await screen.findByText(labelNewDowntime);
+
+      unmount();
+
+      expect(store.get(isAddFormOpenAtom)).toBe(false);
+    });
+
+    it('opens from the empty page', async () => {
+      initialize({ isEmpty: true });
+      await waitForRequest('@getDowntimes');
+
+      await userEvent.click(await screen.findByTestId('create-downtime'));
+
+      expect(await screen.findByTestId(formPanelTestId)).toBeInTheDocument();
     });
 
     it('opens on the host a deep link names, ready to be sent', async () => {
@@ -695,6 +762,10 @@ export default () => {
         await screen.findByText(labelServerUnreachable)
       ).toBeInTheDocument();
       expect(screen.getByText(labelNewDowntime)).toBeInTheDocument();
+
+      // Nothing to change before trying again.
+      await submit();
+      expect(getRequestCalls('@addDowntimes')).toHaveLength(2);
     });
 
     it('labels the resource of a deep link as the API names it, whatever the link says', async () => {
