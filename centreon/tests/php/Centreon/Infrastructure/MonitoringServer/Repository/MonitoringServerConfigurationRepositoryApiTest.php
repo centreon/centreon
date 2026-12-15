@@ -44,8 +44,6 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
     /** @var array<string, mixed> */
     private array $serverBackup = [];
 
-    private int $generationsSyncingLdap = 0;
-
     protected function setUp(): void
     {
         $this->serverBackup = $_SERVER;
@@ -53,7 +51,6 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
         $_SERVER['SERVER_NAME'] = 'localhost';
         $_SERVER['REQUEST_URI'] = '/centreon/api/latest/configuration/monitoring-servers/generate-and-reload';
         $this->startedRequests = [];
-        $this->generationsSyncingLdap = 0;
     }
 
     protected function tearDown(): void
@@ -90,7 +87,6 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
         $repository->generateAndMoveConfigurations([1, 2]);
         $repository->generateConfiguration(3);
         $this->assertNotContains('sync', $this->startedRequests);
-        $this->assertSame(0, $this->generationsSyncingLdap, 'Each generation must skip the LDAP sync.');
 
         $repository->synchronizeLdapContactGroups();
         $this->assertSame('sync', end($this->startedRequests));
@@ -173,9 +169,6 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
                 parse_str((string) $options['body'], $body);
                 $serverId = (int) $body['poller'];
                 $this->startedRequests[] = "{$step} {$serverId}";
-                if ($step === 'generate') {
-                    $this->generationsSyncingLdap += ($body['ldap_sync'] ?? 'true') === 'false' ? 0 : 1;
-                }
 
                 return $responseFactory($step, $serverId);
             }

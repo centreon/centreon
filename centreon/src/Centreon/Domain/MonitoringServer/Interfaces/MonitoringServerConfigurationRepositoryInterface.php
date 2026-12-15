@@ -34,7 +34,7 @@ interface MonitoringServerConfigurationRepositoryInterface
 {
     /**
      * Refreshes the members of the LDAP contact groups from the LDAP servers. To be called once before generating
-     * the configuration of one or several monitoring servers, which then do not refresh them themselves.
+     * the configuration of one or several monitoring servers: the generation does not refresh them.
      *
      * @throws RepositoryException
      * @throws TimeoutException

@@ -416,8 +416,7 @@ $tpl->display('formGenerateFiles.ihtml');
                 data: {
                     poller: poller.id,
                     debug: debugOption,
-                    generate: generateOption,
-                    ldap_sync: false
+                    generate: generateOption
                 },
                 success: function (data) {
                     data = $(data);

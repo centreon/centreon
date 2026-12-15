@@ -116,7 +116,7 @@ class MonitoringServerConfigurationRepositoryApi implements MonitoringServerConf
      */
     public function generateConfiguration(int $monitoringServerId): void
     {
-        $this->callHttp('generateFiles.php', 'generate=true&debug=true&ldap_sync=false&poller=' . $monitoringServerId);
+        $this->callHttp('generateFiles.php', 'generate=true&debug=true&poller=' . $monitoringServerId);
     }
 
     /**
@@ -212,7 +212,7 @@ class MonitoringServerConfigurationRepositoryApi implements MonitoringServerConf
     {
         try {
             $response = $step === self::STEP_GENERATE
-                ? $this->sendRequest('generateFiles.php', 'generate=true&debug=true&ldap_sync=false&poller=' . $serverId)
+                ? $this->sendRequest('generateFiles.php', 'generate=true&debug=true&poller=' . $serverId)
                 : $this->sendRequest('moveFiles.php', 'poller=' . $serverId);
             $runningRequests[spl_object_id($response)] = [
                 'response' => $response,

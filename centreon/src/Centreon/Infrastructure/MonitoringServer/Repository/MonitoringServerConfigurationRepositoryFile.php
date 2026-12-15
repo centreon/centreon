@@ -50,7 +50,6 @@ class MonitoringServerConfigurationRepositoryFile implements MonitoringServerCon
     {
         $_POST['generate'] = true;
         $_POST['debug'] = true;
-        $_POST['ldap_sync'] = 'false';
         $_POST['poller'] = $monitoringServerId;
         $this->includeFile('www/include/configuration/configGenerate/xml/generateFiles.php');
     }

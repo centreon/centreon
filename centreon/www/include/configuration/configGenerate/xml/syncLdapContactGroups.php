@@ -19,8 +19,8 @@
  *
  */
 
-// Refreshes the members of the LDAP contact groups from the LDAP servers, once for a whole export: the generation of
-// each poller is then called with ldap_sync=false, so that exports running at the same time do not refresh them together.
+// Refreshes the members of the LDAP contact groups from the LDAP servers. Called once before the generation of the
+// pollers of an export (generateFiles.php does not refresh them), so that generations running together share one refresh.
 
 ini_set('display_errors', 'Off');
 

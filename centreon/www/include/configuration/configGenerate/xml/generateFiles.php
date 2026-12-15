@@ -29,7 +29,6 @@ require_once _CENTREON_PATH_ . 'www/include/configuration/configGenerate/common-
 require_once _CENTREON_PATH_ . 'www/include/configuration/configGenerate/exportAccess-Func.php';
 require_once _CENTREON_PATH_ . 'www/class/config-generate/generate.class.php';
 require_once _CENTREON_PATH_ . 'www/class/centreon.class.php';
-require_once _CENTREON_PATH_ . 'www/class/centreonContactgroup.class.php';
 require_once _CENTREON_PATH_ . 'www/class/centreonACL.class.php';
 require_once _CENTREON_PATH_ . 'www/class/centreonDB.class.php';
 require_once _CENTREON_PATH_ . 'www/class/centreonXML.class.php';
@@ -117,12 +116,6 @@ try {
     $tabs = [];
     if ($generate) {
         $tabs = $centreon->user->access->getPollerAclConf(['fields' => ['id', 'name', 'localhost'], 'order' => ['name'], 'keys' => ['id'], 'conditions' => ['ns_activate' => '1']]);
-    }
-
-    // Callers exporting several pollers sync the LDAP contact groups once beforehand (syncLdapContactGroups.php).
-    if (($_POST['ldap_sync'] ?? 'true') !== 'false') {
-        $cgObj = new CentreonContactgroup($pearDB);
-        $cgObj->syncWithLdapConfigGen();
     }
 
     // Restrict generation to the pollers in the user's resource ACL (admins get them all)
