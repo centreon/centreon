@@ -22977,6 +22977,10 @@ msgstr "Vue d'ensemble"
 msgid "PENDING"
 msgstr "EN ATTENTE"
 
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "PHP errors"
+msgstr "Erreurs PHP"
+
 #, php-format
 #: unknown
 msgid "PHP extension %s not loaded"

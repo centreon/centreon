@@ -149,6 +149,7 @@ $tpl->display('formGenerateFiles.ihtml');
     msgTab['reload'] = "<?php echo addslashes(_('Reload')); ?>";
     msgTab['restartStep'] = "<?php echo addslashes(_('Restart')); ?>";
     msgTab['moveStep'] = "<?php echo addslashes(_('Move files')); ?>";
+    msgTab['phpErrors'] = "<?php echo addslashes(_('PHP errors')); ?>";
     msgTab['ldapStep'] = "<?php echo addslashes(_('LDAP synchronization')); ?>";
     msgTab['ldapSynced'] = "<?php echo addslashes(_('LDAP contact groups refreshed')); ?>";
     msgTab['postcmdStep'] = "<?php echo addslashes(_('Post generation command')); ?>";
@@ -237,7 +238,6 @@ $tpl->display('formGenerateFiles.ihtml');
         curProgress = 0;
         stepProgress = 0;
         updateProgress();
-        cleanErrorPhp();
         document.getElementById('console').style.visibility = 'visible';
         exportStartTime = Date.now();
         abortReason = '';
@@ -349,9 +349,10 @@ $tpl->display('formGenerateFiles.ihtml');
         row.state = 'running';
         followRow(row);
         renderPollerExport();
-        return function (failed, error, outputHtml) {
+        return function (failed, error, outputHtml, phpErrorList) {
             row.seconds = ((Date.now() - start) / 1000).toFixed(1);
-            row.state = failed ? 'nok' : 'ok';
+            row.phpErrors = phpErrorList || [];
+            row.state = failed ? 'nok' : (row.phpErrors.length ? 'warn' : 'ok');
             row.error = error;
             row.outputHtml = outputHtml;
             renderPollerExport();
@@ -401,11 +402,11 @@ $tpl->display('formGenerateFiles.ihtml');
                         poller.engineErrors = errors ? +errors[1] : null;
                         poller.engineWarnings = warnings ? +warnings[1] : null;
                     }
-                    displayPhpErrorMsg('generate', data);
+                    poller.phpErrors = phpErrors(data);
                 }
                 if (failed) {
                     poller.state = 'nok';
-                } else if (poller.engineWarnings) {
+                } else if (poller.engineWarnings || (poller.phpErrors && poller.phpErrors.length)) {
                     poller.state = 'warn';
                 } else {
                     poller.state = 'ok';
@@ -638,6 +639,12 @@ $tpl->display('formGenerateFiles.ihtml');
         if (poller.error) {
             html += "<div class='exportSummary'><font color='red'>" + escapeHtml(poller.error) + '</font></div>';
         }
+        if (poller.phpErrors && poller.phpErrors.length) {
+            html += "<div class='exportSummary'><b>" + escapeHtml(msgTab['phpErrors']) + '</b>'
+                + poller.phpErrors.map(function (error) {
+                    return "<div><font color='red'>" + escapeHtml(error) + '</font></div>';
+                }).join('') + '</div>';
+        }
         if (poller.engineErrors !== undefined && poller.engineErrors !== null) {
             var color = poller.engineErrors ? 'red' : (poller.engineWarnings ? 'orange' : 'green');
             html += "<div class='exportSummary'><font color='" + color + "'>"
@@ -668,21 +675,20 @@ $tpl->display('formGenerateFiles.ihtml');
             },
             success: function (data) {
                 data = $(data);
-                displayPhpErrorMsg('move', data);
                 if (isError(data) == "1") {
-                    showMoveResult(true, data.find('error').text());
+                    showMoveResult(true, data.find('error').text(), '', phpErrors(data));
                     abortReason = data.find('error').text();
                     abortProgress();
                     return null;
                 }
-                showMoveResult(false, '');
+                showMoveResult(false, '', '', phpErrors(data));
                 updateProgress();
                 nextStep();
             },
             error: function (jqXHR) {
                 showMoveResult(true, jqXHR.status === 403
                     ? 'You are not allowed to move the configuration files' : msgTab['requestFailed']);
-                displayDenied(jqXHR, 'move', 'You are not allowed to move the configuration files');
+                displayDenied(jqXHR, 'You are not allowed to move the configuration files');
             }
         });
     }
@@ -703,21 +709,20 @@ $tpl->display('formGenerateFiles.ihtml');
             },
             success: function (data) {
                 data = $(data);
-                displayPhpErrorMsg('restart', data);
                 if (isError(data) == "1") {
-                    showRestartResult(true, data.find('error').text());
+                    showRestartResult(true, data.find('error').text(), '', phpErrors(data));
                     abortReason = data.find('error').text();
                     abortProgress();
                     return null;
                 }
-                showRestartResult(false, '');
+                showRestartResult(false, '', '', phpErrors(data));
                 updateProgress();
                 nextStep();
             },
             error: function (jqXHR) {
                 showRestartResult(true, jqXHR.status === 403
                     ? 'You are not allowed to restart the monitoring engine' : msgTab['requestFailed']);
-                displayDenied(jqXHR, 'restart', 'You are not allowed to restart the monitoring engine');
+                displayDenied(jqXHR, 'You are not allowed to restart the monitoring engine');
             }
         });
     }
@@ -752,7 +757,7 @@ $tpl->display('formGenerateFiles.ihtml');
             error: function (jqXHR) {
                 showCommandResult(true, jqXHR.status === 403
                     ? 'You are not allowed to execute the post generation command' : msgTab['requestFailed']);
-                displayDenied(jqXHR, 'postcmd', 'You are not allowed to execute the post generation command');
+                displayDenied(jqXHR, 'You are not allowed to execute the post generation command');
             }
         });
     }
@@ -785,73 +790,14 @@ $tpl->display('formGenerateFiles.ihtml');
     }
 
     /**
-     * Action (generate, move, restart)
+     * Returns the PHP errors of a response as plain texts. The server sends each one as HTML: it is parsed without
+     * running anything, then shown escaped.
      */
-    var errorClass = 'list_two';
-
-    function displayPhpErrorMsg(action, responseXML) {
-        var errors = responseXML.find('errorPhp');
-        var titleError;
-        if (errorClass == 'list_one') {
-            errorClass = 'list_two';
-        } else {
-            errorClass = 'list_one';
-        }
-        if (errors.length == 0) {
-            return;
-        }
-        switch (action) {
-            case 'generate':
-                titleError = '<b>Errors/warnings in generate</b>';
-                break;
-            case 'move':
-                titleError = '<b>Errors/warnings in move files</b>';
-                break;
-            case 'restart':
-                titleError = '<b>Errors/warnings in restart</b>';
-                break;
-        }
-
-        var bodyErrors = document.getElementById('error_log');
-        var trEl = document.createElement('tr');
-        trEl.setAttribute('class', errorClass);
-        bodyErrors.appendChild(trEl);
-        var tdEl1 = document.createElement('td');
-        tdEl1.setAttribute('class', 'FormRowField');
-        tdEl1.innerHTML = titleError;
-        trEl.appendChild(tdEl1);
-        var tdEl2 = document.createElement('td');
-        tdEl2.setAttribute('class', 'FormRowValue');
-        tdEl2.innerHTML = '<span style="position: relative; float: left; margin-right: 5px;">' +
-        '<a href="javascript:toggleErrorPhp(\'' + action + '\');" id="expend_' + action + '">[ + ]</a></span>';
-        trEl.appendChild(tdEl2);
-        var divErrors = document.createElement('div');
-        divErrors.setAttribute('id', 'errors_' + action);
-        divErrors.setAttribute('style', 'position: relative; float: left;');
-        divErrors.style.visibility = 'hidden';
-        tdEl2.appendChild(divErrors);
-        for (var i = 0; i < errors.length; i++) {
-            divErrors.innerHTML += errors.get(i).firstChild.data + "<br/>";
-        }
-    }
-
-    function toggleErrorPhp(action) {
-        var linkEl = document.getElementById('expend_' + action);
-        var divErrors = document.getElementById('errors_' + action);
-        if (linkEl.innerHTML == '[ + ]') {
-            linkEl.innerHTML = '[ - ]';
-            divErrors.style.visibility = 'visible';
-        } else {
-            linkEl.innerHTML = '[ + ]';
-            divErrors.style.visibility = 'hidden';
-        }
-    }
-
-    function cleanErrorPhp() {
-        var bodyErrors = document.getElementById('error_log');
-        while (bodyErrors.hasChildNodes()) {
-            bodyErrors.removeChild(bodyErrors.firstChild);
-        }
+    function phpErrors(responseXML) {
+        return responseXML.find('errorPhp').map(function () {
+            var doc = new DOMParser().parseFromString(jQuery(this).text(), 'text/html');
+            return doc.body.textContent.replace(/\s+/g, ' ').trim();
+        }).get();
     }
 
     /**
@@ -887,11 +833,10 @@ $tpl->display('formGenerateFiles.ihtml');
         }
     }
 
-    function displayDenied(jqXHR, action, defaultMessage) {
+    function displayDenied(jqXHR, defaultMessage) {
         if (jqXHR.responseXML) {
             var data = $(jqXHR.responseXML);
             abortReason = data.find('error').text();
-            displayPhpErrorMsg(action, data);
         } else {
             abortReason = jqXHR.status === 403 ? defaultMessage : msgTab['requestFailed'];
         }

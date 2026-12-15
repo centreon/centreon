@@ -154,8 +154,6 @@
 					<div id="consoleDetails"></div>
 				</td>
 			</tr>
-			<tbody id="error_log">
-			</tbody>
 		</table>
 	</div>
 	{if isset($msg_debug) || isset($msg_copy) || isset($msg_restart) }
