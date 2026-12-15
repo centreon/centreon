@@ -330,6 +330,7 @@ $tpl->display('formGenerateFiles.ihtml');
         exportFilter = null;
         exportSearch = '';
         exportSelected = 0;
+        exportFollowRunning = true;
         if (exportPollers.length) {
             $('#consoleDetails').html('<div id="pollerExport"></div>');
             renderPollerExport();
@@ -346,6 +347,7 @@ $tpl->display('formGenerateFiles.ihtml');
             return poller.isStep === step;
         })[0];
         row.state = 'running';
+        followRow(row);
         renderPollerExport();
         return function (failed, error, outputHtml) {
             row.seconds = ((Date.now() - start) / 1000).toFixed(1);
@@ -382,6 +384,7 @@ $tpl->display('formGenerateFiles.ihtml');
             })[doneCount];
             var pollerStart = Date.now();
             poller.state = 'running';
+            followRow(poller);
             renderPollerExport();
 
             function storeResult(data, failed, error) {
@@ -491,6 +494,14 @@ $tpl->display('formGenerateFiles.ihtml');
     var exportFilter = null;
     var exportSearch = '';
     var exportSelected = 0;
+    // The selection follows the running row until the user selects a row themselves.
+    var exportFollowRunning = true;
+
+    function followRow(row) {
+        if (exportFollowRunning) {
+            exportSelected = exportPollers.indexOf(row);
+        }
+    }
     var exportIcons = {
         ok: 'ico-check-circle-outlined',
         warn: 'ico-warning-triangle-outlined',
@@ -592,6 +603,7 @@ $tpl->display('formGenerateFiles.ihtml');
         });
         target.find('.exportTab').on('click', function () {
             exportSelected = +jQuery(this).attr('data-index');
+            exportFollowRunning = false;
             renderPollerExport();
         });
     }
@@ -893,6 +905,13 @@ $tpl->display('formGenerateFiles.ihtml');
                 poller.state = 'skipped';
             }
         });
+        // Show the first row in error.
+        var failedRow = exportPollers.filter(function (poller) {
+            return poller.state === 'nok';
+        })[0];
+        if (failedRow) {
+            followRow(failedRow);
+        }
         renderPollerExport();
         showSummary("<font color='red'>NOK</font>", msgTab['abort'] + (abortReason ? ' ' + abortReason : ''));
         $('#progress_bar').addClass('exportFailed');
