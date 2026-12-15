@@ -162,6 +162,11 @@ tags:
   -
     name: ServiceGroup
     description: "Resource 'ServiceGroup' operations."
+  -
+    name: GraphCurve
+    description: |-
+      A curve of Monitoring > Performances > Curves: how the graphs draw a metric. Readable with the menu access, read-only
+      or read-write; writable with the read-write access.
 security:
   -
     Token: []
@@ -7386,6 +7391,374 @@ paths:
             type: string
           style: simple
           explode: false
+  /api/configuration/graph_curves:
+    get:
+      operationId: api_configurationgraph_curves_get_collection
+      tags:
+        - GraphCurve
+      responses:
+        '400':
+          description: 'Invalid filter, sort or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list graph curves'
+        '200':
+          description: 'GraphCurve collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'GraphCurve.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/GraphCurve.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GraphCurve'
+      summary: 'List graph curves'
+      description: 'List graph curves'
+      parameters:
+        -
+          name: search
+          in: query
+          description: 'Plain text: keeps the curves whose name or metric name contains it'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'name[lk]'
+          in: query
+          description: 'Keeps the curves whose name contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'metric_name[lk]'
+          in: query
+          description: 'Keeps the curves whose metric name contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: sort
+          in: query
+          description: 'Sort by one or several fields, in order of precedence (e.g. `sort[name]=asc`). Default: name ascending. Asc on `is_default` lists the default curve last.'
+          required: false
+          deprecated: false
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              metric_name:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              order:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              is_default:
+                type: string
+                enum:
+                  - asc
+                  - desc
+          style: deepObject
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+    post:
+      operationId: api_configurationgraph_curves_post
+      tags:
+        - GraphCurve
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to create graph curves'
+        '409':
+          description: 'A curve of the same scope already has this name or styles this metric'
+        '422':
+          description: 'Invalid input, or a service that does not exist on the host or is not accessible'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '201':
+          description: 'GraphCurve resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/GraphCurve.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphCurve'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Create a graph curve'
+      description: 'Only the name and the metric name are required. A curve made the default replaces the current default, in the same change.'
+      parameters: []
+      requestBody:
+        description: 'The new GraphCurve resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/GraphCurve.CreateGraphCurveInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GraphCurve.CreateGraphCurveInput'
+        required: true
+  /api/configuration/graph_curves/_duplicate:
+    post:
+      operationId: api_configurationgraph_curves_duplicate_post
+      tags:
+        - GraphCurve
+      responses:
+        '200':
+          description: 'A collection holding one member per copy made and one per curve that could not be copied'
+          content:
+            application/ld+json:
+              example:
+                '@context': /centreon/api/contexts/DuplicateGraphCurve
+                '@id': /centreon/api/.well-known/genid/b69ebebaa3bb3de34dd8
+                '@type': Collection
+                totalItems: 2
+                member:
+                  - { '@id': /centreon/api/.well-known/genid/c2afa2366f6f99491863, '@type': DuplicateGraphCurveResource, graph_curve: /centreon/api/configuration/graph_curves/98, status: 204, message: 'Graph curve duplicated successfully' }
+                  - { '@id': /centreon/api/.well-known/genid/3fa305a034165257c384, '@type': DuplicateGraphCurveResource, status: 404, message: 'Graph curve with ID 99 not found' }
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to duplicate graph curves'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Duplicate graph curves'
+      description: 'Makes `nb_duplicates` copies of each curve. A copy keeps every setting of its original, its scope and metric included, is named after it with the first free "_<n>" suffix of that scope, and is never the default.'
+      parameters: []
+      requestBody:
+        description: 'The new DuplicateGraphCurve resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/DuplicateGraphCurve.DuplicateGraphCurvesInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DuplicateGraphCurve.DuplicateGraphCurvesInput'
+        required: true
+  '/api/configuration/graph_curves/{id}':
+    get:
+      operationId: api_configurationgraph_curves_id_get
+      tags:
+        - GraphCurve
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view graph curves'
+        '404':
+          description: 'Graph curve not found'
+        '200':
+          description: 'GraphCurve resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/GraphCurve.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphCurve'
+      summary: 'Get a graph curve'
+      description: 'Get a graph curve'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'GraphCurve identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    delete:
+      operationId: api_configurationgraph_curves_id_delete
+      tags:
+        - GraphCurve
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to delete graph curves'
+        '404':
+          description: 'Graph curve not found'
+        '409':
+          description: 'The default curve cannot be deleted'
+        '204':
+          description: 'GraphCurve resource deleted'
+      summary: 'Delete a graph curve'
+      description: 'Delete a graph curve'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'GraphCurve identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    patch:
+      operationId: api_configurationgraph_curves_id_patch
+      tags:
+        - GraphCurve
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to update graph curves'
+        '404':
+          description: 'Graph curve not found'
+        '409':
+          description: 'A curve of the same scope already has this name or styles this metric'
+        '422':
+          description: 'Invalid input: a service that does not exist on the host or is not accessible, a manual colour mode without line colour, or the default curve unset'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '200':
+          description: 'GraphCurve resource updated'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/GraphCurve.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphCurve'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Update a graph curve'
+      description: 'Partially updates a curve: a key left out is left untouched, a key sent as null clears the value when it can be cleared. Making a curve the default replaces the current default, in the same change; the default curve cannot be unset by itself. The legend of the default curve is always null. Returns the updated curve.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'GraphCurve identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated GraphCurve resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/GraphCurve.PatchGraphCurveInput.jsonMergePatch'
+        required: true
 components:
   securitySchemes:
     Token:
@@ -17161,3 +17534,465 @@ components:
           $ref: '#/components/schemas/HostTemplateOutput.jsonld'
         service_template:
           $ref: '#/components/schemas/ServiceTemplateOutput.jsonld'
+    DuplicateGraphCurve:
+      type: object
+      description: |-
+        The outcome of one copy, or of one requested curve that could not be copied. A resource of its own, as for the
+        duplication of commands: API Platform builds the IRI of the answered collection from the operation's resource,
+        which must have no item identifier.
+      properties:
+        graph_curve:
+          description: 'IRI of the copy, absent when the duplication failed'
+          type:
+            - string
+            - 'null'
+          format: iri-reference
+          example: 'https://example.com/'
+        status:
+          description: '204 for a copy, 404 for an unknown curve, 422 when the name of a copy would be too long'
+          type: integer
+        message:
+          type: string
+    DuplicateGraphCurve.DuplicateGraphCurvesInput:
+      type: object
+      description: |-
+        The outcome of one copy, or of one requested curve that could not be copied. A resource of its own, as for the
+        duplication of commands: API Platform builds the IRI of the answered collection from the operation's resource,
+        which must have no item identifier.
+      required:
+        - ids
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+        nb_duplicates:
+          minimum: 1
+          maximum: 100
+          type: integer
+    DuplicateGraphCurve.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            graph_curve:
+              description: 'IRI of the copy, absent when the duplication failed'
+              type:
+                - string
+                - 'null'
+              format: iri-reference
+              example: 'https://example.com/'
+            status:
+              description: '204 for a copy, 404 for an unknown curve, 422 when the name of a copy would be too long'
+              type: integer
+            message:
+              type: string
+      description: |-
+        The outcome of one copy, or of one requested curve that could not be copied. A resource of its own, as for the
+        duplication of commands: API Platform builds the IRI of the answered collection from the operation's resource,
+        which must have no item identifier.
+    GraphCurve:
+      type: object
+      description: |-
+        A curve of Monitoring > Performances > Curves: how the graphs draw a metric. Readable with the menu access, read-only
+        or read-write; writable with the read-write access.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        metric_name:
+          description: 'The metric the curve styles, matched case-insensitively; "*" stands for any characters'
+          type: string
+        service:
+          description: 'The service the curve is restricted to; null for a global curve, which applies to every service'
+          anyOf:
+            -
+              $ref: '#/components/schemas/GraphCurveServiceOutput'
+            -
+              type: 'null'
+        legend:
+          description: 'Shown in place of the metric name; always null on the default curve'
+          type:
+            - string
+            - 'null'
+        color_mode:
+          type: string
+          enum:
+            - manual
+            - random
+        line_color:
+          description: 'Null only in random mode'
+          type:
+            - string
+            - 'null'
+          example: '#1E90FF'
+        is_filled:
+          type: boolean
+        area_color:
+          type:
+            - string
+            - 'null'
+        transparency:
+          description: 'Transparency of the filled area, in percent: the area opacity is 1 - transparency / 100'
+          type: integer
+        is_inverted:
+          description: 'Drawn below the axis'
+          type: boolean
+        is_stacked:
+          type: boolean
+        order:
+          description: 'Rank among the stacked curves'
+          type:
+            - integer
+            - 'null'
+        legend_values:
+          description: 'The statistics the graph legend prints; the others read "N/A"'
+          $ref: '#/components/schemas/GraphCurveLegendValuesOutput'
+        round_min_max:
+          description: 'The minimum and maximum are printed as integers'
+          type: boolean
+        is_default:
+          description: 'The curve styling every metric no other curve matches'
+          type: boolean
+        comment:
+          type:
+            - string
+            - 'null'
+    GraphCurve.CreateGraphCurveInput:
+      type: object
+      description: |-
+        A curve of Monitoring > Performances > Curves: how the graphs draw a metric. Readable with the menu access, read-only
+        or read-write; writable with the read-write access.
+      required:
+        - name
+        - metric_name
+      properties:
+        name:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type: string
+        metric_name:
+          maxLength: 200
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          description: 'The metric the curve styles, matched case-insensitively; "*" stands for any characters'
+          type: string
+        service:
+          description: 'The service the curve is restricted to; null for a global curve, which applies to every service'
+          anyOf:
+            -
+              $ref: '#/components/schemas/GraphCurveServiceInput'
+            -
+              type: 'null'
+        legend:
+          maxLength: 200
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          description: 'Ignored, and stored as null, on the default curve'
+          type:
+            - string
+            - 'null'
+        color_mode:
+          type: string
+          enum:
+            - manual
+            - random
+        line_color:
+          description: 'Required when the colour mode is manual'
+          type:
+            - string
+            - 'null'
+          example: '#1E90FF'
+        is_filled:
+          type: boolean
+        area_color:
+          description: 'When the area is filled without a colour of its own, the line colour is used'
+          type:
+            - string
+            - 'null'
+        transparency:
+          minimum: 0
+          maximum: 100
+          description: 'Transparency of the filled area, in percent'
+          type: integer
+        is_inverted:
+          type: boolean
+        is_stacked:
+          type: boolean
+        order:
+          minimum: 1
+          maximum: 100
+          description: 'Rank among the stacked curves'
+          type:
+            - integer
+            - 'null'
+        legend_values:
+          description: 'Defaults to the average only'
+          anyOf:
+            -
+              $ref: '#/components/schemas/GraphCurveLegendValuesInput'
+            -
+              type: 'null'
+        round_min_max:
+          type: boolean
+        is_default:
+          description: 'The curve becomes the default one in place of the current default'
+          type: boolean
+        comment:
+          maxLength: 65535
+          type:
+            - string
+            - 'null'
+    GraphCurve.PatchGraphCurveInput.jsonMergePatch:
+      type: object
+      description: |-
+        A curve of Monitoring > Performances > Curves: how the graphs draw a metric. Readable with the menu access, read-only
+        or read-write; writable with the read-write access.
+      properties:
+        name:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type:
+            - string
+            - 'null'
+        metric_name:
+          maxLength: 200
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type:
+            - string
+            - 'null'
+        service:
+          description: 'Null makes the curve global'
+          anyOf:
+            -
+              $ref: '#/components/schemas/GraphCurveServiceInput'
+            -
+              type: 'null'
+        legend:
+          maxLength: 200
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type:
+            - string
+            - 'null'
+        color_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - manual
+            - random
+            - null
+        line_color:
+          type:
+            - string
+            - 'null'
+        is_filled:
+          type:
+            - boolean
+            - 'null'
+        area_color:
+          type:
+            - string
+            - 'null'
+        transparency:
+          minimum: 0
+          maximum: 100
+          type:
+            - integer
+            - 'null'
+        is_inverted:
+          type:
+            - boolean
+            - 'null'
+        is_stacked:
+          type:
+            - boolean
+            - 'null'
+        order:
+          minimum: 1
+          maximum: 100
+          type:
+            - integer
+            - 'null'
+        legend_values:
+          anyOf:
+            -
+              $ref: '#/components/schemas/GraphCurveLegendValuesInput'
+            -
+              type: 'null'
+        round_min_max:
+          type:
+            - boolean
+            - 'null'
+        is_default:
+          description: 'true makes the curve the default one in place of the current default; the default curve cannot be unset by itself'
+          type:
+            - boolean
+            - 'null'
+        comment:
+          maxLength: 65535
+          type:
+            - string
+            - 'null'
+    GraphCurve.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            metric_name:
+              description: 'The metric the curve styles, matched case-insensitively; "*" stands for any characters'
+              type: string
+            service:
+              description: 'The service the curve is restricted to; null for a global curve, which applies to every service'
+              anyOf:
+                -
+                  $ref: '#/components/schemas/GraphCurveServiceOutput.jsonld'
+                -
+                  type: 'null'
+            legend:
+              description: 'Shown in place of the metric name; always null on the default curve'
+              type:
+                - string
+                - 'null'
+            color_mode:
+              type: string
+              enum:
+                - manual
+                - random
+            line_color:
+              description: 'Null only in random mode'
+              type:
+                - string
+                - 'null'
+              example: '#1E90FF'
+            is_filled:
+              type: boolean
+            area_color:
+              type:
+                - string
+                - 'null'
+            transparency:
+              description: 'Transparency of the filled area, in percent: the area opacity is 1 - transparency / 100'
+              type: integer
+            is_inverted:
+              description: 'Drawn below the axis'
+              type: boolean
+            is_stacked:
+              type: boolean
+            order:
+              description: 'Rank among the stacked curves'
+              type:
+                - integer
+                - 'null'
+            legend_values:
+              description: 'The statistics the graph legend prints; the others read "N/A"'
+              $ref: '#/components/schemas/GraphCurveLegendValuesOutput.jsonld'
+            round_min_max:
+              description: 'The minimum and maximum are printed as integers'
+              type: boolean
+            is_default:
+              description: 'The curve styling every metric no other curve matches'
+              type: boolean
+            comment:
+              type:
+                - string
+                - 'null'
+      description: |-
+        A curve of Monitoring > Performances > Curves: how the graphs draw a metric. Readable with the menu access, read-only
+        or read-write; writable with the read-write access.
+    GraphCurveLegendValuesInput:
+      type: object
+      required:
+        - minimum
+        - maximum
+        - average
+      properties:
+        minimum:
+          type:
+            - boolean
+            - 'null'
+        maximum:
+          type:
+            - boolean
+            - 'null'
+        average:
+          type:
+            - boolean
+            - 'null'
+    GraphCurveLegendValuesOutput:
+      type: object
+      properties:
+        minimum:
+          type: boolean
+        maximum:
+          type: boolean
+        average:
+          type: boolean
+    GraphCurveLegendValuesOutput.jsonld:
+      type: object
+      properties:
+        minimum:
+          type: boolean
+        maximum:
+          type: boolean
+        average:
+          type: boolean
+    GraphCurveServiceInput:
+      type: object
+      required:
+        - host_id
+        - service_id
+      properties:
+        host_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        service_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+    GraphCurveServiceOutput:
+      type: object
+      properties:
+        host_id:
+          type: integer
+        service_id:
+          type: integer
+        host_name:
+          description: 'Null when the host no longer exists'
+          type:
+            - string
+            - 'null'
+        service_name:
+          description: 'Null when the service no longer exists'
+          type:
+            - string
+            - 'null'
+    GraphCurveServiceOutput.jsonld:
+      type: object
+      properties:
+        host_id:
+          type: integer
+        service_id:
+          type: integer
+        host_name:
+          description: 'Null when the host no longer exists'
+          type:
+            - string
+            - 'null'
+        service_name:
+          description: 'Null when the service no longer exists'
+          type:
+            - string
+            - 'null'

@@ -1,0 +1,96 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace App\MonitoringConfiguration\Domain\Repository;
+
+use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\GraphCurve;
+use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\GraphCurveId;
+use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\GraphCurveMetricName;
+use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\GraphCurveName;
+use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
+use App\MonitoringConfiguration\Domain\Exception\GraphCurveNotFoundException;
+use App\MonitoringConfiguration\Domain\Repository\Criteria\GraphCurveCriteria;
+use App\Shared\Domain\Collection;
+
+interface GraphCurveRepository
+{
+    /**
+     * @throws GraphCurveNotFoundException
+     */
+    public function getById(GraphCurveId $id): GraphCurve;
+
+    /**
+     * The curves among the given ids, in no particular order; an unknown id is left out.
+     *
+     * @param Collection<GraphCurveId> $ids
+     *
+     * @return Collection<GraphCurve>
+     */
+    public function findByIds(Collection $ids): Collection;
+
+    /**
+     * Ordered by the criteria's sort, then by id; only the page its pagination asks for, if any.
+     *
+     * @return \IteratorAggregate<int, GraphCurve>&\Countable
+     */
+    public function findAll(GraphCurveCriteria $criteria): \IteratorAggregate&\Countable;
+
+    /**
+     * The curves marked as the default one, locked until the end of the transaction so that two concurrent
+     * changes of the default cannot both keep theirs. One, unless older data marked several or none.
+     *
+     * @return Collection<GraphCurve>
+     */
+    public function findDefaultsForUpdate(): Collection;
+
+    /**
+     * Whether another curve of that scope (global when $service is null) has this name, compared as the database
+     * collation does.
+     */
+    public function isNameUsed(GraphCurveName $name, ?HostServicePair $service, ?GraphCurveId $excludingId = null): bool;
+
+    /**
+     * Whether another curve of that scope (global when $service is null) styles this metric, compared as the
+     * database collation does.
+     */
+    public function isMetricNameUsed(GraphCurveMetricName $metricName, ?HostServicePair $service, ?GraphCurveId $excludingId = null): bool;
+
+    /**
+     * Stores a new curve and gives it its id. The settings legacy graphs still read but the API no longer exposes
+     * take their legacy defaults.
+     */
+    public function add(GraphCurve $curve): void;
+
+    /**
+     * Stores the copy of a curve and gives it its id. The settings the API no longer exposes are copied from the
+     * original.
+     */
+    public function addCopy(GraphCurve $copy, GraphCurveId $originalId): void;
+
+    /**
+     * Writes the exposed settings of a stored curve; the others are left as they are.
+     */
+    public function update(GraphCurve $curve): void;
+
+    public function delete(GraphCurve $curve): void;
+}
