@@ -21,6 +21,8 @@ export interface FormActions {
   submit: () => void;
 }
 
+export const formPanelTestId = 'add-form-panel';
+
 // The widths of the configuration form panel, so the pages look alike.
 const defaultWidth = 720;
 const minWidth = 480;
@@ -136,7 +138,11 @@ const FormPanel = ({
               onClose={requestClose}
               onResize={setWidth}
               // Unmounted on close: the form starts afresh at each opening.
-              selectedTab={<div className="px-5 pt-3 pb-5">{children}</div>}
+              selectedTab={
+                <div className="px-5 pt-3 pb-5" data-testid={formPanelTestId}>
+                  {children}
+                </div>
+              }
               width={width}
             />
           </Box>
