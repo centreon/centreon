@@ -149,6 +149,8 @@ $tpl->display('formGenerateFiles.ihtml');
     msgTab['reload'] = "<?php echo addslashes(_('Reload')); ?>";
     msgTab['restartStep'] = "<?php echo addslashes(_('Restart')); ?>";
     msgTab['moveStep'] = "<?php echo addslashes(_('Move files')); ?>";
+    msgTab['ldapStep'] = "<?php echo addslashes(_('LDAP synchronization')); ?>";
+    msgTab['ldapSynced'] = "<?php echo addslashes(_('LDAP contact groups refreshed')); ?>";
     msgTab['postcmdStep'] = "<?php echo addslashes(_('Post generation command')); ?>";
     msgTab['commandsFailed'] = "<?php echo addslashes(_('%d command(s) in error out of %d')); ?>";
     msgTab['noPostCommand'] = "<?php echo addslashes(_('No post generation command configured for the selected pollers')); ?>";
@@ -305,6 +307,7 @@ $tpl->display('formGenerateFiles.ihtml');
                     state: 'waiting'
                 };
             });
+            exportPollers.unshift({name: msgTab['ldapStep'], isStep: 'syncLdap', state: 'waiting'});
         }
         var pollerNames = jQuery('#nhost option:selected').map(function () {
             return jQuery(this).text();
@@ -374,7 +377,9 @@ $tpl->display('formGenerateFiles.ihtml');
                 return;
             }
             queue.shift();
-            var poller = exportPollers[doneCount];
+            var poller = exportPollers.filter(function (row) {
+                return !row.isStep;
+            })[doneCount];
             var pollerStart = Date.now();
             poller.state = 'running';
             renderPollerExport();
@@ -444,6 +449,7 @@ $tpl->display('formGenerateFiles.ihtml');
 
 
         // The LDAP contact groups are refreshed once for the whole export, before the first poller.
+        var showSyncResult = startStepRow('syncLdap');
         jQuery.ajax({
             url: './include/configuration/configGenerate/xml/syncLdapContactGroups.php',
             type: 'POST',
@@ -452,13 +458,28 @@ $tpl->display('formGenerateFiles.ihtml');
                 data = $(data);
                 if (isError(data) == "1") {
                     abortReason = data.find('error').text();
+                    showSyncResult(true, abortReason);
                     abortProgress();
                     return;
+                }
+                // The refresh goes on when an LDAP server or a group fails: its messages are warnings.
+                var messages = data.find('message').map(function () {
+                    return '<div class="exportSummary"><font color="orange">' + escapeHtml(jQuery(this).text())
+                        + '</font></div>';
+                }).get();
+                var info = data.find('info').text();
+                showSyncResult(false, '', messages.length
+                    ? messages.join('')
+                    : '<div class="exportSummary">' + escapeHtml(info || msgTab['ldapSynced']) + '</div>');
+                if (messages.length) {
+                    exportPollers[0].state = 'warn';
+                    renderPollerExport();
                 }
                 generateNextPoller();
             },
             error: function (jqXHR) {
                 abortReason = jqXHR.status === 403 ? msgTab['notAllowed'] : msgTab['requestFailed'];
+                showSyncResult(true, abortReason);
                 abortProgress();
             }
         });
