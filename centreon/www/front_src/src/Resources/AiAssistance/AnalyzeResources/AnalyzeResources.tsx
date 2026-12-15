@@ -1,5 +1,5 @@
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
-import { Button } from '@mui/material';
+import { Button, Tooltip } from '@mui/material';
 
 import { IconButton } from '@centreon/ui';
 
@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Resource } from '../../models';
 import { AiResult } from '../models';
-import { labelExplain } from '../translatedLabels';
+import { labelAiBudgetExhausted, labelExplain } from '../translatedLabels';
 import useAiAvailability from '../useAiAvailability';
 import { useLatestRequest } from '../useLatestRequest';
 import AnalysisDialog from './AnalysisDialog';
@@ -32,7 +32,7 @@ const AnalyzeResources = ({
   );
 
   const analyzeOrExplain = useAnalyzeOrExplain();
-  const { isConfigured } = useAiAvailability();
+  const { isConfigured, isBudgetExhausted } = useAiAvailability();
   const startRequest = useLatestRequest();
 
   if (!isConfigured) {
@@ -67,24 +67,30 @@ const AnalyzeResources = ({
         <IconButton
           ariaLabel={t(labelExplain)}
           data-testid={labelExplain}
+          disabled={isBudgetExhausted}
           onClick={openAnalysis}
           size="large"
-          title={t(labelExplain)}
+          title={t(isBudgetExhausted ? labelAiBudgetExhausted : labelExplain)}
         >
           <AutoAwesomeIcon />
         </IconButton>
       ) : (
-        <Button
-          aria-label={t(labelExplain)}
-          color="primary"
-          data-testid={labelExplain}
-          onClick={openAnalysis}
-          size="small"
-          startIcon={<AutoAwesomeIcon />}
-          variant="contained"
-        >
-          {t(labelExplain)}
-        </Button>
+        <Tooltip title={isBudgetExhausted ? t(labelAiBudgetExhausted) : ''}>
+          <span>
+            <Button
+              aria-label={t(labelExplain)}
+              color="primary"
+              data-testid={labelExplain}
+              disabled={isBudgetExhausted}
+              onClick={openAnalysis}
+              size="small"
+              startIcon={<AutoAwesomeIcon />}
+              variant="contained"
+            >
+              {t(labelExplain)}
+            </Button>
+          </span>
+        </Tooltip>
       )}
       <AnalysisDialog
         explainedResource={explainedResource}

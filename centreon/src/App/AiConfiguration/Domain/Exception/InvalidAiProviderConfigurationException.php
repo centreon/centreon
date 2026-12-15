@@ -32,6 +32,21 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
  */
 final class InvalidAiProviderConfigurationException extends \InvalidArgumentException
 {
+    public static function currencyRequired(): self
+    {
+        return new self('A currency is required when prices or spend limits are set.');
+    }
+
+    public static function limitRequiresPrices(): self
+    {
+        return new self('A spend limit requires the default tier prices to be set.');
+    }
+
+    public static function fastPriceRequiresDefaultPrice(): self
+    {
+        return new self('The default tier prices are required when a fast tier price is set.');
+    }
+
     public static function endpointRequired(AiProviderTypeEnum $type): self
     {
         return new self(sprintf("An endpoint URL is required for providers of type '%s'.", $type->value));

@@ -31,6 +31,7 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\AiConfiguration\Domain\Repository\Criteria\AiProviderCriteria;
 use App\AiConfiguration\Domain\Security\AiProviderActionEnum;
+use App\AiConfiguration\Domain\Usage\UsageSummaryProvider;
 use App\AiConfiguration\Infrastructure\AiFeatureAvailability;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\ListAiProviderResource;
 use App\Shared\Domain\Repository\Pagination;
@@ -55,6 +56,7 @@ final readonly class ListAiProvidersProvider implements ProviderInterface
         private PaginationResolver $paginationResolver,
         private Security $security,
         private AiFeatureAvailability $availability,
+        private UsageSummaryProvider $usageSummaryProvider,
     ) {
     }
 
@@ -95,7 +97,10 @@ final readonly class ListAiProvidersProvider implements ProviderInterface
 
         $resources = [];
         foreach ($aiProviders as $aiProvider) {
-            $resources[] = $this->transformer->transform($aiProvider);
+            $resources[] = $this->transformer->transformWithUsage(
+                $aiProvider,
+                $this->usageSummaryProvider->forProvider($aiProvider)
+            );
         }
 
         if (! $aiProviders instanceof Paginator) {

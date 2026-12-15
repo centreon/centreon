@@ -37,20 +37,27 @@ use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmRoleEnum;
+use App\AiConfiguration\Domain\Usage\BudgetStatusChecker;
 use App\AiConfiguration\Infrastructure\Llm\AnthropicLlmClient;
 use App\AiConfiguration\Infrastructure\Llm\BedrockLlmClient;
 use App\AiConfiguration\Infrastructure\Llm\GeminiLlmClient;
 use App\AiConfiguration\Infrastructure\Llm\HostLookup;
 use App\AiConfiguration\Infrastructure\Llm\LlmClientFactory;
+use App\AiConfiguration\Infrastructure\Llm\MeteredLlmClient;
 use App\AiConfiguration\Infrastructure\Llm\OpenAiCompatibleLlmClient;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeAiProviderRepository;
+use Tests\App\AiConfiguration\Infrastructure\Double\FakeAiProviderUsageRepository;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeHostLookup;
 use Tests\App\Shared\Double\FakeHttpProxyProvider;
 use Tests\App\Shared\Double\FakeVault;
@@ -77,7 +84,8 @@ final class LlmClientFactoryTest extends TestCase
     {
         $client = $this->factory->forProvider($this->createAiProvider(AiProviderTypeEnum::Anthropic));
 
-        self::assertInstanceOf(AnthropicLlmClient::class, $client);
+        self::assertInstanceOf(MeteredLlmClient::class, $client);
+        self::assertInstanceOf(AnthropicLlmClient::class, $client->inner);
     }
 
     public function testOtherProvidersGetTheOpenAiCompatibleClient(): void
@@ -85,7 +93,8 @@ final class LlmClientFactoryTest extends TestCase
         foreach ([AiProviderTypeEnum::OpenAi, AiProviderTypeEnum::Mistral, AiProviderTypeEnum::OpenAiCompatible] as $type) {
             $client = $this->factory->forProvider($this->createAiProvider($type));
 
-            self::assertInstanceOf(OpenAiCompatibleLlmClient::class, $client);
+            self::assertInstanceOf(MeteredLlmClient::class, $client);
+            self::assertInstanceOf(OpenAiCompatibleLlmClient::class, $client->inner);
         }
     }
 
@@ -93,14 +102,16 @@ final class LlmClientFactoryTest extends TestCase
     {
         $client = $this->factory->forProvider($this->createAiProvider(AiProviderTypeEnum::Google));
 
-        self::assertInstanceOf(GeminiLlmClient::class, $client);
+        self::assertInstanceOf(MeteredLlmClient::class, $client);
+        self::assertInstanceOf(GeminiLlmClient::class, $client->inner);
     }
 
     public function testBedrockProviderGetsTheBedrockClient(): void
     {
         $client = $this->factory->forProvider($this->createAiProvider(AiProviderTypeEnum::Bedrock));
 
-        self::assertInstanceOf(BedrockLlmClient::class, $client);
+        self::assertInstanceOf(MeteredLlmClient::class, $client);
+        self::assertInstanceOf(BedrockLlmClient::class, $client->inner);
     }
 
     public function testDefaultProviderIsUsed(): void
@@ -110,7 +121,8 @@ final class LlmClientFactoryTest extends TestCase
 
         $client = $this->factory->forActivatedProvider();
 
-        self::assertInstanceOf(AnthropicLlmClient::class, $client);
+        self::assertInstanceOf(MeteredLlmClient::class, $client);
+        self::assertInstanceOf(AnthropicLlmClient::class, $client->inner);
     }
 
     public function testMissingDefaultProviderThrows(): void
@@ -465,7 +477,7 @@ final class LlmClientFactoryTest extends TestCase
             isActivated: false,
         );
 
-        self::assertInstanceOf(OpenAiCompatibleLlmClient::class, $this->factory->forProvider($aiProvider));
+        self::assertInstanceOf(MeteredLlmClient::class, $this->factory->forProvider($aiProvider));
     }
 
     /**
@@ -518,7 +530,7 @@ final class LlmClientFactoryTest extends TestCase
     }
 
     /**
-     * Sends a request and returns the proxy option the HTTP client received.
+     * Sends a metered request and returns the proxy option the HTTP client received.
      */
     private function proxyOfARequest(FakeHttpProxyProvider $proxyProvider, ?LoggerInterface $logger = null): ?string
     {
@@ -583,11 +595,17 @@ final class LlmClientFactoryTest extends TestCase
         ?HttpClientInterface $unguardedHttpClient = null,
         ?HostLookup $hostLookup = null,
     ): LlmClientFactory {
+        $usageRepository = new FakeAiProviderUsageRepository();
+
         return new LlmClientFactory(
             $this->repository,
             $httpClient,
             $unguardedHttpClient ?? $httpClient,
             $proxyProvider ?? new FakeHttpProxyProvider(),
+            $usageRepository,
+            new BudgetStatusChecker($usageRepository, new MockClock()),
+            $this->securityWithoutUser(),
+            new MockClock(),
             $this->vault,
             $logger ?? new NullLogger(),
             $hostLookup ?? new FakeHostLookup(['api.anthropic.com' => '198.51.100.10', 'llm.example.org' => '198.51.100.7']),
@@ -614,5 +632,16 @@ final class LlmClientFactoryTest extends TestCase
             description: null,
             isActivated: $isActivated,
         );
+    }
+
+    /**
+     * A real Security whose token storage holds no token: no logged-in user.
+     */
+    private function securityWithoutUser(): Security
+    {
+        $container = new Container();
+        $container->set('security.token_storage', new TokenStorage());
+
+        return new Security($container);
     }
 }

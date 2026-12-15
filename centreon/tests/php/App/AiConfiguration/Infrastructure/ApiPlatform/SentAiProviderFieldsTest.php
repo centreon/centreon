@@ -60,6 +60,21 @@ final class SentAiProviderFieldsTest extends TestCase
 
         yield 'the type and the token are not fields' => [['type' => 'anthropic', 'api_token' => 't', 'remove_api_token' => true, 'has_api_token' => true], []];
 
+        yield 'one billing key sends the billing' => [['limit_daily' => 5.0], [UpdatableAiProviderFieldEnum::Billing]];
+
+        yield 'all the billing keys send it once' => [
+            [
+                'currency' => 'EUR',
+                'price_default_input' => 1.0,
+                'price_default_output' => 1.0,
+                'price_fast_input' => 1.0,
+                'price_fast_output' => 1.0,
+                'limit_daily' => 1.0,
+                'limit_monthly' => 1.0,
+            ],
+            [UpdatableAiProviderFieldEnum::Billing],
+        ];
+
         yield 'camelCase keys are sent too' => [
             ['endpointUrl' => 'https://x.example.com', 'apiToken' => 't', 'isActivated' => true],
             [
@@ -69,15 +84,18 @@ final class SentAiProviderFieldsTest extends TestCase
         ];
 
         yield 'a mixed spelling the deserializer reads is sent' => [
-            ['is_Activated' => true, 'endpoint__url' => 'https://x.example.com', 'Name' => 'x'],
+            ['is_Activated' => true, 'endpoint__url' => 'https://x.example.com', 'Name' => 'x', 'price_Default_input' => 1.0],
             [
                 UpdatableAiProviderFieldEnum::Name,
                 UpdatableAiProviderFieldEnum::EndpointUrl,
                 UpdatableAiProviderFieldEnum::IsActivated,
+                UpdatableAiProviderFieldEnum::Billing,
             ],
         ];
 
         yield 'a key that is no property is not sent' => [['name_' => 'x', 'nameX' => 'y', 'is-activated' => true], []];
+
+        yield 'a camelCase billing key sends the billing' => [['priceDefaultInput' => 1.0], [UpdatableAiProviderFieldEnum::Billing]];
 
         yield 'both spellings send the field once' => [
             ['endpointUrl' => 'https://x.example.com', 'endpoint_url' => 'https://y.example.com'],

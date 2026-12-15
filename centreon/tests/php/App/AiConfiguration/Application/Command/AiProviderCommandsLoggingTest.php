@@ -32,9 +32,14 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\Billing;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\Currency;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\SpendLimit;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\TierPricing;
 use App\AiConfiguration\Domain\Llm\ConnectionSpec;
 use App\Shared\Infrastructure\Logging\Attribute\SensitivityScanner;
 use App\Shared\Infrastructure\Logging\LogPayloadNormalizer;
@@ -67,6 +72,11 @@ final class AiProviderCommandsLoggingTest extends TestCase
             description: null,
             isActivated: true,
             creatorId: 1,
+            billing: new Billing(
+                currency: new Currency('USD'),
+                pricing: new Pricing(new TierPricing(3.0, 15.0)),
+                limit: new SpendLimit(daily: 10.0),
+            ),
         )];
 
         yield 'update' => [new UpdateAiProviderCommand(
@@ -79,6 +89,7 @@ final class AiProviderCommandsLoggingTest extends TestCase
             description: null,
             isActivated: true,
             updatedBy: 1,
+            billing: new Billing(),
             removeApiToken: false,
             sentFields: UpdatableAiProviderFieldEnum::cases(),
         )];

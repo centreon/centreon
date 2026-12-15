@@ -7,12 +7,19 @@ interface Options {
 
 export const getDefaultValues = ({ isActivated }: Options) => ({
   apiToken: '',
+  currency: null,
   defaultModel: '',
   description: null,
   endpointUrl: '',
   fastModel: null,
   isActivated,
+  limitDaily: null,
+  limitMonthly: null,
   name: '',
+  priceDefaultInput: null,
+  priceDefaultOutput: null,
+  priceFastInput: null,
+  priceFastOutput: null,
   removeApiToken: false,
   type: null
 });

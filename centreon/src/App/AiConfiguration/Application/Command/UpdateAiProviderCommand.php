@@ -28,6 +28,7 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderDescription;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\Billing;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
@@ -50,6 +51,7 @@ final readonly class UpdateAiProviderCommand
         public ?AiProviderDescription $description,
         public bool $isActivated,
         public int $updatedBy,
+        public Billing $billing,
         /** Remove the stored token (a type whose token is optional), unless a new one is given. */
         public bool $removeApiToken,
         public array $sentFields,
@@ -74,6 +76,7 @@ final readonly class UpdateAiProviderCommand
             description: $this->sends(UpdatableAiProviderFieldEnum::Description) ? $this->description : $aiProvider->description(),
             isActivated: $this->sends(UpdatableAiProviderFieldEnum::IsActivated) ? $this->isActivated : $aiProvider->isActivated(),
             updatedBy: $this->updatedBy,
+            billing: $this->sends(UpdatableAiProviderFieldEnum::Billing) ? $this->billing : $aiProvider->billing(),
             removeApiToken: $this->removeApiToken,
             sentFields: UpdatableAiProviderFieldEnum::cases(),
         );

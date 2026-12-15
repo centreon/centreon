@@ -36,4 +36,7 @@ enum UpdatableAiProviderFieldEnum
     case FastModel;
     case Description;
     case IsActivated;
+
+    // the currency, the four prices and the two limits go together: one group
+    case Billing;
 }

@@ -311,6 +311,13 @@ final class UpdateAiProviderProcessorTest extends AiProviderApiTestCase
                 'fast_model' => 'claude-haiku-4-5',
                 'description' => 'The production provider',
                 'is_activated' => true,
+                'currency' => 'EUR',
+                'price_default_input' => 3,
+                'price_default_output' => 15,
+                'price_fast_input' => 0.8,
+                'price_fast_output' => 4,
+                'limit_daily' => 10,
+                'limit_monthly' => 200,
             ],
         ]);
         self::assertResponseStatusCodeSame(201);
@@ -335,6 +342,13 @@ final class UpdateAiProviderProcessorTest extends AiProviderApiTestCase
             'description' => 'The production provider',
             'is_activated' => $isActivated,
             'has_api_token' => true,
+            'currency' => 'EUR',
+            'price_default_input' => 3,
+            'price_default_output' => 15,
+            'price_fast_input' => 0.8,
+            'price_fast_output' => 4,
+            'limit_daily' => 10,
+            'limit_monthly' => 200,
         ]);
         self::assertArrayNotHasKey('api_token', $response->toArray());
     }

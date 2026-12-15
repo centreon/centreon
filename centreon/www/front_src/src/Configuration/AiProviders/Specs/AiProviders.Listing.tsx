@@ -42,6 +42,13 @@ export default (): void => {
       // the enabled/disabled switches reflect the providers state
       expect(getSwitch(1)).toBeChecked();
       expect(getSwitch(2)).not.toBeChecked();
+
+      // the usage gauge shows the window closest to its cap; a provider
+      // without pricing is not metered
+      expect(
+        screen.getByText('$41.00 / $50.00 (82%)', { exact: false })
+      ).toBeVisible();
+      expect(screen.getByText('Not metered')).toBeVisible();
     });
 
     it('sends an activation request when the switch of a disabled provider is clicked', async () => {

@@ -29,12 +29,20 @@ use App\AiAssistance\Infrastructure\ApiPlatform\State\GetAiAvailabilityProvider;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\Billing;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\Currency;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\SpendLimit;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\TierPricing;
+use App\AiConfiguration\Domain\Usage\BudgetStatusChecker;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeAiProviderRepository;
+use Tests\App\AiConfiguration\Infrastructure\Double\FakeAiProviderUsageRepository;
 
 final class GetAiAvailabilityProviderEndpointTest extends TestCase
 {
@@ -57,6 +65,22 @@ final class GetAiAvailabilityProviderEndpointTest extends TestCase
         self::assertSame('no_provider', $resource->reason);
     }
 
+    public function testARefusedEndpointIsReportedBeforeAnExhaustedBudget(): void
+    {
+        $resource = $this->provide(AiProviderTypeEnum::OpenAiCompatible, 'http://169.254.169.254', exhaustedBudget: true);
+
+        self::assertFalse($resource->isAvailable);
+        self::assertSame('no_provider', $resource->reason);
+    }
+
+    public function testAnExhaustedBudgetIsReportedForAnUsableEndpoint(): void
+    {
+        $resource = $this->provide(AiProviderTypeEnum::OpenAiCompatible, 'http://10.0.0.12:8000', exhaustedBudget: true);
+
+        self::assertFalse($resource->isAvailable);
+        self::assertSame('budget_exhausted', $resource->reason);
+    }
+
     /**
      * @return iterable<string, array{AiProviderTypeEnum, string}>
      */
@@ -76,8 +100,9 @@ final class GetAiAvailabilityProviderEndpointTest extends TestCase
         self::assertNull($resource->reason);
     }
 
-    private function provide(AiProviderTypeEnum $type, string $endpoint): AiAvailabilityResource
+    private function provide(AiProviderTypeEnum $type, string $endpoint, bool $exhaustedBudget = false): AiAvailabilityResource
     {
+        $clock = new MockClock();
         $repository = new FakeAiProviderRepository();
         $repository->add(new AiProvider(
             id: null,
@@ -89,8 +114,23 @@ final class GetAiAvailabilityProviderEndpointTest extends TestCase
             fastModel: null,
             description: null,
             isActivated: true,
+            billing: $exhaustedBudget
+                ? new Billing(
+                    currency: new Currency('USD'),
+                    pricing: new Pricing(new TierPricing(3.0, 15.0)),
+                    limit: new SpendLimit(daily: 10.0),
+                )
+                : new Billing(),
         ));
-        $provider = new GetAiAvailabilityProvider($repository);
+        $provider = new GetAiAvailabilityProvider(
+            $repository,
+            new BudgetStatusChecker(
+                new FakeAiProviderUsageRepository(
+                    $exhaustedBudget ? [FakeAiProviderUsageRepository::spend(1, 'USD', 20.0, $clock->now()->getTimestamp())] : [],
+                ),
+                $clock,
+            ),
+        );
 
         return $provider->provide(new Get());
     }

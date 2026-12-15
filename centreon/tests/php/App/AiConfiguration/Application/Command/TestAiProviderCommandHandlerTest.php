@@ -34,6 +34,7 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
+use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
 use App\AiConfiguration\Domain\Llm\LlmUsage;
@@ -112,6 +113,16 @@ final class TestAiProviderCommandHandlerTest extends TestCase
         );
 
         $this->expectException(ApiTokenUnavailableException::class);
+
+        $handler(new TestAiProviderCommand($this->aiProvider->id()));
+    }
+
+    public function testAReachedSpendLimitPropagates(): void
+    {
+        $client = new FakeLlmClient(exception: LlmConfigurationException::budgetExceeded());
+        $handler = new TestAiProviderCommandHandler($this->repository, new FakeLlmClientFactory($client));
+
+        $this->expectException(LlmConfigurationException::class);
 
         $handler(new TestAiProviderCommand($this->aiProvider->id()));
     }

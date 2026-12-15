@@ -42,7 +42,8 @@ use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\TestConnecti
             . 'form (endpoint, token and model), without saving it. The typed token is used; when '
             . 'omitted while editing, the stored token of the given provider is used, provided the '
             . 'type and endpoint match the stored ones. The outcome '
-            . 'is reported in the response body. The provider still bills this minimal request.',
+            . 'is reported in the response body. The provider still bills this minimal request, '
+            . 'but it is not metered against the configured spend limit.',
         responses: [
             403 => new Model\Response('You are not allowed to test AI provider configurations'),
             422 => new Model\Response('The endpoint URL is missing or not accepted for this provider type'),

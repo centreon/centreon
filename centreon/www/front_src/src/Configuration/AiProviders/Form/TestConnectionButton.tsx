@@ -1,6 +1,6 @@
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ErrorIcon from '@mui/icons-material/Error';
-import { Button, CircularProgress, Typography } from '@mui/material';
+import { Button, CircularProgress, Tooltip, Typography } from '@mui/material';
 
 import { useFormikContext } from 'formik';
 import { useAtomValue } from 'jotai';
@@ -21,6 +21,7 @@ import {
   labelConnectionSucceeded,
   labelConnectionSucceededWithModel,
   labelTestConnection,
+  labelTestConnectionHint,
   labelTestingConnection
 } from '../translatedLabels';
 import { isApiTokenOptional, isSameEndpoint } from '../utils';
@@ -103,15 +104,19 @@ const TestConnectionButton = (): JSX.Element => {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
-        <Button
-          data-testid={labelTestConnection}
-          disabled={!canTest || isTesting}
-          onClick={test}
-          size="small"
-          variant="outlined"
-        >
-          {isTesting ? t(labelTestingConnection) : t(labelTestConnection)}
-        </Button>
+        <Tooltip title={t(labelTestConnectionHint)}>
+          <span>
+            <Button
+              data-testid={labelTestConnection}
+              disabled={!canTest || isTesting}
+              onClick={test}
+              size="small"
+              variant="outlined"
+            >
+              {isTesting ? t(labelTestingConnection) : t(labelTestConnection)}
+            </Button>
+          </span>
+        </Tooltip>
         {isTesting && <CircularProgress size={16} />}
         {result?.success && (
           <Typography

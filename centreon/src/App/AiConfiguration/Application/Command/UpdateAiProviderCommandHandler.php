@@ -136,6 +136,7 @@ final readonly class UpdateAiProviderCommandHandler
         $aiProvider->rename($command->name);
         $aiProvider->changeModels($command->defaultModel, $command->fastModel);
         $aiProvider->describe($command->description);
+        $aiProvider->changeBilling($command->billing);
 
         if ($command->isActivated && ! $aiProvider->isActivated()) {
             // at most one provider is activated: enabling this one disables the current one, once this one

@@ -33,6 +33,7 @@ use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter
  */
 final readonly class SentAiProviderFields
 {
+    // the seven billing properties are one group: sending any of them sends the whole billing
     private const FIELDS_BY_PROPERTY = [
         'name' => UpdatableAiProviderFieldEnum::Name,
         'endpointUrl' => UpdatableAiProviderFieldEnum::EndpointUrl,
@@ -40,6 +41,13 @@ final readonly class SentAiProviderFields
         'fastModel' => UpdatableAiProviderFieldEnum::FastModel,
         'description' => UpdatableAiProviderFieldEnum::Description,
         'isActivated' => UpdatableAiProviderFieldEnum::IsActivated,
+        'currency' => UpdatableAiProviderFieldEnum::Billing,
+        'priceDefaultInput' => UpdatableAiProviderFieldEnum::Billing,
+        'priceDefaultOutput' => UpdatableAiProviderFieldEnum::Billing,
+        'priceFastInput' => UpdatableAiProviderFieldEnum::Billing,
+        'priceFastOutput' => UpdatableAiProviderFieldEnum::Billing,
+        'limitDaily' => UpdatableAiProviderFieldEnum::Billing,
+        'limitMonthly' => UpdatableAiProviderFieldEnum::Billing,
     ];
 
     /**

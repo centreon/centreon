@@ -9,23 +9,36 @@ const typeDecoder = JsonDecoder.enumeration<AiProviderType>(
   'AiProviderType'
 );
 
+const listOptionalNumber = JsonDecoder.optional(
+  JsonDecoder.nullable(JsonDecoder.number)
+);
+
 const aiProviderListItemDecoder = JsonDecoder.object<AiProviderListItem>(
   {
+    currency: JsonDecoder.optional(JsonDecoder.nullable(JsonDecoder.string)),
     defaultModel: JsonDecoder.string,
     description: JsonDecoder.optional(JsonDecoder.nullable(JsonDecoder.string)),
     endpointUrl: JsonDecoder.string,
     fastModel: JsonDecoder.optional(JsonDecoder.nullable(JsonDecoder.string)),
     id: JsonDecoder.number,
     isActivated: JsonDecoder.boolean,
+    limitDaily: listOptionalNumber,
+    limitMonthly: listOptionalNumber,
     name: JsonDecoder.string,
-    type: typeDecoder
+    type: typeDecoder,
+    usedDaily: listOptionalNumber,
+    usedMonthly: listOptionalNumber
   },
   'AiProvider',
   {
     defaultModel: 'default_model',
     endpointUrl: 'endpoint_url',
     fastModel: 'fast_model',
-    isActivated: 'is_activated'
+    isActivated: 'is_activated',
+    limitDaily: 'limit_daily',
+    limitMonthly: 'limit_monthly',
+    usedDaily: 'used_daily',
+    usedMonthly: 'used_monthly'
   }
 );
 
@@ -36,15 +49,26 @@ export const aiProvidersListDecoder = buildListingDecoder({
   listingDecoderName: 'AiProviders List'
 });
 
+const optionalNumber = JsonDecoder.optional(
+  JsonDecoder.nullable(JsonDecoder.number)
+);
+
 export const aiProviderDecoder = JsonDecoder.object<AiProvider>(
   {
+    currency: JsonDecoder.optional(JsonDecoder.nullable(JsonDecoder.string)),
     defaultModel: JsonDecoder.string,
     description: JsonDecoder.optional(JsonDecoder.nullable(JsonDecoder.string)),
     endpointUrl: JsonDecoder.string,
     fastModel: JsonDecoder.optional(JsonDecoder.nullable(JsonDecoder.string)),
     hasApiToken: JsonDecoder.optional(JsonDecoder.boolean),
     isActivated: JsonDecoder.boolean,
+    limitDaily: optionalNumber,
+    limitMonthly: optionalNumber,
     name: JsonDecoder.string,
+    priceDefaultInput: optionalNumber,
+    priceDefaultOutput: optionalNumber,
+    priceFastInput: optionalNumber,
+    priceFastOutput: optionalNumber,
     type: typeDecoder
   },
   'AiProvider',
@@ -53,7 +77,13 @@ export const aiProviderDecoder = JsonDecoder.object<AiProvider>(
     endpointUrl: 'endpoint_url',
     fastModel: 'fast_model',
     hasApiToken: 'has_api_token',
-    isActivated: 'is_activated'
+    isActivated: 'is_activated',
+    limitDaily: 'limit_daily',
+    limitMonthly: 'limit_monthly',
+    priceDefaultInput: 'price_default_input',
+    priceDefaultOutput: 'price_default_output',
+    priceFastInput: 'price_fast_input',
+    priceFastOutput: 'price_fast_output'
   }
 );
 
@@ -80,4 +110,31 @@ export interface DiscoveredModels {
 export const discoveredModelsDecoder = JsonDecoder.object<DiscoveredModels>(
   { models: JsonDecoder.array(JsonDecoder.string, 'Models') },
   'Discovered models'
+);
+
+export interface ModelPrices {
+  defaultModelInput?: number | null;
+  defaultModelOutput?: number | null;
+  fastModelInput?: number | null;
+  fastModelOutput?: number | null;
+}
+
+const optionalPrice = JsonDecoder.optional(
+  JsonDecoder.nullable(JsonDecoder.number)
+);
+
+export const modelPricesDecoder = JsonDecoder.object<ModelPrices>(
+  {
+    defaultModelInput: optionalPrice,
+    defaultModelOutput: optionalPrice,
+    fastModelInput: optionalPrice,
+    fastModelOutput: optionalPrice
+  },
+  'Model prices',
+  {
+    defaultModelInput: 'default_model_input',
+    defaultModelOutput: 'default_model_output',
+    fastModelInput: 'fast_model_input',
+    fastModelOutput: 'fast_model_output'
+  }
 );

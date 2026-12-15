@@ -46,7 +46,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         responses: [
             409 => new Model\Response('An AI provider configuration with this name already exists, or another provider was enabled at the same time'),
             403 => new Model\Response('You are not allowed to create AI provider configurations'),
-            422 => new Model\Response('The endpoint URL is missing or not accepted for this provider type'),
+            422 => new Model\Response('The endpoint URL is missing or not accepted for this provider type, or the billing fields do not go together'),
         ],
     ),
     securityPostValidation: "is_granted('" . AiProviderActionEnum::Create->value . "', object)",
@@ -137,6 +137,38 @@ final class CreateAiProviderResource
                 . 'first created configuration is always enabled.',
         )]
         public bool $isActivated = false,
+
+        #[ApiProperty(
+            description: 'ISO 4217 currency of the prices and spend limits. Required when any price '
+                . 'or limit is set.',
+            openapiContext: ['example' => 'USD'],
+        )]
+        #[Assert\Length(min: 3, max: 3)]
+        public ?string $currency = null,
+
+        #[ApiProperty(description: 'Price per 1M input tokens for the default model tier')]
+        #[Assert\PositiveOrZero]
+        public ?float $priceDefaultInput = null,
+
+        #[ApiProperty(description: 'Price per 1M output tokens for the default model tier')]
+        #[Assert\PositiveOrZero]
+        public ?float $priceDefaultOutput = null,
+
+        #[ApiProperty(description: 'Price per 1M input tokens for the fast model tier')]
+        #[Assert\PositiveOrZero]
+        public ?float $priceFastInput = null,
+
+        #[ApiProperty(description: 'Price per 1M output tokens for the fast model tier')]
+        #[Assert\PositiveOrZero]
+        public ?float $priceFastOutput = null,
+
+        #[ApiProperty(description: 'Daily spend limit in the configured currency. Requires prices to be set.')]
+        #[Assert\Positive]
+        public ?float $limitDaily = null,
+
+        #[ApiProperty(description: 'Monthly spend limit in the configured currency. Requires prices to be set.')]
+        #[Assert\Positive]
+        public ?float $limitMonthly = null,
     ) {
     }
 }

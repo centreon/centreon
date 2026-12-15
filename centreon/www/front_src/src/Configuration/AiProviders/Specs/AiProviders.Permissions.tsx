@@ -4,9 +4,13 @@ import { listingDataTestIds } from '../../ConfigurationBase/Listing/dataTestIds'
 import { panelDataTestIds } from '../../ConfigurationBase/Panel/dataTestIds';
 import {
   labelApiToken,
+  labelCurrency,
+  labelDailyLimit,
   labelDefaultModel,
+  labelDefaultModelInputPrice,
   labelFastModel,
   labelFetchModels,
+  labelFetchPrices,
   labelTestConnection,
   labelType
 } from '../translatedLabels';
@@ -23,9 +27,20 @@ import {
 } from './helpers';
 
 // the custom fields of the form, each disabled without the write permission
-const customFields = [labelType, labelDefaultModel, labelFastModel];
+const customFields = [
+  labelType,
+  labelDefaultModel,
+  labelFastModel,
+  labelCurrency,
+  labelDefaultModelInputPrice,
+  labelDailyLimit
+];
 
-const providerActions = [labelTestConnection, labelFetchModels];
+const providerActions = [
+  labelTestConnection,
+  labelFetchModels,
+  labelFetchPrices
+];
 
 export default (): void => {
   describe('Write permission', () => {

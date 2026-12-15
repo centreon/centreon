@@ -36,10 +36,14 @@ use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
+use App\AiConfiguration\Domain\Repository\AiProviderUsageRepository;
+use App\AiConfiguration\Domain\Usage\BudgetStatusChecker;
 use App\Shared\Domain\VaultInterface;
 use App\Shared\Infrastructure\Proxy\HttpProxyProvider;
 use App\Shared\Infrastructure\Proxy\ProxyUrl;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -55,6 +59,10 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
         #[Autowire(service: 'http_client')]
         private HttpClientInterface $unguardedHttpClient,
         private HttpProxyProvider $proxyProvider,
+        private AiProviderUsageRepository $usageRepository,
+        private BudgetStatusChecker $budgetChecker,
+        private Security $security,
+        private ClockInterface $clock,
         private VaultInterface $vault,
         private LoggerInterface $logger,
         private HostLookup $hostLookup,
@@ -93,12 +101,20 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
             throw LlmConfigurationException::endpointNotAllowed($exception);
         }
 
-        return $this->buildClient(
-            $aiProvider->type(),
-            $endpointUrl,
-            $aiProvider->apiToken(),
-            $aiProvider->defaultModel(),
-            $aiProvider->fastModel(),
+        // every call is metered, and capped when the provider has a spend limit
+        return new MeteredLlmClient(
+            $this->buildClient(
+                $aiProvider->type(),
+                $endpointUrl,
+                $aiProvider->apiToken(),
+                $aiProvider->defaultModel(),
+                $aiProvider->fastModel(),
+            ),
+            $aiProvider,
+            $this->usageRepository,
+            $this->budgetChecker,
+            $this->security,
+            $this->clock,
         );
     }
 
@@ -108,7 +124,8 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
      */
     public function forConnectionTest(ConnectionSpec $spec): LlmClientInterface
     {
-        // a configuration-time check: the provider may not be saved yet
+        // a connection test is a configuration-time check: it is not metered or
+        // capped, and the provider may not be saved yet (no id to attribute to)
         return $this->buildClient(
             $spec->type,
             $spec->endpointUrl,
@@ -179,6 +196,14 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
         };
     }
 
+    /**
+     * A token stored in the vault is kept in the database as a "secret::..." reference, read back
+     * here for each client. A user can not submit such a reference (an ApiToken refuses it), so it
+     * always designates the provider's own vault entry.
+     *
+     * @throws ApiTokenUnavailableException when the reference cannot be read back (vault disabled,
+     *                                      unreachable, or the entry is gone)
+     */
     private function getApiToken(StoredApiToken $storedApiToken): ApiToken
     {
         if (! $storedApiToken->isVaultReference()) {

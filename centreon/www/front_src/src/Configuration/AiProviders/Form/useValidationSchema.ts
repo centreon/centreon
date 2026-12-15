@@ -4,7 +4,7 @@ import { useAtomValue } from 'jotai';
 import { equals, isNil } from 'ramda';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ObjectSchema, object, string } from 'yup';
+import { number, ObjectSchema, object, string } from 'yup';
 
 import { baseEndpoint } from '../../../api/endpoint';
 import useGetDetails from '../../ConfigurationBase/api/useGetOne';
@@ -13,11 +13,30 @@ import { aiProvidersEndpoint, aiProvidersListDecoder } from '../api';
 import { AiProviderType } from '../models';
 import {
   labelApiTokenRequiredForNewEndpoint,
+  labelCurrencyRequired,
+  labelInvalidCurrency,
   labelInvalidUrl,
   labelNameAlreadyExists,
+  labelPricingRequiredForLimit,
   labelRequired
 } from '../translatedLabels';
 import { isApiTokenOptional, isSameEndpoint } from '../utils';
+
+const billingFields = [
+  'priceDefaultInput',
+  'priceDefaultOutput',
+  'priceFastInput',
+  'priceFastOutput',
+  'limitDaily',
+  'limitMonthly'
+];
+
+// a cleared number field comes through as an empty string: treat it as null
+const optionalNumber = () =>
+  number()
+    .nullable()
+    .transform((value, original) => (original === '' ? null : value))
+    .min(0);
 
 interface PendingLookup {
   resolve: (available: boolean) => void;
@@ -140,6 +159,20 @@ export const useValidationSchema = (): {
               ? schema
               : schema.required(t(labelRequired))
           ),
+    // a price or a limit requires a currency
+    currency: string()
+      .nullable()
+      .matches(/^[A-Za-z]{3}$/, {
+        excludeEmptyString: true,
+        message: t(labelInvalidCurrency)
+      })
+      .when(billingFields, (values, schema) =>
+        (values as Array<number | null | undefined>).some(
+          (value) => !isNil(value) && (value as unknown) !== ''
+        )
+          ? schema.required(t(labelCurrencyRequired))
+          : schema
+      ),
     defaultModel: string().required(t(labelRequired)),
     // the endpoint is provided for OpenAI-compatible and Bedrock providers
     // (Bedrock derives it from the region); curated types enforce it API-side
@@ -151,6 +184,29 @@ export const useValidationSchema = (): {
             .required(t(labelRequired))
         : schema.nullable()
     ),
+    // a limit needs the default model prices so a cost can be computed
+    limitDaily: optionalNumber().when(
+      ['priceDefaultInput', 'priceDefaultOutput'],
+      ([input, output], schema) =>
+        isNil(input) || isNil(output)
+          ? schema.test(
+              'requires-pricing',
+              t(labelPricingRequiredForLimit),
+              (value) => isNil(value)
+            )
+          : schema
+    ),
+    limitMonthly: optionalNumber().when(
+      ['priceDefaultInput', 'priceDefaultOutput'],
+      ([input, output], schema) =>
+        isNil(input) || isNil(output)
+          ? schema.test(
+              'requires-pricing',
+              t(labelPricingRequiredForLimit),
+              (value) => isNil(value)
+            )
+          : schema
+    ),
     // checked and sent trimmed (see adaptFormToApiPayload)
     name: string()
       .trim()
@@ -160,6 +216,10 @@ export const useValidationSchema = (): {
         t(labelNameAlreadyExists),
         (value) => !value || isNameAvailable(value)
       ),
+    priceDefaultInput: optionalNumber(),
+    priceDefaultOutput: optionalNumber(),
+    priceFastInput: optionalNumber(),
+    priceFastOutput: optionalNumber(),
     type: string().required(t(labelRequired))
   });
 

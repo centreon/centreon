@@ -36,6 +36,7 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Infrastructure\ApiPlatform\AiProvider\BillingInput;
 use App\AiConfiguration\Infrastructure\ApiPlatform\AiProvider\SentAiProviderFields;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderResource;
 use App\Security\Infrastructure\Security\CredentialUser;
@@ -96,6 +97,16 @@ final readonly class UpdateAiProviderProcessor implements ProcessorInterface
             }
         }
 
+        $billing = BillingInput::toBilling(
+            currency: $data->currency,
+            priceDefaultInput: $data->priceDefaultInput,
+            priceDefaultOutput: $data->priceDefaultOutput,
+            priceFastInput: $data->priceFastInput,
+            priceFastOutput: $data->priceFastOutput,
+            limitDaily: $data->limitDaily,
+            limitMonthly: $data->limitMonthly,
+        );
+
         $command = new UpdateAiProviderCommand(
             id: new AiProviderId($uriVariables['id']),
             name: new AiProviderName(trim($data->name)),
@@ -106,9 +117,10 @@ final readonly class UpdateAiProviderProcessor implements ProcessorInterface
             description: $data->description !== null ? new AiProviderDescription($data->description) : null,
             isActivated: $data->isActivated,
             updatedBy: $credentialUser->credential->userId->value,
+            billing: $billing,
             removeApiToken: $data->removeApiToken,
             // $data is a copy read before the transaction: the handler takes the fields the body
-            // leaves out from the stored provider
+            // leaves out from the stored provider (billing is one field)
             sentFields: $sentFields,
         );
 

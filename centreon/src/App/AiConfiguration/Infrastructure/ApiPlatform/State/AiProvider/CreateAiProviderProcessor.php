@@ -34,6 +34,7 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\AiConfiguration\Infrastructure\AiFeatureAvailability;
+use App\AiConfiguration\Infrastructure\ApiPlatform\AiProvider\BillingInput;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderResource;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\CreateAiProviderResource;
 use App\Security\Infrastructure\Security\CredentialUser;
@@ -76,6 +77,16 @@ final readonly class CreateAiProviderProcessor implements ProcessorInterface
         $type = AiProviderTypeEnum::from($data->type);
         $endpointUrl = $type->resolveEndpoint($data->endpointUrl);
 
+        $billing = BillingInput::toBilling(
+            currency: $data->currency,
+            priceDefaultInput: $data->priceDefaultInput,
+            priceDefaultOutput: $data->priceDefaultOutput,
+            priceFastInput: $data->priceFastInput,
+            priceFastOutput: $data->priceFastOutput,
+            limitDaily: $data->limitDaily,
+            limitMonthly: $data->limitMonthly,
+        );
+
         $command = new CreateAiProviderCommand(
             name: new AiProviderName(trim($data->name)),
             type: $type,
@@ -86,6 +97,7 @@ final readonly class CreateAiProviderProcessor implements ProcessorInterface
             description: $data->description !== null ? new AiProviderDescription($data->description) : null,
             isActivated: $data->isActivated,
             creatorId: $credentialUser->credential->userId->value,
+            billing: $billing,
         );
 
         $aiProvider = $this->commandBus->execute($command);

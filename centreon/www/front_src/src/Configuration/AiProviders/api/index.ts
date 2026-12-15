@@ -4,11 +4,14 @@ export {
   type ConnectionTestResult,
   connectionTestResultDecoder,
   type DiscoveredModels,
-  discoveredModelsDecoder
+  discoveredModelsDecoder,
+  type ModelPrices,
+  modelPricesDecoder
 } from './decoders';
 export {
   aiProvidersEndpoint,
   discoverModelsEndpoint,
   getAiProviderEndpoint,
+  modelPricesEndpoint,
   testConnectionEndpoint
 } from './endpoints';

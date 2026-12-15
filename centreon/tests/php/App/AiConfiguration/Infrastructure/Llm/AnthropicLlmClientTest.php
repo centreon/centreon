@@ -382,7 +382,7 @@ final class AnthropicLlmClientTest extends TestCase
 
     public function testARefusalIsCarriedByTheResponse(): void
     {
-        // the client returns it: the handler hands it to the bus, which fails after the handler returns
+        // the metered client fails on it, after recording the tokens it was billed
         $httpClient = new MockHttpClient(new MockResponse(json_encode([
             'content' => [['type' => 'text', 'text' => 'I can']],
             'model' => 'claude-sonnet-4-6',

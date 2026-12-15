@@ -1,4 +1,4 @@
-export type AiUnavailableReason = 'no_provider';
+export type AiUnavailableReason = 'no_provider' | 'budget_exhausted';
 
 export interface AiAvailability {
   isAvailable: boolean;

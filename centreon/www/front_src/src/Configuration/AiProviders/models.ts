@@ -18,10 +18,25 @@ export interface AiProviderListItem {
   fastModel?: string | null;
   description?: string | null;
   isActivated: boolean;
+  currency?: string | null;
+  limitDaily?: number | null;
+  limitMonthly?: number | null;
+  usedDaily?: number | null;
+  usedMonthly?: number | null;
+}
+
+export interface Billing {
+  currency?: string | null;
+  limitDaily?: number | null;
+  limitMonthly?: number | null;
+  priceDefaultInput?: number | null;
+  priceDefaultOutput?: number | null;
+  priceFastInput?: number | null;
+  priceFastOutput?: number | null;
 }
 
 // A provider as the API returns it: the API token is write-only.
-export interface AiProvider {
+export interface AiProvider extends Billing {
   name: string;
   type: AiProviderType;
   endpointUrl: string;
@@ -44,11 +59,18 @@ export interface AiProviderFormValues extends AiProvider {
 }
 
 export interface Payload {
+  currency: string | null;
   default_model: string;
   description: string | null;
   fast_model: string | null;
   is_activated: boolean;
+  limit_daily: number | null;
+  limit_monthly: number | null;
   name: string;
+  price_default_input: number | null;
+  price_default_output: number | null;
+  price_fast_input: number | null;
+  price_fast_output: number | null;
   api_token?: string;
   endpoint_url?: string;
   type?: AiProviderType;

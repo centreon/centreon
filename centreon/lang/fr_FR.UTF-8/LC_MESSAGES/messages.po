@@ -24869,6 +24869,103 @@ msgstr "Généré par {{model}}"
 msgid "on {{host}}"
 msgstr "sur {{host}}"
 
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "AI budget reached for the current period"
+msgstr "Budget IA atteint pour la période en cours"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Currency"
+msgstr "Devise"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "e.g. USD, EUR"
+msgstr "ex. USD, EUR"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Use a 3-letter ISO code, e.g. USD"
+msgstr "Utilisez un code ISO à 3 lettres, ex. USD"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Default model price per 1M input tokens"
+msgstr "Prix du modèle par défaut pour 1M de jetons en entrée"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Default model price per 1M output tokens"
+msgstr "Prix du modèle par défaut pour 1M de jetons en sortie"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Fast model price per 1M input tokens"
+msgstr "Prix du modèle rapide pour 1M de jetons en entrée"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Fast model price per 1M output tokens"
+msgstr "Prix du modèle rapide pour 1M de jetons en sortie"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Daily spend limit"
+msgstr "Limite de dépense quotidienne"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Monthly spend limit"
+msgstr "Limite de dépense mensuelle"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Pricing"
+msgstr "Tarification"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Spend limits"
+msgstr "Limites de dépenses"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "A currency is required to set prices or spend limits"
+msgstr "Une devise est requise pour définir des prix ou des limites de dépense"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Set the default model prices to use a spend limit"
+msgstr "Définissez les prix du modèle par défaut pour utiliser une limite de dépense"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Only usage recorded in the selected currency counts toward the limit, so the current daily and monthly totals will change. Past usage is kept for reporting."
+msgstr "Seule la consommation enregistrée dans la devise sélectionnée compte dans la limite : les totaux quotidien et mensuel en cours vont donc changer. La consommation passée est conservée pour le reporting."
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Usage"
+msgstr "Consommation"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Today: {{used}}"
+msgstr "Aujourd'hui : {{used}}"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Today: {{used}} / {{limit}}"
+msgstr "Aujourd'hui : {{used}} / {{limit}}"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "{{used}} / {{limit}} ({{percent}}%) today"
+msgstr "{{used}} / {{limit}} ({{percent}} %) aujourd'hui"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "This month: {{used}}"
+msgstr "Ce mois-ci : {{used}}"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "This month: {{used}} / {{limit}}"
+msgstr "Ce mois-ci : {{used}} / {{limit}}"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "{{used}} / {{limit}} ({{percent}}%) this month"
+msgstr "{{used}} / {{limit}} ({{percent}} %) ce mois-ci"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "{{amount}} this month"
+msgstr "{{amount}} ce mois-ci"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Not metered"
+msgstr "Non mesuré"
+
 #: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
 msgid "Test connection"
 msgstr "Tester la connexion"
@@ -24916,6 +25013,34 @@ msgstr "Connexion réussie ({{model}})"
 #: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
 msgid "Connection failed"
 msgstr "Échec de la connexion"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Sends a minimal request to the provider (billed by the provider, not counted toward the spend limit)"
+msgstr "Envoie une requête minimale au fournisseur (facturée par le fournisseur, non comptée dans la limite de dépense)"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Prefill model prices"
+msgstr "Préremplir les prix des modèles"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Fetching prices…"
+msgstr "Récupération des prix…"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Downloads current USD prices from the LiteLLM catalog on github.com (a third party). Available only when the currency is USD."
+msgstr "Télécharge les prix actuels en USD depuis le catalogue LiteLLM sur github.com (un tiers). Disponible uniquement lorsque la devise est USD."
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Prices prefilled (USD)"
+msgstr "Prix préremplis (USD)"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "No published prices found for these models"
+msgstr "Aucun prix publié trouvé pour ces modèles"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Could not fetch the prices"
+msgstr "Impossible de récupérer les prix"
 
 #: centreon/www/install/front_translate.php
 msgid "Connect the AI features to the LLM provider of your choice."
