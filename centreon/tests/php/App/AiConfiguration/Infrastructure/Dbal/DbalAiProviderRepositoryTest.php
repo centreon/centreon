@@ -138,6 +138,38 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
         }
     }
 
+    public function testActivatingASecondProviderOnUpdateIsAConflict(): void
+    {
+        $this->repository->add($this->newAiProvider('Anthropic production', isActivated: true));
+        $next = $this->newAiProvider('Mistral fallback', type: AiProviderTypeEnum::Mistral);
+        $this->repository->add($next);
+
+        $next->activate();
+
+        try {
+            $this->repository->update($next);
+            self::fail('Expected a conflict.');
+        } catch (AiProviderActivationConflictException $exception) {
+            // the driver exception can quote the configuration
+            self::assertNull($exception->getPrevious());
+        }
+    }
+
+    public function testMovingTheActivationInOneUpdate(): void
+    {
+        $current = $this->newAiProvider('Anthropic production', isActivated: true);
+        $next = $this->newAiProvider('Mistral fallback', type: AiProviderTypeEnum::Mistral);
+        $this->repository->add($current);
+        $this->repository->add($next);
+
+        $next->activate();
+        $current->deactivate();
+        // given in the order a handler builds it: the newly enabled provider first
+        $this->repository->update($next, $current);
+
+        self::assertSame('Mistral fallback', $this->repository->findActivated()?->name()->value);
+    }
+
     public function testDelete(): void
     {
         $aiProvider = $this->newAiProvider('Anthropic production');

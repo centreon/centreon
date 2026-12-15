@@ -23,8 +23,6 @@ declare(strict_types=1);
 
 namespace Tests\App\AiAssistance\Infrastructure\ApiPlatform\State;
 
-use App\AiConfiguration\Infrastructure\Llm\EnvAiProviderConfiguration;
-use Psr\Log\NullLogger;
 use Tests\App\Shared\ApiTestCase;
 
 abstract class AiAssistanceApiTestCase extends ApiTestCase
@@ -38,15 +36,21 @@ abstract class AiAssistanceApiTestCase extends ApiTestCase
     }
 
     /**
-     * Configure an unreachable endpoint: requests pass the configuration stage
-     * and fail at transport. Call it before the request of the test: the
-     * container is replaced, not reset.
+     * Create a default AI provider configuration pointing at an unreachable
+     * endpoint: requests pass the configuration stage and fail at transport.
      */
     final protected function createUnreachableDefaultProvider(): void
     {
-        self::getContainer()->set(
-            EnvAiProviderConfiguration::class,
-            new EnvAiProviderConfiguration('http://127.0.0.1:1', 'a-model', 'a-token', new NullLogger()),
-        );
+        $this->request('POST', '/api/latest/administration/ai-providers', [
+            'json' => [
+                'name' => 'Unreachable provider',
+                'type' => 'openai_compatible',
+                'api_token' => 'a-token',
+                'endpoint_url' => 'http://127.0.0.1:1',
+                'default_model' => 'a-model',
+            ],
+        ]);
+
+        self::assertResponseStatusCodeSame(201);
     }
 }

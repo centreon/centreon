@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Shared\Infrastructure\ApiPlatform\Routing;
 
 use App\AiAssistance\Infrastructure\ApiPlatform\Routing\AiAssistanceLegacyApiAliasOperations;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Routing\AiConfigurationLegacyApiAliasOperations;
 use App\Shared\Infrastructure\ApiPlatform\Routing\CoreLegacyApiAliasOperations;
 use App\Shared\Infrastructure\ApiPlatform\Routing\LegacyApiAliasOperationProviderInterface;
 use App\Shared\Infrastructure\ApiPlatform\Routing\LegacyApiPrefixAliasLoader;
@@ -75,10 +76,11 @@ final class LegacyApiPrefixAliasLoaderTest extends KernelTestCase
 
     public function testOnlyAllowlistedOperationsAppearInTheLegacyAlias(): void
     {
-        // The test kernel registers the core provider and the AI assistance provider (a private
-        // service, so listed here): the aliased operations must come from their union.
+        // The test kernel registers the core provider and the AI modules' providers (private
+        // services, so listed here): the aliased operations must come from their union.
         $allowlistedOperations = array_merge(
             (new CoreLegacyApiAliasOperations())->getOperationNames(),
+            (new AiConfigurationLegacyApiAliasOperations())->getOperationNames(),
             (new AiAssistanceLegacyApiAliasOperations())->getOperationNames(),
         );
         self::assertNotEmpty($allowlistedOperations);

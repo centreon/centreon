@@ -109,6 +109,48 @@ final class AiProviderTest extends TestCase
         self::assertSame('https://llm.example.org', $aiProvider->endpointUrl()->value);
     }
 
+    public function testAProviderIsNotCreatedForAMetadataService(): void
+    {
+        $this->expectException(InvalidAiProviderConfigurationException::class);
+
+        $this->createdAiProvider(AiProviderTypeEnum::OpenAiCompatible, 'http://169.254.169.254');
+    }
+
+    public function testActivation(): void
+    {
+        $aiProvider = $this->aiProvider();
+
+        $aiProvider->deactivate();
+        self::assertFalse($aiProvider->isActivated());
+
+        $aiProvider->activate();
+        self::assertTrue($aiProvider->isActivated());
+    }
+
+    public function testActivatingAProviderWhoseStoredEndpointTheRulesRefuseThrowsAndKeepsItDisabled(): void
+    {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::OpenAiCompatible, 'http://169.254.169.254');
+        $aiProvider->deactivate();
+
+        try {
+            $aiProvider->activate();
+            self::fail('A refused endpoint must not be enabled.');
+        } catch (InvalidAiProviderConfigurationException) {
+            self::assertFalse($aiProvider->isActivated());
+        }
+    }
+
+    public function testActivatingAFixedEndpointTypeWithAStaleStoredEndpointWorks(): void
+    {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::Anthropic, 'https://llm.example.org');
+        $aiProvider->deactivate();
+
+        $aiProvider->activate();
+
+        self::assertTrue($aiProvider->isActivated());
+        self::assertSame('https://api.anthropic.com', $aiProvider->usableEndpoint()->value);
+    }
+
     private function createdAiProvider(AiProviderTypeEnum $type, string $endpointUrl): AiProvider
     {
         return AiProvider::create(
