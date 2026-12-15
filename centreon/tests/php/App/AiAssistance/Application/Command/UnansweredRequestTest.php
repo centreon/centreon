@@ -28,14 +28,21 @@ use App\AiAssistance\Application\Command\CorrelateAlertsCommandHandler;
 use App\AiAssistance\Application\Command\CorrelatedResource;
 use App\AiAssistance\Application\Command\ExplainResourceCommand;
 use App\AiAssistance\Application\Command\ExplainResourceCommandHandler;
+use App\AiAssistance\Application\Command\TranslateResourceFilterCommand;
+use App\AiAssistance\Application\Command\TranslateResourceFilterCommandHandler;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\Billing;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\Currency;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\SpendLimit;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\TierPricing;
+use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
@@ -72,6 +79,10 @@ final class UnansweredRequestTest extends TestCase
         yield 'explain resource' => [static fn (LlmClientFactoryInterface $factory): ?LlmRequestFailedException => new ExplainResourceCommandHandler($factory)(
             new ExplainResourceCommand('Ping', 'service', 'CRITICAL')
         )->failure()];
+
+        yield 'translate resource filter' => [static fn (LlmClientFactoryInterface $factory): ?LlmException => new TranslateResourceFilterCommandHandler($factory)(
+            new TranslateResourceFilterCommand('critical services')
+        )->failure()];
     }
 
     /**
@@ -106,6 +117,81 @@ final class UnansweredRequestTest extends TestCase
 
         self::assertStringContainsString('empty answer', (string) $failure?->getMessage());
         self::assertCount(1, $usageRepository->added);
+    }
+
+    public function testAnAnswerHasNoFailure(): void
+    {
+        $factory = $this->factory(new FakeAiProviderUsageRepository(), new FakeLlmClient(
+            new LlmResponse('{"intent":"filter","query":"status:critical"}', 'a-model', new LlmUsage(37, 3))
+        ));
+
+        $result = new TranslateResourceFilterCommandHandler($factory)(new TranslateResourceFilterCommand('critical'));
+
+        self::assertNull($result->failure());
+        self::assertSame('status:critical', $result->query);
+    }
+
+    public function testARefusalOnTheCorrectionCallFailsAndBothCallsAreRecorded(): void
+    {
+        $usageRepository = new FakeAiProviderUsageRepository();
+        $factory = $this->factory($usageRepository, new FakeLlmClient(queue: [
+            new LlmResponse('not json', 'a-model', new LlmUsage(37, 3)),
+            new LlmResponse('', 'a-model', new LlmUsage(40, 5), refusal: 'declined'),
+        ]));
+
+        $result = new TranslateResourceFilterCommandHandler($factory)(new TranslateResourceFilterCommand('critical'));
+
+        self::assertSame('The AI provider refused to answer: declined', $result->failure()?->getMessage());
+        self::assertCount(2, $usageRepository->added);
+    }
+
+    public function testAnAnswerStillInvalidAfterTheCorrectionIsNoFailureAndBothCallsAreRecorded(): void
+    {
+        $usageRepository = new FakeAiProviderUsageRepository();
+        $factory = $this->factory($usageRepository, new FakeLlmClient(queue: [
+            new LlmResponse('not json', 'a-model', new LlmUsage(37, 3)),
+            new LlmResponse('still not json', 'a-model', new LlmUsage(40, 5)),
+        ]));
+
+        $result = new TranslateResourceFilterCommandHandler($factory)(new TranslateResourceFilterCommand('critical'));
+
+        self::assertNull($result->failure());
+        self::assertNotNull($result->invalidOutputReason);
+        self::assertCount(2, $usageRepository->added);
+    }
+
+    public function testAFailedCorrectionCallIsReturnedAfterTheFirstUsageIsRecorded(): void
+    {
+        $usageRepository = new FakeAiProviderUsageRepository();
+        $timeout = LlmRequestFailedException::fromTimeout(30);
+        $factory = $this->factory($usageRepository, new FakeLlmClient(queue: [
+            new LlmResponse('not json', 'a-model', new LlmUsage(37, 3)),
+            $timeout,
+        ]));
+
+        $result = new TranslateResourceFilterCommandHandler($factory)(new TranslateResourceFilterCommand('critical'));
+
+        self::assertSame($timeout, $result->failure());
+        self::assertNull($result->invalidOutputReason);
+        self::assertCount(1, $usageRepository->added);
+        self::assertSame(1, $factory->activatedProviderCalls);
+    }
+
+    public function testASpendLimitReachedByTheFirstCallIsReturnedAfterItsUsageIsRecorded(): void
+    {
+        $usageRepository = new FakeAiProviderUsageRepository();
+        $factory = $this->factory(
+            $usageRepository,
+            new FakeLlmClient(new LlmResponse('not json', 'a-model', new LlmUsage(37, 3))),
+            new Billing(new Currency('USD'), new Pricing(new TierPricing(3.0, 15.0)), new SpendLimit(daily: 0.0001)),
+        );
+
+        $result = new TranslateResourceFilterCommandHandler($factory)(new TranslateResourceFilterCommand('critical'));
+
+        self::assertInstanceOf(LlmConfigurationException::class, $result->failure());
+        self::assertNull($result->invalidOutputReason);
+        self::assertCount(1, $usageRepository->added);
+        self::assertSame(1, $factory->activatedProviderCalls);
     }
 
     private function factory(

@@ -59,20 +59,13 @@ final class ResourcesStatusUserTest extends AiAssistanceApiTestCase
         self::assertJsonContains(['is_available' => false, 'reason' => 'no_provider']);
     }
 
-    public function testReachesTheResourceExplanationWhichNeedsAProvider(): void
+    public function testReachesTheAssistantsWhichNeedAProvider(): void
     {
         $this->loginAsResourcesStatusUser();
 
-        $this->request('POST', '/api/latest/ai/resource-explanation', ['json' => [
-            'name' => 'Ping',
-            'resource_type' => 'service',
-            'status' => 'CRITICAL',
-            'information' => 'CRITICAL - Packet loss = 100%',
-            'command_line' => 'check_icmp -H 10.0.0.1 -w 200,20% -c 500,60%',
-            'parent_name' => 'db-server-01',
-        ]]);
+        $this->request('POST', '/api/latest/ai/resource-filter', ['json' => ['prompt' => 'critical services']]);
 
-        // past the permission check: refused only because no provider is configured
+        // past the permission check: refused only because no provider is enabled
         self::assertResponseStatusCodeSame(409);
     }
 

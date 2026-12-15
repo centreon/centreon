@@ -56,6 +56,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { makeStyles } from 'tss-react/mui';
 
+import AskAiFilter from '../AiAssistance/AskAiFilter/AskAiFilter';
 import {
   labelClearFilter,
   labelMyFilters,
@@ -97,7 +98,8 @@ import useFilterByModule from './useFilterByModule';
 // A stable module-level component (rather than a factory that returns a new
 // component on every render): SearchField renders EndAdornment as
 // `<EndAdornment />`, so a fresh function identity each render would remount
-// the whole subtree.
+// the whole subtree — and AskAiFilter relies on staying mounted to keep its
+// explanation dialog and pending-explain state alive across re-renders.
 const EndAdornmentFilter = (): JSX.Element => {
   const { t } = useTranslation();
   const { classes } = useStyles();
@@ -114,6 +116,7 @@ const EndAdornmentFilter = (): JSX.Element => {
 
   return (
     <div className={classes.End}>
+      <AskAiFilter />
       <IconButton
         ariaLabel={t(labelClearFilter) as string}
         data-testid={labelClearFilter}

@@ -28,6 +28,8 @@ use App\AiAssistance\Application\Command\CorrelateAlertsResult;
 use App\AiAssistance\Application\Command\CorrelatedResource;
 use App\AiAssistance\Application\Command\ExplainResourceCommand;
 use App\AiAssistance\Application\Command\ExplainResourceResult;
+use App\AiAssistance\Application\Command\TranslateResourceFilterCommand;
+use App\AiAssistance\Application\Command\TranslateResourceFilterResult;
 use App\Shared\Application\Command\FailsAfterCommitResult;
 use App\Shared\Application\Command\NonTransactionalCommand;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
@@ -44,6 +46,8 @@ final class AiAssistanceCommandsTest extends TestCase
         yield 'correlate alerts' => [CorrelateAlertsCommand::class];
 
         yield 'explain resource' => [ExplainResourceCommand::class];
+
+        yield 'translate resource filter' => [TranslateResourceFilterCommand::class];
     }
 
     /**
@@ -65,6 +69,8 @@ final class AiAssistanceCommandsTest extends TestCase
         yield 'correlate alerts' => [CorrelateAlertsResult::class];
 
         yield 'explain resource' => [ExplainResourceResult::class];
+
+        yield 'translate resource filter' => [TranslateResourceFilterResult::class];
     }
 
     /**
@@ -82,6 +88,10 @@ final class AiAssistanceCommandsTest extends TestCase
      */
     public static function provideFreeTexts(): iterable
     {
+        yield 'Ask AI request' => [TranslateResourceFilterCommand::class, 'prompt'];
+
+        yield 'Ask AI current filter' => [TranslateResourceFilterCommand::class, 'currentFilter'];
+
         yield 'resource output' => [ExplainResourceCommand::class, 'information'];
 
         yield 'resource command line' => [ExplainResourceCommand::class, 'commandLine'];
@@ -106,6 +116,12 @@ final class AiAssistanceCommandsTest extends TestCase
      */
     public static function provideOverlongFreeTexts(): iterable
     {
+        yield 'Ask AI request' => [static fn (string $text): object => new TranslateResourceFilterCommand($text)];
+
+        yield 'Ask AI current filter' => [
+            static fn (string $text): object => new TranslateResourceFilterCommand('critical', $text),
+        ];
+
         yield 'resource output' => [
             static fn (string $text): object => new ExplainResourceCommand('Ping', 'service', 'CRITICAL', information: $text),
         ];

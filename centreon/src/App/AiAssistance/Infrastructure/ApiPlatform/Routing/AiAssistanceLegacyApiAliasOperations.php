@@ -37,6 +37,7 @@ final class AiAssistanceLegacyApiAliasOperations implements LegacyApiAliasOperat
             '_api_/ai/availability_get',
             '_api_/ai/alert-correlation_post',
             '_api_/ai/resource-explanation_post',
+            '_api_/ai/resource-filter_post',
         ];
     }
 }

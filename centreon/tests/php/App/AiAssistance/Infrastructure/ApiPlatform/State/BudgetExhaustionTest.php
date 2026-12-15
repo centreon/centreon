@@ -54,6 +54,17 @@ final class BudgetExhaustionTest extends AiAssistanceApiTestCase
         self::assertJsonContains(['is_available' => false, 'reason' => 'budget_exhausted']);
     }
 
+    public function testAnAssistantRefusesToRunReturns409(): void
+    {
+        $this->login();
+        $this->createProviderOverItsBudget();
+
+        $this->request('POST', '/api/latest/ai/resource-filter', ['json' => ['prompt' => 'critical services']]);
+
+        // refused before any call: the provider endpoint is unreachable, which would be a 502
+        self::assertResponseStatusCodeSame(409);
+    }
+
     private function createProviderOverItsBudget(): void
     {
         $response = $this->request('POST', '/api/latest/administration/ai-providers', [

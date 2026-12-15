@@ -69,6 +69,8 @@ final class UsageRecordingTest extends AiAssistanceApiTestCase
         yield 'alert correlation' => ['/api/latest/ai/alert-correlation', [
             'resources' => [['name' => 'Ping', 'resource_type' => 'service', 'status' => 'CRITICAL']],
         ], 'alert_correlation'];
+
+        yield 'resource filter' => ['/api/latest/ai/resource-filter', ['prompt' => 'critical services'], 'resource_filter'];
     }
 
     public function testAnAnswerIsReturnedAndItsUsageRecorded(): void
