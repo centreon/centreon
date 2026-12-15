@@ -1,6 +1,6 @@
 import { useFormikContext } from 'formik';
 import { useSetAtom } from 'jotai';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { commentFormActionsAtom, isCommentFormDirtyAtom } from '../atoms';
 import type { CommentFormValues } from '../models';
@@ -14,6 +14,10 @@ const PublishedActions = (): null => {
   const { dirty, isSubmitting, isValid, submitForm } =
     useFormikContext<CommentFormValues>();
 
+  // The header learns of a submit one render late: a second click in between
+  // must not send the comment twice.
+  const isSendingRef = useRef(false);
+
   useEffect(() => {
     setIsFormDirty(dirty);
   }, [dirty, setIsFormDirty]);
@@ -22,7 +26,14 @@ const PublishedActions = (): null => {
     setFormActions({
       canSubmit: dirty && isValid && !isSubmitting,
       submit: () => {
-        submitForm();
+        if (isSendingRef.current) {
+          return;
+        }
+
+        isSendingRef.current = true;
+        submitForm().finally(() => {
+          isSendingRef.current = false;
+        });
       }
     });
   }, [dirty, isValid, isSubmitting, submitForm, setFormActions]);

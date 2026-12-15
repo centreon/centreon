@@ -1,7 +1,9 @@
 import { getRequestCalls, waitForRequest } from '@test-setup/api';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { formPanelTestId } from '../../shared/Form/FormPanel';
+import { commentFormActionsAtom, isAddFormOpenAtom } from '../atoms';
 import {
   labelAdd,
   labelAddComment,
@@ -11,6 +13,7 @@ import {
   labelDiscard,
   labelDiscardChangesTitle,
   labelInvalidCommentLink,
+  labelKeepEditing,
   labelKeepOnRestart,
   labelNotAllowedToComment,
   labelSave,
@@ -58,9 +61,10 @@ const pickService = async (name: string): Promise<string | null> => {
   );
 };
 
-// The save action of the panel header.
 const getSubmitButton = (): HTMLElement =>
   screen.getByRole('button', { name: labelSave });
+
+const getPanel = (): HTMLElement => screen.getByTestId(formPanelTestId);
 
 // What the add answers when refused without a body: the default message of
 // the request.
@@ -142,6 +146,185 @@ export default () => {
         expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
       });
       expect(screen.queryByText(labelDiscardChangesTitle)).toBeNull();
+    });
+
+    it('keeps what was typed when the discard is declined', async () => {
+      await openForm();
+
+      await userEvent.type(screen.getByLabelText(labelCommentText), 'Draft');
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelKeepEditing })
+      );
+
+      await waitFor(() => {
+        expect(screen.queryByText(labelDiscardChangesTitle)).toBeNull();
+      });
+      expect(screen.getByLabelText(labelCommentText)).toHaveValue('Draft');
+
+      // Still changed: a second close asks again.
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
+      expect(
+        await screen.findByText(labelDiscardChangesTitle)
+      ).toBeInTheDocument();
+    });
+
+    it('closes on Escape, asking first when something was typed', async () => {
+      await openForm();
+
+      await userEvent.type(screen.getByLabelText(labelCommentText), 'Draft');
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelDiscard })
+      );
+      await waitFor(() => {
+        expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+      });
+
+      // Hidden from assistive technologies while the confirmation closes.
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelAdd })
+      );
+      await screen.findByText(labelAddComment);
+      await userEvent.keyboard('{Escape}');
+
+      await waitFor(() => {
+        expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+      });
+      expect(screen.queryByText(labelDiscardChangesTitle)).toBeNull();
+    });
+
+    it('takes the focus as it opens and gives it back as it closes', async () => {
+      await openForm();
+
+      const panel = screen.getByRole('region', { name: labelAddComment });
+      expect(panel).toHaveFocus();
+
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: labelAdd })).toHaveFocus();
+      });
+    });
+
+    it('opens afresh after a discard', async () => {
+      await openForm();
+
+      await userEvent.type(screen.getByLabelText(labelCommentText), 'Draft');
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelDiscard })
+      );
+      await waitFor(() => {
+        expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+      });
+
+      // Hidden from assistive technologies while the confirmation closes.
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelAdd })
+      );
+      await screen.findByText(labelAddComment);
+
+      expect(screen.getByLabelText(labelCommentText)).toHaveValue('');
+      // Nothing typed any more: closing does not ask.
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
+      await waitFor(() => {
+        expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+      });
+      expect(screen.queryByText(labelDiscardChangesTitle)).toBeNull();
+    });
+
+    it('does not keep the resource of a deep link for the next add', async () => {
+      initialize({ search: '?mode=add&host_id=10&name=web-01' });
+
+      await screen.findByText(labelAddComment);
+      expect(within(getPanel()).getByText('web-01')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
+      await waitFor(() => {
+        expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: labelAdd }));
+      await screen.findByText(labelAddComment);
+
+      expect(within(getPanel()).queryByText('web-01')).toBeNull();
+      await userEvent.type(screen.getByLabelText(labelCommentText), 'Check');
+      await waitFor(() => {
+        expect(getSubmitButton()).toBeDisabled();
+      });
+    });
+
+    it('closes the form when the page is left', async () => {
+      const { store, unmount } = initialize();
+      await waitForRequest('@getComments');
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelAdd })
+      );
+      await screen.findByText(labelAddComment);
+
+      unmount();
+
+      expect(store.get(isAddFormOpenAtom)).toBe(false);
+    });
+
+    it('stays within a page narrower than the window', async () => {
+      await openForm({ pageWidth: 400 });
+
+      const panel = screen.getByRole('region', { name: labelAddComment });
+      expect(panel.getBoundingClientRect().width).toBeLessThanOrEqual(400);
+    });
+
+    it('opens from the empty page', async () => {
+      initialize({ isEmpty: true });
+      await waitForRequest('@getComments');
+
+      await userEvent.click(await screen.findByTestId('create-comment'));
+
+      expect(await screen.findByTestId(formPanelTestId)).toBeInTheDocument();
+    });
+
+    it('can be sent again once an add was refused', async () => {
+      await openForm({ addFailsWith: 503 });
+
+      await pickHost('web-01');
+      await userEvent.type(screen.getByLabelText(labelCommentText), 'Kept');
+      await userEvent.click(getSubmitButton());
+      await waitForRequest('@addComments');
+
+      await waitFor(() => {
+        expect(getSubmitButton()).toBeEnabled();
+      });
+      await userEvent.click(getSubmitButton());
+
+      await waitForRequest('@addComments');
+      expect(getRequestCalls('@addComments')).toHaveLength(2);
+    });
+
+    it('sends the comment once, however fast Save is clicked again', async () => {
+      const { store } = initialize({ addDelay: 500 });
+      await waitForRequest('@getComments');
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelAdd })
+      );
+      await screen.findByText(labelAddComment);
+
+      await pickHost('web-01');
+      await userEvent.type(screen.getByLabelText(labelCommentText), 'Once');
+      await waitFor(() => {
+        expect(getSubmitButton()).toBeEnabled();
+      });
+      // Two clicks before the header learns of the first one.
+      const formActions = store.get(commentFormActionsAtom);
+      formActions?.submit();
+      formActions?.submit();
+
+      await waitFor(() => {
+        expect(getSubmitButton()).toBeDisabled();
+      });
+      expect(
+        await screen.findByText(labelCommentAdditionRequested)
+      ).toBeInTheDocument();
+      expect(getRequestCalls('@addComments')).toHaveLength(1);
     });
 
     it('opens on the service a deep link names', async () => {

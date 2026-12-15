@@ -46,7 +46,11 @@ import {
   toCommentsResponse
 } from './utils';
 
+type Store = ReturnType<typeof createStore>;
+
 interface Props {
+  // How long the add takes to answer, in milliseconds.
+  addDelay?: number;
   // The add refused with this status: answered with `addRefusedMessage` for a
   // 403 or a 422, without any body for a 401 or a 503, as a proxy would.
   addFailsWith?: 401 | 403 | 422 | 503;
@@ -70,6 +74,8 @@ interface Props {
   isEmpty?: boolean;
   // The listing answers an error.
   listFails?: boolean;
+  // The width of the page, narrower than the window as beside the menu.
+  pageWidth?: number;
   // The query string the page opens on.
   search?: string;
   // The columns chosen, in the order they were chosen.
@@ -79,14 +85,14 @@ interface Props {
 // As the application renders its pages (Main/Provider, components/ReactRouter):
 // in a data router, through routes given the pathname only, so the page sees
 // a router location without the query string.
-const PageRoutes = (): JSX.Element => {
+const PageRoutes = ({ pageWidth }: { pageWidth?: number }): JSX.Element => {
   const { pathname } = useLocation();
 
   return (
     <Routes location={pathname}>
       <Route
         element={
-          <div style={{ height: '100vh' }}>
+          <div style={{ height: '100vh', width: pageWidth }}>
             <Comments />
           </div>
         }
@@ -105,6 +111,7 @@ export const addRefusedMessage =
   'One or more resources do not exist or are not accessible.';
 
 const initialize = ({
+  addDelay,
   addFailsWith,
   canCommentHosts = true,
   canCommentServices = true,
@@ -116,10 +123,14 @@ const initialize = ({
   storedFilters,
   isEmpty = false,
   listFails = false,
+  pageWidth,
   search = '',
   selectedColumns,
   timezone
-}: Props = {}): RenderResult & { grantPermissions: () => void } => {
+}: Props = {}): RenderResult & {
+  grantPermissions: () => void;
+  store: Store;
+} => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
   // The listing state survives reloads through the storage, and the page is
@@ -179,6 +190,7 @@ const initialize = ({
   } else {
     interceptAPIRequest({
       alias: 'addComments',
+      delay: addDelay,
       method: Method.POST,
       path: `**${commentsEndpoint}`,
       response: addFailsWith
@@ -229,7 +241,9 @@ const initialize = ({
   });
 
   router?.dispose();
-  router = createBrowserRouter([{ Component: PageRoutes, path: '*' }]);
+  router = createBrowserRouter([
+    { element: <PageRoutes pageWidth={pageWidth} />, path: '*' }
+  ]);
 
   const renderResult = render(
     <SnackbarProvider>
@@ -241,7 +255,7 @@ const initialize = ({
     </SnackbarProvider>
   );
 
-  return { ...renderResult, grantPermissions };
+  return { ...renderResult, grantPermissions, store };
 };
 
 export default initialize;
