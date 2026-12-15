@@ -42,9 +42,17 @@ final class CommandBusSpy implements CommandBus
     /** @var (\Closure(object): bool)|null fails only the commands it accepts */
     public ?\Closure $failsFor = null;
 
+    /** @var (\Closure(object): ?\Throwable)|null the exception to throw for the commands it names */
+    public ?\Closure $throwsFor = null;
+
     public function execute(object $command): mixed
     {
         $this->executed[] = $command;
+
+        $specific = $this->throwsFor instanceof \Closure ? ($this->throwsFor)($command) : null;
+        if ($specific instanceof \Throwable) {
+            throw $specific;
+        }
 
         if ($this->exception instanceof \Throwable) {
             throw $this->exception;
