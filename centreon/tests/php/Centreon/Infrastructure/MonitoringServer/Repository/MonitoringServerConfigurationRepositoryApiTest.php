@@ -44,6 +44,8 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
     /** @var array<string, mixed> */
     private array $serverBackup = [];
 
+    private int $generationsSyncingLdap = 0;
+
     protected function setUp(): void
     {
         $this->serverBackup = $_SERVER;
@@ -51,6 +53,7 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
         $_SERVER['SERVER_NAME'] = 'localhost';
         $_SERVER['REQUEST_URI'] = '/centreon/api/latest/configuration/monitoring-servers/generate-and-reload';
         $this->startedRequests = [];
+        $this->generationsSyncingLdap = 0;
     }
 
     protected function tearDown(): void
@@ -66,10 +69,10 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
         $errors = $repository->generateAndMoveConfigurations([1, 2, 3]);
 
         $this->assertSame([], $errors);
-        $this->assertSame(['generate 1', 'generate 2'], array_slice($this->startedRequests, 0, 2));
-        $this->assertNotSame('generate 3', $this->startedRequests[2], 'Server 3 must wait for a free slot.');
+        $this->assertSame(['sync', 'generate 1', 'generate 2'], array_slice($this->startedRequests, 0, 3));
+        $this->assertNotSame('generate 3', $this->startedRequests[3], 'Server 3 must wait for a free slot.');
         $this->assertEqualsCanonicalizing(
-            ['generate 1', 'generate 2', 'generate 3', 'move 1', 'move 2', 'move 3'],
+            ['sync', 'generate 1', 'generate 2', 'generate 3', 'move 1', 'move 2', 'move 3'],
             $this->startedRequests,
         );
         foreach ([1, 2, 3] as $serverId) {
@@ -78,6 +81,32 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
                 array_search("generate {$serverId}", $this->startedRequests, true),
             );
         }
+    }
+
+    public function testLdapContactGroupsAreSyncedOnceBeforeTheGenerations(): void
+    {
+        $repository = $this->createRepository(fn (): MockResponse => new MockResponse(self::SUCCESS));
+
+        $repository->generateAndMoveConfigurations([1, 2, 3]);
+
+        $this->assertSame('sync', $this->startedRequests[0]);
+        $this->assertSame(1, array_count_values($this->startedRequests)['sync']);
+        $this->assertSame(0, $this->generationsSyncingLdap, 'Each generation must skip the LDAP sync.');
+    }
+
+    public function testLdapSyncFailureStopsEveryServer(): void
+    {
+        $repository = $this->createRepository(
+            fn (string $step): MockResponse => $step === 'sync'
+                ? new MockResponse('<response><statuscode>1</statuscode><error>LDAP down</error></response>')
+                : new MockResponse(self::SUCCESS)
+        );
+
+        $errors = $repository->generateAndMoveConfigurations([1, 2]);
+
+        $this->assertSame([1, 2], array_keys($errors));
+        $this->assertSame('LDAP down', $errors[1]->getMessage());
+        $this->assertSame(['sync'], $this->startedRequests);
     }
 
     public function testFailingServerDoesNotStopTheOthers(): void
@@ -137,10 +166,18 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
     {
         $httpClient = new MockHttpClient(
             function (string $method, string $url, array $options) use ($responseFactory): MockResponse {
+                if (str_ends_with($url, 'syncLdapContactGroups.php')) {
+                    $this->startedRequests[] = 'sync';
+
+                    return $responseFactory('sync', 0);
+                }
                 $step = str_ends_with($url, 'generateFiles.php') ? 'generate' : 'move';
                 parse_str((string) $options['body'], $body);
                 $serverId = (int) $body['poller'];
                 $this->startedRequests[] = "{$step} {$serverId}";
+                if ($step === 'generate') {
+                    $this->generationsSyncingLdap += ($body['ldap_sync'] ?? 'true') === 'false' ? 0 : 1;
+                }
 
                 return $responseFactory($step, $serverId);
             }

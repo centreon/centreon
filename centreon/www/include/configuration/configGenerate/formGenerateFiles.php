@@ -411,7 +411,8 @@ $tpl->display('formGenerateFiles.ihtml');
                 data: {
                     poller: poller.id,
                     debug: debugOption,
-                    generate: generateOption
+                    generate: generateOption,
+                    ldap_sync: false
                 },
                 success: function (data) {
                     data = $(data);
@@ -441,7 +442,26 @@ $tpl->display('formGenerateFiles.ihtml');
             });
         }
 
-        generateNextPoller();
+
+        // The LDAP contact groups are refreshed once for the whole export, before the first poller.
+        jQuery.ajax({
+            url: './include/configuration/configGenerate/xml/syncLdapContactGroups.php',
+            type: 'POST',
+            dataType: 'xml',
+            success: function (data) {
+                data = $(data);
+                if (isError(data) == "1") {
+                    abortReason = data.find('error').text();
+                    abortProgress();
+                    return;
+                }
+                generateNextPoller();
+            },
+            error: function (jqXHR) {
+                abortReason = jqXHR.status === 403 ? msgTab['notAllowed'] : msgTab['requestFailed'];
+                abortProgress();
+            }
+        });
     }
 
     /**
