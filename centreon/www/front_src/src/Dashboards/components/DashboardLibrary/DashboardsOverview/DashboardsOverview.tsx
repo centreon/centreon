@@ -12,8 +12,6 @@ import { ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
 
-import thumbnailFallbackDark from '../../../../assets/thumbnail-fallback-dark.svg';
-import thumbnailFallbackLight from '../../../../assets/thumbnail-fallback-light.svg';
 import routeMap from '../../../../reactRoutes/routeMap';
 import { Dashboard } from '../../../api/models';
 import { DashboardLayout } from '../../../models';
@@ -31,6 +29,7 @@ import { ViewMode } from '../DashboardListing/models';
 import { useDashboardUserPermissions } from '../DashboardUserPermissions/useDashboardUserPermissions';
 import { useStyles } from './DashboardsOverview.styles';
 import { DashboardsOverviewSkeleton } from './DashboardsOverviewSkeleton';
+import { getFallbackThumbnail } from './fallbackThumbnail';
 import { useDashboardsOverview } from './useDashboardsOverview';
 
 const DashboardsOverview = (): ReactElement => {
@@ -61,14 +60,6 @@ const DashboardsOverview = (): ReactElement => {
   const isCardsView = useMemo(
     () => equals(viewMode, ViewMode.Cards),
     [viewMode]
-  );
-
-  const fallbackThumbnail = useMemo(
-    () =>
-      equals(user.themeMode, 'light')
-        ? thumbnailFallbackLight
-        : thumbnailFallbackDark,
-    [user.themeMode]
   );
 
   const emptyStateLabels = {
@@ -105,7 +96,10 @@ const DashboardsOverview = (): ReactElement => {
               thumbnail={
                 dashboard.thumbnail
                   ? getThumbnailSrc(dashboard)
-                  : fallbackThumbnail
+                  : getFallbackThumbnail({
+                      id: dashboard.id,
+                      themeMode: user.themeMode
+                    })
               }
               title={dashboard.name}
             />
