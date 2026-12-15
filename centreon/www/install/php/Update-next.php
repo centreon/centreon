@@ -217,6 +217,54 @@ $decodeContactPagerAndAddressHtmlEntities = function () use ($pearDB, &$errorMes
     LoggerUpgrade::create()->info($version, "HTML entities decoded for {$updatedContacts} contact(s)");
 };
 
+/**
+ * Serves Monitoring > Performances > Curves with its React page. It keeps topology_page 20405, so the menu access
+ * rights granted on it still apply. Idempotent: it only sets the row to what it must be.
+ */
+$switchCurvesPageToReact = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to switch the Curves menu to its React page';
+    LoggerUpgrade::create()->info($version, 'Switching the Monitoring > Performances > Curves menu to its React page');
+
+    $switchedCount = $pearDB->update(
+        $pearDB->createQueryBuilder()
+            ->update('topology')
+            ->set('topology_url', ':url')
+            ->set('topology_url_opt', 'NULL')
+            ->set('is_react', ':isReact')
+            ->set('topology_show', ':show')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
+            ->getQuery(),
+        QueryParameters::create([
+            QueryParameter::string('url', '/monitoring/performances/curves'),
+            QueryParameter::string('isReact', '1'),
+            QueryParameter::string('show', '1'),
+            QueryParameter::int('page', 20405),
+        ])
+    );
+
+    if ($switchedCount > 0) {
+        LoggerUpgrade::create()->info($version, 'Switched the Curves menu to its React page');
+
+        return;
+    }
+
+    // Nothing changed: the menu is already switched, or its row is missing.
+    $isMenuPresent = $pearDB->fetchOne(
+        $pearDB->createQueryBuilder()
+            ->select('1')
+            ->from('topology')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
+            ->getQuery(),
+        QueryParameters::create([QueryParameter::int('page', 20405)])
+    ) !== false;
+
+    if ($isMenuPresent) {
+        LoggerUpgrade::create()->info($version, 'The Curves menu is already served by its React page');
+    } else {
+        LoggerUpgrade::create()->warning($version, 'The Curves menu is missing: it was not switched to its React page');
+    }
+};
+
 try {
     LoggerUpgrade::create()->info($version, "Starting upgrade script for version {$version}");
 
@@ -240,6 +288,7 @@ try {
     $normalizeGeoCoords('servicegroup', 'sg_id');
     $normalizeGeoCoords('meta_service', 'meta_id');
     $decodeContactPagerAndAddressHtmlEntities();
+    $switchCurvesPageToReact();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();
