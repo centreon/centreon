@@ -1,26 +1,45 @@
+import { ThemeMode } from '@centreon/ui-context';
+
 import { fallbackThumbnails, getFallbackThumbnail } from './fallbackThumbnail';
 
-describe('getFallbackThumbnail', () => {
-  it('gives the same image to a dashboard on every call', () => {
-    expect(getFallbackThumbnail({ id: 7, themeMode: 'light' })).toBe(
-      getFallbackThumbnail({ id: 7, themeMode: 'light' })
-    );
-  });
+const { light } = ThemeMode;
 
+describe('getFallbackThumbnail', () => {
   it('gives each of consecutive dashboards a different image', () => {
-    const ids = fallbackThumbnails.map((_, index) => index + 1);
-    const images = ids.map((id) =>
-      getFallbackThumbnail({ id, themeMode: 'light' })
+    const images = fallbackThumbnails.map((_, index) =>
+      getFallbackThumbnail({ id: index + 1, themeMode: light })
     );
 
     expect(new Set(images).size).toBe(fallbackThumbnails.length);
   });
 
-  it('follows the theme mode', () => {
-    const { dark, light } = fallbackThumbnails[3];
+  it('cycles through the images past the last one', () => {
+    expect(
+      getFallbackThumbnail({
+        id: fallbackThumbnails.length + 1,
+        themeMode: light
+      })
+    ).toBe(getFallbackThumbnail({ id: 1, themeMode: light }));
+  });
 
-    expect(getFallbackThumbnail({ id: 3, themeMode: 'light' })).toBe(light);
-    expect(getFallbackThumbnail({ id: 3, themeMode: 'dark' })).toBe(dark);
-    expect(light).not.toBe(dark);
+  it('gives the light and dark versions of the same image', () => {
+    const lightImage = getFallbackThumbnail({ id: 3, themeMode: light });
+    const darkImage = getFallbackThumbnail({
+      id: 3,
+      themeMode: ThemeMode.dark
+    });
+
+    expect(
+      fallbackThumbnails.some(
+        (image) => image.light === lightImage && image.dark === darkImage
+      )
+    ).toBe(true);
+    expect(lightImage).not.toBe(darkImage);
+  });
+
+  it('defaults to the dark version without a theme mode', () => {
+    expect(getFallbackThumbnail({ id: 3 })).toBe(
+      getFallbackThumbnail({ id: 3, themeMode: ThemeMode.dark })
+    );
   });
 });

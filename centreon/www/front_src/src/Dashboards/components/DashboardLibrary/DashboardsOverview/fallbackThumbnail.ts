@@ -1,3 +1,5 @@
+import { ThemeMode } from '@centreon/ui-context';
+
 import { equals } from 'ramda';
 
 import chartDark from '../../../../assets/dashboardThumbnailFallbacks/chart-dark.svg';
@@ -24,13 +26,13 @@ export const fallbackThumbnails: Array<{ dark: string; light: string }> = [
 
 interface Props {
   id: number;
-  themeMode?: string;
+  themeMode?: ThemeMode;
 }
 
-// The same image for a dashboard on every visit, another one for the next.
+// Stable per dashboard id; consecutive ids get different images.
 export const getFallbackThumbnail = ({ id, themeMode }: Props): string => {
   const { dark, light } =
     fallbackThumbnails[Math.abs(id) % fallbackThumbnails.length];
 
-  return equals(themeMode, 'light') ? light : dark;
+  return equals(themeMode, ThemeMode.light) ? light : dark;
 };
