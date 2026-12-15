@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\ApiPlatform;
 
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderResource;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\CreateAiProviderResource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -63,5 +64,7 @@ final class ApiTokenInputValidationTest extends TestCase
     public static function inputProvider(): iterable
     {
         yield 'create' => [CreateAiProviderResource::class];
+
+        yield 'update' => [AiProviderResource::class];
     }
 }

@@ -24,6 +24,9 @@ declare(strict_types=1);
 namespace Tests\App\AiConfiguration\Application\Command;
 
 use App\AiConfiguration\Application\Command\CreateAiProviderCommand;
+use App\AiConfiguration\Application\Command\UpdatableAiProviderFieldEnum;
+use App\AiConfiguration\Application\Command\UpdateAiProviderCommand;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
@@ -61,6 +64,20 @@ final class AiProviderCommandsLoggingTest extends TestCase
             description: null,
             isActivated: true,
             creatorId: 1,
+        )];
+
+        yield 'update' => [new UpdateAiProviderCommand(
+            id: new AiProviderId(1),
+            name: new AiProviderName('OpenAI production'),
+            endpointUrl: new EndpointUrl('https://api.openai.com'),
+            apiToken: new ApiToken(self::TOKEN),
+            defaultModel: new ModelName('gpt-5'),
+            fastModel: null,
+            description: null,
+            isActivated: true,
+            updatedBy: 1,
+            removeApiToken: false,
+            sentFields: UpdatableAiProviderFieldEnum::cases(),
         )];
     }
 

@@ -36,6 +36,7 @@ use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Repository\Criteria\AiProviderCriteria;
 use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderRepository;
 use App\Shared\Domain\Repository\Pagination;
+use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class DbalAiProviderRepositoryTest extends KernelTestCase
@@ -111,6 +112,23 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
         self::assertSame(2, $this->repository->countAll());
     }
 
+    public function testUpdate(): void
+    {
+        $aiProvider = $this->newAiProvider('Anthropic production');
+        $this->repository->add($aiProvider);
+
+        $aiProvider->rename(new AiProviderName('Anthropic renamed'));
+        $aiProvider->retarget($aiProvider->endpointUrl(), new StoredApiToken('new-token'));
+        $aiProvider->activate();
+
+        $this->repository->update($aiProvider);
+
+        $fetched = $this->repository->getById($aiProvider->id());
+        self::assertSame('Anthropic renamed', $fetched->name()->value);
+        self::assertSame('new-token', $fetched->apiToken()?->value);
+        self::assertTrue($fetched->isActivated());
+    }
+
     public function testASecondActivatedProviderIsAConflict(): void
     {
         // what two concurrent creations would do: the unique key keeps a single enabled provider
@@ -120,19 +138,6 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
             $this->repository->add($this->newAiProvider('Mistral fallback', type: AiProviderTypeEnum::Mistral, isActivated: true));
             self::fail('Expected a conflict.');
         } catch (AiProviderActivationConflictException $exception) {
-            // the driver exception can quote the configuration
-            self::assertNull($exception->getPrevious());
-        }
-    }
-
-    public function testADuplicateNameIsAConflict(): void
-    {
-        $this->repository->add($this->newAiProvider('Anthropic production'));
-
-        try {
-            $this->repository->add($this->newAiProvider('Anthropic production'));
-            self::fail('Expected a conflict.');
-        } catch (AiProviderAlreadyExistsException $exception) {
             // the driver exception can quote the configuration
             self::assertNull($exception->getPrevious());
         }
@@ -150,6 +155,47 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
             $this->repository->update($next);
             self::fail('Expected a conflict.');
         } catch (AiProviderActivationConflictException $exception) {
+            // the driver exception can quote the configuration
+            self::assertNull($exception->getPrevious());
+        }
+    }
+
+    public function testAConflictingUpdateSavesNothing(): void
+    {
+        $this->repository->add($this->newAiProvider('Anthropic production', isActivated: true));
+        $next = $this->newAiProvider('Mistral fallback', type: AiProviderTypeEnum::Mistral);
+        $other = $this->newAiProvider('Mistral backup', type: AiProviderTypeEnum::Mistral);
+        $this->repository->add($next);
+        $this->repository->add($other);
+
+        // the renamed provider is written first, then the activation conflicts
+        $other->rename(new AiProviderName('Mistral renamed'));
+        $next->activate();
+
+        /** @var Connection $connection */
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
+
+        try {
+            // the command bus wraps the update in a transaction, rolled back on the exception
+            $connection->transactional(function () use ($next, $other): void {
+                $this->repository->update($next, $other);
+            });
+            self::fail('Expected an activation conflict.');
+        } catch (AiProviderActivationConflictException) {
+        }
+
+        self::assertSame('Mistral backup', $this->repository->getById($other->id())->name()->value);
+        self::assertSame('Anthropic production', $this->repository->findActivated()?->name()->value);
+    }
+
+    public function testADuplicateNameIsAConflict(): void
+    {
+        $this->repository->add($this->newAiProvider('Anthropic production'));
+
+        try {
+            $this->repository->add($this->newAiProvider('Anthropic production'));
+            self::fail('Expected a conflict.');
+        } catch (AiProviderAlreadyExistsException $exception) {
             // the driver exception can quote the configuration
             self::assertNull($exception->getPrevious());
         }

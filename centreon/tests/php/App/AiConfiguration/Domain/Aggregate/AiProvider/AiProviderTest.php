@@ -30,12 +30,158 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Exception\AiProviderCanNotBeUpdatedException;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class AiProviderTest extends TestCase
 {
+    public function testRetargetingKeepsTheTokenForTheSameEndpoint(): void
+    {
+        $aiProvider = $this->aiProvider();
+
+        // a trailing slash does not change the target
+        $aiProvider->retarget(new EndpointUrl('http://ollama.internal:11434/'), null);
+
+        self::assertSame('stored-token', $aiProvider->apiToken()?->value);
+        self::assertSame('http://ollama.internal:11434/', $aiProvider->endpointUrl()->value);
+    }
+
+    public function testRetargetingToAnotherEndpointRequiresANewTokenForATypeThatNeedsOne(): void
+    {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::Bedrock, 'https://bedrock-mantle.us-east-1.api.aws');
+
+        $this->expectException(AiProviderCanNotBeUpdatedException::class);
+
+        $aiProvider->retarget(new EndpointUrl('https://bedrock-mantle.eu-west-1.api.aws'), null);
+    }
+
+    public function testRetargetingAServerThatMayNeedNoTokenStillRequiresANewOneOrItsRemoval(): void
+    {
+        $aiProvider = $this->aiProvider();
+
+        // a token is never lost because it was left out
+        $this->expectException(AiProviderCanNotBeUpdatedException::class);
+
+        $aiProvider->retarget(new EndpointUrl('https://attacker.example.org'), null);
+    }
+
+    public function testTheTokenOfAServerThatMayNeedNoneCanBeRemoved(): void
+    {
+        $aiProvider = $this->aiProvider();
+
+        $aiProvider->retarget(new EndpointUrl('https://other.example.org'), null, removeApiToken: true);
+
+        self::assertNull($aiProvider->apiToken());
+        self::assertSame('https://other.example.org', $aiProvider->endpointUrl()->value);
+    }
+
+    public function testAHostedProviderWithoutATokenCanStillBeEditedOnItsEndpoint(): void
+    {
+        $aiProvider = new AiProvider(
+            id: new AiProviderId(1),
+            name: new AiProviderName('Bedrock, edited by hand'),
+            type: AiProviderTypeEnum::Bedrock,
+            endpointUrl: new EndpointUrl('https://bedrock-mantle.us-east-1.api.aws'),
+            apiToken: null,
+            defaultModel: new ModelName('a-model'),
+            fastModel: null,
+            description: null,
+            isActivated: true,
+        );
+
+        $aiProvider->retarget(new EndpointUrl('https://bedrock-mantle.us-east-1.api.aws'), null);
+
+        self::assertNull($aiProvider->apiToken());
+    }
+
+    public function testAHostedProviderWithoutATokenCanMoveWithANewOne(): void
+    {
+        $aiProvider = new AiProvider(
+            id: new AiProviderId(1),
+            name: new AiProviderName('Bedrock, edited by hand'),
+            type: AiProviderTypeEnum::Bedrock,
+            endpointUrl: new EndpointUrl('https://bedrock-mantle.us-east-1.api.aws'),
+            apiToken: null,
+            defaultModel: new ModelName('a-model'),
+            fastModel: null,
+            description: null,
+            isActivated: true,
+        );
+
+        $aiProvider->retarget(new EndpointUrl('https://bedrock-mantle.eu-west-1.api.aws'), new StoredApiToken('new-token'));
+
+        self::assertSame('new-token', $aiProvider->apiToken()?->value);
+        self::assertSame('https://bedrock-mantle.eu-west-1.api.aws', $aiProvider->endpointUrl()->value);
+    }
+
+    public function testAServerWithoutATokenCanBeMovedToAnotherEndpoint(): void
+    {
+        $aiProvider = new AiProvider(
+            id: new AiProviderId(1),
+            name: new AiProviderName('Local Ollama'),
+            type: AiProviderTypeEnum::OpenAiCompatible,
+            endpointUrl: new EndpointUrl('http://ollama-a.internal:11434'),
+            apiToken: null,
+            defaultModel: new ModelName('llama3'),
+            fastModel: null,
+            description: null,
+            isActivated: true,
+        );
+
+        $aiProvider->retarget(new EndpointUrl('http://ollama-b.internal:11434'), null);
+
+        self::assertSame('http://ollama-b.internal:11434', $aiProvider->endpointUrl()->value);
+        self::assertNull($aiProvider->apiToken());
+    }
+
+    public function testTheTokenCanBeRemovedWithoutChangingTheEndpoint(): void
+    {
+        $aiProvider = $this->aiProvider();
+
+        $aiProvider->retarget(new EndpointUrl('http://ollama.internal:11434'), null, removeApiToken: true);
+
+        self::assertNull($aiProvider->apiToken());
+    }
+
+    public function testRemovingTheTokenIsIgnoredWhenANewOneIsGiven(): void
+    {
+        $aiProvider = $this->aiProvider();
+
+        $aiProvider->retarget(new EndpointUrl('http://ollama.internal:11434'), new StoredApiToken('new-token'), removeApiToken: true);
+
+        self::assertSame('new-token', $aiProvider->apiToken()?->value);
+    }
+
+    public function testTheTokenOfAHostedProviderCanNotBeRemoved(): void
+    {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::Bedrock, 'https://bedrock-mantle.us-east-1.api.aws');
+
+        $this->expectException(InvalidAiProviderConfigurationException::class);
+
+        $aiProvider->retarget(new EndpointUrl('https://bedrock-mantle.us-east-1.api.aws'), null, removeApiToken: true);
+    }
+
+    public function testAHostedProviderWithoutATokenCanNotMoveToAnotherEndpoint(): void
+    {
+        $aiProvider = new AiProvider(
+            id: new AiProviderId(1),
+            name: new AiProviderName('Bedrock'),
+            type: AiProviderTypeEnum::Bedrock,
+            endpointUrl: new EndpointUrl('https://bedrock-mantle.us-east-1.api.aws'),
+            apiToken: null,
+            defaultModel: new ModelName('model'),
+            fastModel: null,
+            description: null,
+            isActivated: false,
+        );
+
+        $this->expectException(AiProviderCanNotBeUpdatedException::class);
+
+        $aiProvider->retarget(new EndpointUrl('https://bedrock-mantle.eu-west-1.api.aws'), null);
+    }
+
     public function testAnOpenAiCompatibleServerMayBeCreatedWithoutAToken(): void
     {
         $aiProvider = AiProvider::create(
@@ -86,6 +232,25 @@ final class AiProviderTest extends TestCase
         );
     }
 
+    public function testRetargetingWithANewToken(): void
+    {
+        $aiProvider = $this->aiProvider();
+
+        $aiProvider->retarget(new EndpointUrl('http://vllm.internal:8000'), new StoredApiToken('new-token'));
+
+        self::assertSame('new-token', $aiProvider->apiToken()?->value);
+        self::assertSame('http://vllm.internal:8000', $aiProvider->endpointUrl()->value);
+    }
+
+    public function testTheStoredTokenIsOnlyReusedForTheSameTypeAndEndpoint(): void
+    {
+        $aiProvider = $this->aiProvider();
+        $endpointUrl = new EndpointUrl('http://ollama.internal:11434');
+
+        self::assertTrue($aiProvider->canReuseApiTokenFor(AiProviderTypeEnum::OpenAiCompatible, $endpointUrl));
+        self::assertFalse($aiProvider->canReuseApiTokenFor(AiProviderTypeEnum::Mistral, $endpointUrl));
+    }
+
     public function testACuratedProviderIsOnlyReachedAtItsOfficialEndpoint(): void
     {
         $this->expectException(InvalidAiProviderConfigurationException::class);
@@ -102,6 +267,13 @@ final class AiProviderTest extends TestCase
         $this->createdAiProvider(AiProviderTypeEnum::Bedrock, 'https://llm.example.org');
     }
 
+    public function testAProviderIsNotCreatedForAMetadataService(): void
+    {
+        $this->expectException(InvalidAiProviderConfigurationException::class);
+
+        $this->createdAiProvider(AiProviderTypeEnum::OpenAiCompatible, 'http://169.254.169.254');
+    }
+
     public function testAStoredProviderLoadsEvenWhenItsEndpointIsNoLongerAccepted(): void
     {
         $aiProvider = $this->aiProvider(AiProviderTypeEnum::Anthropic, 'https://llm.example.org');
@@ -109,11 +281,98 @@ final class AiProviderTest extends TestCase
         self::assertSame('https://llm.example.org', $aiProvider->endpointUrl()->value);
     }
 
-    public function testAProviderIsNotCreatedForAMetadataService(): void
+    public function testRetargetingACuratedProviderElsewhereIsRejected(): void
     {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::Mistral, 'https://api.mistral.ai');
+
         $this->expectException(InvalidAiProviderConfigurationException::class);
 
-        $this->createdAiProvider(AiProviderTypeEnum::OpenAiCompatible, 'http://169.254.169.254');
+        $aiProvider->retarget(new EndpointUrl('https://llm.example.org'), new StoredApiToken('new-token'));
+    }
+
+    public function testAStoredEndpointNoLongerAcceptedIsKeptWithoutBeingCheckedAgain(): void
+    {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::Anthropic, 'https://llm.example.org');
+
+        $aiProvider->retarget(new EndpointUrl('https://llm.example.org/'), null);
+
+        self::assertSame('stored-token', $aiProvider->apiToken()?->value);
+        self::assertSame('https://llm.example.org/', $aiProvider->endpointUrl()->value);
+    }
+
+    public function testAnotherEndpointIsStillCheckedWhenTheStoredOneIsNoLongerAccepted(): void
+    {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::Anthropic, 'https://llm.example.org');
+
+        $this->expectException(InvalidAiProviderConfigurationException::class);
+
+        $aiProvider->retarget(new EndpointUrl('https://other.example.org'), new StoredApiToken('new-token'));
+    }
+
+    #[DataProvider('storedEndpointsNoLongerAccepted')]
+    public function testANewTokenOnAnUnchangedEndpointNoLongerAcceptedIsRefused(AiProviderTypeEnum $type, string $endpointUrl): void
+    {
+        $aiProvider = $this->aiProvider($type, $endpointUrl);
+
+        try {
+            $aiProvider->retarget(new EndpointUrl($endpointUrl), new StoredApiToken('new-token'));
+            self::fail('A new token must not go to an endpoint the type does not accept.');
+        } catch (InvalidAiProviderConfigurationException) {
+            self::assertSame('stored-token', $aiProvider->apiToken()?->value);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{AiProviderTypeEnum, string}>
+     */
+    public static function storedEndpointsNoLongerAccepted(): iterable
+    {
+        yield 'an OpenAI-compatible server on the metadata service' => [AiProviderTypeEnum::OpenAiCompatible, 'http://169.254.169.254'];
+
+        yield 'Bedrock outside Mantle' => [AiProviderTypeEnum::Bedrock, 'https://llm.example.org'];
+
+        yield 'a curated provider elsewhere' => [AiProviderTypeEnum::Anthropic, 'https://llm.example.org'];
+    }
+
+    public function testAnUnchangedEndpointNoLongerAcceptedStaysOpenToEditsThatSendNoToken(): void
+    {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::Bedrock, 'https://llm.example.org');
+
+        $aiProvider->retarget(new EndpointUrl('https://llm.example.org'), null);
+
+        self::assertSame('https://llm.example.org', $aiProvider->endpointUrl()->value);
+    }
+
+    public function testTheTokenOfAnUnchangedEndpointNoLongerAcceptedCanBeRemoved(): void
+    {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::OpenAiCompatible, 'http://169.254.169.254');
+
+        $aiProvider->retarget(new EndpointUrl('http://169.254.169.254'), null, removeApiToken: true);
+
+        self::assertNull($aiProvider->apiToken());
+        self::assertSame('http://169.254.169.254', $aiProvider->endpointUrl()->value);
+    }
+
+    public function testACuratedProviderKeepsItsTokenForItsOfficialEndpointWhateverIsStored(): void
+    {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::Anthropic, 'https://llm.example.org');
+
+        self::assertTrue($aiProvider->canReuseApiTokenFor(AiProviderTypeEnum::Anthropic, new EndpointUrl('https://api.anthropic.com')));
+        self::assertFalse($aiProvider->canReuseApiTokenFor(AiProviderTypeEnum::Mistral, new EndpointUrl('https://api.mistral.ai')));
+    }
+
+    public function testACuratedProviderKeepsItsTokenForAStaleStoredEndpoint(): void
+    {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::Anthropic, 'https://llm.example.org');
+
+        self::assertTrue($aiProvider->canReuseApiTokenFor(AiProviderTypeEnum::Anthropic, new EndpointUrl('https://llm.example.org/')));
+    }
+
+    public function testACuratedProviderDoesNotKeepItsTokenForAForeignEndpoint(): void
+    {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::Anthropic, 'https://llm.example.org');
+
+        self::assertFalse($aiProvider->canReuseApiTokenFor(AiProviderTypeEnum::Anthropic, new EndpointUrl('https://attacker.example.net')));
     }
 
     public function testActivation(): void
