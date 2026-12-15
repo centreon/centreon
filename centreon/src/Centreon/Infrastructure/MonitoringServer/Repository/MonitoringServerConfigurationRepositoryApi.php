@@ -62,7 +62,7 @@ class MonitoringServerConfigurationRepositoryApi implements MonitoringServerConf
     /** @var int */
     private $timeout = 60;
 
-    private int $maxConcurrentExports = 4;
+    private int $maxConcurrentExports = 2;
 
     /**
      * @param AuthenticationTokenServiceInterface $authenticationTokenService
