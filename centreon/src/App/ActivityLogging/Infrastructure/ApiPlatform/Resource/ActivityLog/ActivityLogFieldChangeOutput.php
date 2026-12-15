@@ -23,12 +23,14 @@ declare(strict_types=1);
 
 namespace App\ActivityLogging\Infrastructure\ApiPlatform\Resource\ActivityLog;
 
+use App\Shared\Domain\Logging\Attribute\Sensitive;
+
 final readonly class ActivityLogFieldChangeOutput
 {
     public function __construct(
         public string $field,
-        public ?string $before = null,
-        public ?string $after = null,
+        #[Sensitive] public ?string $before = null,
+        #[Sensitive] public ?string $after = null,
     ) {
     }
 }
