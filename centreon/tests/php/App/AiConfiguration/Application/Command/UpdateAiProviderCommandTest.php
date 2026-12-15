@@ -36,6 +36,7 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\Currency;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\SpendLimit;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\TierPricing;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -61,6 +62,8 @@ final class UpdateAiProviderCommandTest extends TestCase
         self::assertSame($stored->endpointUrl(), $merged->endpointUrl);
         self::assertSame($stored->defaultModel(), $merged->defaultModel);
         self::assertSame($stored->fastModel(), $merged->fastModel);
+        self::assertSame($stored->defaultModelReasoning(), $merged->defaultModelReasoning);
+        self::assertSame($stored->fastModelReasoning(), $merged->fastModelReasoning);
         self::assertSame($stored->description(), $merged->description);
         self::assertSame($stored->isActivated(), $merged->isActivated);
         self::assertSame($stored->billing(), $merged->billing);
@@ -79,6 +82,8 @@ final class UpdateAiProviderCommandTest extends TestCase
             'EndpointUrl' => [$sentValues->endpointUrl, $stored->endpointUrl()],
             'DefaultModel' => [$sentValues->defaultModel, $stored->defaultModel()],
             'FastModel' => [$sentValues->fastModel, $stored->fastModel()],
+            'DefaultModelReasoning' => [$sentValues->defaultModelReasoning, $stored->defaultModelReasoning()],
+            'FastModelReasoning' => [$sentValues->fastModelReasoning, $stored->fastModelReasoning()],
             'Description' => [$sentValues->description, $stored->description()],
             'IsActivated' => [$sentValues->isActivated, $stored->isActivated()],
             'Billing' => [$sentValues->billing, $stored->billing()],
@@ -88,6 +93,8 @@ final class UpdateAiProviderCommandTest extends TestCase
             'EndpointUrl' => $merged->endpointUrl,
             'DefaultModel' => $merged->defaultModel,
             'FastModel' => $merged->fastModel,
+            'DefaultModelReasoning' => $merged->defaultModelReasoning,
+            'FastModelReasoning' => $merged->fastModelReasoning,
             'Description' => $merged->description,
             'IsActivated' => $merged->isActivated,
             'Billing' => $merged->billing,
@@ -158,6 +165,8 @@ final class UpdateAiProviderCommandTest extends TestCase
             apiToken: $apiToken,
             defaultModel: new ModelName('sent-model'),
             fastModel: new ModelName('sent-fast-model'),
+            defaultModelReasoning: ReasoningModeEnum::Default,
+            fastModelReasoning: ReasoningModeEnum::Default,
             description: new AiProviderDescription('sent description'),
             isActivated: true,
             updatedBy: 7,
@@ -184,6 +193,8 @@ final class UpdateAiProviderCommandTest extends TestCase
             description: null,
             isActivated: false,
             billing: new Billing(),
+            defaultModelReasoning: ReasoningModeEnum::Minimal,
+            fastModelReasoning: ReasoningModeEnum::Minimal,
         );
     }
 }

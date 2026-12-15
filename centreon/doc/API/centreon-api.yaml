@@ -17960,6 +17960,20 @@ components:
             - string
             - 'null'
           example: claude-haiku-5-5
+        default_model_reasoning:
+          enum:
+            - minimal
+            - default
+          description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
+          type: string
+          example: minimal
+        fast_model_reasoning:
+          enum:
+            - minimal
+            - default
+          description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
+          type: string
+          example: minimal
         description:
           minLength: 1
           maxLength: 65535
@@ -18082,6 +18096,20 @@ components:
                 - string
                 - 'null'
               example: claude-haiku-5-5
+            default_model_reasoning:
+              enum:
+                - minimal
+                - default
+              description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
+              type: string
+              example: minimal
+            fast_model_reasoning:
+              enum:
+                - minimal
+                - default
+              description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
+              type: string
+              example: minimal
             description:
               minLength: 1
               maxLength: 65535
@@ -18209,6 +18237,20 @@ components:
             - string
             - 'null'
           example: claude-haiku-5-5
+        default_model_reasoning:
+          enum:
+            - minimal
+            - default
+          description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
+          type: string
+          example: minimal
+        fast_model_reasoning:
+          enum:
+            - minimal
+            - default
+          description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
+          type: string
+          example: minimal
         description:
           minLength: 1
           maxLength: 65535
@@ -18323,6 +18365,20 @@ components:
                 - string
                 - 'null'
               example: claude-haiku-5-5
+            default_model_reasoning:
+              enum:
+                - minimal
+                - default
+              description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
+              type: string
+              example: minimal
+            fast_model_reasoning:
+              enum:
+                - minimal
+                - default
+              description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
+              type: string
+              example: minimal
             description:
               minLength: 1
               maxLength: 65535
@@ -18413,6 +18469,20 @@ components:
             - string
             - 'null'
           example: claude-haiku-5-5
+        default_model_reasoning:
+          description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
+          type: string
+          example: minimal
+          enum:
+            - minimal
+            - default
+        fast_model_reasoning:
+          description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
+          type: string
+          example: minimal
+          enum:
+            - minimal
+            - default
         description:
           description: 'Description of the AI provider configuration'
           type:
@@ -18484,6 +18554,20 @@ components:
                 - string
                 - 'null'
               example: claude-haiku-5-5
+            default_model_reasoning:
+              description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
+              type: string
+              example: minimal
+              enum:
+                - minimal
+                - default
+            fast_model_reasoning:
+              description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
+              type: string
+              example: minimal
+              enum:
+                - minimal
+                - default
             description:
               description: 'Description of the AI provider configuration'
               type:
@@ -18562,6 +18646,20 @@ components:
             - string
             - 'null'
           example: claude-haiku-5-5
+        default_model_reasoning:
+          enum:
+            - minimal
+            - default
+          description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
+          type: string
+          example: minimal
+        fast_model_reasoning:
+          enum:
+            - minimal
+            - default
+          description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
+          type: string
+          example: minimal
         description:
           minLength: 1
           maxLength: 65535
@@ -18702,7 +18800,7 @@ components:
           description: 'Whether the test request succeeded'
           type: boolean
         message:
-          description: 'Error message when the test failed'
+          description: 'Error message when the test failed, or the reason of a refusal when the warning is "refused"'
           type:
             - string
             - 'null'
@@ -18712,6 +18810,24 @@ components:
             - string
             - 'null'
           example: claude-sonnet-5-5
+        reasoning:
+          description: 'Setting sent to turn the reasoning of the tested model down, e.g. "reasoning_effort: none" or "thinking: disabled"; null when none was sent (the model reasons as it does by default)'
+          type:
+            - string
+            - 'null'
+          example: 'reasoning_effort: none'
+        warning:
+          description: 'What a successful test still reveals about the model: "budget_used_without_answer" when it used its whole answer budget without writing anything, most likely reasoning; "empty_answer" when it wrote nothing within its budget (the AI features reject both); "no_reasoning_setting" when, set to reason as little as it allows, it accepted no setting that turns its reasoning down; "refused" when the provider refused to answer, its reason in message. Null otherwise'
+          type:
+            - string
+            - 'null'
+          enum:
+            - budget_used_without_answer
+            - empty_answer
+            - no_reasoning_setting
+            - refused
+            - null
+          example: no_reasoning_setting
     TestAiProviderResource.TestAiProviderInput:
       type: object
       properties:
@@ -18734,7 +18850,7 @@ components:
               description: 'Whether the test request succeeded'
               type: boolean
             message:
-              description: 'Error message when the test failed'
+              description: 'Error message when the test failed, or the reason of a refusal when the warning is "refused"'
               type:
                 - string
                 - 'null'
@@ -18744,6 +18860,24 @@ components:
                 - string
                 - 'null'
               example: claude-sonnet-5-5
+            reasoning:
+              description: 'Setting sent to turn the reasoning of the tested model down, e.g. "reasoning_effort: none" or "thinking: disabled"; null when none was sent (the model reasons as it does by default)'
+              type:
+                - string
+                - 'null'
+              example: 'reasoning_effort: none'
+            warning:
+              description: 'What a successful test still reveals about the model: "budget_used_without_answer" when it used its whole answer budget without writing anything, most likely reasoning; "empty_answer" when it wrote nothing within its budget (the AI features reject both); "no_reasoning_setting" when, set to reason as little as it allows, it accepted no setting that turns its reasoning down; "refused" when the provider refused to answer, its reason in message. Null otherwise'
+              type:
+                - string
+                - 'null'
+              enum:
+                - budget_used_without_answer
+                - empty_answer
+                - no_reasoning_setting
+                - refused
+                - null
+              example: no_reasoning_setting
     TestConnectionResource:
       type: object
       properties:
@@ -18751,7 +18885,7 @@ components:
           description: 'Whether the test request succeeded'
           type: boolean
         message:
-          description: 'Error message when the test failed'
+          description: 'Error message when the test failed, or the reason of a refusal when the warning is "refused"'
           type:
             - string
             - 'null'
@@ -18761,6 +18895,24 @@ components:
             - string
             - 'null'
           example: claude-sonnet-5-5
+        reasoning:
+          description: 'Setting sent to turn the reasoning of the tested model down, e.g. "reasoning_effort: none" or "thinking: disabled"; null when none was sent (the model reasons as it does by default)'
+          type:
+            - string
+            - 'null'
+          example: 'reasoning_effort: none'
+        warning:
+          description: 'What a successful test still reveals about the model: "budget_used_without_answer" when it used its whole answer budget without writing anything, most likely reasoning; "empty_answer" when it wrote nothing within its budget (the AI features reject both); "no_reasoning_setting" when, set to reason as little as it allows, it accepted no setting that turns its reasoning down; "refused" when the provider refused to answer, its reason in message. Null otherwise'
+          type:
+            - string
+            - 'null'
+          enum:
+            - budget_used_without_answer
+            - empty_answer
+            - no_reasoning_setting
+            - refused
+            - null
+          example: no_reasoning_setting
     TestConnectionResource.TestConnectionInput:
       type: object
       properties:
@@ -18801,6 +18953,13 @@ components:
           type:
             - integer
             - 'null'
+        default_model_reasoning:
+          enum:
+            - minimal
+            - default
+          description: 'How much the model may reason: "minimal" (as little as it allows) or "default" (no setting sent)'
+          type: string
+          example: minimal
     TestConnectionResource.jsonld:
       allOf:
         -
@@ -18812,7 +18971,7 @@ components:
               description: 'Whether the test request succeeded'
               type: boolean
             message:
-              description: 'Error message when the test failed'
+              description: 'Error message when the test failed, or the reason of a refusal when the warning is "refused"'
               type:
                 - string
                 - 'null'
@@ -18822,6 +18981,24 @@ components:
                 - string
                 - 'null'
               example: claude-sonnet-5-5
+            reasoning:
+              description: 'Setting sent to turn the reasoning of the tested model down, e.g. "reasoning_effort: none" or "thinking: disabled"; null when none was sent (the model reasons as it does by default)'
+              type:
+                - string
+                - 'null'
+              example: 'reasoning_effort: none'
+            warning:
+              description: 'What a successful test still reveals about the model: "budget_used_without_answer" when it used its whole answer budget without writing anything, most likely reasoning; "empty_answer" when it wrote nothing within its budget (the AI features reject both); "no_reasoning_setting" when, set to reason as little as it allows, it accepted no setting that turns its reasoning down; "refused" when the provider refused to answer, its reason in message. Null otherwise'
+              type:
+                - string
+                - 'null'
+              enum:
+                - budget_used_without_answer
+                - empty_answer
+                - no_reasoning_setting
+                - refused
+                - null
+              example: no_reasoning_setting
     ModelPricesResource:
       type: object
       properties:

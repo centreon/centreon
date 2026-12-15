@@ -35,6 +35,7 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\Billing;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\Currency;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Event\AiProviderUpdated;
 use App\AiConfiguration\Domain\Event\AiProviderVaultPurgeRequested;
@@ -436,6 +437,21 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
         self::assertTrue($this->eventBus->shouldHaveDispatched(AiProviderUpdated::class));
     }
 
+    public function testTheReasoningSettingsAreUpdated(): void
+    {
+        $aiProvider = $this->givenAiProvider('Anthropic production', isActivated: true);
+
+        ($this->handler)($this->updateCommand(
+            $aiProvider,
+            defaultModelReasoning: ReasoningModeEnum::Default,
+            fastModelReasoning: ReasoningModeEnum::Minimal,
+        ));
+
+        $updated = $this->repository->getById($aiProvider->id());
+        self::assertSame(ReasoningModeEnum::Default, $updated->defaultModelReasoning());
+        self::assertSame(ReasoningModeEnum::Minimal, $updated->fastModelReasoning());
+    }
+
     public function testASnapshotThatSendsOnlyTheNameKeepsTheStoredValuesOfTheOtherFields(): void
     {
         $this->givenAiProvider('Anthropic production');
@@ -448,6 +464,8 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
             apiToken: null,
             defaultModel: new ModelName('stale-model'),
             fastModel: new ModelName('stale-fast-model'),
+            defaultModelReasoning: ReasoningModeEnum::Default,
+            fastModelReasoning: ReasoningModeEnum::Default,
             description: new AiProviderDescription('a stale description'),
             isActivated: false,
             updatedBy: 1,
@@ -464,6 +482,8 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
         self::assertSame('https://api.anthropic.com', $updated->endpointUrl()->value);
         self::assertSame('claude-sonnet-4-6', $updated->defaultModel()->value);
         self::assertNull($updated->fastModel());
+        self::assertSame(ReasoningModeEnum::Minimal, $updated->defaultModelReasoning());
+        self::assertSame(ReasoningModeEnum::Minimal, $updated->fastModelReasoning());
         self::assertNull($updated->description());
         self::assertSame($billingBefore, $updated->billing());
         self::assertFalse($this->repository->activatedWasLocked);
@@ -724,6 +744,8 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
         ?string $apiToken = null,
         ?bool $isActivated = null,
         ?string $endpointUrl = null,
+        ?ReasoningModeEnum $defaultModelReasoning = null,
+        ?ReasoningModeEnum $fastModelReasoning = null,
         bool $removeApiToken = false,
         ?Billing $billing = null,
         ?array $sentFields = null,
@@ -735,6 +757,8 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
             apiToken: $apiToken !== null ? new ApiToken($apiToken) : null,
             defaultModel: $aiProvider->defaultModel(),
             fastModel: $aiProvider->fastModel(),
+            defaultModelReasoning: $defaultModelReasoning ?? $aiProvider->defaultModelReasoning(),
+            fastModelReasoning: $fastModelReasoning ?? $aiProvider->fastModelReasoning(),
             description: $aiProvider->description(),
             isActivated: $isActivated ?? $aiProvider->isActivated(),
             updatedBy: 1,

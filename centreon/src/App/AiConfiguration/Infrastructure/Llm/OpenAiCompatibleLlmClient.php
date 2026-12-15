@@ -26,6 +26,7 @@ namespace App\AiConfiguration\Infrastructure\Llm;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
@@ -33,8 +34,10 @@ use App\AiConfiguration\Domain\Llm\LlmModelTierEnum;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
 use App\AiConfiguration\Domain\Llm\LlmUsage;
+use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TimeoutExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -45,7 +48,8 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  * Client for the OpenAI chat completions API and compatible providers
  * (OpenAI, Mistral, Ollama, vLLM, LiteLLM, ...).
  *
- * A model's reasoning is never part of the answer: the separate `reasoning`
+ * A model set to reason minimally is sent the lowest `reasoning_effort` it
+ * accepts. Its reasoning is never part of the answer: the separate `reasoning`
  * or `reasoning_content` fields and the typed thinking parts are ignored, and a
  * leading <think> block is dropped.
  */
@@ -54,6 +58,8 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
     /** A refusal is shown up to this length: the provider decides its size. */
     private const REFUSAL_MAX_LENGTH = 500;
     private const TIMEOUT_SECONDS = 120;
+
+    private ReasoningNegotiator $reasoningNegotiator;
 
     public function __construct(
         private HttpClientInterface $httpClient,
@@ -68,12 +74,23 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
         // OpenAI's recent models require 'max_completion_tokens' over 'max_tokens'
         private string $maxTokensField = 'max_tokens',
         private LoggerInterface $logger = new NullLogger(),
+        private ReasoningModeEnum $defaultModelReasoning = ReasoningModeEnum::Minimal,
+        // without a fast model, the default model serves the fast tier with its own setting
+        private ReasoningModeEnum $fastModelReasoning = ReasoningModeEnum::Minimal,
+        // remembers which reasoning setting each model accepts
+        CacheItemPoolInterface $cache = new ArrayAdapter(),
     ) {
+        $this->reasoningNegotiator = new ReasoningNegotiator(
+            $cache,
+            $logger,
+            'openai_compatible ' . $this->chatCompletionsUrl(),
+            ReasoningCandidate::reasoningEffort(),
+        );
     }
 
     public function complete(LlmRequest $request): LlmResponse
     {
-        $response = $this->send($request, stream: false);
+        [$response, $reasoning, $reasoningMode] = $this->send($request, stream: false);
         $data = $this->decodeOrFail($response, $this->timeoutFor($request));
 
         $choice = ProviderPayload::array(ProviderPayload::array($data['choices'] ?? null)[0] ?? null);
@@ -97,14 +114,17 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
             ),
             truncated: $finishReason === 'length',
             refusal: $this->refusalOf(ProviderPayload::string($message['refusal'] ?? null) ?? '', $finishReason),
+            reasoning: $reasoning?->label,
+            maxTokens: ReasoningNegotiator::maxTokensFor($request->maxTokens, $reasoning),
+            reasoningMode: $reasoningMode,
         );
     }
 
     public function stream(LlmRequest $request): \Generator
     {
         $timeout = $this->timeoutFor($request);
-        // a rejected request comes with the status, before any chunk
-        $response = $this->send($request, stream: true);
+        // a rejected reasoning setting comes with the status, before any chunk
+        [$response, $reasoning, $reasoningMode] = $this->send($request, stream: true);
 
         $parser = new ServerSentEventParser();
         $thinkBlockFilter = new ThinkBlockFilter();
@@ -180,6 +200,9 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
             new LlmUsage($inputTokens, $outputTokens),
             $truncated,
             $this->refusalOf($refusal, $finishReason),
+            $reasoning?->label,
+            ReasoningNegotiator::maxTokensFor($request->maxTokens, $reasoning),
+            $reasoningMode,
         );
     }
 
@@ -297,21 +320,45 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
     }
 
     /**
+     * Send the request, with the reasoning setting the model accepts when it is set to
+     * reason minimally.
+     *
      * @throws LlmRequestFailedException when the request fails or the provider answers with an error status
+     *
+     * @return array{ResponseInterface, ReasoningCandidate|null, ReasoningModeEnum} the successful
+     *                                                                              response, the
+     *                                                                              reasoning setting it
+     *                                                                              was sent with, and
+     *                                                                              the mode of the model
      */
-    private function send(LlmRequest $request, bool $stream): ResponseInterface
+    private function send(LlmRequest $request, bool $stream): array
     {
-        $response = $this->sendRequest($request, $stream);
-        $this->assertSuccessful($response, $this->timeoutFor($request));
+        $model = $request->model ?? $this->resolveTierModel($request->tier);
+        $mode = $this->resolveReasoning($request, $model);
 
-        return $response;
+        [$response, $reasoning] = $this->reasoningNegotiator->send(
+            $model,
+            $mode,
+            function (?ReasoningCandidate $reasoning) use ($request, $model, $stream): ResponseInterface {
+                $response = $this->sendRequest($request, $model, $reasoning, $stream);
+                $this->assertSuccessful($response, $this->timeoutFor($request));
+
+                return $response;
+            },
+        );
+
+        return [$response, $reasoning, $mode];
     }
 
     /**
      * @throws LlmRequestFailedException when the request can not be sent
      */
-    private function sendRequest(LlmRequest $request, bool $stream): ResponseInterface
-    {
+    private function sendRequest(
+        LlmRequest $request,
+        ModelName $model,
+        ?ReasoningCandidate $reasoning,
+        bool $stream,
+    ): ResponseInterface {
         $messages = array_map(
             static fn (LlmMessage $message): array => [
                 'content' => $message->content,
@@ -324,9 +371,10 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
         }
 
         $payload = [
-            $this->maxTokensField => $request->maxTokens,
+            $this->maxTokensField => ReasoningNegotiator::maxTokensFor($request->maxTokens, $reasoning),
             'messages' => $messages,
-            'model' => ($request->model ?? $this->resolveTierModel($request->tier))->value,
+            'model' => $model->value,
+            ...($reasoning instanceof ReasoningCandidate ? $reasoning->payload : []),
         ];
         if ($stream) {
             $payload['stream'] = true;
@@ -360,6 +408,24 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
             LlmModelTierEnum::Default => $this->defaultModel,
             LlmModelTierEnum::Fast => $this->fastModel ?? $this->defaultModel,
         };
+    }
+
+    /**
+     * The setting of the tier the model serves; a model named by the request that
+     * serves neither tier gets the setting of the default model.
+     */
+    private function resolveReasoning(LlmRequest $request, ModelName $model): ReasoningModeEnum
+    {
+        if (! $this->fastModel instanceof ModelName) {
+            return $this->defaultModelReasoning;
+        }
+
+        $servesFastTier = $request->model instanceof ModelName
+            ? $model->value === $this->fastModel->value
+                && ($model->value !== $this->defaultModel->value || $request->tier === LlmModelTierEnum::Fast)
+            : $request->tier === LlmModelTierEnum::Fast;
+
+        return $servesFastTier ? $this->fastModelReasoning : $this->defaultModelReasoning;
     }
 
     /**

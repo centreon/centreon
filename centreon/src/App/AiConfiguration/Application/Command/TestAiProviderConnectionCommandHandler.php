@@ -50,8 +50,8 @@ final readonly class TestAiProviderConnectionCommandHandler
 
     /**
      * @throws AiProviderNotFoundException when the provider to reuse does not exist
-     * @throws InvalidAiProviderConfigurationException when the endpoint is not acceptable for the type
      * @throws ApiTokenUnavailableException when the stored token can not be read from the vault
+     * @throws InvalidAiProviderConfigurationException when the endpoint is not acceptable for the type
      * @throws LlmConfigurationException
      */
     public function __invoke(TestAiProviderConnectionCommand $command): TestAiProviderResult
@@ -76,7 +76,13 @@ final readonly class TestAiProviderConnectionCommandHandler
             );
         }
 
-        $spec = new ConnectionSpec($command->type, $command->endpointUrl, $storedApiToken, $command->model);
+        $spec = new ConnectionSpec(
+            $command->type,
+            $command->endpointUrl,
+            $storedApiToken,
+            $command->model,
+            $command->modelReasoning,
+        );
 
         try {
             // a refusal still proves the connection works: the provider answered

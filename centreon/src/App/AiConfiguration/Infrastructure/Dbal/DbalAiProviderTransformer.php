@@ -33,6 +33,7 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\Currency;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\SpendLimit;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\TierPricing;
@@ -57,6 +58,8 @@ final readonly class DbalAiProviderTransformer implements TransformerInterface
          *   api_token?: string|null,
          *   default_model: string,
          *   fast_model?: string|null,
+         *   default_model_reasoning?: string|null,
+         *   fast_model_reasoning?: string|null,
          *   currency?: string|null,
          *   pricing?: array{default: array{input: float, output: float}, fast?: array{input: float, output: float}|null}|null,
          *   limits?: array{daily?: float|null, monthly?: float|null}|null
@@ -88,7 +91,38 @@ final readonly class DbalAiProviderTransformer implements TransformerInterface
                 pricing: $this->transformPricing($configuration['pricing'] ?? null),
                 limit: $this->transformLimit($configuration['limits'] ?? null),
             ),
+            defaultModelReasoning: $this->transformReasoning($configuration, 'default_model_reasoning', $from['ap_id']),
+            fastModelReasoning: $this->transformReasoning($configuration, 'fast_model_reasoning', $from['ap_id']),
         );
+    }
+
+    /**
+     * A provider saved before the setting existed reasons minimally. An unknown value
+     * fails like an unknown type: read as another value, it would be overwritten on
+     * the next save.
+     *
+     * @param array<string, mixed> $configuration
+     *
+     * @throws \UnexpectedValueException when the stored value is not a reasoning mode
+     */
+    private function transformReasoning(array $configuration, string $key, int|string $providerId): ReasoningModeEnum
+    {
+        $reasoning = $configuration[$key] ?? null;
+        if ($reasoning === null) {
+            return ReasoningModeEnum::Minimal;
+        }
+
+        $mode = is_string($reasoning) ? ReasoningModeEnum::tryFrom($reasoning) : null;
+        if (! $mode instanceof ReasoningModeEnum) {
+            throw new \UnexpectedValueException(sprintf(
+                'The AI provider %s has an unknown %s: %s',
+                $providerId,
+                $key,
+                json_encode($reasoning, \JSON_THROW_ON_ERROR)
+            ));
+        }
+
+        return $mode;
     }
 
     /**

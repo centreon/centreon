@@ -24802,6 +24802,22 @@ msgid "e.g. claude-haiku-5-5, mistral-small-latest, gpt-6-luna — defaults to t
 msgstr "ex. claude-haiku-5-5, mistral-small-latest, gpt-6-luna — le modèle par défaut est utilisé si vide"
 
 #: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Reasoning"
+msgstr "Raisonnement"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "As little as the model allows"
+msgstr "Aussi peu que le modèle le permet"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Model default"
+msgstr "Par défaut du modèle"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Reasoning makes answers slower and costlier, and can use up the answer budget. Keep it minimal unless the model needs it."
+msgstr "Le raisonnement rend les réponses plus lentes et plus coûteuses, et peut épuiser le budget de réponse. Gardez-le au minimum sauf si le modèle en a besoin."
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
 msgid "Connection"
 msgstr "Connexion"
 
@@ -25009,6 +25025,34 @@ msgstr "Connexion réussie"
 #: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
 msgid "Connection successful ({{model}})"
 msgstr "Connexion réussie ({{model}})"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Connection successful (reasoning: {{reasoning}})"
+msgstr "Connexion réussie (raisonnement : {{reasoning}})"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Connection successful ({{model}}, reasoning: {{reasoning}})"
+msgstr "Connexion réussie ({{model}}, raisonnement : {{reasoning}})"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "The model accepts no setting that turns its reasoning down: if it reasons, it does as much as by default."
+msgstr "Le modèle n'accepte aucun réglage qui réduit son raisonnement : s'il raisonne, il le fait autant que par défaut."
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "The model used its whole answer budget without writing anything, most likely reasoning: the AI features may get no answer from it."
+msgstr "Le modèle a utilisé tout son budget de réponse sans rien écrire, probablement en raisonnant : les fonctionnalités d'IA risquent de ne pas en obtenir de réponse."
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "The model answered with nothing: the AI features may get no answer from it. Try again, or choose another model."
+msgstr "Le modèle a répondu sans rien écrire : les fonctionnalités d'IA risquent de ne pas en obtenir de réponse. Réessayez, ou choisissez un autre modèle."
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "The provider refused to answer: {{reason}}. The AI features would fail the same way: check its content filter, or choose another model."
+msgstr "Le fournisseur a refusé de répondre : {{reason}}. Les fonctionnalités d'IA échoueraient de la même façon : vérifiez son filtre de contenu, ou choisissez un autre modèle."
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "The test reported something this page does not know: reload the page."
+msgstr "Le test a signalé quelque chose que cette page ne connaît pas : rechargez la page."
 
 #: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
 msgid "Connection failed"

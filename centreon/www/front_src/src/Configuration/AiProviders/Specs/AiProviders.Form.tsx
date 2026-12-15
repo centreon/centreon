@@ -27,6 +27,12 @@ import {
   labelAwsRegion,
   labelBedrock,
   labelConnectionSucceededWithModel,
+  labelConnectionSucceededWithModelAndReasoning,
+  labelConnectionSucceededWithReasoning,
+  labelConnectionWarningEmptyAnswer,
+  labelConnectionWarningNoReasoningSetting,
+  labelConnectionWarningRefused,
+  labelConnectionWarningUnknown,
   labelCurrency,
   labelCurrencyChangeResetsUsage,
   labelCurrencyRequired,
@@ -43,11 +49,14 @@ import {
   labelOpenAiCompatible,
   labelPricesFilled,
   labelPricingRequiredForLimit,
+  labelReasoningModelDefault,
   labelTestConnection,
   labelUnreadableAnswer
 } from '../translatedLabels';
 import {
+  defaultReasoningTestId,
   endpointUrlTestId,
+  fastReasoningTestId,
   getApiToken,
   getCustomInput,
   getName,
@@ -59,9 +68,11 @@ import {
   queryAllInPanel,
   replaceValue,
   save,
+  selectReasoning,
   selectType
 } from './helpers';
 import {
+  connectionTestResponse,
   discoveredModelsResponse,
   getAiProviderResponse,
   getProvidersCountResponse,
@@ -130,6 +141,10 @@ export default (): void => {
       await expectValue(labelDefaultModel, 'claude-sonnet-5-5');
       await expectValue(labelFastModel, 'claude-haiku-5-5');
 
+      // both models reason as little as they allow by default
+      await expectValue(defaultReasoningTestId, 'minimal');
+      await expectValue(fastReasoningTestId, 'minimal');
+
       await userEvent.type(await getApiToken(), 'a-very-secret-token');
 
       await save();
@@ -137,6 +152,8 @@ export default (): void => {
       const { request } = await waitForRequest('@createAiProvider');
       const body = request.body as Payload;
 
+      expect(body.default_model_reasoning).toBe('minimal');
+      expect(body.fast_model_reasoning).toBe('minimal');
       expect(body.name).toBe('Anthropic test');
       expect(body.type).toBe('anthropic');
       expect(body.api_token).toBe('a-very-secret-token');
@@ -547,6 +564,328 @@ export default (): void => {
       await replaceValue(await getCustomInput(labelDefaultModel), 'other');
 
       await waitFor(() => expect(screen.queryByText(success)).toBeNull());
+    });
+
+    it('sends the reasoning settings chosen for a new provider', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+      await userEvent.type(await getApiToken(), 'a-very-secret-token');
+
+      await selectReasoning(defaultReasoningTestId, labelReasoningModelDefault);
+      await selectReasoning(fastReasoningTestId, labelReasoningModelDefault);
+
+      await expectValue(defaultReasoningTestId, 'default');
+      await expectValue(fastReasoningTestId, 'default');
+
+      await save();
+
+      const { request } = await waitForRequest('@createAiProvider');
+      const body = request.body as Payload;
+
+      expect(body.default_model_reasoning).toBe('default');
+      expect(body.fast_model_reasoning).toBe('default');
+    });
+
+    it('shows the stored reasoning settings and sends the changed one when a provider is updated', async () => {
+      await openProvider({
+        aiProvider: {
+          ...getAiProviderResponse(),
+          default_model_reasoning: 'default',
+          fast_model: 'claude-haiku-4-5',
+          fast_model_reasoning: 'minimal'
+        }
+      });
+
+      await expectValue(defaultReasoningTestId, 'default');
+      await expectValue(fastReasoningTestId, 'minimal');
+
+      await selectReasoning(fastReasoningTestId, labelReasoningModelDefault);
+      await expectValue(fastReasoningTestId, 'default');
+
+      await save();
+
+      const { request } = await waitForRequest('@updateAiProvider');
+      const body = request.body as Payload;
+
+      expect(body.default_model_reasoning).toBe('default');
+      expect(body.fast_model_reasoning).toBe('default');
+    });
+
+    it('offers the fast model reasoning setting only when a fast model is set', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+
+      // the fast model is prefilled for curated providers
+      await expectValue(labelFastModel, 'claude-haiku-5-5');
+      expect(await queryAllInPanel(fastReasoningTestId)).toHaveLength(1);
+
+      // without a fast model, the default model's setting applies
+      await userEvent.clear(await getCustomInput(labelFastModel));
+
+      await waitFor(async () =>
+        expect(await queryAllInPanel(fastReasoningTestId)).toHaveLength(0)
+      );
+      expect(await queryAllInPanel(defaultReasoningTestId)).toHaveLength(1);
+
+      await userEvent.type(await getCustomInput(labelFastModel), 'other');
+
+      await waitFor(async () =>
+        expect(await queryAllInPanel(fastReasoningTestId)).toHaveLength(1)
+      );
+    });
+
+    it('sends the reasoning setting with the connection test and shows the reasoning applied', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+      await userEvent.type(await getApiToken(), 'a-very-secret-token');
+
+      interceptAPIRequest({
+        alias: 'testConnectionWithReasoning',
+        method: Method.POST,
+        path: `**${testConnectionEndpoint}`,
+        response: {
+          ...connectionTestResponse,
+          reasoning: 'reasoning_effort: low'
+        }
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+      );
+      await userEvent.click(screen.getByTestId(labelTestConnection));
+
+      const { request } = await waitForRequest('@testConnectionWithReasoning');
+
+      expect((request.body as Payload).default_model_reasoning).toBe('minimal');
+
+      const success = labelConnectionSucceededWithModelAndReasoning
+        .replace('{{model}}', 'claude-sonnet-5-5')
+        .replace('{{reasoning}}', 'reasoning_effort: low');
+
+      expect(await screen.findByText(success)).toBeVisible();
+
+      // the result only holds for the reasoning setting it was obtained with
+      await selectReasoning(defaultReasoningTestId, labelReasoningModelDefault);
+
+      await waitFor(() => expect(screen.queryByText(success)).toBeNull());
+
+      await userEvent.click(screen.getByTestId(labelTestConnection));
+
+      const { request: secondRequest } = await waitForRequest(
+        '@testConnectionWithReasoning'
+      );
+
+      expect((secondRequest.body as Payload).default_model_reasoning).toBe(
+        'default'
+      );
+    });
+
+    it('notes, under a successful connection test, that the model accepted no setting to reason less', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+      await userEvent.type(await getApiToken(), 'a-very-secret-token');
+
+      interceptAPIRequest({
+        alias: 'testConnectionWithWarning',
+        method: Method.POST,
+        path: `**${testConnectionEndpoint}`,
+        response: {
+          ...connectionTestResponse,
+          warning: 'no_reasoning_setting'
+        }
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+      );
+      await userEvent.click(screen.getByTestId(labelTestConnection));
+      await waitForRequest('@testConnectionWithWarning');
+
+      expect(
+        await screen.findByText(
+          labelConnectionSucceededWithModel.replace(
+            '{{model}}',
+            'claude-sonnet-5-5'
+          )
+        )
+      ).toBeVisible();
+      expect(
+        screen.getByText(labelConnectionWarningNoReasoningSetting)
+      ).toBeVisible();
+      // a note, not a warning: most often a model that does not reason
+      const note = screen.getByTestId('connectionTestWarning');
+
+      expect(within(note).getByTestId('InfoOutlinedIcon')).toBeInTheDocument();
+      expect(within(note).queryByTestId('WarningIcon')).toBeNull();
+    });
+
+    it('shows the refusal reason with a single period, whether or not it ends with one', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+      await userEvent.type(await getApiToken(), 'a-very-secret-token');
+
+      for (const [reason, shown] of [
+        ['Request blocked', 'Request blocked'],
+        ['Blocked by policy v1.2.', 'Blocked by policy v1.2']
+      ]) {
+        interceptAPIRequest({
+          alias: 'testConnectionRefusedReason',
+          method: Method.POST,
+          path: `**${testConnectionEndpoint}`,
+          response: {
+            ...connectionTestResponse,
+            message: reason,
+            warning: 'refused'
+          }
+        });
+
+        await waitFor(() =>
+          expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+        );
+        await userEvent.click(screen.getByTestId(labelTestConnection));
+        await waitForRequest('@testConnectionRefusedReason');
+
+        await waitFor(() =>
+          expect(screen.getByTestId('connectionTestWarning')).toHaveTextContent(
+            labelConnectionWarningRefused.replace('{{reason}}', shown)
+          )
+        );
+      }
+    });
+
+    it('warns, under a successful connection test, about an answer the AI features would reject', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+      await userEvent.type(await getApiToken(), 'a-very-secret-token');
+
+      interceptAPIRequest({
+        alias: 'testConnectionRefused',
+        method: Method.POST,
+        path: `**${testConnectionEndpoint}`,
+        response: {
+          ...connectionTestResponse,
+          message: 'the answer was blocked by a content filter.',
+          warning: 'refused'
+        }
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+      );
+      await userEvent.click(screen.getByTestId(labelTestConnection));
+      await waitForRequest('@testConnectionRefused');
+
+      const warning = await screen.findByTestId('connectionTestWarning');
+
+      expect(warning).toHaveTextContent(
+        labelConnectionWarningRefused.replace(
+          '{{reason}}',
+          'the answer was blocked by a content filter'
+        )
+      );
+      expect(within(warning).getByTestId('WarningIcon')).toBeInTheDocument();
+
+      interceptAPIRequest({
+        alias: 'testConnectionEmptyAnswer',
+        method: Method.POST,
+        path: `**${testConnectionEndpoint}`,
+        response: { ...connectionTestResponse, warning: 'empty_answer' }
+      });
+      await userEvent.click(screen.getByTestId(labelTestConnection));
+      await waitForRequest('@testConnectionEmptyAnswer');
+
+      expect(
+        await screen.findByText(labelConnectionWarningEmptyAnswer)
+      ).toBeVisible();
+      expect(
+        within(screen.getByTestId('connectionTestWarning')).getByTestId(
+          'WarningIcon'
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('notes a warning code it does not know, the connection still showing as successful', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+      await userEvent.type(await getApiToken(), 'a-very-secret-token');
+
+      interceptAPIRequest({
+        alias: 'testConnectionWithUnknownWarning',
+        method: Method.POST,
+        path: `**${testConnectionEndpoint}`,
+        response: { ...connectionTestResponse, warning: 'something_new' }
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+      );
+      await userEvent.click(screen.getByTestId(labelTestConnection));
+      await waitForRequest('@testConnectionWithUnknownWarning');
+
+      expect(
+        await screen.findByText(
+          labelConnectionSucceededWithModel.replace(
+            '{{model}}',
+            'claude-sonnet-5-5'
+          )
+        )
+      ).toBeVisible();
+      expect(screen.getByText(labelConnectionWarningUnknown)).toBeVisible();
+    });
+
+    it('shows no warning under a plain successful connection test', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+      await userEvent.type(await getApiToken(), 'a-very-secret-token');
+
+      await waitFor(() =>
+        expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+      );
+      await userEvent.click(screen.getByTestId(labelTestConnection));
+
+      expect(
+        await screen.findByText(
+          labelConnectionSucceededWithModel.replace(
+            '{{model}}',
+            'claude-sonnet-5-5'
+          )
+        )
+      ).toBeVisible();
+      expect(
+        screen.queryByTestId('connectionTestWarning')
+      ).not.toBeInTheDocument();
+    });
+
+    it('shows the reasoning applied when the provider does not name the model that answered', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+      await userEvent.type(await getApiToken(), 'a-very-secret-token');
+
+      interceptAPIRequest({
+        alias: 'testConnectionWithoutModel',
+        method: Method.POST,
+        path: `**${testConnectionEndpoint}`,
+        response: {
+          ...connectionTestResponse,
+          model: null,
+          reasoning: 'thinking: disabled'
+        }
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+      );
+      await userEvent.click(screen.getByTestId(labelTestConnection));
+      await waitForRequest('@testConnectionWithoutModel');
+
+      expect(
+        await screen.findByText(
+          labelConnectionSucceededWithReasoning.replace(
+            '{{reasoning}}',
+            'thinking: disabled'
+          )
+        )
+      ).toBeVisible();
     });
 
     it('shows why the prices could not be fetched', async () => {

@@ -59,6 +59,61 @@ final class UpdateAiProviderProcessorTest extends AiProviderApiTestCase
         self::assertArrayNotHasKey('api_token', $response->toArray());
     }
 
+    public function testPatchChangesOnlyTheGivenReasoningSetting(): void
+    {
+        $this->login();
+
+        $id = $this->createProvider('Anthropic production');
+
+        $this->request('PATCH', self::ENDPOINT . '/' . $id, [
+            'headers' => ['Content-Type' => 'application/merge-patch+json'],
+            'json' => ['fast_model_reasoning' => 'default'],
+        ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertJsonContains(['default_model_reasoning' => 'minimal', 'fast_model_reasoning' => 'default']);
+
+        $this->request('PATCH', self::ENDPOINT . '/' . $id, [
+            'headers' => ['Content-Type' => 'application/merge-patch+json'],
+            'json' => ['default_model_reasoning' => 'default', 'fast_model_reasoning' => 'default'],
+        ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertJsonContains(['default_model_reasoning' => 'default', 'fast_model_reasoning' => 'default']);
+
+        // a PATCH without the settings keeps them, rather than resetting them to minimal
+        $this->request('PATCH', self::ENDPOINT . '/' . $id, [
+            'headers' => ['Content-Type' => 'application/merge-patch+json'],
+            'json' => ['name' => 'Anthropic renamed'],
+        ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertJsonContains(['default_model_reasoning' => 'default', 'fast_model_reasoning' => 'default']);
+
+        $this->request('GET', self::ENDPOINT . '/' . $id);
+
+        self::assertResponseIsSuccessful();
+        self::assertJsonContains([
+            'name' => 'Anthropic renamed',
+            'default_model_reasoning' => 'default',
+            'fast_model_reasoning' => 'default',
+        ]);
+    }
+
+    public function testPatchWithAnUnknownReasoningSettingIsRejected(): void
+    {
+        $this->login();
+
+        $id = $this->createProvider('Anthropic production');
+
+        $response = $this->request('PATCH', self::ENDPOINT . '/' . $id, [
+            'headers' => ['Content-Type' => 'application/merge-patch+json'],
+            'json' => ['default_model_reasoning' => 'high'],
+        ]);
+
+        self::assertContains($response->getStatusCode(), [400, 422]);
+    }
+
     public function testPatchCuratedProviderIgnoresCustomEndpoint(): void
     {
         $this->login();
@@ -309,6 +364,8 @@ final class UpdateAiProviderProcessorTest extends AiProviderApiTestCase
                 'api_token' => 'a-very-secret-token',
                 'default_model' => 'claude-sonnet-4-6',
                 'fast_model' => 'claude-haiku-4-5',
+                'default_model_reasoning' => 'default',
+                'fast_model_reasoning' => 'default',
                 'description' => 'The production provider',
                 'is_activated' => true,
                 'currency' => 'EUR',
@@ -339,6 +396,8 @@ final class UpdateAiProviderProcessorTest extends AiProviderApiTestCase
             'endpoint_url' => 'https://api.anthropic.com',
             'default_model' => 'claude-sonnet-4-6',
             'fast_model' => 'claude-haiku-4-5',
+            'default_model_reasoning' => 'default',
+            'fast_model_reasoning' => 'default',
             'description' => 'The production provider',
             'is_activated' => $isActivated,
             'has_api_token' => true,

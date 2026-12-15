@@ -39,6 +39,8 @@ final readonly class SentAiProviderFields
         'endpointUrl' => UpdatableAiProviderFieldEnum::EndpointUrl,
         'defaultModel' => UpdatableAiProviderFieldEnum::DefaultModel,
         'fastModel' => UpdatableAiProviderFieldEnum::FastModel,
+        'defaultModelReasoning' => UpdatableAiProviderFieldEnum::DefaultModelReasoning,
+        'fastModelReasoning' => UpdatableAiProviderFieldEnum::FastModelReasoning,
         'description' => UpdatableAiProviderFieldEnum::Description,
         'isActivated' => UpdatableAiProviderFieldEnum::IsActivated,
         'currency' => UpdatableAiProviderFieldEnum::Billing,

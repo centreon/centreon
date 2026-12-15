@@ -34,6 +34,8 @@ enum UpdatableAiProviderFieldEnum
     case EndpointUrl;
     case DefaultModel;
     case FastModel;
+    case DefaultModelReasoning;
+    case FastModelReasoning;
     case Description;
     case IsActivated;
 
