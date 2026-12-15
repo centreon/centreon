@@ -28,8 +28,8 @@ export const useFormInputs = (): FormInputs => {
   const { t } = useTranslation();
   const { canCommentHosts, canCommentServices } = usePermissions();
 
-  // One group, its title only for assistive technologies: the medium modal
-  // holds a single column of fields, without visible sections.
+  // One group, its title only for assistive technologies: the panel holds a
+  // single column of fields, without visible sections.
   const group = t(labelComment);
 
   // A user commenting only hosts, or only services, is not offered the other kind.

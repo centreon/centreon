@@ -25,6 +25,8 @@ export const labelCommentTooLong =
   'The comment must be {{max}} characters at most';
 export const labelDiscard = 'Discard';
 export const labelKeepEditing = 'Keep editing';
+export const labelSave = 'Save';
+export const labelClose = 'Close';
 export const labelRetry = 'Retry';
 export const labelServerUnreachable =
   'The server could not be reached: check your connection and try again';

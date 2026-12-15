@@ -13,7 +13,7 @@ import { getActionableRows } from '../../shared/utils';
 import {
   cancelDialogAtom,
   filterAtoms,
-  isAddModalOpenAtom,
+  isAddFormOpenAtom,
   selectedDowntimesAtom
 } from '../atoms';
 import { downtimesQueryKey } from '../hooks/useDowntimes';
@@ -44,7 +44,7 @@ const ActionsBar = ({ rows }: Props): JSX.Element => {
 
   const selectedDowntimes = useAtomValue(selectedDowntimesAtom);
   const openCancelDialog = useSetAtom(cancelDialogAtom);
-  const setIsAddModalOpen = useSetAtom(isAddModalOpenAtom);
+  const setIsAddFormOpen = useSetAtom(isAddFormOpenAtom);
 
   // As the downtimes are now: still active, and of a kind of resource the
   // user may schedule downtimes on.
@@ -61,7 +61,7 @@ const ActionsBar = ({ rows }: Props): JSX.Element => {
           data-testid="add-downtime"
           icon={<Add />}
           iconVariant="start"
-          onClick={() => setIsAddModalOpen(true)}
+          onClick={() => setIsAddFormOpen(true)}
           size="medium"
         >
           {t(labelAdd)}

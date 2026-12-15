@@ -12,9 +12,11 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import PublishedActions from '../../shared/Form/PublishedActions';
 import {
   addFormResourcesAtom,
-  closeAddModalAtom,
+  closeAddFormAtom,
+  downtimeFormActionsAtom,
   isDowntimeFormDirtyAtom
 } from '../atoms';
 import { useAddDowntimes } from '../hooks/useAddDowntimes';
@@ -29,9 +31,20 @@ import {
   toDurationInput,
   toFieldViolations
 } from '../utils';
-import Buttons from './Buttons';
 import { useFormInputs } from './useFormInputs';
 import { useValidationSchema } from './useValidationSchema';
+
+// The form opens filled in, and a deep link may name its resource already: it
+// can be sent as it opens.
+const Actions = (): JSX.Element => (
+  <PublishedActions
+    atoms={{
+      formActionsAtom: downtimeFormActionsAtom,
+      isDirtyAtom: isDowntimeFormDirtyAtom
+    }}
+    requiresChange={false}
+  />
+);
 
 interface InitialValuesParameters {
   alias: string;
@@ -68,14 +81,14 @@ const getInitialValues = ({
   };
 };
 
-// Mounted only while the modal is open, so that each opening starts from
+// Mounted only while the panel is open, so that each opening starts from
 // now. The initial values are read once, Formik resetting the form whenever
 // they change, but for the platform defaults: a deep link may open the form
 // before they arrive.
 const AddDowntimeForm = (): JSX.Element => {
   const { t } = useTranslation();
   const { showErrorMessage, showSuccessMessage } = useSnackbar();
-  const closeModal = useSetAtom(closeAddModalAtom);
+  const closeForm = useSetAtom(closeAddFormAtom);
   const resources = useAtomValue(addFormResourcesAtom);
   const defaults = useAtomValue(downtimeAtom);
   const isDirty = useAtomValue(isDowntimeFormDirtyAtom);
@@ -135,12 +148,12 @@ const AddDowntimeForm = (): JSX.Element => {
     }
 
     showSuccessMessage(t(labelDowntimeRequested));
-    closeModal();
+    closeForm();
   };
 
   return (
     <Form<DowntimeFormValues>
-      Buttons={Buttons}
+      Buttons={Actions}
       groups={groups}
       initialValues={initialValues}
       inputs={inputs}

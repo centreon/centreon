@@ -1,6 +1,7 @@
 import { atom } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
 
+import type { FormActions } from '../shared/Form/FormPanel';
 import type { BatchActionDialogState } from '../shared/Listing/BatchActionDialog';
 import type {
   Comment,
@@ -43,18 +44,20 @@ export const deleteDialogAtom = atom<BatchActionDialogState<Comment>>({
   isOpen: false,
   items: []
 });
-export const isAddModalOpenAtom = atom(false);
+export const isAddFormOpenAtom = atom(false);
 // Whether the comment being written holds something a close would lose.
 export const isCommentFormDirtyAtom = atom(false);
 export const isDiscardConfirmationOpenAtom = atom(false);
+// Published by the form for the save action of the panel header.
+export const commentFormActionsAtom = atom<FormActions | null>(null);
 
 // The resources the add form opens on: none, or the one a deep link names.
 export const addFormResourcesAtom = atom<
   Pick<CommentFormValues, 'hosts' | 'services'>
 >({ hosts: [], services: [] });
 
-export const closeAddModalAtom = atom(null, (_get, set) => {
-  set(isAddModalOpenAtom, false);
+export const closeAddFormAtom = atom(null, (_get, set) => {
+  set(isAddFormOpenAtom, false);
   set(isDiscardConfirmationOpenAtom, false);
   set(addFormResourcesAtom, { hosts: [], services: [] });
 });

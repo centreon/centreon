@@ -13,7 +13,7 @@ import { getActionableRows } from '../../shared/utils';
 import {
   deleteDialogAtom,
   filterAtoms,
-  isAddModalOpenAtom,
+  isAddFormOpenAtom,
   selectedCommentsAtom
 } from '../atoms';
 import { commentsQueryKey } from '../hooks/useComments';
@@ -43,7 +43,7 @@ const ActionsBar = ({ rows }: Props): JSX.Element => {
 
   const selectedComments = useAtomValue(selectedCommentsAtom);
   const openDeleteDialog = useSetAtom(deleteDialogAtom);
-  const setIsAddModalOpen = useSetAtom(isAddModalOpenAtom);
+  const setIsAddFormOpen = useSetAtom(isAddFormOpenAtom);
 
   // As the comments are now, of a kind of resource the user may comment.
   const deletableComments = getActionableRows({
@@ -59,7 +59,7 @@ const ActionsBar = ({ rows }: Props): JSX.Element => {
           data-testid="add-comment"
           icon={<Add />}
           iconVariant="start"
-          onClick={() => setIsAddModalOpen(true)}
+          onClick={() => setIsAddFormOpen(true)}
           size="medium"
         >
           {t(labelAdd)}

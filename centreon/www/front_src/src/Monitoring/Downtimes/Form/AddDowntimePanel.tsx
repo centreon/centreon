@@ -1,34 +1,37 @@
-import FormModal from '../../shared/Form/FormModal';
+import FormPanel from '../../shared/Form/FormPanel';
 import {
-  closeAddModalAtom,
-  isAddModalOpenAtom,
+  closeAddFormAtom,
+  downtimeFormActionsAtom,
+  isAddFormOpenAtom,
   isDiscardConfirmationOpenAtom,
   isDowntimeFormDirtyAtom
 } from '../atoms';
 import {
   labelDiscardChangesDescription,
   labelDiscardChangesTitle,
-  labelNewDowntime
+  labelNewDowntime,
+  labelSchedule
 } from '../translatedLabels';
 import AddDowntimeForm from './AddDowntimeForm';
 
 const atoms = {
-  closeModalAtom: closeAddModalAtom,
+  closeAtom: closeAddFormAtom,
+  formActionsAtom: downtimeFormActionsAtom,
   isDirtyAtom: isDowntimeFormDirtyAtom,
   isDiscardConfirmationOpenAtom,
-  isOpenAtom: isAddModalOpenAtom
+  isOpenAtom: isAddFormOpenAtom
 };
 const labels = {
   discardDescription: labelDiscardChangesDescription,
   discardTitle: labelDiscardChangesTitle,
+  submit: labelSchedule,
   title: labelNewDowntime
 };
 
-// The large modal size of the design system: the form has three sections.
-const AddDowntimeModal = (): JSX.Element => (
-  <FormModal atoms={atoms} labels={labels} size="large">
+const AddDowntimePanel = (): JSX.Element => (
+  <FormPanel atoms={atoms} labels={labels} submitTestId="submit-downtime">
     <AddDowntimeForm />
-  </FormModal>
+  </FormPanel>
 );
 
-export default AddDowntimeModal;
+export default AddDowntimePanel;

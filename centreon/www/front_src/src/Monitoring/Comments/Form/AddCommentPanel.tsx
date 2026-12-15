@@ -4,12 +4,14 @@ import type { FormikHelpers } from 'formik';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 
-import FormModal from '../../shared/Form/FormModal';
+import FormPanel from '../../shared/Form/FormPanel';
+import PublishedActions from '../../shared/Form/PublishedActions';
 import { toResourcesPayload, toSingleLine } from '../../shared/utils';
 import {
   addFormResourcesAtom,
-  closeAddModalAtom,
-  isAddModalOpenAtom,
+  closeAddFormAtom,
+  commentFormActionsAtom,
+  isAddFormOpenAtom,
   isCommentFormDirtyAtom,
   isDiscardConfirmationOpenAtom
 } from '../atoms';
@@ -21,7 +23,6 @@ import {
   labelDiscardChangesDescription,
   labelDiscardChangesTitle
 } from '../translatedLabels';
-import Buttons from './Buttons';
 import { useFormInputs } from './useFormInputs';
 import { useValidationSchema } from './useValidationSchema';
 
@@ -33,10 +34,11 @@ const defaultValues: CommentFormValues = {
 };
 
 const atoms = {
-  closeModalAtom: closeAddModalAtom,
+  closeAtom: closeAddFormAtom,
+  formActionsAtom: commentFormActionsAtom,
   isDirtyAtom: isCommentFormDirtyAtom,
   isDiscardConfirmationOpenAtom,
-  isOpenAtom: isAddModalOpenAtom
+  isOpenAtom: isAddFormOpenAtom
 };
 const labels = {
   discardDescription: labelDiscardChangesDescription,
@@ -44,10 +46,12 @@ const labels = {
   title: labelAddComment
 };
 
-const AddCommentModal = (): JSX.Element => {
+const Actions = (): JSX.Element => <PublishedActions atoms={atoms} />;
+
+const AddCommentPanel = (): JSX.Element => {
   const { t } = useTranslation();
   const { showSuccessMessage } = useSnackbar();
-  const closeModal = useSetAtom(closeAddModalAtom);
+  const closeForm = useSetAtom(closeAddFormAtom);
   const addFormResources = useAtomValue(addFormResourcesAtom);
 
   const { groups, inputs } = useFormInputs();
@@ -73,21 +77,21 @@ const AddCommentModal = (): JSX.Element => {
     }
 
     showSuccessMessage(t(labelCommentAdditionRequested));
-    closeModal();
+    closeForm();
   };
 
   return (
-    <FormModal atoms={atoms} labels={labels} size="medium">
+    <FormPanel atoms={atoms} labels={labels} submitTestId="submit-comment">
       <Form<CommentFormValues>
-        Buttons={Buttons}
+        Buttons={Actions}
         groups={groups}
         initialValues={{ ...defaultValues, ...addFormResources }}
         inputs={inputs}
         submit={submit}
         validationSchema={validationSchema}
       />
-    </FormModal>
+    </FormPanel>
   );
 };
 
-export default AddCommentModal;
+export default AddCommentPanel;

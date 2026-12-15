@@ -8,9 +8,10 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { formPanelTestId } from '../../shared/Form/FormPanel';
 import {
   labelAdd,
-  labelCancel,
+  labelClose,
   labelComment,
   labelDiscard,
   labelHosts,
@@ -83,8 +84,11 @@ const typeDuration = async (value: string): Promise<void> => {
   await userEvent.type(field, value);
 };
 
+// The save action of the panel header.
 const getSubmitButton = (): HTMLElement =>
   screen.getByRole('button', { name: labelSchedule });
+
+const getPanel = (): HTMLElement => screen.getByTestId(formPanelTestId);
 
 const submit = async (): Promise<AddDowntimesPayload> => {
   await waitFor(() => {
@@ -429,7 +433,10 @@ export default () => {
         });
 
         expect(await screen.findByText(labelDurationPositive)).toBeVisible();
-        expect(getSubmitButton()).toBeDisabled();
+        // The header gets the form state once the form has rendered it.
+        await waitFor(() => {
+          expect(getSubmitButton()).toBeDisabled();
+        });
       }
     );
 
@@ -488,7 +495,7 @@ export default () => {
       await openForm();
 
       await userEvent.type(screen.getByLabelText(labelComment), ' and more');
-      await userEvent.keyboard('{Escape}');
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
 
       expect(
         await screen.findByText(labelDiscardChangesTitle)
@@ -500,10 +507,10 @@ export default () => {
       });
     });
 
-    it('closes untouched on cancel', async () => {
+    it('closes untouched without asking', async () => {
       await openForm();
 
-      await userEvent.click(screen.getByRole('button', { name: labelCancel }));
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
 
       await waitFor(() => {
         expect(screen.queryByText(labelNewDowntime)).not.toBeInTheDocument();
@@ -514,8 +521,7 @@ export default () => {
       initialize({ search: '?mode=add&host_id=10&name=web-01' });
 
       expect(await screen.findByText(labelNewDowntime)).toBeInTheDocument();
-      const dialog = screen.getByRole('dialog');
-      expect(within(dialog).getByText('web-01')).toBeInTheDocument();
+      expect(within(getPanel()).getByText('web-01')).toBeInTheDocument();
       // Read once: a reload does not open the form again.
       expect(window.location.search).toBe('');
 
@@ -544,9 +550,7 @@ export default () => {
         ).toHaveAttribute('aria-pressed', 'true');
       });
       expect(screen.getByLabelText(labelDuration)).toHaveValue(30);
-      expect(
-        within(screen.getByRole('dialog')).getByText('web-01')
-      ).toBeVisible();
+      expect(within(getPanel()).getByText('web-01')).toBeVisible();
 
       const payload = await submit();
       expect(payload.fixed).toBe(false);
@@ -699,9 +703,7 @@ export default () => {
       expect(await screen.findByText(labelNewDowntime)).toBeInTheDocument();
       const { request } = await waitForRequest('@resolveHost');
       expect(request.url.searchParams.get('id')).toBe('10');
-      expect(
-        await within(screen.getByRole('dialog')).findByText('web-01')
-      ).toBeInTheDocument();
+      expect(await within(getPanel()).findByText('web-01')).toBeInTheDocument();
       expect(screen.queryByText('evil')).not.toBeInTheDocument();
     });
 
@@ -710,9 +712,11 @@ export default () => {
       initialize({ search: '?mode=add&host_id=10', staleTime: 5_000 });
 
       expect(
-        await within(await screen.findByRole('dialog')).findByText('web-01')
+        await within(await screen.findByTestId(formPanelTestId)).findByText(
+          'web-01'
+        )
       ).toBeInTheDocument();
-      await userEvent.click(screen.getByRole('button', { name: labelCancel }));
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
       await waitFor(() => {
         expect(screen.queryByText(labelNewDowntime)).not.toBeInTheDocument();
       });

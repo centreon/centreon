@@ -16,10 +16,10 @@ import LoadFailure from '../shared/Listing/LoadFailure';
 import {
   filtersAtom,
   filtersVersionAtom,
-  isAddModalOpenAtom,
+  isAddFormOpenAtom,
   pageAtom
 } from './atoms';
-import AddDowntimeModal from './Form/AddDowntimeModal';
+import AddDowntimePanel from './Form/AddDowntimePanel';
 import { useDeepLinks } from './hooks/useDeepLinks';
 import { downtimesQueryKey, useDowntimes } from './hooks/useDowntimes';
 import { usePermissions } from './hooks/usePermissions';
@@ -43,7 +43,7 @@ const Page = (): JSX.Element => {
   const [filters, setFilters] = useAtom(filtersAtom);
   const setFiltersVersion = useSetAtom(filtersVersionAtom);
   const setPage = useSetAtom(pageAtom);
-  const setIsAddModalOpen = useSetAtom(isAddModalOpenAtom);
+  const setIsAddFormOpen = useSetAtom(isAddFormOpenAtom);
 
   // A filter link is applied first: the filters stored from an earlier visit,
   // which it replaces, are not asked for.
@@ -95,7 +95,7 @@ const Page = (): JSX.Element => {
               description: t(labelNoDowntimeDescription),
               title: t(labelNoDowntime)
             }}
-            onCreate={() => setIsAddModalOpen(true)}
+            onCreate={() => setIsAddFormOpen(true)}
           />
           <Button onClick={showPastDowntimes} size="small" variant="ghost">
             {t(labelShowPastDowntimes)}
@@ -114,7 +114,8 @@ const Page = (): JSX.Element => {
   };
 
   return (
-    <PageLayout>
+    // Relative: the add panel spans the page, from its top.
+    <PageLayout className="relative">
       <PageLayout.Header>
         <PageHeader>
           <PageHeader.Main>
@@ -149,7 +150,7 @@ const Page = (): JSX.Element => {
           {renderBody()}
         </DataTable>
       </PageLayout.Body>
-      <AddDowntimeModal />
+      <AddDowntimePanel />
       <CancelDialog />
     </PageLayout>
   );

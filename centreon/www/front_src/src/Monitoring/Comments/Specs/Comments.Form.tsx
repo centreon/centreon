@@ -2,11 +2,14 @@ import { getRequestCalls, waitForRequest } from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { formPanelTestId } from '../../shared/Form/FormPanel';
 import {
   labelAdd,
+  labelClose,
   labelComment,
   labelDiscard,
   labelHosts,
+  labelSave,
   labelServices
 } from '../../shared/translatedLabels';
 import {
@@ -58,9 +61,11 @@ const pickService = async (name: string): Promise<string | null> => {
   );
 };
 
-// The form's own Add, not the one of the page behind the dialog.
+// The save action of the panel header.
 const getSubmitButton = (): HTMLElement =>
-  within(screen.getByRole('dialog')).getByRole('button', { name: labelAdd });
+  screen.getByRole('button', { name: labelSave });
+
+const getPanel = (): HTMLElement => screen.getByTestId(formPanelTestId);
 
 // What the add answers when refused without a body: the default message of
 // the request.
@@ -119,7 +124,7 @@ export default () => {
       await openForm();
 
       await userEvent.type(screen.getByLabelText(labelComment), 'Draft');
-      await userEvent.keyboard('{Escape}');
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
 
       expect(
         await screen.findByText(labelDiscardChangesTitle)
@@ -129,6 +134,17 @@ export default () => {
       await waitFor(() => {
         expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
       });
+    });
+
+    it('closes an untouched form without asking', async () => {
+      await openForm();
+
+      await userEvent.click(screen.getByRole('button', { name: labelClose }));
+
+      await waitFor(() => {
+        expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+      });
+      expect(screen.queryByText(labelDiscardChangesTitle)).toBeNull();
     });
 
     it('opens on the service a deep link names', async () => {
@@ -315,9 +331,7 @@ export default () => {
       expect(await screen.findByText(labelAddComment)).toBeInTheDocument();
       const { request } = await waitForRequest('@resolveHost');
       expect(request.url.searchParams.get('id')).toBe('10');
-      expect(
-        await within(screen.getByRole('dialog')).findByText('web-01')
-      ).toBeInTheDocument();
+      expect(await within(getPanel()).findByText('web-01')).toBeInTheDocument();
       expect(screen.queryByText('evil')).not.toBeInTheDocument();
     });
 

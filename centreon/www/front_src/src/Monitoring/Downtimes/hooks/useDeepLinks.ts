@@ -13,7 +13,7 @@ import {
   addFormResourcesAtom,
   filtersAtom,
   filtersVersionAtom,
-  isAddModalOpenAtom,
+  isAddFormOpenAtom,
   pageAtom
 } from '../atoms';
 import {
@@ -43,7 +43,7 @@ export const useDeepLinks = (): { hasPendingFilterLink: boolean } => {
   const setFilters = useSetAtom(filtersAtom);
   const setFiltersVersion = useSetAtom(filtersVersionAtom);
   const setPage = useSetAtom(pageAtom);
-  const setIsAddModalOpen = useSetAtom(isAddModalOpenAtom);
+  const setIsAddFormOpen = useSetAtom(isAddFormOpenAtom);
   const setAddFormResources = useSetAtom(addFormResourcesAtom);
   const { canAdd, canScheduleHosts, canScheduleServices, isLoaded } =
     usePermissions();
@@ -82,9 +82,9 @@ export const useDeepLinks = (): { hasPendingFilterLink: boolean } => {
   const open = useCallback(
     (selection: Parameters<typeof setAddFormResources>[0]): void => {
       setAddFormResources(selection);
-      setIsAddModalOpen(true);
+      setIsAddFormOpen(true);
     },
-    [setAddFormResources, setIsAddModalOpen]
+    [setAddFormResources, setIsAddFormOpen]
   );
 
   return useAddFormDeepLink({

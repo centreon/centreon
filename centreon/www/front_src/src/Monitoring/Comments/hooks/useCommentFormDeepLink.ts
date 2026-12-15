@@ -6,7 +6,7 @@ import {
   commentHostsEndpoint,
   commentServicesEndpoint
 } from '../api/endpoints';
-import { addFormResourcesAtom, isAddModalOpenAtom } from '../atoms';
+import { addFormResourcesAtom, isAddFormOpenAtom } from '../atoms';
 import {
   labelInvalidCommentLink,
   labelNotAllowedToComment
@@ -26,7 +26,7 @@ const labels = {
 // Other pages open the add form with `?mode=add&host_id=<id>`, plus
 // `service_id=<id>` for a service.
 export const useCommentFormDeepLink = (): void => {
-  const setIsAddModalOpen = useSetAtom(isAddModalOpenAtom);
+  const setIsAddFormOpen = useSetAtom(isAddFormOpenAtom);
   const setAddFormResources = useSetAtom(addFormResourcesAtom);
   const { canAdd, canCommentHosts, canCommentServices, isLoaded } =
     usePermissions();
@@ -51,9 +51,9 @@ export const useCommentFormDeepLink = (): void => {
   const open = useCallback(
     (selection: Parameters<typeof setAddFormResources>[0]): void => {
       setAddFormResources(selection);
-      setIsAddModalOpen(true);
+      setIsAddFormOpen(true);
     },
-    [setAddFormResources, setIsAddModalOpen]
+    [setAddFormResources, setIsAddFormOpen]
   );
 
   useAddFormDeepLink({ isAllowed, isLoaded, labels, open, selectors });
