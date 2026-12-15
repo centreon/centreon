@@ -730,10 +730,9 @@ describe('Dashboard', () => {
     beforeEach(() => {
       initializeMultiWidgetDashboard();
     });
-    it('expands-reduces the widget when the corresponding button is clicked', () => {
-      federatedWidgets.forEach((widget) => {
-        const widgetName = widget.moduleName;
-
+    // One test per widget: each one fails, and is snapshotted, on its own.
+    federatedWidgets.forEach(({ moduleName: widgetName }) => {
+      it(`expands-reduces the ${widgetName} widget when the corresponding button is clicked`, () => {
         cy.findByLabelText(widgetName)
           .closest('.MuiCard-root')
           .as('header')
