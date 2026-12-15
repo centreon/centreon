@@ -56,7 +56,7 @@ beforeEach(() => {
   }).as('deleteFavorites');
   cy.intercept({
     method: 'GET',
-    url: `${INTERCEPTORS.api.dashboard_configuration}/favorites?page=1&limit=10*`
+    url: `${INTERCEPTORS.api.dashboard_configuration}/favorites?page=1&limit=30*`
   }).as('getFavorites');
   cy.loginByTypeOfUser({
     jsonName: dashboardAdministratorUser.login,
@@ -124,7 +124,7 @@ When(
 
       expect(responseBody.result).to.be.an('array').that.is.empty;
       expect(responseBody.meta).to.have.property('page', 1);
-      expect(responseBody.meta).to.have.property('limit', 10);
+      expect(responseBody.meta).to.have.property('limit', 30);
       expect(responseBody.meta).to.have.property('total', 0);
     });
   }
