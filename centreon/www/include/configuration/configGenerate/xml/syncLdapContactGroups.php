@@ -40,7 +40,8 @@ global $dependencyInjector;
 $pearDB = $dependencyInjector['configuration_db'];
 $xml = new CentreonXML();
 
-getExportUser($xml, $pearDB);
+checkExportAuthentication($xml, $pearDB);
+checkExportPermission($xml, getExportUser());
 
 $xml->startElement('response');
 try {

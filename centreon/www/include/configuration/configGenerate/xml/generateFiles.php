@@ -51,7 +51,9 @@ $xml = new CentreonXML();
 $okMsg = "<b><font color='green'>OK</font></b>";
 $nokMsg = "<b><font color='red'>NOK</font></b>";
 
-$centreon = getExportUser($xml, $pearDB);
+checkExportAuthentication($xml, $pearDB);
+$centreon = getExportUser();
+checkExportPermission($xml, $centreon);
 
 if (! isset($_POST['poller']) || ! isset($_POST['debug'])) {
     exit();
