@@ -1144,6 +1144,9 @@ describe('Dashboard', () => {
         });
       });
 
+      // The duplicated widget can render after the save: wait for it.
+      cy.findAllByLabelText(labelMoreActions).should('have.length', 4);
+
       cy.makeSnapshot();
     });
 
