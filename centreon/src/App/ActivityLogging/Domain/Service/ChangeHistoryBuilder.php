@@ -199,7 +199,7 @@ final readonly class ChangeHistoryBuilder
 
         return array_any(
             array_keys($log->details),
-            fn (int|string $field): bool => $this->policy->isApiMacroFieldName((string) $field),
+            fn (int|string $field): bool => $this->policy->isApiMacroFieldName($field),
         );
     }
 }

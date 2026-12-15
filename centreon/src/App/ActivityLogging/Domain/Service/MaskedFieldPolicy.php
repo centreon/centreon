@@ -370,9 +370,12 @@ final readonly class MaskedFieldPolicy
         return array_key_exists(self::MACRO_NAMES_FIELD, $log->details);
     }
 
-    public function isApiMacroFieldName(string $field): bool
+    /**
+     * Takes an array key as is: PHP turns a numeric field name into an integer.
+     */
+    public function isApiMacroFieldName(int|string $field): bool
     {
-        return str_starts_with($field, self::API_MACRO_FIELD_PREFIX);
+        return str_starts_with((string) $field, self::API_MACRO_FIELD_PREFIX);
     }
 
     public function marksResourceAsPassword(ActivityLog $log): bool
