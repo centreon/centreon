@@ -87,7 +87,7 @@ $stdout = null;
 
 $tpl->assign('noPollerSelectedLabel', _('Compulsory Poller'));
 $tpl->assign('consoleLabel', _('Console'));
-$tpl->assign('progressLabel', _('Progress'));
+$tpl->assign('darkTheme', $centreon->user->getTheme() === 'dark');
 $tpl->assign(
     'helpattr',
     'TITLE, "' . _('Help') . '", CLOSEBTN, true, FIX, [this, 0, 5], BGCOLOR, "#ffff99", BORDERCOLOR, '
@@ -134,14 +134,31 @@ $tpl->display('formGenerateFiles.ihtml');
     tooltip.render();
     var msgTab = new Array();
 
-    msgTab['start'] = "<?php echo addslashes(_('Preparing environment')); ?>";
-    msgTab['gen'] = "<?php echo addslashes(_('Generating files')); ?>";
-    msgTab['debug'] = "<?php echo addslashes(_('Running debug mode')); ?>";
-    msgTab['move'] = "<?php echo addslashes(_('Moving files')); ?>";
-    msgTab['restart'] = "<?php echo addslashes(_('Restarting engine')); ?>";
     msgTab['abort'] = "<?php echo addslashes(_('Aborted.')); ?>";
     msgTab['noPoller'] = "<?php echo addslashes(_('No poller selected')); ?>";
-    msgTab['postcmd'] = "<?php echo addslashes(_('Executing command')); ?>";
+    msgTab['running'] = "<?php echo addslashes(_('in progress')); ?>";
+    msgTab['waiting'] = "<?php echo addslashes(_('waiting')); ?>";
+    msgTab['notRun'] = "<?php echo addslashes(_('not run')); ?>";
+    msgTab['success'] = "<?php echo addslashes(_('success')); ?>";
+    msgTab['warning'] = "<?php echo addslashes(_('warning')); ?>";
+    msgTab['failed'] = "<?php echo addslashes(_('failed')); ?>";
+    msgTab['all'] = "<?php echo addslashes(_('All')); ?>";
+    msgTab['searchPoller'] = "<?php echo addslashes(_('Search a poller')); ?>";
+    msgTab['clearField'] = "<?php echo addslashes(_('Clear field')); ?>";
+    msgTab['noPollerFound'] = "<?php echo addslashes(_('No poller')); ?>";
+    msgTab['reload'] = "<?php echo addslashes(_('Reload')); ?>";
+    msgTab['restartStep'] = "<?php echo addslashes(_('Restart')); ?>";
+    msgTab['moveStep'] = "<?php echo addslashes(_('Move files')); ?>";
+    msgTab['postcmdStep'] = "<?php echo addslashes(_('Post generation command')); ?>";
+    msgTab['commandsFailed'] = "<?php echo addslashes(_('%d command(s) in error out of %d')); ?>";
+    msgTab['noPostCommand'] = "<?php echo addslashes(_('No post generation command configured for the selected pollers')); ?>";
+    msgTab['filesMovedFor'] = "<?php echo addslashes(_('Files moved for: %s')); ?>";
+    msgTab['signalSentTo'] = "<?php echo addslashes(_('Signal sent to: %s')); ?>";
+    msgTab['engineCheck'] = "<?php echo addslashes(_('Engine check: %d error(s), %d warning(s)')); ?>";
+    msgTab['pollersDone'] = "<?php echo addslashes(_('%d poller(s) in %s s')); ?>";
+    msgTab['pollersFailed'] = "<?php echo addslashes(_('%d poller(s) in error out of %d')); ?>";
+    msgTab['notAllowed'] = "<?php echo addslashes(_('You are not allowed to generate configuration')); ?>";
+    msgTab['requestFailed'] = "<?php echo addslashes(_('Request failed')); ?>";
 
     jQuery(function () {
 
@@ -169,8 +186,21 @@ $tpl->display('formGenerateFiles.ihtml');
             func();
         } else {
             // no more step
+            showSummary("<font color='green'>OK</font>", msgTab['pollersDone']
+                .replace('%d', selectedPoller.split(',').length)
+                .replace('%s', ((Date.now() - exportStartTime) / 1000).toFixed(1)));
             exportBtn.disabled = false;
         }
+    }
+
+    /**
+     * Result of the whole export, above the counters.
+     */
+    var exportStartTime = 0;
+    var abortReason = '';
+
+    function showSummary(statusHtml, message) {
+        $('#exportSummary').html('<b>' + statusHtml + '</b> ' + escapeHtml(message));
     }
 
     /**
@@ -207,10 +237,14 @@ $tpl->display('formGenerateFiles.ihtml');
         updateProgress();
         cleanErrorPhp();
         document.getElementById('console').style.visibility = 'visible';
-        $('#consoleContent').html(msgTab['start'] + "... ");
+        exportStartTime = Date.now();
+        abortReason = '';
+        $('#progress_bar').removeClass('exportFailed');
+        $('#exportSummary').html('');
         $('#consoleDetails').html("");
         initEnvironment();
         if (selectedPoller !== "-1") {
+            initPollerExport();
             nextStep();
         }
     }
@@ -246,54 +280,334 @@ $tpl->display('formGenerateFiles.ihtml');
         exportBtn = document.getElementById('exportBtn');
         exportBtn.disabled = true;
         if (selectedPoller == "-1") {
-            $('#consoleContent').append("<b><font color='red'>NOK</font></b> (" + msgTab['noPoller'] + ")<br/>");
+            abortReason = msgTab['noPoller'];
             abortProgress();
             return null;
         }
-        $('#consoleContent').append("<b><font color='green'>OK</font></b><br/>");
     }
 
     /**
-     * Generate files
+     * Generate files: one call per poller, one after the other, so that each call
+     * stays short. A poller in error does not stop the others; the next steps are
+     * only run when every poller was generated.
      */
-    function generateFiles() {
-        if (debugOption && !generateOption) {
-            $('#consoleContent').append(msgTab['debug'] + '... ');
-        } else {
-            $('#consoleContent').append(msgTab['gen'] + "... ");
+    /**
+     * Rows of the result list, all waiting: one per poller to generate, then one for the
+     * restart step.
+     */
+    function initPollerExport() {
+        exportPollers = [];
+        if (steps.indexOf('generateFiles') !== -1) {
+            exportPollers = selectedPoller.split(',').map(function (pollerId) {
+                return {
+                    id: pollerId,
+                    name: jQuery('#nhost option[value="' + pollerId + '"]').text() || pollerId,
+                    state: 'waiting'
+                };
+            });
         }
-        jQuery.ajax({
-            url: './include/configuration/configGenerate/xml/generateFiles.php',
-            type: 'POST',
-            dataType: "xml",
-            data: {
-                poller: selectedPoller,
-                debug: debugOption,
-                generate: generateOption
-            },
-            success: function (data) {
-                data = $(data);
-                displayStatusMessage(data);
-                displayDetails(data);
-                displayPhpErrorMsg('generate', data);
-                if (isError(data) == "1") {
+        var pollerNames = jQuery('#nhost option:selected').map(function () {
+            return jQuery(this).text();
+        }).get();
+        if (steps.indexOf('moveFiles') !== -1) {
+            exportPollers.push({
+                name: msgTab['moveStep'], isStep: 'moveFiles', state: 'waiting', pollerNames: pollerNames
+            });
+        }
+        if (steps.indexOf('restartPollers') !== -1) {
+            exportPollers.push({
+                name: restartLabel(), isStep: 'restartPollers', state: 'waiting', pollerNames: pollerNames
+            });
+        }
+        if (steps.indexOf('executeCommand') !== -1) {
+            exportPollers.push({
+                name: msgTab['postcmdStep'], isStep: 'executeCommand', state: 'waiting', pollerNames: pollerNames
+            });
+        }
+        exportFilter = null;
+        exportSearch = '';
+        exportSelected = 0;
+        if (exportPollers.length) {
+            $('#consoleDetails').html('<div id="pollerExport"></div>');
+            renderPollerExport();
+        }
+    }
+
+    /**
+     * Marks the row of a step (move, restart) as running; returns the function that shows its result.
+     * The server runs these steps for every poller in one call, so they have one row each.
+     */
+    function startStepRow(step) {
+        var start = Date.now();
+        var row = exportPollers.filter(function (poller) {
+            return poller.isStep === step;
+        })[0];
+        row.state = 'running';
+        renderPollerExport();
+        return function (failed, error, outputHtml) {
+            row.seconds = ((Date.now() - start) / 1000).toFixed(1);
+            row.state = failed ? 'nok' : 'ok';
+            row.error = error;
+            row.outputHtml = outputHtml;
+            renderPollerExport();
+        };
+    }
+
+    function generateFiles() {
+        var queue = selectedPoller.split(',');
+        var pollerCount = queue.length;
+        var pollerStep = stepProgress / pollerCount;
+        var failedCount = 0;
+        var doneCount = 0;
+        function seconds(since) {
+            return ((Date.now() - since) / 1000).toFixed(1);
+        }
+
+        function generateNextPoller() {
+            if (queue.length === 0) {
+                if (failedCount > 0) {
+                    abortReason = msgTab['pollersFailed'].replace('%d', failedCount).replace('%d', pollerCount);
                     abortProgress();
-                    return null;
+                    return;
                 }
-                updateProgress();
                 nextStep();
-            },
-            error: function (jqXHR) {
-                displayDenied(jqXHR, 'generate', 'You are not allowed to generate configuration');
+                return;
+            }
+            queue.shift();
+            var poller = exportPollers[doneCount];
+            var pollerStart = Date.now();
+            poller.state = 'running';
+            renderPollerExport();
+
+            function storeResult(data, failed, error) {
+                poller.seconds = seconds(pollerStart);
+                poller.error = error;
+                if (data) {
+                    var debug = jQuery('<div>').html(data.find('debug').text());
+                    var output = debug.find('div[id^="debug_"]').first();
+                    if (output.length) {
+                        poller.engineHtml = output.html();
+                        var totals = output.text();
+                        var errors = totals.match(/Total Errors:\s*(\d+)/);
+                        var warnings = totals.match(/Total Warnings:\s*(\d+)/);
+                        poller.engineErrors = errors ? +errors[1] : null;
+                        poller.engineWarnings = warnings ? +warnings[1] : null;
+                    }
+                    displayPhpErrorMsg('generate', data);
+                }
+                if (failed) {
+                    poller.state = 'nok';
+                } else if (poller.engineWarnings) {
+                    poller.state = 'warn';
+                } else {
+                    poller.state = 'ok';
+                }
+            }
+
+            jQuery.ajax({
+                url: './include/configuration/configGenerate/xml/generateFiles.php',
+                type: 'POST',
+                dataType: "xml",
+                data: {
+                    poller: poller.id,
+                    debug: debugOption,
+                    generate: generateOption
+                },
+                success: function (data) {
+                    data = $(data);
+                    var failed = isError(data) == "1";
+                    if (failed) {
+                        failedCount++;
+                    }
+                    storeResult(data, failed, data.find('error').text());
+                },
+                error: function (jqXHR) {
+                    failedCount++;
+                    if (jqXHR.responseXML) {
+                        var data = $(jqXHR.responseXML);
+                        storeResult(data, true, data.find('error').text());
+                    } else {
+                        storeResult(null, true, jqXHR.status === 403 ? msgTab['notAllowed'] : msgTab['requestFailed']);
+                    }
+                },
+                complete: function () {
+                    doneCount++;
+                    curProgress += pollerStep;
+                    $('#progress_bar').progressbar('value', Math.min(curProgress, 100));
+                    $('#progressPct').html(Math.round(Math.min(curProgress, 100)) + "%");
+                    renderPollerExport();
+                    generateNextPoller();
+                }
+            });
+        }
+
+        generateNextPoller();
+    }
+
+    /**
+     * Poller results: counters (also a filter) and a search field, then the list of pollers
+     * with the detail of the selected one.
+     */
+    var exportPollers = [];
+    var exportFilter = null;
+    var exportSearch = '';
+    var exportSelected = 0;
+    var exportIcons = {
+        ok: 'ico-check-circle-outlined',
+        warn: 'ico-warning-triangle-outlined',
+        nok: 'ico-close-circle-outlined',
+        running: 'ico-sablier-outlined',
+        waiting: 'ico-clock-outlined',
+        skipped: 'ico-remove-circle-small'
+    };
+    var exportLabels = {
+        ok: msgTab['success'],
+        warn: msgTab['warning'],
+        nok: msgTab['failed'],
+        running: msgTab['running'],
+        waiting: msgTab['waiting'],
+        skipped: msgTab['notRun']
+    };
+
+    function statusIcon(state) {
+        return '<svg class="statusIcon" width="24" height="24" aria-hidden="true"><use href="#'
+            + exportIcons[state] + '" /></svg>';
+    }
+
+    function renderPollerExport() {
+        var target = jQuery('#pollerExport');
+        if (!target.length) {
+            return;
+        }
+        // The counters count every row: the pollers and the restart step.
+        var counts = {};
+        exportPollers.forEach(function (poller) {
+            counts[poller.state] = (counts[poller.state] || 0) + 1;
+        });
+        var html = '<div class="exportCounters"><span class="exportCounter' + (exportFilter === null ? ' on' : '')
+            + '" data-state="">' + escapeHtml(msgTab['all']) + ' <b>' + exportPollers.length + '</b></span>';
+        ['ok', 'warn', 'nok', 'running', 'waiting', 'skipped'].forEach(function (state) {
+            if (counts[state]) {
+                html += '<span class="exportCounter k-' + state + (exportFilter === state ? ' on' : '')
+                    + '" data-state="' + state + '"><b><span class="counterIcon">' + statusIcon(state) + '</span>'
+                    + counts[state] + '</b><span class="counterLabel">' + escapeHtml(exportLabels[state]) + '</span></span>';
             }
         });
+        html += '<span class="exportSearchBox"><input class="exportSearch" placeholder="'
+            + escapeHtml(msgTab['searchPoller']) + '" value="' + escapeHtml(exportSearch) + '">'
+            + '<span class="clearAllSelect2 exportClearSearch" title="' + escapeHtml(msgTab['clearField']) + '">'
+            + '<img src="./img/icons/circle-cross.png" class="ico-14" alt="' + escapeHtml(msgTab['clearField'])
+            + '"></span></span></div>';
+
+        var visible = [];
+        exportPollers.forEach(function (poller, index) {
+            if ((exportFilter === null || poller.state === exportFilter)
+                && poller.name.toLowerCase().indexOf(exportSearch.toLowerCase()) !== -1) {
+                visible.push(index);
+            }
+        });
+        if (visible.indexOf(exportSelected) === -1 && visible.length) {
+            exportSelected = visible[0];
+        }
+
+        html += '<div class="exportTabs"><div class="exportTabList">';
+        visible.forEach(function (index) {
+            var poller = exportPollers[index];
+            html += '<div class="exportTab k-' + poller.state + (index === exportSelected ? ' exportTabActive' : '')
+                + '" data-index="' + index + '"><span class="exportTabIcon">' + statusIcon(poller.state) + '</span>'
+                + escapeHtml(poller.name) + '<span class="exportDuration">'
+                + escapeHtml(pollerDurationLabel(poller))
+                + '</span></div>';
+        });
+        html += '</div><div class="exportTabPanel">'
+            + (visible.length ? pollerDetailHtml(exportPollers[exportSelected])
+                : '<span class="exportMuted">' + escapeHtml(msgTab['noPollerFound']) + '</span>')
+            + '</div></div>';
+
+        var list = target.find('.exportTabList');
+        var scrollTop = list.length ? list.scrollTop() : 0;
+        var searchHadFocus = target.find('.exportSearch').is(':focus');
+        target.html(html);
+        target.find('.exportTabList').scrollTop(scrollTop);
+        if (searchHadFocus) {
+            var input = target.find('.exportSearch').focus().get(0);
+            input.setSelectionRange(exportSearch.length, exportSearch.length);
+        }
+
+        target.find('.exportCounter').on('click', function () {
+            var state = jQuery(this).attr('data-state');
+            exportFilter = state === '' ? null : state;
+            renderPollerExport();
+        });
+        target.find('.exportSearch').on('input', function () {
+            exportSearch = this.value;
+            renderPollerExport();
+        });
+        target.find('.exportClearSearch').on('click', function () {
+            if (exportSearch === '') {
+                return;
+            }
+            exportSearch = '';
+            renderPollerExport();
+            jQuery('#pollerExport .exportSearch').focus();
+        });
+        target.find('.exportTab').on('click', function () {
+            exportSelected = +jQuery(this).attr('data-index');
+            renderPollerExport();
+        });
+    }
+
+    function restartLabel() {
+        return restartMode == 2 ? msgTab['restartStep'] : msgTab['reload'];
+    }
+
+    function pollerDurationLabel(poller) {
+        return poller.seconds ? poller.seconds + ' s' : exportLabels[poller.state];
+    }
+
+    function stepStatusHtml(state) {
+        return {
+            ok: "<font color='green'>OK</font>",
+            warn: "<font color='orange'>OK</font>",
+            nok: "<font color='red'>NOK</font>"
+        }[state] || '<span class="exportMuted">' + escapeHtml(exportLabels[state]) + '</span>';
+    }
+
+    function pollerDetailHtml(poller) {
+        var statusHtml = stepStatusHtml(poller.state);
+        var html = '<h4>' + escapeHtml(poller.name) + ' &nbsp;<b>' + statusHtml + '</b>'
+            + (poller.seconds ? ' <span class="exportMuted">(' + poller.seconds + ' s)</span>' : '') + '</h4>';
+        if (poller.outputHtml) {
+            html += poller.outputHtml;
+        } else if (poller.isStep && poller.state === 'ok') {
+            var summary = poller.isStep === 'moveFiles' ? msgTab['filesMovedFor'] : msgTab['signalSentTo'];
+            html += '<div class="exportSummary">' + escapeHtml(summary.replace('%s', poller.pollerNames.join(', ')))
+                + '</div>';
+        }
+        if (poller.error) {
+            html += "<div class='exportSummary'><font color='red'>" + escapeHtml(poller.error) + '</font></div>';
+        }
+        if (poller.engineErrors !== undefined && poller.engineErrors !== null) {
+            var color = poller.engineErrors ? 'red' : (poller.engineWarnings ? 'orange' : 'green');
+            html += "<div class='exportSummary'><font color='" + color + "'>"
+                + escapeHtml(msgTab['engineCheck'].replace('%d', poller.engineErrors)
+                    .replace('%d', poller.engineWarnings || 0)) + '</font></div>';
+        }
+        if (poller.engineHtml) {
+            html += '<div class="exportEngineOutput">' + poller.engineHtml + '</div>';
+        }
+        return html;
+    }
+
+    function escapeHtml(text) {
+        return jQuery('<span>').text(text).html();
     }
 
     /**
      * Move files
      */
     function moveFiles() {
-        $('#consoleContent').append(msgTab['move'] + "... ");
+        var showMoveResult = startStepRow('moveFiles');
         jQuery.ajax({
             url: './include/configuration/configGenerate/xml/moveFiles.php',
             type: 'POST',
@@ -303,15 +617,21 @@ $tpl->display('formGenerateFiles.ihtml');
             },
             success: function (data) {
                 data = $(data);
-                displayStatusMessage(data);
-                displayDetails(data);
                 displayPhpErrorMsg('move', data);
                 if (isError(data) == "1") {
+                    showMoveResult(true, data.find('error').text());
+                    abortReason = data.find('error').text();
                     abortProgress();
                     return null;
                 }
+                showMoveResult(false, '');
                 updateProgress();
                 nextStep();
+            },
+            error: function (jqXHR) {
+                showMoveResult(true, jqXHR.status === 403
+                    ? 'You are not allowed to move the configuration files' : msgTab['requestFailed']);
+                displayDenied(jqXHR, 'move', 'You are not allowed to move the configuration files');
             }
         });
     }
@@ -320,7 +640,8 @@ $tpl->display('formGenerateFiles.ihtml');
      * Restart Pollers
      */
     function restartPollers() {
-        $('#consoleContent').append(msgTab['restart'] + "... ");
+        var showRestartResult = startStepRow('restartPollers');
+
         jQuery.ajax({
             url: './include/configuration/configGenerate/xml/restartPollers.php',
             type: 'POST',
@@ -331,17 +652,20 @@ $tpl->display('formGenerateFiles.ihtml');
             },
             success: function (data) {
                 data = $(data);
-                displayStatusMessage(data);
-                displayDetails(data);
                 displayPhpErrorMsg('restart', data);
                 if (isError(data) == "1") {
+                    showRestartResult(true, data.find('error').text());
+                    abortReason = data.find('error').text();
                     abortProgress();
                     return null;
                 }
+                showRestartResult(false, '');
                 updateProgress();
                 nextStep();
             },
             error: function (jqXHR) {
+                showRestartResult(true, jqXHR.status === 403
+                    ? 'You are not allowed to restart the monitoring engine' : msgTab['requestFailed']);
                 displayDenied(jqXHR, 'restart', 'You are not allowed to restart the monitoring engine');
             }
         });
@@ -351,7 +675,7 @@ $tpl->display('formGenerateFiles.ihtml');
      * Execute commands
      */
     function executeCommand() {
-        $('#consoleContent').append(msgTab['postcmd'] + "... ");
+        var showCommandResult = startStepRow('executeCommand');
         jQuery.ajax({
             url: './include/configuration/configGenerate/xml/postcommand.php',
             type: 'POST',
@@ -362,62 +686,39 @@ $tpl->display('formGenerateFiles.ihtml');
             },
             success: function (data) {
                 data = $(data);
-                displayPostExecutionCommand(data);
-                if (isError(data) == "1") {
+                var failed = isError(data) == "1";
+                showCommandResult(failed, data.find('error').text(), postCommandHtml(data));
+                if (failed) {
+                    abortReason = data.find('error').text() || msgTab['commandsFailed']
+                        .replace('%d', data.find('command[status="nok"]').length)
+                        .replace('%d', data.find('command').length);
                     abortProgress();
                     return null;
                 }
                 updateProgress();
                 nextStep();
+            },
+            error: function (jqXHR) {
+                showCommandResult(true, jqXHR.status === 403
+                    ? 'You are not allowed to execute the post generation command' : msgTab['requestFailed']);
+                displayDenied(jqXHR, 'postcmd', 'You are not allowed to execute the post generation command');
             }
         });
     }
 
     /**
-     * Display status message
+     * One block per command run: the poller, the command, its status and what it printed.
      */
-    function displayStatusMessage(responseXML) {
-        var status = responseXML.find("status");
-        var error = responseXML.find("error");
-        var str;
-
-        str = status.text();
-        if (error.length) {
-            str += " (" + error.text() + ")";
-        }
-        str += "<br/>";
-        $('#consoleContent').append(str);
-    }
-
-    /**
-     * Display details
-     */
-    function displayDetails(responseXML) {
-        var debug = responseXML.find("debug");
-        var str;
-
-        str = "";
-        if (debug.length) {
-            str = debug.text();
-        }
-        str += "<br/>";
-        $('#consoleDetails').append(str);
-    }
-
-    /**
-     * Display post command result and output
-     */
-    function displayPostExecutionCommand(responseXML) {
-        var xml = responseXML.find("result");
-        var xmlStatus = responseXML.find("status");
-        var str;
-        str = "";
-        if (xml.length) {
-            str += xml.text();
-        }
-        str += "<br/>";
-        $('#consoleDetails').append(str);
-        $('#consoleContent').append(xmlStatus.text());
+    function postCommandHtml(responseXML) {
+        var html = '';
+        responseXML.find('command').each(function () {
+            var command = jQuery(this);
+            var output = command.find('output').text();
+            html += '<div class="exportSummary">' + escapeHtml(command.attr('poller')) + ': '
+                + escapeHtml(command.attr('name')) + ' <b>' + stepStatusHtml(command.attr('status')) + '</b></div>'
+                + (output !== '' ? '<div class="exportEngineOutput exportCommandOutput">' + escapeHtml(output) + '</div>' : '');
+        });
+        return html !== '' ? html : '<div class="exportSummary">' + escapeHtml(msgTab['noPostCommand']) + '</div>';
     }
 
     /**
@@ -538,19 +839,24 @@ $tpl->display('formGenerateFiles.ihtml');
     function displayDenied(jqXHR, action, defaultMessage) {
         if (jqXHR.responseXML) {
             var data = $(jqXHR.responseXML);
-            displayStatusMessage(data);
-            displayDetails(data);
+            abortReason = data.find('error').text();
             displayPhpErrorMsg(action, data);
-        } else if (jqXHR.status === 403) {
-            $('#consoleContent').append(defaultMessage + "<br/>");
         } else {
-            $('#consoleContent').append('Request failed' + "<br/>");
+            abortReason = jqXHR.status === 403 ? defaultMessage : msgTab['requestFailed'];
         }
         abortProgress();
     }
 
     function abortProgress() {
-        $('#consoleContent').append(msgTab['abort']);
+        // The rows still waiting will not run.
+        exportPollers.forEach(function (poller) {
+            if (poller.state === 'waiting') {
+                poller.state = 'skipped';
+            }
+        });
+        renderPollerExport();
+        showSummary("<font color='red'>NOK</font>", msgTab['abort'] + (abortReason ? ' ' + abortReason : ''));
+        $('#progress_bar').addClass('exportFailed');
         exportBtn.disabled = false;
         steps = new Array();
     }

@@ -1,4 +1,111 @@
 {$form.javascript}
+{literal}<style>
+    /* The rows of this page are not clickable: no hover highlight. */
+    #Form tr.list_one:hover, #Form tr.list_two:hover { background-color: transparent; }
+
+    /* Status colours of the header top counters, light and dark (statusBackground of @centreon/ui). */
+    #console {
+        --k-ok: #9FC74E; --k-warn: #FCC481; --k-nok: #FF6E6E; --k-running: #1EBEB3; --k-waiting: #E3E3E3;
+        --chip-text: #000; --export-border: #cfd3dc; --export-tab-bg: #eef0f4; --export-tab-color: #444;
+        --export-muted: #888; --export-panel-bg: #EDEDED; --export-panel-color: #222; --export-output-bg: #FFFFFF;
+        --export-row-hover: #e2e4eb; --export-row-selected: #e2e4eb;
+    }
+    #console.darkTheme {
+        --k-ok: #88B922; --k-warn: #FD9B27; --k-nok: #FF4A4A; --k-running: #1EBEB3; --k-waiting: #666666;
+        --chip-text: #212121; --export-border: rgba(255, 255, 255, 0.22); --export-tab-bg: rgba(255, 255, 255, 0.06);
+        --export-tab-color: #ccc; --export-muted: #9aa5ab; --export-panel-bg: #4a4a4a; --export-panel-color: #fff;
+        --export-output-bg: #212121; --export-row-hover: #384c62; --export-row-selected: #2a323b;
+    }
+    /* Progress bar of an export stopped on an error: the theme sets its colour with !important. */
+    #progress_bar.exportFailed .ui-progressbar-value { background-color: var(--k-nok) !important; border-color: var(--k-nok); }
+    /* Thin progress bar on the right of the console title. */
+    #console .consoleTitle { display: flex; align-items: center; gap: 16px; }
+    #console .exportProgress { display: flex; align-items: center; gap: 8px; }
+    #console .exportProgress #progress_bar { width: 300px; height: 12px; border-radius: 6px; overflow: hidden; }
+    #console .exportProgress #progress_bar .ui-progressbar-value { border-radius: 6px; }
+    #console #progressPct { min-width: 36px; font-weight: normal; }
+    #exportSummary { font-weight: normal; }
+    #exportSummary:empty { display: none; }
+    /* Coloured texts: the "dark" status colours of the theme in light mode, the "main" ones in dark mode. */
+    #console { --text-ok: #5F8117; --text-warn: #B16C1B; --text-nok: #B23333; }
+    #console.darkTheme { --text-ok: #88B922; --text-warn: #FD9B27; --text-nok: #FF4A4A; }
+    #console font[color='green'] { color: var(--text-ok); }
+    #console font[color='orange'] { color: var(--text-warn); }
+    #console font[color='red'] { color: var(--text-nok); }
+    #pollerExport .k-ok { --k: var(--k-ok); }
+    #pollerExport .k-warn { --k: var(--k-warn); }
+    #pollerExport .k-nok { --k: var(--k-nok); }
+    #pollerExport .k-running { --k: var(--k-running); }
+    #pollerExport .k-waiting, #pollerExport .k-skipped { --k: var(--k-waiting); }
+    #console.darkTheme #pollerExport .k-waiting, #console.darkTheme #pollerExport .k-skipped { --chip-text: #fff; }
+    #pollerExport svg.statusIcon { display: block; width: 18px; height: 18px; }
+    #pollerExport .exportMuted { color: var(--export-muted); font-weight: normal; }
+
+    #pollerExport .exportCounters { margin-bottom: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    #pollerExport .exportCounter {
+        display: inline-flex; align-items: center; gap: 4px; box-sizing: border-box; height: 28px; padding: 0 12px;
+        line-height: 1; border-radius: 14px; border: 1px solid var(--export-border); cursor: pointer;
+        background: var(--export-tab-bg); color: var(--export-tab-color);
+    }
+    #pollerExport .exportCounter.on { box-shadow: 0 0 0 2px var(--export-panel-color); }
+    #pollerExport .exportCounter[class*="k-"] { padding-left: 6px; background: var(--k); border-color: var(--k); }
+    #pollerExport .exportCounter b { display: inline-flex; align-items: center; gap: 4px; }
+    #pollerExport .exportCounter[class*="k-"] b,
+    #pollerExport .exportCounter .counterLabel { color: var(--chip-text); font-weight: normal; }
+    #pollerExport .exportCounter[class*="k-"] b { font-weight: bold; }
+    #pollerExport .counterIcon { display: inline-flex; width: 18px; }
+    #pollerExport .exportSearchBox { margin-left: 12px; display: inline-flex; align-items: center; gap: 4px; }
+    #pollerExport .exportSearch { box-sizing: border-box; height: 28px; padding: 0 8px; width: 180px; }
+    #pollerExport .exportClearSearch { cursor: pointer; }
+    #pollerExport .exportClearSearch img { vertical-align: middle; }
+
+    #pollerExport .exportTabs { display: flex; align-items: stretch; }
+    #pollerExport .exportTabList {
+        width: 280px; flex: none; padding: 4px 0 4px 4px;
+        background: linear-gradient(to left, var(--export-border) 1px, transparent 1px);
+    }
+    #pollerExport .exportTab {
+        position: relative; margin: 0 0 3px 0; padding: 6px 10px 6px 36px; cursor: pointer; white-space: nowrap;
+        overflow: hidden; text-overflow: ellipsis; background: var(--export-tab-bg); color: var(--export-tab-color);
+        border: 1px solid var(--export-border); border-radius: 6px 0 0 6px;
+    }
+    /* Hover and selection: the colours of a Resource Status listing row. */
+    #pollerExport .exportTab:hover:not(.exportTabActive) { background: var(--export-row-hover); }
+    #pollerExport .exportTab.exportTabActive {
+        border-right-color: var(--export-panel-bg); background: var(--export-row-selected); font-weight: bold;
+        color: var(--export-panel-color);
+    }
+    #pollerExport .exportTab::before {
+        content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 26px; border-radius: 6px 0 0 6px;
+        background: var(--k);
+    }
+    #pollerExport .exportTabIcon {
+        position: absolute; left: 0; top: 0; bottom: 0; width: 26px; display: flex; align-items: center;
+        justify-content: center; color: var(--chip-text);
+    }
+    #pollerExport .exportDuration { float: right; margin-left: 8px; color: var(--export-muted); font-weight: normal; font-size: 11px; }
+    /* Detail panel: the background of the Resource Status details panel. */
+    #pollerExport .exportTabPanel {
+        flex: 1; min-width: 0; border: 1px solid var(--export-border); border-left: none; border-radius: 0 6px 6px 0;
+        background: var(--export-panel-bg); color: var(--export-panel-color); padding: 10px 14px;
+        margin: 4px 0;
+    }
+    #pollerExport .exportTabPanel h4 { margin: 0 0 6px 0; font-size: 13px; }
+    #pollerExport .exportSummary { margin-bottom: 8px; }
+    #pollerExport .exportCommandOutput { white-space: pre-wrap; margin-bottom: 8px; }
+    #pollerExport .exportEngineOutput {
+        padding: 8px; background: var(--export-output-bg); border-radius: 4px; font-family: monospace; font-size: 11px;
+        overflow-wrap: anywhere;
+    }
+</style>{/literal}
+<svg width="0" height="0" style="position: absolute;" aria-hidden="true">
+    <symbol id="ico-check-circle-outlined" viewBox="0 0 24 24"><path fill="currentColor" d="M11.9999 21.9998C6.48594 21.9998 2 17.5139 2 11.9999C2 6.48594 6.48594 2 11.9999 2C17.5139 2 21.9998 6.48594 21.9998 11.9999C21.9998 17.5139 17.5139 21.9998 11.9999 21.9998ZM11.9999 3.9998C7.58863 3.9998 3.9998 7.58863 3.9998 11.9999C3.9998 16.4112 7.58863 20 11.9999 20C16.4112 20 20 16.4112 20 11.9999C20 7.58863 16.4112 3.9998 11.9999 3.9998ZM10.0001 17.0003L4.9997 11.9999L6.41 10.5896L10.0001 14.1698L16.5899 7.58L18.0002 9.0002L10.0001 17.0003Z"/></symbol>
+    <symbol id="ico-warning-triangle-outlined" viewBox="0 0 24 24"><path fill="currentColor" d="M12 6.62727L18.8455 18.4545H5.15455L12 6.62727ZM12 3L2 20.2727H22L12 3Z"/><path fill="currentColor" d="M12.909 15.7271H11.0908V17.5452H12.909V15.7271Z"/><path fill="currentColor" d="M12.909 10.2729H11.0908V14.8184H12.909V10.2729Z"/></symbol>
+    <symbol id="ico-close-circle-outlined" viewBox="0 0 24 24"><path fill="currentColor" d="M8.4 17L12 13.4L15.6 17L17 15.6L13.4 12L17 8.4L15.6 7L12 10.6L8.4 7L7 8.4L10.6 12L7 15.6L8.4 17ZM12 22C10.6167 22 9.31667 21.7375 8.1 21.2125C6.88333 20.6875 5.825 19.975 4.925 19.075C4.025 18.175 3.3125 17.1167 2.7875 15.9C2.2625 14.6833 2 13.3833 2 12C2 10.6167 2.2625 9.31667 2.7875 8.1C3.3125 6.88333 4.025 5.825 4.925 4.925C5.825 4.025 6.88333 3.3125 8.1 2.7875C9.31667 2.2625 10.6167 2 12 2C13.3833 2 14.6833 2.2625 15.9 2.7875C17.1167 3.3125 18.175 4.025 19.075 4.925C19.975 5.825 20.6875 6.88333 21.2125 8.1C21.7375 9.31667 22 10.6167 22 12C22 13.3833 21.7375 14.6833 21.2125 15.9C20.6875 17.1167 19.975 18.175 19.075 19.075C18.175 19.975 17.1167 20.6875 15.9 21.2125C14.6833 21.7375 13.3833 22 12 22ZM12 20C14.2333 20 16.125 19.225 17.675 17.675C19.225 16.125 20 14.2333 20 12C20 9.76667 19.225 7.875 17.675 6.325C16.125 4.775 14.2333 4 12 4C9.76667 4 7.875 4.775 6.325 6.325C4.775 7.875 4 9.76667 4 12C4 14.2333 4.775 16.125 6.325 17.675C7.875 19.225 9.76667 20 12 20Z"/></symbol>
+    <symbol id="ico-sablier-outlined" viewBox="0 -960 960 960"><path fill="currentColor" d="M320-160h320v-120q0-66-47-113t-113-47q-66 0-113 47t-47 113v120Zm160-360q66 0 113-47t47-113v-120H320v120q0 66 47 113t113 47ZM160-80v-80h80v-120q0-61 28.5-114.5T348-480q-51-32-79.5-85.5T240-680v-120h-80v-80h640v80h-80v120q0 61-28.5 114.5T612-480q51 32 79.5 85.5T720-280v120h80v80H160Z"/></symbol>
+    <symbol id="ico-clock-outlined" viewBox="0 0 24 24"><path fill="currentColor" d="M15.3 16.7L16.7 15.3L13 11.6V7H11V12.4L15.3 16.7ZM12 22C10.617 22 9.317 21.738 8.1 21.212C6.883 20.687 5.825 19.975 4.925 19.075C4.025 18.175 3.312 17.117 2.788 15.9C2.262 14.683 2 13.383 2 12C2 10.617 2.262 9.317 2.788 8.1C3.312 6.883 4.025 5.825 4.925 4.925C5.825 4.025 6.883 3.313 8.1 2.788C9.317 2.262 10.617 2 12 2C13.383 2 14.683 2.262 15.9 2.788C17.117 3.313 18.175 4.025 19.075 4.925C19.975 5.825 20.688 6.883 21.212 8.1C21.738 9.317 22 10.617 22 12C22 13.383 21.738 14.683 21.212 15.9C20.688 17.117 19.975 18.175 19.075 19.075C18.175 19.975 17.117 20.687 15.9 21.212C14.683 21.738 13.383 22 12 22ZM12 20C14.217 20 16.104 19.221 17.663 17.663C19.221 16.104 20 14.217 20 12C20 9.783 19.221 7.896 17.663 6.337C16.104 4.779 14.217 4 12 4C9.783 4 7.896 4.779 6.337 6.337C4.779 7.896 4 9.783 4 12C4 14.217 4.779 16.104 6.337 17.663C7.896 19.221 9.783 20 12 20Z"/></symbol>
+    <symbol id="ico-remove-circle-small" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C6.48333 2 2 6.48333 2 12C2 17.5167 6.48333 22 12 22C17.5167 22 22 17.5167 22 12C22 6.48333 17.5167 2 12 2ZM17 13H7V11H17V13Z"/></symbol>
+</svg>
 <form {$form.attributes}>
     <input type="hidden" id="centreon_token" name="centreon_token" value="{$csrfToken}" />
     <input type="hidden" name="level" value="1">
@@ -31,26 +138,19 @@
         <tr class="list_two"><td class="FormRowValue" colspan="2"><img class="helpTooltip" name="postcmd">&nbsp;{$form.postcmd.html}&nbsp;{$form.postcmd.label}</td></tr>
 	</table>
 	<div align="center" id="validForm"><p class="oreonbutton">{$form.submit.html}</p></div>
-	<div id='console' style='visibility: hidden;'>
+	<div id='console' style='visibility: hidden;'{if $darkTheme} class='darkTheme'{/if}>
 		<table class="formTable table">
 			<tr class="ListHeader">
 				<td class="FormHeader" colspan="2">
-                  <h3>| {$consoleLabel}</h3>
+                  <div class="consoleTitle">
+                    <h3>| {$consoleLabel}</h3>
+                    <div class="exportProgress"><div id="progress_bar"></div><span id="progressPct"></span></div>
+                    <div id="exportSummary"></div>
+                  </div>
                 </td>
 			</tr>
-			<tr class="list_one">
-				<td class="FormRowField">
-					{$progressLabel} (<label id='progressPct'></label>)
-				</td>
-				<td class="FormRowValue">
-					<div id="progress_bar"></div>
-				</td>
-			</tr>
 			<tr class="list_two">
-				<td class="FormRowField consoleSteps">
-					<div id="consoleContent"></div>
-				</td>
-				<td class="FormRowValue">
+				<td class="FormRowValue" colspan="2" style="vertical-align: top;">
 					<div id="consoleDetails"></div>
 				</td>
 			</tr>
