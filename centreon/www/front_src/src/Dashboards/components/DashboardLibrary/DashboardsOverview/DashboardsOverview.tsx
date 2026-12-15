@@ -1,10 +1,9 @@
 // @ts-nocheck
 // TODO: re-enable type-check after fixing this file
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import { Box } from '@mui/material';
+import { Box, useTheme } from '@mui/material';
 
 import { DataTable, Tooltip } from '@centreon/ui/components';
-import { userAtom } from '@centreon/ui-context';
 
 import { useAtomValue } from 'jotai';
 import { equals, isNil } from 'ramda';
@@ -34,11 +33,11 @@ import { useDashboardsOverview } from './useDashboardsOverview';
 
 const DashboardsOverview = (): ReactElement => {
   const { classes } = useStyles();
+  const theme = useTheme();
   const { t } = useTranslation();
 
   const viewMode = useAtomValue(viewModeAtom);
   const search = useAtomValue(searchAtom);
-  const user = useAtomValue(userAtom);
   const onlyFavoriteDashboards = useAtomValue(onlyFavoriteDashboardsAtom);
 
   const { isEmptyList, dashboards, data, isLoading, refetch } =
@@ -98,7 +97,7 @@ const DashboardsOverview = (): ReactElement => {
                   ? getThumbnailSrc(dashboard)
                   : getFallbackThumbnail({
                       id: dashboard.id,
-                      themeMode: user.themeMode
+                      themeMode: theme.palette.mode
                     })
               }
               title={dashboard.name}
