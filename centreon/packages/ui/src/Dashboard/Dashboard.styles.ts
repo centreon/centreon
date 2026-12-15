@@ -197,7 +197,8 @@ export const useDashboardItemStyles = makeStyles<{ hasHeader: boolean }>()(
       position: 'absolute',
       right: theme.spacing(1),
       top: theme.spacing(1),
-      zIndex: 1
+      // Above widget contents stacked on their own, such as the clock.
+      zIndex: 2
     },
     widgetOverlayDragHandle: {
       alignItems: 'center',

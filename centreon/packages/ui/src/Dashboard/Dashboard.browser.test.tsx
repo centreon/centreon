@@ -219,6 +219,39 @@ describe('Dashboard item drag', () => {
     });
   });
 
+  it('keeps the item actions above a widget content stacked on its own', async () => {
+    render(
+      <DashboardLayout.Layout layout={dashboardLayout}>
+        {dashboardLayout.map(({ i, content }) => (
+          <DashboardLayout.Item
+            id={i}
+            key={i}
+            overlayActions={<button type="button">actions</button>}
+          >
+            {[
+              <div
+                key="content"
+                style={{ height: '100%', position: 'relative', zIndex: 1 }}
+              >
+                {content}
+              </div>
+            ]}
+          </DashboardLayout.Item>
+        ))}
+      </DashboardLayout.Layout>
+    );
+
+    const [actions] = await screen.findAllByText('actions');
+
+    await waitFor(() => {
+      const { height, left, top, width } = actions.getBoundingClientRect();
+
+      expect(
+        document.elementFromPoint(left + width / 2, top + height / 2)
+      ).toBe(actions);
+    });
+  });
+
   it('keeps 12px between the grid edges and the items by default', async () => {
     initializeMovable();
 
