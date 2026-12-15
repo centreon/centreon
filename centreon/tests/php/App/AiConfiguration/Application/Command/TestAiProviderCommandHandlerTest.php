@@ -33,6 +33,7 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
+use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
 use App\AiConfiguration\Domain\Llm\LlmUsage;
@@ -100,6 +101,19 @@ final class TestAiProviderCommandHandlerTest extends TestCase
 
         self::assertFalse($result->success);
         self::assertStringContainsString('invalid x-api-key', (string) $result->message);
+    }
+
+    public function testAnUnavailableVaultTokenPropagates(): void
+    {
+        // a platform failure, not a test result: it must be mapped and logged as such
+        $handler = new TestAiProviderCommandHandler(
+            $this->repository,
+            new FakeLlmClientFactory(exception: ApiTokenUnavailableException::fromVault())
+        );
+
+        $this->expectException(ApiTokenUnavailableException::class);
+
+        $handler(new TestAiProviderCommand($this->aiProvider->id()));
     }
 
     public function testTheCommandRunsInTheBusTransaction(): void

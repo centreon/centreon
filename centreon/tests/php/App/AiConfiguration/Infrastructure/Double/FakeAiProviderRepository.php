@@ -39,15 +39,43 @@ final class FakeAiProviderRepository implements AiProviderRepository
     /** thrown by the next add() or update(), like a conflict detected by the database */
     public ?\Throwable $writeFailure = null;
 
+    /** @var list<int> the ids read with getByIdForUpdate() */
+    public array $lockedIds = [];
+
+    public bool $activatedWasLocked = false;
+
+    /** @var list<string> the reads in the order they happened, such as 'getByIdForUpdate:3' or 'countAll': one entry per call, plain or locking */
+    public array $reads = [];
+
     private int $nextId = 1;
 
     public function getById(AiProviderId $id): AiProvider
     {
+        $this->reads[] = 'getById:' . $id->value;
+
         return $this->lookUp($id);
+    }
+
+    public function getByIdForUpdate(AiProviderId $id): AiProvider
+    {
+        $this->lockedIds[] = $id->value;
+        $this->reads[] = 'getByIdForUpdate:' . $id->value;
+
+        return $this->lookUp($id);
+    }
+
+    public function findActivatedForUpdate(): ?AiProvider
+    {
+        $this->activatedWasLocked = true;
+        $this->reads[] = 'findActivatedForUpdate';
+
+        return $this->activated();
     }
 
     public function findOneByName(AiProviderName $name): ?AiProvider
     {
+        $this->reads[] = 'findOneByName';
+
         foreach ($this->aiProviders as $aiProvider) {
             if ($aiProvider->name()->value === $name->value) {
                 return $aiProvider;
@@ -59,16 +87,22 @@ final class FakeAiProviderRepository implements AiProviderRepository
 
     public function findActivated(): ?AiProvider
     {
+        $this->reads[] = 'findActivated';
+
         return $this->activated();
     }
 
     public function findAll(?AiProviderCriteria $criteria): \IteratorAggregate&\Countable
     {
+        $this->reads[] = 'findAll';
+
         return new \ArrayObject(array_values($this->aiProviders));
     }
 
     public function countAll(): int
     {
+        $this->reads[] = 'countAll';
+
         return \count($this->aiProviders);
     }
 

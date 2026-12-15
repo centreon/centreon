@@ -27,13 +27,16 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Event\AiProviderUpdated;
+use App\AiConfiguration\Domain\Event\AiProviderVaultPurgeRequested;
 use App\AiConfiguration\Domain\Exception\AiProviderActivationConflictException;
 use App\AiConfiguration\Domain\Exception\AiProviderAlreadyExistsException;
 use App\AiConfiguration\Domain\Exception\AiProviderCanNotBeUpdatedException;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Exception\AiProviderWriteFailedException;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Exception\VaultWriteFailedException;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
+use App\AiConfiguration\Domain\Repository\AiProviderTokenStorage;
 use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\Event\EventBus;
 
@@ -42,6 +45,7 @@ final readonly class UpdateAiProviderCommandHandler
 {
     public function __construct(
         private AiProviderRepository $repository,
+        private AiProviderTokenStorage $tokenStorage,
         private EventBus $eventBus,
     ) {
     }
@@ -53,14 +57,17 @@ final readonly class UpdateAiProviderCommandHandler
      * @throws AiProviderActivationConflictException when another provider was enabled concurrently
      * @throws AiProviderWriteFailedException
      * @throws InvalidAiProviderConfigurationException when the endpoint does not fit the type
+     * @throws VaultWriteFailedException
      */
     public function __invoke(UpdateAiProviderCommand $command): AiProvider
     {
-        $aiProvider = $this->repository->getById($command->id);
+        // the locking reads come first: a plain read opens the read view, and a locking read of a row changed
+        // since then fails on a database with snapshot isolation
+        $aiProvider = $this->repository->getByIdForUpdate($command->id);
         // what the request leaves out keeps the value stored now, not the one read before the transaction
         $command = $command->mergedOver($aiProvider);
         $currentlyActivated = $command->isActivated && ! $aiProvider->isActivated()
-            ? $this->repository->findActivated()
+            ? $this->repository->findActivatedForUpdate()
             : null;
 
         $sameName = $this->repository->findOneByName($command->name);
@@ -72,13 +79,40 @@ final readonly class UpdateAiProviderCommandHandler
             );
         }
 
-        $storedApiToken = $command->apiToken instanceof ApiToken ? StoredApiToken::plain($command->apiToken) : null;
+        $previousApiToken = $aiProvider->apiToken();
+        $storedApiToken = null;
+        if ($command->apiToken instanceof ApiToken) {
+            // written before the configuration is saved, so that an unreachable vault saves nothing;
+            // in an entry of its own, so that the token in use stays valid if the save fails
+            try {
+                $storedApiToken = $this->tokenStorage->persist($command->apiToken);
+            } catch (\Throwable $exception) {
+                throw VaultWriteFailedException::forUpdate($command->id, $exception);
+            }
+        }
 
-        $this->applyChanges($aiProvider, $command, $storedApiToken, $currentlyActivated);
+        try {
+            $this->applyChanges($aiProvider, $command, $storedApiToken, $currentlyActivated);
+        } catch (\Throwable $exception) {
+            if ($storedApiToken instanceof StoredApiToken) {
+                // nothing references the written token
+                $this->tokenStorage->discard($storedApiToken, $command->id);
+            }
+
+            throw $exception;
+        }
 
         $this->eventBus->fire(new AiProviderUpdated($aiProvider, $command->updatedBy));
         if ($currentlyActivated instanceof AiProvider) {
             $this->eventBus->fire(new AiProviderUpdated($currentlyActivated, $command->updatedBy));
+        }
+
+        // replaced or removed: the entry of the previous token is purged once the save is committed
+        if ($previousApiToken instanceof StoredApiToken
+            && $previousApiToken->isVaultReference()
+            && $aiProvider->apiToken()?->value !== $previousApiToken->value
+        ) {
+            $this->eventBus->fire(new AiProviderVaultPurgeRequested($previousApiToken, $command->id));
         }
 
         return $aiProvider;

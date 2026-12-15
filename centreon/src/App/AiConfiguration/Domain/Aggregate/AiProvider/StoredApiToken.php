@@ -51,6 +51,13 @@ final readonly class StoredApiToken
         return new self($apiToken->value);
     }
 
+    public static function vaultReference(#[\SensitiveParameter] string $reference): self
+    {
+        Assert::startsWith($reference, self::VAULT_REFERENCE_PREFIX, 'A vault reference must start with "secret::".');
+
+        return new self($reference);
+    }
+
     public function isVaultReference(): bool
     {
         return str_starts_with($this->value, self::VAULT_REFERENCE_PREFIX);

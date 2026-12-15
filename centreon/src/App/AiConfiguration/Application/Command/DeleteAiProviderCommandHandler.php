@@ -23,7 +23,9 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Application\Command;
 
+use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Event\AiProviderDeleted;
+use App\AiConfiguration\Domain\Event\AiProviderVaultPurgeRequested;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\Shared\Application\Command\AsCommandHandler;
@@ -43,11 +45,18 @@ final readonly class DeleteAiProviderCommandHandler
      */
     public function __invoke(DeleteAiProviderCommand $command): void
     {
-        $aiProvider = $this->repository->getById($command->id);
+        $aiProvider = $this->repository->getByIdForUpdate($command->id);
 
         // deleting the activated provider is allowed: it turns AI features off
         $this->repository->delete($aiProvider);
 
         $this->eventBus->fire(new AiProviderDeleted($aiProvider, $command->deletedBy));
+
+        // purged once the deletion is committed: a vault that is off or down does not block it, it
+        // only leaves the entry behind
+        $apiToken = $aiProvider->apiToken();
+        if ($apiToken instanceof StoredApiToken && $apiToken->isVaultReference()) {
+            $this->eventBus->fire(new AiProviderVaultPurgeRequested($apiToken, $command->id));
+        }
     }
 }

@@ -46,7 +46,7 @@ use App\AiAssistance\Infrastructure\ApiPlatform\State\ExplainResourceProcessor;
         responses: [
             403 => new Model\Response('The user has no access to the Resources Status page'),
             409 => new Model\Response('No AI provider is enabled'),
-            502 => new Model\Response('The AI provider could not be reached or rejected the request'),
+            502 => new Model\Response('The AI provider could not be reached or rejected the request, or its API token could not be read from the vault'),
         ],
     ),
 )]

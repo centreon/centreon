@@ -7436,7 +7436,7 @@ paths:
         '409':
           description: 'No AI provider is enabled'
         '502':
-          description: 'The AI provider could not be reached or rejected the request'
+          description: 'The AI provider could not be reached or rejected the request, or its API token could not be read from the vault'
         '200':
           description: 'AiAssistance resource created'
           content:
@@ -7787,6 +7787,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConstraintViolation'
           links: {}
+        '502':
+          description: 'The stored API token could not be read from the vault'
         '200':
           description: 'AiProvider resource created'
           content:
@@ -7844,6 +7846,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConstraintViolation'
           links: {}
+        '502':
+          description: 'The stored API token could not be read from the vault'
         '200':
           description: 'AiProvider resource created'
           content:
@@ -7890,6 +7894,8 @@ paths:
           description: 'AI provider configuration not found'
         '403':
           description: 'You are not allowed to test AI provider configurations'
+        '502':
+          description: 'The stored API token could not be read from the vault'
         '200':
           description: 'AiProvider resource created'
           content:

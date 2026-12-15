@@ -33,16 +33,21 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Event\AiProviderCreated;
 use App\AiConfiguration\Domain\Event\AiProviderUpdated;
+use App\AiConfiguration\Domain\Exception\AiProviderActivationConflictException;
 use App\AiConfiguration\Domain\Exception\AiProviderAlreadyExistsException;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Exception\VaultWriteFailedException;
 use App\Shared\Application\Command\NonTransactionalCommand;
 use PHPUnit\Framework\TestCase;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeAiProviderRepository;
+use Tests\App\AiConfiguration\Infrastructure\Double\FakeAiProviderTokenStorage;
 use Tests\App\Shared\Double\EventBusSpy;
 
 final class CreateAiProviderCommandHandlerTest extends TestCase
 {
     private FakeAiProviderRepository $repository;
+
+    private FakeAiProviderTokenStorage $tokenStorage;
 
     private EventBusSpy $eventBus;
 
@@ -51,8 +56,9 @@ final class CreateAiProviderCommandHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->repository = new FakeAiProviderRepository();
+        $this->tokenStorage = new FakeAiProviderTokenStorage();
         $this->eventBus = new EventBusSpy();
-        $this->handler = new CreateAiProviderCommandHandler($this->repository, $this->eventBus);
+        $this->handler = new CreateAiProviderCommandHandler($this->repository, $this->tokenStorage, $this->eventBus);
     }
 
     public function testCreateAiProvider(): void
@@ -88,6 +94,17 @@ final class CreateAiProviderCommandHandlerTest extends TestCase
         self::assertSame($second->id()->value, $this->repository->findActivated()?->id()->value);
     }
 
+    public function testTheActivatedProviderIsLockedBeforeAnyOtherRead(): void
+    {
+        ($this->handler)($this->createCommand('Anthropic production'));
+        $this->repository->reads = [];
+
+        // not activated, the lock is taken all the same: whether it gets enabled is only known after countAll()
+        ($this->handler)($this->createCommand('Mistral fallback', isActivated: false));
+
+        self::assertSame(['findActivatedForUpdate', 'findOneByName', 'countAll'], $this->repository->reads);
+    }
+
     public function testTheDisabledProviderIsReportedAsUpdated(): void
     {
         $first = ($this->handler)($this->createCommand('Anthropic production'));
@@ -118,6 +135,14 @@ final class CreateAiProviderCommandHandlerTest extends TestCase
         ($this->handler)($this->createCommand('Anthropic production'));
     }
 
+    public function testTokenGoesThroughTokenStorage(): void
+    {
+        $aiProvider = ($this->handler)($this->createCommand('Anthropic production'));
+
+        self::assertSame(['a-token'], $this->tokenStorage->persistedTokens);
+        self::assertSame(FakeAiProviderTokenStorage::STORED_PREFIX . 'a-token', $aiProvider->apiToken()?->value);
+    }
+
     public function testAServerThatNeedsNoTokenIsCreatedWithoutOne(): void
     {
         $aiProvider = ($this->handler)($this->createCommand(
@@ -128,6 +153,7 @@ final class CreateAiProviderCommandHandlerTest extends TestCase
         ));
 
         self::assertNull($aiProvider->apiToken());
+        self::assertSame([], $this->tokenStorage->persistedTokens);
     }
 
     public function testAHostedProviderIsNotCreatedWithoutAToken(): void
@@ -139,6 +165,35 @@ final class CreateAiProviderCommandHandlerTest extends TestCase
         }
 
         self::assertSame(0, $this->repository->countAll());
+        self::assertSame([], $this->tokenStorage->persistedTokens);
+    }
+
+    public function testVaultWriteFailureSavesNothing(): void
+    {
+        $this->tokenStorage->persistThrows = true;
+
+        try {
+            ($this->handler)($this->createCommand('Anthropic production'));
+            self::fail('A failed vault write must abort the creation.');
+        } catch (VaultWriteFailedException) {
+        }
+
+        self::assertSame(0, $this->repository->countAll());
+        self::assertTrue($this->eventBus->shouldNotHaveDispatched(AiProviderCreated::class));
+    }
+
+    public function testAFailedSaveRemovesTheWrittenToken(): void
+    {
+        $this->repository->writeFailure = AiProviderActivationConflictException::anotherProviderEnabled();
+
+        try {
+            ($this->handler)($this->createCommand('Anthropic production'));
+            self::fail('A failed save must abort the creation.');
+        } catch (AiProviderActivationConflictException) {
+        }
+
+        self::assertSame([FakeAiProviderTokenStorage::STORED_PREFIX . 'a-token'], $this->tokenStorage->discardedTokens);
+        self::assertTrue($this->eventBus->shouldNotHaveDispatched(AiProviderCreated::class));
     }
 
     public function testDispatchCreatedEvent(): void

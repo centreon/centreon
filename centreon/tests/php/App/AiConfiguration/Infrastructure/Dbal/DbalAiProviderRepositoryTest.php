@@ -35,9 +35,14 @@ use App\AiConfiguration\Domain\Exception\AiProviderAlreadyExistsException;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Repository\Criteria\AiProviderCriteria;
 use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderRepository;
+use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderTransformer;
 use App\Shared\Domain\Repository\Pagination;
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Logging\Middleware;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Tests\App\AiConfiguration\Infrastructure\Double\RecordingLogger;
 
 final class DbalAiProviderRepositoryTest extends KernelTestCase
 {
@@ -69,13 +74,70 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
         self::assertTrue($fetched->isActivated());
     }
 
-    public function testTheActivatedProviderIsFoundAmongTheOthers(): void
+    public function testTheLockingReadsReturnWhatThePlainOnesDo(): void
+    {
+        $aiProvider = $this->newAiProvider('Anthropic production', isActivated: true);
+        $this->repository->add($aiProvider);
+
+        self::assertEquals($this->repository->getById($aiProvider->id()), $this->repository->getByIdForUpdate($aiProvider->id()));
+        self::assertEquals($this->repository->findActivated(), $this->repository->findActivatedForUpdate());
+    }
+
+    public function testTheLockingReadsLockTheRowsAndThePlainOnesDoNot(): void
+    {
+        // the tests run in a transaction a second connection can not see into: the SQL sent is what is checked
+        $logger = new RecordingLogger();
+        $configuration = new Configuration();
+        $configuration->setMiddlewares([new Middleware($logger)]);
+        /** @var Connection $connection */
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
+        $logged = DriverManager::getConnection($connection->getParams(), $configuration);
+        /** @var DbalAiProviderTransformer $transformer */
+        $transformer = self::getContainer()->get(DbalAiProviderTransformer::class);
+        $repository = new DbalAiProviderRepository($logged, $transformer);
+
+        $repository->findActivated();
+        $repository->findActivatedForUpdate();
+        try {
+            $repository->getById(new AiProviderId(999999));
+        } catch (AiProviderNotFoundException) {
+        }
+        try {
+            $repository->getByIdForUpdate(new AiProviderId(999999));
+        } catch (AiProviderNotFoundException) {
+        }
+
+        $statements = array_values(array_filter(
+            $logger->messages,
+            static fn (string $message): bool => str_starts_with($message, 'Executing'),
+        ));
+        self::assertCount(4, $statements);
+        self::assertStringNotContainsString('FOR UPDATE', $statements[0]);
+        self::assertStringContainsString('FOR UPDATE', $statements[1]);
+        self::assertStringNotContainsString('FOR UPDATE', $statements[2]);
+        self::assertStringContainsString('FOR UPDATE', $statements[3]);
+    }
+
+    public function testTheActivatedProviderIsFoundAmongTheOthersByBothReads(): void
     {
         $this->repository->add($this->newAiProvider('Anthropic production'));
         $this->repository->add($this->newAiProvider('Mistral fallback', type: AiProviderTypeEnum::Mistral, isActivated: true));
         $this->repository->add($this->newAiProvider('Local gateway', type: AiProviderTypeEnum::OpenAiCompatible));
 
         self::assertSame('Mistral fallback', $this->repository->findActivated()?->name()->value);
+        self::assertSame('Mistral fallback', $this->repository->findActivatedForUpdate()?->name()->value);
+    }
+
+    public function testTheLockingReadOfAMissingProviderFails(): void
+    {
+        $this->expectException(AiProviderNotFoundException::class);
+
+        $this->repository->getByIdForUpdate(new AiProviderId(999999));
+    }
+
+    public function testTheLockingReadOfNoActivatedProviderReturnsNull(): void
+    {
+        self::assertNull($this->repository->findActivatedForUpdate());
     }
 
     public function testGetByIdNotFound(): void

@@ -31,10 +31,12 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\AiConfiguration\Domain\Llm\ConnectionSpec;
+use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
+use App\Shared\Domain\VaultInterface;
 use App\Shared\Infrastructure\Proxy\HttpProxyProvider;
 use App\Shared\Infrastructure\Proxy\ProxyUrl;
 use Psr\Log\LoggerInterface;
@@ -53,6 +55,7 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
         #[Autowire(service: 'http_client')]
         private HttpClientInterface $unguardedHttpClient,
         private HttpProxyProvider $proxyProvider,
+        private VaultInterface $vault,
         private LoggerInterface $logger,
         private HostLookup $hostLookup,
     ) {
@@ -60,6 +63,7 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
 
     /**
      * @throws LlmConfigurationException when the AI provider configuration does not allow the request
+     * @throws ApiTokenUnavailableException
      */
     public function forActivatedProvider(): LlmClientInterface
     {
@@ -70,6 +74,7 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
     }
 
     /**
+     * @throws ApiTokenUnavailableException
      * @throws LlmConfigurationException when the AI provider configuration does not allow the request
      */
     public function forProvider(AiProvider $aiProvider): LlmClientInterface
@@ -98,6 +103,7 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
     }
 
     /**
+     * @throws ApiTokenUnavailableException
      * @throws LlmConfigurationException when a type that needs a token is given none
      */
     public function forConnectionTest(ConnectionSpec $spec): LlmClientInterface
@@ -113,6 +119,7 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
     }
 
     /**
+     * @throws ApiTokenUnavailableException
      * @throws LlmConfigurationException when a type that needs a token is given none
      */
     private function buildClient(
@@ -174,7 +181,15 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
 
     private function getApiToken(StoredApiToken $storedApiToken): ApiToken
     {
-        return $storedApiToken->plainToken();
+        if (! $storedApiToken->isVaultReference()) {
+            return $storedApiToken->plainToken();
+        }
+
+        try {
+            return new ApiToken($this->vault->resolve($storedApiToken->value));
+        } catch (\Throwable $exception) {
+            throw ApiTokenUnavailableException::fromVault($exception);
+        }
     }
 
     /**
