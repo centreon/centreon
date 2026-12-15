@@ -579,6 +579,7 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         $joiningRuleId = $this->insertRule('joining');
         $joiningDatasetId = $this->insertDataset($joiningRuleId, 'dataset_for_rule_y_1');
         $joiningFilterId = $this->insertFilter($joiningDatasetId, $joiningRuleId, '7');
+        $this->connection->update('acl_groups', ['acl_group_changed' => 0], ['acl_group_id' => $leavingRuleId]);
         $this->login();
 
         $this->patchOk($id, ['resource_access_rule_ids' => [$joiningRuleId]]);
@@ -587,7 +588,10 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         self::assertSame("7,{$id}", $this->connection->fetchOne('SELECT resource_ids FROM dataset_filters WHERE id = ?', [$joiningFilterId]));
         self::assertSame([['id' => $joiningRuleId, 'name' => "joining-{$this->tag}"]], $this->detail($id)['resource_access_rules']);
         self::assertSame('1', $this->pollerUpdated($pollerId));
-        self::assertSame(1, $this->intValue('SELECT changed FROM acl_resources WHERE acl_res_id = ?', [$leavingDatasetId]));
+        // The leaving rule's filter listed the group alone: its dataset is deleted and the rule flagged in its place.
+        self::assertSame([], $this->intColumn('SELECT acl_res_id FROM acl_resources WHERE acl_res_id = ?', [$leavingDatasetId]));
+        self::assertSame(1, $this->intValue('SELECT acl_group_changed FROM acl_groups WHERE acl_group_id = ?', [$leavingRuleId]));
+        self::assertSame(1, $this->intValue('SELECT changed FROM acl_resources WHERE acl_res_id = ?', [$joiningDatasetId]));
         $this->assertLogged($id, ['c'], ['resource_access_rules' => (string) $joiningRuleId]);
     }
 
