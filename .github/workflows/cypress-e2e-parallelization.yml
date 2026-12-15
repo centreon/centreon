@@ -273,6 +273,7 @@ jobs:
           STEP_DEFINITIONS_DIR: ${{ inputs.module_name }}/${{ inputs.features_path }}/${{ matrix.feature }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MYSQL_IMAGE: ${{ inputs.database_image }}
+          LDAP_IMAGE: ghcr.io/centreon/centreon/ldap:${{ inputs.major_version }}
           OPENID_IMAGE: ghcr.io/centreon/centreon/keycloak:${{ inputs.major_version }}
           SAML_IMAGE: ghcr.io/centreon/centreon/keycloak:${{ inputs.major_version }}
           WEB_IMAGE_OS: ${{ inputs.os }}
@@ -314,6 +315,7 @@ jobs:
           CYPRESS_DATABASE_IMAGE: ${{ inputs.database_image }}
           CYPRESS_WEB_IMAGE_OS: ${{ inputs.os }}
           CYPRESS_WEB_IMAGE_VERSION: ${{ steps.image_tag.outputs.tag }}
+          CYPRESS_LDAP_IMAGE_VERSION: ${{ inputs.major_version }}
           CYPRESS_OPENID_IMAGE_VERSION: ${{ inputs.major_version }}
           CYPRESS_SAML_IMAGE_VERSION: ${{ inputs.major_version }}
           CYPRESS_STABILITY: ${{ inputs.stability }}
