@@ -134,6 +134,7 @@ jobs:
           echo "php_version=$php_version" >> $GITHUB_OUTPUT
 
   dockerize-stable-web:
+    if: false # [TO REVERT] e2e: never runs (no promotion, no publication)
     needs: [check-inputs]
     runs-on: ubuntu-26.04
     timeout-minutes: 60
