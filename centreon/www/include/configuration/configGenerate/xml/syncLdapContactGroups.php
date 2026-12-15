@@ -49,12 +49,18 @@ try {
             SELECT COUNT(*) FROM auth_ressource WHERE ar_type = 'ldap' AND ar_enable = '1'
             SQL
     );
+    $contactGroup = new CentreonContactgroup($pearDB);
+    $messages = $contactGroup->syncWithLdapConfigGen();
+    $refreshedCount = $contactGroup->getRefreshedLdapGroupCount();
     if ($enabledLdapCount === 0) {
         $xml->writeElement('info', _('No LDAP configuration enabled'));
+    } elseif ($refreshedCount === 0 && $messages === []) {
+        $xml->writeElement('info', _('No LDAP contact group to refresh'));
+    } else {
+        $xml->writeElement('info', sprintf(_('%d LDAP contact group(s) refreshed'), $refreshedCount));
     }
-    $contactGroup = new CentreonContactgroup($pearDB);
     $xml->startElement('messages');
-    foreach ($contactGroup->syncWithLdapConfigGen() as $message) {
+    foreach ($messages as $message) {
         $xml->writeElement('message', $message);
     }
     $xml->endElement();

@@ -467,10 +467,9 @@ $tpl->display('formGenerateFiles.ihtml');
                     return '<div class="exportSummary"><font color="orange">' + escapeHtml(jQuery(this).text())
                         + '</font></div>';
                 }).get();
-                var info = data.find('info').text();
-                showSyncResult(false, '', messages.length
-                    ? messages.join('')
-                    : '<div class="exportSummary">' + escapeHtml(info || msgTab['ldapSynced']) + '</div>');
+                var info = data.find('info').text() || msgTab['ldapSynced'];
+                showSyncResult(false, '', '<div class="exportSummary">' + escapeHtml(info) + '</div>'
+                    + messages.join(''));
                 if (messages.length) {
                     exportPollers[0].state = 'warn';
                     renderPollerExport();
