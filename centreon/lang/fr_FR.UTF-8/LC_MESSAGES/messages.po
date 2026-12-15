@@ -20253,6 +20253,14 @@ msgstr "Tous"
 msgid "API token"
 msgstr "Jeton d'API"
 
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Optional: leave empty if the server needs none."
+msgstr "Facultatif : laissez vide si le serveur n'en demande pas."
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "The stored token will be removed when you save: type it again if the server needs one."
+msgstr "Le jeton enregistré sera supprimé à l'enregistrement : saisissez-le de nouveau si le serveur en a besoin."
+
 #: unknown
 msgid "Access not allowed"
 msgstr "Accès non autorisé"
@@ -24749,6 +24757,97 @@ msgstr "alerte"
 msgid "will display resources with host name starting by'"
 msgstr "affichera les ressources avec un nom d'hôte commençant par"
 
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Models"
+msgstr "Modèles"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "AI Providers"
+msgstr "Fournisseurs d'IA"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Add provider configuration"
+msgstr "Ajouter une configuration de fournisseur"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Welcome to AI provider configurations"
+msgstr "Bienvenue dans les configurations de fournisseurs d'IA"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Configure the AI providers used by AI features. Requests made by AI features send monitoring data (such as host names and check outputs) to the configured provider."
+msgstr "Configurez les fournisseurs d'IA utilisés par les fonctionnalités d'IA. Les requêtes effectuées par les fonctionnalités d'IA envoient des données de supervision (telles que les noms d'hôtes et les résultats des contrôles) au fournisseur configuré."
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Endpoint URL"
+msgstr "URL du point d'entrée"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Select a provider type"
+msgstr "Sélectionnez un type de fournisseur"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Default model"
+msgstr "Modèle par défaut"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "e.g. claude-sonnet-5-5, mistral-large-latest, gpt-6.2-sol"
+msgstr "ex. claude-sonnet-5-5, mistral-large-latest, gpt-6.2-sol"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Fast model"
+msgstr "Modèle rapide"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "e.g. claude-haiku-5-5, mistral-small-latest, gpt-6-luna — defaults to the default model"
+msgstr "ex. claude-haiku-5-5, mistral-small-latest, gpt-6-luna — le modèle par défaut est utilisé si vide"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Connection"
+msgstr "Connexion"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "The endpoint must be a valid URL"
+msgstr "Le point d'entrée doit être une URL valide"
+
+msgid "Enter the API token again to use it with this endpoint"
+msgstr "Saisissez à nouveau le jeton d'API pour l'utiliser avec ce point d'entrée"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "An AI provider with this name already exists"
+msgstr "Un fournisseur d'IA avec ce nom existe déjà"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Anthropic"
+msgstr "Anthropic"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Mistral"
+msgstr "Mistral"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "OpenAI"
+msgstr "OpenAI"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "OpenAI-compatible"
+msgstr "Compatible OpenAI"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Google Gemini"
+msgstr "Google Gemini"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Amazon Bedrock"
+msgstr "Amazon Bedrock"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "AWS region"
+msgstr "Région AWS"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "e.g. eu-west-1, eu-west-3, us-east-1"
+msgstr "ex. eu-west-1, eu-west-3, us-east-1"
+
 #: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
 msgid "Explain"
 msgstr "Expliquer"
@@ -24769,6 +24868,110 @@ msgstr "Généré par {{model}}"
 
 msgid "on {{host}}"
 msgstr "sur {{host}}"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Test connection"
+msgstr "Tester la connexion"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Fetch models"
+msgstr "Récupérer les modèles"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Fetching models…"
+msgstr "Récupération des modèles…"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Models fetched from the provider"
+msgstr "Modèles récupérés depuis le fournisseur"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "The provider returned no models"
+msgstr "Le fournisseur n'a renvoyé aucun modèle"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Could not fetch the models"
+msgstr "Impossible de récupérer les modèles"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid ""
+"Lists the models the provider exposes, using the token entered above. "
+"Doubles as a connection test."
+msgstr ""
+"Liste les modèles exposés par le fournisseur, à l'aide du jeton saisi "
+"ci-dessus. Fait aussi office de test de connexion."
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Testing connection…"
+msgstr "Test de la connexion…"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Connection successful"
+msgstr "Connexion réussie"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Connection successful ({{model}})"
+msgstr "Connexion réussie ({{model}})"
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Connection failed"
+msgstr "Échec de la connexion"
+
+#: centreon/www/install/front_translate.php
+msgid "Connect the AI features to the LLM provider of your choice."
+msgstr "Connectez les fonctionnalités d'IA au fournisseur de LLM de votre choix."
+
+#: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
+msgid "AI provider created"
+msgstr "Fournisseur d'IA créé"
+
+#: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
+msgid "AI provider updated"
+msgstr "Fournisseur d'IA mis à jour"
+
+#: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
+msgid "AI provider deleted"
+msgstr "Fournisseur d'IA supprimé"
+
+#: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
+msgid "AI provider enabled"
+msgstr "Fournisseur d'IA activé"
+
+#: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
+msgid "AI provider disabled"
+msgstr "Fournisseur d'IA désactivé"
+
+#: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
+msgid "Failed to delete the AI provider"
+msgstr "Échec de la suppression du fournisseur d'IA"
+
+#: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
+msgid "Failed to enable the AI provider"
+msgstr "Échec de l'activation du fournisseur d'IA"
+
+#: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
+msgid "Failed to disable the AI provider"
+msgstr "Échec de la désactivation du fournisseur d'IA"
+
+#: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
+msgid "Delete AI provider"
+msgstr "Supprimer le fournisseur d'IA"
+
+#: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
+msgid "You are about to delete the <strong>{{ name }}</strong> AI provider. This action cannot be undone. Do you want to delete it?"
+msgstr "Vous êtes sur le point de supprimer le fournisseur d'IA <strong>{{ name }}</strong>. Cette action est irréversible. Voulez-vous le supprimer ?"
+
+#: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
+msgid "Add an AI provider"
+msgstr "Ajouter un fournisseur d'IA"
+
+#: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
+msgid "Modify an AI provider"
+msgstr "Modifier un fournisseur d'IA"
+
+#: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts
+msgid "View an AI provider"
+msgstr "Voir un fournisseur d'IA"
 
 #: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
 msgid "The answer was cut short: it reached its length limit."

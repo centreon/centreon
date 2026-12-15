@@ -244,6 +244,38 @@ $createAiProviderConfigurationTable = function () use ($pearDB, &$errorMessage, 
     LoggerUpgrade::create()->info($version, 'ai_provider_configuration table created successfully');
 };
 
+$addAiProvidersTopology = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to add AI Providers topology entry';
+    LoggerUpgrade::create()->info($version, 'Adding AI Providers topology entry');
+
+    $alreadyExists = $pearDB->fetchOne(
+        <<<'SQL'
+            SELECT 1 FROM `topology` WHERE `topology_page` = :topology_page
+            SQL,
+        QueryParameters::create([
+            QueryParameter::int('topology_page', 50116),
+        ])
+    );
+    if ($alreadyExists !== false) {
+        LoggerUpgrade::create()->info($version, 'AI Providers topology entry already exists, skipping insertion');
+
+        return;
+    }
+
+    $pearDB->executeStatement(
+        <<<'SQL'
+            INSERT INTO `topology`
+                (`topology_name`, `topology_url`, `readonly`, `is_react`, `topology_parent`,
+                 `topology_page`, `topology_order`, `topology_group`, `topology_feature_flag`)
+            VALUES
+                ('AI Providers', '/administration/parameters/ai-providers', '1', '1', 501,
+                 50116, 110, 1, 'ai_providers')
+            SQL
+    );
+
+    LoggerUpgrade::create()->info($version, 'AI Providers topology entry added successfully');
+};
+
 try {
     LoggerUpgrade::create()->info($version, "Starting upgrade script for version {$version}");
 
@@ -268,6 +300,7 @@ try {
     $normalizeGeoCoords('servicegroup', 'sg_id');
     $normalizeGeoCoords('meta_service', 'meta_id');
     $decodeContactPagerAndAddressHtmlEntities();
+    $addAiProvidersTopology();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();
