@@ -34,29 +34,28 @@ use App\MonitoringConfiguration\Application\Service\HostMacrosUpdater;
 use App\MonitoringConfiguration\Application\Service\HostReferencesChecker;
 use App\MonitoringConfiguration\Application\Service\HostRelationsUpdater;
 use App\MonitoringConfiguration\Application\Service\HostTemplateLicenseGuard;
-use App\MonitoringConfiguration\Application\Service\HostTemplateServicesCleaner;
 use App\MonitoringConfiguration\Application\Service\UnlicensedHostTemplates;
+use App\MonitoringConfiguration\Domain\Aggregate\CheckOptions;
 use App\MonitoringConfiguration\Domain\Aggregate\Command\Command;
 use App\MonitoringConfiguration\Domain\Aggregate\Command\CommandId;
 use App\MonitoringConfiguration\Domain\Aggregate\Command\CommandLine;
 use App\MonitoringConfiguration\Domain\Aggregate\Command\CommandName;
 use App\MonitoringConfiguration\Domain\Aggregate\Command\CommandTypeEnum;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\CheckOptions;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\Host;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostAddress;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacro;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacroChange;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacroId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacroName;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacroParentEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\SnmpCommunity;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacro;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacroChange;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacroId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacroName;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacroParentEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplate;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateName;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\MonitoringConfiguration\Domain\Aggregate\SnmpCommunity;
 use App\MonitoringConfiguration\Domain\Event\HostMassChanged;
 use App\MonitoringConfiguration\Domain\Event\HostVaultPurgeRequested;
 use App\MonitoringConfiguration\Domain\Exception\DuplicateHostMacroNameException;
@@ -68,6 +67,7 @@ use App\MonitoringConfiguration\Domain\Exception\ReservedHostMacroNameException;
 use App\MonitoringConfiguration\Domain\Exception\VaultWriteFailedException;
 use App\MonitoringConfiguration\Domain\Service\HostMacroChangesResolver;
 use App\MonitoringConfiguration\Domain\Service\InheritedHostMacrosResolver;
+use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Application\Vault\VaultCredentialWriter;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\NoValue;
@@ -83,14 +83,13 @@ use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeHostTemplateRepo
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeModuleRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeNotificationContactRepository;
-use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeOptionRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakePollerRepository;
-use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeServiceRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeStandardMacroRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeTimePeriodRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeTimezoneRepository;
-use Tests\App\Security\Infrastructure\Double\FakeResourceAccessRepository;
+use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 use Tests\App\Shared\Double\EventBusSpy;
+use Tests\App\Shared\Double\FakeOptionRepository;
 use Tests\App\Shared\Double\FakeVault;
 use Tests\App\Shared\Infrastructure\Messenger\Double\LoggerSpy;
 
@@ -125,7 +124,7 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
         $commandRepository = new FakeCommandRepository();
         $this->commandRepository = $commandRepository;
 
-        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $resourceAccessRepository = $this->repository->resourceAccess;
 
         $this->handler = new PatchHostCommandHandler(
             $this->repository,
@@ -137,7 +136,7 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
                 new FakeTimePeriodRepository(),
                 new FakeMediaRepository(),
                 $commandRepository,
-                $resourceAccessRepository,
+                new AccessScopeResolver($resourceAccessRepository),
             ),
             new HostRelationsUpdater(
                 new FakeHostGroupRepository(),
@@ -146,13 +145,12 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
                 $this->repository,
                 new FakeNotificationContactRepository(),
                 new FakeContactGroupRepository(),
-                $resourceAccessRepository,
+                new AccessScopeResolver($resourceAccessRepository),
                 new HostTemplateLicenseGuard(new UnlicensedHostTemplates(
                     new HostLicenseLimit(new FakeModuleRepository(), new FakeHostRepository()),
                     $hostTemplateRepository,
                 )),
             ),
-            new HostTemplateServicesCleaner($hostTemplateRepository, new FakeServiceRepository(), $this->eventBus),
             new HostMacrosUpdater(
                 new InheritedHostMacrosResolver($hostTemplateRepository, $commandRepository),
                 new HostMacroChangesResolver(),
@@ -165,6 +163,7 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
             new AdditiveInheritanceModeApplier(new FakeOptionRepository()),
             $this->eventBus,
             $this->logger,
+            new AccessScopeResolver($resourceAccessRepository),
         );
     }
 
@@ -262,7 +261,7 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
         try {
             ($this->handler)(new PatchHostCommand(
                 id: new HostId(self::HOST_ID),
-                updatedBy: 1,
+                actor: TestActingUsers::unrestricted(1),
                 snmpCommunity: 'a-new-community',
                 macros: MacroChanges::upsert([
                     new HostMacroChange(new HostMacroName('TOKEN'), 'secret::vault::monitoring/hosts/other-uuid::_HOSTTOKEN', true),
@@ -335,6 +334,7 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
      *     before?: list<array{string, string, bool, int}>,
      *     changes: MacroChanges,
      *     after: array<string, array{string, bool}>,
+     *     vaultSecrets?: array<string, string>,
      *     vaultCalls?: list<array{secrets: array<string, string>, deletes: list<string>}>,
      *     macrosWritten?: bool,
      *     massChanged?: bool,
@@ -345,6 +345,7 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
     public function testTheMacrosEndUpAsExpected(array $scenario): void
     {
         $this->vault->vaultEnabled = $scenario['vault'] ?? true;
+        $this->vault->resolved = $scenario['vaultSecrets'] ?? [];
         $this->seedHost(
             array_map(
                 fn (array $macro): HostMacro => $this->macro($macro[0], $macro[1], $macro[2], $macro[3]),
@@ -466,10 +467,12 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
             'macrosWritten' => true,
         ]];
 
-        yield 'replace: a renamed password keeps its reference' => [[
+        yield 'replace: a renamed password moves under its new name' => [[
             'before' => [['TOKEN', $reference('TOKEN'), true, 10]],
             'changes' => MacroChanges::replace([$change('RENAMED', null, true, 10)]),
-            'after' => ['RENAMED' => [$reference('TOKEN'), true]],
+            'vaultSecrets' => [$reference('TOKEN') => 'secret'],
+            'after' => ['RENAMED' => [$reference('RENAMED'), true]],
+            'vaultCalls' => [['secrets' => ['_HOSTRENAMED' => 'secret'], 'deletes' => ['_HOSTTOKEN']]],
             'macrosWritten' => true,
         ]];
 
@@ -585,7 +588,7 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
         $this->templateRepository->hostTemplates[1] = new HostTemplate(
             new HostTemplateId(1),
             new HostTemplateName('template-1'),
-            new Collection([$this->macro('PORT', '80', false, 500)], HostMacro::class),
+            new CheckOptions(null, macros: [$this->templateMacro('PORT', '80', false, 500)]),
         );
         $this->repository->seed(new Host(
             id: null,
@@ -718,10 +721,7 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
             $this->templateRepository->hostTemplates[$templateId] = new HostTemplate(
                 new HostTemplateId($templateId),
                 new HostTemplateName('template-' . $templateId),
-                new Collection(
-                    array_map(fn (array $macro): HostMacro => $this->macro($macro[0], $macro[1], $macro[2], $macro[3]), $macros),
-                    HostMacro::class,
-                ),
+                new CheckOptions(null, macros: array_map(fn (array $macro): HostMacro => $this->templateMacro($macro[0], $macro[1], $macro[2], $macro[3]), $macros)),
             );
         }
 
@@ -739,7 +739,7 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
 
         $result = ($this->handler)(new PatchHostCommand(
             id: new HostId(self::HOST_ID),
-            updatedBy: 1,
+            actor: TestActingUsers::unrestricted(1),
             templateIds: $scenario['templateChange'] ?? new NoValue(),
             macros: $scenario['changes'],
         ));
@@ -911,7 +911,7 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
         try {
             ($this->handler)(new PatchHostCommand(
                 id: new HostId(self::HOST_ID),
-                updatedBy: 1,
+                actor: TestActingUsers::unrestricted(1),
                 snmpCommunity: 'a-community',
                 macros: MacroChanges::upsert([new HostMacroChange(new HostMacroName('TOKEN'), 'secret', true)]),
             ));
@@ -980,7 +980,7 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
     {
         return ($this->handler)(new PatchHostCommand(
             id: new HostId(self::HOST_ID),
-            updatedBy: 1,
+            actor: TestActingUsers::unrestricted(1),
             snmpCommunity: $community ?? new NoValue(),
             macros: $macros,
         ));
@@ -989,6 +989,11 @@ final class PatchHostCommandHandlerMacrosTest extends TestCase
     private function macro(string $name, string $value, bool $isPassword = false, ?int $id = null): HostMacro
     {
         return new HostMacro(new HostMacroName($name), $value, $isPassword, $id === null ? null : new HostMacroId($id));
+    }
+
+    private function templateMacro(string $name, string $value, bool $isPassword, int $id): HostMacro
+    {
+        return new HostMacro(new HostMacroName($name), $value, $isPassword, new HostMacroId($id));
     }
 
     private function macroNamed(Host $host, string $name): HostMacro

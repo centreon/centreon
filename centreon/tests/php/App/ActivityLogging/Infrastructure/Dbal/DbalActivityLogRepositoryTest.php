@@ -107,6 +107,25 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         self::assertSame('command', $objectType);
     }
 
+    public function testAHostTemplateTargetIsStoredAsAHostLikeLegacy(): void
+    {
+        $activityLog = $this->logFor(TargetTypeEnum::HostTemplate, 'a_template');
+
+        $this->repository->add($activityLog);
+
+        self::assertSame('host', $this->storedObjectType($activityLog));
+    }
+
+    public function testAStoredHostRowReadsBackAsAHost(): void
+    {
+        $activityLog = $this->logFor(TargetTypeEnum::Host, 'a_host');
+
+        $this->repository->add($activityLog);
+
+        self::assertSame('host', $this->storedObjectType($activityLog));
+        self::assertSame(TargetTypeEnum::Host, $this->repository->find($activityLog->id())?->target->type);
+    }
+
     public function testServiceTargetIsStoredWithTheCanonicalSingularToken(): void
     {
         $activityLog = new ActivityLog(
@@ -453,5 +472,59 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
             self::assertArrayHasKey($key, $found->details);
             self::assertSame($value, $found->details[$key]);
         }
+    }
+
+    /**
+     * A value longer than the TEXT column is cut to fit, on a character boundary, instead of making the insert fail.
+     */
+    public function testAValueTooLongForTheColumnIsCutToFit(): void
+    {
+        // 2 bytes per character, 80,000 bytes in all: the cut cannot fall on the 65,535th byte without splitting one.
+        $tooLong = str_repeat('é', 40000);
+        $activityLog = new ActivityLog(
+            id: null,
+            action: ActionEnum::Add,
+            actor: new Actor(id: new ActorId(1)),
+            target: new Target(
+                id: new TargetId(1),
+                name: new TargetName('too-long-detail'),
+                type: TargetTypeEnum::ServiceCategory,
+            ),
+            performedAt: (new \DateTimeImmutable())->setTime(0, 0),
+            details: ['macroValue' => $tooLong, 'other' => 'kept'],
+        );
+
+        $this->repository->add($activityLog);
+
+        $found = $this->repository->find($activityLog->id());
+        self::assertNotNull($found);
+        self::assertSame(str_repeat('é', 32767), $found->details['macroValue']);
+        self::assertSame('kept', $found->details['other']);
+    }
+
+    private function logFor(TargetTypeEnum $type, string $name): ActivityLog
+    {
+        return new ActivityLog(
+            id: null,
+            action: ActionEnum::Delete,
+            actor: new Actor(id: new ActorId(1)),
+            target: new Target(id: new TargetId(1), name: new TargetName($name), type: $type),
+            performedAt: (new \DateTimeImmutable())->setTime(0, 0),
+            details: [],
+        );
+    }
+
+    private function storedObjectType(ActivityLog $activityLog): mixed
+    {
+        /** @var Connection $connection */
+        $connection = self::getContainer()->get('doctrine.dbal.realtime_connection');
+
+        return $connection->createQueryBuilder()
+            ->select('object_type')
+            ->from('log_action')
+            ->where('action_log_id = :id')
+            ->setParameter('id', $activityLog->id()->value)
+            ->executeQuery()
+            ->fetchOne();
     }
 }

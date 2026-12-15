@@ -405,37 +405,8 @@ Cypress.Commands.add(
   }
 );
 
-Cypress.Commands.add('getCellContent', (rowIndex, columnIndex) => {
-  cy.waitUntil(
-    () =>
-      cy
-        .get(
-          `.MuiTable-root:eq(1) .MuiTableRow-root:nth-child(${rowIndex}) .MuiTableCell-root:nth-child(${columnIndex})`
-        )
-        .should('be.visible')
-        .then(() => true),
-    { interval: 1000, timeout: 10000 }
-  );
-
-  return cy
-    .get(
-      `.MuiTable-root:eq(1) .MuiTableRow-root:nth-child(${rowIndex}) .MuiTableCell-root:nth-child(${columnIndex})`
-    )
-    .invoke('text')
-    .then((content) => {
-      const columnContents = content ? content.match(/[A-Z][a-z]*/g) || [] : [];
-      cy.log(
-        `Column contents (${rowIndex}, ${columnIndex}): ${columnContents
-          .join(',')
-          .trim()}`
-      );
-
-      return cy.wrap(columnContents);
-    });
-});
-
 Cypress.Commands.add('applyAcl', () => {
-  const apacheUser = Cypress.env('WEB_IMAGE_OS').includes('alma')
+  const apacheUser = Cypress.expose('WEB_IMAGE_OS').includes('alma')
     ? 'apache'
     : 'www-data';
 
@@ -450,47 +421,27 @@ Cypress.Commands.add(
   (
     index: number,
     expectedColors: Array<string>,
-    expectedValues: Array<string>,
-    alternativeValues: Array<string> = [],
-    secondAlternativeValues: Array<string> = []
+    expectedValues: Array<string>
   ): Cypress.Chainable => {
-    cy.get('[data-testid="Legend"] > *')
+    // A should callback is retried until the widget shows the expected values.
+    return cy
+      .get('[data-testid="Legend"] > *')
       .eq(index)
-      .each((legendItem) => {
-        cy.wrap(legendItem)
-          .find('[class*=legendItem] a')
-          .then((aTags) => {
-            aTags.each((i, aTag) => {
-              cy.wrap(aTag)
-                .find('div')
-                .invoke('attr', 'style')
-                .then((style) => {
-                  expect(style).to.contain(expectedColors[i]);
-                });
+      .should((legend) => {
+        const items = legend.find('[class*=legendItem] a').toArray();
 
-              cy.wrap(aTag)
-                .next('p')
-                .invoke('text')
-                .then((text) => {
-                  const possibleValues = [expectedValues[i]];
+        items.forEach((item, i) => {
+          expect(Cypress.$(item).find('div').attr('style')).to.contain(
+            expectedColors[i]
+          );
+        });
 
-                  if (alternativeValues[i]) {
-                    possibleValues.push(alternativeValues[i]);
-                  }
+        const values = items.map((item) =>
+          Cypress.$(item).next('p').text().trim()
+        );
 
-                  if (secondAlternativeValues[i]) {
-                    possibleValues.push(secondAlternativeValues[i]);
-                  }
-
-                  expect(text.trim()).to.match(
-                    new RegExp(possibleValues.join('|'))
-                  );
-                });
-            });
-          });
+        expect(values.join(' | ')).to.eq(expectedValues.join(' | '));
       });
-
-    return cy;
   }
 );
 
@@ -675,7 +626,6 @@ declare global {
       editDashboard: (name: string) => Cypress.Chainable;
       editWidget: (nameOrPosition: string | number) => Cypress.Chainable;
       enableDashboardFeature: () => Cypress.Chainable;
-      getCellContent: (rowIndex: number, colIndex: number) => Cypress.Chainable;
       getServiceIdByName: (serviceName: string) => Cypress.Chainable;
       insertDashboardWithDoubleWidget: (
         dashboard: Dashboard,
@@ -703,9 +653,7 @@ declare global {
       verifyLegendItemStyle: (
         index: number,
         expectedColors: Array<string>,
-        expectedValue: Array<string>,
-        alternativeValues?: Array<string>,
-        secondAlternativeValues?: Array<string>
+        expectedValue: Array<string>
       ) => Cypress.Chainable;
       visitDashboard: (name: string) => Cypress.Chainable;
       visitDashboards: () => Cypress.Chainable;

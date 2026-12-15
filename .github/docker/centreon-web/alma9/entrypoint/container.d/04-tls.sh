@@ -113,13 +113,19 @@ fi
 
 case "$PLATFORM" in
   rhel)
-    # The alma9/alma10 centreon-web images don't ship mod_ssl. Install on demand
-    # so the SSLEngine directive in the template isn't an unknown command.
+    # mod_ssl is baked in the image since MON-217869. Fallback for older images:
+    # OS repos only, each attempt capped at 90 s so both fit in the 300 s start_period.
     if ! rpm -q mod_ssl >/dev/null 2>&1; then
       echo "[tls] installing mod_ssl (not present in image)"
-      if command -v dnf >/dev/null 2>&1; then
-        # mod_ssl comes from the OS repos; skip centreon ones (stable repo may 404 pre-release)
-        dnf install -y --disablerepo='centreon*' mod_ssl >/dev/null || exit 1
+      for tls_attempt in 1 2; do
+        timeout 90 dnf install -y --disablerepo='*' --enablerepo=baseos,appstream \
+          --setopt=timeout=30 --setopt=retries=3 mod_ssl && break
+        echo "[tls] mod_ssl install failed (attempt $tls_attempt/2)" >&2
+        timeout 30 dnf clean metadata >/dev/null 2>&1
+      done
+      if ! rpm -q mod_ssl >/dev/null 2>&1; then
+        echo "[tls] FATAL: mod_ssl could not be installed" >&2
+        exit 1
       fi
     fi
     # mod_ssl ships a default /etc/httpd/conf.d/ssl.conf with a "snake-oil" vhost

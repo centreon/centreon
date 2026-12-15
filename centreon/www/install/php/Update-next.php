@@ -24,7 +24,6 @@ use Adaptation\Database\Connection\ConnectionInterface;
 use Adaptation\Database\Connection\Exception\ConnectionException;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use Adaptation\Log\LoggerUpgrade;
-use Core\Command\Domain\Model\Command;
 
 require_once __DIR__ . '/../../../bootstrap.php';
 
@@ -40,51 +39,182 @@ $errorMessage = '';
 // TODO add your functions here
 
 /**
- * Hosts, services and their templates checked by a Centreon Monitoring Agent command had their freshness
- * threshold forced to 120s, which triggers too many re-checks: move the ones still at 120s to the new value.
- * The command filter mirrors Command::isCentreonMonitoringAgentCommand().
+ * Rewrites each geographic coordinates value of a table to its stored form, and clears the invalid ones.
  */
-$updateCentreonMonitoringAgentFreshnessThreshold = function () use ($pearDB, &$errorMessage, $version): void {
-    $queryParameters = QueryParameters::create([
-        QueryParameter::int('previousThreshold', 120),
-        QueryParameter::int('newThreshold', Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD),
-    ]);
+$normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = "Unable to normalize the geographic coordinates of the {$table} table";
+    LoggerUpgrade::create()->info($version, "Normalizing the geographic coordinates of the {$table} table");
 
-    $errorMessage = 'Unable to update the freshness threshold of hosts using a Centreon Monitoring Agent command';
-    LoggerUpgrade::create()->info($version, 'Updating the freshness threshold of hosts using a Centreon Monitoring Agent command');
-
-    $updatedHosts = $pearDB->update(
-        <<<'SQL'
-            UPDATE `host` h
-            INNER JOIN `command` c
-                ON c.`command_id` = h.`command_command_id`
-            SET h.`host_freshness_threshold` = :newThreshold
-            WHERE c.`command_locked` = 1
-                AND (c.`command_name` LIKE BINARY '%Centreon-Monitoring-Agent%' OR c.`command_name` LIKE BINARY '%-CMA-%')
-                AND h.`host_freshness_threshold` = :previousThreshold
-            SQL,
-        $queryParameters
+    /** @var array<int|string, string> $storedCoords */
+    $storedCoords = $pearDB->fetchAllKeyValue(
+        $pearDB->createQueryBuilder()
+            ->select($idColumn, 'geo_coords')
+            ->from($table)
+            ->where($pearDB->createExpressionBuilder()->isNotNull('geo_coords'))
+            ->getQuery()
     );
 
-    LoggerUpgrade::create()->info($version, "Updated the freshness threshold of {$updatedHosts} host(s) and host template(s)");
+    $normalizedCount = 0;
+    $clearedIds = [];
+    $updateQuery = $pearDB->createQueryBuilder()
+        ->update($table)
+        ->set('geo_coords', ':geoCoords')
+        ->where($pearDB->createExpressionBuilder()->equal($idColumn, ':id'))
+        ->getQuery();
+    foreach ($storedCoords as $id => $coords) {
+        $normalizedCoords = CentreonUtils::normalizeStoredGeoCoords($coords);
+        if ($normalizedCoords === $coords) {
+            continue;
+        }
 
-    $errorMessage = 'Unable to update the freshness threshold of services using a Centreon Monitoring Agent command';
-    LoggerUpgrade::create()->info($version, 'Updating the freshness threshold of services using a Centreon Monitoring Agent command');
+        $pearDB->update(
+            $updateQuery,
+            QueryParameters::create([
+                QueryParameter::string('geoCoords', $normalizedCoords),
+                QueryParameter::int('id', (int) $id),
+            ])
+        );
+        if ($normalizedCoords === null && trim($coords) !== '') {
+            $clearedIds[] = $id;
+        } else {
+            $normalizedCount++;
+        }
+    }
 
-    $updatedServices = $pearDB->update(
-        <<<'SQL'
-            UPDATE `service` s
-            INNER JOIN `command` c
-                ON c.`command_id` = s.`command_command_id`
-            SET s.`service_freshness_threshold` = :newThreshold
-            WHERE c.`command_locked` = 1
-                AND (c.`command_name` LIKE BINARY '%Centreon-Monitoring-Agent%' OR c.`command_name` LIKE BINARY '%-CMA-%')
-                AND s.`service_freshness_threshold` = :previousThreshold
+    if ($normalizedCount === 0 && $clearedIds === []) {
+        LoggerUpgrade::create()->info($version, "Geographic coordinates of the {$table} table already normalized");
+
+        return;
+    }
+
+    if ($normalizedCount > 0) {
+        LoggerUpgrade::create()->info(
+            $version,
+            sprintf('Normalized %d geographic coordinates of the %s table', $normalizedCount, $table)
+        );
+    }
+
+    if ($clearedIds !== []) {
+        LoggerUpgrade::create()->warning(
+            $version,
+            sprintf(
+                'Cleared %d invalid geographic coordinates of the %s table (%s: [%s])',
+                count($clearedIds),
+                $table,
+                $idColumn,
+                implode(', ', $clearedIds)
+            )
+        );
+    }
+};
+
+$enlargeContactPagerAndAddressColumns = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to enlarge the pager and address columns of the contact table';
+    LoggerUpgrade::create()->info($version, 'Enlarging the pager and address columns of the contact table to 1024');
+
+    // Webhook URLs (e.g. Microsoft Teams) used as notification targets are longer than the previous sizes
+    $alterQueries = [
+        'contact_pager' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_pager` VARCHAR(1024) DEFAULT NULL
             SQL,
-        $queryParameters
+        'contact_address1' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address1` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address2' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address2` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address3' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address3` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address4' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address4` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address5' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address5` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address6' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address6` VARCHAR(1024) DEFAULT NULL
+            SQL,
+    ];
+    $columnsToEnlarge = [];
+    foreach (array_keys($alterQueries) as $column) {
+        $length = $pearDB->fetchOne(
+            <<<'SQL'
+                SELECT `CHARACTER_MAXIMUM_LENGTH`
+                FROM `INFORMATION_SCHEMA`.`COLUMNS`
+                WHERE `TABLE_SCHEMA` = :dbName
+                    AND `TABLE_NAME` = 'contact'
+                    AND `COLUMN_NAME` = :columnName
+                SQL,
+            QueryParameters::create([
+                QueryParameter::string('dbName', $pearDB->getConnectionConfig()->getDatabaseNameConfiguration()),
+                QueryParameter::string('columnName', $column),
+            ])
+        );
+        if ($length === false) {
+            throw new RuntimeException("Column {$column} not found in the contact table");
+        }
+        // Never shrink a column already enlarged
+        if ((int) $length < 1024) {
+            $columnsToEnlarge[] = $column;
+        }
+    }
+
+    if ($columnsToEnlarge === []) {
+        LoggerUpgrade::create()->info($version, 'Pager and address columns of the contact table already enlarged, skipping');
+
+        return;
+    }
+
+    foreach ($columnsToEnlarge as $column) {
+        $pearDB->executeStatement($alterQueries[$column]);
+    }
+
+    LoggerUpgrade::create()->info($version, 'Enlarged columns of the contact table: ' . implode(', ', $columnsToEnlarge));
+};
+
+$decodeContactPagerAndAddressHtmlEntities = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to decode the HTML entities of the contact pager and address values';
+    LoggerUpgrade::create()->info($version, 'Decoding the HTML entities stored in the contact pager and address values');
+
+    // The contact form used to store these values HTML-encoded, which broke the URLs passed to the notification commands.
+    // A single pass, "&amp;" decoded last: a value entered as "&lt;" by the user, stored as "&amp;lt;", is restored as "&lt;".
+    $updatedContacts = $pearDB->update(
+        <<<'SQL'
+            UPDATE `contact`
+            SET
+                `contact_pager` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_pager`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address1` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address1`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address2` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address2`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address3` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address3`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address4` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address4`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address5` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address5`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address6` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address6`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&')
+            WHERE `contact_pager` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address1` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address2` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address3` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address4` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address5` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address6` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+            SQL
     );
 
-    LoggerUpgrade::create()->info($version, "Updated the freshness threshold of {$updatedServices} service(s) and service template(s)");
+    LoggerUpgrade::create()->info($version, "HTML entities decoded for {$updatedContacts} contact(s)");
 };
 
 try {
@@ -95,6 +225,7 @@ try {
 
     // DDL statements for configuration database
     // TODO add your function calls to update the configuration database structure here
+    $enlargeContactPagerAndAddressColumns();
 
     // Transactional queries for configuration database
     $errorMessage = 'Unable to start the configuration database transaction';
@@ -103,7 +234,12 @@ try {
     }
 
     // TODO add your function calls to update the configuration database data here
-    $updateCentreonMonitoringAgentFreshnessThreshold();
+    $normalizeGeoCoords('host', 'host_id');
+    $normalizeGeoCoords('service', 'service_id');
+    $normalizeGeoCoords('hostgroup', 'hg_id');
+    $normalizeGeoCoords('servicegroup', 'sg_id');
+    $normalizeGeoCoords('meta_service', 'meta_id');
+    $decodeContactPagerAndAddressHtmlEntities();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();

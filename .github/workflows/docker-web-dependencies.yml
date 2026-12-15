@@ -7,6 +7,12 @@ concurrency:
 on:
   workflow_dispatch:
     inputs:
+      # Sent by dispatch-to-maintenance-branch: an undeclared input fails the dispatch.
+      nightly_manual_trigger:
+        description: "Set to true to trigger a nightly run"
+        required: true
+        default: false
+        type: boolean
       labels:
         description: "Labels to add to the run (comma separated)"
         required: false
@@ -30,6 +36,9 @@ on:
 
 jobs:
   dependency-scan:
+    permissions:
+      contents: read
+      pull-requests: write
     uses: centreon/security-tools/.github/workflows/dependency-analysis.yml@main
 
   dispatch-to-maintenance-branches:
@@ -38,19 +47,28 @@ jobs:
       github.event_name == 'schedule' &&
       github.ref_name == 'develop' &&
       github.event.pull_request.head.repo.fork != true
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: write
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Select maintenance branch and run nightly workflow on it
         uses: ./.github/actions/dispatch-to-maintenance-branch
 
   get-environment:
+    permissions:
+      contents: read
+      pull-requests: write
     needs: [dependency-scan]
     uses: ./.github/workflows/get-environment.yml
     with:
       version_file: centreon/www/install/insertBaseConf.sql
+      nightly_manual_trigger: ${{ inputs.nightly_manual_trigger || false }}
       labels: ${{ inputs.labels || '' }}
 
   dockerize:
@@ -58,7 +76,7 @@ jobs:
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
       github.event.pull_request.head.repo.fork != true
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: write
@@ -70,6 +88,8 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Login to registry
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
@@ -155,7 +175,7 @@ jobs:
             "STABILITY=${{ needs.get-environment.outputs.stability }}"
             "PHP_VERSION=${{ needs.get-environment.outputs.php_version }}"
           pull: true
-          outputs: type=image,push=true,annotation-index.org.opencontainers.image.description=Centreon web dependencies image
+          outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true,annotation-index.org.opencontainers.image.description=Centreon web dependencies image
           tags: ${{ steps.docker_tags.outputs.tags_deps }}
           labels: ${{ steps.meta.outputs.labels }}
 
@@ -178,11 +198,14 @@ jobs:
             "STABILITY=${{ needs.get-environment.outputs.stability }}"
             "PHP_VERSION=${{ needs.get-environment.outputs.php_version }}"
           pull: false
-          outputs: type=image,push=true,annotation-index.org.opencontainers.image.description=Centreon web dependencies collect image
+          outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true,annotation-index.org.opencontainers.image.description=Centreon web dependencies collect image
           tags: ${{ steps.docker_tags.outputs.tags_deps_collect }}
           labels: ${{ steps.meta.outputs.labels }}
 
   set-skip-label:
+    permissions:
+      contents: read
+      pull-requests: write
     needs: [get-environment, dockerize]
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
