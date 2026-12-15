@@ -38,10 +38,19 @@ class MonitoringServerConfigurationRepositoryFile implements MonitoringServerCon
     /**
      * @inheritDoc
      */
+    public function synchronizeLdapContactGroups(): void
+    {
+        $this->includeFile('www/include/configuration/configGenerate/xml/syncLdapContactGroups.php');
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function generateConfiguration(int $monitoringServerId): void
     {
         $_POST['generate'] = true;
         $_POST['debug'] = true;
+        $_POST['ldap_sync'] = 'false';
         $_POST['poller'] = $monitoringServerId;
         $this->includeFile('www/include/configuration/configGenerate/xml/generateFiles.php');
     }

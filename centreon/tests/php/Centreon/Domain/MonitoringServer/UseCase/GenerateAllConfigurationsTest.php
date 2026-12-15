@@ -228,6 +228,66 @@ class GenerateAllConfigurationsTest extends TestCase
         $useCase->execute();
     }
 
+    public function testLdapContactGroupsAreSyncedBeforeTheGeneration(): void
+    {
+        $this->givenAdminWithServers([(new MonitoringServer())->setId(1)]);
+        $calls = [];
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->once())
+            ->method('synchronizeLdapContactGroups')
+            ->willReturnCallback(function () use (&$calls): void {
+                $calls[] = 'sync';
+            });
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->once())
+            ->method('generateAndMoveConfigurations')
+            ->willReturnCallback(function () use (&$calls): array {
+                $calls[] = 'generate';
+
+                return [];
+            });
+
+        $this->createUseCase()->execute();
+
+        $this->assertSame(['sync', 'generate'], $calls);
+    }
+
+    public function testLdapSyncFailureStopsTheExport(): void
+    {
+        $this->givenAdminWithServers([(new MonitoringServer())->setId(1)]);
+        $this->monitoringServerConfigurationRepository
+            ->method('synchronizeLdapContactGroups')
+            ->willThrowException(new RepositoryException('LDAP down'));
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->never())
+            ->method('generateAndMoveConfigurations');
+
+        $this->expectException(ConfigurationMonitoringServerException::class);
+        $this->expectExceptionMessage('LDAP contact groups synchronization error: LDAP down');
+        $this->createUseCase()->execute();
+    }
+
+    public function testLdapSyncTimeoutIsReportedAsTimeout(): void
+    {
+        $this->givenAdminWithServers([(new MonitoringServer())->setId(1)]);
+        $this->monitoringServerConfigurationRepository
+            ->method('synchronizeLdapContactGroups')
+            ->willThrowException(new TimeoutException('Idle timeout reached'));
+
+        $this->expectException(TimeoutException::class);
+        $this->createUseCase()->execute();
+    }
+
+    public function testNoLdapSyncWithoutServerToExport(): void
+    {
+        $this->givenAdminWithServers([]);
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->never())
+            ->method('synchronizeLdapContactGroups');
+
+        $this->createUseCase()->execute();
+    }
+
     public function testSuccess(): void
     {
         $this->contact
@@ -296,5 +356,26 @@ class GenerateAllConfigurationsTest extends TestCase
         );
 
         $useCase->execute();
+    }
+
+    /**
+     * @param MonitoringServer[] $monitoringServers
+     */
+    private function givenAdminWithServers(array $monitoringServers): void
+    {
+        $this->contact->method('isAdmin')->willReturn(true);
+        $this->monitoringServerRepository
+            ->method('findServersWithoutRequestParameters')
+            ->willReturn($monitoringServers);
+    }
+
+    private function createUseCase(): GenerateAllConfigurations
+    {
+        return new GenerateAllConfigurations(
+            $this->monitoringServerRepository,
+            $this->monitoringServerConfigurationRepository,
+            $this->readAccessGroupRepository,
+            $this->contact
+        );
     }
 }

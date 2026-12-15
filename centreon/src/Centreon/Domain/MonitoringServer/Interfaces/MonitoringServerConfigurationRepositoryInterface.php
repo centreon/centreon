@@ -33,6 +33,16 @@ use Centreon\Domain\Repository\RepositoryException;
 interface MonitoringServerConfigurationRepositoryInterface
 {
     /**
+     * Refreshes the members of the LDAP contact groups from the LDAP servers. To be called once before generating
+     * the configuration of one or several monitoring servers, which then do not refresh them themselves.
+     *
+     * @throws RepositoryException
+     * @throws TimeoutException
+     * @throws AuthenticationException
+     */
+    public function synchronizeLdapContactGroups(): void;
+
+    /**
      * @param int $monitoringServerId
      * @throws RepositoryException
      * @throws TimeoutException

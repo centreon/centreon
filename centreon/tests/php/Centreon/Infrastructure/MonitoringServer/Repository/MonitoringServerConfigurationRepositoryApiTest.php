@@ -69,10 +69,10 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
         $errors = $repository->generateAndMoveConfigurations([1, 2, 3]);
 
         $this->assertSame([], $errors);
-        $this->assertSame(['sync', 'generate 1', 'generate 2'], array_slice($this->startedRequests, 0, 3));
-        $this->assertNotSame('generate 3', $this->startedRequests[3], 'Server 3 must wait for a free slot.');
+        $this->assertSame(['generate 1', 'generate 2'], array_slice($this->startedRequests, 0, 2));
+        $this->assertNotSame('generate 3', $this->startedRequests[2], 'Server 3 must wait for a free slot.');
         $this->assertEqualsCanonicalizing(
-            ['sync', 'generate 1', 'generate 2', 'generate 3', 'move 1', 'move 2', 'move 3'],
+            ['generate 1', 'generate 2', 'generate 3', 'move 1', 'move 2', 'move 3'],
             $this->startedRequests,
         );
         foreach ([1, 2, 3] as $serverId) {
@@ -83,30 +83,28 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
         }
     }
 
-    public function testLdapContactGroupsAreSyncedOnceBeforeTheGenerations(): void
+    public function testLdapContactGroupsAreSyncedOnlyOnRequest(): void
     {
         $repository = $this->createRepository(fn (): MockResponse => new MockResponse(self::SUCCESS));
 
-        $repository->generateAndMoveConfigurations([1, 2, 3]);
-
-        $this->assertSame('sync', $this->startedRequests[0]);
-        $this->assertSame(1, array_count_values($this->startedRequests)['sync']);
+        $repository->generateAndMoveConfigurations([1, 2]);
+        $repository->generateConfiguration(3);
+        $this->assertNotContains('sync', $this->startedRequests);
         $this->assertSame(0, $this->generationsSyncingLdap, 'Each generation must skip the LDAP sync.');
+
+        $repository->synchronizeLdapContactGroups();
+        $this->assertSame('sync', end($this->startedRequests));
     }
 
-    public function testLdapSyncFailureStopsEveryServer(): void
+    public function testLdapSyncFailureIsReported(): void
     {
         $repository = $this->createRepository(
-            fn (string $step): MockResponse => $step === 'sync'
-                ? new MockResponse('<response><statuscode>1</statuscode><error>LDAP down</error></response>')
-                : new MockResponse(self::SUCCESS)
+            fn (): MockResponse => new MockResponse('<response><statuscode>1</statuscode><error>LDAP down</error></response>')
         );
 
-        $errors = $repository->generateAndMoveConfigurations([1, 2]);
-
-        $this->assertSame([1, 2], array_keys($errors));
-        $this->assertSame('LDAP down', $errors[1]->getMessage());
-        $this->assertSame(['sync'], $this->startedRequests);
+        $this->expectException(RepositoryException::class);
+        $this->expectExceptionMessage('LDAP down');
+        $repository->synchronizeLdapContactGroups();
     }
 
     public function testFailingServerDoesNotStopTheOthers(): void

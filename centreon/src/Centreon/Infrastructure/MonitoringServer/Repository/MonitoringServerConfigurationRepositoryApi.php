@@ -106,9 +106,17 @@ class MonitoringServerConfigurationRepositoryApi implements MonitoringServerConf
     /**
      * @inheritDoc
      */
+    public function synchronizeLdapContactGroups(): void
+    {
+        $this->callHttp('syncLdapContactGroups.php', '');
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function generateConfiguration(int $monitoringServerId): void
     {
-        $this->callHttp('generateFiles.php', 'generate=true&debug=true&poller=' . $monitoringServerId);
+        $this->callHttp('generateFiles.php', 'generate=true&debug=true&ldap_sync=false&poller=' . $monitoringServerId);
     }
 
     /**
@@ -127,13 +135,6 @@ class MonitoringServerConfigurationRepositoryApi implements MonitoringServerConf
      */
     public function generateAndMoveConfigurations(array $monitoringServerIds): array
     {
-        // Once for every server: two generations refreshing the LDAP contact groups together could export them empty.
-        try {
-            $this->callHttp('syncLdapContactGroups.php', '');
-        } catch (\Throwable $ex) {
-            return array_fill_keys($monitoringServerIds, $ex);
-        }
-
         $waitingServerIds = array_values($monitoringServerIds);
         /** @var array<int, array{response: ResponseInterface, serverId: int, step: string}> $runningRequests */
         $runningRequests = [];

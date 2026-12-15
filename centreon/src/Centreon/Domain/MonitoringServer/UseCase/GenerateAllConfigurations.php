@@ -107,6 +107,13 @@ class GenerateAllConfigurations
             return;
         }
 
+        $this->info('Synchronize LDAP contact groups');
+        try {
+            $this->configurationRepository->synchronizeLdapContactGroups();
+        } catch (\Throwable $ex) {
+            throw ConfigurationMonitoringServerException::errorOnLdapSynchronization($ex);
+        }
+
         $this->info('Generate and move configuration files for monitoring servers #' . implode(', #', $monitoringServerIds));
         $errors = $this->configurationRepository->generateAndMoveConfigurations($monitoringServerIds);
         if ($errors === []) {

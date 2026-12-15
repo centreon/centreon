@@ -75,6 +75,16 @@ class ConfigurationMonitoringServerException extends \Exception
     }
 
     /**
+     * Keeps a timeout as a TimeoutException so that the API still suggests the legacy export menu.
+     */
+    public static function errorOnLdapSynchronization(\Throwable $ex): \Exception
+    {
+        $message = sprintf(_('LDAP contact groups synchronization error: %s'), $ex->getMessage());
+
+        return $ex instanceof TimeoutException ? new TimeoutException($message, 0, $ex) : new self($message, 0, $ex);
+    }
+
+    /**
      * @param int $monitoringServerId
      * @param string $errorMessage
      * @return self

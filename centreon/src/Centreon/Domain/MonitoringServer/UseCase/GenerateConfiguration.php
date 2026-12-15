@@ -91,6 +91,12 @@ class GenerateConfiguration
             if ($monitoringServer->isActivate() === false) {
                 throw ConfigurationMonitoringServerException::disabled($monitoringServerId);
             }
+            $this->info('Synchronize LDAP contact groups');
+            try {
+                $this->configurationRepository->synchronizeLdapContactGroups();
+            } catch (\Throwable $ex) {
+                throw ConfigurationMonitoringServerException::errorOnLdapSynchronization($ex);
+            }
             $this->info('Generate configuration files for monitoring server #' . $monitoringServerId);
             $this->configurationRepository->generateConfiguration($monitoringServerId);
             $this->info('Move configuration files for monitoring server #' . $monitoringServerId);
