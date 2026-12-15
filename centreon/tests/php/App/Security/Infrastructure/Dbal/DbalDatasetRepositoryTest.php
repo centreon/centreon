@@ -82,14 +82,37 @@ final class DbalDatasetRepositoryTest extends KernelTestCase
 
         self::assertSame(
             [
-                [$parentFilterId, $newerDatasetId, null, 'hostgroup', '1'],
-                [$childFilterId, $newerDatasetId, null, 'host', null],
-                [$olderFilterId, $olderDatasetId, 'dataset_for_rule_x_1', 'servicegroup', '3,4'],
+                [$parentFilterId, $newerDatasetId, null, $ruleId, 'hostgroup', '1'],
+                [$childFilterId, $newerDatasetId, null, $ruleId, 'host', null],
+                [$olderFilterId, $olderDatasetId, 'dataset_for_rule_x_1', $ruleId, 'servicegroup', '3,4'],
             ],
-            array_map(
-                static fn (DatasetFilter $filter): array => [$filter->id->value, $filter->datasetId->value, $filter->datasetName, $filter->type, $filter->resourceIds],
-                $filters->toArray(),
-            ),
+            $this->describe($filters->toArray()),
+        );
+    }
+
+    public function testItReadsTheServiceGroupFiltersOfEveryRule(): void
+    {
+        $ruleId = $this->insertRule();
+        $otherRuleId = $this->insertRule();
+        $datasetId = $this->insertDataset($ruleId, 'dataset_for_rule_x_1');
+        $otherDatasetId = $this->insertDataset($otherRuleId, null);
+        $parentFilterId = $this->insertFilter($datasetId, $ruleId, 'hostgroup', '1');
+        $childFilterId = $this->insertFilter($datasetId, $ruleId, 'servicegroup', '3', parentId: $parentFilterId);
+        $otherFilterId = $this->insertFilter($otherDatasetId, $otherRuleId, 'servicegroup', '');
+        $this->connection->insert('dataset_filters', ['type' => 'servicegroup', 'acl_group_id' => $ruleId, 'resource_ids' => '9']);
+        $this->connection->insert('dataset_filters', ['type' => 'servicegroup', 'acl_resource_id' => $datasetId, 'resource_ids' => '9']);
+
+        $filters = array_filter(
+            $this->repository->findServiceGroupFilters()->toArray(),
+            static fn (DatasetFilter $filter): bool => \in_array($filter->ruleId->value, [$ruleId, $otherRuleId], true),
+        );
+
+        self::assertSame(
+            [
+                [$childFilterId, $datasetId, 'dataset_for_rule_x_1', $ruleId, 'servicegroup', '3'],
+                [$otherFilterId, $otherDatasetId, null, $otherRuleId, 'servicegroup', ''],
+            ],
+            $this->describe($filters),
         );
     }
 
@@ -155,6 +178,45 @@ final class DbalDatasetRepositoryTest extends KernelTestCase
                 [$datasetId],
             ),
         );
+    }
+
+    public function testDeletingADatasetDeletesItsFiltersAndLinksOnly(): void
+    {
+        $serviceGroupId = $this->insertServiceGroup();
+        $ruleId = $this->insertRule();
+        $datasetId = $this->insertDataset($ruleId);
+        $otherDatasetId = $this->insertDataset($ruleId);
+        $this->insertFilter($datasetId, $ruleId, 'servicegroup', (string) $serviceGroupId);
+        $otherFilterId = $this->insertFilter($otherDatasetId, $ruleId, 'servicegroup', (string) $serviceGroupId);
+        $this->linkServiceGroup($datasetId, $serviceGroupId);
+        $this->linkServiceGroup($otherDatasetId, $serviceGroupId);
+
+        $this->repository->deleteDataset(new DatasetId($datasetId));
+
+        self::assertSame([], $this->ids('SELECT acl_res_id FROM acl_resources WHERE acl_res_id = ?', $datasetId));
+        self::assertSame([$otherDatasetId], $this->ids('SELECT acl_res_id FROM acl_res_group_relations WHERE acl_group_id = ?', $ruleId));
+        self::assertSame([$otherFilterId], $this->ids('SELECT id FROM dataset_filters WHERE acl_group_id = ?', $ruleId));
+        self::assertSame([$otherDatasetId], $this->resourceIdsOf($serviceGroupId));
+    }
+
+    /**
+     * @param array<DatasetFilter> $filters
+     *
+     * @return list<array{int, int, ?string, int, ?string, ?string}>
+     */
+    private function describe(array $filters): array
+    {
+        return array_values(array_map(
+            static fn (DatasetFilter $filter): array => [
+                $filter->id->value,
+                $filter->datasetId->value,
+                $filter->datasetName,
+                $filter->ruleId->value,
+                $filter->type,
+                $filter->resourceIds,
+            ],
+            $filters,
+        ));
     }
 
     /**

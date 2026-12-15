@@ -59,10 +59,10 @@ final class ServiceGroupRulesLinkerTest extends TestCase
         self::assertSame('3', $this->datasets->filters[$filterId]['resourceIds']);
     }
 
-    public function testTheGroupLeavesEveryDatasetButStaysListedInTheFiltersOfTheRulesItLeaves(): void
+    public function testTheGroupLeavesEveryDatasetAndTheFiltersOfTheRulesItLeaves(): void
     {
         $leftDatasetId = $this->datasets->seedDataset(self::OTHER_RULE_ID, 'dataset_for_rule_6_1');
-        $leftFilterId = $this->datasets->seedFilter($leftDatasetId, 'servicegroup', '3,7');
+        $leftFilterId = $this->datasets->seedFilter($leftDatasetId, 'servicegroup', '3,7,07');
         $keptDatasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_1');
         $this->datasets->seedFilter($keptDatasetId, 'servicegroup', '3');
         $this->datasets->serviceGroupLinks = [[$leftDatasetId, self::GROUP_ID], [$leftDatasetId, self::OTHER_GROUP_ID], [999, self::GROUP_ID]];
@@ -70,7 +70,64 @@ final class ServiceGroupRulesLinkerTest extends TestCase
         $this->link([self::RULE_ID]);
 
         self::assertSame([[$leftDatasetId, self::OTHER_GROUP_ID], [$keptDatasetId, self::GROUP_ID]], $this->datasets->serviceGroupLinks);
-        self::assertSame('3,7', $this->datasets->filters[$leftFilterId]['resourceIds']);
+        self::assertSame('3', $this->datasets->filters[$leftFilterId]['resourceIds']);
+        self::assertArrayHasKey($leftDatasetId, $this->datasets->datasets);
+    }
+
+    public function testTheFiltersOfAKeptRuleOtherThanTheOneJoinedAreLeftAsStored(): void
+    {
+        $olderDatasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_1');
+        $olderFilterId = $this->datasets->seedFilter($olderDatasetId, 'servicegroup', '7');
+        $datasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_2');
+        $filterId = $this->datasets->seedFilter($datasetId, 'servicegroup', '3');
+
+        $this->link([self::RULE_ID]);
+
+        self::assertSame('7', $this->datasets->filters[$olderFilterId]['resourceIds']);
+        self::assertSame('3,7', $this->datasets->filters[$filterId]['resourceIds']);
+        self::assertCount(2, $this->datasets->datasets);
+    }
+
+    public function testADatasetWhoseOnlyFilterListedTheGroupAloneIsDeleted(): void
+    {
+        $leftDatasetId = $this->datasets->seedDataset(self::OTHER_RULE_ID, 'dataset_for_rule_6_2');
+        $this->datasets->seedFilter($leftDatasetId, 'servicegroup', '7,7');
+        $otherDatasetId = $this->datasets->seedDataset(self::OTHER_RULE_ID, 'dataset_for_rule_6_1');
+        $otherFilterId = $this->datasets->seedFilter($otherDatasetId, 'host', '2');
+        $this->datasets->serviceGroupLinks = [[$leftDatasetId, self::GROUP_ID]];
+
+        $this->link([]);
+
+        self::assertSame([$otherDatasetId], array_keys($this->datasets->datasets));
+        self::assertSame([$otherFilterId], array_keys($this->datasets->filters));
+        self::assertSame([], $this->datasets->serviceGroupLinks);
+    }
+
+    public function testAFilterListingTheGroupAloneBesideOtherFiltersOfItsDatasetIsLeftAsStored(): void
+    {
+        $leftDatasetId = $this->datasets->seedDataset(self::OTHER_RULE_ID, 'dataset_for_rule_6_1');
+        $hostFilterId = $this->datasets->seedFilter($leftDatasetId, 'host', '2');
+        $filterId = $this->datasets->seedFilter($leftDatasetId, 'servicegroup', '7');
+        $filtersBefore = $this->datasets->filters;
+
+        $this->link([]);
+
+        self::assertSame($filtersBefore, $this->datasets->filters);
+        self::assertArrayHasKey($leftDatasetId, $this->datasets->datasets);
+        self::assertSame('2', $this->datasets->filters[$hostFilterId]['resourceIds']);
+        self::assertSame('7', $this->datasets->filters[$filterId]['resourceIds']);
+    }
+
+    #[DataProvider('provideEveryServiceGroupLists')]
+    public function testAFilterGrantingEveryServiceGroupOfARuleLeftIsLeftAsStored(?string $stored): void
+    {
+        $leftDatasetId = $this->datasets->seedDataset(self::OTHER_RULE_ID, 'dataset_for_rule_6_1');
+        $filterId = $this->datasets->seedFilter($leftDatasetId, 'servicegroup', $stored);
+
+        $this->link([]);
+
+        self::assertSame($stored, $this->datasets->filters[$filterId]['resourceIds']);
+        self::assertArrayHasKey($leftDatasetId, $this->datasets->datasets);
     }
 
     public function testTheGroupJoinsTheServiceGroupFilterOfTheRulesHighestDatasetHoldingOne(): void
@@ -183,15 +240,16 @@ final class ServiceGroupRulesLinkerTest extends TestCase
         self::assertCount(2, $this->datasets->datasets);
     }
 
-    public function testNoRuleOnlyDetachesTheGroup(): void
+    public function testNoRuleDetachesTheGroupFromEveryRule(): void
     {
         $datasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_1');
-        $this->datasets->seedFilter($datasetId, 'servicegroup', '7');
+        $filterId = $this->datasets->seedFilter($datasetId, 'servicegroup', '3,7');
         $this->datasets->serviceGroupLinks = [[$datasetId, self::GROUP_ID]];
 
         $this->link([]);
 
         self::assertSame([], $this->datasets->serviceGroupLinks);
+        self::assertSame('3', $this->datasets->filters[$filterId]['resourceIds']);
         self::assertCount(1, $this->datasets->datasets);
     }
 

@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Domain\Aggregate;
 
+use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\DatasetFilter;
 use App\Security\Domain\Aggregate\DatasetFilterId;
 use App\Security\Domain\Aggregate\DatasetId;
@@ -69,8 +70,54 @@ final class DatasetFilterTest extends TestCase
         self::assertSame($expected, $this->filter(resourceIds: $stored)->resourceIdsWith(7));
     }
 
+    /**
+     * @return iterable<string, array{?string, bool}>
+     */
+    public static function provideListings(): iterable
+    {
+        yield 'listed' => ['3,7', true];
+
+        yield 'listed with spaces' => [' 7 ,3', true];
+
+        yield 'listed with a leading zero' => ['3,07', true];
+
+        yield 'only a longer id' => ['17,70', false];
+
+        yield 'not a number' => ['7abc', false];
+
+        yield 'empty: every resource, none listed' => ['', false];
+
+        yield 'unset: every resource, none listed' => [null, false];
+    }
+
+    #[DataProvider('provideListings')]
+    public function testItListsAResourceIdWhenAnEntryEqualsItNumerically(?string $stored, bool $expected): void
+    {
+        self::assertSame($expected, $this->filter(resourceIds: $stored)->lists(7));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideResourceIdsWithout(): iterable
+    {
+        yield 'removed' => ['3,7,4', '3,4'];
+
+        yield 'every equal entry removed, duplicates dropped' => ['4,7,3,07,4', '4,3'];
+
+        yield 'not listed' => ['3,17', '3,17'];
+
+        yield 'only entry' => ['7', ''];
+    }
+
+    #[DataProvider('provideResourceIdsWithout')]
+    public function testItRemovesTheResourceIdAndDropsDuplicates(string $stored, string $expected): void
+    {
+        self::assertSame($expected, $this->filter(resourceIds: $stored)->resourceIdsWithout(7));
+    }
+
     private function filter(?string $type = 'servicegroup', ?string $resourceIds = '3'): DatasetFilter
     {
-        return new DatasetFilter(new DatasetFilterId(1), new DatasetId(2), 'dataset_for_rule_5_1', $type, $resourceIds);
+        return new DatasetFilter(new DatasetFilterId(1), new DatasetId(2), 'dataset_for_rule_5_1', new AccessGroupId(5), $type, $resourceIds);
     }
 }

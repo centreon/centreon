@@ -79,18 +79,15 @@ final class FakeDatasetRepository implements DatasetRepository
             static fn (int $left, int $right): int => [$filters[$right]['datasetId'], $left] <=> [$filters[$left]['datasetId'], $right],
         );
 
-        $found = [];
-        foreach ($filters as $filterId => $filter) {
-            $found[] = new DatasetFilter(
-                new DatasetFilterId($filterId),
-                new DatasetId($filter['datasetId']),
-                $this->datasets[$filter['datasetId']]['name'],
-                $filter['type'],
-                $filter['resourceIds'],
-            );
-        }
+        return $this->toFilters($filters);
+    }
 
-        return new Collection($found, DatasetFilter::class);
+    public function findServiceGroupFilters(): Collection
+    {
+        $filters = array_filter($this->filters, static fn (array $filter): bool => $filter['type'] === DatasetFilter::SERVICE_GROUP_TYPE);
+        ksort($filters);
+
+        return $this->toFilters($filters);
     }
 
     public function linkServiceGroup(DatasetId $datasetId, ServiceGroupId $serviceGroupId): void
@@ -110,5 +107,37 @@ final class FakeDatasetRepository implements DatasetRepository
         $this->linkServiceGroup(new DatasetId($datasetId), $serviceGroupId);
 
         return new DatasetId($datasetId);
+    }
+
+    public function deleteDataset(DatasetId $datasetId): void
+    {
+        unset($this->datasets[$datasetId->value]);
+        $this->filters = array_filter($this->filters, static fn (array $filter): bool => $filter['datasetId'] !== $datasetId->value);
+        $this->serviceGroupLinks = array_values(array_filter(
+            $this->serviceGroupLinks,
+            static fn (array $link): bool => $link[0] !== $datasetId->value,
+        ));
+    }
+
+    /**
+     * @param array<int, array{datasetId: int, ruleId: int, type: ?string, resourceIds: ?string}> $filters by filter id
+     *
+     * @return Collection<DatasetFilter>
+     */
+    private function toFilters(array $filters): Collection
+    {
+        $found = [];
+        foreach ($filters as $filterId => $filter) {
+            $found[] = new DatasetFilter(
+                new DatasetFilterId($filterId),
+                new DatasetId($filter['datasetId']),
+                $this->datasets[$filter['datasetId']]['name'],
+                new AccessGroupId($filter['ruleId']),
+                $filter['type'],
+                $filter['resourceIds'],
+            );
+        }
+
+        return new Collection($found, DatasetFilter::class);
     }
 }

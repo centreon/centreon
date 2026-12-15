@@ -47,6 +47,13 @@ interface DatasetRepository
      */
     public function findFiltersByRule(AccessGroupId $ruleId): Collection;
 
+    /**
+     * The service group filters of every rule, each with its dataset.
+     *
+     * @return Collection<DatasetFilter>
+     */
+    public function findServiceGroupFilters(): Collection;
+
     public function linkServiceGroup(DatasetId $datasetId, ServiceGroupId $serviceGroupId): void;
 
     public function updateFilterResourceIds(DatasetFilterId $filterId, string $resourceIds): void;
@@ -56,4 +63,9 @@ interface DatasetRepository
      * through a service group filter.
      */
     public function addServiceGroupDataset(AccessGroupId $ruleId, string $name, ServiceGroupId $serviceGroupId): DatasetId;
+
+    /**
+     * Deletes the dataset with its filters and its links to the rule and to resources.
+     */
+    public function deleteDataset(DatasetId $datasetId): void;
 }

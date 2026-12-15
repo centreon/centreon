@@ -35,6 +35,7 @@ final readonly class DatasetFilter
         public DatasetFilterId $id,
         public DatasetId $datasetId,
         public ?string $datasetName,
+        public AccessGroupId $ruleId,
         public ?string $type,
         public ?string $resourceIds,
     ) {
@@ -51,20 +52,58 @@ final readonly class DatasetFilter
      */
     public function resourceIdsWith(int $resourceId): ?string
     {
-        if (($this->resourceIds ?? '') === '') {
+        if ($this->grantsEveryResource()) {
             return null;
         }
 
-        $entries = array_values(array_unique(explode(',', $this->resourceIds ?? '')));
-
-        foreach ($entries as $entry) {
-            if (is_numeric($entry) && (float) $entry === (float) $resourceId) {
-                return implode(',', $entries);
-            }
+        $entries = $this->distinctEntries();
+        if (! $this->lists($resourceId)) {
+            $entries[] = (string) $resourceId;
         }
 
-        $entries[] = (string) $resourceId;
-
         return implode(',', $entries);
+    }
+
+    /**
+     * Whether an entry of the stored list equals the given id numerically. A filter granting every resource of its
+     * type lists none.
+     */
+    public function lists(int $resourceId): bool
+    {
+        if ($this->grantsEveryResource()) {
+            return false;
+        }
+
+        return array_any($this->distinctEntries(), static fn (string $entry): bool => self::isEntryOf($entry, $resourceId));
+    }
+
+    /**
+     * The stored list without its duplicate entries and without the entries equal to the given id numerically: an
+     * empty string when none is left. Never call it on a filter granting every resource, whose empty list means all.
+     */
+    public function resourceIdsWithout(int $resourceId): string
+    {
+        return implode(',', array_filter(
+            $this->distinctEntries(),
+            static fn (string $entry): bool => ! self::isEntryOf($entry, $resourceId),
+        ));
+    }
+
+    private function grantsEveryResource(): bool
+    {
+        return ($this->resourceIds ?? '') === '';
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function distinctEntries(): array
+    {
+        return array_values(array_unique(explode(',', $this->resourceIds ?? '')));
+    }
+
+    private static function isEntryOf(string $entry, int $resourceId): bool
+    {
+        return is_numeric($entry) && (float) $entry === (float) $resourceId;
     }
 }

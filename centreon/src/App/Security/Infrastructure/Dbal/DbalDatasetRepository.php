@@ -34,6 +34,7 @@ use App\Shared\Infrastructure\Dbal\DbalRepository;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -41,6 +42,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *     id: int|string,
  *     acl_resource_id: int|string,
  *     acl_res_name: ?string,
+ *     acl_group_id: int|string,
  *     type: ?string,
  *     resource_ids: ?string,
  * }
@@ -65,18 +67,22 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
 
     public function findFiltersByRule(AccessGroupId $ruleId): Collection
     {
-        $qb = $this->connection->createQueryBuilder();
-        $qb->select('df.id', 'df.acl_resource_id', 'ar.acl_res_name', 'df.type', 'df.resource_ids')
-            ->from('dataset_filters', 'df')
-            ->innerJoin('df', 'acl_resources', 'ar', 'ar.acl_res_id = df.acl_resource_id')
-            ->where($qb->expr()->eq('df.acl_group_id', $qb->createNamedParameter($ruleId->value, ParameterType::INTEGER)))
+        $qb = $this->filtersQuery();
+        $qb->where($qb->expr()->eq('df.acl_group_id', $qb->createNamedParameter($ruleId->value, ParameterType::INTEGER)))
             ->orderBy('df.acl_resource_id', 'DESC')
             ->addOrderBy('df.id');
 
-        /** @var list<FilterRowTypeAlias> $rows */
-        $rows = $qb->executeQuery()->fetchAllAssociative();
+        return $this->filters($qb);
+    }
 
-        return new Collection(array_map($this->filterTransformer->transform(...), $rows), DatasetFilter::class);
+    public function findServiceGroupFilters(): Collection
+    {
+        $qb = $this->filtersQuery();
+        $qb->where($qb->expr()->eq('df.type', $qb->createNamedParameter(DatasetFilter::SERVICE_GROUP_TYPE)))
+            ->andWhere($qb->expr()->isNotNull('df.acl_group_id'))
+            ->orderBy('df.id');
+
+        return $this->filters($qb);
     }
 
     public function linkServiceGroup(DatasetId $datasetId, ServiceGroupId $serviceGroupId): void
@@ -129,5 +135,29 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
         );
 
         return $datasetId;
+    }
+
+    public function deleteDataset(DatasetId $datasetId): void
+    {
+        $this->connection->delete('acl_resources', ['acl_res_id' => $datasetId->value], ['acl_res_id' => ParameterType::INTEGER]);
+    }
+
+    private function filtersQuery(): QueryBuilder
+    {
+        return $this->connection->createQueryBuilder()
+            ->select('df.id', 'df.acl_resource_id', 'ar.acl_res_name', 'df.acl_group_id', 'df.type', 'df.resource_ids')
+            ->from('dataset_filters', 'df')
+            ->innerJoin('df', 'acl_resources', 'ar', 'ar.acl_res_id = df.acl_resource_id');
+    }
+
+    /**
+     * @return Collection<DatasetFilter>
+     */
+    private function filters(QueryBuilder $qb): Collection
+    {
+        /** @var list<FilterRowTypeAlias> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        return new Collection(array_map($this->filterTransformer->transform(...), $rows), DatasetFilter::class);
     }
 }

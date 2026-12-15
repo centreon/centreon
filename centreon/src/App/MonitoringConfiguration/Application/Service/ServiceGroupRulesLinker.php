@@ -45,9 +45,9 @@ final readonly class ServiceGroupRulesLinker
     }
 
     /**
-     * The group leaves every dataset, then joins, for each rule, the service group filter of the rule's highest
-     * dataset holding one, or a new dataset of its own. Its id stays in the filters of the rules it leaves, and is
-     * not added to a filter granting every service group.
+     * The group leaves every dataset and the service group filters of the rules it is no longer given to, then joins,
+     * for each rule, the service group filter of the rule's highest dataset holding one, or a new dataset of its own.
+     * A filter granting every service group is never changed.
      *
      * @param Collection<AccessGroupId> $ruleIds
      */
@@ -57,9 +57,12 @@ final readonly class ServiceGroupRulesLinker
             return;
         }
 
-        $this->datasetRepository->unlinkServiceGroup($serviceGroupId);
+        $ruleIds = $this->distinct($ruleIds);
 
-        foreach ($this->distinct($ruleIds) as $ruleId) {
+        $this->datasetRepository->unlinkServiceGroup($serviceGroupId);
+        $this->leaveRulesExcept($serviceGroupId, $ruleIds);
+
+        foreach ($ruleIds as $ruleId) {
             $filters = array_values($this->datasetRepository->findFiltersByRule($ruleId)->toArray());
             $serviceGroupFilter = array_find($filters, static fn (DatasetFilter $filter): bool => $filter->isOnServiceGroups());
 
@@ -90,6 +93,41 @@ final readonly class ServiceGroupRulesLinker
         }
 
         return $distinct;
+    }
+
+    /**
+     * Removes the group from the service group filters of the other rules, so that saving such a rule does not give
+     * the group back. A filter left with no group would grant them all: its dataset is deleted when the filter is its
+     * only one, and the filter is left as stored when it is part of a hierarchy, which would change meaning without it.
+     *
+     * @param array<int, AccessGroupId> $keptRuleIds by rule id
+     */
+    private function leaveRulesExcept(ServiceGroupId $serviceGroupId, array $keptRuleIds): void
+    {
+        foreach ($this->datasetRepository->findServiceGroupFilters() as $filter) {
+            if (isset($keptRuleIds[$filter->ruleId->value])) {
+                continue;
+            }
+            if (! $filter->lists($serviceGroupId->value)) {
+                continue;
+            }
+            $resourceIds = $filter->resourceIdsWithout($serviceGroupId->value);
+            if ($resourceIds !== '') {
+                $this->datasetRepository->updateFilterResourceIds($filter->id, $resourceIds);
+            } elseif ($this->isTheOnlyFilterOfItsDataset($filter)) {
+                $this->datasetRepository->deleteDataset($filter->datasetId);
+            }
+        }
+    }
+
+    private function isTheOnlyFilterOfItsDataset(DatasetFilter $filter): bool
+    {
+        $datasetFilters = array_filter(
+            $this->datasetRepository->findFiltersByRule($filter->ruleId)->toArray(),
+            static fn (DatasetFilter $other): bool => $other->datasetId->value === $filter->datasetId->value,
+        );
+
+        return \count($datasetFilters) === 1;
     }
 
     /**
