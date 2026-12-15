@@ -213,6 +213,17 @@ class CentreonContactgroup
         return null;
     }
 
+    public function hasEnabledLdapConfiguration(): bool
+    {
+        $enabledLdapCount = $this->db->fetchOne(
+            <<<'SQL'
+                SELECT COUNT(*) FROM auth_ressource WHERE ar_type = 'ldap' AND ar_enable = '1'
+                SQL
+        );
+
+        return (int) $enabledLdapCount > 0;
+    }
+
     /**
      * Number of LDAP contact groups whose members the last syncWithLdapConfigGen() call refreshed
      */
