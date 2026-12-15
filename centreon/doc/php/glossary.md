@@ -12,8 +12,9 @@ A new term, or a change to a definition, goes through a pull request on this pag
 4. [Security](#4-security)
 5. [Code scopes](#5-code-scopes)
 6. [Deployment](#6-deployment)
-7. [Testing](#7-testing)
-8. [Common misreadings](#8-common-misreadings)
+7. [API](#7-api)
+8. [Testing](#8-testing)
+9. [Common misreadings](#9-common-misreadings)
 
 ---
 
@@ -135,7 +136,15 @@ The deployment a Centreon instance runs on: **Cloud** or **on-premise**. Some en
 
 ---
 
-## 7. Testing
+## 7. API
+
+### Selector endpoint
+
+An endpoint that lists items for a picker of the web UI (a select input, an autocomplete). It returns only what the picker needs, typically `id` and `name`, and supports the picker's criteria (pagination, search by name, exclusion of disabled items). It is not meant for API consumers.
+
+---
+
+## 8. Testing
 
 ### Building block
 
@@ -147,7 +156,7 @@ An object that replaces a dependency in a test. A **fake** is a hand-written cla
 
 ---
 
-## 8. Common misreadings
+## 9. Common misreadings
 
 The sessions that produced these definitions corrected the following readings:
 
