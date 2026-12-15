@@ -34,6 +34,7 @@ use App\MonitoringConfiguration\Domain\Exception\ServiceGroupNotFoundException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeServiceGroupRepository;
+use Tests\App\Security\Infrastructure\Double\FakeDatasetRepository;
 use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 use Tests\App\Shared\Double\EventBusSpy;
 
@@ -43,11 +44,15 @@ final class DeleteServiceGroupCommandHandlerTest extends TestCase
 
     private EventBusSpy $eventBus;
 
+    private FakeDatasetRepository $datasets;
+
     protected function setUp(): void
     {
         $this->repository = new FakeServiceGroupRepository();
+        $this->datasets = new FakeDatasetRepository();
         $this->eventBus = new EventBusSpy();
         $this->repository->stored[12] = new ServiceGroup(id: new ServiceGroupId(12), name: new ServiceGroupName('web_sg'));
+        $this->datasets->serviceGroupLinks = [[100, 12]];
     }
 
     public function testAnUnknownGroupOrOneOutOfTheActorsScopeIsNotFoundAndNothingIsDeleted(): void
@@ -63,6 +68,7 @@ final class DeleteServiceGroupCommandHandlerTest extends TestCase
             }
         }
         self::assertSame([], $this->repository->removed);
+        self::assertSame([[100, 12]], $this->datasets->serviceGroupLinks);
         self::assertTrue($this->eventBus->shouldNotHaveDispatched(ServiceGroupDeleted::class));
     }
 
@@ -75,6 +81,7 @@ final class DeleteServiceGroupCommandHandlerTest extends TestCase
 
         self::assertCount(1, $this->repository->removed);
         self::assertSame(12, $this->repository->removed[0]->id()->value);
+        self::assertSame([], $this->datasets->serviceGroupLinks);
         $events = $this->eventBus->getDispatchedEvents(ServiceGroupDeleted::class);
         self::assertCount(1, $events);
         self::assertSame([12, 'web_sg'], [$events[0]->id->value, $events[0]->name->value]);
@@ -87,6 +94,7 @@ final class DeleteServiceGroupCommandHandlerTest extends TestCase
     {
         return new DeleteServiceGroupCommandHandler(
             $this->repository,
+            $this->datasets,
             $this->eventBus,
             new MockClock(new \DateTimeImmutable('2026-12-09T14:00:00+00:00')),
         );

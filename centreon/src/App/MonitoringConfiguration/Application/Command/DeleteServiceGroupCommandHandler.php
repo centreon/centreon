@@ -27,6 +27,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupDeleted;
 use App\MonitoringConfiguration\Domain\Exception\ServiceGroupNotFoundException;
 use App\MonitoringConfiguration\Domain\Repository\ServiceGroupRepository;
+use App\Security\Domain\Repository\DatasetRepository;
 use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\Event\EventBus;
 use Psr\Clock\ClockInterface;
@@ -36,6 +37,7 @@ final readonly class DeleteServiceGroupCommandHandler
 {
     public function __construct(
         private ServiceGroupRepository $repository,
+        private DatasetRepository $datasetRepository,
         private EventBus $eventBus,
         private ClockInterface $clock,
     ) {
@@ -50,6 +52,8 @@ final readonly class DeleteServiceGroupCommandHandler
 
         // Read before the deletion, which takes the group's rows away.
         $previousPollerIds = $this->repository->findPollerIdsToFlag($serviceGroup->id());
+        // The ACL resources that held the group must be recomputed for every access group, not only the actor's.
+        $this->datasetRepository->unlinkServiceGroup($serviceGroup->id());
         $this->repository->remove($serviceGroup);
 
         $this->eventBus->fire(new ServiceGroupDeleted(
