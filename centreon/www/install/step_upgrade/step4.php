@@ -288,7 +288,7 @@ $template->display('content.tpl');
 
       const cell = '<td style="font-weight: bold;" name="module-' + index + '"><img src="../img/misc/ajax-loader.gif"></td>';
       const report = function (data) {
-        const color = data['warning'] ? 'orange' : '#88b917';
+        const color = data['warning'] || data['result'] !== 0 ? 'orange' : '#88b917';
         jQuery('td[name="module-' + index + '"]').html("<span style='color:" + color + ";'>" + data['msg'] + '</span>');
         updateNextModule(modules, index + 1);
       };

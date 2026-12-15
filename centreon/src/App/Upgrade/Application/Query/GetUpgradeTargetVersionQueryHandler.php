@@ -41,8 +41,6 @@ final readonly class GetUpgradeTargetVersionQueryHandler
     }
 
     /**
-     * Before the legacy scripts ran.
-     *
      * @throws PlatformVersionUnknownException
      *
      * @return string the version the platform update records once the Centreon Web migration sets ran

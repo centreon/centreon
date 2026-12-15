@@ -247,7 +247,9 @@ function getUpgradeTargetVersion(string $lastLegacyVersion): string
         if ($process->isSuccessful() && preg_match('/^\d+\.\d+\.\d+$/D', $version) === 1) {
             return $version;
         }
-        $failure = new ProcessFailedException($process);
+        $failure = $process->isSuccessful()
+            ? new RuntimeException(sprintf('Unexpected target version output: "%s"', $process->getOutput()))
+            : new ProcessFailedException($process);
     } catch (Throwable $exception) {
         $failure = $exception;
     }
