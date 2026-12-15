@@ -135,9 +135,14 @@ const scheduleDowntime = (fixed: boolean): void => {
   stubIframeAlert();
 
   cy.getIframeBody().find('input[name="start"]').clear().type(start.date);
-  cy.getIframeBody().find('input[name="start_time"]').clear().type(start.time);
+  // The datepicker JS may refill this field after a clear(): replace the whole value.
+  cy.getIframeBody()
+    .find('input[name="start_time"]')
+    .type(`{selectall}${start.time}`);
   cy.getIframeBody().find('input[name="end"]').clear().type(end.date);
-  cy.getIframeBody().find('input[name="end_time"]').clear().type(end.time);
+  cy.getIframeBody()
+    .find('input[name="end_time"]')
+    .type(`{selectall}${end.time}`);
 
   // Drive the "Fixed" flag explicitly rather than trusting its default state
   // (its input name is "persistant"; the id is "fixed"). An unchecked box means
