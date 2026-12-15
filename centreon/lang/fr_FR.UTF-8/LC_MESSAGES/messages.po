@@ -24942,6 +24942,30 @@ msgid "on {{host}}"
 msgstr "sur {{host}}"
 
 #: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "Summarize"
+msgstr "Résumer"
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "AI timeline summary — {{name}}"
+msgstr "Résumé de chronologie par IA — {{name}}"
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "AI-generated from the last 24 hours of timeline events: verify before sharing."
+msgstr "Généré par IA à partir des événements des dernières 24 heures : vérifiez avant de partager."
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "Summary copied to the clipboard"
+msgstr "Résumé copié dans le presse-papiers"
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "The summary could not be copied"
+msgstr "Le résumé n'a pas pu être copié"
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
+msgid "No timeline events in the last 24 hours to summarize"
+msgstr "Aucun événement des dernières 24 heures à résumer"
+
+#: www/front_src/src/Resources/AiAssistance/translatedLabels.ts
 msgid "AI budget reached for the current period"
 msgstr "Budget IA atteint pour la période en cours"
 

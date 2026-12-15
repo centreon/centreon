@@ -21,6 +21,16 @@ export const labelAnswerTruncated =
   'The answer was cut short: it reached its length limit.';
 export const labelUnreadableAnswer = "The server's answer could not be read";
 
+export const labelSummarize = 'Summarize';
+export const labelAiTimelineSummaryOf = 'AI timeline summary — {{name}}';
+export const labelAiTimelineSummaryDisclaimer =
+  'AI-generated from the last 24 hours of timeline events: verify before sharing.';
+export const labelCopy = 'Copy';
+export const labelSummaryCopied = 'Summary copied to the clipboard';
+export const labelSummaryCopyFailed = 'The summary could not be copied';
+export const labelNoRecentEvents =
+  'No timeline events in the last 24 hours to summarize';
+
 export const labelAiBudgetExhausted =
   'AI budget reached for the current period';
 

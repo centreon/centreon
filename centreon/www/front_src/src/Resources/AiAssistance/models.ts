@@ -27,6 +27,12 @@ export interface ExplainResourceResult {
   truncated?: boolean;
 }
 
+export interface SummarizeIncidentResult {
+  model: string;
+  summary: string;
+  truncated?: boolean;
+}
+
 export interface CorrelateAlertsResult {
   analysis: string;
   model: string;

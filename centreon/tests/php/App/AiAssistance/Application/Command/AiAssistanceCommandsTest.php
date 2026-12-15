@@ -28,6 +28,9 @@ use App\AiAssistance\Application\Command\CorrelateAlertsResult;
 use App\AiAssistance\Application\Command\CorrelatedResource;
 use App\AiAssistance\Application\Command\ExplainResourceCommand;
 use App\AiAssistance\Application\Command\ExplainResourceResult;
+use App\AiAssistance\Application\Command\IncidentEvent;
+use App\AiAssistance\Application\Command\SummarizeIncidentCommand;
+use App\AiAssistance\Application\Command\SummarizeIncidentResult;
 use App\AiAssistance\Application\Command\TranslateResourceFilterCommand;
 use App\AiAssistance\Application\Command\TranslateResourceFilterResult;
 use App\Shared\Application\Command\FailsAfterCommitResult;
@@ -46,6 +49,8 @@ final class AiAssistanceCommandsTest extends TestCase
         yield 'correlate alerts' => [CorrelateAlertsCommand::class];
 
         yield 'explain resource' => [ExplainResourceCommand::class];
+
+        yield 'summarize incident' => [SummarizeIncidentCommand::class];
 
         yield 'translate resource filter' => [TranslateResourceFilterCommand::class];
     }
@@ -69,6 +74,8 @@ final class AiAssistanceCommandsTest extends TestCase
         yield 'correlate alerts' => [CorrelateAlertsResult::class];
 
         yield 'explain resource' => [ExplainResourceResult::class];
+
+        yield 'summarize incident' => [SummarizeIncidentResult::class];
 
         yield 'translate resource filter' => [TranslateResourceFilterResult::class];
     }
@@ -97,6 +104,10 @@ final class AiAssistanceCommandsTest extends TestCase
         yield 'resource command line' => [ExplainResourceCommand::class, 'commandLine'];
 
         yield 'resource performance data' => [ExplainResourceCommand::class, 'performanceData'];
+
+        yield 'incident output' => [SummarizeIncidentCommand::class, 'information'];
+
+        yield 'incident event content' => [IncidentEvent::class, 'content'];
 
         yield 'correlated resource output' => [CorrelatedResource::class, 'information'];
     }
@@ -133,6 +144,18 @@ final class AiAssistanceCommandsTest extends TestCase
         yield 'resource performance data' => [
             static fn (string $text): object => new ExplainResourceCommand('Ping', 'service', 'CRITICAL', performanceData: $text),
         ];
+
+        yield 'incident output' => [
+            static fn (string $text): object => new SummarizeIncidentCommand(
+                'Ping',
+                'service',
+                'CRITICAL',
+                [new IncidentEvent('2026-01-01 00:00', 'event')],
+                information: $text,
+            ),
+        ];
+
+        yield 'incident event content' => [static fn (string $text): object => new IncidentEvent('2026-01-01 00:00', 'event', $text)];
 
         yield 'correlated resource output' => [
             static fn (string $text): object => new CorrelatedResource('Ping', 'service', 'CRITICAL', information: $text),

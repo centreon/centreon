@@ -5,6 +5,7 @@ import {
   AiUnavailableReason,
   CorrelateAlertsResult,
   ExplainResourceResult,
+  SummarizeIncidentResult,
   TranslateResourceFilterIntent,
   TranslateResourceFilterResult,
   TranslateResourceFilterScope
@@ -59,6 +60,16 @@ export const explainResourceDecoder = JsonDecoder.object<ExplainResourceResult>(
   },
   'ExplainResourceResult'
 );
+
+export const summarizeIncidentDecoder =
+  JsonDecoder.object<SummarizeIncidentResult>(
+    {
+      model: JsonDecoder.string,
+      summary: JsonDecoder.string,
+      truncated: optionalTruncated
+    },
+    'SummarizeIncidentResult'
+  );
 
 export const correlateAlertsDecoder = JsonDecoder.object<CorrelateAlertsResult>(
   {

@@ -70,6 +70,17 @@ final class UsageRecordingTest extends AiAssistanceApiTestCase
             'resources' => [['name' => 'Ping', 'resource_type' => 'service', 'status' => 'CRITICAL']],
         ], 'alert_correlation'];
 
+        yield 'incident summary' => ['/api/latest/ai/incident-summary', [
+            'name' => 'Ping',
+            'resource_type' => 'service',
+            'status' => 'CRITICAL',
+            'since' => '2026-06-11T10:00:00+02:00',
+            'is_truncated' => false,
+            'events' => [
+                ['date' => '2026-06-12T08:00:00+02:00', 'type' => 'status_change', 'content' => 'Packet loss = 100%', 'status' => 'CRITICAL'],
+            ],
+        ], 'incident_summary'];
+
         yield 'resource filter' => ['/api/latest/ai/resource-filter', ['prompt' => 'critical services'], 'resource_filter'];
     }
 
