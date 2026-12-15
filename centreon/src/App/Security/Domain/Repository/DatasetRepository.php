@@ -36,7 +36,8 @@ use App\Shared\Domain\Collection;
 interface DatasetRepository
 {
     /**
-     * Removes the service group from every ACL resource, dataset or not.
+     * Removes the service group from every ACL resource, dataset or not, and flags those resources for the ACL
+     * computation.
      */
     public function unlinkServiceGroup(ServiceGroupId $serviceGroupId): void;
 
@@ -47,6 +48,16 @@ interface DatasetRepository
      */
     public function findFiltersByRule(AccessGroupId $ruleId): Collection;
 
+    /**
+     * The service group filters of every rule, each with its dataset.
+     *
+     * @return Collection<DatasetFilter>
+     */
+    public function findServiceGroupFilters(): Collection;
+
+    /**
+     * Links the service group to the dataset and flags the dataset for the ACL computation.
+     */
     public function linkServiceGroup(DatasetId $datasetId, ServiceGroupId $serviceGroupId): void;
 
     public function updateFilterResourceIds(DatasetFilterId $filterId, string $resourceIds): void;
@@ -56,4 +67,10 @@ interface DatasetRepository
      * through a service group filter.
      */
     public function addServiceGroupDataset(AccessGroupId $ruleId, string $name, ServiceGroupId $serviceGroupId): DatasetId;
+
+    /**
+     * Deletes the dataset with its filters and its links to the rule and to resources, and flags its rule for the ACL
+     * computation.
+     */
+    public function deleteDataset(DatasetId $datasetId): void;
 }
