@@ -1,0 +1,27 @@
+import { truncate } from './utils';
+
+describe('truncate', () => {
+  it('passes null and undefined through as null', () => {
+    expect(truncate(null)).toBeNull();
+    expect(truncate(undefined)).toBeNull();
+  });
+
+  it('keeps a value that fits', () => {
+    expect(truncate('short', 5)).toBe('short');
+  });
+
+  it('does not cut an emoji in half at the boundary', () => {
+    // the emoji is two UTF-16 units: a cut by unit would keep half of it
+    const cut = truncate('ab😀cd', 3) as string;
+
+    expect(cut).toBe('ab😀');
+    // no lone surrogate left
+    expect(cut).not.toMatch(
+      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+    );
+  });
+
+  it('counts an emoji as one character', () => {
+    expect(truncate('😀😀😀', 2)).toBe('😀😀');
+  });
+});
