@@ -29,6 +29,7 @@ use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
+use App\AiConfiguration\Domain\Llm\LlmModelTierEnum;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
 use App\AiConfiguration\Domain\Llm\LlmUsage;
@@ -60,6 +61,7 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
         // null for a server that needs none: no Authorization header is sent
         private ?ApiToken $apiToken,
         private ModelName $defaultModel,
+        private ?ModelName $fastModel,
         // most providers expose chat completions at /v1/chat/completions;
         // some compatible APIs (e.g. Gemini) use a different path
         private string $chatCompletionsPath = '/v1/chat/completions',
@@ -169,7 +171,7 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
         $payload = [
             $this->maxTokensField => $request->maxTokens,
             'messages' => $messages,
-            'model' => $this->defaultModel->value,
+            'model' => $this->resolveTierModel($request->tier)->value,
         ];
 
         try {
@@ -182,6 +184,14 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
         } catch (TransportExceptionInterface $exception) {
             throw LlmRequestFailedException::fromTransportError($exception->getMessage(), $exception);
         }
+    }
+
+    private function resolveTierModel(LlmModelTierEnum $tier): ModelName
+    {
+        return match ($tier) {
+            LlmModelTierEnum::Default => $this->defaultModel,
+            LlmModelTierEnum::Fast => $this->fastModel ?? $this->defaultModel,
+        };
     }
 
     private function chatCompletionsUrl(): string

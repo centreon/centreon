@@ -26,6 +26,7 @@ namespace Tests\App\AiAssistance\Application\Command;
 use App\AiAssistance\Application\Command\ExplainResourceCommand;
 use App\AiAssistance\Application\Command\ExplainResourceCommandHandler;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
+use App\AiConfiguration\Domain\Llm\LlmModelTierEnum;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
 use App\AiConfiguration\Domain\Llm\LlmUsage;
 use PHPUnit\Framework\TestCase;
@@ -74,6 +75,8 @@ final class ExplainResourceCommandHandlerTest extends TestCase
         self::assertStringContainsString('check_icmp', $userMessage);
         self::assertStringContainsString('Packet loss', $userMessage);
         self::assertStringContainsString('Host: db-server-01', $userMessage);
+        // the explanation uses the default tier
+        self::assertSame(LlmModelTierEnum::Default, $client->lastRequest?->tier);
     }
 
     public function testProviderFailurePropagates(): void

@@ -80,7 +80,7 @@ parameters:
         AiAssistance: [ AiConfiguration, Security, Shared, Vendors, TypeAliases, PhpNative ]
         AiConfiguration: [ Security, Shared, Vendors, TypeAliases, PhpNative ]
         MonitoringConfiguration: [ Security, Shared, Vendors, TypeAliases, PhpNative, AdaptationLog ]
-        Security: [ ActivityLogging, AiAssistance, MonitoringConfiguration, Shared, Vendors, TypeAliases, PhpNative ]
+        Security: [ ActivityLogging, AiAssistance, AiConfiguration, MonitoringConfiguration, Shared, Vendors, TypeAliases, PhpNative ]
         Shared: [ Vendors, TypeAliases, PhpNative ]
         Upgrade: [ Shared, Vendors, TypeAliases, PhpNative ]
         Legacy: [ Vendors, TypeAliases, PhpNative ]
