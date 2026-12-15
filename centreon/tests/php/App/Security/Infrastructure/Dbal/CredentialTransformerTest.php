@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Infrastructure\Dbal;
 
+use App\AiAssistance\Domain\Security\AiAssistancePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostSeverityPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum;
@@ -137,6 +138,37 @@ final class CredentialTransformerTest extends TestCase
             'ROLE_CONFIGURATION_SERVICES_SERVICES_BY_HOST_RW',
             ServicePermissionEnum::CanReadAndWrite,
             ServicePermissionEnum::CanRead,
+        ];
+    }
+
+    /**
+     * The Resources Status page (where the assistants live) grants the use of the AI assistance.
+     *
+     * @param list<string> $notExpectedPermissions
+     */
+    #[DataProvider('aiTopologyProvider')]
+    public function testAiTopologiesGrantTheirPermissions(
+        string $topology,
+        string $expectedPermission,
+        array $notExpectedPermissions,
+    ): void {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, topologyPermissions: [$topology]);
+
+        self::assertTrue($credential->isPermissionGranted(new Permission($expectedPermission)));
+        foreach ($notExpectedPermissions as $notExpectedPermission) {
+            self::assertFalse($credential->isPermissionGranted(new Permission($notExpectedPermission)));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string, list<string>}>
+     */
+    public static function aiTopologyProvider(): iterable
+    {
+        yield 'Resources Status' => [
+            'ROLE_MONITORING_RESOURCES_STATUS_RW',
+            AiAssistancePermissionEnum::CanUse->value,
+            [],
         ];
     }
 
