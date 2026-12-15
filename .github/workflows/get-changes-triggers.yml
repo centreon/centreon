@@ -293,6 +293,8 @@ jobs:
 
             try {
               const labels = JSON.parse(process.env.LABELS);
+              // [TO REVERT] e2e: tests skipped on the throwaway testing tags
+              if ((process.env.GITHUB_REF || '').startsWith('refs/tags/testing-')) labels.push('skip-all-tests');
               if (labels.includes('skip-backend-tests')) {
                 core.info('Label skip-backend-tests found: forcing backend testing trigger to false');
                 triggerBackendTesting = false;
