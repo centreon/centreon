@@ -45,6 +45,9 @@ Controller (`Infrastructure/API/<UseCase>/`) → use case (`Application/UseCase/
 - A new throw of a Domain or Application exception builds it through a named static factory of its context's exception
   class (`HostGroupException::errorWhileDeleting()`), never with `new` and a message written at the throw site.
   `RepositoryException` is built with `new` ([ADR-0029](../../doc/php/adr/0029-core-make-src-core-repositories-throw-repository-exception.md)).
+- A Domain object carries no API format: no method that returns or reads a request or response shape
+  (`toArray()`, `jsonSerialize()`, an API field name), no new `JsonSerializable` implementation. The presenter maps
+  the use case's response. `Endpoint` and the `ValueObjectInterface` implementations keep theirs until touched.
 - A new fetch of a set is named `find*` and returns an empty set when nothing matches; a new `get*` declares the
   exception it throws when the object is missing in its `@throws`; a port or service method that fetches follows the
   repository names (`RepositoryFetchNamingRule` checks repositories only).

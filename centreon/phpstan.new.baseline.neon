@@ -259,6 +259,12 @@ parameters:
 			path: src/App/MonitoringConfiguration/Domain/Service/GorgoneNodesSynchronizer.php
 
 		-
+			message: '#^The port App\\MonitoringConfiguration\\Domain\\Service\\GorgoneNodesSynchronizer takes or returns no Domain type\: a technical port lives in the Application layer\.$#'
+			identifier: port.placement
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Service/GorgoneNodesSynchronizer.php
+
+		-
 			message: '#^The method App\\MonitoringConfiguration\\Domain\\Service\\HostMacroChangesResolver\:\:resolve\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
 			identifier: collection.return
 			count: 1
@@ -287,6 +293,24 @@ parameters:
 			identifier: transformer.name
 			count: 1
 			path: src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/Command/ResourceListCommandTransformer.php
+
+		-
+			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\State\\Host\\HostNotificationsTransformer injects App\\MonitoringConfiguration\\Domain\\Repository\\ContactGroupRepository\: a transformer does no I/O, fetch what it maps before calling it\.$#'
+			identifier: transformer.io
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/Host/HostNotificationsTransformer.php
+
+		-
+			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\State\\Host\\HostNotificationsTransformer injects App\\MonitoringConfiguration\\Domain\\Repository\\NotificationContactRepository\: a transformer does no I/O, fetch what it maps before calling it\.$#'
+			identifier: transformer.io
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/Host/HostNotificationsTransformer.php
+
+		-
+			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\State\\Host\\HostNotificationsTransformer injects App\\MonitoringConfiguration\\Domain\\Repository\\TimePeriodRepository\: a transformer does no I/O, fetch what it maps before calling it\.$#'
+			identifier: transformer.io
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/Host/HostNotificationsTransformer.php
 
 		-
 			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\State\\Poller\\ResourcePollerTransformer outputs App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\Resource\\Poller\\PollerResource\: name it PollerResourceTransformer\.$#'
@@ -377,6 +401,12 @@ parameters:
 			identifier: clock.now
 			count: 2
 			path: src/App/Security/Infrastructure/Dbal/DbalTokenRepository.php
+
+		-
+			message: '#^The transformer App\\Security\\Infrastructure\\Dbal\\OpenIdConfigurationTransformer injects App\\Shared\\Domain\\VaultInterface\: a transformer does no I/O, fetch what it maps before calling it\.$#'
+			identifier: transformer.io
+			count: 1
+			path: src/App/Security/Infrastructure/Dbal/OpenIdConfigurationTransformer.php
 
 		-
 			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'

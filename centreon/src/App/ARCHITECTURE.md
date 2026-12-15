@@ -21,6 +21,15 @@ Allowed dependencies between contexts: `ruleset` in `deptrac_bc.yaml`.
 | `Application/`    | `Command/`, `Query/` (message + handler), `EventHandler/`, `Service/`                                                 |
 | `Infrastructure/` | `ApiPlatform/` (`Resource/`, `State/`), `Dbal/`, `Legacy/`, `Security/`, `Validator/`                                 |
 
+Domain model: aggregate properties `readonly`, except the `AggregateRootId` (`null` until persisted, assigned once).
+A state change is a business method of the aggregate root (`rename()`, `disable()`), never a generic setter: it drops
+`readonly` from the property it changes, replaces a value object or calls an inner entity's business method, and leaves
+the whole aggregate consistent. Code outside the aggregate reads its inner objects, never changes them. Logic on the
+aggregate's own data is a method of its root, not a separate service.
+A Domain object carries no API format: no method that returns or reads a request or response shape
+(`toArray()`, `jsonSerialize()`, an API field name), no `JsonSerializable`. The ApiPlatform layer maps, in its resources,
+DTOs and transformers. A named constructor from Domain values is not an API format.
+
 A new fetch of a set is named `find*` and returns an empty `Collection` when nothing matches; a new `get*` declares its
 not-found exception in its `@throws`; a port or service method that fetches follows the repository names
 (`RepositoryFetchNamingRule` checks repositories only).
@@ -29,6 +38,9 @@ Allowed dependencies between layers: `ruleset` in `deptrac_hexa.yaml`. Legacy co
 `Centreon\`, …) is reached only from a `Legacy/` folder under `Infrastructure/`, through the classes listed in its
 `skip_violations`. `src/Adaptation` is legacy code too; the `AdaptationLog` layer allowed by
 `deptrac_hexa.yaml` and `deptrac_bc.yaml` is a historical exception.
+A `Legacy/` adapter implements an interface that exposes no legacy type. Known exception: `Upgrade`'s
+`LegacyConnectionFactory` returns `\CentreonDB` to the legacy upgrade scripts. Each file added to a `Legacy/`
+folder gets a Jira ticket that sizes its removal.
 
 ## Request flow
 
@@ -36,12 +48,15 @@ Write: `Resource/` → processor (`State/`) → `CommandBus` → handler (`Appli
 → aggregate via `Domain/Repository/` → `Infrastructure/Dbal/`. The command bus owns the transaction
 (`DoctrineTransactionMiddleware`, [ADR-0020](../../doc/php/adr/0020-apip-let-the-command-bus-own-the-transaction.md)):
 one command, one DBAL transaction, except a `NonTransactionalCommand` (upgrade commands); writes through legacy PDO connections are outside it.
-Known exception to one aggregate per command ([ADR-0014](../../doc/php/adr/0014-apip-one-aggregate-per-command.md)): `POST /configuration/pollers`
+Accepted exception to one aggregate per command ([ADR-0014](../../doc/php/adr/0014-apip-one-aggregate-per-command.md)): `POST /configuration/pollers`
 also creates the Engine and Broker configurations, through `CreatePollerConfigurationsEventHandler`, in the same transaction.
 
 Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastructure/Dbal/`. No query, no `QueryBus`.
 
 `QueryBus` (`Application/Query/`): used by `Upgrade` console commands.
+
+Commands, queries and events carry scalars, arrays, collections and value objects (IDs included), never an aggregate
+or an entity: the handler loads what it needs from the ID, so a message can move to an asynchronous transport unchanged.
 
 - `Resource/` and `State/` live in `Infrastructure/ApiPlatform/`.
 - Buses: `config.new/packages/messenger.yaml`.
