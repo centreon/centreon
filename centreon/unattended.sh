@@ -117,7 +117,8 @@ CENTREON_DOC_URL=
 ############### ALL INTERNAL FUNCTIONS ##################
 
 #========= begin of function usage()
-# display help usage
+# display help usage, then exit with $1 (default 1: usage shown after an argument error;
+# 'usage 0' for an explicit -h request)
 #
 function usage() {
 
@@ -141,7 +142,7 @@ function usage() {
 	echo " 0 == success, every required service is running"
 	echo " 1 == the run was aborted (see the error and the log file)"
 	echo " 2 == the run completed but some required services are not running (see the platform healthcheck)"
-	exit 1
+	exit "${1:-1}"
 }
 #======== end of function usage()
 
@@ -338,8 +339,7 @@ function parse_subcommand_options() {
 			;;
 
 		h)
-			usage
-			exit 0
+			usage 0
 			;;
 
 		:)
@@ -2151,16 +2151,13 @@ function display_services_recap() {
 #####################################################
 ################ MAIN SCRIPT EXECUTION ##############
 
-if [ $EUID -ne 0 ]; then
-	error_and_exit "This script must be run as root"
-fi
-
 ## Process the provided arguments in line
+# Parsed before the root check so that '-h' shows the help to any user; parsing only
+# sets variables and never touches the system.
 case "$1" in
 
 -h)
-    usage
-	exit 0
+	usage 0
 	;;
 
 update)
@@ -2181,6 +2178,10 @@ install)
 	;;
 
 esac
+
+if [ $EUID -ne 0 ]; then
+	error_and_exit "This script must be run as root"
+fi
 
 # Keep a handle to the original console (fd 3) for the credentials recap and the
 # start/finish/failure notices, so they remain visible even when all other output
