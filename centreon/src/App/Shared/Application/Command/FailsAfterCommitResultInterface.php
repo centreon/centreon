@@ -31,7 +31,7 @@ namespace App\Shared\Application\Command;
  * - The handler must queue no after-commit event: the throw discards the events queued by that dispatch.
  * - In a nested dispatch the commit is only a savepoint that the outer transaction can still roll back.
  */
-interface FailsAfterCommitResult
+interface FailsAfterCommitResultInterface
 {
     public function failure(): ?\Throwable;
 }
