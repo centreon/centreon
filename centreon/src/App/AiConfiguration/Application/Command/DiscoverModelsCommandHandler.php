@@ -23,15 +23,15 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Application\Command;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\AiConfiguration\Domain\Llm\ConnectionSpec;
 use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\Shared\Application\Command\AsCommandHandler;
 

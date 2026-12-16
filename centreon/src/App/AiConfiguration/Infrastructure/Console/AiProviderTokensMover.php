@@ -25,8 +25,6 @@ namespace App\AiConfiguration\Infrastructure\Console;
 
 use App\AiConfiguration\Application\Command\MigrateAiProviderTokenCommand;
 use App\AiConfiguration\Application\Command\RevertAiProviderTokenCommand;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Exception\AiProviderWriteFailedException;
 use App\AiConfiguration\Domain\Exception\StoredApiTokenInvalidException;
@@ -35,6 +33,8 @@ use App\AiConfiguration\Domain\Exception\VaultNotConfiguredException;
 use App\AiConfiguration\Domain\Exception\VaultReferenceNamesNoValidEntryException;
 use App\AiConfiguration\Domain\Exception\VaultWriteFailedException;
 use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\Shared\Application\Command\CommandBus;
 use App\Shared\Domain\Exception\ConcurrentUpdateException;

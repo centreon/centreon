@@ -2,23 +2,23 @@ import { screen, waitFor, within } from '@testing-library/react';
 
 import { listingDataTestIds } from '../../ConfigurationBase/Listing/dataTestIds';
 import { panelDataTestIds } from '../../ConfigurationBase/Panel/dataTestIds';
+import { labelAdd, labelClear } from '../../ConfigurationBase/translatedLabels';
 import {
-  labelApiToken,
   labelDefaultModel,
+  labelEnabled,
   labelFastModel,
   labelFetchModels,
   labelTestConnection,
   labelType
 } from '../translatedLabels';
 import {
-  descriptionTestId,
   getApiToken,
-  getCustomInput,
-  getInput,
+  getDescription,
+  getField,
   getName,
+  getPanel,
   getSaveButton,
   initializeListing,
-  isActivatedTestId,
   openProvider
 } from './helpers';
 
@@ -34,7 +34,7 @@ export default (): void => {
 
       expect(await screen.findByText('Anthropic production')).toBeVisible();
 
-      expect(screen.getByTestId('add-resource')).toBeEnabled();
+      expect(screen.getByRole('button', { name: labelAdd })).toBeEnabled();
       expect(
         screen.getByTestId(listingDataTestIds.row.delete(1))
       ).toBeEnabled();
@@ -53,7 +53,9 @@ export default (): void => {
       expect(await screen.findByText('Anthropic production')).toBeVisible();
       expect(screen.getByText('Mistral fallback')).toBeVisible();
 
-      expect(screen.queryByTestId('add-resource')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: labelAdd })
+      ).not.toBeInTheDocument();
       for (const id of [1, 2]) {
         expect(
           screen.queryByTestId(listingDataTestIds.row.delete(id))
@@ -71,23 +73,27 @@ export default (): void => {
 
       await waitFor(() => expect(name).toHaveValue('Anthropic production'));
       expect(name).toBeEnabled();
-      expect(await getInput(descriptionTestId)).toBeEnabled();
+      expect(await getDescription()).toBeEnabled();
 
       // one Enabled switch: the panel header's
       expect(screen.getByTestId(panelDataTestIds.enable)).toBeInTheDocument();
-      expect(screen.queryByTestId(isActivatedTestId)).not.toBeInTheDocument();
+      expect(
+        within(await getPanel()).queryByRole('checkbox', { name: labelEnabled })
+      ).not.toBeInTheDocument();
 
       // the type of a stored provider is fixed, the other fields are editable
       for (const label of customFields.filter((field) => field !== labelType)) {
-        expect(await getCustomInput(label)).toBeEnabled();
+        expect(await getField(label)).toBeEnabled();
       }
 
       // the stored token is masked, with an action to replace it
       expect(await getApiToken()).toHaveValue('********');
-      expect(screen.getByTestId(`${labelApiToken}-clear`)).toBeVisible();
+      expect(screen.getByRole('button', { name: labelClear })).toBeVisible();
 
       for (const action of providerActions) {
-        expect(screen.getByTestId(action)).toBeInTheDocument();
+        expect(
+          screen.getByRole('button', { name: action })
+        ).toBeInTheDocument();
       }
       expect(getSaveButton()).toBeInTheDocument();
     });
@@ -100,11 +106,11 @@ export default (): void => {
 
       await waitFor(() => expect(name).toHaveValue('Anthropic production'));
       expect(name).toBeDisabled();
-      expect(await getInput(descriptionTestId)).toBeDisabled();
+      expect(await getDescription()).toBeDisabled();
       expect(
-        within(await screen.findByTestId(isActivatedTestId)).getByRole(
-          'checkbox'
-        )
+        await within(await getPanel()).findByRole('checkbox', {
+          name: labelEnabled
+        })
       ).toBeDisabled();
       // the form shows the status: the panel header has no switch here
       expect(
@@ -112,17 +118,19 @@ export default (): void => {
       ).not.toBeInTheDocument();
 
       for (const label of customFields) {
-        expect(await getCustomInput(label)).toBeDisabled();
+        expect(await getField(label)).toBeDisabled();
       }
 
       expect(await getApiToken()).toBeDisabled();
       expect(
-        screen.queryByTestId(`${labelApiToken}-clear`)
+        screen.queryByRole('button', { name: labelClear })
       ).not.toBeInTheDocument();
 
       // these actions call the provider, which requires the write permission
       for (const action of providerActions) {
-        expect(screen.queryByTestId(action)).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', { name: action })
+        ).not.toBeInTheDocument();
       }
       expect(getSaveButton()).not.toBeInTheDocument();
     });

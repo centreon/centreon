@@ -27,19 +27,19 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\AiConfiguration\Application\Command\TestAiProviderConnectionCommand;
 use App\AiConfiguration\Application\Command\TestAiProviderResult;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use App\AiConfiguration\Infrastructure\AiFeatureAvailability;
-use App\AiConfiguration\Infrastructure\ApiPlatform\Dto\TestConnectionInput;
-use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\TestConnectionResource;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\TestAiProviderOutput;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\TestConnectionInput;
 use App\Shared\Application\Command\CommandBus;
 use Webmozart\Assert\Assert;
 
 /**
- * @implements ProcessorInterface<TestConnectionInput, TestConnectionResource>
+ * @implements ProcessorInterface<TestConnectionInput, TestAiProviderOutput>
  */
 final readonly class TestConnectionProcessor implements ProcessorInterface
 {
@@ -54,7 +54,7 @@ final readonly class TestConnectionProcessor implements ProcessorInterface
      *
      * @throws InvalidAiProviderConfigurationException when the endpoint does not fit the type
      */
-    public function process($data, Operation $operation, array $uriVariables = [], array $context = []): TestConnectionResource
+    public function process($data, Operation $operation, array $uriVariables = [], array $context = []): TestAiProviderOutput
     {
         $this->availability->assertAvailable();
 
@@ -74,7 +74,7 @@ final readonly class TestConnectionProcessor implements ProcessorInterface
         ));
         Assert::isInstanceOf($result, TestAiProviderResult::class);
 
-        return new TestConnectionResource(
+        return new TestAiProviderOutput(
             success: $result->success,
             message: $result->message,
             model: $result->model,

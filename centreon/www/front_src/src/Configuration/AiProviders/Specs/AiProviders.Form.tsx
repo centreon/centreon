@@ -10,7 +10,12 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 
 import { panelDataTestIds } from '../../ConfigurationBase/Panel/dataTestIds';
-import { labelClose } from '../../ConfigurationBase/translatedLabels';
+import {
+  labelAdd,
+  labelClear,
+  labelClose,
+  labelRevertToPreviousPassword
+} from '../../ConfigurationBase/translatedLabels';
 import {
   aiProvidersEndpoint,
   discoverModelsEndpoint,
@@ -27,6 +32,8 @@ import {
   labelBedrock,
   labelConnectionSucceededWithModel,
   labelDefaultModel,
+  labelEnabled,
+  labelEndpointUrl,
   labelFastModel,
   labelFetchModels,
   labelGoogle,
@@ -37,16 +44,16 @@ import {
   labelUnreadableAnswer
 } from '../translatedLabels';
 import {
-  endpointUrlTestId,
+  expectNewKernelRequest,
   getApiToken,
-  getCustomInput,
+  getField,
   getName,
+  getPanel,
   getSaveButton,
   initializeListing,
-  isActivatedTestId,
   openCreationForm,
   openProvider,
-  queryAllInPanel,
+  queryAllFields,
   replaceValue,
   save,
   selectType
@@ -61,11 +68,11 @@ interface Payload {
   [key: string]: unknown;
 }
 
-const expectValue = (testId: string, value: string): Promise<void> =>
-  waitFor(async () => expect(await getCustomInput(testId)).toHaveValue(value));
+const expectValue = (label: string, value: string): Promise<void> =>
+  waitFor(async () => expect(await getField(label)).toHaveValue(value));
 
 const getEnabledSwitch = async (): Promise<HTMLElement> =>
-  within(await screen.findByTestId(isActivatedTestId)).getByRole('checkbox');
+  within(await getPanel()).findByRole('checkbox', { name: labelEnabled });
 
 const isFollowing = (first: Element, second: Element): boolean =>
   (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !==
@@ -81,7 +88,7 @@ export default (): void => {
       await selectType(labelAnthropic);
 
       // the endpoint of curated providers is enforced by the API
-      expect(await queryAllInPanel(endpointUrlTestId)).toHaveLength(0);
+      expect(await queryAllFields(labelEndpointUrl)).toHaveLength(0);
 
       // the models are prefilled for curated providers
       await expectValue(labelDefaultModel, 'claude-sonnet-5-5');
@@ -109,12 +116,16 @@ export default (): void => {
       await selectType(labelAnthropic);
 
       // on creation with no token typed yet, there is nothing to test
-      expect(await screen.findByTestId(labelTestConnection)).toBeDisabled();
+      expect(
+        await screen.findByRole('button', { name: labelTestConnection })
+      ).toBeDisabled();
 
       // a typed token makes the configuration testable
       await userEvent.type(await getApiToken(), 'a-very-secret-token');
       await waitFor(() =>
-        expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+        expect(
+          screen.getByRole('button', { name: labelTestConnection })
+        ).toBeEnabled()
       );
     });
 
@@ -158,6 +169,15 @@ export default (): void => {
         await screen.findByText(labelNameAlreadyExists, {}, { timeout: 3000 })
       ).toBeVisible();
 
+      const lookups = getRequestCalls('@getAiProviders').filter(({ request }) =>
+        decodeURIComponent(request.url.href).includes('name[lk]=')
+      );
+
+      expect(lookups.length).toBeGreaterThan(0);
+      for (const { request } of lookups) {
+        expectNewKernelRequest(request.url, aiProvidersEndpoint);
+      }
+
       // the form publishes its validity to the panel header after rendering
       await waitFor(() => expect(getSaveButton()).toBeDisabled());
     });
@@ -167,15 +187,15 @@ export default (): void => {
 
       await selectType(labelOpenAiCompatible);
 
-      const endpointUrl = (await queryAllInPanel(endpointUrlTestId)).at(
+      const endpointUrl = (await queryAllFields(labelEndpointUrl)).at(
         -1
       ) as HTMLElement;
 
       await userEvent.type(endpointUrl, 'https://llm-gateway.example.com');
 
-      const [endpoint] = await queryAllInPanel(endpointUrlTestId);
-      const [token] = await queryAllInPanel(labelApiToken);
-      const [model] = await queryAllInPanel(labelDefaultModel);
+      const [endpoint] = await queryAllFields(labelEndpointUrl);
+      const [token] = await queryAllFields(labelApiToken);
+      const [model] = await queryAllFields(labelDefaultModel);
 
       expect(isFollowing(endpoint, token)).toBe(true);
       expect(isFollowing(token, model)).toBe(true);
@@ -187,7 +207,9 @@ export default (): void => {
 
       expect(await getApiToken()).toBeRequired();
       expect(screen.queryByText(labelApiTokenOptionalHint)).toBeNull();
-      expect(await screen.findByTestId(labelFetchModels)).toBeDisabled();
+      expect(
+        await screen.findByRole('button', { name: labelFetchModels })
+      ).toBeDisabled();
 
       await selectType(labelOpenAiCompatible);
 
@@ -195,7 +217,9 @@ export default (): void => {
       expect(await getApiToken()).not.toBeRequired();
       // the server may need no token: its models can be listed without one
       await waitFor(() =>
-        expect(screen.getByTestId(labelFetchModels)).toBeEnabled()
+        expect(
+          screen.getByRole('button', { name: labelFetchModels })
+        ).toBeEnabled()
       );
     });
 
@@ -213,7 +237,9 @@ export default (): void => {
 
       await waitFor(() => expect(token).toHaveValue(''));
       expect(token).toBeEnabled();
-      expect(screen.queryByTestId(`${labelApiToken}-clear`)).toBeNull();
+      expect(
+        within(await getPanel()).queryByRole('button', { name: labelClear })
+      ).toBeNull();
       expect(screen.getByText(labelApiTokenOptionalHint)).toBeVisible();
     });
 
@@ -222,10 +248,10 @@ export default (): void => {
       await selectType(labelOpenAiCompatible);
 
       await userEvent.type(
-        (await queryAllInPanel(endpointUrlTestId)).at(-1) as HTMLElement,
+        (await queryAllFields(labelEndpointUrl)).at(-1) as HTMLElement,
         'http://ollama.internal:11434'
       );
-      await replaceValue(await getCustomInput(labelDefaultModel), 'qwen3:0.6b');
+      await replaceValue(await getField(labelDefaultModel), 'qwen3:0.6b');
 
       await waitFor(() => expect(getSaveButton()).toBeEnabled());
       await save();
@@ -253,13 +279,19 @@ export default (): void => {
       await selectType(labelAnthropic);
 
       // no token yet: nothing to authenticate the discovery with
-      expect(await screen.findByTestId(labelFetchModels)).toBeDisabled();
+      expect(
+        await screen.findByRole('button', { name: labelFetchModels })
+      ).toBeDisabled();
 
       await userEvent.type(await getApiToken(), 'a-secret-token');
       await waitFor(() =>
-        expect(screen.getByTestId(labelFetchModels)).toBeEnabled()
+        expect(
+          screen.getByRole('button', { name: labelFetchModels })
+        ).toBeEnabled()
       );
-      await userEvent.click(screen.getByTestId(labelFetchModels));
+      await userEvent.click(
+        screen.getByRole('button', { name: labelFetchModels })
+      );
 
       // the typed token and type are sent to the discovery endpoint
       const { request } = await waitForRequest('@discoverModels');
@@ -276,8 +308,8 @@ export default (): void => {
       await selectType(labelGoogle);
 
       // Gemini is curated: its endpoint is enforced API-side, not exposed
-      expect(await queryAllInPanel(endpointUrlTestId)).toHaveLength(0);
-      expect(await queryAllInPanel(labelAwsRegion)).toHaveLength(0);
+      expect(await queryAllFields(labelEndpointUrl)).toHaveLength(0);
+      expect(await queryAllFields(labelAwsRegion)).toHaveLength(0);
 
       await expectValue(labelDefaultModel, 'gemini-4-hydrogen');
 
@@ -299,17 +331,14 @@ export default (): void => {
       await selectType(labelBedrock);
 
       // the raw endpoint URL field is replaced by an AWS region selector
-      expect(await queryAllInPanel(endpointUrlTestId)).toHaveLength(0);
+      expect(await queryAllFields(labelEndpointUrl)).toHaveLength(0);
 
       // models are prefilled with bare Mantle ids (no region prefix)
       await expectValue(labelDefaultModel, 'qwen.qwen3-235b-a22b-2507');
 
       await userEvent.type(await getApiToken(), 'a-bedrock-key');
       // Escape closes the dropdown so it does not cover the Save button
-      await userEvent.type(
-        await getCustomInput(labelAwsRegion),
-        'us-east-1{Escape}'
-      );
+      await userEvent.type(await getField(labelAwsRegion), 'us-east-1{Escape}');
 
       // the region only drives the endpoint host; the model id is left as is
       await expectValue(labelDefaultModel, 'qwen.qwen3-235b-a22b-2507');
@@ -330,8 +359,14 @@ export default (): void => {
     it('starts the add form enabled only while no provider exists, the count refreshed after a creation', async () => {
       await initializeListing({ providersTotal: 0 });
 
-      await userEvent.click(await screen.findByTestId('add-resource'));
-      await waitForRequest('@getAiProvidersCount');
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelAdd })
+      );
+      const { request: countRequest } = await waitForRequest(
+        '@getAiProvidersCount'
+      );
+
+      expectNewKernelRequest(countRequest.url, aiProvidersEndpoint);
 
       // the very first provider is enabled
       await waitFor(async () => expect(await getEnabledSwitch()).toBeChecked());
@@ -352,7 +387,9 @@ export default (): void => {
       await waitForRequest('@createAiProvider');
       await waitForRequest('@getAiProvidersCountAfterCreation');
 
-      await userEvent.click(await screen.findByTestId('add-resource'));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelAdd })
+      );
 
       // enabling a second provider would disable the first one
       await waitFor(async () =>
@@ -366,9 +403,13 @@ export default (): void => {
       await userEvent.type(await getApiToken(), 'a-very-secret-token');
 
       await waitFor(() =>
-        expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+        expect(
+          screen.getByRole('button', { name: labelTestConnection })
+        ).toBeEnabled()
       );
-      await userEvent.click(screen.getByTestId(labelTestConnection));
+      await userEvent.click(
+        screen.getByRole('button', { name: labelTestConnection })
+      );
       await waitForRequest('@testConnection');
 
       const success = labelConnectionSucceededWithModel.replace(
@@ -378,7 +419,7 @@ export default (): void => {
 
       expect(await screen.findByText(success)).toBeVisible();
 
-      await replaceValue(await getCustomInput(labelDefaultModel), 'other');
+      await replaceValue(await getField(labelDefaultModel), 'other');
 
       await waitFor(() => expect(screen.queryByText(success)).toBeNull());
     });
@@ -387,12 +428,16 @@ export default (): void => {
       await openProvider();
 
       await waitFor(() =>
-        expect(screen.getByTestId(labelFetchModels)).toBeEnabled()
+        expect(
+          screen.getByRole('button', { name: labelFetchModels })
+        ).toBeEnabled()
       );
-      await userEvent.click(screen.getByTestId(labelFetchModels));
+      await userEvent.click(
+        screen.getByRole('button', { name: labelFetchModels })
+      );
       await waitForRequest('@discoverModels');
 
-      await userEvent.click(await getCustomInput(labelDefaultModel));
+      await userEvent.click(await getField(labelDefaultModel));
       expect(
         await screen.findByRole('option', { name: 'claude-opus-5-5' })
       ).toBeVisible();
@@ -404,7 +449,7 @@ export default (): void => {
       await userEvent.click(await screen.findByText('Anthropic production'));
       await waitForRequest('@getAiProvider');
 
-      await userEvent.click(await getCustomInput(labelDefaultModel));
+      await userEvent.click(await getField(labelDefaultModel));
 
       expect(screen.queryByRole('option')).toBeNull();
     });
@@ -435,16 +480,20 @@ export default (): void => {
         path: `**${getAiProviderEndpoint({ id: 2 })}`,
         response: {
           ...getAiProviderResponse(),
-          '@id': '/centreon/api/latest/administration/ai-providers/2',
+          '@id': '/centreon/api/administration/ai-providers/2',
           id: 2,
           name: 'Mistral fallback'
         }
       });
 
       await waitFor(() =>
-        expect(screen.getByTestId(labelFetchModels)).toBeEnabled()
+        expect(
+          screen.getByRole('button', { name: labelFetchModels })
+        ).toBeEnabled()
       );
-      await userEvent.click(screen.getByTestId(labelFetchModels));
+      await userEvent.click(
+        screen.getByRole('button', { name: labelFetchModels })
+      );
       await waitFor(() =>
         expect(getRequestCalls('@slowDiscoverModels')).toHaveLength(1)
       );
@@ -464,7 +513,7 @@ export default (): void => {
         setTimeout(resolve, 100);
       });
 
-      await userEvent.click(await getCustomInput(labelDefaultModel));
+      await userEvent.click(await getField(labelDefaultModel));
 
       expect(screen.queryByRole('option')).toBeNull();
     });
@@ -507,13 +556,12 @@ export default (): void => {
         expect(await getApiToken()).toHaveValue('********')
       );
       await waitFor(() =>
-        expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+        expect(
+          screen.getByRole('button', { name: labelTestConnection })
+        ).toBeEnabled()
       );
 
-      await replaceValue(
-        await getCustomInput(labelAwsRegion),
-        'eu-west-1{Escape}'
-      );
+      await replaceValue(await getField(labelAwsRegion), 'eu-west-1{Escape}');
 
       // the stored token is never sent to another endpoint: it must be typed
       await waitFor(async () => expect(await getApiToken()).toHaveValue(''));
@@ -521,13 +569,19 @@ export default (): void => {
       expect(
         await screen.findByText(labelApiTokenRequiredForNewEndpoint)
       ).toBeVisible();
-      expect(screen.getByTestId(labelTestConnection)).toBeDisabled();
-      expect(screen.getByTestId(labelFetchModels)).toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: labelTestConnection })
+      ).toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: labelFetchModels })
+      ).toBeDisabled();
       expect(getSaveButton()).toBeDisabled();
 
       await userEvent.type(await getApiToken(), 'a-new-token');
       await waitFor(() =>
-        expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+        expect(
+          screen.getByRole('button', { name: labelTestConnection })
+        ).toBeEnabled()
       );
 
       await save();
@@ -555,7 +609,7 @@ export default (): void => {
       );
 
       await replaceValue(
-        (await queryAllInPanel(endpointUrlTestId)).at(-1) as HTMLElement,
+        (await queryAllFields(labelEndpointUrl)).at(-1) as HTMLElement,
         'https://other-gateway.example.com'
       );
 
@@ -567,7 +621,9 @@ export default (): void => {
       ).toBeNull();
       expect(await screen.findByText(labelApiTokenWillBeRemoved)).toBeVisible();
       await waitFor(() =>
-        expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+        expect(
+          screen.getByRole('button', { name: labelTestConnection })
+        ).toBeEnabled()
       );
 
       await save();
@@ -594,7 +650,7 @@ export default (): void => {
       );
       expect(screen.queryByText(labelApiTokenWillBeRemoved)).toBeNull();
 
-      await userEvent.click(screen.getByTestId(`${labelApiToken}-clear`));
+      await userEvent.click(screen.getByRole('button', { name: labelClear }));
 
       expect(await screen.findByText(labelApiTokenWillBeRemoved)).toBeVisible();
 
@@ -641,16 +697,18 @@ export default (): void => {
         expect(await getApiToken()).toHaveValue('********')
       );
 
-      await userEvent.click(screen.getByTestId(`${labelApiToken}-clear`));
+      await userEvent.click(screen.getByRole('button', { name: labelClear }));
       expect(await screen.findByText(labelApiTokenWillBeRemoved)).toBeVisible();
 
-      await userEvent.click(screen.getByTestId(`${labelApiToken}-revert`));
+      await userEvent.click(
+        screen.getByRole('button', { name: labelRevertToPreviousPassword })
+      );
       await waitFor(() =>
         expect(screen.queryByText(labelApiTokenWillBeRemoved)).toBeNull()
       );
 
       // the endpoint changed and changed back: the stored token applies again
-      const endpoint = (await queryAllInPanel(endpointUrlTestId)).at(
+      const endpoint = (await queryAllFields(labelEndpointUrl)).at(
         -1
       ) as HTMLElement;
 
@@ -682,7 +740,7 @@ export default (): void => {
         expect(await getApiToken()).toHaveValue('********')
       );
 
-      await userEvent.click(screen.getByTestId(`${labelApiToken}-clear`));
+      await userEvent.click(screen.getByRole('button', { name: labelClear }));
       expect(await screen.findByText(labelApiTokenWillBeRemoved)).toBeVisible();
 
       await userEvent.click(screen.getByTestId(panelDataTestIds.reset));
@@ -707,11 +765,15 @@ export default (): void => {
         expect(await getApiToken()).toHaveValue('********')
       );
 
-      await userEvent.click(screen.getByTestId(`${labelApiToken}-clear`));
+      await userEvent.click(screen.getByRole('button', { name: labelClear }));
       await waitFor(() =>
-        expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+        expect(
+          screen.getByRole('button', { name: labelTestConnection })
+        ).toBeEnabled()
       );
-      await userEvent.click(screen.getByTestId(labelTestConnection));
+      await userEvent.click(
+        screen.getByRole('button', { name: labelTestConnection })
+      );
 
       const { request } = await waitForRequest('@testConnection');
       const body = request.body as Payload;
@@ -734,11 +796,15 @@ export default (): void => {
         expect(await getApiToken()).toHaveValue('********')
       );
 
-      await userEvent.click(screen.getByTestId(`${labelApiToken}-clear`));
+      await userEvent.click(screen.getByRole('button', { name: labelClear }));
       await waitFor(() =>
-        expect(screen.getByTestId(labelFetchModels)).toBeEnabled()
+        expect(
+          screen.getByRole('button', { name: labelFetchModels })
+        ).toBeEnabled()
       );
-      await userEvent.click(screen.getByTestId(labelFetchModels));
+      await userEvent.click(
+        screen.getByRole('button', { name: labelFetchModels })
+      );
 
       const { request } = await waitForRequest('@discoverModels');
       const body = request.body as Payload;
@@ -761,10 +827,12 @@ export default (): void => {
         expect(await getApiToken()).toHaveValue('********')
       );
 
-      await userEvent.click(screen.getByTestId(`${labelApiToken}-clear`));
+      await userEvent.click(screen.getByRole('button', { name: labelClear }));
       await waitFor(() => expect(getSaveButton()).toBeEnabled());
 
-      await userEvent.click(screen.getByTestId(`${labelApiToken}-revert`));
+      await userEvent.click(
+        screen.getByRole('button', { name: labelRevertToPreviousPassword })
+      );
       await waitFor(() =>
         expect(screen.queryByText(labelApiTokenWillBeRemoved)).toBeNull()
       );
@@ -784,7 +852,7 @@ export default (): void => {
       await waitFor(async () => expect(await getApiToken()).toHaveValue(''));
 
       await replaceValue(
-        (await queryAllInPanel(endpointUrlTestId)).at(-1) as HTMLElement,
+        (await queryAllFields(labelEndpointUrl)).at(-1) as HTMLElement,
         'https://other-gateway.example.com'
       );
       await save();
@@ -845,16 +913,20 @@ export default (): void => {
       );
 
       await waitFor(() =>
-        expect(screen.getByTestId(labelTestConnection)).toBeEnabled()
+        expect(
+          screen.getByRole('button', { name: labelTestConnection })
+        ).toBeEnabled()
       );
-      await userEvent.click(screen.getByTestId(labelTestConnection));
+      await userEvent.click(
+        screen.getByRole('button', { name: labelTestConnection })
+      );
       await waitForRequest('@unreadableTestConnection');
 
       expect(await screen.findByText(labelUnreadableAnswer)).toBeVisible();
       await waitFor(() =>
-        expect(screen.getByTestId(labelTestConnection)).toHaveTextContent(
-          labelTestConnection
-        )
+        expect(
+          screen.getByRole('button', { name: labelTestConnection })
+        ).toHaveTextContent(labelTestConnection)
       );
     });
 
@@ -863,7 +935,7 @@ export default (): void => {
       await selectType(labelOpenAiCompatible);
 
       await userEvent.type(
-        (await queryAllInPanel(endpointUrlTestId)).at(-1) as HTMLElement,
+        (await queryAllFields(labelEndpointUrl)).at(-1) as HTMLElement,
         'https://llm-gateway.example.com'
       );
 

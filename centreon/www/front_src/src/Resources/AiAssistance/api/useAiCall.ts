@@ -3,6 +3,7 @@ import { Method, useMutationQuery, useSnackbar } from '@centreon/ui';
 import { useTranslation } from 'react-i18next';
 import type { JsonDecoder } from 'ts.data.json';
 
+import { newKernelBaseEndpoint } from '../../../api/endpoint';
 import { labelUnreadableAnswer } from '../translatedLabels';
 
 interface Props<TResult> {
@@ -26,6 +27,7 @@ export const useAiCall = <TPayload extends object, TResult extends object>({
   const { showErrorMessage } = useSnackbar();
 
   const { mutateAsync, isMutating } = useMutationQuery<TResult, undefined>({
+    baseEndpoint: newKernelBaseEndpoint,
     decoder,
     getEndpoint: () => endpoint,
     method: Method.POST

@@ -1,11 +1,11 @@
 // The first provider is enabled; the second one is disabled.
 export const getListingResponse = () => ({
-  '@context': '/centreon/api/latest/contexts/ListAiProviderResource',
-  '@id': '/centreon/api/latest/administration/ai-providers',
+  '@context': '/centreon/api/contexts/ListAiProviderResource',
+  '@id': '/centreon/api/administration/ai-providers',
   '@type': 'Collection',
   member: [
     {
-      '@id': '/centreon/api/latest/list_ai_provider_resources/1',
+      '@id': '/centreon/api/list_ai_provider_resources/1',
       '@type': 'ListAiProviderResource',
       default_model: 'claude-sonnet-4-6',
       description: 'Main provider',
@@ -17,7 +17,7 @@ export const getListingResponse = () => ({
       type: 'anthropic'
     },
     {
-      '@id': '/centreon/api/latest/list_ai_provider_resources/2',
+      '@id': '/centreon/api/list_ai_provider_resources/2',
       '@type': 'ListAiProviderResource',
       default_model: 'mistral-small-latest',
       description: null,
@@ -33,8 +33,8 @@ export const getListingResponse = () => ({
 });
 
 export const getAiProviderResponse = () => ({
-  '@context': '/centreon/api/latest/contexts/AiProviderResource',
-  '@id': '/centreon/api/latest/administration/ai-providers/1',
+  '@context': '/centreon/api/contexts/AiProviderResource',
+  '@id': '/centreon/api/administration/ai-providers/1',
   '@type': 'AiProviderResource',
   default_model: 'claude-sonnet-4-6',
   description: 'Main provider',

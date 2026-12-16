@@ -23,11 +23,11 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Double;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
 use App\AiConfiguration\Domain\Llm\ConnectionSpec;
 use App\AiConfiguration\Domain\Llm\Exception\LlmException;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
 
 final class FakeLlmClientFactory implements LlmClientFactoryInterface
 {

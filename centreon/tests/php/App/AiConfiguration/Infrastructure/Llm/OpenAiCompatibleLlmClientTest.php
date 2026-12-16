@@ -23,14 +23,14 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Llm\AiFeatureEnum;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmRoleEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use App\AiConfiguration\Infrastructure\Llm\OpenAiCompatibleLlmClient;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -313,21 +313,6 @@ final class OpenAiCompatibleLlmClientTest extends TestCase
         }
     }
 
-    public function testAStreamedErrorEchoingTheApiTokenDoesNotLeakIt(): void
-    {
-        $httpClient = new MockHttpClient(new MockResponse([
-            "data: {\"error\":{\"message\":\"bad key sk-test-secret\"}}\n\n",
-        ]));
-
-        try {
-            iterator_to_array($this->createClient($httpClient, apiToken: 'sk-test-secret')->stream($this->createRequest()), false);
-            self::fail('The request should have failed');
-        } catch (LlmRequestFailedException $exception) {
-            self::assertStringNotContainsString('sk-test-secret', $exception->getMessage());
-            self::assertStringContainsString('bad key [API token]', $exception->getMessage());
-        }
-    }
-
     public function testANonJsonErrorBodyIsNotReported(): void
     {
         $httpClient = new MockHttpClient(new MockResponse(
@@ -390,46 +375,6 @@ final class OpenAiCompatibleLlmClientTest extends TestCase
         self::assertTrue($response->truncated);
     }
 
-    public function testStreamYieldsTextDeltasUntilDone(): void
-    {
-        $sse = [
-            "data: {\"model\":\"mistral-small-latest\",\"choices\":[{\"delta\":{\"content\":\"po\"}}]}\n\n",
-            "data: {\"choices\":[{\"delta\":{\"content\":\"ng\"}}]}\n\n",
-            "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":2}}\n\n",
-            "data: [DONE]\n\n",
-        ];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $generator = $this->createClient($httpClient)->stream($this->createRequest());
-        $deltas = iterator_to_array($generator, false);
-        $response = $generator->getReturn();
-
-        self::assertSame(['po', 'ng'], $deltas);
-        self::assertSame('pong', $response->content);
-        self::assertSame('mistral-small-latest', $response->model);
-        self::assertSame(12, $response->usage->inputTokens);
-        self::assertSame(2, $response->usage->outputTokens);
-        self::assertFalse($response->truncated);
-    }
-
-    public function testAStreamCutAtMaxTokensIsTruncated(): void
-    {
-        $sse = [
-            "data: {\"model\":\"mistral-small-latest\",\"choices\":[{\"delta\":{\"content\":\"po\"}}]}\n\n",
-            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\n",
-            "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":16}}\n\n",
-            "data: [DONE]\n\n",
-        ];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $generator = $this->createClient($httpClient)->stream($this->createRequest());
-        iterator_to_array($generator, false);
-        $response = $generator->getReturn();
-
-        self::assertSame('po', $response->content);
-        self::assertTrue($response->truncated);
-    }
-
     public function testContentPartsAreConcatenated(): void
     {
         // e.g. Mistral reasoning models: the thinking part is not the answer
@@ -482,51 +427,6 @@ final class OpenAiCompatibleLlmClientTest extends TestCase
         ], \JSON_THROW_ON_ERROR)));
 
         self::assertNull($this->createClient($httpClient)->complete($this->createRequest())->refusal);
-    }
-
-    public function testStreamConcatenatesContentParts(): void
-    {
-        $sse = [
-            "data: {\"choices\":[{\"delta\":{\"content\":[{\"type\":\"thinking\",\"thinking\":[]},{\"type\":\"text\",\"text\":\"po\"}]}}]}\n\n",
-            "data: {\"choices\":[{\"delta\":{\"content\":[{\"type\":\"text\",\"text\":\"ng\"}]}}]}\n\n",
-            "data: [DONE]\n\n",
-        ];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $generator = $this->createClient($httpClient)->stream($this->createRequest());
-
-        self::assertSame(['po', 'ng'], iterator_to_array($generator, false));
-        self::assertSame('pong', $generator->getReturn()->content);
-    }
-
-    public function testAStreamedRefusalIsCarriedByTheResponse(): void
-    {
-        $sse = [
-            "data: {\"choices\":[{\"delta\":{\"refusal\":\"I can not \"}}]}\n\n",
-            "data: {\"choices\":[{\"delta\":{\"refusal\":\"help with that.\"},\"finish_reason\":\"stop\"}]}\n\n",
-            "data: [DONE]\n\n",
-        ];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $generator = $this->createClient($httpClient)->stream($this->createRequest());
-        iterator_to_array($generator, false);
-
-        self::assertSame('I can not help with that.', $generator->getReturn()->refusal);
-    }
-
-    public function testAStreamStoppedByTheContentFilterIsCarriedAsARefusal(): void
-    {
-        $sse = [
-            "data: {\"choices\":[{\"delta\":{\"content\":\"Here\"}}]}\n\n",
-            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"content_filter\"}]}\n\n",
-            "data: [DONE]\n\n",
-        ];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $generator = $this->createClient($httpClient)->stream($this->createRequest());
-        iterator_to_array($generator, false);
-
-        self::assertSame('the answer was blocked by its content filter.', $generator->getReturn()->refusal);
     }
 
     public function testTransportErrorIsReported(): void
@@ -629,37 +529,6 @@ final class OpenAiCompatibleLlmClientTest extends TestCase
         self::assertGreaterThan(0, $record['context']['body_length']);
     }
 
-    public function testAStreamedErrorEventWithoutAStringMessageIsReported(): void
-    {
-        $sse = ["data: {\"error\":{\"message\":{\"code\":500}}}\n\n"];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $this->expectException(LlmRequestFailedException::class);
-        $this->expectExceptionMessage('The AI provider returned an unexpected response: unknown streaming error');
-
-        iterator_to_array($this->createClient($httpClient)->stream($this->createRequest()), false);
-    }
-
-    public function testStreamedFieldsOfTheWrongTypeAreIgnored(): void
-    {
-        $sse = [
-            "data: {\"model\":42,\"choices\":[{\"delta\":{\"content\":\"pong\",\"refusal\":7}}]}\n\n",
-            "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":\"twelve\",\"completion_tokens\":2}}\n\n",
-            "data: [DONE]\n\n",
-        ];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $generator = $this->createClient($httpClient)->stream($this->createRequest());
-        iterator_to_array($generator, false);
-        $response = $generator->getReturn();
-
-        self::assertSame('pong', $response->content);
-        self::assertSame('', $response->model);
-        self::assertSame(0, $response->usage->inputTokens);
-        self::assertSame(2, $response->usage->outputTokens);
-        self::assertNull($response->refusal);
-    }
-
     public function testRedirectsAreNeverFollowed(): void
     {
         $maxRedirects = [];
@@ -671,52 +540,15 @@ final class OpenAiCompatibleLlmClientTest extends TestCase
                     return new MockResponse('{"data":[]}');
                 }
 
-                return is_string($options['body']) && str_contains($options['body'], '"stream":true')
-                    ? new MockResponse(["data: [DONE]\n\n"])
-                    : new MockResponse('{"choices":[{"message":{"content":"pong"}}]}');
+                return new MockResponse('{"choices":[{"message":{"content":"pong"}}]}');
             }
         );
         $client = $this->createClient($httpClient);
 
         $client->complete($this->createRequest());
-        iterator_to_array($client->stream($this->createRequest()), false);
         $client->listModels();
 
-        self::assertSame([0, 0, 0], $maxRedirects);
-    }
-
-    public function testAStreamedErrorEventIsReported(): void
-    {
-        $sse = [
-            "data: {\"choices\":[{\"delta\":{\"content\":\"po\"}}]}\n\n",
-            "data: {\"error\":{\"message\":\"The server is overloaded\"}}\n\n",
-        ];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $this->expectException(LlmRequestFailedException::class);
-        $this->expectExceptionMessage('The AI provider returned an unexpected response: The server is overloaded');
-
-        iterator_to_array($this->createClient($httpClient)->stream($this->createRequest()), false);
-    }
-
-    public function testAStreamStalledAfterTheFirstChunkIsReportedAsATimeout(): void
-    {
-        // an empty chunk is how MockResponse simulates an idle timeout
-        $sse = [
-            "data: {\"choices\":[{\"delta\":{\"content\":\"po\"}}]}\n\n",
-            '',
-        ];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $generator = $this->createClient($httpClient)->stream($this->createRequest());
-
-        // the text received before the stall is handed over
-        self::assertSame('po', $generator->current());
-
-        $this->expectException(LlmRequestFailedException::class);
-        $this->expectExceptionMessage('sent nothing for 120 seconds');
-
-        $generator->next();
+        self::assertSame([0, 0], $maxRedirects);
     }
 
     private function createClient(

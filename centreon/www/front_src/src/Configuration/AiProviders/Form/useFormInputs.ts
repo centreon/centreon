@@ -92,7 +92,6 @@ export const useFormInputs = ({ canEdit }: Props): FormInputsState => {
           className: isSwitchInHeader ? stackedColumns : nameAndStatusColumns,
           columns: [
             {
-              dataTestId: `${idPrefix}-name`,
               fieldName: 'name',
               getDisabled,
               label: t(labelName),
@@ -100,7 +99,6 @@ export const useFormInputs = ({ canEdit }: Props): FormInputsState => {
               type: InputType.Text
             },
             {
-              dataTestId: `${idPrefix}-is-activated`,
               fieldName: 'isActivated',
               getDisabled,
               hideInput: () => isSwitchInHeader,
@@ -126,7 +124,6 @@ export const useFormInputs = ({ canEdit }: Props): FormInputsState => {
           type: InputType.Custom
         },
         {
-          dataTestId: `${idPrefix}-description`,
           fieldName: 'description',
           getDisabled,
           label: t(labelDescription),
@@ -136,7 +133,6 @@ export const useFormInputs = ({ canEdit }: Props): FormInputsState => {
       ]),
       section(labelConnection, 'connection', [
         {
-          dataTestId: `${idPrefix}-endpoint-url`,
           fieldName: 'endpointUrl',
           getDisabled,
           // Bedrock has its region field below; the endpoint of the other

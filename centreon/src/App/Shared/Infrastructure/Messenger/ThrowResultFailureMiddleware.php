@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace App\Shared\Infrastructure\Messenger;
 
-use App\Shared\Application\Command\FailsAfterCommitResult;
+use App\Shared\Application\Command\FailsAfterCommitResultInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
@@ -44,7 +44,7 @@ final readonly class ThrowResultFailureMiddleware implements MiddlewareInterface
         $envelope = $stack->next()->handle($envelope, $stack);
 
         $result = $envelope->last(HandledStamp::class)?->getResult();
-        if ($result instanceof FailsAfterCommitResult) {
+        if ($result instanceof FailsAfterCommitResultInterface) {
             $failure = $result->failure();
             if ($failure instanceof \Throwable) {
                 // LoggingMiddleware's failure log (warning or critical) follows: say this dispatch kept the writes.

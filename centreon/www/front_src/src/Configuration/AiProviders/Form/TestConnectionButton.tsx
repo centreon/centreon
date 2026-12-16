@@ -14,7 +14,7 @@ import {
   connectionTestResultDecoder,
   testConnectionEndpoint
 } from '../api';
-import useProviderCall from '../api/useProviderCall';
+import { useProviderCall } from '../api/useProviderCall';
 import { AiProviderType } from '../models';
 import {
   labelConnectionFailed,

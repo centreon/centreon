@@ -27,12 +27,12 @@ use ApiPlatform\Metadata\Exception\AccessDeniedException;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\AiConfiguration\Domain\Repository\Criteria\AiProviderCriteria;
 use App\AiConfiguration\Domain\Security\AiProviderActionEnum;
 use App\AiConfiguration\Infrastructure\AiFeatureAvailability;
-use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\ListAiProviderResource;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderCollectionOutput;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
 use App\Shared\Infrastructure\ApiPlatform\State\FilterAwareProviderTrait;
@@ -42,7 +42,7 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
- * @implements ProviderInterface<ListAiProviderResource>
+ * @implements ProviderInterface<AiProviderCollectionOutput>
  */
 final readonly class ListAiProvidersProvider implements ProviderInterface
 {
@@ -50,7 +50,7 @@ final readonly class ListAiProvidersProvider implements ProviderInterface
     use SortAwareProviderTrait;
 
     public function __construct(
-        private ResourceListAiProviderTransformer $transformer,
+        private AiProviderCollectionOutputTransformer $transformer,
         private AiProviderRepository $repository,
         private PaginationResolver $paginationResolver,
         private Security $security,
@@ -62,7 +62,7 @@ final readonly class ListAiProvidersProvider implements ProviderInterface
      * @throws AccessDeniedException when AI features are not available or the user may not read the configurations
      * @throws BadRequestHttpException when a filter is malformed
      *
-     * @return iterable<ListAiProviderResource>
+     * @return iterable<AiProviderCollectionOutput>
      */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): iterable
     {

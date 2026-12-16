@@ -26,14 +26,6 @@ namespace Tests\App\AiConfiguration\Application\Command;
 use App\AiConfiguration\Application\Command\UpdatableAiProviderFieldEnum;
 use App\AiConfiguration\Application\Command\UpdateAiProviderCommand;
 use App\AiConfiguration\Application\Command\UpdateAiProviderCommandHandler;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderDescription;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Event\AiProviderUpdated;
 use App\AiConfiguration\Domain\Event\AiProviderVaultPurgeRequested;
 use App\AiConfiguration\Domain\Exception\AiProviderActivationConflictException;
@@ -42,9 +34,18 @@ use App\AiConfiguration\Domain\Exception\AiProviderCanNotBeUpdatedException;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\AiConfiguration\Domain\Exception\VaultWriteFailedException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderDescription;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\Shared\Application\Command\NonTransactionalCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeAiProviderRepository;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeAiProviderTokenStorage;
 use Tests\App\Shared\Double\EventBusSpy;
@@ -59,6 +60,8 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
 
     private EventBusSpy $eventBus;
 
+    private MockClock $clock;
+
     private UpdateAiProviderCommandHandler $handler;
 
     protected function setUp(): void
@@ -66,7 +69,8 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
         $this->repository = new FakeAiProviderRepository();
         $this->tokenStorage = new FakeAiProviderTokenStorage();
         $this->eventBus = new EventBusSpy();
-        $this->handler = new UpdateAiProviderCommandHandler($this->repository, $this->tokenStorage, $this->eventBus);
+        $this->clock = new MockClock('2026-03-15 12:00:00');
+        $this->handler = new UpdateAiProviderCommandHandler($this->repository, $this->tokenStorage, $this->eventBus, $this->clock);
     }
 
     public function testRenameAiProvider(): void
@@ -177,6 +181,7 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
 
         ($this->handler)($this->updateCommand($second, isActivated: true));
 
+        $events = $this->eventBus->getDispatchedEvents(AiProviderUpdated::class);
         $updatedStates = array_map(
             static function (AiProviderUpdated $event): array {
                 $aiProvider = $event->aggregate;
@@ -184,9 +189,12 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
 
                 return [$aiProvider->id()->value, $aiProvider->isActivated()];
             },
-            $this->eventBus->getDispatchedEvents(AiProviderUpdated::class),
+            $events,
         );
         self::assertSame([[$second->id()->value, true], [$first->id()->value, false]], $updatedStates);
+        foreach ($events as $event) {
+            self::assertEquals($this->clock->now(), $event->firedAt());
+        }
     }
 
     public function testNullTokenKeepsCurrentToken(): void
@@ -431,7 +439,9 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
 
         ($this->handler)($this->updateCommand($aiProvider));
 
-        self::assertTrue($this->eventBus->shouldHaveDispatched(AiProviderUpdated::class));
+        $events = $this->eventBus->getDispatchedEvents(AiProviderUpdated::class);
+        self::assertCount(1, $events);
+        self::assertEquals($this->clock->now(), $events[0]->firedAt());
     }
 
     public function testASnapshotThatSendsOnlyTheNameKeepsTheStoredValuesOfTheOtherFields(): void
@@ -668,6 +678,7 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
         self::assertCount(1, $events);
         self::assertSame($reference, $events[0]->token->value);
         self::assertSame($aiProvider->id()->value, $events[0]->aiProviderId->value);
+        self::assertEquals($this->clock->now(), $events[0]->firedAt());
     }
 
     private function givenAiProvider(

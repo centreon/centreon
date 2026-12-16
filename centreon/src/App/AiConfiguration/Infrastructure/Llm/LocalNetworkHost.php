@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 
 /**
  * Tells whether a URL designates a host on the local network: localhost, or a

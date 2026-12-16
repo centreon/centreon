@@ -23,9 +23,9 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Double;
 
-use App\AiConfiguration\Infrastructure\Llm\HostLookup;
+use App\AiConfiguration\Infrastructure\Llm\HostLookupInterface;
 
-final readonly class FakeHostLookup implements HostLookup
+final readonly class FakeHostLookup implements HostLookupInterface
 {
     /**
      * @param array<string, string> $ipv4Addresses

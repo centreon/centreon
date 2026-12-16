@@ -25,7 +25,7 @@ namespace Tests\App\AiAssistance\Infrastructure\ApiPlatform\State;
 
 final class GetAiAvailabilityProviderTest extends AiAssistanceApiTestCase
 {
-    private const ENDPOINT = '/api/latest/ai/availability';
+    private const ENDPOINT = '/api/ai/availability';
 
     public function testUnauthenticatedReturns401(): void
     {

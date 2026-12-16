@@ -53,7 +53,7 @@ final class ResourcesStatusUserTest extends AiAssistanceApiTestCase
     {
         $this->loginAsResourcesStatusUser();
 
-        $this->request('GET', '/api/latest/ai/availability');
+        $this->request('GET', '/api/ai/availability');
 
         self::assertResponseStatusCodeSame(200);
         self::assertJsonContains(['is_available' => false, 'reason' => 'no_provider']);
@@ -63,7 +63,7 @@ final class ResourcesStatusUserTest extends AiAssistanceApiTestCase
     {
         $this->loginAsResourcesStatusUser();
 
-        $this->request('POST', '/api/latest/ai/resource-explanation', ['json' => [
+        $this->request('POST', '/api/ai/resource-explanation', ['json' => [
             'name' => 'Ping',
             'resource_type' => 'service',
             'status' => 'CRITICAL',

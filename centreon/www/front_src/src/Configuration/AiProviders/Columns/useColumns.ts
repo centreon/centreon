@@ -6,7 +6,7 @@ import { AiProviderType } from '../models';
 import { labelDefaultModel, labelName, labelType } from '../translatedLabels';
 import { aiProviderTypeLabels } from '../utils';
 
-const useColumns = (): {
+export const useColumns = (): {
   columns: Array<Column>;
 } => {
   const { t } = useTranslation();
@@ -42,5 +42,3 @@ const useColumns = (): {
 
   return { columns };
 };
-
-export default useColumns;

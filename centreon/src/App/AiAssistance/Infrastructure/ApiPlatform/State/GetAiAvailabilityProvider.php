@@ -26,8 +26,8 @@ namespace App\AiAssistance\Infrastructure\ApiPlatform\State;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\AiAssistance\Infrastructure\ApiPlatform\Resource\AiAvailabilityResource;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 
 /**
