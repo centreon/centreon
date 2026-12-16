@@ -45,6 +45,7 @@ Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastr
 <!-- Work in progress: the guides are being reworked; this list is incomplete. -->
 
 - [Permissions](../../doc/php/guide/permissions.md): implementing and checking permissions, from Domain to Infrastructure.
+- [Upgrade](../../doc/php/guide/upgrade.md): shipping a schema or data change as a migration, and how a platform update runs it.
 
 ## Tests
 
