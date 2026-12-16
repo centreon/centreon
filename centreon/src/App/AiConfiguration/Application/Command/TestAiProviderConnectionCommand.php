@@ -23,11 +23,11 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Application\Command;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
 
 /**

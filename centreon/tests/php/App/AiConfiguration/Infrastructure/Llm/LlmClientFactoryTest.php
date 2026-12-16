@@ -23,23 +23,23 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Llm\AiFeatureEnum;
 use App\AiConfiguration\Domain\Llm\ConnectionSpec;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmRoleEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Infrastructure\Llm\AnthropicLlmClient;
 use App\AiConfiguration\Infrastructure\Llm\BedrockLlmClient;
 use App\AiConfiguration\Infrastructure\Llm\GeminiLlmClient;
-use App\AiConfiguration\Infrastructure\Llm\HostLookup;
+use App\AiConfiguration\Infrastructure\Llm\HostLookupInterface;
 use App\AiConfiguration\Infrastructure\Llm\LlmClientFactory;
 use App\AiConfiguration\Infrastructure\Llm\OpenAiCompatibleLlmClient;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -529,7 +529,7 @@ final class LlmClientFactoryTest extends TestCase
         ?FakeHttpProxyProvider $proxyProvider = null,
         ?LoggerInterface $logger = null,
         ?HttpClientInterface $unguardedHttpClient = null,
-        ?HostLookup $hostLookup = null,
+        ?HostLookupInterface $hostLookup = null,
     ): LlmClientFactory {
         return new LlmClientFactory(
             $this->repository,

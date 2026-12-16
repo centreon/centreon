@@ -25,18 +25,19 @@ namespace Tests\App\AiConfiguration\Application\Command;
 
 use App\AiConfiguration\Application\Command\CreateAiProviderCommand;
 use App\AiConfiguration\Application\Command\CreateAiProviderCommandHandler;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Event\AiProviderCreated;
 use App\AiConfiguration\Domain\Event\AiProviderUpdated;
 use App\AiConfiguration\Domain\Exception\AiProviderAlreadyExistsException;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use App\Shared\Application\Command\NonTransactionalCommand;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeAiProviderRepository;
 use Tests\App\Shared\Double\EventBusSpy;
 
@@ -46,13 +47,16 @@ final class CreateAiProviderCommandHandlerTest extends TestCase
 
     private EventBusSpy $eventBus;
 
+    private MockClock $clock;
+
     private CreateAiProviderCommandHandler $handler;
 
     protected function setUp(): void
     {
         $this->repository = new FakeAiProviderRepository();
         $this->eventBus = new EventBusSpy();
-        $this->handler = new CreateAiProviderCommandHandler($this->repository, $this->eventBus);
+        $this->clock = new MockClock('2026-03-15 12:00:00');
+        $this->handler = new CreateAiProviderCommandHandler($this->repository, $this->eventBus, $this->clock);
     }
 
     public function testCreateAiProvider(): void
@@ -99,6 +103,7 @@ final class CreateAiProviderCommandHandlerTest extends TestCase
         \assert($disabled instanceof AiProvider);
         self::assertSame($first->id()->value, $disabled->id()->value);
         self::assertFalse($disabled->isActivated());
+        self::assertEquals($this->clock->now(), $updated[0]->firedAt());
     }
 
     public function testNoUpdateIsReportedWhenNoProviderGetsDisabled(): void
@@ -145,7 +150,9 @@ final class CreateAiProviderCommandHandlerTest extends TestCase
     {
         ($this->handler)($this->createCommand('Anthropic production'));
 
-        self::assertTrue($this->eventBus->shouldHaveDispatched(AiProviderCreated::class));
+        $events = $this->eventBus->getDispatchedEvents(AiProviderCreated::class);
+        self::assertCount(1, $events);
+        self::assertEquals($this->clock->now(), $events[0]->firedAt());
     }
 
     public function testTheCommandRunsInTheBusTransaction(): void

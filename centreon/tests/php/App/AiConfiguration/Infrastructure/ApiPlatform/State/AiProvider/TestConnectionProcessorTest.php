@@ -127,7 +127,7 @@ final class TestConnectionProcessorTest extends AiProviderApiTestCase
         self::assertSame('a-model', $result['model']);
     }
 
-    public function testUnknownTypeReturns400(): void
+    public function testUnknownTypeReturns422(): void
     {
         $this->login();
 
@@ -135,7 +135,7 @@ final class TestConnectionProcessorTest extends AiProviderApiTestCase
             'json' => ['type' => 'unknown', 'default_model' => 'a-model', 'api_token' => 'a-token'],
         ]);
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseStatusCodeSame(422);
     }
 
     public function testBedrockWithAnotherEndpointReturns422(): void

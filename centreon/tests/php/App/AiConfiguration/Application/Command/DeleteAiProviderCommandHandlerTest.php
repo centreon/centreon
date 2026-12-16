@@ -25,15 +25,16 @@ namespace Tests\App\AiConfiguration\Application\Command;
 
 use App\AiConfiguration\Application\Command\DeleteAiProviderCommand;
 use App\AiConfiguration\Application\Command\DeleteAiProviderCommandHandler;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Event\AiProviderDeleted;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeAiProviderRepository;
 use Tests\App\Shared\Double\EventBusSpy;
 
@@ -43,13 +44,16 @@ final class DeleteAiProviderCommandHandlerTest extends TestCase
 
     private EventBusSpy $eventBus;
 
+    private MockClock $clock;
+
     private DeleteAiProviderCommandHandler $handler;
 
     protected function setUp(): void
     {
         $this->repository = new FakeAiProviderRepository();
         $this->eventBus = new EventBusSpy();
-        $this->handler = new DeleteAiProviderCommandHandler($this->repository, $this->eventBus);
+        $this->clock = new MockClock('2026-03-15 12:00:00');
+        $this->handler = new DeleteAiProviderCommandHandler($this->repository, $this->eventBus, $this->clock);
     }
 
     public function testDeleteAiProvider(): void
@@ -88,7 +92,9 @@ final class DeleteAiProviderCommandHandlerTest extends TestCase
 
         ($this->handler)(new DeleteAiProviderCommand($aiProvider->id(), deletedBy: 1));
 
-        self::assertTrue($this->eventBus->shouldHaveDispatched(AiProviderDeleted::class));
+        $events = $this->eventBus->getDispatchedEvents(AiProviderDeleted::class);
+        self::assertCount(1, $events);
+        self::assertEquals($this->clock->now(), $events[0]->firedAt());
     }
 
     private function givenAiProvider(

@@ -120,6 +120,7 @@ type Props = Pick<
   | 'approximateTotalRows'
   | 'onApproximateCountClick'
   | 'isApproximateCountLoading'
+  | 'wrapPaginationBelowActions'
 >;
 
 const MemoListingActionBar = ({
@@ -142,7 +143,8 @@ const MemoListingActionBar = ({
   listingVariant,
   approximateTotalRows = false,
   onApproximateCountClick,
-  isApproximateCountLoading = false
+  isApproximateCountLoading = false,
+  wrapPaginationBelowActions = false
 }: Props): JSX.Element => {
   const marginWidthTableListing = 30;
   const { classes, cx } = useStyles({
@@ -240,10 +242,17 @@ const MemoListingActionBar = ({
   return useMemoComponent({
     Component: (
       <div className={classes.container}>
-        {/* grows to fill the row but never shrinks below the actions'
-            content: the header wraps the pagination to a second line instead
-            of squeezing (and overlapping) the action icons */}
-        <div className="min-w-fit shrink-0 grow basis-auto py-2 pr-2">
+        {/* by default the actions share the row with the pagination; when
+            wrapPaginationBelowActions is set they grow to fill the row but never
+            shrink below their content: the header wraps the pagination to a
+            second line instead of squeezing (and overlapping) the action icons */}
+        <div
+          className={
+            wrapPaginationBelowActions
+              ? 'min-w-fit shrink-0 grow py-2 pr-2'
+              : 'flex-1 py-2 pr-2'
+          }
+        >
           <div>{actions}</div>
         </div>
         <div className={classes.subContainer}>
@@ -334,6 +343,7 @@ const MemoListingActionBar = ({
       customPaginationClassName,
       approximateTotalRows,
       isApproximateCountLoading,
+      wrapPaginationBelowActions,
       ...actionsBarMemoProps
     ]
   });
@@ -359,7 +369,8 @@ const ListingActionBar = ({
   viewerModeConfiguration,
   approximateTotalRows,
   onApproximateCountClick,
-  isApproximateCountLoading
+  isApproximateCountLoading,
+  wrapPaginationBelowActions
 }: Props): JSX.Element | null => {
   if (
     not(paginated) &&
@@ -391,6 +402,7 @@ const ListingActionBar = ({
       totalRows={totalRows}
       viewerModeConfiguration={viewerModeConfiguration}
       widthToMoveTablePagination={widthToMoveTablePagination}
+      wrapPaginationBelowActions={wrapPaginationBelowActions}
     />
   );
 };
