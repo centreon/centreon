@@ -30,7 +30,7 @@ declare(strict_types=1);
  *   php qualify.php check <expected.sql>    compare centreon_acl with the expected file (exit 1 on any difference)
  *   php qualify.php scenarios <size> [--baseline <cron directory> [--baseline-ref <branch>] [--baseline-commit <sha>]]
  *                                           remove any previous dataset, load dataset-<size>.sql, then run
- *                                           cron/centAcl.php in the eight scenarios below (exit 1 on any failure)
+ *                                           cron/centAcl.php in the nine scenarios below (exit 1 on any failure)
  *
  * Scenarios, with every access group and resource of the dataset flagged as changed before each run:
  *   A. empty table: the computed rows must equal expected-<size>.sql, all of them inserted;
@@ -46,9 +46,11 @@ declare(strict_types=1);
  *      its unique key (EXPLAIN), and the other groups skipped;
  *   G. no fingerprint table, as before the database upgrade: the rows must stay the same, no group skipped;
  *   H. a write error on a group that shares a resource access with the group written before it, the resource
- *      accesses flagged as "Reload ACL" does: the group must keep its rows, its resource accesses their flag (the
- *      shared one included), and centAcl.php must release its lock, so that once the cause is gone, the next run
- *      writes the group again.
+ *      accesses flagged as "Reload ACL" does, the group flagged as a form does: the group must keep its rows, its flag
+ *      and its resource accesses theirs (the shared one included), and centAcl.php must release its lock, so that once
+ *      the cause is gone, the next run writes the group again;
+ *   I. a group and one of its resource accesses flagged again while the run computes the group, after it read their
+ *      configuration: both must stay flagged after the run, so that the next run computes the group again.
  * Every run of centAcl.php is timed, with its PHP peak memory, max resident size and writes (measure.php). The writes
  * the engine reports are checked: a run that reports none fails. The scenarios print their report as plain-text tables,
  * and append it in Markdown to the GitHub job summary when $GITHUB_STEP_SUMMARY is set.
@@ -80,6 +82,11 @@ const REMOVED_HOSTS = 5;
 // dataset group, processed before it, that the failing group shares.
 const WRITE_ERROR_CONSTRAINT = 'acl_qualify_write_error';
 const SHARED_RESOURCE_ID = B;
+
+// Change during a run of scenario I: how long to wait for the run to reach the locked rows of the group, well under
+// innodb_lock_wait_timeout (50 s by default), after which the run would give up the group.
+const LOCK_WAIT_DEADLINE_SECONDS = 20;
+const LOCK_WAIT_POLL_MICROSECONDS = 50_000;
 
 // Comparison with a baseline engine: runs per scenario (median kept), the slowdown allowed for the variations of a
 // shared machine, and the PHP memory growth allowed for the code a pull request adds to the files the cron loads.
@@ -485,8 +492,8 @@ function prepareWriteError(PDO $storage, int $groupId): int
 }
 
 /**
- * @return list<string> the problems found: a group whose write failed keeps its rows, and its resource accesses stay
- *     flagged as changed, so that a next run writes it again
+ * @return list<string> the problems found: a group whose write failed keeps its rows, and the group and its resource
+ *     accesses stay flagged as changed, so that a next run writes it again
  */
 function checkFailedWrite(PDO $configuration, PDO $storage, int $groupId, int $rowCountBefore): array
 {
@@ -495,10 +502,13 @@ function checkFailedWrite(PDO $configuration, PDO $storage, int $groupId, int $r
     if ($rowCount !== $rowCountBefore) {
         $problems[] = "the failed write left {$rowCount} rows instead of {$rowCountBefore}";
     }
+    if (! isGroupFlagged($configuration, $groupId)) {
+        $problems[] = 'the failed write reset the flag of the group';
+    }
     $unflagged = (int) $configuration->query(
         'SELECT COUNT(*) FROM acl_res_group_relations r '
         . 'JOIN acl_resources a ON a.acl_res_id = r.acl_res_id '
-        . "WHERE r.acl_group_id = {$groupId} AND a.changed <> '1'",
+        . "WHERE r.acl_group_id = {$groupId} AND a.changed = '0'",
     )->fetchColumn();
     if ($unflagged > 0) {
         $problems[] = "the failed write reset the flag of {$unflagged} resource accesses of the group";
@@ -512,6 +522,20 @@ function checkFailedWrite(PDO $configuration, PDO $storage, int $groupId, int $r
     }
 
     return $problems;
+}
+
+function isGroupFlagged(PDO $configuration, int $groupId): bool
+{
+    return (int) $configuration->query(
+        "SELECT acl_group_changed FROM acl_groups WHERE acl_group_id = {$groupId}",
+    )->fetchColumn() !== 0;
+}
+
+function isResourceFlagged(PDO $configuration, int $resourceId): bool
+{
+    return (int) $configuration->query(
+        "SELECT changed FROM acl_resources WHERE acl_res_id = {$resourceId}",
+    )->fetchColumn() !== 0;
 }
 
 /**
@@ -557,8 +581,7 @@ function checkStaleGroupListing(PDO $storage): array
  * Runs cron/centAcl.php, unmodified, with measure.php prepended: the one of this repository, or the one of a root built
  * by prepareEngineRoot().
  *
- * centAcl.php exits with code 0 even when it stops on an error (programExit()): the run only counts when every
- * dataset group has been processed, that is, when none of them is still flagged as changed.
+ * @param list<int> $flaggedGroupIds see finishEngine()
  *
  * @return array{
  *     seconds: float,
@@ -567,7 +590,17 @@ function checkStaleGroupListing(PDO $storage): array
  *     stats: array{groups: int, skipped: int, inserted: int, deleted: int}|null
  * } stats: what the run did to centreon_acl, null when the engine does not report it
  */
-function runEngine(PDO $configuration, ?string $engineRoot = null): array
+function runEngine(PDO $configuration, ?string $engineRoot = null, array $flaggedGroupIds = []): array
+{
+    return finishEngine($configuration, startEngine($engineRoot), $flaggedGroupIds);
+}
+
+/**
+ * Starts cron/centAcl.php without waiting for it: finishEngine() waits for it and reads its measures.
+ *
+ * @return array{process: resource, measureFile: string, start: int}
+ */
+function startEngine(?string $engineRoot = null): array
 {
     $measureFile = tempnam(sys_get_temp_dir(), 'acl-measure-');
     if ($measureFile === false) {
@@ -585,18 +618,47 @@ function runEngine(PDO $configuration, ?string $engineRoot = null): array
     // The engine output goes to stderr, so that stdout only holds the scenarios table.
     $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => STDERR, 2 => STDERR], $pipes, null, $environment);
     if (! is_resource($process)) {
+        unlink($measureFile);
+
         throw new RuntimeException('Cannot start cron/centAcl.php');
     }
-    $exitCode = proc_close($process);
-    $seconds = (hrtime(true) - $start) / 1e9;
 
-    $measureContent = (string) file_get_contents($measureFile);
-    unlink($measureFile);
+    return ['process' => $process, 'measureFile' => $measureFile, 'start' => $start];
+}
+
+/**
+ * Waits for a run started by startEngine(), then checks it.
+ *
+ * centAcl.php exits with code 0 even when it stops on an error (programExit()): the run only counts when every
+ * dataset group has been processed, that is, when none of them is still flagged as changed, but the given ones.
+ *
+ * @param array{process: resource, measureFile: string, start: int} $engine
+ * @param list<int> $flaggedGroupIds dataset groups that may stay flagged as changed: the group of a failed write, or
+ *     one flagged again while the run computed it
+ *
+ * @return array{
+ *     seconds: float,
+ *     peak_bytes: int,
+ *     max_rss_bytes: int,
+ *     stats: array{groups: int, skipped: int, inserted: int, deleted: int}|null
+ * } stats: what the run did to centreon_acl, null when the engine does not report it
+ */
+function finishEngine(PDO $configuration, array $engine, array $flaggedGroupIds = []): array
+{
+    $exitCode = proc_close($engine['process']);
+    $seconds = (hrtime(true) - $engine['start']) / 1e9;
+
+    $measureContent = (string) file_get_contents($engine['measureFile']);
+    unlink($engine['measureFile']);
     if ($exitCode !== 0) {
         throw new RuntimeException("cron/centAcl.php exited with code {$exitCode}");
     }
+    $otherGroups = $flaggedGroupIds === []
+        ? ''
+        : ' AND acl_group_id NOT IN (' . implode(',', array_map('intval', $flaggedGroupIds)) . ')';
+    // Any value but 0: the engine marks the groups it is computing with another value until it resets them.
     $stillFlagged = (int) $configuration->query(
-        'SELECT COUNT(*) FROM acl_groups WHERE acl_group_id >= ' . B . " AND acl_group_changed = '1'",
+        'SELECT COUNT(*) FROM acl_groups WHERE acl_group_id >= ' . B . " AND acl_group_changed <> '0'" . $otherGroups,
     )->fetchColumn();
     if ($stillFlagged > 0) {
         throw new RuntimeException("cron/centAcl.php did not process {$stillFlagged} dataset groups");
@@ -625,6 +687,83 @@ function runEngine(PDO $configuration, ?string $engineRoot = null): array
 }
 
 /**
+ * Waits for a run started by startEngine() that a scenario gives up on, without checking it.
+ *
+ * @param array{process: resource, measureFile: string, start: int} $engine
+ */
+function abandonEngine(array $engine): void
+{
+    proc_close($engine['process']);
+    unlink($engine['measureFile']);
+}
+
+/**
+ * Runs cron/centAcl.php while a group and one of its resource accesses are flagged as changed again, as a form or
+ * "Reload ACL" does, after the run has read the configuration of the group but before it resets their flags.
+ *
+ * The run is paused by a lock on the centreon_acl rows of the group, which it reads under lock before writing them:
+ * the group must be the first one the run writes, and its fingerprint must be missing, so that it is not skipped.
+ */
+function runEngineDuringChange(PDO $configuration, PDO $storage, int $groupId, int $resourceId): void
+{
+    $ownConnectionIds = [
+        (int) $configuration->query('SELECT CONNECTION_ID()')->fetchColumn(),
+        (int) $storage->query('SELECT CONNECTION_ID()')->fetchColumn(),
+    ];
+    $engine = null;
+    $changed = false;
+    $storage->beginTransaction();
+    try {
+        $storage->query("SELECT group_id FROM centreon_acl WHERE group_id = {$groupId} FOR UPDATE")->fetchAll();
+        $engine = startEngine();
+        waitForRowLock($storage, $engine, $groupId, $ownConnectionIds);
+        $configuration->exec("UPDATE acl_groups SET acl_group_changed = '1' WHERE acl_group_id = {$groupId}");
+        $configuration->exec("UPDATE acl_resources SET changed = '1' WHERE acl_res_id = {$resourceId}");
+        $changed = true;
+    } finally {
+        // Released on every path: the run would otherwise wait for it until innodb_lock_wait_timeout.
+        $storage->rollBack();
+        if ($engine !== null && ! $changed) {
+            abandonEngine($engine);
+        }
+    }
+
+    finishEngine($configuration, $engine, [$groupId]);
+}
+
+/**
+ * Waits until the run started by startEngine() waits for the lock held on the centreon_acl rows of the group.
+ *
+ * CentreonDB emulates the prepared statements: the process list shows the statement with its group id.
+ *
+ * @param array{process: resource, measureFile: string, start: int} $engine
+ * @param list<int> $ownConnectionIds the connections of qualify.php, whose statements are not those of the run
+ */
+function waitForRowLock(PDO $storage, array $engine, int $groupId, array $ownConnectionIds): void
+{
+    $statementPattern = '/FROM centreon_acl WHERE group_id = ' . $groupId . '\b.*FOR UPDATE/s';
+    $deadline = microtime(true) + LOCK_WAIT_DEADLINE_SECONDS;
+    while (microtime(true) < $deadline) {
+        foreach ($storage->query('SHOW FULL PROCESSLIST')->fetchAll(PDO::FETCH_ASSOC) as $thread) {
+            if (
+                ! in_array((int) $thread['Id'], $ownConnectionIds, true)
+                && preg_match($statementPattern, (string) $thread['Info']) === 1
+            ) {
+                return;
+            }
+        }
+        if (! proc_get_status($engine['process'])['running']) {
+            throw new RuntimeException("cron/centAcl.php ended without writing group {$groupId}");
+        }
+        usleep(LOCK_WAIT_POLL_MICROSECONDS);
+    }
+
+    throw new RuntimeException(
+        'cron/centAcl.php did not reach the rows of group ' . $groupId . ' within ' . LOCK_WAIT_DEADLINE_SECONDS . ' s',
+    );
+}
+
+/**
  * Checks what a run did to centreon_acl, as the engine reports it.
  *
  * @param array{groups: int, skipped: int, inserted: int, deleted: int}|null $stats null when the engine reported
@@ -635,8 +774,9 @@ function runEngine(PDO $configuration, ?string $engineRoot = null): array
  *     skippedAll?: bool,
  *     skippedSome?: bool,
  *     skippedNone?: bool,
- *     writtenGroups?: int
- * } $expected writtenGroups: the number of groups that must not be skipped
+ *     writtenGroups?: int,
+ *     groups?: int
+ * } $expected writtenGroups: the number of groups that must not be skipped, groups: the number of groups computed
  *
  * @return list<string> the problems found
  */
@@ -667,6 +807,9 @@ function checkStats(?array $stats, array $expected): array
     $writtenGroups = $stats['groups'] - $stats['skipped'];
     if (isset($expected['writtenGroups']) && $writtenGroups !== $expected['writtenGroups']) {
         $problems[] = sprintf('wrote %d groups instead of %d', $writtenGroups, $expected['writtenGroups']);
+    }
+    if (isset($expected['groups']) && $stats['groups'] !== $expected['groups']) {
+        $problems[] = sprintf('computed %d groups instead of %d', $stats['groups'], $expected['groups']);
     }
 
     return $problems;
@@ -984,12 +1127,13 @@ function failureRules(?array $baseline): array
     $rules = [
         'the rows computed by this branch differ from the expected ones, in any scenario: a row too many is a '
             . 'visibility leak, a missing row a lost visibility;',
-        'a run writes other rows than needed: every row in A and D, none in B, F and G, only the changed ones in C '
-            . 'and E;',
-        'a run skips other groups than expected: all of them in B and F, none in G, all but the changed one in E '
+        'a run writes other rows than needed: every row in A and D, none in B, F, G and I, only the changed ones in '
+            . 'C and E;',
+        'a run skips other groups than expected: all of them in B, F and I, none in G, all but the changed one in E '
             . 'and H;',
         'a group whose write fails loses rows, or its flags, or centAcl.php keeps its lock: the next run must write '
             . 'the group again;',
+        'a run resets a flag set while it computes the group: the next run must compute the group again;',
         'a disabled group keeps rows or its fingerprint, or listing the groups of `centreon_acl` reads every row;',
     ];
     if ($baseline !== null) {
@@ -1272,9 +1416,11 @@ function scenarios(PDO $configuration, PDO $storage, string $size, ?array $basel
         . SHARED_RESOURCE_ID . ", {$failingGroupId}, 0)",
     );
     try {
-        // Like "Reload ACL": only the resource accesses are flagged, not the groups.
+        // Like "Reload ACL": the resource accesses are flagged. The failing group is flagged too, as a form does: it
+        // must stay flagged after the error.
         $configuration->exec("UPDATE acl_resources SET changed = '1' WHERE acl_res_id >= " . B);
-        runEngine($configuration);
+        $configuration->exec("UPDATE acl_groups SET acl_group_changed = '1' WHERE acl_group_id = {$failingGroupId}");
+        runEngine($configuration, flaggedGroupIds: [$failingGroupId]);
         $failureProblems = checkFailedWrite($configuration, $storage, $failingGroupId, $rowCountBefore);
     } finally {
         $storage->exec('ALTER TABLE centreon_acl DROP CONSTRAINT ' . WRITE_ERROR_CONSTRAINT);
@@ -1282,12 +1428,46 @@ function scenarios(PDO $configuration, PDO $storage, string $size, ?array $basel
     }
     $metrics = runEngine($configuration);
     $comparison = compare($storage, $afterChangePath);
-    unlink($afterChangePath);
     $problems = [
         ...$failureProblems,
         ...checkStats($metrics['stats'], ['inserted' => 1, 'deleted' => 0, 'writtenGroups' => 1]),
     ];
     $results[] = ['H. Write error, then retried', $metrics, $comparison, $problems, 'rows kept, then written again'];
+
+    fwrite(STDERR, "Scenario I: a change during the run\n");
+    // The first group the run writes, so that no group written before it meets the lock.
+    $changedGroupId = FIRST_DATASET_GROUP_ID;
+    $changedResourceId = (int) $configuration->query(
+        "SELECT MIN(acl_res_id) FROM acl_res_group_relations WHERE acl_group_id = {$changedGroupId}",
+    )->fetchColumn();
+    // Every flag is reset after H: the run would not compute the group otherwise. Its fingerprint goes, so that the run
+    // reads its rows under lock instead of skipping it; its rows stay, so that the write changes none.
+    flagDataset($configuration);
+    $storage->exec("DELETE FROM centreon_acl_checksum WHERE group_id = {$changedGroupId}");
+    runEngineDuringChange($configuration, $storage, $changedGroupId, $changedResourceId);
+    $changeProblems = [];
+    // Only a committed write puts the fingerprint back: a run stopped by an error, which keeps every flag, fails here.
+    $fingerprintCount = (int) $storage->query(
+        "SELECT COUNT(*) FROM centreon_acl_checksum WHERE group_id = {$changedGroupId}",
+    )->fetchColumn();
+    if ($fingerprintCount === 0) {
+        $changeProblems[] = 'the run did not write the group';
+    }
+    if (! isGroupFlagged($configuration, $changedGroupId)) {
+        $changeProblems[] = 'the run reset the flag the group got during the run';
+    }
+    if (! isResourceFlagged($configuration, $changedResourceId)) {
+        $changeProblems[] = 'the run reset the flag the resource access got during the run';
+    }
+    // The configuration did not change: the next run computes the group again, then skips it thanks to its fingerprint.
+    $metrics = runEngine($configuration);
+    $comparison = compare($storage, $afterChangePath);
+    unlink($afterChangePath);
+    $problems = [
+        ...$changeProblems,
+        ...checkStats($metrics['stats'], ['inserted' => 0, 'deleted' => 0, 'skippedAll' => true, 'groups' => 1]),
+    ];
+    $results[] = ['I. Change during the run', $metrics, $comparison, $problems, 'flags kept, then computed again'];
 
     $scenarioSection = [
         'title' => 'This branch, scenario by scenario',
