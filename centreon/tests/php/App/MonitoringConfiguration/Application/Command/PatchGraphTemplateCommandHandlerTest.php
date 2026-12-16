@@ -85,6 +85,18 @@ final class PatchGraphTemplateCommandHandlerTest extends TestCase
         self::assertFalse($this->repository->templates[1]->isDefault);
     }
 
+    public function testAnEditReadsBackADefaultMadeSinceTheTemplateWasRead(): void
+    {
+        $this->repository->makeDefault(new GraphTemplateId(2));
+        $this->repository->withdrawals = [];
+
+        $template = ($this->handler)(new PatchGraphTemplateCommand(new GraphTemplateId(2), base: GraphTemplateBaseEnum::Binary));
+
+        self::assertTrue($template->isDefault);
+        self::assertFalse($this->repository->templates[1]->isDefault);
+        self::assertSame([], $this->repository->withdrawals);
+    }
+
     public function testTheDefaultStaysTheDefaultWithoutWithdrawal(): void
     {
         $template = ($this->handler)(new PatchGraphTemplateCommand(new GraphTemplateId(1), isDefault: true, base: GraphTemplateBaseEnum::Binary));

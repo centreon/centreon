@@ -57,7 +57,7 @@ final class FakeGraphTemplateRepository implements GraphTemplateRepository
     /** @var array<int, int> copy id => original id */
     public array $copiedFrom = [];
 
-    /** @var list<?int> the kept id of each withdrawDefault() call */
+    /** @var list<?int> the new default of each change of the default, null when withdrawn before an add */
     public array $withdrawals = [];
 
     private int $nextId = 1;
@@ -140,14 +140,18 @@ final class FakeGraphTemplateRepository implements GraphTemplateRepository
         return false;
     }
 
-    public function withdrawDefault(?GraphTemplateId $keptId = null): void
+    public function withdrawDefault(): void
     {
-        $this->withdrawals[] = $keptId?->value;
-        foreach ($this->templates as $id => $template) {
-            if ($template->isDefault && $id !== $keptId?->value) {
-                $this->templates[$id] = new GraphTemplate($template->id(), $template->name, $template->base, $template->minimumValue, false, $template->comment);
-            }
-        }
+        $this->withdrawals[] = null;
+        $this->withdrawAll();
+    }
+
+    public function makeDefault(GraphTemplateId $id): void
+    {
+        $newDefault = $this->getById($id);
+        $this->withdrawals[] = $id->value;
+        $this->withdrawAll();
+        $this->templates[$id->value] = $newDefault->makeDefault();
     }
 
     public function add(GraphTemplate $template): void
@@ -164,12 +168,32 @@ final class FakeGraphTemplateRepository implements GraphTemplateRepository
 
     public function update(GraphTemplate $template): void
     {
-        $this->getById($template->id());
-        $this->templates[$template->id()->value] = $template;
+        // the stored default flag is kept, as the database does
+        $stored = $this->getById($template->id());
+        $this->templates[$template->id()->value] = $stored->isDefault ? $template->makeDefault() : $this->withoutDefault($template);
     }
 
-    public function delete(GraphTemplate $template): void
+    public function delete(GraphTemplate $template): bool
     {
+        if (($this->templates[$template->id()->value] ?? null)?->isDefault) {
+            return false;
+        }
         unset($this->templates[$template->id()->value]);
+
+        return true;
+    }
+
+    private function withdrawAll(): void
+    {
+        foreach ($this->templates as $id => $template) {
+            if ($template->isDefault) {
+                $this->templates[$id] = $this->withoutDefault($template);
+            }
+        }
+    }
+
+    private function withoutDefault(GraphTemplate $template): GraphTemplate
+    {
+        return new GraphTemplate($template->id(), $template->name, $template->base, $template->minimumValue, false, $template->comment);
     }
 }

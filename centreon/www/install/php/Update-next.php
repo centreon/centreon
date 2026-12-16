@@ -277,13 +277,11 @@ $switchGraphTemplatesPageToReact = function () use ($pearDB, &$errorMessage, $ve
             ->set('topology_url', ':url')
             ->set('topology_url_opt', 'NULL')
             ->set('is_react', ':isReact')
-            ->set('topology_show', ':show')
             ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
             ->getQuery(),
         QueryParameters::create([
             QueryParameter::string('url', '/monitoring/performances/templates'),
             QueryParameter::string('isReact', '1'),
-            QueryParameter::string('show', '1'),
             QueryParameter::int('page', 20404),
         ])
     );

@@ -37,6 +37,8 @@ interface Props {
   createFailsWith?: 409 | 422;
   // The templates whose delete the API refuses: the default one, as it does.
   deleteRefused?: Array<number>;
+  // What the duplication answers: one copy made by default.
+  duplicateMembers?: Array<{ source_id?: number; status: number }>;
   // Read and write access to the page.
   hasWriteAccess?: boolean;
   isAdmin?: boolean;
@@ -51,6 +53,7 @@ export const deleteRefusedMessage =
 const initialize = ({
   createFailsWith,
   deleteRefused = [1],
+  duplicateMembers = [{ status: 204 }],
   hasWriteAccess = true,
   isAdmin = false,
   isEmpty = false,
@@ -132,8 +135,8 @@ const initialize = ({
     path: `**${duplicateGraphTemplatesEndpoint}`,
     response: {
       '@type': 'Collection',
-      member: [{ status: 204 }],
-      totalItems: 1
+      member: duplicateMembers,
+      totalItems: duplicateMembers.length
     }
   });
 

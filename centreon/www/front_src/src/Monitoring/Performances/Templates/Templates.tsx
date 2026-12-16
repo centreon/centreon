@@ -65,6 +65,8 @@ const Templates = (): JSX.Element => {
           onClick: makeDefault
         }
       ],
+      // Left out of a selection, as it cannot be deleted.
+      selectable: ({ isDefault }) => !isDefault,
       viewDetails: true
     }),
     [canWrite, makeDefault, t]

@@ -60,6 +60,8 @@ final class DuplicateGraphTemplatesProcessorTest extends ApiTestCase
         self::assertSame([204, 204, 404], array_column($member, 'status'));
         self::assertSame('Graph template with ID 999999999 not found', $member[2]['message']);
         self::assertArrayNotHasKey('graph_template', $member[2]);
+        self::assertSame(999_999_999, $member[2]['source_id'], 'the template not copied is named');
+        self::assertArrayNotHasKey('source_id', $member[0]);
 
         $copyIds = array_map(fn (array $copy): int => $this->idFromIri($copy['graph_template']), array_slice($member, 0, 2));
         $copies = array_map(fn (int $copyId): array => $this->storedGraphTemplate($copyId), $copyIds);

@@ -69,13 +69,14 @@ final readonly class DuplicateGraphTemplatesProcessor implements ProcessorInterf
             $outputs[] = new DuplicateGraphTemplateResource($copy, 204, 'Graph template duplicated successfully');
         }
         foreach ($result->missingIds as $id) {
-            $outputs[] = new DuplicateGraphTemplateResource(null, 404, "Graph template with ID {$id} not found");
+            $outputs[] = new DuplicateGraphTemplateResource(null, 404, "Graph template with ID {$id} not found", $id);
         }
         foreach ($result->nameTooLongIds as $id) {
             $outputs[] = new DuplicateGraphTemplateResource(
                 null,
                 422,
                 sprintf('The copies of the graph template with ID %d would have a name longer than %d characters', $id, GraphTemplateName::MAX_LENGTH),
+                $id,
             );
         }
 

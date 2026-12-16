@@ -68,6 +68,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\GraphTemplate\D
                                     '@type' => 'DuplicateGraphTemplateResource',
                                     'status' => 404,
                                     'message' => 'Graph template with ID 99 not found',
+                                    'source_id' => 99,
                                 ],
                             ],
                         ],
@@ -92,6 +93,9 @@ final readonly class DuplicateGraphTemplateResource
         public int $status,
 
         public string $message,
+
+        #[ApiProperty(description: 'The template that could not be copied, absent for a copy')]
+        public ?int $sourceId = null,
     ) {
     }
 }

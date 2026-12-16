@@ -7941,7 +7941,7 @@ paths:
                 totalItems: 2
                 member:
                   - { '@id': /centreon/api/.well-known/genid/c2afa2366f6f99491863, '@type': DuplicateGraphTemplateResource, graph_template: /centreon/api/configuration/graph_templates/12, status: 204, message: 'Graph template duplicated successfully' }
-                  - { '@id': /centreon/api/.well-known/genid/3fa305a034165257c384, '@type': DuplicateGraphTemplateResource, status: 404, message: 'Graph template with ID 99 not found' }
+                  - { '@id': /centreon/api/.well-known/genid/3fa305a034165257c384, '@type': DuplicateGraphTemplateResource, status: 404, message: 'Graph template with ID 99 not found', source_id: 99 }
           links: {}
         '401':
           description: 'Authentication required'
@@ -18383,6 +18383,11 @@ components:
           type: integer
         message:
           type: string
+        source_id:
+          description: 'The template that could not be copied, absent for a copy'
+          type:
+            - integer
+            - 'null'
     DuplicateGraphTemplate.DuplicateGraphTemplatesInput:
       type: object
       description: |-
@@ -18419,6 +18424,11 @@ components:
               type: integer
             message:
               type: string
+            source_id:
+              description: 'The template that could not be copied, absent for a copy'
+              type:
+                - integer
+                - 'null'
       description: |-
         The outcome of one copy, or of one requested template that could not be copied. A resource of its own, as for the
         duplication of graph curves: API Platform builds the IRI of the answered collection from the operation's resource,

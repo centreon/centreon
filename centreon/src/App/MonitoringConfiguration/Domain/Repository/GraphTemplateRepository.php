@@ -79,10 +79,17 @@ interface GraphTemplateRepository
     public function isNameUsed(GraphTemplateName $name, ?GraphTemplateId $excludingId = null): bool;
 
     /**
-     * Clears the default flag of every template but the kept one. The rows it changes stay locked until the end of
-     * the transaction, so that two concurrent changes of the default cannot both keep theirs.
+     * Withdraws every current default, before a new template is stored as the default. The rows it changes stay
+     * locked until the end of the transaction, so that two concurrent changes of the default cannot both keep theirs.
      */
-    public function withdrawDefault(?GraphTemplateId $keptId = null): void;
+    public function withdrawDefault(): void;
+
+    /**
+     * Makes a stored template the default in place of every current one, in a single change.
+     *
+     * @throws GraphTemplateNotFoundException
+     */
+    public function makeDefault(GraphTemplateId $id): void;
 
     /**
      * Stores a new template and gives it its id. The settings the API does not expose take the values of the
@@ -99,12 +106,16 @@ interface GraphTemplateRepository
     public function addCopy(GraphTemplate $copy, GraphTemplateId $originalId): void;
 
     /**
-     * Writes the exposed settings of a stored template; the others are left as they are.
+     * Writes the exposed settings of a stored template; the others are left as they are. The default flag is left
+     * as stored, as it may have changed since the template was read: see {@see makeDefault()}.
      */
     public function update(GraphTemplate $template): void;
 
     /**
-     * Deletes the template: the services, meta services and commands using it fall back to the default one.
+     * Deletes the template unless it is the default one, checked as it is deleted: the services, meta services and
+     * commands using it fall back to the default one.
+     *
+     * @return bool whether it was deleted
      */
-    public function delete(GraphTemplate $template): void;
+    public function delete(GraphTemplate $template): bool;
 }

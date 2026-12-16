@@ -250,24 +250,79 @@ final class DbalGraphTemplateRepositoryTest extends KernelTestCase
         ));
 
         self::assertEquals(
-            ['name' => "renamed-{$this->tag}", 'base' => 1024, 'lower_limit' => -1.0, 'default_tpl1' => '0', 'comment' => 'note'] + $before,
+            ['name' => "renamed-{$this->tag}", 'base' => 1024, 'lower_limit' => -1.0, 'comment' => 'note'] + $before,
             $this->stored($id),
         );
     }
 
-    public function testWithdrawDefaultClearsEveryDefaultButTheKeptOne(): void
+    public function testAnUpdateKeepsTheStoredDefaultFlag(): void
+    {
+        $id = $this->insertGraphTemplate("graph-{$this->tag}");
+        $template = $this->repository->getById(new GraphTemplateId($id));
+        $default = $this->repository->getById(new GraphTemplateId($this->insertGraphTemplate("default-{$this->tag}", ['default_tpl1' => '1'])));
+
+        // both read before the first one became the default
+        $this->repository->makeDefault(new GraphTemplateId($id));
+        $this->repository->update($default);
+        $this->repository->update($template->with(comment: new GraphTemplateComment('stale')));
+
+        self::assertSame([$id], $this->defaultIds());
+    }
+
+    public function testMakingATemplateTheDefaultWithdrawsEveryOtherOne(): void
     {
         $firstId = $this->insertGraphTemplate("a-{$this->tag}", ['default_tpl1' => '1']);
-        $keptId = $this->insertGraphTemplate("b-{$this->tag}", ['default_tpl1' => '1']);
+        $secondId = $this->insertGraphTemplate("b-{$this->tag}", ['default_tpl1' => '1']);
+        $id = $this->insertGraphTemplate("c-{$this->tag}");
 
-        $this->repository->withdrawDefault(new GraphTemplateId($keptId));
+        $this->repository->makeDefault(new GraphTemplateId($id));
 
-        self::assertSame([$keptId], $this->defaultIds());
+        self::assertSame([$id], $this->defaultIds());
         self::assertSame('0', $this->stored($firstId)['default_tpl1']);
+        self::assertSame('0', $this->stored($secondId)['default_tpl1']);
+
+        $this->repository->makeDefault(new GraphTemplateId($id));
+
+        self::assertSame([$id], $this->defaultIds(), 'making the default the default keeps it');
+    }
+
+    public function testAnUnknownTemplateCannotBecomeTheDefault(): void
+    {
+        $this->repository->withdrawDefault();
+        $defaultId = $this->insertGraphTemplate("default-{$this->tag}", ['default_tpl1' => '1']);
+
+        try {
+            $this->repository->makeDefault(new GraphTemplateId(999_999_999));
+            self::fail('An unknown template cannot become the default.');
+        } catch (GraphTemplateNotFoundException) {
+        }
+
+        self::assertSame([$defaultId], $this->defaultIds(), 'the current default is kept');
+    }
+
+    public function testWithdrawingTheDefaultLeavesNone(): void
+    {
+        $this->insertGraphTemplate("a-{$this->tag}", ['default_tpl1' => '1']);
 
         $this->repository->withdrawDefault();
 
         self::assertSame([], $this->defaultIds());
+    }
+
+    public function testTheDefaultTemplateIsNotDeletedEvenWhenReadBeforeItBecameIt(): void
+    {
+        $id = $this->insertGraphTemplate("used-{$this->tag}");
+        $this->useTemplate($id);
+        $template = $this->repository->getById(new GraphTemplateId($id));
+        $this->repository->makeDefault(new GraphTemplateId($id));
+
+        self::assertFalse($this->repository->delete($template));
+        self::assertTrue($this->repository->getById(new GraphTemplateId($id))->isDefault);
+        self::assertSame(
+            [$id],
+            array_map(intval(...), $this->connection->fetchFirstColumn('SELECT graph_id FROM command WHERE command_name = :tag', ['tag' => $this->tag])),
+            'its commands keep it',
+        );
     }
 
     public function testFindUsagesCountsTheObjectsNamingEachTemplate(): void
@@ -286,7 +341,7 @@ final class DbalGraphTemplateRepositoryTest extends KernelTestCase
         $id = $this->insertGraphTemplate("used-{$this->tag}");
         $this->useTemplate($id);
 
-        $this->repository->delete($this->repository->getById(new GraphTemplateId($id)));
+        self::assertTrue($this->repository->delete($this->repository->getById(new GraphTemplateId($id))));
 
         self::assertFalse($this->connection->fetchOne('SELECT 1 FROM giv_graphs_template WHERE graph_id = :id', ['id' => $id]));
         $users = $this->connection->fetchAllAssociative(

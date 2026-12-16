@@ -67,13 +67,13 @@ final readonly class PatchGraphTemplateCommandHandler
             throw GraphTemplateAlreadyExistsException::withName($updated->name->value);
         }
 
-        if ($isDefault && ! $template->isDefault) {
-            $this->repository->withdrawDefault($template->id());
-            $updated = $updated->makeDefault();
-        }
-
         $this->repository->update($updated);
 
-        return $updated;
+        if ($isDefault && ! $template->isDefault) {
+            $this->repository->makeDefault($template->id());
+        }
+
+        // Read back: the default flag may have changed since the template was read.
+        return $this->repository->getById($template->id());
     }
 }

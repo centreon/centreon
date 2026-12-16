@@ -242,20 +242,36 @@ final readonly class DbalGraphTemplateRepository extends DbalRepository implemen
         return $qb->executeQuery()->fetchOne() !== false;
     }
 
-    public function withdrawDefault(?GraphTemplateId $keptId = null): void
+    public function withdrawDefault(): void
     {
         // An UPDATE reads the latest committed rows and locks those it changes: a concurrent change of the default
         // waits for this transaction, then withdraws the default it made.
         $qb = $this->connection->createQueryBuilder();
         $qb->update(self::TABLE_NAME)
             ->set('default_tpl1', $qb->createNamedParameter('0'))
-            ->where($qb->expr()->eq('default_tpl1', $qb->createNamedParameter('1')));
+            ->where($qb->expr()->eq('default_tpl1', $qb->createNamedParameter('1')))
+            ->executeStatement();
+    }
 
-        if ($keptId instanceof GraphTemplateId) {
-            $qb->andWhere($qb->expr()->neq('graph_id', $qb->createNamedParameter($keptId->value, ParameterType::INTEGER)));
+    public function makeDefault(GraphTemplateId $id): void
+    {
+        // Locked first, so that the current default is not withdrawn for a template deleted in the meantime.
+        $lock = $this->connection->createQueryBuilder();
+        $lock->select('g.graph_id')
+            ->from(self::TABLE_NAME, 'g')
+            ->where($lock->expr()->eq('g.graph_id', $lock->createNamedParameter($id->value, ParameterType::INTEGER)))
+            ->forUpdate();
+        if ($lock->executeQuery()->fetchOne() === false) {
+            throw new GraphTemplateNotFoundException($id->value);
         }
 
-        $qb->executeStatement();
+        // A single UPDATE, which waits for a concurrent change of the default, then withdraws the default it made.
+        $qb = $this->connection->createQueryBuilder();
+        $isNewDefault = $qb->expr()->eq('graph_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER));
+        $qb->update(self::TABLE_NAME)
+            ->set('default_tpl1', sprintf("CASE WHEN %s THEN '1' ELSE '0' END", $isNewDefault))
+            ->where($qb->expr()->or($isNewDefault, $qb->expr()->eq('default_tpl1', $qb->createNamedParameter('1'))))
+            ->executeStatement();
     }
 
     public function add(GraphTemplate $template): void
@@ -297,18 +313,33 @@ final readonly class DbalGraphTemplateRepository extends DbalRepository implemen
 
     public function update(GraphTemplate $template): void
     {
+        $columns = $this->exposedColumns($template);
+        unset($columns['default_tpl1']);
+
         $qb = $this->connection->createQueryBuilder();
         $qb->update(self::TABLE_NAME);
-        foreach ($this->exposedColumns($template) as $column => $value) {
+        foreach ($columns as $column => $value) {
             $qb->set($column, $qb->createNamedParameter($value, $this->parameterType($value)));
         }
         $qb->where($qb->expr()->eq('graph_id', $qb->createNamedParameter($template->id()->value, ParameterType::INTEGER)))
             ->executeStatement();
     }
 
-    public function delete(GraphTemplate $template): void
+    public function delete(GraphTemplate $template): bool
     {
         $id = $template->id()->value;
+
+        $qb = $this->connection->createQueryBuilder();
+        $deleted = $qb->delete(self::TABLE_NAME)
+            ->where($qb->expr()->eq('graph_id', $qb->createNamedParameter($id, ParameterType::INTEGER)))
+            ->andWhere($qb->expr()->or(
+                $qb->expr()->isNull('default_tpl1'),
+                $qb->expr()->neq('default_tpl1', $qb->createNamedParameter('1')),
+            ))
+            ->executeStatement();
+        if ($deleted === 0) {
+            return false;
+        }
 
         // The services and meta services fall back to the default template through their foreign key, the commands
         // have none.
@@ -318,10 +349,7 @@ final readonly class DbalGraphTemplateRepository extends DbalRepository implemen
             ->where($qb->expr()->eq('graph_id', $qb->createNamedParameter($id, ParameterType::INTEGER)))
             ->executeStatement();
 
-        $qb = $this->connection->createQueryBuilder();
-        $qb->delete(self::TABLE_NAME)
-            ->where($qb->expr()->eq('graph_id', $qb->createNamedParameter($id, ParameterType::INTEGER)))
-            ->executeStatement();
+        return true;
     }
 
     /**
