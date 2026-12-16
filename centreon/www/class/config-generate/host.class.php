@@ -210,7 +210,6 @@ class Host extends AbstractHost
             ] = $this->preloadInheritanceAndMacros($hostIds);
             $serviceInstance->loadServicesOfHosts($hostIds);
 
-            // ---- Per-host loop: inheritance lines and macros come from the batch preload ----
             foreach ($hostIds as $host_id) {
                 if (! isset($this->hosts[$host_id])) {
                     continue;
@@ -563,10 +562,8 @@ class Host extends AbstractHost
         /** @var ReadServiceMacroRepositoryInterface $readServiceMacroRepository */
         $readServiceMacroRepository = $container->get(ReadServiceMacroRepositoryInterface::class);
 
-        // 1. Host template parents (1 query)
         $allHostParents = $readHostRepository->findParentsByHostIds($hostIds);
 
-        // 2. Host inheritance lines, and every host and template ID
         $hostInheritanceLines = [];
         $allHostAndTemplateIds = [];
         foreach ($hostIds as $hostId) {
@@ -578,17 +575,14 @@ class Host extends AbstractHost
         unset($allHostParents);
         $allHostAndTemplateIds = array_values(array_unique($allHostAndTemplateIds));
 
-        // 3. Host macros (1 query)
         $hostMacrosByOwnerId = $this->indexMacrosByOwnerId(
             $readHostMacroRepository->findByHostIds($allHostAndTemplateIds)
         );
         unset($allHostAndTemplateIds);
 
-        // 4. Service IDs of each host, direct and through host groups (2 queries)
         $serviceIdsByHostDirect = $readServiceRepository->findServiceIdsLinkedToHostIds($hostIds);
         $serviceIdsByHostHg = $readServiceRepository->findServiceIdsLinkedToHostsThroughHostGroups($hostIds);
 
-        // 5. Merge and deduplicate the service IDs of each host, collect every service ID
         $serviceIdsByHost = [];
         $allUniqueServiceIds = [];
         foreach ($hostIds as $hostId) {
@@ -604,10 +598,8 @@ class Host extends AbstractHost
         unset($serviceIdsByHostDirect, $serviceIdsByHostHg);
         $allUniqueServiceIds = array_keys($allUniqueServiceIds);
 
-        // 6. Service template parents (1 query)
         $allServiceParents = $readServiceRepository->findParentsByServiceIds($allUniqueServiceIds);
 
-        // 7. Service inheritance lines, and every service and template ID
         $serviceInheritanceLines = [];
         $allServiceAndTemplateIds = [];
         foreach ($allUniqueServiceIds as $serviceId) {
@@ -622,7 +614,6 @@ class Host extends AbstractHost
         unset($allServiceParents, $allUniqueServiceIds);
         $allServiceAndTemplateIds = array_values(array_unique($allServiceAndTemplateIds));
 
-        // 8. Service macros (1 query)
         $serviceMacrosByOwnerId = $allServiceAndTemplateIds !== []
             ? $this->indexMacrosByOwnerId($readServiceMacroRepository->findByServiceIds(...$allServiceAndTemplateIds))
             : [];

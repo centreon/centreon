@@ -511,9 +511,6 @@ class Service extends AbstractService
     }
 
     /**
-     * @param int $serviceId
-     */
-    /**
      * A service generated more times than counted (a link added during the export) gets its whole row back.
      * The description already exported is kept, so that index_data matches the files of every host.
      * A service disabled or deleted since then keeps its reduced row and is not generated again.
@@ -537,6 +534,9 @@ class Service extends AbstractService
         return true;
     }
 
+    /**
+     * @param int $serviceId
+     */
     private function getServiceFromId(int $serviceId): void
     {
         if (is_null($this->stmt_service)) {

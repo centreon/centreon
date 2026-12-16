@@ -289,13 +289,8 @@ $tpl->display('formGenerateFiles.ihtml');
     }
 
     /**
-     * Generate files: one call per poller, one after the other, so that each call
-     * stays short. A poller in error does not stop the others; the next steps are
-     * only run when every poller was generated.
-     */
-    /**
-     * Rows of the result list, all waiting: one per poller to generate, then one for the
-     * restart step.
+     * Rows of the result list, all waiting: one per poller to generate, and one per other step
+     * (LDAP synchronization, move, restart, post generation command).
      */
     function initPollerExport() {
         exportPollers = [];
@@ -359,9 +354,16 @@ $tpl->display('formGenerateFiles.ihtml');
         };
     }
 
+    /**
+     * Generate files: one call per poller, one after the other, so that each call
+     * stays short. A poller in error does not stop the others; the next steps are
+     * only run when every poller was generated.
+     */
     function generateFiles() {
-        var queue = selectedPoller.split(',');
-        var pollerCount = queue.length;
+        var pollerRows = exportPollers.filter(function (row) {
+            return !row.isStep;
+        });
+        var pollerCount = pollerRows.length;
         var pollerStep = stepProgress / pollerCount;
         var failedCount = 0;
         var doneCount = 0;
@@ -370,7 +372,7 @@ $tpl->display('formGenerateFiles.ihtml');
         }
 
         function generateNextPoller() {
-            if (queue.length === 0) {
+            if (doneCount === pollerCount) {
                 if (failedCount > 0) {
                     abortReason = msgTab['pollersFailed'].replace('%d', failedCount).replace('%d', pollerCount);
                     abortProgress();
@@ -379,10 +381,7 @@ $tpl->display('formGenerateFiles.ihtml');
                 nextStep();
                 return;
             }
-            queue.shift();
-            var poller = exportPollers.filter(function (row) {
-                return !row.isStep;
-            })[doneCount];
+            var poller = pollerRows[doneCount];
             var pollerStart = Date.now();
             poller.state = 'running';
             followRow(poller);
@@ -530,7 +529,7 @@ $tpl->display('formGenerateFiles.ihtml');
         if (!target.length) {
             return;
         }
-        // The counters count every row: the pollers and the restart step.
+        // The counters count every row: the pollers and the steps.
         var counts = {};
         exportPollers.forEach(function (poller) {
             counts[poller.state] = (counts[poller.state] || 0) + 1;
