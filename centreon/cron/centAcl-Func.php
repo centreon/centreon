@@ -83,6 +83,30 @@ function releaseLockAfterError(ConnectionInterface $db, int $appId): void
 }
 
 /**
+ * Marks the rows of a table flagged as changed (1) as taken by this run (2). A change saved during the run writes 1
+ * again, which the resets of the run, on 2 only, leave for the next run. By id, so that only the flagged rows are
+ * locked.
+ */
+function centAclClaimFlags(ConnectionInterface $db, string $table, string $idColumn, string $flagColumn): void
+{
+    $flaggedIds = $db->fetchFirstColumn("SELECT {$idColumn} FROM {$table} WHERE {$flagColumn} = '1'");
+    if ($flaggedIds === []) {
+        return;
+    }
+    $idPlaceholders = [];
+    $claimParameters = [];
+    foreach ($flaggedIds as $index => $flaggedId) {
+        $idPlaceholders[] = ":id{$index}";
+        $claimParameters[] = QueryParameter::int("id{$index}", (int) $flaggedId);
+    }
+    $db->executeStatement(
+        "UPDATE {$table} SET {$flagColumn} = '2'
+        WHERE {$idColumn} IN (" . implode(', ', $idPlaceholders) . ") AND {$flagColumn} = '1'",
+        QueryParameters::create($claimParameters)
+    );
+}
+
+/**
  * set the `running` value to 1 to set a virtual lock on the DB
  * @param int $appId , the process Id
  */
