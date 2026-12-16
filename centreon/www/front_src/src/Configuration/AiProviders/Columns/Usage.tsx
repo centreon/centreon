@@ -145,7 +145,7 @@ const Usage = ({ row }: ComponentColumnProps): JSX.Element => {
   );
   return (
     <Tooltip title={tooltip}>
-      <div className="w-full min-w-[140px]">
+      <div className="w-full min-w-35">
         <Typography variant="body2">{binding.label}</Typography>
         <LinearProgress
           color={barColor(binding.ratio)}

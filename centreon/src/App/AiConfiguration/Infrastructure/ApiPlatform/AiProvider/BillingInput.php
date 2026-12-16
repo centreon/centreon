@@ -23,10 +23,10 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\ApiPlatform\AiProvider;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\Billing;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\Currency;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\SpendLimit;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\TierPricing;
+use App\AiConfiguration\Domain\Model\AiProvider\Billing;
+use App\AiConfiguration\Domain\Model\AiProvider\Currency;
+use App\AiConfiguration\Domain\Model\AiProvider\SpendLimit;
+use App\AiConfiguration\Domain\Model\AiProvider\TierPricing;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**

@@ -2,10 +2,8 @@ import { type ListingModel, useFetchQuery } from '@centreon/ui';
 
 import { listTimelineEventsDecoder } from '../../Details/tabs/Timeline/api/decoders';
 import { TimelineEvent } from '../../Details/tabs/Timeline/models';
-import {
-  buildTimelineWindowEndpoint,
-  getWindowStart
-} from './useSummarizeIncident';
+import { buildTimelineWindowEndpoint } from '../api/endpoints';
+import { getWindowStart } from './useSummarizeIncident';
 
 interface Props {
   enabled: boolean;
@@ -15,7 +13,7 @@ interface Props {
 // Whether the resource has events in the window the summary covers (the last
 // 24 hours), rather than in the period the Timeline tab displays. null while
 // unknown, which keeps the action enabled: the summary checks it again.
-const useHasRecentEvents = ({
+export const useHasRecentEvents = ({
   enabled,
   timelineEndpoint
 }: Props): boolean | null => {
@@ -46,5 +44,3 @@ const useHasRecentEvents = ({
 
   return data ? data.meta.total > 0 : null;
 };
-
-export default useHasRecentEvents;

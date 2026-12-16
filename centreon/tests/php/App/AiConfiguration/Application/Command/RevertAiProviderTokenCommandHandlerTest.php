@@ -25,19 +25,20 @@ namespace Tests\App\AiConfiguration\Application\Command;
 
 use App\AiConfiguration\Application\Command\RevertAiProviderTokenCommand;
 use App\AiConfiguration\Application\Command\RevertAiProviderTokenCommandHandler;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Event\AiProviderVaultPurgeRequested;
 use App\AiConfiguration\Domain\Exception\AiProviderActivationConflictException;
 use App\AiConfiguration\Domain\Exception\VaultEntryHoldsNoValidTokenException;
 use App\AiConfiguration\Domain\Exception\VaultNotConfiguredException;
 use App\AiConfiguration\Domain\Exception\VaultReferenceNamesNoValidEntryException;
 use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeAiProviderRepository;
 use Tests\App\Shared\Double\EventBusSpy;
 use Tests\App\Shared\Double\FakeVault;
@@ -52,6 +53,8 @@ final class RevertAiProviderTokenCommandHandlerTest extends TestCase
 
     private EventBusSpy $eventBus;
 
+    private MockClock $clock;
+
     private RevertAiProviderTokenCommandHandler $handler;
 
     protected function setUp(): void
@@ -60,7 +63,8 @@ final class RevertAiProviderTokenCommandHandlerTest extends TestCase
         $this->vault->resolved[self::VAULT_REFERENCE] = 'the-plain-token';
         $this->repository = new FakeAiProviderRepository();
         $this->eventBus = new EventBusSpy();
-        $this->handler = new RevertAiProviderTokenCommandHandler($this->vault, $this->repository, $this->eventBus);
+        $this->clock = new MockClock('2026-03-15 12:00:00');
+        $this->handler = new RevertAiProviderTokenCommandHandler($this->vault, $this->repository, $this->eventBus, $this->clock);
     }
 
     public function testAVaultTokenComesBackAsPlaintextAndItsEntryIsPurgedAfterTheCommit(): void
@@ -78,6 +82,7 @@ final class RevertAiProviderTokenCommandHandlerTest extends TestCase
         self::assertCount(1, $events);
         self::assertSame(self::VAULT_REFERENCE, $events[0]->token->value);
         self::assertSame($aiProvider->id()->value, $events[0]->aiProviderId->value);
+        self::assertEquals($this->clock->now(), $events[0]->firedAt());
         // purged once committed, not synchronously
         self::assertSame([], $this->vault->deleteCalls);
     }

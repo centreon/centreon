@@ -14,6 +14,7 @@ import {
 } from '../translatedLabels';
 import {
   closeDialog,
+  expectNewKernelRequest,
   expectTooltip,
   interceptSlowFirstRequest,
   waitForAllAnswers
@@ -49,7 +50,9 @@ export default (): void => {
     it('displays the summary built from the recent timeline events', async () => {
       initialize(<SummarizeIncident details={incidentDetails} />);
 
-      await userEvent.click(await screen.findByTestId(labelSummarize));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelSummarize })
+      );
 
       const { request: timelineRequest } =
         await waitForRequest('@listTimeline');
@@ -63,6 +66,7 @@ export default (): void => {
       const { request } = await waitForRequest('@summarizeIncident');
       const body = request.body as SummaryPayload;
 
+      expectNewKernelRequest(request.url, aiIncidentSummaryEndpoint);
       expect(body.name).toBe('Ping');
       expect(body.status).toBe('CRITICAL');
       expect(body.is_truncated).toBe(false);
@@ -91,10 +95,12 @@ export default (): void => {
         .spyOn(navigator.clipboard, 'writeText')
         .mockResolvedValue(undefined);
 
-      await userEvent.click(await screen.findByTestId(labelSummarize));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelSummarize })
+      );
       await waitForRequest('@summarizeIncident');
 
-      const copyButton = await screen.findByTestId(labelCopy);
+      const copyButton = await screen.findByRole('button', { name: labelCopy });
       await waitFor(() => expect(copyButton).toBeEnabled());
       await userEvent.click(copyButton);
 
@@ -106,7 +112,9 @@ export default (): void => {
         timelineTotal: 150
       });
 
-      await userEvent.click(await screen.findByTestId(labelSummarize));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelSummarize })
+      );
 
       const { request } = await waitForRequest('@summarizeIncident');
 
@@ -125,7 +133,9 @@ export default (): void => {
         Math.abs(Date.now() - dayInMs - getWindowStart(request.url))
       ).toBeLessThan(60_000);
 
-      const button = await screen.findByTestId(labelSummarize);
+      const button = await screen.findByRole('button', {
+        name: labelSummarize
+      });
 
       await waitFor(() => expect(button).toBeDisabled());
       await expectTooltip(button, labelNoRecentEvents);
@@ -138,7 +148,9 @@ export default (): void => {
 
       await waitForRequest('@countRecentTimelineEvents');
 
-      expect(await screen.findByTestId(labelSummarize)).toBeEnabled();
+      expect(
+        await screen.findByRole('button', { name: labelSummarize })
+      ).toBeEnabled();
     });
 
     it('is visible but disabled when the AI budget is exhausted', async () => {
@@ -148,7 +160,9 @@ export default (): void => {
 
       await waitForRequest('@getAiAvailability');
 
-      const button = await screen.findByTestId(labelSummarize);
+      const button = await screen.findByRole('button', {
+        name: labelSummarize
+      });
 
       expect(button).toBeDisabled();
       await expectTooltip(button, labelAiBudgetExhausted);
@@ -161,7 +175,9 @@ export default (): void => {
         }
       });
 
-      await userEvent.click(await screen.findByTestId(labelSummarize));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelSummarize })
+      );
 
       expect(await screen.findByText(labelAnswerTruncated)).toBeVisible();
     });
@@ -172,7 +188,9 @@ export default (): void => {
         timelineStatus: 500
       });
 
-      await userEvent.click(await screen.findByTestId(labelSummarize));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelSummarize })
+      );
 
       await waitForRequest('@listTimeline');
 
@@ -191,7 +209,9 @@ export default (): void => {
         timelineTotal: 0
       });
 
-      await userEvent.click(await screen.findByTestId(labelSummarize));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelSummarize })
+      );
 
       await waitForRequest('@listTimeline');
 
@@ -209,17 +229,21 @@ export default (): void => {
         alias: 'slowSummary',
         first: { body: { model, summary: 'First summary' } },
         next: { model, summary: 'Second summary' },
-        path: aiIncidentSummaryEndpoint
+        path: `**/api${aiIncidentSummaryEndpoint}`
       });
 
-      await userEvent.click(await screen.findByTestId(labelSummarize));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelSummarize })
+      );
       // the first summary is asked for, its answer held
       await waitFor(() =>
         expect(getRequestCalls('@slowSummary')).toHaveLength(1)
       );
       await closeDialog();
 
-      await userEvent.click(screen.getByTestId(labelSummarize));
+      await userEvent.click(
+        screen.getByRole('button', { name: labelSummarize })
+      );
       expect(await screen.findByText('Second summary')).toBeVisible();
 
       releaseFirst();
@@ -234,7 +258,9 @@ export default (): void => {
         failures: { summarizeIncident: 409 }
       });
 
-      await userEvent.click(await screen.findByTestId(labelSummarize));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelSummarize })
+      );
 
       await waitForRequest('@summarizeIncident');
 

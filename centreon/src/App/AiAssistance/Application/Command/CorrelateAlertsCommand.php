@@ -23,12 +23,15 @@ declare(strict_types=1);
 
 namespace App\AiAssistance\Application\Command;
 
+use Webmozart\Assert\Assert;
+
 /**
  * Correlate several monitored resources that are in a non-OK state, to surface
  * a likely common root cause rather than treating each alert in isolation.
  */
 final readonly class CorrelateAlertsCommand
 {
+    public const MIN_RESOURCES = 2;
     public const MAX_RESOURCES = 50;
 
     /**
@@ -37,5 +40,8 @@ final readonly class CorrelateAlertsCommand
     public function __construct(
         public array $resources,
     ) {
+        Assert::allIsInstanceOf($resources, CorrelatedResource::class);
+        Assert::minCount($resources, self::MIN_RESOURCES);
+        Assert::maxCount($resources, self::MAX_RESOURCES);
     }
 }

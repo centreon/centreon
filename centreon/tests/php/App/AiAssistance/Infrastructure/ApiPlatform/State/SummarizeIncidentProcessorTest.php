@@ -25,7 +25,7 @@ namespace Tests\App\AiAssistance\Infrastructure\ApiPlatform\State;
 
 final class SummarizeIncidentProcessorTest extends AiAssistanceApiTestCase
 {
-    private const ENDPOINT = '/api/latest/ai/incident-summary';
+    private const ENDPOINT = '/api/ai/incident-summary';
     private const PAYLOAD = [
         'name' => 'Ping',
         'resource_type' => 'service',
@@ -79,7 +79,7 @@ final class SummarizeIncidentProcessorTest extends AiAssistanceApiTestCase
         self::assertResponseStatusCodeSame(502);
     }
 
-    public function testWithoutEventsReturns400(): void
+    public function testWithoutEventsReturns422(): void
     {
         $this->login();
 
@@ -88,10 +88,10 @@ final class SummarizeIncidentProcessorTest extends AiAssistanceApiTestCase
 
         $this->request('POST', self::ENDPOINT, ['json' => $payload]);
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseStatusCodeSame(422);
     }
 
-    public function testWithTooManyEventsReturns400(): void
+    public function testWithTooManyEventsReturns422(): void
     {
         $this->login();
 
@@ -100,6 +100,6 @@ final class SummarizeIncidentProcessorTest extends AiAssistanceApiTestCase
 
         $this->request('POST', self::ENDPOINT, ['json' => $payload]);
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseStatusCodeSame(422);
     }
 }

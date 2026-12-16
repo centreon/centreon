@@ -23,8 +23,8 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Application;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 
 /**
  * Removes the vault entry of an AI provider API token no configuration references, best effort: a

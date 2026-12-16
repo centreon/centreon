@@ -18,10 +18,8 @@ const options = [
   { label: labelReasoningModelDefault, value: ReasoningMode.ModelDefault }
 ];
 
-// The reasoning setting of a model, under its model field. The hidden input
-// holds the value and the test id; the visible button opens the options.
+// The reasoning setting of a model, under its model field.
 const ReasoningField = ({
-  dataTestId,
   fieldName,
   getDisabled,
   label
@@ -41,14 +39,6 @@ const ReasoningField = ({
       onChange={(event) => setFieldValue(fieldName, event.target.value)}
       select
       size="small"
-      slotProps={{
-        htmlInput: { 'data-testid': dataTestId },
-        select: {
-          SelectDisplayProps: {
-            'data-testid': `${dataTestId}-select`
-          } as Record<string, string>
-        }
-      }}
       value={value}
     >
       {options.map((option) => (

@@ -27,7 +27,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\AiAssistance\Application\Command\ExplainResourceCommand;
 use App\AiAssistance\Application\Command\ExplainResourceResult;
-use App\AiAssistance\Infrastructure\ApiPlatform\Dto\ExplainResourceInput;
+use App\AiAssistance\Infrastructure\ApiPlatform\Resource\ExplainResourceInput;
 use App\AiAssistance\Infrastructure\ApiPlatform\Resource\ExplainResourceResource;
 use App\Shared\Application\Command\CommandBus;
 use Webmozart\Assert\Assert;

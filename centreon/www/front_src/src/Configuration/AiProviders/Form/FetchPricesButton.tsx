@@ -7,7 +7,7 @@ import { JSX, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { modelPricesDecoder, modelPricesEndpoint } from '../api';
-import useProviderCall from '../api/useProviderCall';
+import { useProviderCall } from '../api/useProviderCall';
 import { AiProviderType } from '../models';
 import {
   labelFetchingPrices,
@@ -126,7 +126,6 @@ const FetchPricesButton = (): JSX.Element => {
       <Tooltip title={t(labelFetchPricesHint)}>
         <span>
           <Button
-            data-testid={labelFetchPrices}
             disabled={!canFetch || isFetching}
             onClick={fetchPrices}
             size="small"

@@ -61,6 +61,12 @@ final readonly class SummarizeIncidentCommand
         if ($information !== null) {
             Assert::maxLength($information, 10000, 'The information is too long.');
         }
+        if ($duration !== null) {
+            Assert::maxLength($duration, 255);
+        }
+        if ($parentName !== null) {
+            Assert::maxLength($parentName, 255);
+        }
         if ($since !== null) {
             Assert::maxLength($since, 64);
         }

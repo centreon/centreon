@@ -16,7 +16,7 @@ interface UseAskAiFilterState {
   ) => Promise<TranslateResourceFilterResult | null>;
 }
 
-const useAskAiFilter = (): UseAskAiFilterState => {
+export const useAskAiFilter = (): UseAskAiFilterState => {
   const { call, isMutating } = useAiCall<
     AskAiFilterPayload,
     TranslateResourceFilterResult
@@ -33,5 +33,3 @@ const useAskAiFilter = (): UseAskAiFilterState => {
 
   return { isMutating, translate };
 };
-
-export default useAskAiFilter;

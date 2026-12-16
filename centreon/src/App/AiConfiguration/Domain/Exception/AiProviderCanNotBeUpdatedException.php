@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Domain\Exception;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
 use App\Shared\Domain\Exception\AggregateCanNotBeUpdatedException;
 
 final class AiProviderCanNotBeUpdatedException extends AggregateCanNotBeUpdatedException

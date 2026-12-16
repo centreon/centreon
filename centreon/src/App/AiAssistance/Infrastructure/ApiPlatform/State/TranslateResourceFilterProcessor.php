@@ -27,7 +27,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\AiAssistance\Application\Command\TranslateResourceFilterCommand;
 use App\AiAssistance\Application\Command\TranslateResourceFilterResult;
-use App\AiAssistance\Infrastructure\ApiPlatform\Dto\TranslateResourceFilterInput;
+use App\AiAssistance\Infrastructure\ApiPlatform\Resource\TranslateResourceFilterInput;
 use App\AiAssistance\Infrastructure\ApiPlatform\Resource\TranslateResourceFilterResource;
 use App\Shared\Application\Command\CommandBus;
 use Psr\Log\LoggerInterface;

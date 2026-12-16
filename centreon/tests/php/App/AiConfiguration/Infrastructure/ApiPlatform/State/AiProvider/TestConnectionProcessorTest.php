@@ -23,10 +23,10 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
 use App\AiConfiguration\Domain\Llm\LlmUsage;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeLlmClient;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeLlmClientFactory;
 
@@ -168,10 +168,10 @@ final class TestConnectionProcessorTest extends AiProviderApiTestCase
             ],
         ]);
 
-        self::assertContains($response->getStatusCode(), [400, 422]);
+        self::assertSame(422, $response->getStatusCode());
     }
 
-    public function testUnknownTypeReturns400(): void
+    public function testUnknownTypeReturns422(): void
     {
         $this->login();
 
@@ -179,7 +179,7 @@ final class TestConnectionProcessorTest extends AiProviderApiTestCase
             'json' => ['type' => 'unknown', 'default_model' => 'a-model', 'api_token' => 'a-token'],
         ]);
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseStatusCodeSame(422);
     }
 
     public function testBedrockWithAnotherEndpointReturns422(): void

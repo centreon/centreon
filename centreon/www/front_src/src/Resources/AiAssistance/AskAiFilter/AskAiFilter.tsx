@@ -24,7 +24,7 @@ import { Filter } from '../../Filter/models';
 import { listingAtom, sendingAtom } from '../../Listing/listingAtoms';
 import { Resource, ResourceListing } from '../../models';
 import AnalysisDialog from '../AnalyzeResources/AnalysisDialog';
-import useAnalyzeOrExplain from '../AnalyzeResources/useAnalyzeOrExplain';
+import { useAnalyzeOrExplain } from '../AnalyzeResources/useAnalyzeOrExplain';
 import {
   askAiDialogOpenAtom,
   askAiExplainedResourceAtom,
@@ -41,9 +41,9 @@ import {
   labelAskAiUnsupported,
   labelNoResourcesToExplain
 } from '../translatedLabels';
-import useAiAvailability from '../useAiAvailability';
+import { useAiAvailability } from '../useAiAvailability';
 import { useLatestRequest } from '../useLatestRequest';
-import useAskAiFilter from './useAskAiFilter';
+import { useAskAiFilter } from './useAskAiFilter';
 
 // An explanation waiting for the listing to load the filter derived from the
 // question.
@@ -262,7 +262,6 @@ const AskAiFilter = (): JSX.Element | null => {
     <div onKeyDown={(event) => event.stopPropagation()} ref={anchorRef}>
       <IconButton
         ariaLabel={t(labelAskAi)}
-        data-testid={labelAskAi}
         disabled={isBudgetExhausted || isMutating}
         onClick={() => setIsOpen((open) => !open)}
         ref={triggerRef}
@@ -293,7 +292,7 @@ const AskAiFilter = (): JSX.Element | null => {
             <TextField
               autoFocus
               fullWidth
-              inputProps={{ 'data-testid': labelAskAiPlaceholder }}
+              inputProps={{ 'aria-label': t(labelAskAiPlaceholder) }}
               maxRows={4}
               multiline
               onChange={(event) => setPrompt(event.target.value)}
@@ -307,7 +306,6 @@ const AskAiFilter = (): JSX.Element | null => {
             </Typography>
             <div className="flex items-center justify-end gap-2">
               <Button
-                data-testid={labelAskAiApply}
                 disabled={!prompt.trim() || isMutating}
                 onClick={apply}
                 size="small"
