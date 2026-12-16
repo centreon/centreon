@@ -68,6 +68,7 @@ use App\Shared\Domain\Event\EventInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\ErrorHandler\BufferingLogger;
 use Tests\App\MonitoringConfiguration\Domain\Event\ServiceGroupEvents;
 use Tests\App\Security\Infrastructure\Double\FakeAccessGroupRepository;
 use Tests\App\Security\Infrastructure\Double\FakeResourceAccessRepository;
@@ -76,6 +77,13 @@ use Webmozart\Assert\Assert;
 
 final class ReloadAclEventHandlerTest extends TestCase
 {
+    private BufferingLogger $logger;
+
+    protected function setUp(): void
+    {
+        $this->logger = new BufferingLogger();
+    }
+
     public function testItSeedsCentreonAclAndFlagsOnlyTheCreatorsGroupsForANonAdmin(): void
     {
         $accessGroupRepository = new FakeAccessGroupRepository();
@@ -531,6 +539,30 @@ final class ReloadAclEventHandlerTest extends TestCase
         self::assertSame([], $resourceAccessRepository->grantedServiceGroupAccess);
         self::assertSame([], $accessGroupRepository->flaggedGroupIds);
         self::assertFalse($resourceAccessRepository->allResourcesFlaggedAsChanged);
+        self::assertSame([['warning', 'The new service group joined no ACL resource of its creator, who cannot see it.', ['service_group_id' => 12, 'user_id' => 9]]], $this->logger->cleanLogs());
+    }
+
+    public function testOnPremiseANonAdminWhoseGroupsHoldNoActiveResourceIsWarnedAbout(): void
+    {
+        $accessGroupRepository = new FakeAccessGroupRepository();
+        $accessGroupRepository->groupIdsByUserId[7] = [10];
+        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $resourceAccessRepository->serviceGroupJoinedResourceCount = 0;
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 7, isAdmin: false);
+
+        $handler(ServiceGroupEvents::created(id: 12, actor: TestActingUsers::restricted(7)));
+
+        self::assertSame([10], $accessGroupRepository->flaggedGroupIds);
+        self::assertSame([['warning', 'The new service group joined no ACL resource of its creator, who cannot see it.', ['service_group_id' => 12, 'user_id' => 7]]], $this->logger->cleanLogs());
+    }
+
+    public function testOnCloudANonAdminWithoutAccessGroupIsNotWarnedAbout(): void
+    {
+        $handler = $this->createHandler(new FakeAccessGroupRepository(), new FakeResourceAccessRepository(), userId: 9, isAdmin: false, isCloudPlatform: true);
+
+        $handler(ServiceGroupEvents::created(actor: TestActingUsers::restricted(9), ruleIds: [30]));
+
+        self::assertSame([], $this->logger->cleanLogs());
     }
 
     /**
@@ -662,7 +694,7 @@ final class ReloadAclEventHandlerTest extends TestCase
         $security = $this->createMock(Security::class);
         $security->method('getUser')->willReturn(new CredentialUser($credential));
 
-        return new ReloadAclEventHandler($security, $accessGroupRepository, $resourceAccessRepository, $isCloudPlatform);
+        return new ReloadAclEventHandler($security, $accessGroupRepository, $resourceAccessRepository, $this->logger, $isCloudPlatform);
     }
 
     private function createCommand(): Command

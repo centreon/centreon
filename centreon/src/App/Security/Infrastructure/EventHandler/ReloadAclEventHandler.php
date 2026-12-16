@@ -46,6 +46,7 @@ use App\Shared\Domain\Event\AggregateDeleted;
 use App\Shared\Domain\Event\AggregateDuplicated;
 use App\Shared\Domain\Event\AggregateUpdated;
 use App\Shared\Domain\Event\AsEventHandler;
+use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
@@ -81,6 +82,7 @@ final readonly class ReloadAclEventHandler
         private Security $security,
         private AccessGroupRepository $accessGroupRepository,
         private ResourceAccessRepository $resourceAccessRepository,
+        private LoggerInterface $logger,
         #[Autowire(env: 'bool:default::IS_CLOUD_PLATFORM')]
         private bool $isCloudPlatform = false,
     ) {
@@ -147,13 +149,33 @@ final readonly class ReloadAclEventHandler
 
         $accessGroupIds = $this->accessGroupRepository->findActiveGroupIdsForUser($event->actor->userId);
         if (count($accessGroupIds) === 0) {
+            if ($event instanceof ServiceGroupCreated && ! $this->isCloudPlatform) {
+                $this->warnTheCreatorCannotSeeIt($event);
+            }
+
             return;
         }
 
-        if ($event instanceof ServiceGroupCreated && ! $this->isCloudPlatform) {
-            $this->resourceAccessRepository->grantServiceGroupAccess($event->id, $accessGroupIds);
+        if (
+            $event instanceof ServiceGroupCreated
+            && ! $this->isCloudPlatform
+            && $this->resourceAccessRepository->grantServiceGroupAccess($event->id, $accessGroupIds) === 0
+        ) {
+            $this->warnTheCreatorCannotSeeIt($event);
         }
         $this->accessGroupRepository->flagGroupsAsChanged($accessGroupIds);
+    }
+
+    /**
+     * As in legacy and Core, the creation still succeeds: the creator's Access Groups hold no active ACL resource the
+     * group could join, so they cannot read the group they created.
+     */
+    private function warnTheCreatorCannotSeeIt(ServiceGroupCreated $event): void
+    {
+        $this->logger->warning('The new service group joined no ACL resource of its creator, who cannot see it.', [
+            'service_group_id' => $event->id->value,
+            'user_id' => $event->actor->userId->value,
+        ]);
     }
 
     /**

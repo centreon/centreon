@@ -63,11 +63,11 @@ final class UniqueServiceGroupNameValidatorTest extends ConstraintValidatorTestC
         $this->assertNoViolation();
     }
 
-    public function testABlankNameIsLeftToTheBounds(): void
+    public function testANameOutOfTheBoundsFailsSinceTheBoundsMustRunFirst(): void
     {
-        $this->validator->validate('   ', new UniqueServiceGroupName());
+        $this->expectException(\InvalidArgumentException::class);
 
-        $this->assertNoViolation();
+        $this->validator->validate('   ', new UniqueServiceGroupName());
     }
 
     public function testARenameIgnoresTheGroupOfTheRoute(): void

@@ -59,8 +59,6 @@ final class ServiceChoiceCriteria implements PaginableCriteria
     }
 
     /**
-     * Matches only these services.
-     *
      * @param Collection<ServiceId> $serviceIds
      */
     public function withServiceIds(Collection $serviceIds): self

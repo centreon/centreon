@@ -49,7 +49,7 @@ interface DatasetRepository
     public function findFiltersByRule(AccessGroupId $ruleId): Collection;
 
     /**
-     * The service group filters of every rule, each with its dataset, locked until the transaction ends.
+     * The service group filters of every rule, each with its dataset.
      *
      * @return Collection<DatasetFilter>
      */
@@ -64,7 +64,7 @@ interface DatasetRepository
 
     /**
      * Creates an enabled dataset of the rule, flagged for the ACL computation, that holds the service group alone
-     * through a service group filter.
+     * through a service group filter, and no image folder.
      */
     public function addServiceGroupDataset(AccessGroupId $ruleId, string $name, ServiceGroupId $serviceGroupId): DatasetId;
 

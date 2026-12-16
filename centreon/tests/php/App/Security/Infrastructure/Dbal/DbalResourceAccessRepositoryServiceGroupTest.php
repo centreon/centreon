@@ -62,11 +62,20 @@ final class DbalResourceAccessRepositoryServiceGroupTest extends KernelTestCase
         $inactive = $this->insertResource([$groupA], active: false);
         $other = $this->insertResource([$otherGroup]);
 
-        $this->repository->grantServiceGroupAccess(new ServiceGroupId($serviceGroupId), $this->ids($groupA, $groupB));
-
+        self::assertSame(2, $this->repository->grantServiceGroupAccess(new ServiceGroupId($serviceGroupId), $this->ids($groupA, $groupB)));
         self::assertSame([$shared, $ownA], $this->resourcesOf($serviceGroupId));
         self::assertNotContains($inactive, $this->resourcesOf($serviceGroupId));
         self::assertNotContains($other, $this->resourcesOf($serviceGroupId));
+    }
+
+    public function testAnAccessGroupWithoutActiveResourceGivesTheGroupNone(): void
+    {
+        $serviceGroupId = $this->insertServiceGroup();
+        $group = $this->insertAccessGroup();
+        $this->insertResource([$group], active: false);
+
+        self::assertSame(0, $this->repository->grantServiceGroupAccess(new ServiceGroupId($serviceGroupId), $this->ids($group)));
+        self::assertSame([], $this->resourcesOf($serviceGroupId));
     }
 
     public function testTheResourcesGivenTheGroupAreFlaggedForEveryAccessGroupUsingThem(): void
@@ -87,8 +96,7 @@ final class DbalResourceAccessRepositoryServiceGroupTest extends KernelTestCase
     {
         $serviceGroupId = $this->insertServiceGroup();
 
-        $this->repository->grantServiceGroupAccess(new ServiceGroupId($serviceGroupId), $this->ids());
-
+        self::assertSame(0, $this->repository->grantServiceGroupAccess(new ServiceGroupId($serviceGroupId), $this->ids()));
         self::assertSame([], $this->resourcesOf($serviceGroupId));
     }
 
