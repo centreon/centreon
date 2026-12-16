@@ -80,6 +80,13 @@ final class GraphCurveTest extends TestCase
         self::assertSame('#FF0000', $curve->areaColor?->value);
     }
 
+    public function testAFilledAreaOfARandomLineKeepsNoColour(): void
+    {
+        $curve = $this->curve(lineColor: CurveLineColor::random(new HexColor('#FF0000')), isFilled: true);
+
+        self::assertNull($curve->areaColor, 'the graphs fill it with the colour they pick');
+    }
+
     public function testAFilledAreaKeepsItsOwnColour(): void
     {
         $curve = $this->curve(lineColor: CurveLineColor::manual(new HexColor('#FF0000')), isFilled: true, areaColor: new HexColor('#00FF00'));

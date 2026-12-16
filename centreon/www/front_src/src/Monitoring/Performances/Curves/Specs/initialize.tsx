@@ -45,11 +45,15 @@ interface Props {
   createFailsWith?: 409 | 422;
   // The curves whose delete the API refuses: the default one, as it does.
   deleteRefused?: Array<number>;
+  // What the duplication answers: one copy made by default.
+  duplicateMembers?: Array<{ source_id?: number; status: number }>;
   // Read and write access to the page.
   hasWriteAccess?: boolean;
   isAdmin?: boolean;
   isEmpty?: boolean;
   listFails?: boolean;
+  // The edit refused with this status and `refusedMessage`.
+  patchFailsWith?: 409 | 500;
 }
 
 export const refusedMessage = 'A curve named Traffic in already exists here';
@@ -58,10 +62,12 @@ export const deleteRefusedMessage = 'The default curve cannot be deleted';
 const initialize = ({
   createFailsWith,
   deleteRefused = [1],
+  duplicateMembers = [{ status: 204 }],
   hasWriteAccess = true,
   isAdmin = false,
   isEmpty = false,
-  listFails = false
+  listFails = false,
+  patchFailsWith
 }: Props = {}): RenderResult => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
@@ -103,7 +109,13 @@ const initialize = ({
     interceptRequest(
       Method.PATCH,
       `**${getCurveEndpoint({ id: curve.id })}`,
-      () => HttpResponse.json(curve),
+      () =>
+        patchFailsWith
+          ? HttpResponse.json(
+              { code: patchFailsWith, message: refusedMessage },
+              { status: patchFailsWith }
+            )
+          : HttpResponse.json(curve),
       `patchCurve${curve.id}`
     );
 
@@ -139,8 +151,8 @@ const initialize = ({
     path: `**${duplicateCurvesEndpoint}`,
     response: {
       '@type': 'Collection',
-      member: [{ status: 204 }],
-      totalItems: 1
+      member: duplicateMembers,
+      totalItems: duplicateMembers.length
     }
   });
 

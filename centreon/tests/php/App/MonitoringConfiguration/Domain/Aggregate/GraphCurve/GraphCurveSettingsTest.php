@@ -88,11 +88,11 @@ final class GraphCurveSettingsTest extends TestCase
 
     public function testTheTransparencyIsAPercentage(): void
     {
-        self::assertSame(0, (new Transparency(0))->value);
+        self::assertSame(1, (new Transparency(1))->value);
         self::assertSame(100, (new Transparency(100))->value);
         self::assertSame(80, Transparency::default()->value);
         self::assertEqualsWithDelta(0.2, Transparency::default()->opacity(), 0.0001);
-        self::assertSame(1.0, (new Transparency(0))->opacity());
+        self::assertEqualsWithDelta(0.99, (new Transparency(1))->opacity(), 0.0001);
     }
 
     /**
@@ -101,6 +101,8 @@ final class GraphCurveSettingsTest extends TestCase
     public static function invalidTransparencies(): iterable
     {
         yield 'negative' => [-1];
+
+        yield 'zero, which the graphs read as no setting' => [0];
 
         yield 'above 100' => [101];
     }

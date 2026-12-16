@@ -67,7 +67,7 @@ final class DuplicateGraphCurvesProcessorTest extends ApiTestCase
             $copyIds[] = (int) basename($copy['graph_curve']);
         }
         self::assertSame(
-            ['status' => 404, 'message' => 'Graph curve with ID 999999999 not found'],
+            ['status' => 404, 'message' => 'Graph curve with ID 999999999 not found', 'source_id' => 999_999_999],
             $this->withoutJsonLdKeys($member[2]),
         );
 
@@ -75,6 +75,36 @@ final class DuplicateGraphCurvesProcessorTest extends ApiTestCase
         self::assertSame(["{$this->tag} rta_2", "{$this->tag} rta_3"], array_column($copies, 'name'));
         self::assertSame([3, 3], array_column($copies, 'ds_tickness'), 'a copy keeps the settings the API does not expose');
         self::assertSame(['0', '0'], array_column($copies, 'default_tpl1'));
+    }
+
+    public function testACopyOfTheDefaultCurveIsNotTheDefault(): void
+    {
+        $defaultId = $this->defaultCurveId();
+        $this->login();
+
+        $body = $this->request('POST', self::URI, ['json' => ['ids' => [$defaultId]]])->toArray();
+
+        self::assertResponseStatusCodeSame(200);
+        $member = $body['member'];
+        Assert::isList($member);
+        Assert::isArray($member[0]);
+        Assert::string($member[0]['graph_curve']);
+        self::assertSame('0', $this->storedCurve((int) basename($member[0]['graph_curve']))['default_tpl1']);
+        self::assertSame($defaultId, $this->defaultCurveId());
+    }
+
+    public function testACurveWhoseCopiesWouldHaveATooLongNameIsNotCopied(): void
+    {
+        $id = $this->insertCurve(str_pad("{$this->tag} ", 255, 'x'), ['ds_name' => "{$this->tag}_long"]);
+        $this->login();
+
+        $body = $this->request('POST', self::URI, ['json' => ['ids' => [$id]]])->toArray();
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame(
+            [['status' => 422, 'message' => "The copies of the graph curve with ID {$id} would have a name longer than 255 characters", 'source_id' => $id]],
+            $this->withoutJsonLdKeys($body['member']),
+        );
     }
 
     public function testInvalidValuesAreReportedPerField(): void

@@ -26,11 +26,12 @@ namespace App\MonitoringConfiguration\Domain\Aggregate\GraphCurve;
 use Webmozart\Assert\Assert;
 
 /**
- * The transparency of the filled area, in percent: 0 is opaque, 100 is invisible.
+ * The transparency of the filled area, in percent, up to 100 for an invisible area. There is no 0: the graphs read
+ * it as no setting and fall back to their default.
  */
 final readonly class Transparency
 {
-    public const MIN = 0;
+    public const MIN = 1;
     public const MAX = 100;
     public const DEFAULT = 80;
 

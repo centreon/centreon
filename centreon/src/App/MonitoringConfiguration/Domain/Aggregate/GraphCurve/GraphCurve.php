@@ -39,7 +39,10 @@ final class GraphCurve extends AggregateRoot
     /** Always null on the default curve: the graphs print the metric name in its place. */
     public readonly ?GraphCurveLegend $legend;
 
-    /** The line colour when the area is filled without a colour of its own, as legacy stores it. */
+    /**
+     * A filled area without a colour of its own takes the manual line colour, as legacy stores it. A random line
+     * leaves it empty: the graphs then fill it with the colour they picked.
+     */
     public readonly ?HexColor $areaColor;
 
     /**
@@ -66,7 +69,9 @@ final class GraphCurve extends AggregateRoot
         parent::__construct($id);
 
         $this->legend = $isDefault ? null : $legend;
-        $this->areaColor = $isFilled && ! $areaColor instanceof HexColor ? $lineColor->color : $areaColor;
+        $this->areaColor = $isFilled && ! $areaColor instanceof HexColor && $lineColor->isManual()
+            ? $lineColor->color
+            : $areaColor;
     }
 
     public function isGlobal(): bool

@@ -1,11 +1,22 @@
-import { waitForRequest } from '@test-setup/api';
+import { getRequestCalls, waitForRequest } from '@test-setup/api';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { listingDataTestIds } from '../../../../Configuration/ConfigurationBase/Listing/dataTestIds';
-import { labelDelete } from '../../../../Configuration/ConfigurationBase/translatedLabels';
+import {
+  labelDelete,
+  labelDuplicate
+} from '../../../../Configuration/ConfigurationBase/translatedLabels';
 import { labelDefaultCurveChanged } from '../translatedLabels';
-import initialize, { initializeListing } from './initialize';
+import initialize, { initializeListing, refusedMessage } from './initialize';
+
+const openMassiveAction = async (label: string): Promise<void> => {
+  await userEvent.click(screen.getByTestId(listingDataTestIds.moreActions));
+
+  const menu = (await screen.findAllByRole('menu')).at(-1) as HTMLElement;
+
+  await userEvent.click(within(menu).getByText(label));
+};
 
 export default () => {
   describe('Actions: ', () => {
@@ -66,24 +77,82 @@ export default () => {
       expect(await screen.findByText(labelDefaultCurveChanged)).toBeVisible();
     });
 
-    it('deletes a selection one curve at a time, naming the one refused', async () => {
+    it('leaves the default curve out of a selection', async () => {
       await initializeListing();
 
       await userEvent.click(screen.getByLabelText('Select all'));
-      await userEvent.click(screen.getByTestId(listingDataTestIds.moreActions));
-
-      const menu = (await screen.findAllByRole('menu')).at(-1) as HTMLElement;
-
-      await userEvent.click(within(menu).getByText(labelDelete));
+      await openMassiveAction(labelDelete);
       await userEvent.click(await screen.findByTestId('confirm'));
 
-      await waitForRequest('@deleteCurve1');
+      await waitForRequest('@deleteCurve2');
+      await waitForRequest('@deleteCurve3');
+
+      expect(getRequestCalls('@deleteCurve1')).toHaveLength(0);
+      expect(await screen.findByText('Curves deleted')).toBeVisible();
+    });
+
+    it('deletes a selection one curve at a time, naming the one refused', async () => {
+      // Made the default by someone else since the listing was read.
+      await initializeListing({ deleteRefused: [3] });
+
+      await userEvent.click(screen.getByLabelText('Select all'));
+      await openMassiveAction(labelDelete);
+      await userEvent.click(await screen.findByTestId('confirm'));
+
       await waitForRequest('@deleteCurve2');
       await waitForRequest('@deleteCurve3');
 
       expect(
-        await screen.findByText('Failed to delete: Fallback')
+        await screen.findByText('Failed to delete: Packet loss')
       ).toBeVisible();
+    });
+
+    it('reports a duplication the API refused', async () => {
+      await initializeListing({
+        duplicateMembers: [{ source_id: 2, status: 404 }]
+      });
+
+      await userEvent.click(
+        screen.getByTestId(listingDataTestIds.row.duplicate(2))
+      );
+      await userEvent.click(await screen.findByTestId('confirm'));
+
+      await waitForRequest('@duplicateCurves');
+
+      expect(
+        await screen.findByText('Failed to duplicate the curve')
+      ).toBeVisible();
+      expect(screen.queryByText('Curve duplicated')).not.toBeInTheDocument();
+    });
+
+    it('names the curve a selection could not duplicate', async () => {
+      await initializeListing({
+        duplicateMembers: [{ status: 204 }, { source_id: 3, status: 422 }]
+      });
+
+      await userEvent.click(screen.getByLabelText('Select all'));
+      await openMassiveAction(labelDuplicate);
+      await userEvent.click(await screen.findByTestId('confirm'));
+
+      const { request } = await waitForRequest('@duplicateCurves');
+
+      expect(request.body).toEqual({ ids: [2, 3], nb_duplicates: 1 });
+      expect(
+        await screen.findByText('Failed to duplicate: Packet loss')
+      ).toBeVisible();
+    });
+
+    it('reports a default the API could not change', async () => {
+      await initializeListing({ patchFailsWith: 500 });
+
+      await userEvent.click(screen.getByTestId('make-default_3'));
+
+      await waitForRequest('@patchCurve3');
+
+      expect(await screen.findByText(refusedMessage)).toBeVisible();
+      expect(
+        screen.queryByText(labelDefaultCurveChanged)
+      ).not.toBeInTheDocument();
     });
 
     it('reports a listing the API could not serve', async () => {

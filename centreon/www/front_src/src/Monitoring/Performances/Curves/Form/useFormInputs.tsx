@@ -240,7 +240,7 @@ const getAppearanceInputs = (t: TFunction): Array<InputPropsWithoutGroup> => [
                   required: true,
                   text: {
                     endAdornment: <span>%</span>,
-                    min: 0,
+                    min: 1,
                     type: 'number'
                   },
                   type: InputType.Text

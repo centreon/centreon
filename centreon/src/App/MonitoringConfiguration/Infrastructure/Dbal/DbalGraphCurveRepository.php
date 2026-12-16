@@ -177,17 +177,37 @@ final readonly class DbalGraphCurveRepository extends DbalRepository implements 
         );
     }
 
-    public function findDefaultsForUpdate(): Collection
+    public function withdrawDefault(): void
     {
-        $qb = $this->selectCurves();
-        $qb->where($qb->expr()->eq('gct.default_tpl1', $qb->createNamedParameter('1')))
-            ->orderBy('gct.compo_id')
+        // An UPDATE reads the latest committed rows and locks those it changes: a concurrent change of the default
+        // waits for this transaction, then withdraws the default it made.
+        $qb = $this->connection->createQueryBuilder();
+        $qb->update(self::TABLE_NAME)
+            ->set('default_tpl1', $qb->createNamedParameter('0'))
+            ->where($qb->expr()->eq('default_tpl1', $qb->createNamedParameter('1')))
+            ->executeStatement();
+    }
+
+    public function makeDefault(GraphCurveId $id): void
+    {
+        // Locked first, so that the current default is not withdrawn for a curve deleted in the meantime.
+        $lock = $this->connection->createQueryBuilder();
+        $lock->select('gct.compo_id')
+            ->from(self::TABLE_NAME, 'gct')
+            ->where($lock->expr()->eq('gct.compo_id', $lock->createNamedParameter($id->value, ParameterType::INTEGER)))
             ->forUpdate();
+        if ($lock->executeQuery()->fetchOne() === false) {
+            throw new GraphCurveNotFoundException(['id' => $id->value], 'Graph curve not found');
+        }
 
-        /** @var list<RowTypeAlias> $rows */
-        $rows = $qb->executeQuery()->fetchAllAssociative();
-
-        return $this->createCurves($rows);
+        // A single UPDATE, which waits for a concurrent change of the default, then withdraws the default it made.
+        $qb = $this->connection->createQueryBuilder();
+        $isNewDefault = $qb->expr()->eq('compo_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER));
+        $qb->update(self::TABLE_NAME)
+            ->set('default_tpl1', sprintf("CASE WHEN %s THEN '1' ELSE '0' END", $isNewDefault))
+            ->set('ds_legend', sprintf('CASE WHEN %s THEN NULL ELSE ds_legend END', $isNewDefault))
+            ->where($qb->expr()->or($isNewDefault, $qb->expr()->eq('default_tpl1', $qb->createNamedParameter('1'))))
+            ->executeStatement();
     }
 
     public function isNameUsed(GraphCurveName $name, ?HostServicePair $service, ?GraphCurveId $excludingId = null): bool
@@ -243,21 +263,31 @@ final readonly class DbalGraphCurveRepository extends DbalRepository implements 
 
     public function update(GraphCurve $curve): void
     {
+        $columns = $this->exposedColumns($curve);
+        unset($columns['default_tpl1']);
+
         $qb = $this->connection->createQueryBuilder();
         $qb->update(self::TABLE_NAME);
-        foreach ($this->exposedColumns($curve) as $column => $value) {
-            $qb->set($column, $qb->createNamedParameter($value, is_int($value) ? ParameterType::INTEGER : ParameterType::STRING));
+        foreach ($columns as $column => $value) {
+            $parameter = $qb->createNamedParameter($value, is_int($value) ? ParameterType::INTEGER : ParameterType::STRING);
+            $qb->set($column, $column === 'ds_legend' ? sprintf("CASE WHEN default_tpl1 = '1' THEN NULL ELSE %s END", $parameter) : $parameter);
         }
         $qb->where($qb->expr()->eq('compo_id', $qb->createNamedParameter($curve->id()->value, ParameterType::INTEGER)))
             ->executeStatement();
     }
 
-    public function delete(GraphCurve $curve): void
+    public function delete(GraphCurve $curve): bool
     {
         $qb = $this->connection->createQueryBuilder();
-        $qb->delete(self::TABLE_NAME)
+        $deleted = $qb->delete(self::TABLE_NAME)
             ->where($qb->expr()->eq('compo_id', $qb->createNamedParameter($curve->id()->value, ParameterType::INTEGER)))
+            ->andWhere($qb->expr()->or(
+                $qb->expr()->isNull('default_tpl1'),
+                $qb->expr()->neq('default_tpl1', $qb->createNamedParameter('1')),
+            ))
             ->executeStatement();
+
+        return $deleted > 0;
     }
 
     private function selectCurves(): QueryBuilder

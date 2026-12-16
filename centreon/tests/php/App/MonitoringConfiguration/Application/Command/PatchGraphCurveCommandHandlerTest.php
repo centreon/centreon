@@ -25,7 +25,6 @@ namespace Tests\App\MonitoringConfiguration\Application\Command;
 
 use App\MonitoringConfiguration\Application\Command\PatchGraphCurveCommand;
 use App\MonitoringConfiguration\Application\Command\PatchGraphCurveCommandHandler;
-use App\MonitoringConfiguration\Application\Service\GraphCurveDefaultSwitcher;
 use App\MonitoringConfiguration\Application\Service\GraphCurveServiceChecker;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\CurveColorModeEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\CurveLineColor;
@@ -80,7 +79,6 @@ final class PatchGraphCurveCommandHandlerTest extends TestCase
         $this->handler = new PatchGraphCurveCommandHandler(
             $this->repository,
             new GraphCurveServiceChecker($this->services),
-            new GraphCurveDefaultSwitcher($this->repository),
         );
     }
 
@@ -101,14 +99,14 @@ final class PatchGraphCurveCommandHandlerTest extends TestCase
             isStacked: true,
         ));
 
-        self::assertSame($curve, $this->repository->curves[self::CURVE_ID]);
+        self::assertEquals($curve, $this->repository->curves[self::CURVE_ID]);
         self::assertSame('rta', $curve->name->value);
         self::assertNull($curve->legend);
         self::assertSame(5, $curve->transparency->value);
         self::assertTrue($curve->isStacked);
         self::assertSame('#FF0000', $curve->lineColor->color?->value);
         self::assertSame('note', $curve->comment?->value);
-        self::assertSame(0, $this->repository->defaultLocks);
+        self::assertSame(0, $this->repository->defaultChanges);
     }
 
     public function testMovingTheCurveToAServiceChecksItsAccess(): void
@@ -199,7 +197,7 @@ final class PatchGraphCurveCommandHandlerTest extends TestCase
 
         self::assertTrue($this->repository->curves[self::DEFAULT_ID]->isDefault);
         self::assertFalse($this->repository->curves[self::CURVE_ID]->isDefault);
-        self::assertSame(0, $this->repository->defaultLocks);
+        self::assertSame(0, $this->repository->defaultChanges);
     }
 
     public function testMakingACurveTheDefaultWithdrawsThePreviousOne(): void
@@ -209,7 +207,41 @@ final class PatchGraphCurveCommandHandlerTest extends TestCase
         self::assertTrue($curve->isDefault);
         self::assertNull($curve->legend);
         self::assertFalse($this->repository->curves[self::DEFAULT_ID]->isDefault);
-        self::assertSame([self::DEFAULT_ID, self::CURVE_ID], $this->repository->updatedIds);
+        self::assertSame(1, $this->repository->defaultChanges);
+    }
+
+    public function testAnEditReadsBackADefaultMadeSinceTheCurveWasRead(): void
+    {
+        $this->repository->makeDefault(new GraphCurveId(self::CURVE_ID));
+
+        $curve = ($this->handler)(new PatchGraphCurveCommand(
+            id: new GraphCurveId(self::CURVE_ID),
+            actor: TestActingUsers::unrestricted(),
+            legend: new GraphCurveLegend('Ignored'),
+        ));
+
+        self::assertTrue($curve->isDefault);
+        self::assertNull($curve->legend);
+    }
+
+    public function testSwitchingToARandomLineKeepsTheManualColourForTheWayBack(): void
+    {
+        ($this->handler)(new PatchGraphCurveCommand(
+            id: new GraphCurveId(self::CURVE_ID),
+            actor: TestActingUsers::unrestricted(),
+            colorMode: CurveColorModeEnum::Random,
+            isFilled: true,
+        ));
+        self::assertNull($this->repository->curves[self::CURVE_ID]->areaColor, 'the graphs fill the area with the colour they pick');
+
+        $curve = ($this->handler)(new PatchGraphCurveCommand(
+            id: new GraphCurveId(self::CURVE_ID),
+            actor: TestActingUsers::unrestricted(),
+            colorMode: CurveColorModeEnum::Manual,
+        ));
+
+        self::assertTrue($curve->lineColor->isManual());
+        self::assertSame('#FF0000', $curve->lineColor->color?->value);
     }
 
     public function testTheLegendOfTheDefaultCurveStaysEmpty(): void
@@ -252,10 +284,10 @@ final class PatchGraphCurveCommandHandlerTest extends TestCase
             id: $copy->id(),
             actor: TestActingUsers::unrestricted(),
             metricName: new GraphCurveMetricName('rta'),
-            transparency: new Transparency(0),
+            transparency: new Transparency(1),
         ));
 
-        self::assertSame(0, $edited->transparency->value);
+        self::assertSame(1, $edited->transparency->value);
     }
 
     public function testMovingToAScopeWhereTheNameIsTakenIsRejected(): void

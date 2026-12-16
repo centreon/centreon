@@ -23,7 +23,6 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Application\Command;
 
-use App\MonitoringConfiguration\Application\Service\GraphCurveDefaultSwitcher;
 use App\MonitoringConfiguration\Application\Service\GraphCurveServiceChecker;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\CurveColorModeEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\CurveLineColor;
@@ -44,7 +43,6 @@ final readonly class PatchGraphCurveCommandHandler
     public function __construct(
         private GraphCurveRepository $repository,
         private GraphCurveServiceChecker $serviceChecker,
-        private GraphCurveDefaultSwitcher $defaultSwitcher,
     ) {
     }
 
@@ -104,13 +102,13 @@ final readonly class PatchGraphCurveCommandHandler
             throw GraphCurveAlreadyExistsException::withMetricName($updated->metricName->value);
         }
 
-        if ($isDefault && ! $curve->isDefault) {
-            $this->defaultSwitcher->withdrawCurrentDefaults($curve->id());
-            $updated = $updated->makeDefault();
-        }
-
         $this->repository->update($updated);
 
-        return $updated;
+        if ($isDefault && ! $curve->isDefault) {
+            $this->repository->makeDefault($curve->id());
+        }
+
+        // Read back: the default flag, and with it the legend, may have changed since the curve was read.
+        return $this->repository->getById($curve->id());
     }
 }

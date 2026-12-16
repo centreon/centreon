@@ -48,7 +48,8 @@ final class FakeGraphCurveRepository implements GraphCurveRepository
     /** @var list<int> ids of the curves written by update(), in call order */
     public array $updatedIds = [];
 
-    public int $defaultLocks = 0;
+    /** How many times the default was withdrawn or switched */
+    public int $defaultChanges = 0;
 
     private int $nextId = 1;
 
@@ -85,14 +86,21 @@ final class FakeGraphCurveRepository implements GraphCurveRepository
         return new Collection(array_values($this->curves), GraphCurve::class);
     }
 
-    public function findDefaultsForUpdate(): Collection
+    public function withdrawDefault(): void
     {
-        $this->defaultLocks++;
+        $this->defaultChanges++;
+        foreach ($this->curves as $id => $curve) {
+            if ($curve->isDefault) {
+                $this->curves[$id] = $curve->withdrawDefault();
+            }
+        }
+    }
 
-        return new Collection(
-            array_values(array_filter($this->curves, static fn (GraphCurve $curve): bool => $curve->isDefault)),
-            GraphCurve::class,
-        );
+    public function makeDefault(GraphCurveId $id): void
+    {
+        $newDefault = $this->getById($id);
+        $this->withdrawDefault();
+        $this->curves[$id->value] = $newDefault->makeDefault();
     }
 
     public function isNameUsed(GraphCurveName $name, ?HostServicePair $service, ?GraphCurveId $excludingId = null): bool
@@ -119,14 +127,20 @@ final class FakeGraphCurveRepository implements GraphCurveRepository
 
     public function update(GraphCurve $curve): void
     {
-        $this->getById($curve->id());
-        $this->curves[$curve->id()->value] = $curve;
+        $stored = $this->getById($curve->id());
+        // the stored default flag is kept, as the database does
+        $this->curves[$curve->id()->value] = $stored->isDefault ? $curve->makeDefault() : $curve->withdrawDefault();
         $this->updatedIds[] = $curve->id()->value;
     }
 
-    public function delete(GraphCurve $curve): void
+    public function delete(GraphCurve $curve): bool
     {
+        if (($this->curves[$curve->id()->value] ?? null)?->isDefault) {
+            return false;
+        }
         unset($this->curves[$curve->id()->value]);
+
+        return true;
     }
 
     /**

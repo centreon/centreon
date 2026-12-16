@@ -111,6 +111,32 @@ final class GraphCurveTextsTest extends TestCase
         self::assertFalse((new GraphCurveMetricName('traffic_in'))->hasWildcard());
     }
 
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function metricPatterns(): iterable
+    {
+        yield 'a plain name' => ['traffic_in', true];
+
+        yield 'a wildcard' => ['disk_*_used', true];
+
+        yield 'a slash' => ['/var', true];
+
+        yield 'an escaped bracket' => ['disk\[1\]', true];
+
+        yield 'an unclosed bracket' => ['disk[1', false];
+
+        yield 'an unclosed group' => ['used(', false];
+
+        yield 'a quantifier with nothing to repeat' => ['+used', false];
+    }
+
+    #[DataProvider('metricPatterns')]
+    public function testItTellsWhetherTheGraphsCanReadAMetricName(string $value, bool $isReadable): void
+    {
+        self::assertSame($isReadable, GraphCurveMetricName::isReadableByTheGraphs($value));
+    }
+
     public function testACommentKeepsLineBreaksAndMarkup(): void
     {
         self::assertSame("First line\n<second>", (new GraphCurveComment("First line\n<second>"))->value);
@@ -126,6 +152,8 @@ final class GraphCurveTextsTest extends TestCase
         yield 'blank' => [" \n "];
 
         yield 'too long' => [str_repeat('a', GraphCurveComment::MAX_LENGTH + 1)];
+
+        yield 'too many bytes' => [str_repeat('é', intdiv(GraphCurveComment::MAX_LENGTH, 2) + 1)];
     }
 
     #[DataProvider('invalidComments')]
