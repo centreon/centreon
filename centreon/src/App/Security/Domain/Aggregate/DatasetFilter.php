@@ -25,7 +25,8 @@ namespace App\Security\Domain\Aggregate;
 
 /**
  * A filter of a Cloud dataset: the resources of one type a resource access rule grants through that dataset.
- * Its resource ids are stored as a comma-separated list.
+ * Its resource ids are stored as a comma-separated list. The filters of a dataset form a hierarchy: a filter under
+ * another narrows the resources of its parent.
  */
 final readonly class DatasetFilter
 {
@@ -38,12 +39,18 @@ final readonly class DatasetFilter
         public AccessGroupId $ruleId,
         public ?string $type,
         public ?string $resourceIds,
+        public ?DatasetFilterId $parentId,
     ) {
     }
 
     public function isOnServiceGroups(): bool
     {
         return $this->type === self::SERVICE_GROUP_TYPE;
+    }
+
+    public function isUnder(self $filter): bool
+    {
+        return $this->parentId?->value === $filter->id->value;
     }
 
     /**

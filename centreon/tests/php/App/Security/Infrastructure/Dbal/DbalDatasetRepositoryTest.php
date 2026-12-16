@@ -99,9 +99,9 @@ final class DbalDatasetRepositoryTest extends KernelTestCase
 
         self::assertSame(
             [
-                [$parentFilterId, $newerDatasetId, null, $ruleId, 'hostgroup', '1'],
-                [$childFilterId, $newerDatasetId, null, $ruleId, 'host', null],
-                [$olderFilterId, $olderDatasetId, 'dataset_for_rule_x_1', $ruleId, 'servicegroup', '3,4'],
+                [$parentFilterId, $newerDatasetId, null, $ruleId, 'hostgroup', '1', null],
+                [$childFilterId, $newerDatasetId, null, $ruleId, 'host', null, $parentFilterId],
+                [$olderFilterId, $olderDatasetId, 'dataset_for_rule_x_1', $ruleId, 'servicegroup', '3,4', null],
             ],
             $this->describe($filters->toArray()),
         );
@@ -126,8 +126,8 @@ final class DbalDatasetRepositoryTest extends KernelTestCase
 
         self::assertSame(
             [
-                [$childFilterId, $datasetId, 'dataset_for_rule_x_1', $ruleId, 'servicegroup', '3'],
-                [$otherFilterId, $otherDatasetId, null, $otherRuleId, 'servicegroup', ''],
+                [$childFilterId, $datasetId, 'dataset_for_rule_x_1', $ruleId, 'servicegroup', '3', $parentFilterId],
+                [$otherFilterId, $otherDatasetId, null, $otherRuleId, 'servicegroup', '', null],
             ],
             $this->describe($filters),
         );
@@ -241,6 +241,7 @@ final class DbalDatasetRepositoryTest extends KernelTestCase
                 $filter->ruleId->value,
                 $filter->type,
                 $filter->resourceIds,
+                $filter->parentId?->value,
             ],
             $filters,
         ));

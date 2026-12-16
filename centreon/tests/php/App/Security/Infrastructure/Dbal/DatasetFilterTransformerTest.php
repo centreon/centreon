@@ -37,11 +37,12 @@ final class DatasetFilterTransformerTest extends TestCase
             'acl_group_id' => '5',
             'type' => 'servicegroup',
             'resource_ids' => '3,4',
+            'parent_id' => '6',
         ]);
 
         self::assertSame(
-            [8, 21, 'dataset_for_rule_5_2', 5, 'servicegroup', '3,4'],
-            [$filter->id->value, $filter->datasetId->value, $filter->datasetName, $filter->ruleId->value, $filter->type, $filter->resourceIds],
+            [8, 21, 'dataset_for_rule_5_2', 5, 'servicegroup', '3,4', 6],
+            [$filter->id->value, $filter->datasetId->value, $filter->datasetName, $filter->ruleId->value, $filter->type, $filter->resourceIds, $filter->parentId?->value],
         );
     }
 
@@ -54,8 +55,9 @@ final class DatasetFilterTransformerTest extends TestCase
             'acl_group_id' => 5,
             'type' => null,
             'resource_ids' => null,
+            'parent_id' => null,
         ]);
 
-        self::assertSame([null, null, null], [$filter->datasetName, $filter->type, $filter->resourceIds]);
+        self::assertSame([null, null, null, null], [$filter->datasetName, $filter->type, $filter->resourceIds, $filter->parentId]);
     }
 }
