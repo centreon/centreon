@@ -48,6 +48,7 @@ final readonly class DatasetFilterTransformer implements TransformerInterface
             ruleId: new AccessGroupId((int) $from['acl_group_id']),
             type: $from['type'],
             resourceIds: $from['resource_ids'],
+            parentId: $from['parent_id'] === null ? null : new DatasetFilterId((int) $from['parent_id']),
         );
     }
 }
