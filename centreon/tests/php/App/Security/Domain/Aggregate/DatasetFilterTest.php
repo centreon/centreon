@@ -116,8 +116,27 @@ final class DatasetFilterTest extends TestCase
         self::assertSame($expected, $this->filter(resourceIds: $stored)->resourceIdsWithout(7));
     }
 
-    private function filter(?string $type = 'servicegroup', ?string $resourceIds = '3'): DatasetFilter
+    public function testAFilterIsUnderItsParentOnly(): void
     {
-        return new DatasetFilter(new DatasetFilterId(1), new DatasetId(2), 'dataset_for_rule_5_1', new AccessGroupId(5), $type, $resourceIds);
+        $parent = $this->filter(id: 1);
+        $child = $this->filter(id: 2, parentId: 1);
+
+        self::assertTrue($child->isUnder($parent));
+        self::assertFalse($parent->isUnder($child));
+        self::assertFalse($this->filter(id: 3, parentId: 2)->isUnder($parent));
+        self::assertFalse($this->filter(id: 4)->isUnder($parent));
+    }
+
+    private function filter(?string $type = 'servicegroup', ?string $resourceIds = '3', int $id = 1, ?int $parentId = null): DatasetFilter
+    {
+        return new DatasetFilter(
+            new DatasetFilterId($id),
+            new DatasetId(2),
+            'dataset_for_rule_5_1',
+            new AccessGroupId(5),
+            $type,
+            $resourceIds,
+            $parentId === null ? null : new DatasetFilterId($parentId),
+        );
     }
 }

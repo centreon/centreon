@@ -46,8 +46,10 @@ final readonly class ServiceGroupRulesLinker
 
     /**
      * The group leaves every dataset and the service group filters of the rules it is no longer given to, then joins,
-     * for each rule, the service group filter of the rule's highest dataset holding one, or a new dataset of its own.
-     * A filter granting every service group is never changed.
+     * for each rule, the service group filter of the rule's highest dataset holding one with no filter under it, or a
+     * new dataset of its own. A filter with a filter under it is never joined: its dataset may store only the links of
+     * the level under it (a service group filter narrowed to services), and a link of the group would then grant all
+     * its services, beyond what the rule reads. A filter granting every service group is never changed.
      *
      * @param Collection<AccessGroupId> $ruleIds
      */
@@ -64,7 +66,10 @@ final readonly class ServiceGroupRulesLinker
 
         foreach ($ruleIds as $ruleId) {
             $filters = array_values($this->datasetRepository->findFiltersByRule($ruleId)->toArray());
-            $serviceGroupFilter = array_find($filters, static fn (DatasetFilter $filter): bool => $filter->isOnServiceGroups());
+            $serviceGroupFilter = array_find(
+                $filters,
+                static fn (DatasetFilter $filter): bool => $filter->isOnServiceGroups() && ! self::hasFilterUnder($filter, $filters),
+            );
 
             if ($serviceGroupFilter === null) {
                 $this->datasetRepository->addServiceGroupDataset($ruleId, $this->nextDatasetName($ruleId, $filters[0] ?? null), $serviceGroupId);
@@ -118,6 +123,14 @@ final readonly class ServiceGroupRulesLinker
                 $this->datasetRepository->deleteDataset($filter->datasetId);
             }
         }
+    }
+
+    /**
+     * @param list<DatasetFilter> $filters
+     */
+    private static function hasFilterUnder(DatasetFilter $filter, array $filters): bool
+    {
+        return array_any($filters, static fn (DatasetFilter $other): bool => $other->isUnder($filter));
     }
 
     private function isTheOnlyFilterOfItsDataset(DatasetFilter $filter): bool

@@ -45,6 +45,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *     acl_group_id: int|string,
  *     type: ?string,
  *     resource_ids: ?string,
+ *     parent_id: int|string|null,
  * }
  */
 final readonly class DbalDatasetRepository extends DbalRepository implements DatasetRepository
@@ -169,7 +170,7 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
     private function filtersQuery(): QueryBuilder
     {
         return $this->connection->createQueryBuilder()
-            ->select('df.id', 'df.acl_resource_id', 'ar.acl_res_name', 'df.acl_group_id', 'df.type', 'df.resource_ids')
+            ->select('df.id', 'df.acl_resource_id', 'ar.acl_res_name', 'df.acl_group_id', 'df.type', 'df.resource_ids', 'df.parent_id')
             ->from('dataset_filters', 'df')
             ->innerJoin('df', 'acl_resources', 'ar', 'ar.acl_res_id = df.acl_resource_id');
     }

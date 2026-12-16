@@ -36,7 +36,7 @@ final class FakeDatasetRepository implements DatasetRepository
     /** @var array<int, array{name: ?string, ruleId: int}> by dataset id */
     public array $datasets = [];
 
-    /** @var array<int, array{datasetId: int, ruleId: int, type: ?string, resourceIds: ?string}> by filter id */
+    /** @var array<int, array{datasetId: int, ruleId: int, type: ?string, resourceIds: ?string, parentId: ?int}> by filter id */
     public array $filters = [];
 
     /** @var list<array{int, int}> (dataset id, service group id) pairs, in insertion order */
@@ -50,7 +50,7 @@ final class FakeDatasetRepository implements DatasetRepository
         return $datasetId;
     }
 
-    public function seedFilter(int $datasetId, ?string $type, ?string $resourceIds): int
+    public function seedFilter(int $datasetId, ?string $type, ?string $resourceIds, ?int $parentId = null): int
     {
         $filterId = $this->filters === [] ? 500 : max(array_keys($this->filters)) + 1;
         $this->filters[$filterId] = [
@@ -58,6 +58,7 @@ final class FakeDatasetRepository implements DatasetRepository
             'ruleId' => $this->datasets[$datasetId]['ruleId'],
             'type' => $type,
             'resourceIds' => $resourceIds,
+            'parentId' => $parentId,
         ];
 
         return $filterId;
@@ -120,7 +121,7 @@ final class FakeDatasetRepository implements DatasetRepository
     }
 
     /**
-     * @param array<int, array{datasetId: int, ruleId: int, type: ?string, resourceIds: ?string}> $filters by filter id
+     * @param array<int, array{datasetId: int, ruleId: int, type: ?string, resourceIds: ?string, parentId: ?int}> $filters by filter id
      *
      * @return Collection<DatasetFilter>
      */
@@ -135,6 +136,7 @@ final class FakeDatasetRepository implements DatasetRepository
                 new AccessGroupId($filter['ruleId']),
                 $filter['type'],
                 $filter['resourceIds'],
+                $filter['parentId'] === null ? null : new DatasetFilterId($filter['parentId']),
             );
         }
 
