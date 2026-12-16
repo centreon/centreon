@@ -9,10 +9,10 @@ import { useTranslation } from 'react-i18next';
 import { Resource } from '../../models';
 import { AiResult } from '../models';
 import { labelAiBudgetExhausted, labelExplain } from '../translatedLabels';
-import useAiAvailability from '../useAiAvailability';
+import { useAiAvailability } from '../useAiAvailability';
 import { useLatestRequest } from '../useLatestRequest';
 import AnalysisDialog from './AnalysisDialog';
-import useAnalyzeOrExplain from './useAnalyzeOrExplain';
+import { useAnalyzeOrExplain } from './useAnalyzeOrExplain';
 
 interface Props {
   displayCondensed?: boolean;
@@ -66,7 +66,6 @@ const AnalyzeResources = ({
       {displayCondensed ? (
         <IconButton
           ariaLabel={t(labelExplain)}
-          data-testid={labelExplain}
           disabled={isBudgetExhausted}
           onClick={openAnalysis}
           size="large"
@@ -80,7 +79,6 @@ const AnalyzeResources = ({
             <Button
               aria-label={t(labelExplain)}
               color="primary"
-              data-testid={labelExplain}
               disabled={isBudgetExhausted}
               onClick={openAnalysis}
               size="small"

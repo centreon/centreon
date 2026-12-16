@@ -43,9 +43,9 @@ final readonly class LlmResponse
     }
 
     /**
-     * Why the request got no answer, for the handler to return on a
-     * FailsAfterCommitResult: the bus throws it once the usage is committed, a
-     * refusal or an empty answer being billed all the same. Null when it was
+     * Why the request got no answer, for the handler to return on a result implementing
+     * FailsAfterCommitResultInterface: the bus throws it once the usage is committed,
+     * a refusal or an empty answer being billed all the same. Null when it was
      * answered, or when the request requires no answer (a connection test: the
      * provider did answer).
      */

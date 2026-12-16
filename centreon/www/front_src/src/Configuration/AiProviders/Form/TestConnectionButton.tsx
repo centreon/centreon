@@ -14,7 +14,7 @@ import {
   connectionTestResultDecoder,
   testConnectionEndpoint
 } from '../api';
-import useProviderCall from '../api/useProviderCall';
+import { useProviderCall } from '../api/useProviderCall';
 import { AiProviderType } from '../models';
 import {
   labelConnectionFailed,
@@ -107,7 +107,6 @@ const TestConnectionButton = (): JSX.Element => {
         <Tooltip title={t(labelTestConnectionHint)}>
           <span>
             <Button
-              data-testid={labelTestConnection}
               disabled={!canTest || isTesting}
               onClick={test}
               size="small"

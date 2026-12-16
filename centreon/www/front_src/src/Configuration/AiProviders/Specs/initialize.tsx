@@ -68,7 +68,7 @@ const initialize = ({
   interceptAPIRequest({
     alias: 'getAiProviders',
     method: Method.GET,
-    path: `**${aiProvidersEndpoint}?**`,
+    path: `**/api${aiProvidersEndpoint}?**`,
     response: getListingResponse()
   });
 
@@ -77,7 +77,7 @@ const initialize = ({
   interceptAPIRequest({
     alias: 'getAiProvidersCount',
     method: Method.GET,
-    path: `**${aiProvidersEndpoint}?**`,
+    path: `**/api${aiProvidersEndpoint}?**`,
     query: { name: 'limit', value: '1' },
     response: getProvidersCountResponse(providersTotal)
   });
@@ -85,14 +85,14 @@ const initialize = ({
   interceptAPIRequest({
     alias: 'testConnection',
     method: Method.POST,
-    path: `**${testConnectionEndpoint}`,
+    path: `**/api${testConnectionEndpoint}`,
     response: connectionTestResponse
   });
 
   interceptAPIRequest({
     alias: 'fetchPrices',
     method: Method.POST,
-    path: `**${modelPricesEndpoint}`,
+    path: `**/api${modelPricesEndpoint}`,
     response: priceListUnavailableResponse,
     statusCode: 502
   });
@@ -100,35 +100,35 @@ const initialize = ({
   interceptAPIRequest({
     alias: 'discoverModels',
     method: Method.POST,
-    path: `**${discoverModelsEndpoint}`,
+    path: `**/api${discoverModelsEndpoint}`,
     response: discoveredModelsResponse
   });
 
   interceptAPIRequest({
     alias: 'getAiProvider',
     method: Method.GET,
-    path: `**${getAiProviderEndpoint({ id: 1 })}`,
+    path: `**/api${getAiProviderEndpoint({ id: 1 })}`,
     response: aiProvider
   });
 
   interceptAPIRequest({
     alias: 'createAiProvider',
     method: Method.POST,
-    path: `**${aiProvidersEndpoint}`,
+    path: `**/api${aiProvidersEndpoint}`,
     response: aiProvider
   });
 
   interceptAPIRequest({
     alias: 'updateAiProvider',
     method: Method.PATCH,
-    path: `**${getAiProviderEndpoint({ id: 1 })}`,
+    path: `**/api${getAiProviderEndpoint({ id: 1 })}`,
     response: aiProvider
   });
 
   interceptAPIRequest({
     alias: 'enableAiProvider',
     method: Method.PATCH,
-    path: `**${getAiProviderEndpoint({ id: 2 })}`,
+    path: `**/api${getAiProviderEndpoint({ id: 2 })}`,
     response: aiProvider
   });
 

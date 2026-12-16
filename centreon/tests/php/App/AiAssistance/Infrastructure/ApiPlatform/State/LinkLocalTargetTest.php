@@ -34,7 +34,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
  */
 final class LinkLocalTargetTest extends AiAssistanceApiTestCase
 {
-    private const ENDPOINT = '/api/latest/administration/ai-providers/test-connection';
+    private const ENDPOINT = '/api/administration/ai-providers/test-connection';
     private const PROXY_URL = 'http://proxy.example.com:3128';
 
     /** @var \ArrayObject<int, array{url: string, proxy: mixed}> */

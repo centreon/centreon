@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Llm;
 
-final readonly class SystemHostLookup implements HostLookup
+final readonly class SystemHostLookup implements HostLookupInterface
 {
     public function findIpv4Address(string $host): ?string
     {

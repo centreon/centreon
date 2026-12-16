@@ -1,4 +1,5 @@
 import AnalyzeResources from './AiAssistance.AnalyzeResources';
+import DetailsActions from './AiAssistance.DetailsActions';
 import MarkdownContent from './AiAssistance.MarkdownContent';
 
 describe('AI assistance: ', () => {
@@ -8,4 +9,5 @@ describe('AI assistance: ', () => {
 
   AnalyzeResources();
   MarkdownContent();
+  DetailsActions();
 });

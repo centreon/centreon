@@ -323,6 +323,7 @@ const ResourceListing = (): ReactElement => {
         )
       }}
       widthToMoveTablePagination={panelWidth}
+      wrapPaginationBelowActions
     />
   );
 };

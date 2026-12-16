@@ -1,7 +1,7 @@
 import { render } from '@test-setup/render';
 import { screen } from '@testing-library/react';
 
-import { MarkdownContent } from '../MarkdownContent';
+import MarkdownContent from '../MarkdownContent';
 
 export default (): void => {
   describe('MarkdownContent', () => {

@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 
 import { formStateAtom } from '../../ConfigurationBase/atoms';
 import { discoveredModelsDecoder, discoverModelsEndpoint } from '../api';
-import useProviderCall from '../api/useProviderCall';
+import { useProviderCall } from '../api/useProviderCall';
 import { discoveredModelsAtom } from '../atoms';
 import { AiProviderType } from '../models';
 import {
@@ -109,7 +109,6 @@ const FetchModelsButton = (): JSX.Element => {
       <Tooltip title={t(labelFetchModelsHint)}>
         <span>
           <Button
-            data-testid={labelFetchModels}
             disabled={!canFetch || isFetching}
             onClick={fetchModels}
             size="small"

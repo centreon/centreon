@@ -23,9 +23,6 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Application\Command;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Event\AiProviderUpdated;
 use App\AiConfiguration\Domain\Event\AiProviderVaultPurgeRequested;
 use App\AiConfiguration\Domain\Exception\AiProviderActivationConflictException;
@@ -35,18 +32,23 @@ use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Exception\AiProviderWriteFailedException;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\AiConfiguration\Domain\Exception\VaultWriteFailedException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
-use App\AiConfiguration\Domain\Repository\AiProviderTokenStorage;
+use App\AiConfiguration\Domain\Repository\AiProviderTokenStorageInterface;
 use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\Event\EventBus;
+use Psr\Clock\ClockInterface;
 
 #[AsCommandHandler]
 final readonly class UpdateAiProviderCommandHandler
 {
     public function __construct(
         private AiProviderRepository $repository,
-        private AiProviderTokenStorage $tokenStorage,
+        private AiProviderTokenStorageInterface $tokenStorage,
         private EventBus $eventBus,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -102,9 +104,9 @@ final readonly class UpdateAiProviderCommandHandler
             throw $exception;
         }
 
-        $this->eventBus->fire(new AiProviderUpdated($aiProvider, $command->updatedBy));
+        $this->eventBus->fire(new AiProviderUpdated($aiProvider, $command->updatedBy, $this->clock->now()));
         if ($currentlyActivated instanceof AiProvider) {
-            $this->eventBus->fire(new AiProviderUpdated($currentlyActivated, $command->updatedBy));
+            $this->eventBus->fire(new AiProviderUpdated($currentlyActivated, $command->updatedBy, $this->clock->now()));
         }
 
         // replaced or removed: the entry of the previous token is purged once the save is committed
@@ -112,7 +114,7 @@ final readonly class UpdateAiProviderCommandHandler
             && $previousApiToken->isVaultReference()
             && $aiProvider->apiToken()?->value !== $previousApiToken->value
         ) {
-            $this->eventBus->fire(new AiProviderVaultPurgeRequested($previousApiToken, $command->id));
+            $this->eventBus->fire(new AiProviderVaultPurgeRequested($previousApiToken, $command->id, $this->clock->now()));
         }
 
         return $aiProvider;

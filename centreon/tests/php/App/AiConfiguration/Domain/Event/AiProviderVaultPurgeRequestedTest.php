@@ -23,9 +23,9 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Domain\Event;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Event\AiProviderVaultPurgeRequested;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use PHPUnit\Framework\TestCase;
 
 final class AiProviderVaultPurgeRequestedTest extends TestCase
@@ -34,15 +34,16 @@ final class AiProviderVaultPurgeRequestedTest extends TestCase
     {
         $token = new StoredApiToken('secret::vault::configuration/aiProviders/abc-123::_AI_API_TOKEN');
 
-        $event = new AiProviderVaultPurgeRequested($token, new AiProviderId(7));
+        $event = new AiProviderVaultPurgeRequested($token, new AiProviderId(7), $firedAt = new \DateTimeImmutable('2026-03-15 12:00:00'));
 
         self::assertSame($token, $event->token);
+        self::assertSame($firedAt, $event->firedAt());
     }
 
     public function testAPlaintextTokenCanNotBePurged(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        new AiProviderVaultPurgeRequested(new StoredApiToken('a-plaintext-token'), new AiProviderId(7));
+        new AiProviderVaultPurgeRequested(new StoredApiToken('a-plaintext-token'), new AiProviderId(7), new \DateTimeImmutable('2026-03-15 12:00:00'));
     }
 }

@@ -30,6 +30,7 @@ use App\Shared\Infrastructure\ApiPlatform\RequestPayload;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 
 final class SentAiProviderFieldsTest extends TestCase
 {
@@ -42,7 +43,7 @@ final class SentAiProviderFieldsTest extends TestCase
     {
         $payload = RequestPayload::fromRequest(new Request(content: json_encode($body, \JSON_THROW_ON_ERROR)));
 
-        self::assertSame($expected, SentAiProviderFields::fromPayload($payload));
+        self::assertSame($expected, SentAiProviderFields::fromPayload($payload)->toArray());
     }
 
     /**
@@ -140,5 +141,43 @@ final class SentAiProviderFieldsTest extends TestCase
             UpdatableAiProviderFieldEnum::cases(),
             array_values(array_unique($mapped, \SORT_REGULAR)),
         );
+    }
+
+    public function testTheValuesOfTheMappedFieldsCoverEveryCase(): void
+    {
+        $nameConverter = new CamelCaseToSnakeCaseNameConverter();
+        $values = [];
+        $billingKeys = [];
+        foreach (SentAiProviderFields::fieldsByProperty() as $property => $field) {
+            if ($field === UpdatableAiProviderFieldEnum::Billing) {
+                $billingKeys[] = $nameConverter->normalize($property);
+
+                continue; // one field for the billing keys, named after none of them
+            }
+            $values[] = $nameConverter->normalize($property);
+        }
+
+        self::assertNotEmpty($billingKeys, 'No body key sends the billing.');
+        $expected = array_map(
+            static fn (UpdatableAiProviderFieldEnum $field): string => $field->value,
+            array_filter(
+                UpdatableAiProviderFieldEnum::cases(),
+                static fn (UpdatableAiProviderFieldEnum $field): bool => $field !== UpdatableAiProviderFieldEnum::Billing,
+            ),
+        );
+        self::assertEqualsCanonicalizing($expected, $values);
+    }
+
+    public function testEveryFieldIsNamedAfterTheBodyKeyItStandsFor(): void
+    {
+        $nameConverter = new CamelCaseToSnakeCaseNameConverter();
+
+        foreach (SentAiProviderFields::fieldsByProperty() as $property => $field) {
+            if ($field === UpdatableAiProviderFieldEnum::Billing) {
+                continue; // one field for the seven billing keys
+            }
+
+            self::assertSame($nameConverter->normalize($property), $field->value);
+        }
     }
 }

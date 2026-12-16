@@ -23,15 +23,15 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Application\Command;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Exception\AiProviderWriteFailedException;
 use App\AiConfiguration\Domain\Exception\StoredApiTokenInvalidException;
 use App\AiConfiguration\Domain\Exception\VaultNotConfiguredException;
 use App\AiConfiguration\Domain\Exception\VaultWriteFailedException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
-use App\AiConfiguration\Domain\Repository\AiProviderTokenStorage;
+use App\AiConfiguration\Domain\Repository\AiProviderTokenStorageInterface;
 use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\VaultInterface;
 
@@ -47,7 +47,7 @@ final readonly class MigrateAiProviderTokenCommandHandler
     public function __construct(
         private VaultInterface $vault,
         private AiProviderRepository $repository,
-        private AiProviderTokenStorage $tokenStorage,
+        private AiProviderTokenStorageInterface $tokenStorage,
     ) {
     }
 

@@ -72,15 +72,6 @@ final class FakeLlmClient implements LlmClientInterface
             ?? new LlmResponse('pong', 'fake-model', new LlmUsage(10, 2));
     }
 
-    public function stream(LlmRequest $request): \Generator
-    {
-        $response = $this->complete($request);
-
-        yield $response->content;
-
-        return $response;
-    }
-
     public function listModels(): array
     {
         if ($this->exception instanceof LlmException) {

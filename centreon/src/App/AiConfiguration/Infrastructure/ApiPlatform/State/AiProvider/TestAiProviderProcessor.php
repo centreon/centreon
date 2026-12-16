@@ -27,16 +27,16 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\AiConfiguration\Application\Command\TestAiProviderCommand;
 use App\AiConfiguration\Application\Command\TestAiProviderResult;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use App\AiConfiguration\Infrastructure\AiFeatureAvailability;
-use App\AiConfiguration\Infrastructure\ApiPlatform\Dto\TestAiProviderInput;
-use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\TestAiProviderResource;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\TestAiProviderInput;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\TestAiProviderOutput;
 use App\Shared\Application\Command\CommandBus;
 use Webmozart\Assert\Assert;
 
 /**
- * @implements ProcessorInterface<TestAiProviderInput, TestAiProviderResource>
+ * @implements ProcessorInterface<TestAiProviderInput, TestAiProviderOutput>
  */
 final readonly class TestAiProviderProcessor implements ProcessorInterface
 {
@@ -46,7 +46,7 @@ final readonly class TestAiProviderProcessor implements ProcessorInterface
     ) {
     }
 
-    public function process($data, Operation $operation, array $uriVariables = [], array $context = []): TestAiProviderResource
+    public function process($data, Operation $operation, array $uriVariables = [], array $context = []): TestAiProviderOutput
     {
         $this->availability->assertAvailable();
 
@@ -61,7 +61,7 @@ final readonly class TestAiProviderProcessor implements ProcessorInterface
         $result = $this->commandBus->execute($command);
         Assert::isInstanceOf($result, TestAiProviderResult::class);
 
-        return new TestAiProviderResource(
+        return new TestAiProviderOutput(
             success: $result->success,
             message: $result->message,
             model: $result->model,
