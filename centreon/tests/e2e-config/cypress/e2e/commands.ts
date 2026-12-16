@@ -557,6 +557,7 @@ interface StartContainersProps {
   databaseImage?: string;
   dbConfiguration?: string;
   dbStorage?: string;
+  ldapImage?: string;
   moduleName?: string;
   openidImage?: string;
   profiles?: Array<string>;
@@ -572,6 +573,9 @@ Cypress.Commands.add(
     databaseImage = exposedValue('DATABASE_IMAGE'),
     dbConfiguration = exposedValue('MYSQL_DB_CONFIGURATION'),
     dbStorage = exposedValue('MYSQL_DB_STORAGE'),
+    ldapImage = `ghcr.io/centreon/centreon/ldap:${exposedValue(
+      'LDAP_IMAGE_VERSION'
+    )}`,
     moduleName = 'centreon-web',
     openidImage = `ghcr.io/centreon/centreon/keycloak:${exposedValue(
       'OPENID_IMAGE_VERSION'
@@ -604,6 +608,7 @@ Cypress.Commands.add(
           databaseImage,
           dbConfiguration,
           dbStorage,
+          ldapImage,
           openidImage,
           profiles,
           samlImage,
