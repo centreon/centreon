@@ -20502,7 +20502,7 @@ msgid "One service"
 msgstr ""
 
 #: unknown
-msgid "A curve for one service wins over a curve for all services"
+msgid "On the metrics of this service, it takes precedence over a curve for all services"
 msgstr ""
 
 #: unknown
@@ -20522,7 +20522,7 @@ msgid "Colour"
 msgstr ""
 
 #: unknown
-msgid "A colour is picked for the metric each time a graph is drawn."
+msgid "A colour is picked for each metric the first time it is drawn, then kept."
 msgstr ""
 
 #: unknown
@@ -20583,6 +20583,9 @@ msgstr ""
 
 #: unknown
 msgid "At most {{max}} characters"
+msgstr ""
+
+msgid "Must not contain < or >"
 msgstr ""
 
 #: unknown

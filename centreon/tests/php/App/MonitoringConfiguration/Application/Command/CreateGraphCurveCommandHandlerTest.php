@@ -25,7 +25,6 @@ namespace Tests\App\MonitoringConfiguration\Application\Command;
 
 use App\MonitoringConfiguration\Application\Command\CreateGraphCurveCommand;
 use App\MonitoringConfiguration\Application\Command\CreateGraphCurveCommandHandler;
-use App\MonitoringConfiguration\Application\Service\GraphCurveDefaultSwitcher;
 use App\MonitoringConfiguration\Application\Service\GraphCurveServiceChecker;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\CurveColorModeEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\CurveOrder;
@@ -70,7 +69,6 @@ final class CreateGraphCurveCommandHandlerTest extends TestCase
         $this->handler = new CreateGraphCurveCommandHandler(
             $this->repository,
             new GraphCurveServiceChecker($this->services),
-            new GraphCurveDefaultSwitcher($this->repository),
         );
     }
 
@@ -103,7 +101,7 @@ final class CreateGraphCurveCommandHandlerTest extends TestCase
         self::assertTrue($curve->roundMinMax);
         self::assertFalse($curve->isDefault);
         self::assertSame('note', $curve->comment?->value);
-        self::assertSame(0, $this->repository->defaultLocks, 'the default curve is left alone');
+        self::assertSame(0, $this->repository->defaultChanges, 'the default curve is left alone');
     }
 
     public function testANewDefaultReplacesTheCurrentOne(): void
@@ -113,6 +111,18 @@ final class CreateGraphCurveCommandHandlerTest extends TestCase
         self::assertTrue($curve->isDefault);
         self::assertNull($curve->legend);
         self::assertFalse($this->repository->curves[1]->isDefault);
+    }
+
+    public function testAFilledAreaOfARandomLineIsLeftForTheGraphsToColour(): void
+    {
+        $curve = ($this->handler)($this->command(
+            colorMode: CurveColorModeEnum::Random,
+            lineColor: new HexColor('#FF0000'),
+            isFilled: true,
+        ));
+
+        self::assertSame('#FF0000', $curve->lineColor->color?->value, 'the manual colour is kept for a switch back');
+        self::assertNull($curve->areaColor);
     }
 
     public function testAServiceTheActorCannotSeeIsRejected(): void

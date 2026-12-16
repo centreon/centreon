@@ -26,8 +26,9 @@ namespace App\MonitoringConfiguration\Domain\Aggregate\GraphCurve;
 use Webmozart\Assert\Assert;
 
 /**
- * The metric a curve styles, matched case-insensitively; each "*" stands for any run of characters.
- * Trimmed, without markup nor control characters. Bounds follow the `giv_components_template.ds_name` column.
+ * The metric a curve styles, matched case-insensitively. The graphs read it as a regular expression in which each
+ * "*" stands for any run of characters. Trimmed, without markup nor control characters. Bounds follow the
+ * `giv_components_template.ds_name` column.
  */
 final readonly class GraphCurveMetricName
 {
@@ -41,6 +42,17 @@ final readonly class GraphCurveMetricName
         Assert::lengthBetween($value, self::MIN_LENGTH, self::MAX_LENGTH);
         Assert::same(trim($value), $value, 'The metric name must not start or end with a blank.');
         Assert::notRegex($value, GraphCurveName::FORBIDDEN_CHARACTERS_PATTERN, 'The metric name must not contain "<", ">" nor control characters.');
+    }
+
+    /**
+     * Whether the graphs can compile the pattern they build from this name. Legacy never checked it, so stored names
+     * may fail; only a name being written must pass.
+     */
+    public static function isReadableByTheGraphs(string $value): bool
+    {
+        $pattern = str_replace(self::WILDCARD, '.*', '/^' . str_replace('/', '\\/', $value) . '$/i');
+
+        return @preg_match($pattern, '') !== false;
     }
 
     public function hasWildcard(): bool

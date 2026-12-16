@@ -9,6 +9,7 @@ import {
   labelDefaultCurve,
   labelDefaultCurveLocked,
   labelFillArea,
+  labelForbiddenCharacters,
   labelInvalidColor,
   labelInvertCurve,
   labelLegendName,
@@ -323,13 +324,34 @@ export default () => {
       await userEvent.type(transparency, '150');
       await userEvent.tab();
 
-      expect(await screen.findByText('Between 0 and 100')).toBeVisible();
+      expect(await screen.findByText('Between 1 and 100')).toBeVisible();
+
+      // 0 would be read by the graphs as no transparency set.
+      await userEvent.clear(transparency);
+      await userEvent.type(transparency, '0');
+      await userEvent.tab();
+
+      expect(await screen.findByText('Between 1 and 100')).toBeVisible();
 
       await userEvent.click(await getField(labelStackCurve));
       await userEvent.type(await getField(labelOrder), '0');
       await userEvent.tab();
 
-      expect(await screen.findByText('Between 1 and 100')).toBeVisible();
+      expect(await screen.findAllByText('Between 1 and 100')).toHaveLength(2);
+      expect(await getSaveButton()).toBeDisabled();
+    });
+
+    it('refuses the angle brackets the API refuses', async () => {
+      await initializeListing();
+      await openCreationForm();
+
+      await userEvent.type(await getField(labelName), 'CPU <b>');
+      await userEvent.type(await getField(labelMetricName), 'cpu>');
+      await userEvent.tab();
+
+      expect(await screen.findAllByText(labelForbiddenCharacters)).toHaveLength(
+        2
+      );
       expect(await getSaveButton()).toBeDisabled();
     });
   });
@@ -416,6 +438,50 @@ export default () => {
       // Deleting it is refused, duplicating it is not.
       expect(screen.queryByTestId(panelDataTestIds.delete)).toBeNull();
       expect(screen.getByTestId(panelDataTestIds.duplicate)).toBeVisible();
+    });
+
+    it('saves the default curve as the default, without a legend', async () => {
+      await initializeListing();
+      await openRow('Fallback', 1);
+
+      await waitFor(async () =>
+        expect(await getField(labelName)).toHaveValue('Fallback')
+      );
+      await userEvent.click(await getField(labelFillArea));
+
+      const transparency = await getField(labelTransparency);
+
+      expect(transparency).toHaveValue(80);
+      await userEvent.clear(transparency);
+      await userEvent.type(transparency, '50');
+      await save();
+
+      const { request } = await waitForRequest('@patchCurve1');
+
+      expect(request.body).toMatchObject({
+        is_default: true,
+        is_filled: true,
+        legend: null,
+        transparency: 50
+      });
+      expect(await screen.findByText('Curve updated')).toBeVisible();
+    });
+
+    it('keeps the form open on an edit the API refused', async () => {
+      await initializeListing({ patchFailsWith: 409 });
+      await openRow('Traffic in', 2);
+
+      const name = await getField(labelName);
+
+      await waitFor(() => expect(name).toHaveValue('Traffic in'));
+      await userEvent.type(name, ' 2');
+      await save();
+
+      await waitForRequest('@patchCurve2');
+
+      expect(await screen.findByText(refusedMessage)).toBeVisible();
+      expect(screen.queryByText('Curve updated')).not.toBeInTheDocument();
+      expect(await getField(labelName)).toHaveValue('Traffic in 2');
     });
   });
 };

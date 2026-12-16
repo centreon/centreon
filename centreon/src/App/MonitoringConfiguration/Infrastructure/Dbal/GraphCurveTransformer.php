@@ -110,7 +110,7 @@ final readonly class GraphCurveTransformer implements TransformerInterface
             return null;
         }
 
-        return new GraphCurveComment(mb_substr(strtr($stored, self::LEGACY_ENCODED_QUOTES), 0, GraphCurveComment::MAX_LENGTH));
+        return new GraphCurveComment(mb_strcut(strtr($stored, self::LEGACY_ENCODED_QUOTES), 0, GraphCurveComment::MAX_LENGTH));
     }
 
     private function color(?string $stored): ?HexColor

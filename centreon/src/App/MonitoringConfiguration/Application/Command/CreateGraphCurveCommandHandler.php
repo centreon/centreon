@@ -23,7 +23,6 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Application\Command;
 
-use App\MonitoringConfiguration\Application\Service\GraphCurveDefaultSwitcher;
 use App\MonitoringConfiguration\Application\Service\GraphCurveServiceChecker;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\CurveColorModeEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\CurveLineColor;
@@ -41,7 +40,6 @@ final readonly class CreateGraphCurveCommandHandler
     public function __construct(
         private GraphCurveRepository $repository,
         private GraphCurveServiceChecker $serviceChecker,
-        private GraphCurveDefaultSwitcher $defaultSwitcher,
     ) {
     }
 
@@ -83,7 +81,7 @@ final readonly class CreateGraphCurveCommandHandler
         );
 
         if ($curve->isDefault) {
-            $this->defaultSwitcher->withdrawCurrentDefaults();
+            $this->repository->withdrawDefault();
         }
 
         $this->repository->add($curve);

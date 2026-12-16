@@ -6,7 +6,7 @@ import { ResponseError, truncate, useBulkResponse } from '@centreon/ui';
 
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import pluralize from 'pluralize';
-import { equals, isEmpty, pluck } from 'ramda';
+import { equals, isEmpty, isNil, pluck } from 'ramda';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -38,6 +38,15 @@ interface UseDuplicateState {
   headerContent: string;
   isSingleDuplicate?: boolean;
 }
+
+// The new API answers a `member` per copy, or per resource not copied, named
+// by its `source_id`: read as the `results` of the legacy one.
+const toBulkResults = ({ member, results }) =>
+  results ??
+  member?.map(({ source_id, status }) => ({
+    href: isNil(source_id) ? undefined : String(source_id),
+    status
+  }));
 
 const useDuplicate = (): UseDuplicateState => {
   const { t } = useTranslation();
@@ -85,14 +94,12 @@ const useDuplicate = (): UseDuplicateState => {
   );
 
   const handleApiResponse = (response) => {
-    const { isError, results } = response as ResponseError;
-
-    if (isError) {
+    if ((response as ResponseError).isError) {
       return;
     }
 
     handleBulkResponse({
-      data: results,
+      data: toBulkResults(response),
       items: resourcesToDuplicate,
       labelFailed: t(labelFailedToDuplicateResources(labelResourceType)),
       labelSuccess: t(labelResourceDuplicated(capitalize(labelResourceType))),

@@ -24830,8 +24830,8 @@ msgid "One service"
 msgstr "Un service"
 
 #: unknown
-msgid "A curve for one service wins over a curve for all services"
-msgstr "Une courbe pour un service l'emporte sur une courbe pour tous les services"
+msgid "On the metrics of this service, it takes precedence over a curve for all services"
+msgstr "Sur les métriques de ce service, elle prime sur une courbe pour tous les services"
 
 #: unknown
 msgid "Default curve"
@@ -24850,8 +24850,8 @@ msgid "Colour"
 msgstr "Couleur"
 
 #: unknown
-msgid "A colour is picked for the metric each time a graph is drawn."
-msgstr "Une couleur est choisie pour la métrique à chaque tracé de graphique."
+msgid "A colour is picked for each metric the first time it is drawn, then kept."
+msgstr "Une couleur est choisie pour chaque métrique à son premier tracé, puis conservée."
 
 #: unknown
 msgid "Line colour"
@@ -24912,6 +24912,9 @@ msgstr "Doit être une couleur hexadécimale, comme #1A2B3C"
 #: unknown
 msgid "At most {{max}} characters"
 msgstr "{{max}} caractères au maximum"
+
+msgid "Must not contain < or >"
+msgstr "Ne doit contenir ni < ni >"
 
 #: unknown
 msgid "Between {{min}} and {{max}}"

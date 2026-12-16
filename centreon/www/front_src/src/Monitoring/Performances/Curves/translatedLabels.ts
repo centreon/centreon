@@ -37,7 +37,7 @@ export const labelAppliesTo = 'Applies to';
 export const labelOneService = 'One service';
 export const labelService = 'Service';
 export const labelServiceScopeHelper =
-  'A curve for one service wins over a curve for all services';
+  'On the metrics of this service, it takes precedence over a curve for all services';
 export const labelDefaultCurve = 'Default curve';
 export const labelDefaultCurveHelper =
   'Styles every metric no other curve matches. It has no legend: the metric name is shown.';
@@ -50,7 +50,7 @@ export const labelColorMode = 'Colour';
 export const labelManual = 'Manual';
 export const labelRandom = 'Random';
 export const labelRandomColorHelper =
-  'A colour is picked for the metric each time a graph is drawn.';
+  'A colour is picked for each metric the first time it is drawn, then kept.';
 export const labelLineColor = 'Line colour';
 export const labelFillArea = 'Fill the area under the curve';
 export const labelAreaColor = 'Area colour';
@@ -78,5 +78,6 @@ export const labelRoundMinMax = 'Round the minimum and maximum';
 export const labelRequired = 'Required';
 export const labelInvalidColor = 'Must be a hexadecimal colour, as #1A2B3C';
 export const labelMaxLength = 'At most {{max}} characters';
+export const labelForbiddenCharacters = 'Must not contain < or >';
 export const labelBetween = 'Between {{min}} and {{max}}';
 export const labelInteger = 'Must be a whole number';

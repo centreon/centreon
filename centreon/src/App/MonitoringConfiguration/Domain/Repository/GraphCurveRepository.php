@@ -56,12 +56,17 @@ interface GraphCurveRepository
     public function findAll(GraphCurveCriteria $criteria): \IteratorAggregate&\Countable;
 
     /**
-     * The curves marked as the default one, locked until the end of the transaction so that two concurrent
-     * changes of the default cannot both keep theirs. One, unless older data marked several or none.
-     *
-     * @return Collection<GraphCurve>
+     * Withdraws every current default, before a new curve is stored as the default. Concurrent changes of the
+     * default wait for one another, so that a single one is kept.
      */
-    public function findDefaultsForUpdate(): Collection;
+    public function withdrawDefault(): void;
+
+    /**
+     * Makes a stored curve the default in place of every current one, and clears its legend, in a single change.
+     *
+     * @throws GraphCurveNotFoundException
+     */
+    public function makeDefault(GraphCurveId $id): void;
 
     /**
      * Whether another curve of that scope (global when $service is null) has this name, compared as the database
@@ -88,9 +93,16 @@ interface GraphCurveRepository
     public function addCopy(GraphCurve $copy, GraphCurveId $originalId): void;
 
     /**
-     * Writes the exposed settings of a stored curve; the others are left as they are.
+     * Writes the exposed settings of a stored curve; the others are left as they are. The default flag is left as
+     * stored, as it may have changed since the curve was read: see {@see makeDefault()}. The default curve keeps no
+     * legend.
      */
     public function update(GraphCurve $curve): void;
 
-    public function delete(GraphCurve $curve): void;
+    /**
+     * Deletes a curve unless it is the default one, checked as it is deleted.
+     *
+     * @return bool whether it was deleted
+     */
+    public function delete(GraphCurve $curve): bool;
 }

@@ -69,6 +69,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\GraphCurve\Dupl
                                     '@type' => 'DuplicateGraphCurveResource',
                                     'status' => 404,
                                     'message' => 'Graph curve with ID 99 not found',
+                                    'source_id' => 99,
                                 ],
                             ],
                         ],
@@ -93,6 +94,9 @@ final readonly class DuplicateGraphCurveResource
         public int $status,
 
         public string $message,
+
+        #[ApiProperty(description: 'The curve that could not be copied, absent for a copy')]
+        public ?int $sourceId = null,
     ) {
     }
 }

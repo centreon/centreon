@@ -147,6 +147,14 @@ final class PatchGraphCurveProcessorTest extends ApiTestCase
         yield 'an invalid value' => [['line_color' => '#12345'], ['line_color' => 'This value must be a colour written "#RRGGBB".']];
 
         yield 'a manual mode without colour' => [['color_mode' => 'manual'], ['line_color' => 'A line colour is required when the colour mode is manual.']];
+
+        yield 'a transparency the graphs read as none' => [['transparency' => 0], ['transparency' => 'This value should be between 1 and 100.']];
+
+        yield 'a metric name the graphs cannot read' => [['metric_name' => 'used('], ['metric_name' => 'The graphs read this value as a regular expression: escape its special characters with "\\".']];
+
+        yield 'a service of the wrong shape' => [['service' => ['host_id' => 'web']], ['service.host_id' => 'This value should be of type int|null.']];
+
+        yield 'legend values of the wrong shape' => [['legend_values' => ['minimum' => 'yes']], ['legend_values.minimum' => 'This value should be of type bool|null.']];
     }
 
     /**
@@ -163,6 +171,35 @@ final class PatchGraphCurveProcessorTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(422);
         self::assertSame($violations, $this->violations($response->toArray(false)));
+    }
+
+    public function testAUserKeepsTheHiddenServiceOfACurveWhileEditingTheRest(): void
+    {
+        $hostId = $this->insertHost("web-{$this->tag}");
+        $serviceId = $this->insertService($hostId, 'ping');
+        $id = $this->insertCurve("{$this->tag} rta", ['host_id' => $hostId, 'service_id' => $serviceId]);
+        $this->loginAsCurveUser(self::ACL_ACCESS_READ_WRITE);
+
+        $body = $this->request('PATCH', self::URI . $id, ['headers' => self::PATCH_HEADERS, 'json' => [
+            'service' => ['host_id' => $hostId, 'service_id' => $serviceId],
+            'transparency' => 10,
+        ]])->toArray();
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame(10, $body['transparency']);
+        self::assertSame($serviceId, $this->storedCurve($id)['service_id']);
+    }
+
+    public function testSwitchingBackToAManualLineRestoresItsColour(): void
+    {
+        $id = $this->insertCurve("{$this->tag} rta", ['ds_color_line_mode' => '0', 'ds_color_line' => '#FF0000']);
+        $this->login();
+
+        $this->request('PATCH', self::URI . $id, ['headers' => self::PATCH_HEADERS, 'json' => ['color_mode' => 'random']]);
+        $body = $this->request('PATCH', self::URI . $id, ['headers' => self::PATCH_HEADERS, 'json' => ['color_mode' => 'manual']])->toArray();
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame('#FF0000', $body['line_color']);
     }
 
     public function testTheDefaultCurveCannotBeUnsetByItself(): void

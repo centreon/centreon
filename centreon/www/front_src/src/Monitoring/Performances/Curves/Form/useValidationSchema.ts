@@ -5,6 +5,7 @@ import { boolean, mixed, number, type ObjectSchema, object, string } from 'yup';
 
 import {
   labelBetween,
+  labelForbiddenCharacters,
   labelInteger,
   labelInvalidColor,
   labelMaxLength,
@@ -21,8 +22,17 @@ const hexColor = /^#[\da-f]{6}$/i;
 const toOptionalNumber = (value: unknown, originalValue: unknown) =>
   originalValue === '' ? undefined : value;
 
+// The API refuses them too: the legacy graphs print these texts as they are.
+const forbiddenCharacters = /^[^<>]*$/;
+
 const getText = ({ max, t }: { max: number; t: TFunction }) =>
-  string().trim().max(max, t(labelMaxLength, { max }));
+  string()
+    .trim()
+    .max(max, t(labelMaxLength, { max }))
+    .matches(forbiddenCharacters, {
+      excludeEmptyString: true,
+      message: t(labelForbiddenCharacters)
+    });
 
 const getColor = (t: TFunction) =>
   string()
@@ -68,8 +78,8 @@ export const getValidationSchema = (t: TFunction): ObjectSchema<object> =>
       .when('scope', ([scope], schema) =>
         scope === 'service' ? schema.required(t(labelRequired)) : schema
       ),
-    // Only asked for a filled curve.
-    transparency: getInteger({ max: 100, min: 0, t }).when(
+    // Only asked for a filled curve. No 0: the graphs read it as no setting.
+    transparency: getInteger({ max: 100, min: 1, t }).when(
       'isFilled',
       ([isFilled], schema) =>
         isFilled ? schema.required(t(labelRequired)) : schema

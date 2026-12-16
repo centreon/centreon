@@ -33,6 +33,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\GraphCurveName;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\HexColor;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\Transparency;
 use App\MonitoringConfiguration\Infrastructure\Validator\AccessibleGraphCurveService;
+use App\MonitoringConfiguration\Infrastructure\Validator\GraphMetricPattern;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -58,6 +59,7 @@ final readonly class CreateGraphCurveInput
             new Assert\NotBlank(normalizer: 'trim'),
             new Assert\Length(max: GraphCurveMetricName::MAX_LENGTH, normalizer: 'trim'),
             new Assert\Regex(pattern: GraphCurveName::FORBIDDEN_CHARACTERS_PATTERN, message: self::FORBIDDEN_CHARACTERS_MESSAGE, match: false, normalizer: 'trim'),
+            new GraphMetricPattern(),
         ])]
         public string $metricName,
 
@@ -83,7 +85,7 @@ final readonly class CreateGraphCurveInput
 
         public bool $isFilled = false,
 
-        #[ApiProperty(description: 'When the area is filled without a colour of its own, the line colour is used')]
+        #[ApiProperty(description: 'When the area is filled without a colour of its own, it takes the line colour, picked at random or not')]
         #[Assert\Regex(pattern: HexColor::PATTERN, message: self::COLOR_MESSAGE)]
         public ?string $areaColor = null,
 
@@ -108,7 +110,7 @@ final readonly class CreateGraphCurveInput
         #[ApiProperty(description: 'The curve becomes the default one in place of the current default')]
         public bool $isDefault = false,
 
-        #[Assert\Length(max: GraphCurveComment::MAX_LENGTH)]
+        #[Assert\Length(max: GraphCurveComment::MAX_LENGTH, countUnit: Assert\Length::COUNT_BYTES)]
         public ?string $comment = null,
     ) {
     }

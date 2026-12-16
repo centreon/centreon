@@ -25,6 +25,7 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Gra
 
 use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\GraphCurveApiTestTrait;
 use Tests\App\Shared\ApiTestCase;
+use Webmozart\Assert\Assert;
 
 /**
  * The HTTP wiring of creating a curve: route, access gates, validation and the statuses of the handler's rules.
@@ -162,8 +163,38 @@ final class CreateGraphCurveProcessorTest extends ApiTestCase
             'order' => 'This value should be between 1 and 100.',
             'service.host_id' => 'This value should be positive.',
             'service.service_id' => 'This value should not be null.',
-            'transparency' => 'This value should be between 0 and 100.',
+            'transparency' => 'This value should be between 1 and 100.',
         ], $this->violations($response->toArray(false)));
+    }
+
+    public function testAMetricNameTheGraphsCannotReadIsRejected(): void
+    {
+        $this->login();
+
+        $response = $this->request('POST', self::URI, ['json' => ['name' => "{$this->tag} disk", 'metric_name' => 'disk[1']]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(
+            ['metric_name' => 'The graphs read this value as a regular expression: escape its special characters with "\\".'],
+            $this->violations($response->toArray(false)),
+        );
+    }
+
+    public function testAFilledAreaOfARandomLineIsLeftForTheGraphsToColour(): void
+    {
+        $this->login();
+
+        $body = $this->request('POST', self::URI, ['json' => [
+            'name' => "{$this->tag} rta",
+            'metric_name' => "{$this->tag}_rta",
+            'line_color' => '#FF0000',
+            'is_filled' => true,
+        ]])->toArray();
+
+        self::assertResponseStatusCodeSame(201);
+        self::assertArrayNotHasKey('area_color', $body);
+        Assert::integer($body['id']);
+        self::assertNull($this->storedCurve($body['id'])['ds_color_area']);
     }
 
     public function testAnUnknownColourModeIsRejected(): void

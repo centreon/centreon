@@ -7583,7 +7583,7 @@ paths:
                 totalItems: 2
                 member:
                   - { '@id': /centreon/api/.well-known/genid/c2afa2366f6f99491863, '@type': DuplicateGraphCurveResource, graph_curve: /centreon/api/configuration/graph_curves/98, status: 204, message: 'Graph curve duplicated successfully' }
-                  - { '@id': /centreon/api/.well-known/genid/3fa305a034165257c384, '@type': DuplicateGraphCurveResource, status: 404, message: 'Graph curve with ID 99 not found' }
+                  - { '@id': /centreon/api/.well-known/genid/3fa305a034165257c384, '@type': DuplicateGraphCurveResource, status: 404, message: 'Graph curve with ID 99 not found', source_id: 99 }
           links: {}
         '401':
           description: 'Authentication required'
@@ -17553,6 +17553,11 @@ components:
           type: integer
         message:
           type: string
+        source_id:
+          description: 'The curve that could not be copied, absent for a copy'
+          type:
+            - integer
+            - 'null'
     DuplicateGraphCurve.DuplicateGraphCurvesInput:
       type: object
       description: |-
@@ -17589,6 +17594,11 @@ components:
               type: integer
             message:
               type: string
+            source_id:
+              description: 'The curve that could not be copied, absent for a copy'
+              type:
+                - integer
+                - 'null'
       description: |-
         The outcome of one copy, or of one requested curve that could not be copied. A resource of its own, as for the
         duplication of commands: API Platform builds the IRI of the answered collection from the operation's resource,
@@ -17707,12 +17717,12 @@ components:
         is_filled:
           type: boolean
         area_color:
-          description: 'When the area is filled without a colour of its own, the line colour is used'
+          description: 'When the area is filled without a colour of its own, it takes the line colour, picked at random or not'
           type:
             - string
             - 'null'
         transparency:
-          minimum: 0
+          minimum: 1
           maximum: 100
           description: 'Transparency of the filled area, in percent'
           type: integer
@@ -17796,7 +17806,7 @@ components:
             - string
             - 'null'
         transparency:
-          minimum: 0
+          minimum: 1
           maximum: 100
           type:
             - integer

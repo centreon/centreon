@@ -32,6 +32,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\GraphCurveMetricName
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\GraphCurveName;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\HexColor;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\Transparency;
+use App\MonitoringConfiguration\Infrastructure\Validator\GraphMetricPattern;
 use App\Shared\Infrastructure\ApiPlatform\RequestPayload;
 use App\Shared\Infrastructure\Validator\Constraints\NotNullWhenProvided;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -63,6 +64,7 @@ final readonly class PatchGraphCurveInput
             new Assert\NotBlank(allowNull: true, normalizer: 'trim'),
             new Assert\Length(max: GraphCurveMetricName::MAX_LENGTH, normalizer: 'trim'),
             new Assert\Regex(pattern: GraphCurveName::FORBIDDEN_CHARACTERS_PATTERN, message: CreateGraphCurveInput::FORBIDDEN_CHARACTERS_MESSAGE, match: false, normalizer: 'trim'),
+            new GraphMetricPattern(),
         ])]
         public ?string $metricName = null,
 
@@ -110,7 +112,7 @@ final readonly class PatchGraphCurveInput
         #[NotNullWhenProvided]
         public ?bool $isDefault = null,
 
-        #[Assert\Length(max: GraphCurveComment::MAX_LENGTH)]
+        #[Assert\Length(max: GraphCurveComment::MAX_LENGTH, countUnit: Assert\Length::COUNT_BYTES)]
         public ?string $comment = null,
     ) {
     }

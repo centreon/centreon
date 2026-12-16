@@ -75,13 +75,14 @@ final readonly class DuplicateGraphCurvesProcessor implements ProcessorInterface
             $outputs[] = new DuplicateGraphCurveResource($copy, 204, 'Graph curve duplicated successfully');
         }
         foreach ($result->missingIds as $id) {
-            $outputs[] = new DuplicateGraphCurveResource(null, 404, "Graph curve with ID {$id} not found");
+            $outputs[] = new DuplicateGraphCurveResource(null, 404, "Graph curve with ID {$id} not found", $id);
         }
         foreach ($result->nameTooLongIds as $id) {
             $outputs[] = new DuplicateGraphCurveResource(
                 null,
                 422,
                 sprintf('The copies of the graph curve with ID %d would have a name longer than %d characters', $id, GraphCurveName::MAX_LENGTH),
+                $id,
             );
         }
 

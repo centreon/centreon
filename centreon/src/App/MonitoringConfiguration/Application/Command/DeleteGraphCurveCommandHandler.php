@@ -43,10 +43,8 @@ final readonly class DeleteGraphCurveCommandHandler
     public function __invoke(DeleteGraphCurveCommand $command): void
     {
         $curve = $this->repository->getById($command->id);
-        if ($curve->isDefault) {
+        if ($curve->isDefault || ! $this->repository->delete($curve)) {
             throw new DefaultGraphCurveCanNotBeDeletedException($curve->id()->value);
         }
-
-        $this->repository->delete($curve);
     }
 }

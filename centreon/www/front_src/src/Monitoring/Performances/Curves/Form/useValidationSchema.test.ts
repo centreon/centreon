@@ -3,6 +3,7 @@ import type { ValidationError } from 'yup';
 
 import {
   labelBetween,
+  labelForbiddenCharacters,
   labelInteger,
   labelInvalidColor,
   labelMaxLength,
@@ -48,6 +49,17 @@ describe('curve validation', () => {
     expect(errorsFor({ legend: 'a'.repeat(201) })).toEqual([labelMaxLength]);
   });
 
+  it('refuses the angle brackets the API refuses', () => {
+    expect(
+      errorsFor({ legend: 'a>b', metricName: '<rta', name: 'Ping <b>' })
+    ).toEqual([
+      labelForbiddenCharacters,
+      labelForbiddenCharacters,
+      labelForbiddenCharacters
+    ]);
+    expect(errorsFor({ comment: '<free text>' })).toEqual([]);
+  });
+
   it('takes hexadecimal colours only, the line one required unless random', () => {
     expect(errorsFor({ lineColor: 'blue' })).toEqual([labelInvalidColor]);
     expect(errorsFor({ areaColor: '#ABCDEG' })).toEqual([labelInvalidColor]);
@@ -64,6 +76,11 @@ describe('curve validation', () => {
     expect(errorsFor({ isFilled: true, transparency: 101 })).toEqual([
       labelBetween
     ]);
+    // The graphs read 0 as no transparency set.
+    expect(errorsFor({ isFilled: true, transparency: 0 })).toEqual([
+      labelBetween
+    ]);
+    expect(errorsFor({ isFilled: true, transparency: 1 })).toEqual([]);
     expect(errorsFor({ isFilled: true, transparency: '' })).toEqual([
       labelRequired
     ]);

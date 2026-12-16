@@ -80,7 +80,7 @@ final class DbalGraphCurveRepositoryTest extends KernelTestCase
             lineColor: CurveLineColor::manual(new HexColor('#FF0000')),
             isFilled: true,
             areaColor: new HexColor('#00ff00'),
-            transparency: new Transparency(0),
+            transparency: new Transparency(1),
             isInverted: true,
             isStacked: true,
             order: new CurveOrder(100),
@@ -124,14 +124,85 @@ final class DbalGraphCurveRepositoryTest extends KernelTestCase
             service: $this->pair(10, 20),
             lineColor: CurveLineColor::manual(new HexColor('#0000FF')),
             comment: new GraphCurveComment('updated'),
-        )->makeDefault();
+        );
         $this->repository->update($updated);
 
         self::assertEquals($updated, $this->repository->getById($curve->id()));
         self::assertSame(
-            ['ds_tickness' => 3, 'ds_jumpline' => '2', 'ds_color_area_warn' => '#FD9B27', 'default_tpl1' => '1'],
-            $this->storedColumns($curve->id()->value, ['ds_tickness', 'ds_jumpline', 'ds_color_area_warn', 'default_tpl1']),
+            ['ds_tickness' => 3, 'ds_jumpline' => '2', 'ds_color_area_warn' => '#FD9B27'],
+            $this->storedColumns($curve->id()->value, ['ds_tickness', 'ds_jumpline', 'ds_color_area_warn']),
         );
+    }
+
+    public function testAnUpdateKeepsTheStoredDefaultFlag(): void
+    {
+        $curve = $this->curve("{$this->tag}-rta", legend: new GraphCurveLegend('Round trip'));
+        $this->repository->add($curve);
+        $default = $this->curve("{$this->tag}-default", isDefault: true);
+        $this->repository->add($default);
+
+        // both read before the curve became the default
+        $this->repository->makeDefault($curve->id());
+        $this->repository->update($default);
+        $this->repository->update($curve->with(legend: new GraphCurveLegend('Stale')));
+
+        self::assertFalse($this->repository->getById($default->id())->isDefault);
+        $current = $this->repository->getById($curve->id());
+        self::assertTrue($current->isDefault);
+        self::assertNull($current->legend, 'the default curve keeps no legend');
+    }
+
+    public function testMakingACurveTheDefaultWithdrawsEveryOtherOneAndClearsItsLegend(): void
+    {
+        $this->repository->withdrawDefault();
+        $first = $this->curve("{$this->tag}-first", isDefault: true);
+        $this->repository->add($first);
+        $this->connection->insert(DbalGraphCurveRepository::TABLE_NAME, ['name' => "{$this->tag}-second", 'ds_name' => "{$this->tag}-second", 'default_tpl1' => '1']);
+        $second = new GraphCurveId((int) $this->connection->lastInsertId());
+        $curve = $this->curve("{$this->tag}-rta", legend: new GraphCurveLegend('Round trip'));
+        $this->repository->add($curve);
+
+        $this->repository->makeDefault($curve->id());
+
+        self::assertSame([$curve->id()->value], $this->defaultIds());
+        self::assertNull($this->repository->getById($curve->id())->legend);
+        self::assertFalse($this->repository->getById($first->id())->isDefault);
+        self::assertFalse($this->repository->getById($second)->isDefault);
+    }
+
+    public function testMakingTheDefaultTheDefaultKeepsIt(): void
+    {
+        $this->repository->withdrawDefault();
+        $curve = $this->curve("{$this->tag}-default", isDefault: true);
+        $this->repository->add($curve);
+
+        $this->repository->makeDefault($curve->id());
+
+        self::assertSame([$curve->id()->value], $this->defaultIds());
+    }
+
+    public function testAnUnknownCurveCannotBecomeTheDefault(): void
+    {
+        $default = $this->curve("{$this->tag}-default", isDefault: true);
+        $this->repository->withdrawDefault();
+        $this->repository->add($default);
+
+        try {
+            $this->repository->makeDefault(new GraphCurveId(999_999_999));
+            self::fail('An unknown curve cannot become the default.');
+        } catch (GraphCurveNotFoundException) {
+        }
+
+        self::assertSame([$default->id()->value], $this->defaultIds(), 'the current default is kept');
+    }
+
+    public function testWithdrawingTheDefaultLeavesNone(): void
+    {
+        $this->repository->add($this->curve("{$this->tag}-default", isDefault: true));
+
+        $this->repository->withdrawDefault();
+
+        self::assertSame([], $this->defaultIds());
     }
 
     public function testACopyTakesTheSettingsTheApiDoesNotExposeFromItsOriginal(): void
@@ -161,10 +232,20 @@ final class DbalGraphCurveRepositoryTest extends KernelTestCase
         $curve = $this->curve("{$this->tag}-rta");
         $this->repository->add($curve);
 
-        $this->repository->delete($curve);
+        self::assertTrue($this->repository->delete($curve));
 
         $this->expectException(GraphCurveNotFoundException::class);
         $this->repository->getById($curve->id());
+    }
+
+    public function testTheDefaultCurveIsNotDeletedEvenWhenReadBeforeItBecameIt(): void
+    {
+        $curve = $this->curve("{$this->tag}-rta");
+        $this->repository->add($curve);
+        $this->repository->makeDefault($curve->id());
+
+        self::assertFalse($this->repository->delete($curve));
+        self::assertTrue($this->repository->getById($curve->id())->isDefault);
     }
 
     public function testItFindsTheCurvesAmongIds(): void
@@ -232,20 +313,6 @@ final class DbalGraphCurveRepositoryTest extends KernelTestCase
         self::assertSame(["{$this->tag}-B"], $this->namesOf($page));
     }
 
-    public function testItFindsTheDefaultCurves(): void
-    {
-        $defaultIds = array_map(static fn (GraphCurve $curve): int => $curve->id()->value, $this->repository->findDefaultsForUpdate()->toArray());
-        $curve = $this->curve("{$this->tag}-default", isDefault: true);
-        $this->repository->add($curve);
-
-        $defaults = $this->repository->findDefaultsForUpdate();
-
-        self::assertSame([...$defaultIds, $curve->id()->value], array_map(static fn (GraphCurve $curve): int => $curve->id()->value, $defaults->toArray()));
-        foreach ($defaults as $default) {
-            self::assertTrue($default->isDefault);
-        }
-    }
-
     public function testANameOrAMetricIsUsedWithinItsScopeOnly(): void
     {
         $global = $this->curve("{$this->tag}-rta", metricName: "{$this->tag}_rta");
@@ -288,6 +355,20 @@ final class DbalGraphCurveRepositoryTest extends KernelTestCase
         self::assertSame(80, $curve->transparency->value);
         self::assertNull($curve->order);
         self::assertFalse($curve->legendValues->average);
+    }
+
+    public function testALegacyRowWithoutTransparencyReadsTheDefaultTheGraphsDraw(): void
+    {
+        $this->connection->insert(DbalGraphCurveRepository::TABLE_NAME, ['name' => "{$this->tag}-legacy", 'ds_name' => 'legacy', 'ds_transparency' => '0']);
+
+        self::assertSame(80, $this->repository->getById(new GraphCurveId((int) $this->connection->lastInsertId()))->transparency->value);
+    }
+
+    public function testALegacyRowWithAMetricNameTheGraphsCannotReadIsStillListed(): void
+    {
+        $this->connection->insert(DbalGraphCurveRepository::TABLE_NAME, ['name' => "{$this->tag}-legacy", 'ds_name' => 'disk[1']);
+
+        self::assertSame('disk[1', $this->repository->getById(new GraphCurveId((int) $this->connection->lastInsertId()))->metricName->value);
     }
 
     private function curve(
@@ -353,6 +434,17 @@ final class DbalGraphCurveRepositoryTest extends KernelTestCase
         }
 
         return $names;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function defaultIds(): array
+    {
+        /** @var list<int|string> $ids */
+        $ids = $this->connection->fetchFirstColumn('SELECT compo_id FROM ' . DbalGraphCurveRepository::TABLE_NAME . " WHERE default_tpl1 = '1' ORDER BY compo_id");
+
+        return array_map(intval(...), $ids);
     }
 
     /**
