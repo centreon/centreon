@@ -25,20 +25,36 @@ namespace App\Upgrade\Application\Query;
 
 use App\Shared\Application\Query\AsQueryHandler;
 use App\Upgrade\Application\Service\TargetVersionRecorder;
+use App\Upgrade\Domain\Exception\PlatformVersionUnknownException;
+use App\Upgrade\Domain\Model\UpgradeTargetVersion;
+use App\Upgrade\Domain\Repository\UpdateRepository;
+use App\Upgrade\Domain\Repository\UpdateScriptFinder;
 
 #[AsQueryHandler]
 final readonly class GetUpgradeTargetVersionQueryHandler
 {
     public function __construct(
+        private UpdateRepository $updateRepository,
+        private UpdateScriptFinder $updateScriptFinder,
         private TargetVersionRecorder $targetVersionRecorder,
     ) {
     }
 
     /**
+     * @throws PlatformVersionUnknownException
+     *
      * @return string the version the platform update records once the Centreon Web migration sets ran
      */
     public function __invoke(GetUpgradeTargetVersionQuery $query): string
     {
-        return $this->targetVersionRecorder->resolve($query->legacyVersion);
+        $currentVersion = $this->updateRepository->findCurrentVersion();
+        if ($currentVersion === null || trim($currentVersion) === '') {
+            throw new PlatformVersionUnknownException();
+        }
+
+        return $this->targetVersionRecorder->resolve(UpgradeTargetVersion::reachedByLegacyScripts(
+            $currentVersion,
+            $this->updateScriptFinder->findOrderedAvailableUpdates($currentVersion),
+        ));
     }
 }

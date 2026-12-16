@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Domain\Aggregate;
 
 use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class GeoCoordinatesTest extends TestCase
@@ -96,5 +97,25 @@ final class GeoCoordinatesTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         GeoCoordinates::fromString('not,valid');
+    }
+
+    #[DataProvider('textAfterTheSixthDecimalProvider')]
+    public function testItRejectsTextAfterTheSixthDecimal(string $value): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        GeoCoordinates::fromString($value);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function textAfterTheSixthDecimalProvider(): iterable
+    {
+        yield 'trailing text on the latitude' => ['48.123456oops,2'];
+
+        yield 'exponent on the latitude' => ['48.123456e2,2'];
+
+        yield 'trailing text after more than 6 decimals on the longitude' => ['48,2.1234567abc'];
     }
 }

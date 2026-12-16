@@ -25,7 +25,6 @@ namespace App\Upgrade\Infrastructure\Console;
 
 use App\Shared\Application\Query\QueryBus;
 use App\Upgrade\Application\Query\GetUpgradeTargetVersionQuery;
-use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
@@ -41,14 +40,11 @@ final readonly class TargetVersionConsoleCommand
     ) {
     }
 
-    public function __invoke(
-        SymfonyStyle $io,
-        #[Argument(description: 'The version the legacy scripts reach')]
-        string $legacyVersion,
-    ): int {
+    public function __invoke(SymfonyStyle $io): int
+    {
         try {
             /** @var string $targetVersion */
-            $targetVersion = $this->queryBus->ask(new GetUpgradeTargetVersionQuery($legacyVersion));
+            $targetVersion = $this->queryBus->ask(new GetUpgradeTargetVersionQuery());
         } catch (\Throwable $exception) {
             $io->error($exception->getMessage());
             if ($io->isVerbose()) {

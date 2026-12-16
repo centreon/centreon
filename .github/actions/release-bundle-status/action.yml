@@ -29,9 +29,8 @@ inputs:
     required: false
     default: "release-orchestrator"
   role_arn:
-    description: "OIDC role allowed to write the bundle status files"
-    required: false
-    default: "arn:aws:iam::625664829291:role/release-orchestrator-github-bundle-writer"
+    description: "OIDC role allowed to write the bundle status files (secrets.RELEASE_ORCHESTRATOR_BUNDLE_ROLE_ARN)"
+    required: true
 outputs:
   state:
     description: "Reported state: success, failed or cancelled (empty when nothing was reported)"
@@ -58,6 +57,15 @@ runs:
         pattern: pulp-manifest-*
         path: ${{ runner.temp }}/pulp-manifests
 
+    - name: Download the docker image manifests of the run
+      if: steps.state.outputs.state != ''
+      # no image promoted in this run: the component has no image entry
+      continue-on-error: true
+      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      with:
+        pattern: docker-image-manifest-*
+        path: ${{ runner.temp }}/docker-image-manifests
+
     - name: Get credentials for the bundle status bucket
       if: steps.state.outputs.state != ''
       uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
@@ -78,4 +86,5 @@ runs:
         STATE: ${{ steps.state.outputs.state }}
         JOB_RESULTS: ${{ steps.state.outputs.job_results }}
         MANIFESTS_DIR: ${{ runner.temp }}/pulp-manifests
+        IMAGE_MANIFESTS_DIR: ${{ runner.temp }}/docker-image-manifests
       run: ${{ github.action_path }}/report.sh

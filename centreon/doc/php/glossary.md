@@ -11,9 +11,9 @@ A new term, or a change to a definition, goes through a pull request on this pag
 3. [Ports and adapters](#3-ports-and-adapters)
 4. [Security](#4-security)
 5. [Code scopes](#5-code-scopes)
-6. [Testing](#6-testing)
-7. [Common misreadings](#7-common-misreadings)
-8. [Not defined yet](#8-not-defined-yet)
+6. [Deployment](#6-deployment)
+7. [Testing](#7-testing)
+8. [Common misreadings](#8-common-misreadings)
 
 ---
 
@@ -37,7 +37,7 @@ Not a class. It is the set of entities, value objects and collections that form 
 
 ### Aggregate root
 
-The single entity that is the aggregate's entry point, one per aggregate. Changes inside the aggregate go through it, as set by [ADR-0012](adr/0012-apip-change-aggregate-internals-through-the-root.md).
+The single entity that is the aggregate's entry point, one per aggregate. Changes inside the aggregate go through it.
 
 ### Read model
 
@@ -47,15 +47,13 @@ A behaviourless data structure built for one use, possibly crossing several aggr
 
 A read model dedicated to API Platform.
 
-The placement and shape of a class follow from its definition: a `final readonly`, self-validating class compared by value is a value object; an identified, mutable class with business methods is an entity. Where each one lives is set by [ADR-0002](adr/0002-apip-name-domain-folder-model.md), and how aggregate properties are mutated by [ADR-0009](adr/0009-apip-aggregates-readonly-by-default.md).
-
 ---
 
 ## 2. Messaging
 
 ### CQS and CQRS
 
-CQS separates reads and writes at method level; CQRS does it with classes. The team does CQRS at level zero: separate query and command classes. Splitting repositories or storage is not decided.
+CQS separates reads and writes at method level; CQRS does it with classes. The team does CQRS at level zero: separate query and command classes.
 
 ### Query
 
@@ -63,7 +61,7 @@ A read-only message that fetches data and never changes the system. It is not ti
 
 ### Command
 
-A message expressing an intent to change the system, from a user, the CLI or automation. It is a use case, **named with a verb**. It runs in **one transaction**: on failure, nothing changed. It may read data in order to write. It has **exactly one handler**. **It may return data** (affected rows, business information): a deliberate deviation from CQS, so reviews do not reject a handler that returns data on CQS grounds.
+A message expressing an intent to change the system, from a user, the CLI or automation. It is a use case, **named with a verb**. It runs in **one transaction**: on failure, nothing changed. It may read data in order to write. It has **exactly one handler**. **It may return data** (affected rows, business information): a deliberate deviation from CQS.
 
 ### Event
 
@@ -71,9 +69,7 @@ A message signalling that something happened, **named in the past tense** (`Host
 
 ### Bus
 
-The channel that routes a message to its handlers and hosts generic behaviour through middleware (transaction, logging). **One bus per message type**: command, query, event. The bus configuration enforces the handler count and chooses the transport, synchronous or asynchronous. A second handler on a command or a query is a configuration error, not a design option.
-
-What a message may carry is set by [ADR-0013](adr/0013-apip-messages-carry-serializable-values-only.md), and how many aggregates a command may change by [ADR-0014](adr/0014-apip-one-aggregate-per-command.md).
+The channel that routes a message to its handlers and hosts generic behaviour through middleware (transaction, logging). **One bus per message type**: command, query, event. The bus configuration enforces the handler count and chooses the transport, synchronous or asynchronous.
 
 ---
 
@@ -91,7 +87,7 @@ When a port has several adapters, the chosen one is wired explicitly in the Symf
 
 ### Adaptation layer
 
-The `src/Adaptation` namespace: the logging (`Adaptation\Log`) and database (`Adaptation\Database`) wrappers used by code outside `src/App`. `src/App` reaches it only through an `Infrastructure/Legacy/` adapter ([ADR-0005](adr/0005-apip-isolate-legacy-in-infrastructure-legacy.md)); the `AdaptationLog` layer that `deptrac_hexa.yaml` and `deptrac_bc.yaml` allow is a historical exception. Its use is set by [ADR-0016](adr/0016-core-log-src-core-through-adaptation-logger.md), [ADR-0017](adr/0017-legacy-log-legacy-code-through-adaptation-logger.md), [ADR-0027](adr/0027-core-reach-the-database-from-src-core-through-connection-interface.md) and [ADR-0028](adr/0028-legacy-reach-the-database-from-legacy-code-through-connection-interface.md).
+The `src/Adaptation` namespace: the logging (`Adaptation\Log`) and database (`Adaptation\Database`) wrappers used by code outside `src/App`.
 
 ---
 
@@ -103,9 +99,7 @@ A value that grants access: a password, a token, a key, a client secret, a sessi
 
 ### Keyword net
 
-The name-based masking of the logging pipeline: a field whose name contains a keyword of `SensitiveKeywordDenylist` (`password`, `token`, `secret`, …) is logged as `***`. It masks message payloads and the context of a direct log call through `Adaptation\Log` or the `config.new` kernel, not through a `LoggerInterface` autowired by the `config/` kernel, but misses a secret carried by an unlisted name.
-
-How a secret is kept out of the logs is set by [ADR-0026](adr/0026-apip-mark-every-secret-sensitive.md).
+The name-based masking of the logging pipeline: a field whose name contains a denylisted keyword (`password`, `token`, `secret`, …) is logged as `***`. It misses a secret carried by an unlisted name.
 
 ---
 
@@ -119,11 +113,9 @@ The part of the codebase a rule applies to:
 - **Core:** `src/Core`, modules included.
 - **Legacy:** everything else, including `config/` with its kernel `src/App/Kernel.php`, and `src/Adaptation`, shared with `src/Core` and removed last.
 
-Every [ADR](adr/index.md) states its scope, so a scope's records can be dropped with its code. A record before ADR-0016 may list several scopes.
-
 ### Bounded context
 
-A business area of `src/App` with its own folder (`src/App/<Context>`, such as `MonitoringConfiguration` or `Upgrade`), its own model and its own language. A bounded context uses another one's classes only where `deptrac_bc.yaml` allows it. `Shared` is not a bounded context: every context may use it. `src/Core` is split into contexts the same way (`src/Core/<Context>`), without this isolation rule.
+A business area of `src/App` with its own folder (`src/App/<Context>`, such as `MonitoringConfiguration` or `Upgrade`), its own model and its own language. `Shared` is not a bounded context: every context may use it. `src/Core` is split into contexts the same way (`src/Core/<Context>`), without this isolation rule.
 
 ### Touched code
 
@@ -131,23 +123,27 @@ The code a pull request adds or changes: a new file, class, method or function, 
 
 ---
 
-## 6. Testing
-
-### Building block
-
-One of the kinds of class `src/App` is built from: value object, entity, aggregate root, enum, criteria, transformer, input or output DTO, service, factory, handler, processor, provider, repository, security voter, constraint validator. Which ones get their own unit test, and how the others are tested, is set by [ADR-0018](adr/0018-apip-unit-test-every-building-block.md).
+## 6. Deployment
 
 ### Platform
 
-The deployment a Centreon instance runs on: **Cloud** or **on-premise**. The code reads it from the `IS_CLOUD_PLATFORM` environment variable, and some endpoints behave differently on each.
-
-### Test double
-
-An object that replaces a dependency in a test. A **fake** is a hand-written class that implements the dependency's interface with working, in-memory behaviour; the test asserts the resulting state. A **spy** is a hand-written class that records the calls it receives, for a dependency whose effect is the call itself, such as a bus; the test asserts the recorded calls. A **mock** is generated by PHPUnit's `createMock()`; with `expects()`, it asserts the calls made. Which one a test uses is set per scope by [ADR-0036](adr/0036-apip-use-hand-written-fakes-in-src-app-tests.md), [ADR-0037](adr/0037-core-use-fakes-in-src-core-tests-and-mocks-only-as-a-last-resort.md) and [ADR-0038](adr/0038-legacy-use-fakes-in-legacy-tests-and-mocks-only-as-a-last-resort.md).
+The deployment a Centreon instance runs on: **Cloud** or **on-premise**. Some endpoints behave differently on each.
 
 ---
 
-## 7. Common misreadings
+## 7. Testing
+
+### Building block
+
+One of the kinds of class `src/App` is built from: value object, entity, aggregate root, enum, criteria, transformer, input or output DTO, service, factory, handler, processor, provider, repository, security voter, constraint validator.
+
+### Test double
+
+An object that replaces a dependency in a test. A **fake** is a hand-written class that implements the dependency's interface with working, in-memory behaviour; the test asserts the resulting state. A **spy** is a hand-written class that records the calls it receives, for a dependency whose effect is the call itself, such as a bus; the test asserts the recorded calls. A **mock** is generated by PHPUnit's `createMock()`; with `expects()`, it asserts the calls made.
+
+---
+
+## 8. Common misreadings
 
 The sessions that produced these definitions corrected the following readings:
 
@@ -159,9 +155,3 @@ The sessions that produced these definitions corrected the following readings:
 | A query is "idempotent", or "a GET".                                                          | [Query](#query)                                            |
 | A command "returns nothing", as CQS has it.                                                   | [Command](#command)                                        |
 | A command can have several handlers, since commands, queries and events all go through buses. | [Bus](#bus)                                                |
-
----
-
-## 8. Not defined yet
-
-DDD, hexagonal architecture.

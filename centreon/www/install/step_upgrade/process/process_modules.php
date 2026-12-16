@@ -21,6 +21,9 @@
 
 declare(strict_types=1);
 
+// The bootstrap may print: keep the JSON response clean.
+ob_start();
+
 session_start();
 require_once __DIR__ . '/../../steps/functions.php';
 adoptUpgradeRunId();
@@ -31,10 +34,10 @@ use CentreonLegacy\Core\Cache\CacheClearer;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\Infrastructure\Entity\Module;
 use CentreonModule\Infrastructure\Service\CentreonModuleService;
+use CentreonModule\Infrastructure\Service\ModuleChangeGuard;
 use CentreonModule\Infrastructure\Source\ModuleSource;
 use CentreonModule\ServiceProvider;
 use Composer\InstalledVersions;
-use Core\Platform\Application\Repository\UpdateLockerRepositoryInterface;
 
 // One request per module, so that no gateway timeout spans them all, then a single cache clear.
 
@@ -45,6 +48,8 @@ $dependencyInjector = Centreon\LegacyContainer::getInstance();
 $moduleService = $dependencyInjector[ServiceProvider::CENTREON_MODULE];
 /** @var CacheClearer $cacheClearer */
 $cacheClearer = $dependencyInjector[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER];
+/** @var ModuleChangeGuard $moduleChangeGuard */
+$moduleChangeGuard = $dependencyInjector[ServiceProvider::CENTREON_MODULE_CHANGE_GUARD];
 
 $logFailure = static function (string $message, Throwable $exception): void {
     LoggerUpgrade::create()->error(InstalledVersions::getRootPackage()['pretty_version'], $message, $exception);
@@ -58,6 +63,7 @@ $logOutput = static function (string $context): void {
         );
     }
 };
+$logOutput('Loading the module services');
 $format = static fn (string $message): string => HtmlSanitizer::createFromString((string) preg_replace('/\s+/', ' ', $message))
     ->sanitize()
     ->getString();
@@ -89,15 +95,35 @@ switch ($_POST['action'] ?? '') {
 
         try {
             // Never a path from the request: a module directory name only.
-            $module = preg_match('/^[\w-]+$/D', $id) === 1 ? $moduleService->getDetail($id, ModuleSource::TYPE) : null;
-            if (! $module instanceof Module) {
+            $isFound = preg_match('/^[\w-]+$/D', $id) === 1;
+            $isUpdated = $isFound && $moduleChangeGuard->withLock(static function () use ($moduleChangeGuard, $cacheClearer, $moduleService, $id, $logFailure, &$isFound): void {
+                // Under the lock: the installed modules are read once, then reused by the dependency traversal.
+                $isFound = $moduleService->getDetail($id, ModuleSource::TYPE) instanceof Module;
+                if (! $isFound) {
+                    return;
+                }
+
+                $clearsCache = ! $moduleChangeGuard->deferCacheClear($id);
+                try {
+                    $cacheClearer->suspended(static fn () => $moduleService->updateIfOutdated($id, ModuleSource::TYPE));
+                } finally {
+                    if ($clearsCache) {
+                        try {
+                            $moduleChangeGuard->clearCache();
+                        } catch (Throwable $exception) {
+                            // The final cache step clears it.
+                            $logFailure(sprintf('Clearing the cache after the update of the "%s" module failed', $id), $exception);
+                        }
+                    }
+                }
+            });
+            if (! $isFound) {
                 ob_end_clean();
                 echo json_encode(['result' => 0, 'warning' => true, 'msg' => 'Module not found'], JSON_THROW_ON_ERROR);
 
                 break;
             }
-            $updateLocker = App\Kernel::createForWeb()->getContainer()->get(UpdateLockerRepositoryInterface::class);
-            if (! $updateLocker->lock()) {
+            if (! $isUpdated) {
                 ob_end_clean();
                 // Blocking: going on would clear the cache under the running update.
                 echo json_encode([
@@ -107,16 +133,6 @@ switch ($_POST['action'] ?? '') {
                 ], JSON_THROW_ON_ERROR);
 
                 break;
-            }
-
-            try {
-                $cacheClearer->suspended(static fn () => $moduleService->updateIfOutdated($id, ModuleSource::TYPE));
-            } finally {
-                try {
-                    $updateLocker->unlock();
-                } catch (Throwable $exception) {
-                    $logFailure('Releasing the update lock failed', $exception);
-                }
             }
             $logOutput(sprintf('The upgrade of the "%s" module', $id));
             echo json_encode(['result' => 0, 'msg' => 'OK'], JSON_THROW_ON_ERROR);
@@ -133,7 +149,15 @@ switch ($_POST['action'] ?? '') {
         break;
     case 'clearCache':
         try {
-            $cacheClearer->clear();
+            if (! $moduleChangeGuard->withLock($moduleChangeGuard->clearCache(...))) {
+                echo json_encode([
+                    'result' => 1,
+                    'busy' => true,
+                    'msg' => 'An update is still running: wait, then Refresh',
+                ], JSON_THROW_ON_ERROR);
+
+                break;
+            }
             echo json_encode(['result' => 0, 'msg' => 'OK'], JSON_THROW_ON_ERROR);
         } catch (Throwable $exception) {
             $logFailure('Clearing the cache after updating the modules failed', $exception);

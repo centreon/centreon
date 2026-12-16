@@ -181,8 +181,10 @@ class CentreonRealtimeServices extends CentreonRealtimeBase
         }
 
         if ($this->instance != -1 && ! empty($this->instance)) {
-            $query .= ' AND h.instance_id = :instanceId ';
-            $queryValues['instanceId'] = (int) $this->instance;
+            $query .= ' AND h.instance_id IN (:instanceId, :instanceUid) ';
+            [$queryValues['instanceId'], $queryValues['instanceUid']] = $this->getRealtimeInstanceIds(
+                (int) $this->instance
+            );
         }
 
         $q = 'ASC';
@@ -312,6 +314,7 @@ class CentreonRealtimeServices extends CentreonRealtimeBase
 
         if (isset($queryValues['instanceId'])) {
             $stmt->bindParam(':instanceId', $queryValues['instanceId'], PDO::PARAM_INT);
+            $stmt->bindParam(':instanceUid', $queryValues['instanceUid'], PDO::PARAM_INT);
         }
 
         if (isset($queryValues['hostgroup'])) {

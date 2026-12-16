@@ -51,18 +51,19 @@ passwords_file=/etc/centreon/generated.tobesecured         #File where the gener
 tmp_passwords_file=$(mktemp /tmp/generated.XXXXXXXXXXXXXX) #Random tmp file as the /etc/centreon does not exist yet
 failed_services=()                                         #Filled by display_services_recap, fails the run when not empty
 
-topology=${ENV_CENTREON_TOPOLOGY:-"central"}    #Default topology to be installed
-version=${ENV_CENTREON_VERSION:-"26.10"}        #Default version to be installed
-repo=${ENV_CENTREON_REPO:-"stable"}             #Default repository to be used
-dbms=${ENV_CENTREON_DBMS:-"MariaDB"}            #Default database system to be used
-operation=${ENV_CENTREON_OPERATION:-"install"}  #Default operation to be executed
-runtime_log_level=${ENV_LOG_LEVEL:-"INFO"}      #Default log level to be used
-selinux_mode=${ENV_SELINUX_MODE:-"permissive"}  #Default SELinux mode to be used
-wizard_autoplay=${ENV_WIZARD_AUTOPLAY:-"false"} #Default the install wizard is not run auto
-central_ip=${ENV_CENTRAL_IP:-$default_ip}       #Default central ip is the first of hostname -I
-tls=${ENV_DB_TLS:-"disabled"}                   #Default DB TLS mode
-debug_mode=${ENV_DEBUG_MODE:-"false"}           #Default debug mode (set -x xtrace) is disabled
-LOG_FILE=""                                     #Path of the log file (set up in main, see ENV_LOG_FILE)
+topology=${ENV_CENTREON_TOPOLOGY:-"central"}       #Default topology to be installed
+version=${ENV_CENTREON_VERSION:-"26.10"}           #Default version to be installed
+repo=${ENV_CENTREON_REPO:-"stable"}                #Default repository to be used
+dbms=${ENV_CENTREON_DBMS:-"MariaDB"}               #Default database system to be used
+operation=${ENV_CENTREON_OPERATION:-"install"}     #Default operation to be executed
+runtime_log_level=${ENV_LOG_LEVEL:-"INFO"}         #Default log level to be used
+selinux_mode=${ENV_SELINUX_MODE:-"permissive"}     #Default SELinux mode to be used
+wizard_autoplay=${ENV_WIZARD_AUTOPLAY:-"false"}    #Default the install wizard is not run auto
+central_ip=${ENV_CENTRAL_IP:-$default_ip}          #Default central ip is the first of hostname -I
+tls=${ENV_DB_TLS:-"disabled"}                      #Default DB TLS mode
+debug_mode=${ENV_DEBUG_MODE:-"false"}              #Default debug mode (set -x xtrace) is disabled
+install_logrotate=${ENV_INSTALL_LOGROTATE:-"true"} #Default logrotate is installed (Debian, 25.10+)
+LOG_FILE=""                                        #Path of the log file (set up in main, see ENV_LOG_FILE)
 
 function genpasswd() {
 	local _pwd
@@ -116,20 +117,23 @@ CENTREON_DOC_URL=
 ############### ALL INTERNAL FUNCTIONS ##################
 
 #========= begin of function usage()
-# display help usage
+# display help usage, then exit with $1 (default 1: usage shown after an argument error;
+# 'usage 0' for an explicit -h request)
 #
 function usage() {
 
 	echo
 	echo "Usage:"
 	echo
-	echo " $script_short_name [install|update (default: install)] [-t <central|poller> (default: central)] [-v <24.10|25.10|26.10> (default: 26.10)] [-r <stable|testing-hotfix|testing-release|unstable> (default: stable)] [-d <MariaDB|MySQL> (default: MariaDB)] [--tls <enabled|disabled> (default: disabled)] [-l <DEBUG|INFO|WARN|ERROR>] [-s (for silent install)] [-p <centreon admin password>] [-D (enable debug mode: shell xtrace + DEBUG log level)] [-h (show this help output)] [-V configure a vault, using format <address>;<port>;<root_path>;<role_id>;<secret_id>]"
+	echo " $script_short_name [install|update (default: install)] [-t <central|poller> (default: central)] [-v <24.10|25.10|26.10> (default: 26.10)] [-r <stable|testing-hotfix|testing-release|unstable> (default: stable)] [-d <MariaDB|MySQL> (default: MariaDB)] [--tls <enabled|disabled> (default: disabled)] [--no-logrotate (Debian, 25.10 and later: do not install logrotate; the /etc/logrotate.d rules will not run unless logrotate is already installed)] [-l <DEBUG|INFO|WARN|ERROR>] [-s (for silent install)] [-p <centreon admin password>] [-D (enable debug mode: shell xtrace + DEBUG log level)] [-h (show this help output)] [-V configure a vault, using format <address>;<port>;<root_path>;<role_id>;<secret_id>]"
 	echo
 	echo Example:
 	echo
 	echo " $script_short_name == install the $version of $topology from the repository $repo"
 	echo
 	echo " $script_short_name install -r unstable,testing == install the central to the $version from the unstable & testing repository"
+	echo
+	echo " $script_short_name install --no-logrotate == install without logrotate, when the logs are rotated by another tool"
 	echo
 	echo " $script_short_name install -V vault-example.com;8200;my_storage;my-role-id;my-secret-id == configuring a vault to store your application and database credentials"
 	echo
@@ -138,7 +142,7 @@ function usage() {
 	echo " 0 == success, every required service is running"
 	echo " 1 == the run was aborted (see the error and the log file)"
 	echo " 2 == the run completed but some required services are not running (see the platform healthcheck)"
-	exit 1
+	exit "${1:-1}"
 }
 #======== end of function usage()
 
@@ -294,6 +298,18 @@ function parse_subcommand_options() {
 			# GNU-style long options (getopts is short-only): support both
 			# "--name=value" and "--name value" forms.
 			long_opt="${OPTARG%%=*}"
+			case "$long_opt" in
+			no-logrotate)
+				# flag without value: must not consume the next argument
+				if [[ "$OPTARG" == *=* ]]; then
+					log "ERROR" "Option --$long_opt does not take a value"
+					usage
+				fi
+				install_logrotate="false"
+				log "INFO" "logrotate will not be installed (--no-logrotate)"
+				continue
+				;;
+			esac
 			if [[ "$OPTARG" == *=* ]]; then
 				long_optarg="${OPTARG#*=}"
 			else
@@ -323,8 +339,7 @@ function parse_subcommand_options() {
 			;;
 
 		h)
-			usage
-			exit 0
+			usage 0
 			;;
 
 		:)
@@ -1632,6 +1647,48 @@ function test_api_connection () {
 }
 #========= end of function test_api_connection()
 
+#========= begin of function export_central_configuration()
+# Generate and move the configuration of the monitoring servers (no reload), so that the
+# restart that follows loads the exported Broker module configuration. Best-effort.
+#
+function export_central_configuration() {
+	log "INFO" "Export the initial monitoring configuration"
+
+	local schemes="http" scheme api_body http_code="000" token=""
+	local -a curl_opts=(--silent --insecure --connect-timeout 10 --max-time 300)
+	# HTTPS first when requested; HTTP stays the fallback when the HTTPS setup was skipped.
+	[[ "$tls" == "enabled" ]] && schemes="https http"
+	api_body=$(mktemp)
+
+	for scheme in $schemes; do
+		http_code=$(curl "${curl_opts[@]}" --output "$api_body" --write-out '%{http_code}' \
+			"${scheme}://${central_ip}/centreon/api/latest/login" \
+			--request POST \
+			--header 'Content-Type: application/json' \
+			--data "{\"security\": {\"credentials\": {\"login\": \"admin\",\"password\": \"${centreon_admin_password}\"}}}") || http_code="000"
+		[ "$http_code" != "000" ] && break
+	done
+	if [ "$http_code" = "200" ]; then
+		token=$(sed -n 's/.*"token":"\([^"]*\)".*/\1/p' "$api_body")
+	fi
+	if [ -z "$token" ]; then
+		rm -f "$api_body"
+		log "WARN" "Could not log in to the Centreon API (HTTP ${http_code}): initial configuration not exported, export it from the web interface with the Restart method"
+		return 0
+	fi
+
+	# Empty the login response (it holds the token): a transport failure leaves the file untouched.
+	: > "$api_body"
+	http_code=$(curl "${curl_opts[@]}" --output "$api_body" --write-out '%{http_code}' \
+		"${scheme}://${central_ip}/centreon/api/latest/configuration/monitoring-servers/generate" \
+		--header "X-AUTH-TOKEN: ${token}") || http_code="000"
+	if [ "$http_code" != "204" ]; then
+		log "WARN" "Initial configuration export failed (HTTP ${http_code}: $(head -c 400 "$api_body" 2>/dev/null | tr -d '\n')), export it from the web interface with the Restart method"
+	fi
+	rm -f "$api_body"
+}
+#========= end of function export_central_configuration()
+
 #========= begin of function play_update_api()
 function play_update_api () {
 	log "INFO" "Install jq binary"
@@ -1639,8 +1696,8 @@ function play_update_api () {
 
 	log "INFO" "Update Centreon using API"
 
-	local api_body message modules widgets widget clear_line status status_message
-	local -a widget_information
+	local api_body message modules module widgets widget clear_line status status_message
+	local -a module_information widget_information
 	api_body=$(mktemp)
 
 	# APIv2 login -> token
@@ -1681,44 +1738,25 @@ function play_update_api () {
 		--header "centreon-auth-token: ${tokenv1}"
 	message=$(cat "$api_body")
 
-	# Update each outdated module
+	# Update each module whose current version differs from the available one
 	# '[]?' tolerates a valid "no modules" response (empty/missing list); a jq parse error
 	# (malformed/non-JSON body) still exits non-zero and fails hard.
-	local outdated_modules=()
-	modules=$(echo "${message}" | jq -r '.result.module.entities[]? | select(.version.outdated == true) | .id') || error_and_exit "Failed to parse the module list from the API response (invalid JSON)"
-	if [ -n "${modules}" ]; then
-		mapfile -t outdated_modules <<< "${modules}"
-	fi
-	local module
-	for module in "${outdated_modules[@]}"; do
-		# Not 502/504: the update may still run behind a gateway timeout, and the next one would overlap it.
-		API_EXTRA_OK="500" api_curl "update of ${module} module" "$api_body" \
-			"${central_ip}/centreon/api/index.php?object=centreon_module&action=update&id=${module}&type=module&clearCache=0" \
-			--request POST \
-			--header "centreon-auth-token: ${tokenv1}"
-		status=$(jq '.status' "$api_body") || true
-		status_message=$(jq -r '.result.message // empty' "$api_body") || true
-		if [[ "${API_HTTP_CODE}" != "200" ]]; then
-			log "WARN" "Error during update of ${module} module: HTTP ${API_HTTP_CODE}"
-		elif [[ "${status}" != "true" ]]; then
-			log "WARN" "Error during update of ${module} module: ${status_message:-$(head -c 400 "$api_body" | tr -d '\n')}"
+	modules=$(echo "${message}" | jq '.result.module.entities[]? | "\(.id)|\(.version.current)|\(.version.available)"') || error_and_exit "Failed to parse the module list from the API response (invalid JSON)"
+	for module in ${modules}; do
+		clear_line=$(sed -e 's/^"//' -e 's/"$//' <<< "${module}")
+		IFS="|" read -a module_information <<< "${clear_line}"
+		if [ "${module_information[1]}" != "${module_information[2]}" ]; then
+			api_curl "update of ${module_information[0]} module" "$api_body" \
+				"${central_ip}/centreon/api/index.php?object=centreon_module&action=update&id=${module_information[0]}&type=module" \
+				--request POST \
+				--header "centreon-auth-token: ${tokenv1}"
+			status=$(jq '.status' "$api_body") || true
+			status_message=$(jq '.result.message' "$api_body") || true
+			if [ "${status}" = "false" ]; then
+				log "WARN" "Error during update of ${module_information[0]} module: ${status_message}"
+			fi
 		fi
 	done
-	if [[ "${#outdated_modules[@]}" -gt 0 ]]; then
-		# 404: older releases lack this action, but ignore clearCache=0, so each of their updates cleared the cache.
-		API_EXTRA_OK="404 500 502 504" api_curl "cache clear" "$api_body" \
-			"${central_ip}/centreon/api/index.php?object=centreon_module&action=clearCache" \
-			--request POST \
-			--header "centreon-auth-token: ${tokenv1}"
-		status=$(jq '.status' "$api_body") || true
-		if [[ "${API_HTTP_CODE}" != "404" ]] && [[ "${API_HTTP_CODE}" != "200" || "${status}" != "true" ]]; then
-			local web_user="apache"
-			if [[ "${detected_os_release}" =~ debian-release-.* ]]; then
-				web_user="www-data"
-			fi
-			log "WARN" "The cache could not be cleared (HTTP ${API_HTTP_CODE}): run su - ${web_user} -s /bin/bash -c '/usr/share/centreon/bin/console cache:clear && /usr/share/centreon/bin/console.new cache:clear'"
-		fi
-	fi
 
 	# Update each widget whose current version differs from the available one
 	# see the module list above: tolerate an empty list, fail hard on malformed JSON.
@@ -1772,6 +1810,34 @@ function install_poller_recommended_plugins() {
 }
 #========= end of function install_poller_recommended_plugins()
 
+#========= begin of function debian_logrotate_package()
+# set LOGROTATE_PKG to "logrotate" when the Debian install should ask for it by name (it is only a Recommends,
+# removable on its own), and tell the admin about it: WARN when the run adds it to the system,
+# WARN when --no-logrotate leaves the /etc/logrotate.d rules without anything to run them.
+#
+function debian_logrotate_package() {
+	local already_installed="false"
+	LOGROTATE_PKG=""
+	if dpkg-query -W -f='${Status}' logrotate 2>/dev/null | grep -q "install ok installed"; then
+		already_installed="true"
+	fi
+
+	if [[ "$install_logrotate" != "true" ]]; then
+		if [[ "$already_installed" == "true" ]]; then
+			log "INFO" "--no-logrotate: logrotate is already installed and keeps running the /etc/logrotate.d rules"
+		else
+			log "WARN" "--no-logrotate: logrotate is not installed, so the Centreon rules in /etc/logrotate.d will not run; rotate the Centreon logs with your own tool"
+		fi
+		return 0
+	fi
+
+	if [[ "$already_installed" != "true" ]]; then
+		log "WARN" "logrotate is not installed: installing it to run the Centreon rules in /etc/logrotate.d (use --no-logrotate to skip)"
+	fi
+	LOGROTATE_PKG="logrotate"
+}
+#========= end of function debian_logrotate_package()
+
 #========= begin of function install_central()
 # install the Centreon Central
 #
@@ -1793,8 +1859,8 @@ function install_central() {
 		if (( $(version_int) >= $(version_int 24.10) && $(version_int) <= $(version_int 24.12) )); then
 			$PKG_MGR install -y $CENTREON_DBMS_PKG centreon || _install_rc=$?
 		else
-			# logrotate is only recommended (removable on its own), so ask for it by name
-			$PKG_MGR install -y --no-install-recommends $CENTREON_DBMS_PKG centreon logrotate || _install_rc=$?
+			debian_logrotate_package
+			$PKG_MGR install -y --no-install-recommends $CENTREON_DBMS_PKG centreon $LOGROTATE_PKG || _install_rc=$?
 		fi
 
 		if [ "$_install_rc" -ne 0 ]; then
@@ -1873,8 +1939,8 @@ function install_poller() {
 		if (( $(version_int) >= $(version_int 24.10) && $(version_int) <= $(version_int 24.12) )); then
 			$PKG_MGR install -y $CENTREON_DBMS_PKG centreon-poller || _install_rc=$?
 		else
-			# logrotate is only recommended (removable on its own), so ask for it by name
-			$PKG_MGR install -y --no-install-recommends $CENTREON_DBMS_PKG centreon-poller logrotate || _install_rc=$?
+			debian_logrotate_package
+			$PKG_MGR install -y --no-install-recommends $CENTREON_DBMS_PKG centreon-poller $LOGROTATE_PKG || _install_rc=$?
 		fi
 
 		if [ "$_install_rc" -ne 0 ]; then
@@ -2097,16 +2163,13 @@ function display_services_recap() {
 #####################################################
 ################ MAIN SCRIPT EXECUTION ##############
 
-if [ $EUID -ne 0 ]; then
-	error_and_exit "This script must be run as root"
-fi
-
 ## Process the provided arguments in line
+# Parsed before the root check so that '-h' shows the help to any user; parsing only
+# sets variables and never touches the system.
 case "$1" in
 
 -h)
-    usage
-	exit 0
+	usage 0
 	;;
 
 update)
@@ -2127,6 +2190,10 @@ install)
 	;;
 
 esac
+
+if [ $EUID -ne 0 ]; then
+	error_and_exit "This script must be run as root"
+fi
 
 # Keep a handle to the original console (fd 3) for the credentials recap and the
 # start/finish/failure notices, so they remain visible even when all other output
@@ -2288,6 +2355,8 @@ install)
 	if [ "$topology" == "central" ] && [ "$wizard_autoplay" == "true" ]; then
 		# Services started during the package install never read the conf.pm and gorgone
 		# files the wizard wrote; restart the centreon target (cbd, centengine, gorgoned, centreontrapd).
+		# The first export goes before it: an engine reload does not load the Broker module configuration.
+		export_central_configuration
 		restart_centreon_process
 		if [[ "$tls" == "enabled" ]]; then
 			log "INFO" "Log in to Centreon web interface via the URL: https://$central_ip/centreon"

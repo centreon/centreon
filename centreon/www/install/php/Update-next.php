@@ -19,8 +19,10 @@
  *
  */
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ConnectionInterface;
 use Adaptation\Database\Connection\Exception\ConnectionException;
+use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use Adaptation\Log\LoggerUpgrade;
 
 require_once __DIR__ . '/../../../bootstrap.php';
@@ -36,20 +38,183 @@ $errorMessage = '';
 
 // TODO add your functions here
 
-$createAclFingerprintTable = function () use ($pearDBO, &$errorMessage, $version): void {
-    $errorMessage = 'Unable to create the centreon_acl_checksum table';
-    LoggerUpgrade::create()->info($version, 'Creating the centreon_acl_checksum table');
+/**
+ * Rewrites each geographic coordinates value of a table to its stored form, and clears the invalid ones.
+ */
+$normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = "Unable to normalize the geographic coordinates of the {$table} table";
+    LoggerUpgrade::create()->info($version, "Normalizing the geographic coordinates of the {$table} table");
 
-    // Fingerprint of the centreon_acl rows of each access group: centAcl.php skips the groups whose rows did not change.
-    $pearDBO->executeStatement(
+    /** @var array<int|string, string> $storedCoords */
+    $storedCoords = $pearDB->fetchAllKeyValue(
+        $pearDB->createQueryBuilder()
+            ->select($idColumn, 'geo_coords')
+            ->from($table)
+            ->where($pearDB->createExpressionBuilder()->isNotNull('geo_coords'))
+            ->getQuery()
+    );
+
+    $normalizedCount = 0;
+    $clearedIds = [];
+    $updateQuery = $pearDB->createQueryBuilder()
+        ->update($table)
+        ->set('geo_coords', ':geoCoords')
+        ->where($pearDB->createExpressionBuilder()->equal($idColumn, ':id'))
+        ->getQuery();
+    foreach ($storedCoords as $id => $coords) {
+        $normalizedCoords = CentreonUtils::normalizeStoredGeoCoords($coords);
+        if ($normalizedCoords === $coords) {
+            continue;
+        }
+
+        $pearDB->update(
+            $updateQuery,
+            QueryParameters::create([
+                QueryParameter::string('geoCoords', $normalizedCoords),
+                QueryParameter::int('id', (int) $id),
+            ])
+        );
+        if ($normalizedCoords === null && trim($coords) !== '') {
+            $clearedIds[] = $id;
+        } else {
+            $normalizedCount++;
+        }
+    }
+
+    if ($normalizedCount === 0 && $clearedIds === []) {
+        LoggerUpgrade::create()->info($version, "Geographic coordinates of the {$table} table already normalized");
+
+        return;
+    }
+
+    if ($normalizedCount > 0) {
+        LoggerUpgrade::create()->info(
+            $version,
+            sprintf('Normalized %d geographic coordinates of the %s table', $normalizedCount, $table)
+        );
+    }
+
+    if ($clearedIds !== []) {
+        LoggerUpgrade::create()->warning(
+            $version,
+            sprintf(
+                'Cleared %d invalid geographic coordinates of the %s table (%s: [%s])',
+                count($clearedIds),
+                $table,
+                $idColumn,
+                implode(', ', $clearedIds)
+            )
+        );
+    }
+};
+
+$enlargeContactPagerAndAddressColumns = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to enlarge the pager and address columns of the contact table';
+    LoggerUpgrade::create()->info($version, 'Enlarging the pager and address columns of the contact table to 1024');
+
+    // Webhook URLs (e.g. Microsoft Teams) used as notification targets are longer than the previous sizes
+    $alterQueries = [
+        'contact_pager' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_pager` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address1' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address1` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address2' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address2` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address3' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address3` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address4' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address4` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address5' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address5` VARCHAR(1024) DEFAULT NULL
+            SQL,
+        'contact_address6' => <<<'SQL'
+            ALTER TABLE `contact` MODIFY COLUMN `contact_address6` VARCHAR(1024) DEFAULT NULL
+            SQL,
+    ];
+    $columnsToEnlarge = [];
+    foreach (array_keys($alterQueries) as $column) {
+        $length = $pearDB->fetchOne(
+            <<<'SQL'
+                SELECT `CHARACTER_MAXIMUM_LENGTH`
+                FROM `INFORMATION_SCHEMA`.`COLUMNS`
+                WHERE `TABLE_SCHEMA` = :dbName
+                    AND `TABLE_NAME` = 'contact'
+                    AND `COLUMN_NAME` = :columnName
+                SQL,
+            QueryParameters::create([
+                QueryParameter::string('dbName', $pearDB->getConnectionConfig()->getDatabaseNameConfiguration()),
+                QueryParameter::string('columnName', $column),
+            ])
+        );
+        if ($length === false) {
+            throw new RuntimeException("Column {$column} not found in the contact table");
+        }
+        // Never shrink a column already enlarged
+        if ((int) $length < 1024) {
+            $columnsToEnlarge[] = $column;
+        }
+    }
+
+    if ($columnsToEnlarge === []) {
+        LoggerUpgrade::create()->info($version, 'Pager and address columns of the contact table already enlarged, skipping');
+
+        return;
+    }
+
+    foreach ($columnsToEnlarge as $column) {
+        $pearDB->executeStatement($alterQueries[$column]);
+    }
+
+    LoggerUpgrade::create()->info($version, 'Enlarged columns of the contact table: ' . implode(', ', $columnsToEnlarge));
+};
+
+$decodeContactPagerAndAddressHtmlEntities = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to decode the HTML entities of the contact pager and address values';
+    LoggerUpgrade::create()->info($version, 'Decoding the HTML entities stored in the contact pager and address values');
+
+    // The contact form used to store these values HTML-encoded, which broke the URLs passed to the notification commands.
+    // A single pass, "&amp;" decoded last: a value entered as "&lt;" by the user, stored as "&amp;lt;", is restored as "&lt;".
+    $updatedContacts = $pearDB->update(
         <<<'SQL'
-            CREATE TABLE IF NOT EXISTS `centreon_acl_checksum` (
-                `group_id` int(11) NOT NULL,
-                `checksum` char(32) NOT NULL,
-                PRIMARY KEY (`group_id`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8
+            UPDATE `contact`
+            SET
+                `contact_pager` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_pager`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address1` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address1`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address2` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address2`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address3` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address3`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address4` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address4`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address5` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address5`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&'),
+                `contact_address6` = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                    `contact_address6`, '&quot;', '"'), '&#039;', ''''), '&#34;', '"'), '&#39;', ''''), '&lt;', '<'), '&gt;', '>'),
+                    '&amp;', '&')
+            WHERE `contact_pager` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address1` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address2` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address3` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address4` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address5` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
+                OR `contact_address6` REGEXP '&(quot|#039|#34|#39|lt|gt|amp);'
             SQL
     );
+
+    LoggerUpgrade::create()->info($version, "HTML entities decoded for {$updatedContacts} contact(s)");
 };
 
 try {
@@ -57,10 +222,10 @@ try {
 
     // DDL statements for real time database
     // TODO add your function calls to update the real time database structure here
-    $createAclFingerprintTable();
 
     // DDL statements for configuration database
     // TODO add your function calls to update the configuration database structure here
+    $enlargeContactPagerAndAddressColumns();
 
     // Transactional queries for configuration database
     $errorMessage = 'Unable to start the configuration database transaction';
@@ -69,6 +234,12 @@ try {
     }
 
     // TODO add your function calls to update the configuration database data here
+    $normalizeGeoCoords('host', 'host_id');
+    $normalizeGeoCoords('service', 'service_id');
+    $normalizeGeoCoords('hostgroup', 'hg_id');
+    $normalizeGeoCoords('servicegroup', 'sg_id');
+    $normalizeGeoCoords('meta_service', 'meta_id');
+    $decodeContactPagerAndAddressHtmlEntities();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();

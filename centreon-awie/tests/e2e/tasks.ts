@@ -13,6 +13,8 @@ import {
 } from 'testcontainers';
 import { createConnection } from 'mysql2/promise';
 
+import { execOnHost } from '@centreon/e2e-config/cypress/e2e/exec-on-host';
+
 interface Containers {
   [key: string]: StartedTestContainer;
 }
@@ -101,6 +103,7 @@ export default (on: Cypress.PluginEvents): void => {
 
       return null;
     },
+    execOnHost,
     execInContainer: async ({ command, name }) => {
       const { exitCode, output } = await getContainer(name).exec([
         'bash',
@@ -139,7 +142,7 @@ export default (on: Cypress.PluginEvents): void => {
         return null;
       }
     },
-    requestOnDatabase: async ({ database, query }) => {
+    requestOnDatabase: async ({ database, query, params }) => {
       let container: StartedTestContainer | null = null;
 
       if (dockerEnvironment !== null) {
@@ -156,11 +159,16 @@ export default (on: Cypress.PluginEvents): void => {
         user: 'centreon'
       });
 
-      const [rows, fields] = await client.execute(query);
+      try {
+        const [rows, fields] = params
+          ? await client.execute(query, params)
+          : await client.query(query);
 
-      await client.end();
-
-      return [rows, fields];
+        return [rows, fields];
+      } finally {
+        // a failing close must not hide the query error
+        await client.end().catch((error) => console.error(error));
+      }
     },
     startContainer: async ({
       command,

@@ -6,7 +6,9 @@ import webPageWidget from '../../../fixtures/dashboards/creation/widgets/dashboa
 import dashboardAdministratorUser from '../../../fixtures/users/user-dashboard-administrator.json';
 
 const validUrl = 'https://docs.centreon.com/fr/';
-const invalidUrl = 'http://docss.Centreon.com/fr/';
+// The .invalid top-level domain never resolves, and its request is stubbed in
+// beforeEach, so the invalid URL scenario does no DNS lookup.
+const invalidUrl = 'http://web-page-widget.e2e.invalid/';
 const webPageIframe = 'iframe[data-testid="Webpage Display"]';
 
 // Checks that the iframe points to the configured URL and that its page has
@@ -26,6 +28,20 @@ const checkWebPageIsLoaded = (index = 0): void => {
       expect(body?.childElementCount, 'iframe body children').to.be.greaterThan(
         0
       );
+    });
+};
+
+// The widget form can re-render its URL field just after it opens, which
+// drops an edit made on the previous field: retry on the current one.
+const replaceUrl = (url: string, attemptsLeft = 3): void => {
+  cy.getByLabel({ label: 'URL' }).clear();
+  cy.getByLabel({ label: 'URL' }).type(url);
+  cy.getByLabel({ label: 'URL' })
+    .invoke('val')
+    .then((value) => {
+      if (value !== url && attemptsLeft > 1) {
+        replaceUrl(url, attemptsLeft - 1);
+      }
     });
 };
 
@@ -71,6 +87,10 @@ beforeEach(() => {
     method: 'GET',
     url: /\/centreon\/api\/latest\/monitoring\/resources.*$/
   }).as('resourceRequest');
+  cy.intercept(
+    { method: 'GET', url: invalidUrl },
+    { forceNetworkError: true }
+  ).as('getInvalidWebPage');
   cy.loginByTypeOfUser({
     jsonName: dashboardAdministratorUser.login,
     loginViaApi: false
@@ -177,14 +197,18 @@ Then('only the contents of the other widget are displayed', () => {
 
 When('the dashboard administrator attempts to add an invalid URL', () => {
   cy.editWidget(1);
-  cy.getByLabel({ label: 'URL' }).clear().type(invalidUrl);
-  cy.getByTestId({ testId: 'confirm' }).click({ force: true });
+  replaceUrl(invalidUrl);
+  cy.getByLabel({ label: 'URL' }).should('have.value', invalidUrl);
+  cy.getByTestId({ testId: 'confirm' }).should('be.enabled').click();
   cy.get('.MuiAlert-message').should('not.exist');
 });
 
-Then(
-  'an error message should be displayed, indicating that the URL is invalid',
-  () => {
-    cy.get('iframe').its('0.contentDocument.body').should('be.empty');
-  }
-);
+// The widget does not validate the URL: it saves it as is and only points its
+// iframe to it. What the iframe then shows is up to the browser, so not checked.
+Then('the web page widget points to the invalid URL without any error', () => {
+  cy.get('.MuiAlert-message').should('not.exist');
+  cy.get(`iframe[data-testid="Webpage Display"][src="${invalidUrl}"]`).should(
+    'have.length',
+    1
+  );
+});
