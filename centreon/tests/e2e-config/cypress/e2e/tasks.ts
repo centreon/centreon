@@ -215,6 +215,7 @@ export default (on: Cypress.PluginEvents): void => {
       databaseImage,
       dbConfiguration,
       dbStorage,
+      ldapImage,
       openidImage,
       profiles,
       samlImage,
@@ -225,6 +226,7 @@ export default (on: Cypress.PluginEvents): void => {
         const composeFileName = path.basename(composeFile);
 
         const environment: Record<string, string> = {
+          LDAP_IMAGE: ldapImage,
           MYSQL_IMAGE: databaseImage,
           OPENID_IMAGE: openidImage,
           SAML_IMAGE: samlImage,
