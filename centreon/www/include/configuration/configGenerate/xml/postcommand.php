@@ -20,7 +20,6 @@
  */
 
 use Centreon\Domain\Contact\Interfaces\ContactRepositoryInterface;
-use Centreon\Domain\Gorgone\Interfaces\ResponseInterface;
 use Core\Contact\Domain\AdminResolver;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 
@@ -34,6 +33,7 @@ require_once _CENTREON_PATH_ . '/www/class/centreonXML.class.php';
 require_once _CENTREON_PATH_ . '/www/class/centreonInstance.class.php';
 require_once _CENTREON_PATH_ . '/www/class/centreonSession.class.php';
 require_once _CENTREON_PATH_ . '/www/include/common/common-Func.php';
+require_once _CENTREON_PATH_ . '/www/include/configuration/configGenerate/postcommand-Func.php';
 require_once _CENTREON_PATH_ . 'bootstrap.php';
 
 $db = new CentreonDB();
@@ -76,82 +76,52 @@ $res = $db->query("SELECT `name`, `id`, `localhost`
     FROM `nagios_server`
     WHERE `ns_activate` = '1'
     ORDER BY `name` ASC");
-/**
- * Waits until Gorgone has run the command, then returns whether it succeeded and what it printed.
- *
- * @return array{ok: bool, output: string}
- */
-function waitForCommandResult(ResponseInterface $response, int $timeout): array
-{
-    // Gorgone logs the result of each command with this code, between its begin and end logs.
-    $commandResultCode = 100;
-    $deadline = time() + $timeout;
-    do {
-        $actionLogs = $response->getActionLogs();
-        $lastActionLog = $actionLogs === [] ? null : end($actionLogs);
-        $finished = $lastActionLog !== null
-            && in_array($lastActionLog->getCode(), [ResponseInterface::STATUS_OK, ResponseInterface::STATUS_ERROR], true);
-        if (! $finished) {
-            if (time() >= $deadline) {
-                return ['ok' => false, 'output' => _('No result from Gorgone before the timeout')];
+$commandTimeout = 30;
+$instanceObj = new CentreonInstance($db);
+
+// Every command is sent first, then all are awaited together: the step lasts as long as the slowest one.
+$sentCommands = [];
+$responses = [];
+while ($row = $res->fetch(PDO::FETCH_ASSOC)) {
+    if ($pollers == 0 || in_array($row['id'], $pollers)) {
+        foreach ($instanceObj->getCommandData($row['id']) as $command) {
+            $key = count($sentCommands);
+            $sentCommands[$key] = ['poller' => $row['name'], 'name' => $command['command_name'], 'result' => null];
+            try {
+                $requestData = json_encode(
+                    [
+                        [
+                            'command' => $command['command_line'],
+                            'timeout' => $commandTimeout,
+                            'continue_on_error' => true,
+                        ],
+                    ],
+                    JSON_THROW_ON_ERROR
+                );
+                $gorgoneCommand = new Centreon\Domain\Gorgone\Command\Command($idCentral, $requestData);
+                $responses[$key] = $gorgoneService->send($gorgoneCommand);
+            } catch (Throwable $exception) {
+                $sentCommands[$key]['result'] = ['status' => 'nok', 'output' => $exception->getMessage()];
             }
-            usleep(500000);
-        }
-    } while (! $finished);
-
-    if ($lastActionLog->getCode() === ResponseInterface::STATUS_ERROR) {
-        $data = json_decode($lastActionLog->getData(), true);
-
-        return ['ok' => false, 'output' => (string) ($data['message'] ?? $response->getError() ?? '')];
-    }
-
-    foreach ($actionLogs as $actionLog) {
-        if ($actionLog->getCode() === $commandResultCode) {
-            $data = json_decode($actionLog->getData(), true);
-            $exitCode = $data['result']['exit_code'] ?? null;
-
-            return ['ok' => $exitCode === 0, 'output' => (string) ($data['result']['stdout'] ?? '')];
         }
     }
-
-    return ['ok' => true, 'output' => ''];
+}
+// A few more seconds than the command timeout, for Gorgone to log the results.
+foreach (waitForCommandResults($responses, $commandTimeout + 5) as $key => $result) {
+    $sentCommands[$key]['result'] = $result;
 }
 
-$commandTimeout = 30;
 $xml->startElement('response');
 $xml->startElement('commands');
 $ok = true;
-$instanceObj = new CentreonInstance($db);
-
-while ($row = $res->fetch(PDO::FETCH_ASSOC)) {
-    if ($pollers == 0 || in_array($row['id'], $pollers)) {
-        $commands = $instanceObj->getCommandData($row['id']);
-        foreach ($commands as $command) {
-            $requestData = json_encode(
-                [
-                    [
-                        'command' => $command['command_line'],
-                        'timeout' => $commandTimeout,
-                        'continue_on_error' => true,
-                    ],
-                ]
-            );
-            try {
-                $gorgoneCommand = new Centreon\Domain\Gorgone\Command\Command($idCentral, $requestData);
-                // A few more seconds than the command timeout, for Gorgone to log the result.
-                $result = waitForCommandResult($gorgoneService->send($gorgoneCommand), $commandTimeout + 5);
-            } catch (Exception $exception) {
-                $result = ['ok' => false, 'output' => $exception->getMessage()];
-            }
-            $ok = $ok && $result['ok'];
-            $xml->startElement('command');
-            $xml->writeAttribute('poller', $row['name']);
-            $xml->writeAttribute('name', $command['command_name']);
-            $xml->writeAttribute('status', $result['ok'] ? 'ok' : 'nok');
-            $xml->writeElement('output', $result['output']);
-            $xml->endElement();
-        }
-    }
+foreach ($sentCommands as $sentCommand) {
+    $ok = $ok && $sentCommand['result']['status'] !== 'nok';
+    $xml->startElement('command');
+    $xml->writeAttribute('poller', $sentCommand['poller']);
+    $xml->writeAttribute('name', $sentCommand['name']);
+    $xml->writeAttribute('status', $sentCommand['result']['status']);
+    $xml->writeElement('output', $sentCommand['result']['output']);
+    $xml->endElement();
 }
 $xml->endElement();
 $statusStr = $ok === false ? "<b><font color='red'>NOK</font></b>" : "<b><font color='green'>OK</font></b>";

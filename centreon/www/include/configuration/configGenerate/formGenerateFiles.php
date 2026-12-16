@@ -744,6 +744,13 @@ $tpl->display('formGenerateFiles.ihtml');
                 data = $(data);
                 var failed = isError(data) == "1";
                 showCommandResult(failed, data.find('error').text(), postCommandHtml(data));
+                // A command without result from Gorgone does not stop the export, but is shown in orange.
+                if (!failed && data.find('command[status="warn"]').length) {
+                    exportPollers.filter(function (row) {
+                        return row.isStep === 'executeCommand';
+                    })[0].state = 'warn';
+                    renderPollerExport();
+                }
                 if (failed) {
                     abortReason = data.find('error').text() || msgTab['commandsFailed']
                         .replace('%d', data.find('command[status="nok"]').length)
