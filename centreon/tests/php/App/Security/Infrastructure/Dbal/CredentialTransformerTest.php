@@ -25,6 +25,8 @@ namespace Tests\App\Security\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Security\HostCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostSeverityPermissionEnum;
+use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum;
+use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\Permission;
@@ -136,6 +138,50 @@ final class CredentialTransformerTest extends TestCase
             ServicePermissionEnum::CanReadAndWrite,
             ServicePermissionEnum::CanRead,
         ];
+    }
+
+    #[DataProvider('serviceGroupsTopologyProvider')]
+    public function testServiceGroupsTopologyGrantsServiceGroupPermissions(
+        string $topology,
+        ServiceGroupPermissionEnum $expectedPermission,
+        ServiceGroupPermissionEnum $notExpectedPermission,
+    ): void {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, topologyPermissions: [$topology]);
+
+        self::assertTrue($credential->isPermissionGranted(new Permission($expectedPermission->value)));
+        self::assertFalse($credential->isPermissionGranted(new Permission($notExpectedPermission->value)));
+    }
+
+    /**
+     * @return iterable<string, array{string, ServiceGroupPermissionEnum, ServiceGroupPermissionEnum}>
+     */
+    public static function serviceGroupsTopologyProvider(): iterable
+    {
+        yield 'read' => [
+            'ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_R',
+            ServiceGroupPermissionEnum::CanRead,
+            ServiceGroupPermissionEnum::CanReadAndWrite,
+        ];
+
+        yield 'read/write' => [
+            'ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_RW',
+            ServiceGroupPermissionEnum::CanReadAndWrite,
+            ServiceGroupPermissionEnum::CanRead,
+        ];
+    }
+
+    public function testResourceAccessManagementReadWriteTopologyGrantsTheRulePermission(): void
+    {
+        $granted = $this->transform(
+            contactAdmin: false,
+            isCloudAdmin: false,
+            topologyPermissions: ['ROLE_ADMINISTRATION_ACL_RESOURCE_ACCESS_MANAGEMENT_RW'],
+        );
+        $notGranted = $this->transform(contactAdmin: false, isCloudAdmin: false, topologyPermissions: ['ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_RW']);
+
+        $permission = new Permission(ResourceAccessRulePermissionEnum::CanReadAndWrite->value);
+        self::assertTrue($granted->isPermissionGranted($permission));
+        self::assertFalse($notGranted->isPermissionGranted($permission));
     }
 
     public function testIdentityIsMapped(): void
