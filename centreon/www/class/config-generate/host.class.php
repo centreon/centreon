@@ -47,10 +47,16 @@ class Host extends AbstractHost
     public const CLOSE_NOTIFICATION = 2;
     public const CUMULATIVE_NOTIFICATION = 3;
 
-    /** Fields of a cached host still read once it is written (parents, dependencies, escalations, index_data). */
+    /**
+     * Fields of a cached host still read once it is written: the name by parents, dependencies, escalations and
+     * index_data; contacts, contact groups and the severity by the Anomaly Detection services inheriting them.
+     */
     private const FIELDS_READ_AFTER_GENERATION = [
         'host_id' => true,
         'host_name' => true,
+        'contacts' => true,
+        'contact_groups' => true,
+        'severity_id_for_services' => true,
     ];
 
     /** Number of hosts whose rows, relations, macros and services are loaded and generated together. */
@@ -234,9 +240,8 @@ class Host extends AbstractHost
 
                 $this->generateFromHostId($host, $hostMacros, $hostTemplateMacros, $serviceMacros, $serviceTemplateMacros);
 
-                // The host and its services are written: free the memory held by the rest of its row.
-                $host = array_intersect_key($host, self::FIELDS_READ_AFTER_GENERATION);
                 unset($host);
+                $this->releaseWrittenHost($host_id);
             }
         }
 
@@ -647,6 +652,14 @@ class Host extends AbstractHost
                 SQL,
             QueryParameters::create([QueryParameter::int('serverId', $pollerId)])
         );
+    }
+
+    /**
+     * The host and its services are written: free the memory held by the rest of its row.
+     */
+    private function releaseWrittenHost(int $hostId): void
+    {
+        $this->hosts[$hostId] = array_intersect_key($this->hosts[$hostId], self::FIELDS_READ_AFTER_GENERATION);
     }
 
     /**
