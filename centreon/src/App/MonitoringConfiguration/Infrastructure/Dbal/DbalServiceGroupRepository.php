@@ -277,6 +277,13 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
                 SELECT hsr.host_host_id
                 FROM inheritors i
                 INNER JOIN host_service_relation hsr ON hsr.service_service_id = i.id
+                WHERE i.register != '0' AND hsr.hostgroup_hg_id IS NULL
+                UNION
+                SELECT hgr.host_host_id
+                FROM inheritors i
+                INNER JOIN host_service_relation hsr ON hsr.service_service_id = i.id
+                INNER JOIN hostgroup hg ON hg.hg_id = hsr.hostgroup_hg_id AND hg.hg_activate = '1'
+                INNER JOIN hostgroup_relation hgr ON hgr.hostgroup_hg_id = hg.hg_id
                 WHERE i.register != '0'
             )
             SELECT DISTINCT nhr.nagios_server_id
