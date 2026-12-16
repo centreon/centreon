@@ -28,10 +28,6 @@ The recorded version never moves backwards, and is left to the legacy scripts wh
 is also left to them once the update wizard has removed `www/install`, since a pending `Update-next.php` can no longer
 be detected.
 
-A platform update (upgrade wizard or `POST /api/latest/platform/updates`) runs the legacy scripts, `realtime`,
-`configuration`, records `centreon.version`, then upgrades the modules (their legacy scripts, then their set) and
-clears the cache once. A module upgrade from the Extension Manager runs its legacy scripts, then its set.
-
 ## Writing a migration
 
 ```shell
@@ -67,7 +63,7 @@ Describe the change in `getDescription()`, pass one statement per `addSql()` cal
 which `down()` calls. `$schema` is read only: a migration changing it fails, as Doctrine would run the SQL of the
 change out of reach of these checks.
 
-The rules a migration follows (released migrations, base SQL, module scripts, secrets, logging) are in the
+The rules the engine cannot check (released migrations, base SQL, module scripts, secrets) are in the
 [upgrade guide](../doc/php/guide/upgrade.md). The engine logs each set and each migration to
 `<APP_ENV>.upgrade.log`, in the Centreon log directory, like the legacy scripts.
 
@@ -102,10 +98,10 @@ bin/console.new centreon:migrations:rollback <version|prev|first> (--set=realtim
 - A module set targets the `centreon` database only: a module owning tables in `centreon_storage` cannot change
   them through migrations yet.
 - Migrations run behind web requests (wizard, Extension Manager): a long change on a large table can hit the web
-  server timeout. Keep them short, or run them with the console.
-- A module set only takes its own lock, as the platform update upgrades the modules while holding the update one: do
-  not migrate a module with the console while the platform is being updated. The Extension Manager takes the update
-  lock, and refuses after a minute. The wizard holds the update lock per request only.
+  server timeout. The console has none.
+- A module set only takes its own lock, as the platform update upgrades the modules while holding the update one: the
+  console can migrate a module while the platform is being updated. The Extension Manager takes the update lock, and
+  refuses after a minute. The wizard holds the update lock per request only.
 - After a doctrine/migrations upgrade changing its metadata table, `status` and `rollback` fail until `migrate`
   syncs the table.
 - A migration statement holds no semicolon outside its literals and comments: a trigger, procedure, function or event
