@@ -251,6 +251,8 @@ interface ResourceAccessRepository
      * the members of every Access Group using them see it once the `centAcl` cron recomputes them.
      *
      * @param Collection<AccessGroupId> $accessGroupIds
+     *
+     * @return int the number of ACL resources the group joined
      */
-    public function grantServiceGroupAccess(ServiceGroupId $serviceGroupId, Collection $accessGroupIds): void;
+    public function grantServiceGroupAccess(ServiceGroupId $serviceGroupId, Collection $accessGroupIds): int;
 }

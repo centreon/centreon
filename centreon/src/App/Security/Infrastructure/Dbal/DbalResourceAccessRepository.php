@@ -734,14 +734,14 @@ final readonly class DbalResourceAccessRepository implements ResourceAccessRepos
         );
     }
 
-    public function grantServiceGroupAccess(ServiceGroupId $serviceGroupId, Collection $accessGroupIds): void
+    public function grantServiceGroupAccess(ServiceGroupId $serviceGroupId, Collection $accessGroupIds): int
     {
         $groupIds = array_values(array_map(static fn (AccessGroupId $id): int => $id->value, $accessGroupIds->toArray()));
         if ($groupIds === []) {
-            return;
+            return 0;
         }
 
-        $this->connection->executeStatement(
+        $granted = (int) $this->connection->executeStatement(
             "INSERT INTO acl_resources_sg_relations (acl_res_id, sg_id)
                 SELECT DISTINCT ar.acl_res_id, :serviceGroupId
                 FROM acl_resources ar
@@ -762,6 +762,8 @@ final readonly class DbalResourceAccessRepository implements ResourceAccessRepos
             ->set('changed', '1')
             ->where($qb->expr()->in('acl_res_id', $holders->getSQL()))
             ->executeStatement();
+
+        return $granted;
     }
 
     /**
