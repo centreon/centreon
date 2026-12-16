@@ -23,10 +23,10 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\Validator;
 
+use App\MonitoringConfiguration\Application\Service\ResourceAccessRuleGuard;
+use App\MonitoringConfiguration\Domain\Exception\ResourceAccessRuleNotFoundException;
 use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum;
 use App\Security\Domain\Aggregate\AccessGroupId;
-use App\Security\Domain\Repository\ResourceAccessRepository;
-use App\Security\Domain\Service\AccessScopeResolver;
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Domain\Collection;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -35,15 +35,15 @@ use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 
 /**
- * A user allowed to manage the rules may give a group to any of them, anyone else to the rules they are a member of;
- * unknown and hidden ids answer alike. Needs a prior IdList.
+ * The request side of {@see ResourceAccessRuleGuard::assertGiveable()}: a user allowed to manage the rules may give a
+ * group to any of them, anyone else to the rules they are a member of; unknown and hidden ids answer alike. Needs a prior
+ * IdList.
  */
 final class AccessibleResourceAccessRulesValidator extends ConstraintValidator
 {
     public function __construct(
         private readonly Security $security,
-        private readonly ResourceAccessRepository $repository,
-        private readonly AccessScopeResolver $accessScopes,
+        private readonly ResourceAccessRuleGuard $ruleGuard,
     ) {
     }
 
@@ -64,17 +64,14 @@ final class AccessibleResourceAccessRulesValidator extends ConstraintValidator
 
         /** @var list<int> $requestedIds */
         $requestedIds = $value;
-        $ids = new Collection(
-            array_map(static fn (int $id): AccessGroupId => new AccessGroupId($id), $requestedIds),
-            AccessGroupId::class,
-        );
-        $existingIds = array_values(array_map(static fn (AccessGroupId $id): int => $id->value, $this->repository->findExistingRuleIds($ids)->toArray()));
 
-        $missingIds = $this->security->isGranted(ResourceAccessRulePermissionEnum::CanReadAndWrite->value)
-            ? array_diff($requestedIds, $existingIds)
-            : $this->accessScopes->resourceAccessRules($credentialUser->credential->actingUser())->missing($ids, $existingIds);
-
-        if ($missingIds !== []) {
+        try {
+            $this->ruleGuard->assertGiveable(
+                new Collection(array_map(static fn (int $id): AccessGroupId => new AccessGroupId($id), $requestedIds), AccessGroupId::class),
+                $credentialUser->credential->actingUser(),
+                $this->security->isGranted(ResourceAccessRulePermissionEnum::CanReadAndWrite->value),
+            );
+        } catch (ResourceAccessRuleNotFoundException) {
             $this->context->buildViolation($constraint->message)->addViolation();
         }
     }
