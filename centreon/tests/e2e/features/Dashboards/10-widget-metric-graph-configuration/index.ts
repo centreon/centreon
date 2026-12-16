@@ -563,11 +563,7 @@ Given(
       '/widgets/graph'
     );
     cy.editDashboard(dashboards.default.name);
-    cy.getByTestId({ testId: 'More actions' }).click();
-    cy.getByLabel({
-      label: 'Edit widget',
-      tag: 'li'
-    }).realClick();
+    cy.editWidget(1);
     cy.wait('@performanceData');
   }
 );
