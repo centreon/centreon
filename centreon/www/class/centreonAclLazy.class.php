@@ -110,7 +110,7 @@ class CentreonAclLazy
                 while ($result = $statement->fetch(PDO::FETCH_ASSOC)) {
                     $accessGroup = new AccessGroup((int) $result['acl_group_id'], $result['acl_group_name'], $result['acl_group_alias']);
                     $accessGroup->setActivate($result['acl_group_activate'] === '1');
-                    $accessGroup->setChanged($result['acl_group_changed'] === 1);
+                    $accessGroup->setChanged((int) $result['acl_group_changed'] !== 0);
 
                     $accessGroups->add($accessGroup->getId(), $accessGroup);
                 }
