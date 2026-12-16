@@ -72,6 +72,11 @@ Run: [`tests/php/README.md`](../../tests/php/README.md). Write: [testing guide](
 
 `composer stan:core`, `composer cs:core`, `composer rector:core`.
 
+## Review
+
+A design or style gap that no ADR and no rule above covers is a suggestion with a follow-up ticket, never a blocker: a
+rewrite of existing code belongs in its own refactor.
+
 ## Definition of done
 
 A change is done when the checks above and `composer test` pass. When it touches a repository or
