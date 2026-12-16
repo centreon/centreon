@@ -63,6 +63,9 @@ on:
       skip_workflow:
         description: "if the current workflow should be skipped"
         value: ${{ jobs.get-environment.outputs.skip_workflow }}
+      republish_to_stable:
+        description: "true when a stable tag is dispatched to rebuild a released version: its packages are delivered straight to stable"
+        value: ${{ jobs.get-environment.outputs.republish_to_stable }}
       labels:
         description: "list of labels on the PR"
         value: ${{ jobs.get-environment.outputs.labels }}
@@ -100,7 +103,8 @@ jobs:
       is_targeting_feature_branch: ${{ steps.get_stability.outputs.is_targeting_feature_branch }}
       is_nightly: ${{ steps.get_nightly_status.outputs.is_nightly }}
       skip_workflow: ${{ steps.skip_workflow.outputs.result }}
-      labels: ${{ steps.has_skip_label.outputs.labels }}
+      republish_to_stable: ${{ steps.get_stability.outputs.republish_to_stable }}
+      labels: ${{ steps.get_stability.outputs.labels || steps.has_skip_label.outputs.labels }}
       php_version: ${{ steps.get_php_version.outputs.php_version }}
       testing_tag: ${{ steps.parse_testing_tag.outputs.tag }}
       testing_bundle_path: ${{ steps.parse_testing_tag.outputs.bundle_path }}
@@ -347,6 +351,7 @@ jobs:
         env:
           PR_PATH: ${{ steps.pr_path.outputs.result || '[]' }}
           TESTING_TAG: ${{ steps.parse_testing_tag.outputs.tag }}
+          RUN_LABELS: ${{ steps.has_skip_label.outputs.labels }}
         with:
           script: |
             const ref = process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME;
@@ -390,18 +395,27 @@ jobs:
             };
 
             let stability;
+            let republishToStable = false;
             if (process.env.TESTING_TAG) {
               console.log(`Testing bundle tag detected: ${process.env.TESTING_TAG}`);
               stability = 'testing';
             } else if (eventName === 'push' && refType === 'tag') {
               console.log(`Push event on a tag detected.`);
               stability = isStableTag(ref) ? 'stable' : getStability(ref);
+            } else if (eventName === 'workflow_dispatch' && refType === 'tag' && isStableTag(ref)) {
+              // a released version is rebuilt as a release, without tests, and delivered straight to stable
+              core.notice(`Stable tag ${ref} dispatched: its packages are rebuilt and the ones missing from stable are published`);
+              stability = 'testing';
+              republishToStable = true;
+              const labels = JSON.parse(process.env.RUN_LABELS || '[]');
+              core.setOutput('labels', [...new Set([...labels, 'skip-all-tests'])]);
             } else {
               stability = getStability(ref);
             }
 
             console.log(`Final stability: ${stability}`);
             core.setOutput('stability', stability);
+            core.setOutput('republish_to_stable', republishToStable);
 
             let isTargetingFeatureBranch = false;
 
@@ -606,7 +620,7 @@ jobs:
               }
             }
             // handle if triggering event is a push_tag of a release
-            else if (eventName === "push" && ref.startsWith("refs/tags/")) {
+            else if ((eventName === "push" || eventName === "workflow_dispatch") && ref.startsWith("refs/tags/")) {
               console.log(`🏷️ Tag pushed: ${refName}`);
               // Extract scope (cloud on onprem) from tag description
               // Format expected: "release-cloud-20270800-27.08 or release-onprem-20270800-24.10"
