@@ -307,12 +307,15 @@ final readonly class UpdateServiceCommandHandler
         bool $extraSeverities,
     ): Service {
         $activationFlipped = $existing->activated !== $service->activated;
-        $loggedChange = $this->hasLoggedChange($existing, $service);
-        // Unlogged changes: macros, contacts, relations, a rewritten secret, extra legacy severities.
-        $unloggedChange = $passwordRewritten
-            || $extraSeverities
+        // Every property but the activation is logged, the relations and the macros included; a secret rewritten
+        // in the vault leaves the same reference but is a new macro value, logged as a line with no visible
+        // difference since a password is logged as a placeholder.
+        $loggedChange = $passwordRewritten
             || ! $service->hasSameConfigurationAs($existing)
             || ! $service->hasSameRelationsAs($existing);
+        // Dropping the extra severities legacy left on the service changes no logged value: the severity the
+        // service keeps is the one already logged.
+        $unloggedChange = $extraSeverities;
 
         if (! $activationFlipped && ! $loggedChange && ! $unloggedChange) {
             return $service;
@@ -343,7 +346,8 @@ final readonly class UpdateServiceCommandHandler
                 droppedHostLinks: $droppedHostLinks,
             ));
         } elseif (! $activationFlipped || $droppedHostLinks->hostIds !== []) {
-            // Only properties the log leaves out changed: the side effects must still run, without a log line.
+            // Nothing logged changed (extra severities or host links dropped): the side effects must still run,
+            // without a log line.
             // When the activation also flipped, the enable/disable event above runs them, but not for dropped links.
             $this->eventBus->fire(new ServiceUpdated($service, $command->actor->userId->value, loggable: false, droppedHostLinks: $droppedHostLinks));
         }
@@ -367,21 +371,6 @@ final readonly class UpdateServiceCommandHandler
         $previous = $before->pollerToFlag();
 
         return $previous?->value === $after->pollerToFlag()?->value ? null : $previous;
-    }
-
-    /**
-     * Whether a logged property changed; macros and contacts alone write no line, as for hosts.
-     */
-    private function hasLoggedChange(Service $before, Service $after): bool
-    {
-        $comparable = clone $after;
-        $comparable->changeCheckOptions(new ServiceCheckOptions($after->checkOptions->checkCommandId, $after->checkOptions->args, $before->checkOptions->macros));
-        $comparable->changeNotifications($after->notifications?->withContacts(
-            $before->notifications->contactIds ?? new Collection([], NotificationContactId::class),
-            $before->notifications->contactGroupIds ?? new Collection([], ContactGroupId::class),
-        ));
-
-        return ! $comparable->hasSameConfigurationAs($before);
     }
 
     /**

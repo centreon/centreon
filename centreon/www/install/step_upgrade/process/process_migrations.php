@@ -32,9 +32,12 @@ require_once __DIR__ . '/../../../class/centreonDB.class.php';
 
 set_time_limit(0);
 
+// Unlocked while migrating: a refreshed step must not wait for the end of the run.
+session_write_close();
 $error = runDatabaseMigrations();
 
 if ($error === null) {
+    session_start();
     // Used by the last step: the migrations may record a later version than the legacy scripts.
     try {
         $db = new CentreonDB();

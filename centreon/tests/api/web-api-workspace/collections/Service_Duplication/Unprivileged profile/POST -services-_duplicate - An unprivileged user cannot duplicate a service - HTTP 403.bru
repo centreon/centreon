@@ -1,0 +1,20 @@
+meta {
+  name: POST /services/{serviceId}/_duplicate - An unprivileged user cannot duplicate a service - HTTP 403
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUriCentreonApiWeb}}/configuration/services/{{Service1Id}}/_duplicate
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 403
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

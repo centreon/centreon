@@ -117,7 +117,8 @@ CENTREON_DOC_URL=
 ############### ALL INTERNAL FUNCTIONS ##################
 
 #========= begin of function usage()
-# display help usage
+# display help usage, then exit with $1 (default 1: usage shown after an argument error;
+# 'usage 0' for an explicit -h request)
 #
 function usage() {
 
@@ -141,7 +142,7 @@ function usage() {
 	echo " 0 == success, every required service is running"
 	echo " 1 == the run was aborted (see the error and the log file)"
 	echo " 2 == the run completed but some required services are not running (see the platform healthcheck)"
-	exit 1
+	exit "${1:-1}"
 }
 #======== end of function usage()
 
@@ -338,8 +339,7 @@ function parse_subcommand_options() {
 			;;
 
 		h)
-			usage
-			exit 0
+			usage 0
 			;;
 
 		:)
@@ -1647,6 +1647,48 @@ function test_api_connection () {
 }
 #========= end of function test_api_connection()
 
+#========= begin of function export_central_configuration()
+# Generate and move the configuration of the monitoring servers (no reload), so that the
+# restart that follows loads the exported Broker module configuration. Best-effort.
+#
+function export_central_configuration() {
+	log "INFO" "Export the initial monitoring configuration"
+
+	local schemes="http" scheme api_body http_code="000" token=""
+	local -a curl_opts=(--silent --insecure --connect-timeout 10 --max-time 300)
+	# HTTPS first when requested; HTTP stays the fallback when the HTTPS setup was skipped.
+	[[ "$tls" == "enabled" ]] && schemes="https http"
+	api_body=$(mktemp)
+
+	for scheme in $schemes; do
+		http_code=$(curl "${curl_opts[@]}" --output "$api_body" --write-out '%{http_code}' \
+			"${scheme}://${central_ip}/centreon/api/latest/login" \
+			--request POST \
+			--header 'Content-Type: application/json' \
+			--data "{\"security\": {\"credentials\": {\"login\": \"admin\",\"password\": \"${centreon_admin_password}\"}}}") || http_code="000"
+		[ "$http_code" != "000" ] && break
+	done
+	if [ "$http_code" = "200" ]; then
+		token=$(sed -n 's/.*"token":"\([^"]*\)".*/\1/p' "$api_body")
+	fi
+	if [ -z "$token" ]; then
+		rm -f "$api_body"
+		log "WARN" "Could not log in to the Centreon API (HTTP ${http_code}): initial configuration not exported, export it from the web interface with the Restart method"
+		return 0
+	fi
+
+	# Empty the login response (it holds the token): a transport failure leaves the file untouched.
+	: > "$api_body"
+	http_code=$(curl "${curl_opts[@]}" --output "$api_body" --write-out '%{http_code}' \
+		"${scheme}://${central_ip}/centreon/api/latest/configuration/monitoring-servers/generate" \
+		--header "X-AUTH-TOKEN: ${token}") || http_code="000"
+	if [ "$http_code" != "204" ]; then
+		log "WARN" "Initial configuration export failed (HTTP ${http_code}: $(head -c 400 "$api_body" 2>/dev/null | tr -d '\n')), export it from the web interface with the Restart method"
+	fi
+	rm -f "$api_body"
+}
+#========= end of function export_central_configuration()
+
 #========= begin of function play_update_api()
 function play_update_api () {
 	log "INFO" "Install jq binary"
@@ -1654,8 +1696,8 @@ function play_update_api () {
 
 	log "INFO" "Update Centreon using API"
 
-	local api_body message modules widgets widget clear_line status status_message
-	local -a widget_information
+	local api_body message modules module widgets widget clear_line status status_message
+	local -a module_information widget_information
 	api_body=$(mktemp)
 
 	# APIv2 login -> token
@@ -1696,44 +1738,25 @@ function play_update_api () {
 		--header "centreon-auth-token: ${tokenv1}"
 	message=$(cat "$api_body")
 
-	# Update each outdated module
+	# Update each module whose current version differs from the available one
 	# '[]?' tolerates a valid "no modules" response (empty/missing list); a jq parse error
 	# (malformed/non-JSON body) still exits non-zero and fails hard.
-	local outdated_modules=()
-	modules=$(echo "${message}" | jq -r '.result.module.entities[]? | select(.version.outdated == true) | .id') || error_and_exit "Failed to parse the module list from the API response (invalid JSON)"
-	if [ -n "${modules}" ]; then
-		mapfile -t outdated_modules <<< "${modules}"
-	fi
-	local module
-	for module in "${outdated_modules[@]}"; do
-		# Not 502/504: the update may still run behind a gateway timeout, and the next one would overlap it.
-		API_EXTRA_OK="500" api_curl "update of ${module} module" "$api_body" \
-			"${central_ip}/centreon/api/index.php?object=centreon_module&action=update&id=${module}&type=module&clearCache=0" \
-			--request POST \
-			--header "centreon-auth-token: ${tokenv1}"
-		status=$(jq '.status' "$api_body") || true
-		status_message=$(jq -r '.result.message // empty' "$api_body") || true
-		if [[ "${API_HTTP_CODE}" != "200" ]]; then
-			log "WARN" "Error during update of ${module} module: HTTP ${API_HTTP_CODE}"
-		elif [[ "${status}" != "true" ]]; then
-			log "WARN" "Error during update of ${module} module: ${status_message:-$(head -c 400 "$api_body" | tr -d '\n')}"
+	modules=$(echo "${message}" | jq '.result.module.entities[]? | "\(.id)|\(.version.current)|\(.version.available)"') || error_and_exit "Failed to parse the module list from the API response (invalid JSON)"
+	for module in ${modules}; do
+		clear_line=$(sed -e 's/^"//' -e 's/"$//' <<< "${module}")
+		IFS="|" read -a module_information <<< "${clear_line}"
+		if [ "${module_information[1]}" != "${module_information[2]}" ]; then
+			api_curl "update of ${module_information[0]} module" "$api_body" \
+				"${central_ip}/centreon/api/index.php?object=centreon_module&action=update&id=${module_information[0]}&type=module" \
+				--request POST \
+				--header "centreon-auth-token: ${tokenv1}"
+			status=$(jq '.status' "$api_body") || true
+			status_message=$(jq '.result.message' "$api_body") || true
+			if [ "${status}" = "false" ]; then
+				log "WARN" "Error during update of ${module_information[0]} module: ${status_message}"
+			fi
 		fi
 	done
-	if [[ "${#outdated_modules[@]}" -gt 0 ]]; then
-		# 404: older releases lack this action, but ignore clearCache=0, so each of their updates cleared the cache.
-		API_EXTRA_OK="404 500 502 504" api_curl "cache clear" "$api_body" \
-			"${central_ip}/centreon/api/index.php?object=centreon_module&action=clearCache" \
-			--request POST \
-			--header "centreon-auth-token: ${tokenv1}"
-		status=$(jq '.status' "$api_body") || true
-		if [[ "${API_HTTP_CODE}" != "404" ]] && [[ "${API_HTTP_CODE}" != "200" || "${status}" != "true" ]]; then
-			local web_user="apache"
-			if [[ "${detected_os_release}" =~ debian-release-.* ]]; then
-				web_user="www-data"
-			fi
-			log "WARN" "The cache could not be cleared (HTTP ${API_HTTP_CODE}): run su - ${web_user} -s /bin/bash -c '/usr/share/centreon/bin/console cache:clear && /usr/share/centreon/bin/console.new cache:clear'"
-		fi
-	fi
 
 	# Update each widget whose current version differs from the available one
 	# see the module list above: tolerate an empty list, fail hard on malformed JSON.
@@ -2140,16 +2163,13 @@ function display_services_recap() {
 #####################################################
 ################ MAIN SCRIPT EXECUTION ##############
 
-if [ $EUID -ne 0 ]; then
-	error_and_exit "This script must be run as root"
-fi
-
 ## Process the provided arguments in line
+# Parsed before the root check so that '-h' shows the help to any user; parsing only
+# sets variables and never touches the system.
 case "$1" in
 
 -h)
-    usage
-	exit 0
+	usage 0
 	;;
 
 update)
@@ -2170,6 +2190,10 @@ install)
 	;;
 
 esac
+
+if [ $EUID -ne 0 ]; then
+	error_and_exit "This script must be run as root"
+fi
 
 # Keep a handle to the original console (fd 3) for the credentials recap and the
 # start/finish/failure notices, so they remain visible even when all other output
@@ -2331,6 +2355,8 @@ install)
 	if [ "$topology" == "central" ] && [ "$wizard_autoplay" == "true" ]; then
 		# Services started during the package install never read the conf.pm and gorgone
 		# files the wizard wrote; restart the centreon target (cbd, centengine, gorgoned, centreontrapd).
+		# The first export goes before it: an engine reload does not load the Broker module configuration.
+		export_central_configuration
 		restart_centreon_process
 		if [[ "$tls" == "enabled" ]]; then
 			log "INFO" "Log in to Centreon web interface via the URL: https://$central_ip/centreon"

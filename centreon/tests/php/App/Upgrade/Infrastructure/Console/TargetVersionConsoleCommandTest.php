@@ -40,8 +40,8 @@ final class TargetVersionConsoleCommandTest extends TestCase
 
         $tester = $this->tester($queryBus);
 
-        self::assertSame(Command::SUCCESS, $tester->execute(['legacy-version' => '26.10.0']));
-        self::assertEquals([new GetUpgradeTargetVersionQuery('26.10.0')], $queryBus->asked);
+        self::assertSame(Command::SUCCESS, $tester->execute([]));
+        self::assertEquals([new GetUpgradeTargetVersionQuery()], $queryBus->asked);
         self::assertSame("26.12.0\n", $tester->getDisplay());
     }
 
@@ -52,7 +52,7 @@ final class TargetVersionConsoleCommandTest extends TestCase
 
         $tester = $this->tester($queryBus);
 
-        self::assertSame(Command::FAILURE, $tester->execute(['legacy-version' => '26.10.0']));
+        self::assertSame(Command::FAILURE, $tester->execute([]));
         self::assertStringContainsString('[ERROR] Cannot read the install directory', $tester->getDisplay());
     }
 

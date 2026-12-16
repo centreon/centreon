@@ -25,11 +25,4 @@ namespace App\Upgrade\Application\Query;
 
 final readonly class GetUpgradeTargetVersionQuery
 {
-    /**
-     * @param string $legacyVersion the version the legacy scripts reach
-     */
-    public function __construct(
-        public string $legacyVersion,
-    ) {
-    }
 }

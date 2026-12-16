@@ -57,7 +57,6 @@ class CentreonHostGroup extends CentreonObject
 {
     public const ORDER_UNIQUENAME = 0;
     public const ORDER_ALIAS = 1;
-    public const INVALID_GEO_COORDS = 'Invalid geo coords';
     public const NAME_IS_EMPTY = 'Host group name is mandatory and cannot be left empty';
 
     /** @var string[] */
@@ -414,9 +413,7 @@ class CentreonHostGroup extends CentreonObject
             if (! preg_match('/^hg_/', $params[1]) && $params[1] != 'geo_coords') {
                 $params[1] = 'hg_' . $params[1];
             } elseif ($params[1] === 'geo_coords') {
-                if (! CentreonUtils::validateGeoCoords($params[2])) {
-                    throw new CentreonClapiException(self::INVALID_GEO_COORDS);
-                }
+                $params[2] = CentreonUtils::normalizeGeoCoords($params[2]);
             }
 
             $updateParams = [$params[1] => $params[2]];

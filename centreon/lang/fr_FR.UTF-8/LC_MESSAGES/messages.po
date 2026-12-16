@@ -3634,6 +3634,10 @@ msgid "Create a service"
 msgstr "Créer un service"
 
 #: centreon/www/install/front_translate.php
+msgid "Create a service group"
+msgstr "Créer un groupe de services"
+
+#: centreon/www/install/front_translate.php
 msgid "Create a ticket"
 msgstr "Créer un ticket"
 
@@ -10781,10 +10785,6 @@ msgid "Min value"
 msgstr "Valeur min"
 
 #: centreon/www/install/front_translate.php
-msgid "Mini Centreon Logo"
-msgstr "Mini logo Centreon"
-
-#: centreon/www/install/front_translate.php
 msgid "Minimum"
 msgstr "Minimum"
 
@@ -15209,6 +15209,10 @@ msgstr "État du groupe de services"
 msgid "Service groups"
 msgstr "Groupes de services"
 
+#: centreon/www/install/front_translate.php
+msgid "Group services to filter, view and report on them together"
+msgstr "Regroupez des services pour les filtrer, les consulter et en faire le reporting ensemble"
+
 #: centreon/src/Centreon/Domain/Monitoring/Exception/MonitoringServiceException.php
 msgid "Service id cannot be null"
 msgstr "L'id du service ne peut pas être nul"
@@ -18765,6 +18769,10 @@ msgstr "Bienvenue dans l'interface des hôtes !"
 #: centreon/www/install/front_translate.php
 msgid "Welcome to the Services interface!"
 msgstr "Bienvenue dans l'interface des services !"
+
+#: centreon/www/install/front_translate.php
+msgid "Welcome to the Service groups interface!"
+msgstr "Bienvenue dans l'interface des groupes de services !"
 
 #: centreon/www/install/front_translate.php
 msgid "Welcome to the additional configurations page"
@@ -24756,3 +24764,15 @@ msgstr "alerte"
 #: unknown
 msgid "will display resources with host name starting by'"
 msgstr "affichera les ressources avec un nom d'hôte commençant par"
+
+#: centreon/www/install/front_translate.php
+msgid "Close panel"
+msgstr "Fermer le panneau"
+
+#: centreon/www/install/front_translate.php
+msgid "Main navigation"
+msgstr "Navigation principale"
+
+#: centreon/www/install/front_translate.php
+msgid "Open panel"
+msgstr "Ouvrir le panneau"

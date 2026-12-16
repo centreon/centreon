@@ -19,15 +19,16 @@
   },
   "homepage": "https://github.com/centreon/centreon#readme",
   "files": [
-    "cypress/e2e"
+    "cypress/e2e",
+    "tsconfig"
   ],
   "dependencies": {
-    "@badeball/cypress-cucumber-preprocessor": "23.2.1",
+    "@badeball/cypress-cucumber-preprocessor": "28.0.1",
     "@bahmutov/cypress-esbuild-preprocessor": "2.2.7",
     "@esbuild-plugins/node-globals-polyfill": "0.2.3",
     "@esbuild-plugins/node-modules-polyfill": "0.2.2",
     "@types/cypress-cucumber-preprocessor": "4.0.5",
-    "cypress": "15.21.2",
+    "cypress": "16.5.1",
     "cypress-multi-reporters": "2.0.5",
     "cypress-on-fix": "1.1.0",
     "cypress-terminal-report": "7.3.3",

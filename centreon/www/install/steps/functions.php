@@ -239,13 +239,17 @@ function runDatabaseMigrations(): ?string
 function getUpgradeTargetVersion(string $lastLegacyVersion): string
 {
     try {
-        $process = PhpConsole::process(['bin/console.new', 'centreon:upgrade:target-version', $lastLegacyVersion]);
+        $process = PhpConsole::process(['bin/console.new', 'centreon:upgrade:target-version']);
+        // First new-kernel call after the packages upgrade: a cold cache warmup, kept under Apache's ProxyTimeout (300 s).
+        $process->setTimeout(240);
         $process->run();
         $version = trim($process->getOutput());
         if ($process->isSuccessful() && preg_match('/^\d+\.\d+\.\d+$/D', $version) === 1) {
             return $version;
         }
-        $failure = new ProcessFailedException($process);
+        $failure = $process->isSuccessful()
+            ? new RuntimeException(sprintf('Unexpected target version output: "%s"', $process->getOutput()))
+            : new ProcessFailedException($process);
     } catch (Throwable $exception) {
         $failure = $exception;
     }
