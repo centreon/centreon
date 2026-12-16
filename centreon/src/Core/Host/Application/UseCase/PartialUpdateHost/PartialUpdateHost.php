@@ -66,6 +66,7 @@ use Core\HostCategory\Domain\Model\HostCategory;
 use Core\HostGroup\Application\Repository\ReadHostGroupRepositoryInterface;
 use Core\HostGroup\Application\Repository\WriteHostGroupRepositoryInterface;
 use Core\HostGroup\Domain\Model\HostGroup;
+use Core\Macro\Application\HostMacroActionLogWriter;
 use Core\Macro\Application\Repository\ReadHostMacroRepositoryInterface;
 use Core\Macro\Application\Repository\WriteHostMacroRepositoryInterface;
 use Core\Macro\Domain\Model\Macro;
@@ -112,6 +113,7 @@ final class PartialUpdateHost
         private readonly WriteAccessGroupRepositoryInterface $writeAccessGroupRepository,
         private readonly AdminResolver $adminResolver,
         private readonly HostTemplateServicesCleaner $hostTemplateServicesCleaner,
+        private readonly HostMacroActionLogWriter $hostMacroActionLogWriter,
     ) {
         $this->writeVaultRepository->setCustomPath(AbstractVaultRepository::HOST_VAULT_PATH);
     }
@@ -673,6 +675,15 @@ final class PartialUpdateHost
             $macro = $this->updateMacroInVault($macro, 'INSERT');
             $this->writeHostMacroRepository->add($macro);
         }
+
+        $this->hostMacroActionLogWriter->write(
+            $host->getId(),
+            $host->getName(),
+            $this->user->getId(),
+            $directMacros,
+            $macros,
+            $macrosDiff
+        );
     }
 
     /**

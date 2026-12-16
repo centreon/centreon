@@ -60,6 +60,7 @@ use Core\HostTemplate\Application\Exception\HostTemplateException;
 use Core\HostTemplate\Application\Repository\ReadHostTemplateRepositoryInterface;
 use Core\HostTemplate\Application\Repository\WriteHostTemplateRepositoryInterface;
 use Core\HostTemplate\Domain\Model\HostTemplate;
+use Core\Macro\Application\HostMacroActionLogWriter;
 use Core\Macro\Application\Repository\ReadHostMacroRepositoryInterface;
 use Core\Macro\Application\Repository\WriteHostMacroRepositoryInterface;
 use Core\Macro\Domain\Model\Macro;
@@ -96,6 +97,7 @@ final class PartialUpdateHostTemplate
         private readonly ReadVaultRepositoryInterface $readVaultRepository,
         private readonly ReadCommandRepositoryInterface $readCommandRepository,
         private readonly VaultEligibilityService $vaultEligibilityService,
+        private readonly HostMacroActionLogWriter $hostMacroActionLogWriter,
     ) {
         $this->writeVaultRepository->setCustomPath(AbstractVaultRepository::HOST_VAULT_PATH);
     }
@@ -463,6 +465,15 @@ final class PartialUpdateHostTemplate
             $macro = $this->updateMacroInVault($macro, 'INSERT');
             $this->writeHostMacroRepository->add($macro);
         }
+
+        $this->hostMacroActionLogWriter->write(
+            $hostTemplate->getId(),
+            $hostTemplate->getName(),
+            $this->user->getId(),
+            $directMacros,
+            $macros,
+            $macrosDiff
+        );
     }
 
     /**
