@@ -21,13 +21,17 @@
 
 declare(strict_types=1);
 
-namespace App\Shared\Infrastructure\Proxy;
+namespace App\Shared\Application\Command;
 
-interface HttpProxyProvider
+/**
+ * A command result carrying a failure that command.bus throws once the transaction is committed, so the
+ * handler keeps its writes (a billed LLM usage row) although the command fails. Only command.bus throws it:
+ * a query.bus handler returning one would silently succeed.
+ *
+ * - The handler must queue no after-commit event: the throw discards the events queued by that dispatch.
+ * - In a nested dispatch the commit is only a savepoint that the outer transaction can still roll back.
+ */
+interface FailsAfterCommitResultInterface
 {
-    /**
-     * Proxy to use for outbound HTTP requests, or null when the platform has
-     * no proxy configured.
-     */
-    public function findProxyUrl(): ?ProxyUrl;
+    public function failure(): ?\Throwable;
 }
