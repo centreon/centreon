@@ -143,7 +143,7 @@ $tpl->display('formGenerateFiles.ihtml');
     msgTab['warning'] = "<?php echo addslashes(_('warning')); ?>";
     msgTab['failed'] = "<?php echo addslashes(_('failed')); ?>";
     msgTab['all'] = "<?php echo addslashes(_('All')); ?>";
-    msgTab['searchPoller'] = "<?php echo addslashes(_('Search a poller')); ?>";
+    msgTab['filter'] = "<?php echo addslashes(_('Filter')); ?>";
     msgTab['clearField'] = "<?php echo addslashes(_('Clear field')); ?>";
     msgTab['noPollerFound'] = "<?php echo addslashes(_('No poller')); ?>";
     msgTab['reload'] = "<?php echo addslashes(_('Reload')); ?>";
@@ -544,7 +544,7 @@ $tpl->display('formGenerateFiles.ihtml');
             }
         });
         html += '<span class="exportSearchBox"><input class="exportSearch" placeholder="'
-            + escapeHtml(msgTab['searchPoller']) + '" value="' + escapeHtml(exportSearch) + '">'
+            + escapeHtml(msgTab['filter']) + '" value="' + escapeHtml(exportSearch) + '">'
             + '<span class="clearAllSelect2 exportClearSearch" title="' + escapeHtml(msgTab['clearField']) + '">'
             + '<img src="./img/icons/circle-cross.png" class="ico-14" alt="' + escapeHtml(msgTab['clearField'])
             + '"></span></span></div>';

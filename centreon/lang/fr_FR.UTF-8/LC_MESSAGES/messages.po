@@ -7396,6 +7396,7 @@ msgstr "Opacité du remplissage"
 msgid "Filling"
 msgstr "Remplissage"
 
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
 #: centreon/www/include/configuration/configObject/contact/ldapImportContact.php
 #: centreon/www/install/front_translate.php
 msgid "Filter"
@@ -14694,10 +14695,6 @@ msgstr "Filtre de recherche"
 #: centreon/www/include/configuration/configObject/contact/ldapImportContact.php
 msgid "Search Result"
 msgstr "Résultat de la recherche"
-
-#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
-msgid "Search a poller"
-msgstr "Rechercher un collecteur"
 
 #: centreon/www/install/front_translate.php
 msgid "Search bar"
