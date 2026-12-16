@@ -27,7 +27,7 @@ use Tests\App\Shared\ApiTestCase;
 
 abstract class AiProviderApiTestCase extends ApiTestCase
 {
-    protected const ENDPOINT = '/api/latest/administration/ai-providers';
+    protected const ENDPOINT = '/api/administration/ai-providers';
     protected const USER_WITHOUT_RIGHTS = 'ai-provider-user-without-rights';
 
     protected static function apiUsers(): array

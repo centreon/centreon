@@ -111,7 +111,7 @@ final class UpdateAiProviderProcessorTest extends AiProviderApiTestCase
             'json' => ['default_model_reasoning' => 'high'],
         ]);
 
-        self::assertContains($response->getStatusCode(), [400, 422]);
+        self::assertSame(422, $response->getStatusCode());
     }
 
     public function testPatchCuratedProviderIgnoresCustomEndpoint(): void

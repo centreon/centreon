@@ -23,7 +23,8 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Domain\Repository\Criteria;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\PaginableCriteria;
 use App\Shared\Domain\Repository\PaginableCriteriaTrait;
 use App\Shared\Domain\Repository\SortableCriteria;
@@ -95,11 +96,11 @@ final class AiProviderCriteria implements SortableCriteria, PaginableCriteria
     }
 
     /**
-     * @return list<AiProviderTypeEnum>
+     * @return Collection<AiProviderTypeEnum>
      */
-    public function getTypes(): array
+    public function getTypes(): Collection
     {
-        return $this->types;
+        return new Collection($this->types, AiProviderTypeEnum::class);
     }
 
     public function getIsActivated(): ?bool

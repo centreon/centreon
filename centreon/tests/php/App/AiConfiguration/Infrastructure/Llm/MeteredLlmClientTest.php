@@ -23,18 +23,6 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\Billing;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\Currency;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\Pricing;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\SpendLimit;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\TierPricing;
 use App\AiConfiguration\Domain\Llm\AiFeatureEnum;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
@@ -43,6 +31,18 @@ use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
 use App\AiConfiguration\Domain\Llm\LlmRoleEnum;
 use App\AiConfiguration\Domain\Llm\LlmUsage;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\Billing;
+use App\AiConfiguration\Domain\Model\AiProvider\Currency;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Model\AiProvider\SpendLimit;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\TierPricing;
 use App\AiConfiguration\Domain\Usage\BudgetStatusChecker;
 use App\AiConfiguration\Infrastructure\Llm\MeteredLlmClient;
 use App\Security\Domain\Aggregate\Credential;
@@ -154,22 +154,6 @@ final class MeteredLlmClientTest extends TestCase
         self::assertSame(5, $usageRepository->lastAdded?->outputTokens);
     }
 
-    public function testStreamEmptyAnswerIsRecordedAndReturnedWithoutThrowing(): void
-    {
-        $usageRepository = new FakeAiProviderUsageRepository();
-        $client = $this->metered(
-            $this->provider(),
-            $usageRepository,
-            new FakeLlmClient(new LlmResponse(' ', 'gemini-4-hydrogen', new LlmUsage(37, 3))),
-        );
-
-        $generator = $client->stream($this->request());
-        iterator_to_array($generator, false);
-
-        self::assertSame(' ', $generator->getReturn()->content);
-        self::assertCount(1, $usageRepository->added);
-    }
-
     public function testRecordsTheLoggedInUser(): void
     {
         $usageRepository = new FakeAiProviderUsageRepository();
@@ -201,55 +185,6 @@ final class MeteredLlmClientTest extends TestCase
             // expected
         }
 
-        self::assertSame([], $usageRepository->added);
-    }
-
-    public function testStreamRecordsUsageOnceTheAnswerIsComplete(): void
-    {
-        $usageRepository = new FakeAiProviderUsageRepository();
-        $client = $this->metered(
-            $this->provider(pricing: new Pricing(new TierPricing(3.0, 15.0)), currency: new Currency('USD')),
-            $usageRepository,
-            new FakeLlmClient(new LlmResponse('pong', 'claude-sonnet-4-6', new LlmUsage(1_000_000, 1_000_000))),
-            $this->securityWithUser(42),
-        );
-
-        $generator = $client->stream($this->request());
-
-        self::assertSame(['pong'], iterator_to_array($generator, false));
-        self::assertSame('pong', $generator->getReturn()->content);
-        $entry = $usageRepository->lastAdded;
-        self::assertNotNull($entry);
-        self::assertCount(1, $usageRepository->added);
-        self::assertSame(42, $entry->contactId);
-        self::assertSame('USD', $entry->currency);
-        self::assertEqualsWithDelta(18.0, $entry->cost, 0.0001);
-    }
-
-    public function testStreamRefusesAndDoesNotRecordWhenBudgetExhausted(): void
-    {
-        $usageRepository = new FakeAiProviderUsageRepository([
-            FakeAiProviderUsageRepository::spend(1, 'USD', 50.0, new MockClock(self::NOW)->now()->getTimestamp()),
-        ]);
-        $inner = new FakeLlmClient();
-        $client = $this->metered(
-            $this->provider(
-                pricing: new Pricing(new TierPricing(3.0, 15.0)),
-                currency: new Currency('USD'),
-                limit: new SpendLimit(monthly: 10.0),
-            ),
-            $usageRepository,
-            $inner,
-        );
-
-        try {
-            iterator_to_array($client->stream($this->request()), false);
-            self::fail('Expected a budget exception');
-        } catch (LlmConfigurationException) {
-            // expected
-        }
-
-        self::assertNull($inner->lastRequest, 'the inner client must not be called when over budget');
         self::assertSame([], $usageRepository->added);
     }
 

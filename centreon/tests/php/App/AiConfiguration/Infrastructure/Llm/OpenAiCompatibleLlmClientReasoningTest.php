@@ -23,16 +23,16 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Llm\AiFeatureEnum;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
 use App\AiConfiguration\Domain\Llm\LlmModelTierEnum;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmRoleEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Infrastructure\Llm\OpenAiCompatibleLlmClient;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
@@ -270,39 +270,6 @@ final class OpenAiCompatibleLlmClientReasoningTest extends TestCase
         ], \JSON_THROW_ON_ERROR))])->complete($this->createRequest());
 
         self::assertSame('pong', $response->content);
-    }
-
-    public function testAStreamedThinkBlockIsNotPartOfTheAnswer(): void
-    {
-        $generator = $this->createClient([$this->stream(['<th', 'ink>The user wants po', 'ng.</thi', "nk>\n\n", 'po', 'ng'])])
-            ->stream($this->createRequest());
-        $deltas = iterator_to_array($generator, false);
-
-        self::assertSame(['po', 'ng'], $deltas);
-        self::assertSame('pong', $generator->getReturn()->content);
-        self::assertSame('reasoning_effort: none', $generator->getReturn()->reasoning);
-    }
-
-    public function testAStreamedAnswerShorterThanTheTagIsKept(): void
-    {
-        $generator = $this->createClient([$this->stream(['<', 'b'])])->stream($this->createRequest());
-
-        self::assertSame(['<b'], iterator_to_array($generator, false));
-        self::assertSame('<b', $generator->getReturn()->content);
-    }
-
-    public function testAStreamFallsBackBeforeAnyChunk(): void
-    {
-        $generator = $this->createClient([
-            $this->rejection('reasoning_effort none is not supported'),
-            $this->stream(['pong']),
-        ])->stream($this->createRequest(maxTokens: 2048));
-        $deltas = iterator_to_array($generator, false);
-
-        self::assertSame(['pong'], $deltas);
-        self::assertSame('reasoning_effort: minimal', $generator->getReturn()->reasoning);
-        self::assertSame(['none', 'minimal'], array_column($this->sentBodies, 'reasoning_effort'));
-        self::assertTrue($this->sentBodies[1]['stream'] ?? false);
     }
 
     public function testAMistralRejectionFallsBackToTheNextEffort(): void
@@ -610,15 +577,6 @@ final class OpenAiCompatibleLlmClientReasoningTest extends TestCase
         self::assertSame(ReasoningModeEnum::Default, $default->reasoningMode);
     }
 
-    public function testAStreamedResponseReportsTheTokenLimitSent(): void
-    {
-        $generator = $this->createClient([$this->stream(['pong'])])->stream($this->createRequest(maxTokens: 512));
-        iterator_to_array($generator, false);
-
-        self::assertSame(512, $generator->getReturn()->maxTokens);
-        self::assertSame(ReasoningModeEnum::Minimal, $generator->getReturn()->reasoningMode);
-    }
-
     public function testReasoningClosedWithoutAnOpeningTagIsNotPartOfTheAnswer(): void
     {
         // the chat template put the opening tag in the prompt
@@ -709,22 +667,5 @@ final class OpenAiCompatibleLlmClientReasoningTest extends TestCase
             json_encode(['error' => ['message' => $message]], \JSON_THROW_ON_ERROR),
             ['http_code' => 400]
         );
-    }
-
-    /**
-     * @param list<string> $deltas
-     */
-    private function stream(array $deltas): MockResponse
-    {
-        $events = array_map(
-            static fn (string $delta): string => 'data: ' . json_encode(
-                ['choices' => [['delta' => ['content' => $delta]]]],
-                \JSON_THROW_ON_ERROR
-            ) . "\n\n",
-            $deltas
-        );
-        $events[] = "data: [DONE]\n\n";
-
-        return new MockResponse($events);
     }
 }

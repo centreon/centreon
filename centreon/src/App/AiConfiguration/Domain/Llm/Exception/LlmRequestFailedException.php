@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Domain\Llm\Exception;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\Shared\Domain\Exception\ExpectedFailureInterface;
 
 /**

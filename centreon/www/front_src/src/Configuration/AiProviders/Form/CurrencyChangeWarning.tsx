@@ -24,11 +24,7 @@ const CurrencyChangeWarning = (): JSX.Element | null => {
     return null;
   }
 
-  return (
-    <Alert data-testid="currencyChangeWarning" severity="warning">
-      {t(labelCurrencyChangeResetsUsage)}
-    </Alert>
-  );
+  return <Alert severity="warning">{t(labelCurrencyChangeResetsUsage)}</Alert>;
 };
 
 export default CurrencyChangeWarning;

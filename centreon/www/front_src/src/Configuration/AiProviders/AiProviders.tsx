@@ -6,18 +6,18 @@ import { RESET } from 'jotai/utils';
 import { ReactElement, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { baseEndpoint } from '../../api/endpoint';
+import { newKernelBaseEndpoint } from '../../api/endpoint';
 import ConfigurationBase from '../ConfigurationBase';
 import { formStateAtom } from '../ConfigurationBase/atoms';
 import { type Actions, ResourceType } from '../models';
-import { aiProvidersEndpoint, aiProvidersListDecoder } from './api';
+import { aiProvidersListDecoder, getAiProvidersCountEndpoint } from './api';
 import {
   discoveredModelsAtom,
   filtersAtom,
   isWelcomePageDisplayedAtom,
   selectedColumnIdsAtom
 } from './atoms';
-import useColumns from './Columns/useColumns';
+import { useColumns } from './Columns/useColumns';
 import { getDefaultValues, useFormInputs, useValidationSchema } from './Form';
 import { Filters } from './models';
 import {
@@ -27,7 +27,7 @@ import {
   labelWelcomePageDescription,
   labelWelcomePageTitle
 } from './translatedLabels';
-import useAiProviders from './useAiProviders';
+import { useAiProviders } from './useAiProviders';
 import {
   columnsAtomKey,
   defaultSelectedColumnIds,
@@ -51,8 +51,9 @@ const AiProviders = (): ReactElement => {
   // getDefaultValues). Keyed under the listing, whose invalidation on create
   // and delete refreshes it.
   const { data: providersCount } = useFetchQuery({
+    baseEndpoint: newKernelBaseEndpoint,
     decoder: aiProvidersListDecoder,
-    getEndpoint: () => `${baseEndpoint}${aiProvidersEndpoint}?page=1&limit=1`,
+    getEndpoint: getAiProvidersCountEndpoint,
     getQueryKey: () => ['listResources', 'aiProvidersCount']
   });
 

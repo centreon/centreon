@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Domain\Exception;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
 
 /**
  * The API token could not be written to the vault: nothing was persisted.

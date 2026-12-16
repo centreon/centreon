@@ -26,15 +26,15 @@ namespace Tests\App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider;
 use ApiPlatform\Metadata\Patch;
 use App\AiConfiguration\Application\Command\UpdatableAiProviderFieldEnum;
 use App\AiConfiguration\Application\Command\UpdateAiProviderCommand;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
-use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\ResourceAiProviderTransformer;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
+use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\AiProviderResourceTransformer;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\UpdateAiProviderProcessor;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\CredentialIdentifier;
@@ -94,7 +94,7 @@ final class UpdateAiProviderProcessorSentFieldsTest extends TestCase
 
         $this->processor = new UpdateAiProviderProcessor(
             $this->commandBus,
-            new ResourceAiProviderTransformer(),
+            new AiProviderResourceTransformer(),
             new Security($container),
         );
     }
@@ -220,7 +220,7 @@ final class UpdateAiProviderProcessorSentFieldsTest extends TestCase
      */
     private function process(array $body, ?string $apiToken = null, ?string $endpointUrl = null): void
     {
-        $previous = (new ResourceAiProviderTransformer())->transform($this->aiProvider);
+        $previous = (new AiProviderResourceTransformer())->transform($this->aiProvider);
         $data = clone $previous;
         $data->apiToken = $apiToken;
         if ($endpointUrl !== null) {

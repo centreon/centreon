@@ -23,11 +23,11 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\TierPricing;
 use App\AiConfiguration\Domain\Llm\Exception\PriceCatalogUnavailableException;
-use App\AiConfiguration\Domain\Llm\ModelPriceCatalog;
-use App\Shared\Infrastructure\Proxy\HttpProxyProvider;
+use App\AiConfiguration\Domain\Llm\ModelPriceCatalogInterface;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\TierPricing;
+use App\Shared\Infrastructure\Proxy\HttpProxyProviderInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
@@ -39,7 +39,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * The catalog is fetched through the platform proxy and cached for a day.
  * Prices are published per token in USD; they are returned per 1M tokens.
  */
-final class LiteLlmModelPriceCatalog implements ModelPriceCatalog
+final class LiteLlmModelPriceCatalog implements ModelPriceCatalogInterface
 {
     private const CATALOG_URL = 'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json';
     private const TIMEOUT_SECONDS = 20;
@@ -59,7 +59,7 @@ final class LiteLlmModelPriceCatalog implements ModelPriceCatalog
 
     public function __construct(
         private readonly HttpClientInterface $httpClient,
-        private readonly HttpProxyProvider $proxyProvider,
+        private readonly HttpProxyProviderInterface $proxyProvider,
         private readonly CacheInterface $cache,
         private readonly LoggerInterface $logger,
     ) {

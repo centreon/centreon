@@ -24,6 +24,8 @@ interface Props {
   availability?: Availability;
   // The status the availability endpoint answers with.
   availabilityStatus?: number;
+  // How long the availability endpoint takes to answer, in ms.
+  availabilityDelay?: number;
   // The AI calls that fail, with the status they answer.
   failures?: Partial<Record<AiCall, number>>;
   // What the AI calls answer, when not the default response.
@@ -34,6 +36,7 @@ const initialize = (
   component: JSX.Element,
   {
     availability = { is_available: true },
+    availabilityDelay = 0,
     availabilityStatus = 200,
     failures = {},
     responses = {}
@@ -68,8 +71,9 @@ const initialize = (
 
   interceptAPIRequest({
     alias: 'getAiAvailability',
+    delay: availabilityDelay,
     method: Method.GET,
-    path: aiAvailabilityEndpoint,
+    path: `**/api${aiAvailabilityEndpoint}`,
     response:
       availabilityStatus === 200
         ? availability
@@ -79,7 +83,7 @@ const initialize = (
 
   interceptAiCall({
     alias: 'explainResource',
-    path: aiResourceExplanationEndpoint,
+    path: `**/api${aiResourceExplanationEndpoint}`,
     response: resourceExplanationResponse
   });
 

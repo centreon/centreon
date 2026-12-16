@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Domain\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use Webmozart\Assert\Assert;
 
 final readonly class LlmRequest

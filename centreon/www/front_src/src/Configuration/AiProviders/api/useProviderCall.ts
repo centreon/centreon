@@ -3,7 +3,7 @@ import { Method, type ResponseError, useMutationQuery } from '@centreon/ui';
 import { useTranslation } from 'react-i18next';
 import type { JsonDecoder } from 'ts.data.json';
 
-import { baseEndpoint } from '../../../api/endpoint';
+import { newKernelBaseEndpoint } from '../../../api/endpoint';
 import { labelUnreadableAnswer } from '../translatedLabels';
 
 // The errors whose message the form shows next to its button rather than in
@@ -27,14 +27,14 @@ interface ProviderCallState<T> {
 
 // A POST the form sends with the configuration being edited, without saving
 // it: connection test, model discovery, price lookup.
-const useProviderCall = <T extends object>({
+export const useProviderCall = <T extends object>({
   decoder,
   endpoint
 }: Props<T>): ProviderCallState<T> => {
   const { t } = useTranslation();
 
   const { mutateAsync, isMutating } = useMutationQuery<T, undefined>({
-    baseEndpoint,
+    baseEndpoint: newKernelBaseEndpoint,
     decoder,
     getEndpoint: () => endpoint,
     httpCodesBypassErrorSnackbar: inlineErrorCodes,
@@ -61,5 +61,3 @@ const useProviderCall = <T extends object>({
 
   return { call, isCalling: isMutating };
 };
-
-export default useProviderCall;

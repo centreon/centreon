@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Llm;
 
+use App\Shared\Domain\Collection;
+
 /**
  * A request setting that turns a model's reasoning down, as one provider API
  * spells it. The providers accept different values per model, and reject the
@@ -45,28 +47,28 @@ final readonly class ReasoningCandidate
     /**
      * Candidates of the OpenAI chat completions API and the compatible ones.
      *
-     * @return non-empty-list<self>
+     * @return Collection<self>
      */
-    public static function reasoningEffort(): array
+    public static function reasoningEffort(): Collection
     {
-        return [
+        return new Collection([
             new self('reasoning_effort: none', ['reasoning_effort' => 'none'], turnsReasoningOff: true),
             new self('reasoning_effort: minimal', ['reasoning_effort' => 'minimal']),
             new self('reasoning_effort: low', ['reasoning_effort' => 'low']),
-        ];
+        ], self::class);
     }
 
     /**
      * Candidates of the Anthropic Messages API.
      *
-     * @return non-empty-list<self>
+     * @return Collection<self>
      */
-    public static function anthropicThinking(): array
+    public static function anthropicThinking(): Collection
     {
-        return [
+        return new Collection([
             new self('thinking: disabled', ['thinking' => ['type' => 'disabled']], turnsReasoningOff: true),
             new self('thinking: between_tools', ['thinking' => ['type' => 'between_tools']]),
             new self('effort: low', ['output_config' => ['effort' => 'low']]),
-        ];
+        ], self::class);
     }
 }

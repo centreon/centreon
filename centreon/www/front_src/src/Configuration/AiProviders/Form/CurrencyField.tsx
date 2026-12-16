@@ -57,7 +57,7 @@ const CurrencyField = ({
   return (
     <Autocomplete
       autoHighlight
-      className="max-w-[280px]"
+      className="max-w-70"
       disabled={isDisabled}
       freeSolo
       // both value and inputValue are controlled from the form, so closing the
@@ -73,7 +73,6 @@ const CurrencyField = ({
           {...params}
           error={Boolean(error)}
           helperText={error}
-          inputProps={{ ...params.inputProps, 'data-testid': t(labelCurrency) }}
           label={t(labelCurrency)}
           placeholder={t(labelCurrencyPlaceholder)}
           size="small"
@@ -85,13 +84,13 @@ const CurrencyField = ({
         return (
           <li key={key} {...rest}>
             <Typography
-              className="min-w-[36px]"
+              className="min-w-9"
               color="textSecondary"
               component="span"
             >
               {currencySymbol(code)}
             </Typography>
-            <Typography className="min-w-[44px]" component="span">
+            <Typography className="min-w-11" component="span">
               {code}
             </Typography>
             <Typography color="textSecondary" component="span">

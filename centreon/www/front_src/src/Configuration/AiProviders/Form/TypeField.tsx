@@ -88,7 +88,7 @@ const TypeField = ({
   return (
     <Autocomplete
       autoHighlight
-      className="max-w-[320px]"
+      className="max-w-80"
       disableClearable={false}
       disabled={isEditing || (getDisabled?.(values) ?? false)}
       getOptionLabel={(option) => t(aiProviderTypeLabels[option])}
@@ -100,7 +100,6 @@ const TypeField = ({
           {...params}
           error={Boolean(error)}
           helperText={error}
-          inputProps={{ ...params.inputProps, 'data-testid': t(labelType) }}
           label={t(labelType)}
           placeholder={t(labelTypePlaceholder)}
           required
