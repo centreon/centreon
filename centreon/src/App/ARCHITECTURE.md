@@ -53,6 +53,10 @@ also creates the Engine and Broker configurations, through `CreatePollerConfigur
 
 Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastructure/Dbal/`. No query, no `QueryBus`.
 
+A `Dbal/` repository injects Doctrine's `Connection` (`#[Autowire(service: 'doctrine.dbal.default_connection')]`),
+builds with `createQueryBuilder()`, binds with `setParameter()` or `createNamedParameter()` (`ArrayParameterType` for an
+`IN` list) and runs with `executeQuery()` or `executeStatement()`.
+
 `QueryBus` (`Application/Query/`): used by `Upgrade` console commands.
 
 Commands, queries and events carry scalars, arrays, collections and value objects (IDs included), never an aggregate

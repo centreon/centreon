@@ -36,3 +36,4 @@ In any new function, class or method in the [Legacy scope](../glossary.md#scope)
 ## Relates to
 
 - [database.md — 2. Legacy code](../guide/database.md#2-legacy-code)
+- [database.md — 4. Transactions](../guide/database.md#4-transactions)
