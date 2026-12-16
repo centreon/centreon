@@ -42,6 +42,7 @@ Monolog lines: `[RFC3339 date] channel.LEVEL: message {context JSON} {extra JSON
 ## Correlating records
 
 - `extra.uid`: one id per HTTP request or CLI run, shared by every Monolog channel. `grep '"uid":"89796c2"' /var/log/centreon/*.log` gives the request's Monolog records. Not covered: `login.log`, native PHP-FPM errors, records dropped past the 50-record buffer.
+- `extra.run_id`: one id per upgrade run, on the `upgrade` channel only, kept across the wizard steps and inherited by the processes the run starts. `grep '"run_id":"<id>"' /var/log/centreon/*.upgrade.log` gives one update, modules included.
 - `context.dispatch_id`: pairs the `Dispatching` and `Handled` / `Failed to handle` records of one bus dispatch.
 - Secrets appear as `***`. A non-secret field whose name contains a keyword (`password_changed_at`) is masked too, by design.
 
