@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
 use Psr\Log\LoggerInterface;
 
 /**

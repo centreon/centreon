@@ -21,26 +21,22 @@
 
 declare(strict_types=1);
 
-namespace App\AiConfiguration\Domain\Aggregate\AiProvider;
+namespace Tests\App\AiConfiguration\Domain\Model\AiProvider;
 
-use App\Shared\Domain\Logging\Attribute\Sensitive;
-use Webmozart\Assert\Assert;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use PHPUnit\Framework\TestCase;
 
-/**
- * Plain API token of an AI provider.
- *
- * It must never be exposed through the API, and is masked in logs wherever it
- * travels (the bus logs every command).
- */
-#[Sensitive]
-final readonly class ApiToken
+final class ApiTokenTest extends TestCase
 {
-    public function __construct(
-        #[\SensitiveParameter]
-        #[Sensitive]
-        public string $value,
-    ) {
-        // constant messages: the token must not end up in the exception text
-        Assert::lengthBetween($value, 1, 4096, 'The API token must be between 1 and 4096 characters long.');
+    public function testATooLongTokenIsNotInTheErrorMessage(): void
+    {
+        $token = str_repeat('k', 4097);
+
+        try {
+            new ApiToken($token);
+            self::fail('A too long token must be rejected.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertStringNotContainsString($token, $exception->getMessage());
+        }
     }
 }

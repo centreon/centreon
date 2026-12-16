@@ -21,22 +21,15 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\AiConfiguration\Domain\Aggregate\AiProvider;
+namespace App\AiConfiguration\Domain\Model\AiProvider;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use PHPUnit\Framework\TestCase;
+use Webmozart\Assert\Assert;
 
-final class ApiTokenTest extends TestCase
+final readonly class ModelName
 {
-    public function testATooLongTokenIsNotInTheErrorMessage(): void
-    {
-        $token = str_repeat('k', 4097);
-
-        try {
-            new ApiToken($token);
-            self::fail('A too long token must be rejected.');
-        } catch (\InvalidArgumentException $exception) {
-            self::assertStringNotContainsString($token, $exception->getMessage());
-        }
+    public function __construct(
+        public string $value,
+    ) {
+        Assert::lengthBetween($value, 1, 255);
     }
 }

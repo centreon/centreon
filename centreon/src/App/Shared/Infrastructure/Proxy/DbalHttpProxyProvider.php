@@ -27,7 +27,7 @@ use App\Shared\Infrastructure\Dbal\DbalRepository;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
-final readonly class DbalHttpProxyProvider extends DbalRepository implements HttpProxyProvider
+final readonly class DbalHttpProxyProvider extends DbalRepository implements HttpProxyProviderInterface
 {
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.default_connection')]

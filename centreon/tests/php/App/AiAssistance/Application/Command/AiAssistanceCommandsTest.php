@@ -25,7 +25,7 @@ namespace Tests\App\AiAssistance\Application\Command;
 
 use App\AiAssistance\Application\Command\ExplainResourceCommand;
 use App\AiAssistance\Application\Command\ExplainResourceResult;
-use App\Shared\Application\Command\FailsAfterCommitResult;
+use App\Shared\Application\Command\FailsAfterCommitResultInterface;
 use App\Shared\Application\Command\NonTransactionalCommand;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -67,7 +67,7 @@ final class AiAssistanceCommandsTest extends TestCase
     public function testTheResultCarriesItsFailureToTheBus(string $resultClass): void
     {
         // without it the bus would not throw the refusal, and the API would answer 200 with no answer
-        self::assertTrue(new \ReflectionClass($resultClass)->implementsInterface(FailsAfterCommitResult::class));
+        self::assertTrue(new \ReflectionClass($resultClass)->implementsInterface(FailsAfterCommitResultInterface::class));
     }
 
     /**
@@ -124,5 +124,41 @@ final class AiAssistanceCommandsTest extends TestCase
         } catch (\InvalidArgumentException $exception) {
             self::assertStringNotContainsString('s3cr3t', $exception->getMessage());
         }
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(string): object}>
+     */
+    public static function provideShortFieldBuilders(): iterable
+    {
+        yield 'resource duration' => [
+            static fn (string $text): object => new ExplainResourceCommand('Ping', 'service', 'CRITICAL', duration: $text),
+        ];
+
+        yield 'resource parent name' => [
+            static fn (string $text): object => new ExplainResourceCommand('Ping', 'service', 'CRITICAL', parentName: $text),
+        ];
+    }
+
+    /**
+     * @param \Closure(string): object $build
+     */
+    #[DataProvider('provideShortFieldBuilders')]
+    public function testAnOverlongShortFieldIsRejectedLikeTheInputDoes(\Closure $build): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $build(str_repeat('a', 256));
+    }
+
+    /**
+     * @param \Closure(string): object $build
+     */
+    #[DataProvider('provideShortFieldBuilders')]
+    public function testAShortFieldOfTheMaximumLengthIsAccepted(\Closure $build): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        $build(str_repeat('a', 255));
     }
 }
