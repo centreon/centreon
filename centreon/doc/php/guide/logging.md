@@ -25,8 +25,8 @@ Which logger to use, on which channel, at which level, and how to keep secrets o
 ## Secrets
 
 - `#[Sensitive]` ([`Sensitive`](../../../src/App/Shared/Domain/Logging/Attribute/Sensitive.php)) is read only for the bus payload, where the message class is known:
-  - on a property or an accessor: that value is masked;
-  - on a class: a nested value of that type is masked whole. Never the root message: mark each secret property of a command or query.
+  - on a property: that property; on an accessor: the property its name exposes (`getX` → `x`);
+  - on a class: not enough alone ([ADR-0026](../adr/0026-apip-mark-every-secret-sensitive.md)): also mark each property that holds it.
 - Every other context key is matched against [`SensitiveKeywordDenylist`](../../../src/App/Shared/Infrastructure/Logging/SensitiveKeywordDenylist.php) by substring, so `password_changed_at` is masked too. This over-masking is deliberate: do not narrow the list, mark the field.
 - PHP's `#[\SensitiveParameter]` is no substitute: it only redacts stack traces.
 - No personal data or secret in a message: `prod.access.log` and `prod.upgrade.log` are shipped to SIEM pipelines.
