@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Centreon web 2.x\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2026-12-15 10:34+0000\n"
+"PO-Revision-Date: 2026-12-17 10:35+0000\n"
 "Last-Translator: admin <noreply@centreon.com>\n"
 "Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/develop/web-messages/es/>\n"
 "Language: es_ES\n"
@@ -14,7 +14,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.11.2\n"
+"X-Generator: Weblate 2026.12.1\n"
 
 #: centreon/www/install/smarty_translate.php
 msgid " + Add a new entry"
@@ -627,7 +627,7 @@ msgstr "Agrega un comentario para este anfitrión"
 
 #: centreon/www/install/front_translate.php
 msgid "Add Contact..."
-msgstr ""
+msgstr "Agregar contacto..."
 
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
@@ -782,11 +782,11 @@ msgstr "Añadir un comentario para este servicio."
 
 #: centreon/www/install/front_translate.php
 msgid "Add a contact"
-msgstr ""
+msgstr "Añadir un contacto"
 
 #: centreon/www/install/front_translate.php
 msgid "Add a contact group"
-msgstr ""
+msgstr "Añadir un grupo de contactos"
 
 #: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
@@ -986,7 +986,7 @@ msgstr "Añadir / Eliminar comentario para un servicio"
 #: centreon/www/include/Administration/configChangelog/viewLogs.php
 #: centreon/www/install/front_translate.php
 msgid "Added"
-msgstr "sumado"
+msgstr "Añadido"
 
 #: centreon/www/include/configuration/configObject/contact/formContact.php
 #: centreon/www/include/configuration/configObject/contact_template_model/formContactTemplateModel.php
@@ -2025,7 +2025,7 @@ msgstr ""
 #: centreon/www/install/dashboard_widgets.php
 #: centreon/www/install/front_translate.php
 msgid "Bottom"
-msgstr ""
+msgstr "Inferior"
 
 #: centreon/www/install/front_translate.php
 msgid "Breadcrumb copied"
@@ -2500,7 +2500,7 @@ msgstr "Installation de Centreon"
 
 #: centreon/www/install/front_translate.php
 msgid "Centreon Logo"
-msgstr ""
+msgstr "Logo de Centreon"
 
 #: centreon/www/install/front_translate.php
 msgid "Centreon Monitoring Agent"
@@ -2872,7 +2872,7 @@ msgstr "Intervalo de control de purga"
 
 #: centreon/www/install/front_translate.php
 msgid "Clear"
-msgstr ""
+msgstr "Limpiar"
 
 #  msgid "Acknowledged by"
 #  msgstr ""
@@ -3658,7 +3658,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Connect"
-msgstr "Conectarse"
+msgstr "Conectar"
 
 #: centreon/www/include/options/accessLists/reloadACL/reloadACL.php
 msgid "Connected users"
@@ -3864,7 +3864,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Copy link"
-msgstr ""
+msgstr "Copiar enlace"
 
 #: centreon/www/install/front_translate.php
 msgid "Copy the link to this resource"
@@ -3932,7 +3932,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Create"
-msgstr ""
+msgstr "Crear"
 
 #: centreon/www/include/configuration/configObject/host/formHost.php
 msgid "Create Services linked to the Template too"
@@ -3940,7 +3940,7 @@ msgstr "Crea servicios modelo también"
 
 #: centreon/www/install/front_translate.php
 msgid "Create a dashboard"
-msgstr ""
+msgstr "Crear un panel"
 
 #: centreon/www/install/front_translate.php
 msgid "Create a host"
@@ -3972,7 +3972,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Create dashboard"
-msgstr ""
+msgstr "Crear panel"
 
 #: centreon/www/install/front_translate.php
 msgid "Create hosts automatically"
@@ -4023,7 +4023,7 @@ msgstr "Fecha de creación"
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/menu_translation.php
 msgid "Creator"
-msgstr ""
+msgstr "Creador"
 
 #: centreon/www/install/front_translate.php
 msgid "Criterias"
@@ -4237,11 +4237,11 @@ msgstr "Propiedades de integración del panel de control"
 
 #: centreon/www/install/front_translate.php
 msgid "Dashboard created"
-msgstr ""
+msgstr "Panel creado"
 
 #: centreon/www/install/front_translate.php
 msgid "Dashboard deleted"
-msgstr ""
+msgstr "Panel eliminado"
 
 #: centreon/www/install/front_translate.php
 msgid "Dashboard duplicated"
@@ -4253,12 +4253,12 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Dashboard updated"
-msgstr ""
+msgstr "Panel actualizado"
 
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/menu_translation.php
 msgid "Dashboards"
-msgstr ""
+msgstr "Paneles"
 
 #: centreon/www/install/dashboard_widgets.php
 msgid "Dashes"
@@ -4630,7 +4630,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Delete dashboard"
-msgstr ""
+msgstr "Eliminar panel"
 
 #: centreon/www/install/front_translate.php
 msgid "Delete filter?"
@@ -5783,7 +5783,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Edit properties"
-msgstr ""
+msgstr "Editar propiedades"
 
 #: centreon/www/install/front_translate.php
 msgid "Edit resource access rule"
@@ -5805,7 +5805,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Editor"
-msgstr ""
+msgstr "Editor"
 
 #: centreon/www/include/Administration/myAccount/formMyAccount.php
 #: centreon/www/include/configuration/configObject/contact/formContact.php
@@ -8540,7 +8540,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Failed to create the dashboard"
-msgstr ""
+msgstr "No se pudo crear el panel"
 
 #: centreon/www/install/front_translate.php
 msgid "Failed to delete"
@@ -8548,7 +8548,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Failed to delete the dashboard"
-msgstr ""
+msgstr "Error al eliminar el panel"
 
 #: centreon/www/install/front_translate.php
 msgid "Failed to delete the notification"
@@ -8626,11 +8626,11 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Failed to save shares"
-msgstr ""
+msgstr "No se pudieron guardar las veces que se compartió"
 
 #: centreon/www/install/front_translate.php
 msgid "Failed to update the dashboard"
-msgstr ""
+msgstr "Error al actualizar el panel"
 
 #: centreon/www/install/centreon_broker_translation.php
 msgid "Failover name"
@@ -9128,7 +9128,7 @@ msgstr "Viernes"
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "From"
-msgstr "de los"
+msgstr "Desde"
 
 #: centreon/www/include/configuration/configObject/contact/formContact.php
 #: centreon/www/include/configuration/configObject/contact/listContact.php
@@ -9363,7 +9363,7 @@ msgstr ""
 #: centreon/www/class/centreonGraphNg.class.php
 #: centreon/www/install/front_translate.php
 msgid "Graph"
-msgstr "Grafico"
+msgstr "Gráfico"
 
 #: centreon/www/include/views/componentTemplates/formComponentTemplate.php
 msgid "Graph Choice"
@@ -9416,7 +9416,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/menu_translation.php
 msgid "Group"
-msgstr "grupo"
+msgstr "Grupo"
 
 #: centreon/www/include/options/accessLists/groupsACL/formGroupConfig.php
 msgid "Group Information"
@@ -9522,7 +9522,7 @@ msgstr ""
 
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 msgid "Height"
-msgstr "altura"
+msgstr "Altura"
 
 #: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
 #: centreon/www/include/configuration/configGenerateTraps/formGenerateTraps.php
@@ -10819,7 +10819,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Invalid license"
-msgstr ""
+msgstr "Licencia no válida"
 
 #: centreon/src/Core/Metric/Application/Exception/MetricException.php
 msgid "Invalid metric format"
@@ -11410,7 +11410,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Link copied"
-msgstr ""
+msgstr "Enlace copiado"
 
 #: centreon/www/include/configuration/configCentreonBroker/formCentreonBroker.php
 msgid "Link to cbd service"
@@ -11958,7 +11958,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Manage access rights"
-msgstr ""
+msgstr "Gestionar derechos de acceso"
 
 #: centreon/www/include/options/accessLists/actionsACL/formActionsAccess.php
 msgid "Manage check commands"
@@ -13244,7 +13244,7 @@ msgstr "Sin acceso"
 
 #: centreon/www/install/front_translate.php
 msgid "No access rights"
-msgstr ""
+msgstr "Sin derechos de acceso"
 
 #: centreon/src/Centreon/Domain/Acknowledgement/AcknowledgementService.php
 msgid "No acknowledgement found for this host"
@@ -13276,7 +13276,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "No contacts found"
-msgstr ""
+msgstr "No se encontraron contactos"
 
 #: centreon/www/install/front_translate.php
 msgid "No data available for this period"
@@ -14741,7 +14741,7 @@ msgstr "Comando ejecutado post-generación."
 
 #: centreon/www/install/front_translate.php
 msgid "Powered by Centreon"
-msgstr ""
+msgstr "Impulsado por Centreon"
 
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 msgid "Pre execution commands"
@@ -15236,7 +15236,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Removed"
-msgstr ""
+msgstr "Eliminado"
 
 #: centreon/www/install/front_translate.php
 msgid "Rename"
@@ -15688,7 +15688,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Role"
-msgstr ""
+msgstr "Función"
 
 #: centreon/www/install/front_translate.php
 msgid "Role ID"
@@ -16124,7 +16124,7 @@ msgstr "Base de búsqueda de usuarios DN"
 
 #: centreon/www/install/front_translate.php
 msgid "Second"
-msgstr ""
+msgstr "Segundo"
 
 #: centreon/www/include/monitoring/recurrentDowntime/ajaxForms.php
 msgid "Second of month"
@@ -17074,7 +17074,7 @@ msgstr "Tipo de criticidad"
 #: centreon/www/include/home/customViews/index.php
 #: centreon/www/install/front_translate.php
 msgid "Share"
-msgstr "compartir"
+msgstr "Compartir"
 
 #: centreon/www/install/menu_translation.php
 msgid "Share View"
@@ -17082,7 +17082,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Share the dashboard"
-msgstr ""
+msgstr "Compartir el panel"
 
 #: centreon/www/install/smarty_translate.php
 msgid "Share view"
@@ -17090,11 +17090,11 @@ msgstr "Comparte la vista"
 
 #: centreon/www/install/front_translate.php
 msgid "Share with"
-msgstr ""
+msgstr "Compartir con"
 
 #: centreon/www/install/front_translate.php
 msgid "Share with contacts"
-msgstr ""
+msgstr "Compartir con contactos"
 
 #: centreon/www/include/options/accessLists/resourcesACL/formResourcesAccess.php
 msgid "Shared Resources"
@@ -17106,11 +17106,11 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Shares"
-msgstr ""
+msgstr "Veces que se ha compartido"
 
 #: centreon/www/install/front_translate.php
 msgid "Shares saved"
-msgstr ""
+msgstr "Veces que se ha compartido guardadas"
 
 #: centreon/www/install/front_translate.php
 msgid "Shortcuts"
@@ -17764,7 +17764,7 @@ msgstr "Detener la regeneración de bases de datos RRD"
 
 #: centreon/www/install/front_translate.php
 msgid "Stop sharing"
-msgstr ""
+msgstr "Dejar de compartir"
 
 #: centreon/www/install/centreon_broker_translation.php
 msgid "Storage DB host"
@@ -18533,7 +18533,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "The share list is empty"
-msgstr ""
+msgstr "La lista de compartir está vacía"
 
 #: centreon/src/Core/Dashboard/Application/Exception/DashboardException.php
 #, php-format
@@ -18585,7 +18585,7 @@ msgstr ""
 #: centreon/src/Core/Dashboard/Application/Exception/DashboardException.php
 #, php-format
 msgid "The users [%s] are not in your access groups"
-msgstr ""
+msgstr "Los usuarios [%s] no están en sus grupos de acceso"
 
 #: centreon/src/Core/Dashboard/Application/Exception/DashboardException.php
 #, php-format
@@ -18775,7 +18775,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "This page could not be found"
-msgstr ""
+msgstr "No se pudo encontrar esta página"
 
 #: centreon/src/Centreon/Domain/HostConfiguration/Exception/HostTemplateArgumentException.php
 #, php-format
@@ -19026,7 +19026,7 @@ msgstr "Título"
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "To"
-msgstr "la"
+msgstr "A"
 
 #: centreon/www/include/configuration/configObject/contact/listContact.php
 msgid "To manually request a LDAP synchronization of a contact"
@@ -19107,7 +19107,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Top"
-msgstr ""
+msgstr "Arriba"
 
 #: centreon/www/install/dashboard_widgets.php
 msgid "Top Bottom Settings"
@@ -19277,7 +19277,7 @@ msgstr "Enlace de información"
 
 #: centreon/www/install/front_translate.php
 msgid "Unable to copy the link"
-msgstr ""
+msgstr "No se puede copiar el enlace"
 
 #: centreon/src/Centreon/Infrastructure/PlatformInformation/Repository/Model/PlatformInformationFactoryRDB.php
 msgid ""
@@ -19528,7 +19528,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Update dashboard"
-msgstr ""
+msgstr "Actualizar panel"
 
 #: centreon/www/install/front_translate.php
 msgid "Update filter"
@@ -19545,7 +19545,7 @@ msgstr "Modo de actualización"
 
 #: centreon/www/install/front_translate.php
 msgid "Updated"
-msgstr ""
+msgstr "Actualizado"
 
 #: centreon/www/install/front_translate.php
 msgid "Updated by"
@@ -19686,7 +19686,7 @@ msgstr "El atributo para el bipper / número de móvil del usuario."
 
 #: centreon/www/install/front_translate.php
 msgid "User rights"
-msgstr ""
+msgstr "Derechos de usuario"
 
 #: centreon/www/include/Administration/parameters/gorgone/gorgone.php
 #: centreon/www/include/Administration/parameters/remote/formRemote.php
@@ -20122,7 +20122,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/menu_translation.php
 msgid "Viewer"
-msgstr ""
+msgstr "Espectador"
 
 #: centreon/www/include/home/customViews/index.php
 msgid "Views"
@@ -20213,10 +20213,7 @@ msgid ""
 "Warning, unconventional use of interval check. You should prefer to use an "
 "interval lower than 24h, if needed, pair this configuration with the use of "
 "timeperiods"
-msgstr ""
-"Atención, particular intervalo de control. Debe seleccionar un intervalo "
-"inferior a 24 horas. Si es necesario, combine esta configuración con el uso "
-"de períodos de tiempo"
+msgstr "Cuidado, uso inconvencional del intervalo de control. Se recomienda usar un intervalo inferior a 24h. Si es necesario, combine esta configuración con el uso de períodos de tiempo"
 
 #: centreon/www/include/configuration/configNagios/formNagios.php
 msgid "Warning: this value can be dangerous, use -1 if you have any doubt."
@@ -20342,7 +20339,7 @@ msgstr ""
 
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 msgid "Width"
-msgstr "ancho"
+msgstr "Ancho"
 
 #: centreon/www/include/configuration/configKnowledge/display-hostTemplates.php
 #: centreon/www/include/configuration/configKnowledge/display-hosts.php
@@ -21276,7 +21273,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "added"
-msgstr ""
+msgstr "añadido"
 
 #: centreon/www/install/front_translate.php
 msgid "align picker"
@@ -21419,7 +21416,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "group"
-msgstr ""
+msgstr "grupo"
 
 #: centreon/www/install/front_translate.php
 msgid "groups"
@@ -21570,7 +21567,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "removed"
-msgstr ""
+msgstr "eliminado"
 
 #: centreon/www/include/monitoring/downtime/listDowntime.php
 msgid "s"
@@ -21602,7 +21599,7 @@ msgstr ""
 #: centreon/www/widgets/host-monitoring/src/action.php
 #: centreon/www/widgets/service-monitoring/src/action.php
 msgid "seconds"
-msgstr "segundo"
+msgstr "segundos"
 
 #: centreon/www/install/front_translate.php
 msgid "select a file"
@@ -21684,7 +21681,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "updated"
-msgstr ""
+msgstr "actualizado"
 
 #: centreon/www/class/centreonContact.class.php
 msgid "uppercase characters"
