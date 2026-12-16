@@ -56,7 +56,7 @@ export default () => {
 
       // The image replaces its placeholder once loaded.
       await waitFor(() =>
-        expect(screen.getByTestId('centreon.png')).toHaveAttribute(
+        expect(screen.getByAltText('centreon.png')).toHaveAttribute(
           'src',
           serviceTemplateIcon
         )
@@ -90,17 +90,17 @@ export default () => {
       await initializeListing();
 
       expect(
-        within(getRowOf(1)).getByTestId('service-template-link_2')
+        within(getRowOf(1)).getByRole('link', { name: 'generic-service' })
       ).toHaveTextContent(/^generic-service$/);
-      expect(
-        getRowOf(2).querySelector('[data-testid^="service-template-link_"]')
-      ).toBeNull();
+      expect(within(getRowOf(2)).queryByRole('link')).toBeNull();
     });
 
     it('links the parent to its own panel on this page, not the legacy form', async () => {
       await initializeListing();
 
-      const link = within(getRowOf(3)).getByTestId('service-template-link_4');
+      const link = within(getRowOf(3)).getByRole('link', {
+        name: 'OS-Linux-SNMP-cpu'
+      });
       const href = new URL(
         link.getAttribute('href') as string,
         window.location.href
