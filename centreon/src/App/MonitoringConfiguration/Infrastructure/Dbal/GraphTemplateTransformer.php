@@ -24,14 +24,19 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplate;
+use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplateBaseEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplateComment;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplateName;
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
+ * Reads what legacy stored without failing on it: a base other than 1024 reads as 1000, and a blank comment as none.
+ * The minimum value is read with the 7 significant digits its FLOAT column keeps, whatever the driver returns.
+ *
  * @phpstan-import-type RowTypeAlias from DbalGraphTemplateRepository
  *
- * @implements TransformerInterface<RowTypeAlias,GraphTemplate>
+ * @implements TransformerInterface<RowTypeAlias, GraphTemplate>
  */
 final readonly class GraphTemplateTransformer implements TransformerInterface
 {
@@ -40,9 +45,20 @@ final readonly class GraphTemplateTransformer implements TransformerInterface
      */
     public function transform(mixed $from): GraphTemplate
     {
+        $minimumValue = $from['lower_limit'] ?? null;
+        $comment = $from['comment'] ?? null;
+
         return new GraphTemplate(
-            id: new GraphTemplateId($from['graph_id']),
+            id: new GraphTemplateId((int) $from['graph_id']),
             name: new GraphTemplateName($from['name']),
+            base: (int) ($from['base'] ?? 0) === GraphTemplateBaseEnum::Binary->value
+                ? GraphTemplateBaseEnum::Binary
+                : GraphTemplateBaseEnum::Decimal,
+            minimumValue: $minimumValue !== null ? (float) sprintf('%.7g', (float) $minimumValue) : null,
+            isDefault: ($from['default_tpl1'] ?? null) === '1',
+            comment: $comment !== null && trim($comment) !== ''
+                ? new GraphTemplateComment(mb_substr($comment, 0, GraphTemplateComment::MAX_LENGTH))
+                : null,
         );
     }
 }

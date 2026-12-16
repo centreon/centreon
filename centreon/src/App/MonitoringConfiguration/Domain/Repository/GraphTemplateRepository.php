@@ -26,13 +26,18 @@ namespace App\MonitoringConfiguration\Domain\Repository;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplate;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplateName;
+use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplateUsage;
+use App\MonitoringConfiguration\Domain\Exception\GraphTemplateNotFoundException;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\GraphTemplateCriteria;
 use App\Shared\Domain\Collection;
 
+/**
+ * A stored template without a name is left out of every read, as if it did not exist.
+ */
 interface GraphTemplateRepository
 {
     /**
-     * Graph templates ordered by id.
+     * Ordered by the criteria's sort, then by id; only the page its pagination asks for, if any.
      *
      * @return \IteratorAggregate<int, GraphTemplate>&\Countable
      */
@@ -46,4 +51,60 @@ interface GraphTemplateRepository
      * @return Collection<GraphTemplateName> indexed by graph template id
      */
     public function findNamesByIds(Collection $ids): Collection;
+
+    /**
+     * @throws GraphTemplateNotFoundException
+     */
+    public function getById(GraphTemplateId $id): GraphTemplate;
+
+    /**
+     * The templates among the given ids, in no particular order; an unknown id is left out.
+     *
+     * @param Collection<GraphTemplateId> $ids
+     *
+     * @return Collection<GraphTemplate>
+     */
+    public function findByIds(Collection $ids): Collection;
+
+    /**
+     * @param Collection<GraphTemplateId> $ids
+     *
+     * @return Collection<GraphTemplateUsage> indexed by graph template id, one entry per given id
+     */
+    public function findUsages(Collection $ids): Collection;
+
+    /**
+     * Whether another template has this name, compared as the database collation does.
+     */
+    public function isNameUsed(GraphTemplateName $name, ?GraphTemplateId $excludingId = null): bool;
+
+    /**
+     * Clears the default flag of every template but the kept one. The rows it changes stay locked until the end of
+     * the transaction, so that two concurrent changes of the default cannot both keep theirs.
+     */
+    public function withdrawDefault(?GraphTemplateId $keptId = null): void;
+
+    /**
+     * Stores a new template and gives it its id. The settings the API does not expose take the values of the
+     * installed templates.
+     */
+    public function add(GraphTemplate $template): void;
+
+    /**
+     * Stores the copy of a template and gives it its id: every setting but the name and the default flag is copied
+     * from the original.
+     *
+     * @throws GraphTemplateNotFoundException
+     */
+    public function addCopy(GraphTemplate $copy, GraphTemplateId $originalId): void;
+
+    /**
+     * Writes the exposed settings of a stored template; the others are left as they are.
+     */
+    public function update(GraphTemplate $template): void;
+
+    /**
+     * Deletes the template: the services, meta services and commands using it fall back to the default one.
+     */
+    public function delete(GraphTemplate $template): void;
 }

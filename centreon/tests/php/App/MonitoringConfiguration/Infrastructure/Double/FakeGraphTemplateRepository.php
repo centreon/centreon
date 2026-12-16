@@ -24,11 +24,19 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Double;
 
 use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplate;
+use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplateName;
+use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplateUsage;
+use App\MonitoringConfiguration\Domain\Exception\GraphTemplateNotFoundException;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\GraphTemplateCriteria;
 use App\MonitoringConfiguration\Domain\Repository\GraphTemplateRepository;
+use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Collection;
 
+/**
+ * findAll() answers the preset $result; the other reads and the writes work on $templates. Names are compared
+ * case-insensitively, as the database collation does.
+ */
 final class FakeGraphTemplateRepository implements GraphTemplateRepository
 {
     /** the criteria received by the last findAll() call */
@@ -40,9 +48,39 @@ final class FakeGraphTemplateRepository implements GraphTemplateRepository
     /** @var array<int, string> names indexed by graph template id, what findNamesByIds() knows */
     public array $names = [];
 
+    /** @var array<int, GraphTemplate> indexed by id */
+    public array $templates = [];
+
+    /** @var array<int, GraphTemplateUsage> indexed by id; an id absent is used by nothing */
+    public array $usages = [];
+
+    /** @var array<int, int> copy id => original id */
+    public array $copiedFrom = [];
+
+    /** @var list<?int> the kept id of each withdrawDefault() call */
+    public array $withdrawals = [];
+
+    private int $nextId = 1;
+
     public function __construct()
     {
         $this->result = new Collection([], GraphTemplate::class);
+    }
+
+    /**
+     * Stores a template as it would be read back, under the given id or the next free one.
+     */
+    public function store(GraphTemplate $template): GraphTemplate
+    {
+        $reflection = new \ReflectionProperty(AggregateRoot::class, 'id');
+        if ($reflection->getValue($template) instanceof GraphTemplateId) {
+            $this->nextId = max($this->nextId, $template->id()->value + 1);
+        } else {
+            $reflection->setValue($template, new GraphTemplateId($this->nextId++));
+        }
+        $this->templates[$template->id()->value] = $template;
+
+        return $template;
     }
 
     public function findAll(?GraphTemplateCriteria $criteria = null): \IteratorAggregate&\Countable
@@ -62,5 +100,76 @@ final class FakeGraphTemplateRepository implements GraphTemplateRepository
         }
 
         return new Collection($names, GraphTemplateName::class);
+    }
+
+    public function getById(GraphTemplateId $id): GraphTemplate
+    {
+        return $this->templates[$id->value] ?? throw new GraphTemplateNotFoundException($id->value);
+    }
+
+    public function findByIds(Collection $ids): Collection
+    {
+        $found = [];
+        foreach ($ids as $id) {
+            if (isset($this->templates[$id->value])) {
+                $found[] = $this->templates[$id->value];
+            }
+        }
+
+        return new Collection($found, GraphTemplate::class);
+    }
+
+    public function findUsages(Collection $ids): Collection
+    {
+        $usages = [];
+        foreach ($ids as $id) {
+            $usages[$id->value] = $this->usages[$id->value] ?? new GraphTemplateUsage();
+        }
+
+        return new Collection($usages, GraphTemplateUsage::class);
+    }
+
+    public function isNameUsed(GraphTemplateName $name, ?GraphTemplateId $excludingId = null): bool
+    {
+        foreach ($this->templates as $id => $template) {
+            if ($id !== $excludingId?->value && mb_strtolower($template->name->value) === mb_strtolower($name->value)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function withdrawDefault(?GraphTemplateId $keptId = null): void
+    {
+        $this->withdrawals[] = $keptId?->value;
+        foreach ($this->templates as $id => $template) {
+            if ($template->isDefault && $id !== $keptId?->value) {
+                $this->templates[$id] = new GraphTemplate($template->id(), $template->name, $template->base, $template->minimumValue, false, $template->comment);
+            }
+        }
+    }
+
+    public function add(GraphTemplate $template): void
+    {
+        $this->store($template);
+    }
+
+    public function addCopy(GraphTemplate $copy, GraphTemplateId $originalId): void
+    {
+        $this->getById($originalId);
+        $this->store($copy);
+        $this->copiedFrom[$copy->id()->value] = $originalId->value;
+    }
+
+    public function update(GraphTemplate $template): void
+    {
+        $this->getById($template->id());
+        $this->templates[$template->id()->value] = $template;
+    }
+
+    public function delete(GraphTemplate $template): void
+    {
+        unset($this->templates[$template->id()->value]);
     }
 }

@@ -25,14 +25,25 @@ namespace App\MonitoringConfiguration\Domain\Repository\Criteria;
 
 use App\Shared\Domain\Repository\PaginableCriteria;
 use App\Shared\Domain\Repository\PaginableCriteriaTrait;
+use App\Shared\Domain\Repository\SortableCriteria;
+use App\Shared\Domain\Repository\SortableCriteriaTrait;
 use Webmozart\Assert\Assert;
 
-final class GraphTemplateCriteria implements PaginableCriteria
+/**
+ * Graph templates are global objects: a listing is never scoped to the user.
+ */
+final class GraphTemplateCriteria implements PaginableCriteria, SortableCriteria
 {
     use PaginableCriteriaTrait;
+    use SortableCriteriaTrait;
 
     private ?string $name = null;
 
+    private ?string $search = null;
+
+    /**
+     * Matches the templates whose name contains the given value.
+     */
     public function withName(string $name): self
     {
         // notEmpty() relies on empty(), which would wrongly reject a legitimate name of "0"
@@ -47,5 +58,37 @@ final class GraphTemplateCriteria implements PaginableCriteria
     public function getName(): ?string
     {
         return $this->name;
+    }
+
+    /**
+     * The search bar's text, matched against the name like {@see withName()}: both apply when both are set.
+     */
+    public function withSearch(string $search): self
+    {
+        Assert::stringNotEmpty($search);
+
+        $new = clone $this;
+        $new->search = $search;
+
+        return $new;
+    }
+
+    public function getSearch(): ?string
+    {
+        return $this->search;
+    }
+
+    /**
+     * Sortable fields exposed by the API, mapped to their `giv_graphs_template` column.
+     *
+     * @return array<string, string>
+     */
+    public function getFieldMapping(): array
+    {
+        return [
+            'name' => 'name',
+            'base' => 'base',
+            'is_default' => 'default_tpl1',
+        ];
     }
 }

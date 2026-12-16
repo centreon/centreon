@@ -54,4 +54,27 @@ final class GraphTemplateCriteriaTest extends TestCase
         self::assertNull($criteria->getName());
         self::assertSame('Storage', $withName->getName());
     }
+
+    public function testWithSearchKeepsTheNameFilter(): void
+    {
+        $criteria = (new GraphTemplateCriteria())->withName('Sto')->withSearch('rage');
+
+        self::assertSame('Sto', $criteria->getName());
+        self::assertSame('rage', $criteria->getSearch());
+    }
+
+    public function testWithSearchRejectsAnEmptyValue(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        (new GraphTemplateCriteria())->withSearch('');
+    }
+
+    public function testItSortsOnTheExposedFieldsOnly(): void
+    {
+        self::assertSame(
+            ['name' => 'name', 'base' => 'base', 'is_default' => 'default_tpl1'],
+            (new GraphTemplateCriteria())->getFieldMapping(),
+        );
+    }
 }
