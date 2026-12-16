@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Centreon web\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2026-12-15 10:34+0000\n"
+"PO-Revision-Date: 2026-12-17 10:34+0000\n"
 "Last-Translator: admin <noreply@centreon.com>\n"
 "Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/26-10/web-help-26-10/es/>\n"
 "Language: es_ES\n"
@@ -15,7 +15,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.11.2\n"
+"X-Generator: Weblate 2026.12.1\n"
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "A host or host template inherits properties from its templates, unless the properties are defined directly on the host or host template itself. A host or host template can inherit from multiple templates. The properties of the first template in the list prevail over the properties of the second one, and so on."
@@ -410,7 +410,7 @@ msgstr "Comentario sobre esta categoría."
 
 #: centreon/www/include/configuration/configObject/traps/help.php
 msgid "Comment to describe per example the situation in which this trap will be send. Additionally the format and the parameters of the trap can be described."
-msgstr "Comente para dar más precisión en la definición de la captura SNMP, por ejemplo, indicando los parámetros contenidos."
+msgstr "Comente para dar más detalles de la definición de la trap SNMP, por ejemplo, indicando los parámetros contenidos."
 
 #: centreon/www/include/views/componentTemplates/help.php
 msgid "Comments regarding the curve template."
@@ -463,10 +463,7 @@ msgstr "Transparencia de la curva. Se utiliza para exportar el gráfico."
 
 #: centreon/www/include/configuration/configObject/traps/help.php
 msgid "Custom Perl code. Will be executed with no change (security issue. Need to set centreontrapd secure_mode to '1')"
-msgstr ""
-"Código Perl personalizado. \n"
-"Se ejecutará sin modificaciones (opción de seguridad). \n"
-"Requiere configurar la opción \"secure_mode\" en 1 en la configuración del proceso centreontrapd."
+msgstr "Código Perl personalizado. Se ejecutará sin modificaciones (problema de seguridad. Requiere configurar la opción secure_mode en \"1\" en la configuración del proceso centreontrapd)."
 
 #: centreon/www/include/views/virtualMetrics/help.php
 msgid "DEF Type."
@@ -498,7 +495,7 @@ msgstr "Zona horaria predeterminada para hosts y contactos."
 
 #: centreon/www/include/Administration/parameters/engine/help.php
 msgid "Default monitoring engine."
-msgstr "Motor de supervisión predeterminado"
+msgstr "Motor de supervisión predeterminado."
 
 #: centreon/www/include/Administration/parameters/general/help.php
 msgid "Default number of displayed elements in listing pages."
@@ -527,16 +524,12 @@ msgstr "Aquí se define un nombre largo o una descripción para el grupo de serv
 
 #: centreon/www/include/configuration/configObject/servicegroup/help.php
 msgid "Define a short name for the service group here. The short name will be used to display the service group in monitoring, views and reporting."
-msgstr ""
-"Aquí se define un nombre corto para el grupo de servicios. \n"
-"Este nombre se utilizará para mostrar el grupo de servicios en supervisión, vistas e informes."
+msgstr "Aquí se define un nombre corto para el grupo de servicios. Este nombre se utilizará para mostrar el grupo de servicios en supervisión, vistas e informes."
 
 #: centreon/www/include/configuration/configObject/host_categories/help.php
 #: centreon/www/include/configuration/configObject/service_categories/help.php
 msgid "Define a short name for this category. It will be displayed with this name in the ACL configuration."
-msgstr ""
-"Establece un nombre corto para esta categoría. \n"
-"Se mostrará con este nombre en la configuración de ACL."
+msgstr "Establece un nombre corto para esta categoría. Se mostrará con este nombre en la configuración de ACL."
 
 #: centreon/www/include/configuration/configObject/host_dependency/help.php
 #: centreon/www/include/configuration/configObject/service_dependency/help.php
@@ -549,17 +542,11 @@ msgstr "Establece un nombre corto para identificar el período de tiempo."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "Define an image that should be associated with this host in the statusmap CGI in monitoring engine. You can choose a JPEG, PNG, and GIF image. The GD2 image format is preferred, as other image formats must be converted first when the statusmap image is generated. The image will look best if it is 40x40 pixels in size."
-msgstr ""
-"Define una imagen que debe asociarse con este host en el CGI de mapa de estado en el motor de monitoreo. \n"
-"Puedes elegir una imagen JPEG, PNG y GIF. \n"
-"El formato de imagen GD2 es preferible, ya que otros formatos de imagen deben convertirse primero cuando se genera la imagen de mapa de estado. \n"
-"La imagen tendrá una mejor resolución si tiene un tamaño de 40x40 píxeles."
+msgstr "Define una imagen que debe asociarse con este host en el CGI de mapa de estado en el motor de monitoreo. Puede elegir una imagen JPEG, PNG y GIF. El formato de imagen GD2 es preferible, ya que otros formatos de imagen deben convertirse primero cuando se genera la imagen de mapa de estado. La imagen tendrá una mejor resolución si tiene un tamaño de 40x40 píxeles."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "Define an optional URL that can be used to provide more actions to be performed on the host. You will see the link to the action URL in the host details."
-msgstr ""
-"Defina una URL opcional que se pueda usar para proporcionar más acciones para realizar en el host. \n"
-"Verá el enlace en los detalles del anfitrión."
+msgstr "Defina una URL opcional que se pueda usar para proporcionar más acciones para realizar en el host. Verá el enlace en los detalles del anfitrión."
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Define an optional URL that can be used to provide more actions to be performed on the service. You will see the link to the action URL in the service details."
@@ -580,27 +567,19 @@ msgstr "Defina si la conexión a la API Gorgone puede realizarse incluso si se u
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Define one or more commands used to notify the contact of a host problem or recovery. All notification commands are executed when the contact needs to be notified."
-msgstr ""
-"Defina uno o más comandos utilizados para notificar a un contacto por problemas o devoluciones normales a un host. \n"
-"Todos los comandos de notificación se ejecutan cuando un contacto necesita ser notificado."
+msgstr "Defina uno o más comandos utilizados para notificar a un contacto por problemas de host o recuperación de host. Todos los comandos de notificación se ejecutan cuando un contacto necesita ser notificado."
 
 #: centreon/www/include/configuration/configObject/traps/help.php
 msgid "Define one or multiple regular expressions to match against the trap message and map it to the related monitoring engine service state. Use <a href='http://perldoc.perl.org/perlre.html'>perlre</a> for the format and place the expression between two slashes."
-msgstr ""
-"Defina una o más expresiones regulares para hacer coincidir el mensaje de captura y el mapa con el estado de servicio del motor de monitoreo relacionado. \n"
-"Utilice <a href=`http://perldoc.perl.org/perlre.html`> perlre </a> para el formato y coloque la expresión entre dos barras."
+msgstr "Defina una o más expresiones regulares para hacer coincidir el mensaje de captura y el mapa con el estado de servicio del motor de monitoreo relacionado. Utilice <a href='http://perldoc.perl.org/perlre.html'>perlre</a> para el formato y coloque la expresión entre dos barras."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Define one ore more commands used to notify the contact of a service problem or recovery. All notification commands are executed when the contact needs to be notified."
-msgstr ""
-"Defina uno o más comandos utilizados para notificar a un contacto por problemas o devoluciones normales a un servicio. \n"
-"Todos los comandos de notificación se ejecutan cuando un contacto necesita ser notificado."
+msgstr "Defina uno o más comandos utilizados para notificar a un contacto por problemas de servicio o recuperación de servicio. Todos los comandos de notificación se ejecutan cuando un contacto necesita ser notificado."
 
 #: centreon/www/include/configuration/configObject/traps/help.php
 msgid "Define the command to execute by centreontrapd's trap handler. The command must be located in the PATH of the centreontrapd user."
-msgstr ""
-"Define el comando ejecutado por el administrador de eventos del proceso centreontrapd. \n"
-"Este comando debe ejecutar un binario disponible en la RUTA del usuario centrontrapd."
+msgstr "Define el comando ejecutado por el administrador de eventos del proceso centreontrapd. Este comando debe ejecutar un binario disponible en el PATH del usuario centrontrapd."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "Define the coordinates to use when drawing the host in the statusmap CGI. Coordinates should be given in positive integers, as they correspond to physical pixels in the generated image. The origin for drawing (0,0) is in the upper left hand corner of the image and extends in the positive x direction (to the right) along the top of the image and in the positive y direction (down) along the left hand side of the image. For reference, the size of the icons drawn is usually about 40x40 pixels (text takes a little extra space). The coordinates you specify here are for the upper left hand corner of the host icon that is drawn. Note: Don't worry about what the maximum x and y coordinates that you can use are. The CGI will automatically calculate the maximum dimensions of the image it creates based on the largest x and y coordinates you specify."
@@ -919,16 +898,12 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Enable or disable active checks (either regularly scheduled or on-demand) of this service here. By default active service checks are enabled."
-msgstr ""
-"Activa o desactiva las comprobaciones activas (incluso las comprobaciones regulares o bajo demanda) de este servicio. \n"
-"Por defecto, las comprobaciones de servicio activas están habilitadas."
+msgstr "Habilite o deshabilite los controles activos (ya sea programados regularmente o bajo demanda) de este servicio aquí. De forma predeterminada, los controles activos del servicio están habilitadas."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Enable or disable passive checks here. When disabled submitted states will be not accepted."
-msgstr ""
-"Habilitar o deshabilitar las verificaciones pasivas. \n"
-"Cuando la opción está desactivada, los estados enviados no serán aceptados."
+msgstr "Habilite o deshabilite los controles pasivos aquí. Cuando se deshabilita, los estados enviados no serán aceptados."
 
 #: centreon/www/include/configuration/configServers/help.php
 msgid "Enable or disable poller"
@@ -1154,9 +1129,7 @@ msgstr "Coordenadas geográficas para permitir que Centreon MAP represente el re
 
 #: centreon/www/include/configuration/configObject/servicegroup/help.php
 msgid "Geographical coordinates use by Centreon Map module to position element on map. Define \"Latitude,Longitude\", for example for Paris coordinates set \"48.51,2.20\""
-msgstr ""
-"Coordenadas geográficas utilizadas por el módulo de mapa de Centreon para posicionar los elementos. \n"
-"Expresado en \"Latitud, Longitud\", por ejemplo para las coordenadas de París ingrese \"48.51,2.20\""
+msgstr "Coordenadas geográficas utilizadas por el módulo Centreon Map para posicionar el elemento en el mapa. Defina \"Latitud,Longitud\", por ejemplo para las coordenadas de París, establezca \"48.51,2.20\""
 
 #: centreon/www/include/configuration/configServers/help.php
 msgid "Gorgone communication protocol (ZMQ, PullWSS, SSH or Pull)"
@@ -2038,9 +2011,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify a duration of acknowledgement for this service or service depending to this template. If you leave it blank, no timeout will be set."
-msgstr ""
-"Especifique una duración máxima antes de borrar el acuse de recibo de los reconocimientos para este servicio o los servicios heredados de este modelo. \n"
-"Dejar vacío para no especificar una duración máxima."
+msgstr "Especifique la duración de reconocimiento para este servicio o servicios dependientes de esta plantilla. Si lo deja en blanco, los reconocimientos no expirarán."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Specify a pager number or an address at a pager gateway here. Any format is possible as long as it is supported by the notification command."
@@ -2090,20 +2061,15 @@ msgstr "Especifique el umbral alto de cambio de estatus utilizado en la detecci�
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify the hostgroup(s) that this service \"runs\" on or is associated with. One or more hostgroup(s) may be used instead of, or in addition to, specifying hosts."
-msgstr ""
-"Especifica que este servicio \"se ejecuta\" en o está asociado con el grupo (s) de hosts. \n"
-"Se pueden usar uno o más grupos de hosts en lugar de, o además de, la especificación de hosts."
+msgstr "Especifique el/los grupo(s) de hosts en los que este servicio \"se ejecuta\" o con los que está asociado. Uno o más grupos de hosts pueden usarse en lugar de, o además de, hosts específicos."
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify the low state change threshold used in flap detection for this service. A service with a state change rate below this threshold is marked normal. By setting the value to 0, the program-wide value will be used."
-msgstr ""
-"Especifique el umbral bajo de la tasa de cambio utilizada en la detección de estado para este servicio. \n"
-"Un servicio con una tasa de cambio de estado por debajo de este umbral se marca como normal. \n"
-"Al establecer el valor en 0, el valor se utilizará en todo el programa."
+msgstr "Especifique el umbral de cambio de estado bajo utilizado en la detección de fluctuación para este servicio. Un servicio con una tasa de cambio de estado por debajo de este umbral se marca como normal. Al establecer el valor en 0, se usará el valor global del programa."
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify the parameters for the selected check command here."
-msgstr "Especifica las configuraciones para el comando de monitoreo seleccionado aquí."
+msgstr "Especifique aquí los parámetros para el comando de control seleccionado."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "Specify the parameters for the selected check command here. The format is: !ARG1!ARG2!...ARGn"
@@ -2120,7 +2086,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify the relation of known SNMP traps to state changes of this service."
-msgstr "Especifica la relación de las escaladas SNMP conocidas con el cambio de estado de este servicio."
+msgstr "Especifique la relación de las traps SNMP conocidas con los cambios de estado de este servicio."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Specify the source for user credentials. Choose between Centreon and LDAP, whereas LDAP is only available when configured in Administration Options."
@@ -2130,7 +2096,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify the time period during which active checks of this service can be made."
-msgstr "Especifica el período de tiempo que se realizarán los controles activos en este servicio."
+msgstr "Especifique el período de tiempo durante el cual se pueden realizar controles activos de este servicio."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "Specify the time period during which notifications of events for this host can be sent out to contacts. If a state change occurs during a time which is not covered by the time period, no notifications will be sent out."
@@ -2141,9 +2107,7 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/meta_service/help.php
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify the time period during which notifications of events for this service can be sent out to contacts. If a state change occurs during a time which is not covered by the time period, no notifications will be sent out."
-msgstr ""
-"Especifica el período durante el cual las notificaciones de eventos para este servicio se pueden enviar a los contactos. \n"
-"Si se produce un cambio de estado durante un tiempo que no está cubierto por el período de tiempo, no se enviará ninguna notificación."
+msgstr "Especifique el período de tiempo durante el cual se pueden enviar notificaciones de eventos de este servicio a los contactos. Si ocurre un cambio de estado en un momento no cubierto por el período de tiempo, no se enviarán notificaciones."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Specify the time period during which the contact can be notified about host problems or recoveries. You can think of this as an \"on call\" time for host notifications for the contact."
@@ -2163,9 +2127,7 @@ msgstr "Especifica el período de tiempo durante el cual se mide el estado del m
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify whether or not non-status information about the service is retained across program restarts. This is only useful if you have enabled state retention using the retain_state_information directive."
-msgstr ""
-"Determina si el estado de los servicios se almacena entre dos reinicios. \n"
-"Esta opción solo es útil si habilita la opción retain_state_information."
+msgstr "Especifique si la información no relacionada con el estado del servicio se conserva durante los reinicios del programa. Esto solo es útil si ha habilitado la retención de estado con la directiva retain_state_information."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "Specify whether or not notifications for this host are enabled."
@@ -2177,13 +2139,11 @@ msgstr "Especifica si las notificaciones para este meta servicio están habilita
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify whether or not notifications for this service are enabled."
-msgstr "Especifica si las notificaciones para este servicio están habilitadas o no."
+msgstr "Especifique si se habilitan o no las notificaciones para este servicio."
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify whether or not status-related information about the service is retained across program restarts. This is only useful if you have enabled state retention using the retain_state_information directive."
-msgstr ""
-"Especifique si la información de estado en el servicio se conserva o no después de que se reinicie el programa. \n"
-"Esto solo es útil si ha habilitado la retención de estado utilizando la directiva \"retain_state_information\"."
+msgstr "Especifique si la información relacionada con el estado del servicio se conserva durante reinicios del programa. Esto solo es útil si ha habilitado la directiva retain_state_information."
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify whether or not the processing of performance data is enabled for this service."
@@ -2191,7 +2151,7 @@ msgstr "Especifique si el procesamiento de datos de rendimiento está habilitado
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "Specify whether or not the service will inherit host's contacts and contactgroups (if no contacts or contactgroups are defined for the service)."
-msgstr "Indica si el servicio heredará o no la definición de contactos del host y grupos de contactos (en el caso de que no se definan contactos o grupos de contactos para este servicio)."
+msgstr "Especifique si el servicio heredará los contactos y grupos de contactos del host (si no se han definido contactos o grupos de contactos para el servicio)."
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "Specify whether this configuration is currently active or not. This way you can test different configuration sets for one monitoring node."
@@ -2385,7 +2345,7 @@ msgstr "El número de elementos cargados por defecto en las listas de selección
 #: centreon/www/include/configuration/configObject/meta_service/help.php
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "The optional definition of a graph template will be used as default graph template for this service."
-msgstr "La definición opcional de una plantilla gráfica se utilizará como la plantilla gráfica predeterminada para este servicio."
+msgstr "La definición opcional de una plantilla de gráfico se utilizará como plantilla de gráfico predeterminada para este servicio."
 
 #: centreon/www/include/Administration/parameters/general/help.php
 msgid "The pattern to search for in the username. If i want to remove the domain of the email: /@.*/"
@@ -2447,9 +2407,7 @@ msgstr "Esta opción se puede usar para deshabilitar la actualización de los gr
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This directive determines whether or not checks for the service will be \"obsessed\" over. When enabled the obsess over service command will be executed after every check of this service."
-msgstr ""
-"Esta guía determina si los cheques para el servicio serán más \"insistentes\". \n"
-"Cuando se active, el comando se ejecutará después de cada verificación de este servicio."
+msgstr "Esta directiva determina si los controles del servicio serán \"obsesivos\". Cuando está habilitado, el comando de obsesión de servicio se ejecutará después de cada control de este servicio."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "This directive determines whether or not checks for this host will be \"obsessed\" over. When enabled the obsess over host command will be executed after every check of this host."
@@ -2476,9 +2434,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This directive is used to define an alternate name that should be displayed in the web interface for this service. If not specified, this defaults to the value you specify as service description."
-msgstr ""
-"Esta configuración le permite definir un nombre diferente que se mostrará en la interfaz web para este servicio. \n"
-"Si no especifica nada, será el nombre definido en la descripción del servicio que se mostrará."
+msgstr "Esta directiva se utiliza para definir un nombre alternativo que debe mostrarse en la interfaz web para este servicio. Si no se especifica, el valor por defecto es la descripción del servicio."
 
 #: centreon/www/include/configuration/configObject/servicegroup/help.php
 msgid "This directive is used to define an optional URL that can be used to provide more actions to be performed on the service group. Any valid URL can be used. If you plan on using relative paths, the base path will be the same as what is used to access the CGIs (i.e. /cgi-bin/nagios/)."
@@ -2511,10 +2467,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This directive is used to denote whether the service is \"volatile\". A volatile service resets its state to OK with every query. Services are normally not volatile."
-msgstr ""
-"Esta directiva se utiliza para especificar si el servicio es \"volátil\". \n"
-"Un servicio volátil restablece su estado a OK en cada solicitud. \n"
-"Los servicios no son normalmente volátiles."
+msgstr "Esta directiva se usa para denotar si el servicio es \"volátil\". Un servicio volátil restablece su estado a OK con cada consulta. Normalmente, los servicios no son volátiles."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "This directive is used to determine what host states the flap detection logic will use for this host."
@@ -2522,7 +2475,7 @@ msgstr "Esta directiva se utiliza para determinar qué estado del host utilizar�
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This directive is used to determine what service states the flap detection logic will use for this service."
-msgstr "Este parámetro se utiliza para determinar qué estados se activará la detección de oscilaciones para este servicio."
+msgstr "Esta directiva se usa para determinar qué estados del servicio usará la lógica de detección de fluctuación para este servicio."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "This directive is used to determine whether or not flap detection is enabled for this host."
@@ -2530,9 +2483,7 @@ msgstr "Esta directiva se utiliza para determinar si la detección de equipaje e
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This directive is used to determine whether or not flap detection is enabled for this service. A service is marked as flapping when frequent state changes occur."
-msgstr ""
-"Este tema se utiliza para habilitar o inhabilitar la detección de oscilaciones para este servicio. \n"
-"Un servicio se marca oscilando cuando su estado cambia frecuentemente."
+msgstr "Esta directiva se usa para determinar si la detección de fluctuación está habilitada para este servicio. Un servicio se marca como fluctuante cuando ocurren cambios de estado frecuentes."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "This directive is used to determine whether or not freshness checks are enabled for this host. When enabled monitoring engine will trigger an active check when last passive result is older than the value defined in the threshold. By default freshness checks are enabled."
@@ -2543,10 +2494,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This directive is used to determine whether or not freshness checks are enabled for this service. When enabled monitoring engine will trigger an active check when last passive result is older than the value defined in the threshold. By default freshness checks are enabled."
-msgstr ""
-"Esta directiva se utiliza para determinar si las comprobaciones de frialdad están habilitadas para este servicio. \n"
-"Cuando está habilitado, el motor de verificación activará una verificación activa si el resultado de la última verificación pasiva es anterior al valor de umbral definido. \n"
-"Por defecto, las comprobaciones de frescura están habilitadas."
+msgstr "Esta directiva se usa para determinar si los controles de frescura están habilitados para este servicio. Cuando está habilitado, el motor de monitoreo activará una control activo cuando el último resultado pasivo sea más antiguo que el valor definido en el umbral. De forma predeterminada, los controles de frescura están habilitados."
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "This directive is used to determine whether or not non-status information about the contact is retained across program restarts. This is only useful if you have enabled state retention using the retain_state_information directive."
@@ -2590,7 +2538,7 @@ msgstr "Esta directiva se utiliza para determinar si el controlador de eventos p
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This directive is used to determine whether or not the event handler for this service is enabled."
-msgstr "Esta configuración le permite habilitar o deshabilitar el controlador de eventos para este servicio."
+msgstr "Esta directiva se usa para determinar si el gestor de eventos para este servicio está habilitado."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "This directive is used to determine whether or not the processing of performance data is enabled for this host."
@@ -2679,7 +2627,7 @@ msgstr "Esta directiva se utiliza para agregar períodos de tiempo adicionales."
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This directive is used to specify the command that should be run whenever a change in the state of the service is detected (i.e. whenever it changes to non-OK or recovers)."
-msgstr "Este parámetro se usa para especificar un comando que deberá iniciarse cuando se detecte un cambio de estado de servicio (cuando el servicio cambie de estado de no OK a recuperación)."
+msgstr "Esta directiva se usa para especificar el comando que debe ejecutarse cuando se detecta un cambio en el estado del servicio (es decir, cuando cambia a un estado no OK o cuando recupera el estado OK)."
 
 #: centreon/www/include/configuration/configObject/host_dependency/help.php
 #: centreon/www/include/configuration/configObject/service_dependency/help.php
@@ -2691,9 +2639,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This directive is used to specify the freshness threshold (in seconds) for this service. If you set this directive to a value of 0, monitoring engine will determine a freshness threshold to use automatically."
-msgstr ""
-"Esta directiva se utiliza para especificar el umbral de actualización (en segundos) para este servicio. \n"
-"Si establece esta directiva en un valor de 0, el motor de verificación determinará un umbral de frialdad para usar automáticamente."
+msgstr "Esta directiva se usa para especificar el umbral de frescura (en segundos) para este servicio. Si establece esta directiva en 0, el motor de monitoreo determinará automáticamente un umbral de frescura."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "This directive is used to specify the high state change threshold used in flap detection for this host. If you set this directive to a value of 0, the program-wide value will be used."
@@ -2765,24 +2711,16 @@ msgstr "Esta es una lista grupal de contactos a los que se debe notificar cuando
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This is a list of contact groups that should be notified whenever there are problems (or recoveries) with this service. You must specify at least one contact or contact group in each service definition."
-msgstr ""
-"Esta es una lista de grupos de contacto que deben ser notificados cuando hay problemas (o vuelve a la normalidad) con este servicio. \n"
-"Debe especificar al menos un contacto o grupo de contactos en cada definición de servicio."
+msgstr "Esta es una lista de grupos de contactos a los que se debe notificar cuando haya problemas (o recuperaciones) con este servicio. Debe especificar al menos un contacto o grupo de contactos en cada definición de servicio."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This is a list of contacts that should be notified whenever there are problems (or recoveries) with this host. Useful if you want notifications to go to just a few people and don't want to configure contact groups. You must specify at least one contact or contact group in each host definition (or indirectly through its template)."
-msgstr ""
-"Esta es la lista de contactos que deben notificarse cada vez que hay un problema (o recuperación) con ese host. \n"
-"Es útil si desea notificaciones solo para unas pocas personas y no desea configurar grupos de contactos. \n"
-"Debe especificar al menos un contacto o grupo de contactos en cada definición de host (o indirectamente a través de su plantilla)."
+msgstr "Esta es una lista de contactos que deben ser notificados cuando haya problemas (o recuperaciones) con este host. Útil si desea que las notificaciones lleguen a pocas personas y no desea configurar grupos de contactos. Debe especificar al menos un contacto o grupo de contactos en cada definición de host (o indirectamente a través de su plantilla)."
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This is a list of contacts that should be notified whenever there are problems (or recoveries) with this service. Useful if you want notifications to go to just a few people and don't want to configure contact groups. You must specify at least one contact or contact group in each service definition (or indirectly through its template)."
-msgstr ""
-"Esta es una lista de contactos a los que se debe notificar cuando hay problemas (o vuelve a la normalidad) con este servicio. \n"
-"Es útil si desea enviar notificaciones a algunas personas y no desea configurar grupos de contactos. \n"
-"Debe especificar al menos un contacto o grupo de contactos en cada definición de servicio (o indirectamente a través de su modelo)."
+msgstr "Esta es una lista de contactos a los que se debe notificar cuando haya problemas (o recuperaciones) con este servicio. Útil si desea que las notificaciones lleguen a pocas personas y no desea configurar grupos de contactos. Debe especificar al menos un contacto o grupo de contactos en cada definición de servicio (o indirectamente a través de su plantilla)."
 
 #: centreon/www/include/configuration/configObject/servicegroup/help.php
 msgid "This is a list of host group-bound services that should be included in this service group."
@@ -2899,12 +2837,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This is where you specify the name of the template object that you want to inherit properties/variables from. Inherited properties doesn't need to be specified again. \"Local\" object variables always take precedence over variables defined in the template object. Objects can inherit properties/variables from multiple levels of template objects. When defining multiple sources, the first template specified takes precedence over the later one, in the case where a property is defined in both."
-msgstr ""
-"Aquí es donde se especifica el nombre del modelo que desea heredar de las propiedades / variables. \n"
-"Las propiedades heredadas no necesitan volver a especificarse. \n"
-"Las variables \"locales\" siempre tienen autoridad sobre las variables definidas en un modelo. \n"
-"Los objetos pueden heredar propiedades / variables de múltiples niveles de modelos. \n"
-"Al definir múltiples fuentes, la primera plantilla especificada tiene autoridad sobre la última, en caso de que una propiedad esté establecida en ambas."
+msgstr "Aquí se especifica el nombre de la plantilla de la cual desea heredar propiedades/variables. Las propiedades heredadas no necesitan especificarse de nuevo. Las variables de objeto \"locales\" siempre tienen prioridad sobre las variables definidas en la plantilla. Los objetos pueden heredar propiedades/variables de múltiples niveles de plantillas. Al definir múltiples fuentes, si una propiedad está definida en multiples modelos, el primer modelo especificado tiene prioridad sobre el siguiente."
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "This option allows you to control how host checks are initially \"spread out\" in the event queue. Enter \"s\" for using a \"smart\" delay calculation (the default), which will cause Monitoring Engine to calculate an average check interval and spread initial checks of all hosts out over that interval, thereby helping to eliminate CPU load spikes. Using no delay (\"n\") is generally not recommended, as it will cause all host checks to be scheduled for execution at the same time. This means that you will generally have large CPU spikes when the hosts are all executed in parallel. Use a \"d\" for a \"dumb\" delay of 1 second between host checks or supply a fixed value of x.xx seconds for the inter-check delay."
@@ -3349,9 +3282,7 @@ msgstr "Esta opción es una configuración avanzada del motor que habilita o des
 #: centreon/www/include/configuration/configObject/host/help.php
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "This parameters are passed to the event handler commands in the same way check command parameters are handled. The format is: !ARG1!ARG2!...ARGn"
-msgstr ""
-"Estos parámetros se pasan al control del controlador de eventos de la misma manera que se usan los parámetros de comando de control. \n"
-"El formato es el siguiente :! ARG1! ARG2! ... ARGn"
+msgstr "Estos parámetros son enviados a los comandos del gestor de eventos de la misma manera que se manejan los parámetros del comando de control. El formato es: !ARG1!ARG2!...ARGn"
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "This setting determines how often (in minutes) that Monitoring Engine will automatically save retention data during normal operation. If you set this value to 0, Monitoring Engine will not save retention data at regular intervals, but it will still save retention data before shutting down or restarting. If you have disabled state retention (with the retain_state_information option), this option has no effect."
@@ -3425,7 +3356,7 @@ msgstr "Zona horaria correspondiente a la ubicación del host. Esto afectará c�
 
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "To fill"
-msgstr "A remplir"
+msgstr "A completar"
 
 #: centreon/www/include/configuration/configObject/contact/help.php
 msgid "Token used for autologin. Refer to the Centreon documentation to know more about its usage."
@@ -3539,7 +3470,7 @@ msgstr "Cuando la opción está habilitada, los mensajes de notificación se mue
 #: centreon/www/include/configuration/configObject/host/help.php
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "When enabled, the contact definition will not override the definitions on template levels, it will be appended instead."
-msgstr "Cuando está habilitada, la definición de contactos adicionales no reemplaza las definiciones de los modelos, se completará."
+msgstr "Cuando está habilitado, la definición de contacto no anulará las definiciones en los niveles de plantillas sino que se añadirá."
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "When enabled, the contact group definition will not override the definitions on template levels, it will be appended instead."
@@ -3548,7 +3479,7 @@ msgstr "Cuando está habilitada, la definición de grupos adicionales de contact
 #: centreon/www/include/configuration/configObject/host/help.php
 #: centreon/www/include/configuration/configObject/service/help.php
 msgid "When enabled, the contactgroup definition will not override the definitions on template levels, it will be appended instead."
-msgstr "Cuando está habilitada, la definición de grupos adicionales de contactos no reemplaza las definiciones de los modelos, se completará."
+msgstr "Cuando está habilitado, la definición de grupo de contactos no anulará las definiciones al nivel de los modelos, sino que se añadirá."
 
 #: centreon/www/include/views/componentTemplates/help.php
 msgid "When filling property is enable, the area color displayed in Centreon is the curve line color with transparency.For exported graphs, the area color is defined with those fields."
@@ -4125,9 +4056,7 @@ msgstr ""
 
 #: unknown
 msgid "This directive is used to identify the short name(s) of the servicegroup(s) that the service belongs to. This directive may be used as an alternative to using the members directive in servicegroup definitions."
-msgstr ""
-"Esta directiva se utiliza para identificar los nombres cortos del grupo de servicios al que pertenece el servicio. \n"
-"Esta directiva se puede utilizar como alternativa utilizando el parámetro miembro de las definiciones de grupos de servicios."
+msgstr "Esta directiva se usa para identificar el/los nombre(s) corto(s) del/los grupo(s) de servicios al/a los que pertenece el servicio. Esta directiva puede usarse como alternativa a la directiva de miembros en la definición de grupos de servicios."
 
 #: unknown
 msgid "This is a list of hosts that should be included in this group. This directive may be used as an alternative to (or in addition to) the hostgroups directive in host definitions."
