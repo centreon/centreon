@@ -1,5 +1,6 @@
 {
   "schema_version": 1,
+  "testing_tag_builds": false,
   "components": {
     "centreon": {
       "workflow": "web.yml",
@@ -7,7 +8,9 @@
       "paths": [
         "centreon",
         ".version.centreon-web",
-        "packaging/centreon-web"
+        ".version",
+        ".github/docker/centreon-web",
+        ".github/scripts/translation"
       ]
     },
     "centreon-awie": {
@@ -16,7 +19,8 @@
       "paths": [
         "centreon-awie",
         ".version.centreon-awie",
-        "packaging/centreon-awie"
+        ".version",
+        ".github/docker/centreon-awie"
       ]
     },
     "centreon-dsm": {
@@ -25,7 +29,7 @@
       "paths": [
         "centreon-dsm",
         ".version.centreon-dsm",
-        "packaging/centreon-dsm"
+        ".version"
       ]
     },
     "centreon-ha": {
@@ -34,7 +38,10 @@
       "paths": [
         "centreon-ha",
         ".version.centreon-ha",
-        "packaging/centreon-ha"
+        ".version"
+      ],
+      "scopes": [
+        "onprem"
       ]
     },
     "centreon-open-tickets": {
@@ -43,7 +50,8 @@
       "paths": [
         "centreon-open-tickets",
         ".version.centreon-open-tickets",
-        "packaging/centreon-open-tickets"
+        ".version",
+        ".github/docker/centreon-open-tickets"
       ]
     }
   },
