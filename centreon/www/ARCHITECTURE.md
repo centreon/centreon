@@ -61,6 +61,10 @@ Run: [`tests/php/README.md`](../tests/php/README.md). Write: [testing guide](../
 (`new` sets of `phpstan.new.neon`, `.php-cs-fixer.conf.php`, `rector.conf.php`); no deptrac.
 `tests/php/Adaptation/`: `composer cs:new`, `composer rector:new`, PHPStan through `composer stan:core`.
 
+## Review
+
+No architecture, naming or style finding that no ADR and no rule above covers.
+
 ## Definition of done
 
 A change is done when `composer legacy:check` and `composer test` pass; for `src/Adaptation/` and

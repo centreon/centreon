@@ -21,7 +21,8 @@ Allowed dependencies between contexts: `ruleset` in `deptrac_bc.yaml`.
 | `Application/`    | `Command/`, `Query/` (message + handler), `EventHandler/`, `Service/`                                                 |
 | `Infrastructure/` | `ApiPlatform/` (`Resource/`, `State/`), `Dbal/`, `Legacy/`, `Security/`, `Validator/`                                 |
 
-Domain model: aggregate properties `readonly`, except the `AggregateRootId` (`null` until persisted, assigned once).
+Domain model: aggregate properties `readonly`, except the `AggregateRootId` (`null` until persisted, assigned once:
+`id()` throws `MissingIdException` before, the `Dbal/` repository sets it through `DbalRepository::setId()` after the `INSERT`).
 A state change is a business method of the aggregate root (`rename()`, `disable()`), never a generic setter: it drops
 `readonly` from the property it changes, replaces a value object or calls an inner entity's business method, and leaves
 the whole aggregate consistent. Code outside the aggregate reads its inner objects, never changes them. Logic on the
@@ -29,6 +30,10 @@ aggregate's own data is a method of its root, not a separate service.
 A Domain object carries no API format: no method that returns or reads a request or response shape
 (`toArray()`, `jsonSerialize()`, an API field name), no `JsonSerializable`. The ApiPlatform layer maps, in its resources,
 DTOs and transformers. A named constructor from Domain values is not an API format.
+
+An aggregate's repository: interface `Domain/Repository/<Aggregate>Repository`, implementation
+`Infrastructure/Dbal/Dbal<Aggregate>Repository` extending `DbalRepository`, rows mapped by
+`Infrastructure/Dbal/<Aggregate>Transformer`. Flat folders, no `<Aggregate>/` subfolder.
 
 A new fetch of a set is named `find*` and returns an empty `Collection` when nothing matches; a new `get*` declares its
 not-found exception in its `@throws`; a port or service method that fetches follows the repository names
@@ -50,6 +55,11 @@ Write: `Resource/` → processor (`State/`) → `CommandBus` → handler (`Appli
 one command, one DBAL transaction, except a `NonTransactionalCommand` (upgrade commands); writes through legacy PDO connections are outside it.
 Accepted exception to one aggregate per command ([ADR-0014](../../doc/php/adr/0014-apip-one-aggregate-per-command.md)): `POST /configuration/pollers`
 also creates the Engine and Broker configurations, through `CreatePollerConfigurationsEventHandler`, in the same transaction.
+
+A handler that changes an aggregate fires its domain event through `App\Shared\Domain\Event\EventBus::fire()`
+after the repository call; the aggregate records no events. The activity log (`LogActivityEventHandler`) reads the
+events extending the `App\Shared\Domain\Event\Aggregate*` classes (`AggregateCreated`, `AggregateUpdated`, …),
+which carry the aggregate: an accepted exception to the message rule below.
 
 Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastructure/Dbal/`. No query, no `QueryBus`.
 
@@ -93,6 +103,12 @@ API doc: `doc/API/centreon-api.yaml` is generated from the resources ([how](../.
 `backend-lint` job of `web.yml` fails when the committed file differs.
 [Selector](../../doc/php/glossary.md#selector-endpoint) operations set `openapi: false` and stay out of it: no stability
 guarantee. They still declare a `security` expression and apply the access scope.
+
+## Review
+
+Also blocks: a layer violation, an aggregate's inner object changed outside its root, a value object that accepts an
+invalid state, a mutation persisted without its domain event, a call into legacy code outside an `Infrastructure/Legacy/`
+adapter.
 
 ## Definition of done
 
