@@ -23,11 +23,11 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
 use App\AiConfiguration\Domain\Llm\LlmModelTierEnum;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 
 /**
  * Amazon Bedrock through its Mantle endpoint (bedrock-mantle.<region>.api.aws),
@@ -50,11 +50,6 @@ final readonly class BedrockLlmClient implements LlmClientInterface
     public function complete(LlmRequest $request): LlmResponse
     {
         return $this->clientFor($request)->complete($request);
-    }
-
-    public function stream(LlmRequest $request): \Generator
-    {
-        return yield from $this->clientFor($request)->stream($request);
     }
 
     public function listModels(): array

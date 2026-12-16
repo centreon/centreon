@@ -68,7 +68,7 @@ validation → LoggingMiddleware → ThrowResultFailureMiddleware → DoctrineTr
 
 - `validation` (Symfony vendor) — runs the Symfony Validator constraints carried by the commands.
 - `App\Shared\Infrastructure\Messenger\LoggingMiddleware` — see [§4](#4-loggingmiddleware).
-- `App\Shared\Infrastructure\Messenger\ThrowResultFailureMiddleware` — throws the failure a `FailsAfterCommitResult` carries once the transaction is committed ([ADR-0020](../adr/0020-apip-let-the-command-bus-own-the-transaction.md), amendment), after logging at `info` that the command failed after its handler returned; `LoggingMiddleware` then logs the failure as any other.
+- `App\Shared\Infrastructure\Messenger\ThrowResultFailureMiddleware` — throws the failure a `FailsAfterCommitResultInterface` carries once the transaction is committed ([ADR-0020](../adr/0020-apip-let-the-command-bus-own-the-transaction.md), amendment), after logging at `info` that the command failed after its handler returned; `LoggingMiddleware` then logs the failure as any other.
 - `App\Shared\Infrastructure\Messenger\DoctrineTransactionMiddleware` — see [§3](#3-doctrinetransactionmiddleware).
 - handler — `#[AsCommandHandler]`.
 

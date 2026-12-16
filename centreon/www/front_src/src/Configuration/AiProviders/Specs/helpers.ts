@@ -3,17 +3,26 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { panelDataTestIds } from '../../ConfigurationBase/Panel/dataTestIds';
-import { idPrefix } from '../Form/useFormInputs';
-import { labelApiToken, labelType } from '../translatedLabels';
+import { labelAdd } from '../../ConfigurationBase/translatedLabels';
+import {
+  labelApiToken,
+  labelDefaultModel,
+  labelDescription,
+  labelFastModel,
+  labelName,
+  labelReasoning,
+  labelReasoningMinimal,
+  labelReasoningModelDefault,
+  labelType
+} from '../translatedLabels';
 import initialize from './initialize';
 
-export const nameTestId = `${idPrefix}-name`;
-export const descriptionTestId = `${idPrefix}-description`;
-export const endpointUrlTestId = `${idPrefix}-endpoint-url`;
-export const isActivatedTestId = `${idPrefix}-is-activated`;
-// the hidden input of a reasoning select: it holds the value
-export const defaultReasoningTestId = `${idPrefix}-default-model-reasoning`;
-export const fastReasoningTestId = `${idPrefix}-fast-model-reasoning`;
+// A request of the AI providers API goes straight to the new kernel: under
+// /api, with no API version in the path.
+export const expectNewKernelRequest = (url: URL, path: string): void => {
+  expect(url.pathname.endsWith(`/api${path}`)).toBe(true);
+  expect(url.pathname).not.toContain('latest');
+};
 
 export const initializeListing = async (
   props: Parameters<typeof initialize>[0] = {}
@@ -26,7 +35,7 @@ export const initializeListing = async (
 export const openCreationForm = async (): Promise<void> => {
   await initializeListing();
 
-  await userEvent.click(await screen.findByTestId('add-resource'));
+  await userEvent.click(await screen.findByRole('button', { name: labelAdd }));
 };
 
 // opens provider 1 from the listing and waits for its details
@@ -43,27 +52,38 @@ export const openProvider = async (
 export const getPanel = (): Promise<HTMLElement> =>
   screen.findByTestId(panelDataTestIds.content);
 
-// `@centreon/ui` text fields put the test id on the wrapper and the input.
-export const getInput = async (testId: string): Promise<HTMLInputElement> =>
-  (await screen.findAllByTestId(testId))[1] as HTMLInputElement;
+// A field is found by its label; a required one adds an asterisk to it.
+const hasLabel = (label: string) => (content: string) =>
+  content.replace(/\s*\*$/, '').trim() === label;
 
-export const getName = (): Promise<HTMLInputElement> => getInput(nameTestId);
+// An open dropdown is labelled by the field too: only the input is wanted.
+const isInput = (element: HTMLElement): boolean =>
+  element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement;
+
+export const getField = async (label: string): Promise<HTMLInputElement> => {
+  const fields = await screen.findAllByLabelText(hasLabel(label));
+
+  return fields.find(isInput) as HTMLInputElement;
+};
+
+export const getName = (): Promise<HTMLInputElement> => getField(labelName);
+
+export const getDescription = (): Promise<HTMLInputElement> =>
+  getField(labelDescription);
 
 export const getApiToken = (): Promise<HTMLInputElement> =>
-  getInput(labelApiToken);
-
-// the custom fields put their label as the test id of the input itself
-export const getCustomInput = (label: string): Promise<HTMLInputElement> =>
-  screen.findByTestId(label) as Promise<HTMLInputElement>;
+  getField(labelApiToken);
 
 export const getSaveButton = (): HTMLElement | null =>
   screen.queryByTestId(panelDataTestIds.save);
 
 // the provider type is a dropdown: open it, then pick the option by its label
 export const selectType = async (type: string): Promise<void> => {
-  await userEvent.click(await screen.findByTestId(labelType));
+  await userEvent.click(await getField(labelType));
   await userEvent.click(await screen.findByRole('option', { name: type }));
-  await waitFor(() => expect(screen.getByTestId(labelType)).toHaveValue(type));
+  await waitFor(async () =>
+    expect(await getField(labelType)).toHaveValue(type)
+  );
 };
 
 export const replaceValue = async (
@@ -84,19 +104,84 @@ export const save = async (): Promise<void> => {
   await userEvent.click(getSaveButton() as HTMLElement);
 };
 
-export const queryAllInPanel = async (
-  testId: string
+export const queryAllFields = async (
+  label: string
 ): Promise<Array<HTMLElement>> =>
-  within(await getPanel()).queryAllByTestId(testId);
+  within(await getPanel())
+    .queryAllByLabelText(hasLabel(label))
+    .filter(isInput);
+
+// The reasoning settings of the form: the default model's, then the fast
+// model's when there is one.
+type ReasoningSetting = 'default' | 'fast';
+
+const modelLabels: Record<ReasoningSetting, string> = {
+  default: labelDefaultModel,
+  fast: labelFastModel
+};
+
+// The group of a model: the nearest ancestor of its field that does not hold
+// the other model's field.
+const getModelGroup = async (
+  setting: ReasoningSetting
+): Promise<HTMLElement> => {
+  const otherSetting = setting === 'default' ? 'fast' : 'default';
+  const other = await getField(modelLabels[otherSetting]);
+
+  let group: HTMLElement = await getField(modelLabels[setting]);
+
+  while (group.parentElement && !group.parentElement.contains(other)) {
+    group = group.parentElement;
+  }
+
+  return group;
+};
+
+export const queryReasoning = async (
+  setting: ReasoningSetting
+): Promise<HTMLElement | null> =>
+  within(await getModelGroup(setting)).queryByRole('combobox', {
+    name: labelReasoning
+  });
+
+export const getReasoning = async (
+  setting: ReasoningSetting
+): Promise<HTMLElement> =>
+  within(await getModelGroup(setting)).findByRole('combobox', {
+    name: labelReasoning
+  });
+
+export const reasoningLabels = {
+  default: labelReasoningModelDefault,
+  minimal: labelReasoningMinimal
+};
+
+export const expectReasoning = (
+  setting: ReasoningSetting,
+  value: keyof typeof reasoningLabels
+): Promise<void> =>
+  waitFor(async () =>
+    expect(await getReasoning(setting)).toHaveTextContent(
+      reasoningLabels[value]
+    )
+  );
 
 // a reasoning setting is a select: open it, then pick the option by its label
 export const selectReasoning = async (
-  testId: string,
+  setting: ReasoningSetting,
   option: string
 ): Promise<void> => {
-  await userEvent.click(await screen.findByTestId(`${testId}-select`));
+  await userEvent.click(await getReasoning(setting));
   await userEvent.click(await screen.findByRole('option', { name: option }));
   await waitFor(() =>
     expect(screen.queryByRole('option', { name: option })).toBeNull()
   );
 };
+
+// The note under the connection test: its warning, or what the test could not
+// check.
+export const findConnectionNote = async (): Promise<HTMLElement> =>
+  within(await getPanel()).findByRole('status');
+
+export const queryConnectionNote = async (): Promise<HTMLElement | null> =>
+  within(await getPanel()).queryByRole('status');

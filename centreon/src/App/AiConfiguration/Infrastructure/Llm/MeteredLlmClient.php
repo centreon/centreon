@@ -23,11 +23,11 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
 use App\AiConfiguration\Domain\Repository\AiProviderUsageRepository;
 use App\AiConfiguration\Domain\Usage\BudgetStatusChecker;
 use App\AiConfiguration\Domain\Usage\UsageLogEntry;
@@ -58,17 +58,6 @@ final readonly class MeteredLlmClient implements LlmClientInterface
         $this->assertWithinBudget();
         $startedAt = hrtime(true);
         $response = $this->inner->complete($request);
-        $this->record($request, $response, $this->millisecondsSince($startedAt));
-
-        return $response;
-    }
-
-    public function stream(LlmRequest $request): \Generator
-    {
-        $this->assertWithinBudget();
-        // until the last chunk: the time the user waits for the whole answer
-        $startedAt = hrtime(true);
-        $response = yield from $this->inner->stream($request);
         $this->record($request, $response, $this->millisecondsSince($startedAt));
 
         return $response;

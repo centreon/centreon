@@ -3,9 +3,12 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { Resource } from '../../models';
-import { aiResultLoadingTestId } from '../AiResultDialog';
 import AnalyzeResources from '../AnalyzeResources/AnalyzeResources';
-import { aiAlertCorrelationEndpoint } from '../api/endpoints';
+import {
+  aiAlertCorrelationEndpoint,
+  aiAvailabilityEndpoint,
+  aiResourceExplanationEndpoint
+} from '../api/endpoints';
 import {
   labelAiBudgetExhausted,
   labelAnalyze,
@@ -16,7 +19,9 @@ import {
 import { maxCorrelatedResources, maxTextLength } from '../utils';
 import {
   closeDialog,
+  expectNewKernelRequest,
   expectTooltip,
+  findResultLoader,
   interceptSlowFirstRequest,
   waitForAllAnswers
 } from './helpers';
@@ -24,6 +29,7 @@ import initialize from './initialize';
 import {
   aiErrorMessage,
   correlationResponse,
+  getErrorResponse,
   model,
   resourceExplanationResponse,
   selectedResources
@@ -55,9 +61,14 @@ export default (): void => {
     it('analyzes the selected resources together', async () => {
       initialize(<AnalyzeResources resources={selectedResources} />);
 
-      await userEvent.click(await screen.findByTestId(labelAnalyze));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelAnalyze })
+      );
 
       const { request } = await waitForRequest('@correlateAlerts');
+
+      expectNewKernelRequest(request.url, aiAlertCorrelationEndpoint);
+
       const { resources } = request.body as {
         resources: Array<ResourcePayload>;
       };
@@ -83,7 +94,9 @@ export default (): void => {
         }
       });
 
-      await userEvent.click(await screen.findByTestId(labelAnalyze));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelAnalyze })
+      );
 
       expect(await screen.findByText(labelAnswerTruncated)).toBeVisible();
     });
@@ -95,7 +108,9 @@ export default (): void => {
         }
       });
 
-      await userEvent.click(await screen.findByTestId(labelExplain));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelExplain })
+      );
 
       expect(await screen.findByText(labelAnswerTruncated)).toBeVisible();
     });
@@ -104,11 +119,14 @@ export default (): void => {
       initialize(<AnalyzeResources resources={[selectedResources[0]]} />);
 
       // a single resource turns the action into the explain feature
-      await userEvent.click(await screen.findByTestId(labelExplain));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelExplain })
+      );
 
       const { request } = await waitForRequest('@explainResource');
       const body = request.body as Record<string, unknown>;
 
+      expectNewKernelRequest(request.url, aiResourceExplanationEndpoint);
       expect(body.name).toBe('Ping');
       expect(body.resource_type).toBe('service');
       expect(body.status).toBe('CRITICAL');
@@ -130,9 +148,12 @@ export default (): void => {
     it('disables the action when no resource is selected', async () => {
       initialize(<AnalyzeResources resources={[]} />);
 
-      await waitForRequest('@getAiAvailability');
+      const { request } = await waitForRequest('@getAiAvailability');
 
-      expect(await screen.findByTestId(labelAnalyze)).toBeDisabled();
+      expectNewKernelRequest(request.url, aiAvailabilityEndpoint);
+      expect(
+        await screen.findByRole('button', { name: labelAnalyze })
+      ).toBeDisabled();
     });
 
     it('is visible but disabled when the AI budget is exhausted', async () => {
@@ -142,7 +163,7 @@ export default (): void => {
 
       await waitForRequest('@getAiAvailability');
 
-      const button = await screen.findByTestId(labelAnalyze);
+      const button = await screen.findByRole('button', { name: labelAnalyze });
 
       expect(button).toBeVisible();
       expect(button).toBeDisabled();
@@ -152,7 +173,7 @@ export default (): void => {
     it('sends the most severe resources only when more are selected than the API accepts', async () => {
       initialize(<AnalyzeResources resources={tooManyResources} />);
 
-      const button = await screen.findByTestId(labelAnalyze);
+      const button = await screen.findByRole('button', { name: labelAnalyze });
 
       await expectTooltip(
         button,
@@ -185,7 +206,9 @@ export default (): void => {
         />
       );
 
-      await userEvent.click(await screen.findByTestId(labelAnalyze));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelAnalyze })
+      );
 
       const { request } = await waitForRequest('@correlateAlerts');
       const { resources } = request.body as {
@@ -196,19 +219,28 @@ export default (): void => {
     });
 
     it('closes the dialog and shows the error once when the analysis fails', async () => {
-      initialize(<AnalyzeResources resources={selectedResources} />, {
-        failures: { correlateAlerts: 502 }
+      initialize(<AnalyzeResources resources={selectedResources} />);
+
+      const releaseFirst = interceptSlowFirstRequest({
+        alias: 'failingCorrelation',
+        first: { body: getErrorResponse(502), status: 502 },
+        next: correlationResponse,
+        path: `**/api${aiAlertCorrelationEndpoint}`
       });
 
-      await userEvent.click(await screen.findByTestId(labelAnalyze));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelAnalyze })
+      );
 
-      await waitForRequest('@correlateAlerts');
+      const loader = await findResultLoader();
+
+      releaseFirst();
 
       expect(await screen.findByText(aiErrorMessage)).toBeVisible();
       await waitFor(() =>
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       );
-      expect(screen.queryByTestId(aiResultLoadingTestId)).toBeNull();
+      expect(loader).not.toBeInTheDocument();
       expect(screen.getAllByText(aiErrorMessage)).toHaveLength(1);
     });
 
@@ -217,7 +249,9 @@ export default (): void => {
         failures: { explainResource: 409 }
       });
 
-      await userEvent.click(await screen.findByTestId(labelExplain));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelExplain })
+      );
 
       await waitForRequest('@explainResource');
 
@@ -235,14 +269,16 @@ export default (): void => {
         alias: 'slowCorrelation',
         first: { body: { analysis: 'First analysis', model } },
         next: { analysis: 'Second analysis', model },
-        path: aiAlertCorrelationEndpoint
+        path: `**/api${aiAlertCorrelationEndpoint}`
       });
 
-      await userEvent.click(await screen.findByTestId(labelAnalyze));
-      expect(await screen.findByTestId(aiResultLoadingTestId)).toBeVisible();
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelAnalyze })
+      );
+      expect(await findResultLoader()).toBeVisible();
       await closeDialog();
 
-      await userEvent.click(screen.getByTestId(labelAnalyze));
+      await userEvent.click(screen.getByRole('button', { name: labelAnalyze }));
       expect(await screen.findByText('Second analysis')).toBeVisible();
 
       releaseFirst();
@@ -260,7 +296,9 @@ export default (): void => {
       await waitForRequest('@getAiAvailability');
 
       await waitFor(() =>
-        expect(screen.queryByTestId(labelAnalyze)).not.toBeInTheDocument()
+        expect(
+          screen.queryByRole('button', { name: labelAnalyze })
+        ).not.toBeInTheDocument()
       );
     });
   });

@@ -28,17 +28,17 @@ namespace App\AiConfiguration\Application\Command;
  * except that a new API token moves a fixed-endpoint type to its official endpoint.
  * The API token has its own rule (leaving it out keeps the token) and is not listed.
  */
-enum UpdatableAiProviderFieldEnum
+enum UpdatableAiProviderFieldEnum: string
 {
-    case Name;
-    case EndpointUrl;
-    case DefaultModel;
-    case FastModel;
-    case DefaultModelReasoning;
-    case FastModelReasoning;
-    case Description;
-    case IsActivated;
+    case Name = 'name';
+    case EndpointUrl = 'endpoint_url';
+    case DefaultModel = 'default_model';
+    case FastModel = 'fast_model';
+    case DefaultModelReasoning = 'default_model_reasoning';
+    case FastModelReasoning = 'fast_model_reasoning';
+    case Description = 'description';
+    case IsActivated = 'is_activated';
 
-    // the currency, the four prices and the two limits go together: one group
-    case Billing;
+    // the currency, the four prices and the two limits go together: one group, named after it
+    case Billing = 'billing';
 }

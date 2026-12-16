@@ -23,14 +23,15 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use Psr\Cache\CacheException;
 use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
+use Webmozart\Assert\Assert;
 
 /**
  * Sends a request with the first setting turning the model's reasoning down that
@@ -65,7 +66,7 @@ final readonly class ReasoningNegotiator
     /**
      * @param string $scope what besides the model decides which candidates are accepted:
      *                      the client kind and its endpoint
-     * @param non-empty-list<ReasoningCandidate> $candidates least reasoning first
+     * @param list<ReasoningCandidate> $candidates least reasoning first
      */
     public function __construct(
         private CacheItemPoolInterface $cache,
@@ -73,6 +74,7 @@ final readonly class ReasoningNegotiator
         private string $scope,
         private array $candidates,
     ) {
+        Assert::notEmpty($candidates);
     }
 
     /**

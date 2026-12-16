@@ -25,7 +25,7 @@ namespace Tests\App\AiAssistance\Infrastructure\ApiPlatform\State;
 
 final class CorrelateAlertsProcessorTest extends AiAssistanceApiTestCase
 {
-    private const ENDPOINT = '/api/latest/ai/alert-correlation';
+    private const ENDPOINT = '/api/ai/alert-correlation';
     private const PAYLOAD = [
         'resources' => [
             [
@@ -78,7 +78,7 @@ final class CorrelateAlertsProcessorTest extends AiAssistanceApiTestCase
         self::assertResponseStatusCodeSame(502);
     }
 
-    public function testFewerThanTwoResourcesReturns400(): void
+    public function testFewerThanTwoResourcesReturns422(): void
     {
         $this->login();
 
@@ -87,6 +87,6 @@ final class CorrelateAlertsProcessorTest extends AiAssistanceApiTestCase
 
         $this->request('POST', self::ENDPOINT, ['json' => $payload]);
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseStatusCodeSame(422);
     }
 }

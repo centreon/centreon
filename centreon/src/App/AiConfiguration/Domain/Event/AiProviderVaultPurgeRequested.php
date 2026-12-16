@@ -23,8 +23,8 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Domain\Event;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\Shared\Domain\Event\DeliveredAfterCommitInterface;
 use App\Shared\Domain\Event\EventInterface;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
@@ -46,7 +46,7 @@ final readonly class AiProviderVaultPurgeRequested implements DeliveredAfterComm
         #[Sensitive]
         public StoredApiToken $token,
         public AiProviderId $aiProviderId,
-        public \DateTimeImmutable $firedAt = new \DateTimeImmutable(),
+        public \DateTimeImmutable $firedAt,
     ) {
         Assert::true($token->isVaultReference(), 'Only the vault reference of an API token can be purged.');
     }

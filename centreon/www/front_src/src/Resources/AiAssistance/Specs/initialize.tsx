@@ -30,6 +30,8 @@ interface Props {
   availability?: Availability;
   // The status the availability endpoint answers with.
   availabilityStatus?: number;
+  // How long the availability endpoint takes to answer, in ms.
+  availabilityDelay?: number;
   // The AI calls that fail, with the status they answer.
   failures?: Partial<Record<AiCall, number>>;
   // What the resource filter translation answers.
@@ -42,6 +44,7 @@ const initialize = (
   component: JSX.Element,
   {
     availability = { is_available: true },
+    availabilityDelay = 0,
     availabilityStatus = 200,
     failures = {},
     filterTranslation,
@@ -77,8 +80,9 @@ const initialize = (
 
   interceptAPIRequest({
     alias: 'getAiAvailability',
+    delay: availabilityDelay,
     method: Method.GET,
-    path: aiAvailabilityEndpoint,
+    path: `**/api${aiAvailabilityEndpoint}`,
     response:
       availabilityStatus === 200
         ? availability
@@ -89,20 +93,20 @@ const initialize = (
   if (filterTranslation || failures.translateFilter) {
     interceptAiCall({
       alias: 'translateFilter',
-      path: aiResourceFilterEndpoint,
+      path: `**/api${aiResourceFilterEndpoint}`,
       response: filterTranslation
     });
   }
 
   interceptAiCall({
     alias: 'correlateAlerts',
-    path: aiAlertCorrelationEndpoint,
+    path: `**/api${aiAlertCorrelationEndpoint}`,
     response: correlationResponse
   });
 
   interceptAiCall({
     alias: 'explainResource',
-    path: aiResourceExplanationEndpoint,
+    path: `**/api${aiResourceExplanationEndpoint}`,
     response: resourceExplanationResponse
   });
 

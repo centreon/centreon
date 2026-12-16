@@ -16,7 +16,7 @@ import {
   connectionTestResultDecoder,
   testConnectionEndpoint
 } from '../api';
-import useProviderCall from '../api/useProviderCall';
+import { useProviderCall } from '../api/useProviderCall';
 import {
   AiProviderType,
   ConnectionTestWarning,
@@ -180,7 +180,6 @@ const TestConnectionButton = (): JSX.Element => {
         <Tooltip title={t(labelTestConnectionHint)}>
           <span>
             <Button
-              data-testid={labelTestConnection}
               disabled={!canTest || isTesting}
               onClick={test}
               size="small"
@@ -220,7 +219,7 @@ const TestConnectionButton = (): JSX.Element => {
         <Typography
           className="flex items-center gap-1"
           color={note.isWarning ? 'warning.main' : 'text.secondary'}
-          data-testid="connectionTestWarning"
+          role="status"
           variant="body2"
         >
           {note.isWarning ? (

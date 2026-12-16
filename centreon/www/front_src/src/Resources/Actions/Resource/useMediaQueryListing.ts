@@ -1,7 +1,7 @@
 import { useAtomValue } from 'jotai';
 import { isNil, lte } from 'ramda';
 
-import useAiAvailability from '../../AiAssistance/useAiAvailability';
+import { useAiAvailability } from '../../AiAssistance/useAiAvailability';
 import {
   panelWidthStorageAtom,
   selectedResourcesDetailsAtom
