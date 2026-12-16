@@ -21,9 +21,12 @@
 
 // file centreon.config.php may not exist in test environment
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\Enum\QueryParameterTypeEnum;
 use App\Kernel;
 use Core\AdditionalConnectorConfiguration\Application\Repository\ReadAccRepositoryInterface;
 use Core\AgentConfiguration\Application\Repository\ReadAgentConfigurationRepositoryInterface;
+use Core\Common\Infrastructure\Repository\SqlMultipleBindTrait;
 use Core\Host\Application\Repository\ReadHostRepositoryInterface;
 use Core\MonitoringServer\Application\Repository\ReadMonitoringServerRepositoryInterface;
 use Core\MonitoringServer\Application\Repository\WriteMonitoringServerRepositoryInterface;
@@ -77,6 +80,7 @@ require_once __DIR__ . '/AgentConfiguration.php';
  */
 class Generate
 {
+    use SqlMultipleBindTrait;
     private const GENERATION_FOR_ENGINE = 1;
     private const GENERATION_FOR_BROKER = 2;
 
@@ -459,26 +463,25 @@ class Generate
      *
      * @param list<int|string> $hostIds
      *
-     * @throws PDOException
+     * @throws Throwable
      * @return array<int, array<int, array{0: string|null, 1: string|null}>> [host id][service id] => [host name, service description]
      */
     private function findIndexDataNames(array $hostIds): array
     {
+        $storageDb = $this->backend_instance->db_cs;
         $rows = [];
         foreach (array_chunk(array_values(array_unique(array_map('intval', $hostIds))), 1000) as $chunk) {
-            $placeholders = [];
-            foreach ($chunk as $index => $hostId) {
-                $placeholders[":host_id_{$index}"] = $hostId;
-            }
-            $stmt = $this->backend_instance->db_cs->prepare(
-                'SELECT host_id, service_id, host_name, service_description FROM index_data WHERE host_id IN ('
-                . implode(', ', array_keys($placeholders)) . ')'
+            ['parameters' => $parameters, 'placeholderList' => $placeholders] = $this->createMultipleBindParameters(
+                $chunk,
+                'hostId',
+                QueryParameterTypeEnum::INTEGER,
             );
-            foreach ($placeholders as $placeholder => $hostId) {
-                $stmt->bindValue($placeholder, $hostId, PDO::PARAM_INT);
-            }
-            $stmt->execute();
-            while (($row = $stmt->fetch(PDO::FETCH_ASSOC))) {
+            $query = <<<SQL
+                SELECT host_id, service_id, host_name, service_description
+                FROM index_data
+                WHERE host_id IN ({$placeholders})
+                SQL;
+            foreach ($storageDb->iterateAssociative($query, QueryParameters::create($parameters)) as $row) {
                 $rows[(int) $row['host_id']][(int) $row['service_id']] = [$row['host_name'], $row['service_description']];
             }
         }

@@ -19,6 +19,10 @@
  *
  */
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\Enum\QueryParameterTypeEnum;
+use Adaptation\Database\Connection\ValueObject\QueryParameter;
+use Core\Common\Infrastructure\Repository\SqlMultipleBindTrait;
 use Core\Host\Application\InheritanceManager;
 use Core\Host\Application\Repository\ReadHostRepositoryInterface;
 use Core\Macro\Application\Repository\ReadHostMacroRepositoryInterface;
@@ -38,6 +42,7 @@ require_once __DIR__ . '/abstract/service.class.php';
  */
 class Host extends AbstractHost
 {
+    use SqlMultipleBindTrait;
     public const VERTICAL_NOTIFICATION = 1;
     public const CLOSE_NOTIFICATION = 2;
     public const CUMULATIVE_NOTIFICATION = 3;
@@ -636,19 +641,21 @@ class Host extends AbstractHost
      * host (parents, dependencies, escalations, index_data), while the rest of a host row is only
      * read when generating its own batch.
      *
-     * @throws PDOException
+     * @throws Throwable
      */
     private function loadHostNames(int $pollerId): void
     {
         // We use host_register = 1 because we don't want _Module_* hosts
-        $stmt = $this->backend_instance->db->prepare("SELECT host.host_id, host.host_name
-            FROM ns_host_relation, host
-            WHERE ns_host_relation.nagios_server_id = :server_id
-                AND ns_host_relation.host_host_id = host.host_id
-                AND host.host_activate = '1' AND host.host_register = '1'");
-        $stmt->bindValue(':server_id', $pollerId, PDO::PARAM_INT);
-        $stmt->execute();
-        $this->hosts = $stmt->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+        $this->hosts = $this->backend_instance->db->fetchAllAssociativeIndexed(
+            <<<'SQL'
+                SELECT host.host_id, host.host_name
+                FROM ns_host_relation, host
+                WHERE ns_host_relation.nagios_server_id = :serverId
+                    AND ns_host_relation.host_host_id = host.host_id
+                    AND host.host_activate = '1' AND host.host_register = '1'
+                SQL,
+            QueryParameters::create([QueryParameter::int('serverId', $pollerId)])
+        );
     }
 
     /**
@@ -659,22 +666,25 @@ class Host extends AbstractHost
      *
      * @param list<int> $hostIds
      *
-     * @throws PDOException
+     * @throws Throwable
      * @return list<int> IDs of the hosts kept
      */
     private function loadHostRows(array $hostIds): array
     {
-        [$inClause, $hostIdParameters] = $this->buildHostIdsInClause($hostIds);
-        $stmt = $this->backend_instance->db->prepare("SELECT
-              {$this->attributes_select}
-            FROM host
-                LEFT JOIN extended_host_information ON extended_host_information.host_host_id = host.host_id
-            WHERE host.host_id IN ({$inClause})");
-        foreach ($hostIdParameters as $parameter => $hostId) {
-            $stmt->bindValue($parameter, $hostId, PDO::PARAM_INT);
-        }
-        $stmt->execute();
-        $rows = $stmt->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+        ['parameters' => $parameters, 'placeholderList' => $placeholders] = $this->createMultipleBindParameters(
+            $hostIds,
+            'hostId',
+            QueryParameterTypeEnum::INTEGER,
+        );
+        $rows = $this->backend_instance->db->fetchAllAssociativeIndexed(
+            <<<SQL
+                SELECT {$this->attributes_select}
+                FROM host
+                    LEFT JOIN extended_host_information ON extended_host_information.host_host_id = host.host_id
+                WHERE host.host_id IN ({$placeholders})
+                SQL,
+            QueryParameters::create($parameters)
+        );
         $keptHostIds = [];
         foreach ($hostIds as $hostId) {
             if (isset($rows[$hostId])) {
@@ -689,21 +699,6 @@ class Host extends AbstractHost
     }
 
     /**
-     * @param list<int> $hostIds
-     *
-     * @return array{0: string, 1: array<string, int>} the placeholders of an IN clause, and their values
-     */
-    private function buildHostIdsInClause(array $hostIds): array
-    {
-        $parameters = [];
-        foreach (array_values($hostIds) as $index => $hostId) {
-            $parameters[":host_id_{$index}"] = (int) $hostId;
-        }
-
-        return [implode(', ', array_keys($parameters)), $parameters];
-    }
-
-    /**
      * Load for a batch of hosts the relations the generation reads host by host (templates, contacts,
      * contact groups, categories, host groups, parents, services), with one query per relation
      * instead of one per host and relation. Each relation is stored under the key its per-host
@@ -712,7 +707,7 @@ class Host extends AbstractHost
      *
      * @param list<int> $hostIds
      *
-     * @throws PDOException
+     * @throws Throwable
      */
     private function preloadHostRelations(array $hostIds): void
     {
@@ -762,18 +757,19 @@ class Host extends AbstractHost
                 ORDER BY hgr.host_host_id, hsr.hsr_id',
         ];
 
-        [$inClause, $hostIdParameters] = $this->buildHostIdsInClause($hostIds);
+        $db = $this->backend_instance->db;
+        ['parameters' => $parameters, 'placeholderList' => $placeholders] = $this->createMultipleBindParameters(
+            $hostIds,
+            'hostId',
+            QueryParameterTypeEnum::INTEGER,
+        );
+        $queryParameters = QueryParameters::create($parameters);
         foreach ($relations as $key => $query) {
             foreach ($hostIds as $hostId) {
                 $this->hosts[$hostId][$key] = [];
             }
 
-            $stmt = $this->backend_instance->db->prepare(str_replace('{hostIds}', $inClause, $query));
-            foreach ($hostIdParameters as $parameter => $hostId) {
-                $stmt->bindValue($parameter, $hostId, PDO::PARAM_INT);
-            }
-            $stmt->execute();
-            while (($row = $stmt->fetch(PDO::FETCH_NUM))) {
+            foreach ($db->iterateNumeric(str_replace('{hostIds}', $placeholders, $query), $queryParameters) as $row) {
                 if (isset($this->hosts[$row[0]])) {
                     $this->hosts[$row[0]][$key][] = $row[1];
                 }
@@ -787,7 +783,7 @@ class Host extends AbstractHost
      * the first batch, without building an array of the links. A link that does not lead to a
      * generation only delays the release of the row.
      *
-     * @throws PDOException
+     * @throws Throwable
      * @return array<int, int> number of generations by service ID
      */
     private function countServiceGenerations(int $pollerId): array
@@ -796,21 +792,19 @@ class Host extends AbstractHost
             'SELECT hsr.host_host_id, hsr.service_service_id
                 FROM host_service_relation hsr
                 INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hsr.host_host_id
-                WHERE nhr.nagios_server_id = :poller_id AND hsr.service_service_id IS NOT NULL',
+                WHERE nhr.nagios_server_id = :pollerId AND hsr.service_service_id IS NOT NULL',
             // STRAIGHT_JOIN and FORCE INDEX: see DbReadServiceRepository::findServiceIdsLinkedToHostsThroughHostGroups().
             'SELECT STRAIGHT_JOIN hgr.host_host_id, hsr.service_service_id
                 FROM ns_host_relation nhr
                 INNER JOIN hostgroup_relation hgr ON hgr.host_host_id = nhr.host_host_id
                 INNER JOIN host_service_relation hsr FORCE INDEX (hostgroup_index)
                     ON hsr.hostgroup_hg_id = hgr.hostgroup_hg_id
-                WHERE nhr.nagios_server_id = :poller_id',
+                WHERE nhr.nagios_server_id = :pollerId',
         ];
+        $queryParameters = QueryParameters::create([QueryParameter::int('pollerId', $pollerId)]);
         $generations = [];
         foreach ($linksQueries as $query) {
-            $stmt = $this->backend_instance->db->prepare($query);
-            $stmt->bindValue(':poller_id', $pollerId, PDO::PARAM_INT);
-            $stmt->execute();
-            while (($row = $stmt->fetch(PDO::FETCH_NUM))) {
+            foreach ($this->backend_instance->db->iterateNumeric($query, $queryParameters) as $row) {
                 if (isset($this->hosts[$row[0]])) {
                     $generations[(int) $row[1]] = ($generations[(int) $row[1]] ?? 0) + 1;
                 }

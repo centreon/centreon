@@ -23,7 +23,13 @@ declare(strict_types=1);
 
 namespace Tests\www\class\ConfigGenerate;
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\ConnectionInterface;
+use Adaptation\Database\Connection\ValueObject\QueryParameter;
+use ArrayIterator;
+use Backend;
 use PDOStatement;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
@@ -160,6 +166,53 @@ class ServiceTest extends TestCase
         $this->givenServiceQueryReturns([]);
 
         $this->assertNull($this->service->generateFromServiceId(7, 'host-7', 5));
+    }
+
+    public function testServicesOfHostsAreLoadedWithoutReplacingCachedRows(): void
+    {
+        $reducedRow = ['service_id' => 5, 'service_description' => 'Ping', 'register' => '1'];
+        $this->setProperty('service_cache', [5 => $reducedRow]);
+        $db = $this->givenDatabase();
+        $db->expects($this->once())
+            ->method('iterateAssociative')
+            ->with(
+                $this->stringContains('host_service_relation'),
+                $this->callback(static fn (QueryParameters $parameters): bool => array_map(
+                    static fn (QueryParameter $parameter): array => [$parameter->name, $parameter->value],
+                    $parameters->values()
+                ) === [['hostId_0', 7], ['hostId_1', 8]])
+            )
+            ->willReturn(new ArrayIterator([
+                ['service_id' => 5, 'service_description' => 'Ping renamed'],
+                ['service_id' => 6, 'service_description' => 'Disk'],
+            ]));
+
+        $this->service->loadServicesOfHosts([7, 8]);
+
+        $cache = $this->getProperty('service_cache');
+        $this->assertSame($reducedRow, $cache[5]);
+        $this->assertSame(['service_id' => 6, 'service_description' => 'Disk'], $cache[6]);
+        $this->assertSame(1, $this->getProperty('done_cache'));
+    }
+
+    public function testNoServiceQueryIsRunForAnEmptyBatch(): void
+    {
+        $this->givenDatabase()->expects($this->never())->method('iterateAssociative');
+
+        $this->service->loadServicesOfHosts([]);
+
+        $this->assertSame(1, $this->getProperty('done_cache'));
+    }
+
+    private function givenDatabase(): ConnectionInterface&MockObject
+    {
+        // A mock: ConnectionInterface has too many methods for a hand-written fake.
+        $db = $this->createMock(ConnectionInterface::class);
+        $backend = (new ReflectionClass(Backend::class))->newInstanceWithoutConstructor();
+        $backend->db = $db;
+        $this->setProperty('backend_instance', $backend);
+
+        return $db;
     }
 
     /**

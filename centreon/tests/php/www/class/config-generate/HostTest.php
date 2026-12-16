@@ -21,6 +21,8 @@
 
 declare(strict_types=1);
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\ConnectionInterface;
 use Core\Macro\Domain\Model\Macro;
 
 require_once __DIR__ . '/../../../../../www/class/config-generate/host.class.php';
@@ -41,6 +43,16 @@ beforeEach(function (): void {
         static fn (Macro $macro): string => $macro->getName(),
         $macros
     );
+
+    // A mock: ConnectionInterface has too many methods for a hand-written fake.
+    $this->givenDatabase = function (): ConnectionInterface {
+        $db = $this->createMock(ConnectionInterface::class);
+        $backend = (new ReflectionClass(Backend::class))->newInstanceWithoutConstructor();
+        $backend->db = $db;
+        (new ReflectionProperty(Host::class, 'backend_instance'))->setValue($this->host, $backend);
+
+        return $db;
+    };
 
     // Macros in the order they are returned by the database.
     $this->macros = [
@@ -144,23 +156,21 @@ it('writes each attribute of a host on a single line', function (): void {
 
 it('keeps the hosts and names read at the start of the export when loading a batch', function (): void {
     // Host 2 was renamed and host 3 disabled during the export, host 4 was deleted.
-    $statement = $this->createMock(PDOStatement::class);
-    $statement->method('fetchAll')->willReturn([
-        1 => ['host_name' => 'alpha', 'host_address' => '10.0.0.1'],
-        2 => ['host_name' => 'renamed', 'host_address' => '10.0.0.2'],
-        3 => ['host_name' => 'gamma', 'host_address' => '10.0.0.3', 'host_activate' => '0'],
-    ]);
-    $db = $this->createMock(PDO::class);
+    $db = ($this->givenDatabase)();
     $db->expects($this->once())
-        ->method('prepare')
-        ->with($this->logicalNot($this->logicalOr(
-            $this->stringContains('host_activate'),
-            $this->stringContains('nagios_server_id')
-        )))
-        ->willReturn($statement);
-    $backend = (new ReflectionClass(Backend::class))->newInstanceWithoutConstructor();
-    $backend->db = $db;
-    (new ReflectionProperty(Host::class, 'backend_instance'))->setValue($this->host, $backend);
+        ->method('fetchAllAssociativeIndexed')
+        ->with(
+            $this->logicalNot($this->logicalOr(
+                $this->stringContains('host_activate'),
+                $this->stringContains('nagios_server_id')
+            )),
+            $this->callback(static fn (QueryParameters $parameters): bool => $parameters->length() === 4)
+        )
+        ->willReturn([
+            1 => ['host_name' => 'alpha', 'host_address' => '10.0.0.1'],
+            2 => ['host_name' => 'renamed', 'host_address' => '10.0.0.2'],
+            3 => ['host_name' => 'gamma', 'host_address' => '10.0.0.3', 'host_activate' => '0'],
+        ]);
     (new ReflectionProperty(Host::class, 'hosts'))->setValue($this->host, [
         1 => ['host_id' => 1, 'host_name' => 'alpha'],
         2 => ['host_id' => 2, 'host_name' => 'beta'],
@@ -179,22 +189,17 @@ it('keeps the hosts and names read at the start of the export when loading a bat
 
 it('loads the relations of a batch by host, without checking the poller again', function (): void {
     // Host 1 was moved to another poller during the export: its relations are still loaded.
-    $fetchCount = 0;
-    $statement = $this->createMock(PDOStatement::class);
-    $statement->method('fetch')->willReturnCallback(
-        function () use (&$fetchCount): array|false {
-            return $fetchCount++ % 2 === 0 ? [1, 10] : false;
-        }
-    );
-    $statement->expects($this->never())->method('bindParam');
-    $statement->method('bindValue')->with($this->logicalNot($this->equalTo(':poller_id')))->willReturn(true);
-    $db = $this->createMock(PDO::class);
-    $db->method('prepare')
-        ->with($this->logicalNot($this->stringContains('nagios_server_id')))
-        ->willReturn($statement);
-    $backend = (new ReflectionClass(Backend::class))->newInstanceWithoutConstructor();
-    $backend->db = $db;
-    (new ReflectionProperty(Host::class, 'backend_instance'))->setValue($this->host, $backend);
+    $db = ($this->givenDatabase)();
+    $db->expects($this->exactly(8))
+        ->method('iterateNumeric')
+        ->with(
+            $this->logicalNot($this->stringContains('nagios_server_id')),
+            $this->callback(static fn (QueryParameters $parameters): bool => array_map(
+                static fn ($parameter): array => [$parameter->name, $parameter->value],
+                $parameters->values()
+            ) === [['hostId_0', 1]])
+        )
+        ->willReturnCallback(static fn (): ArrayIterator => new ArrayIterator([[1, 10]]));
     (new ReflectionProperty(Host::class, 'hosts'))->setValue($this->host, [1 => ['host_id' => 1, 'host_name' => 'alpha']]);
 
     ($this->callPrivate)('preloadHostRelations', [1]);

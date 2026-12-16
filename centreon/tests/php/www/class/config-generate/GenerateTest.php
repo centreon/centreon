@@ -23,10 +23,12 @@ declare(strict_types=1);
 
 namespace Tests\www\class\ConfigGenerate;
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\ConnectionInterface;
+use Adaptation\Database\Connection\ValueObject\QueryParameter;
+use ArrayIterator;
 use Backend;
 use Generate;
-use PDO;
-use PDOStatement;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -42,29 +44,34 @@ class GenerateTest extends TestCase
 
     private Generate $generate;
 
-    private PDO&MockObject $storageDb;
+    private ConnectionInterface&MockObject $storageDb;
 
     protected function setUp(): void
     {
         // The constructors boot the kernel and the database connections, which these helpers do not need.
         $this->generate = (new ReflectionClass(Generate::class))->newInstanceWithoutConstructor();
         $backend = (new ReflectionClass(Backend::class))->newInstanceWithoutConstructor();
-        $this->storageDb = $this->createMock(PDO::class);
+        // A mock: ConnectionInterface has too many methods for a hand-written fake.
+        $this->storageDb = $this->createMock(ConnectionInterface::class);
         $backend->db_cs = $this->storageDb;
         (new ReflectionProperty(Generate::class, 'backend_instance'))->setValue($this->generate, $backend);
     }
 
     public function testIndexDataNamesAreIndexedByHostAndService(): void
     {
-        $statement = $this->createMock(PDOStatement::class);
-        $statement->method('fetch')->willReturnOnConsecutiveCalls(
-            ['host_id' => '10', 'service_id' => '100', 'host_name' => 'host-a', 'service_description' => 'Ping'],
-            ['host_id' => '10', 'service_id' => '101', 'host_name' => 'host-a', 'service_description' => null],
-            false
-        );
-        $statement->expects($this->exactly(2))->method('bindValue')
-            ->with($this->anything(), $this->isInt(), PDO::PARAM_INT);
-        $this->storageDb->expects($this->once())->method('prepare')->willReturn($statement);
+        $this->storageDb->expects($this->once())
+            ->method('iterateAssociative')
+            ->with(
+                $this->stringContains('index_data'),
+                $this->callback(static fn (QueryParameters $parameters): bool => array_map(
+                    static fn (QueryParameter $parameter): array => [$parameter->name, $parameter->value],
+                    $parameters->values()
+                ) === [['hostId_0', 10], ['hostId_1', 11]])
+            )
+            ->willReturn(new ArrayIterator([
+                ['host_id' => '10', 'service_id' => '100', 'host_name' => 'host-a', 'service_description' => 'Ping'],
+                ['host_id' => '10', 'service_id' => '101', 'host_name' => 'host-a', 'service_description' => null],
+            ]));
 
         // Duplicate IDs and IDs given as strings are queried once, as integers.
         $rows = $this->callPrivate('findIndexDataNames', [10, '10', '11']);

@@ -19,6 +19,10 @@
  *
  */
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\Enum\QueryParameterTypeEnum;
+use Core\Common\Infrastructure\Repository\SqlMultipleBindTrait;
+
 require_once __DIR__ . '/abstract/service.class.php';
 
 /**
@@ -28,6 +32,7 @@ require_once __DIR__ . '/abstract/service.class.php';
  */
 class Service extends AbstractService
 {
+    use SqlMultipleBindTrait;
     public const VERTICAL_NOTIFICATION = 1;
     public const CLOSE_NOTIFICATION = 2;
     public const CUMULATIVE_NOTIFICATION = 3;
@@ -291,7 +296,7 @@ class Service extends AbstractService
      *
      * @param list<int> $hostIds
      *
-     * @throws PDOException
+     * @throws Throwable
      */
     public function loadServicesOfHosts(array $hostIds): void
     {
@@ -299,22 +304,22 @@ class Service extends AbstractService
         if ($hostIds === []) {
             return;
         }
-        $placeholders = [];
-        foreach (array_values($hostIds) as $index => $hostId) {
-            $placeholders[":host_id_{$index}"] = (int) $hostId;
-        }
-        $query = "SELECT {$this->attributes_select} FROM host_service_relation, service "
-            . 'LEFT JOIN extended_service_information ON extended_service_information.service_service_id = '
-            . 'service.service_id WHERE host_service_relation.host_host_id IN ('
-            . implode(', ', array_keys($placeholders)) . ') '
-            . "AND host_service_relation.service_service_id = service.service_id AND service_activate = '1'";
-        $stmt = $this->backend_instance->db->prepare($query);
-        foreach ($placeholders as $placeholder => $hostId) {
-            $stmt->bindValue($placeholder, $hostId, PDO::PARAM_INT);
-        }
-        $stmt->execute();
+        ['parameters' => $parameters, 'placeholderList' => $placeholders] = $this->createMultipleBindParameters(
+            $hostIds,
+            'hostId',
+            QueryParameterTypeEnum::INTEGER,
+        );
+        $query = <<<SQL
+            SELECT {$this->attributes_select}
+            FROM host_service_relation, service
+                LEFT JOIN extended_service_information
+                    ON extended_service_information.service_service_id = service.service_id
+            WHERE host_service_relation.host_host_id IN ({$placeholders})
+                AND host_service_relation.service_service_id = service.service_id
+                AND service_activate = '1'
+            SQL;
 
-        while (($value = $stmt->fetch(PDO::FETCH_ASSOC))) {
+        foreach ($this->backend_instance->db->iterateAssociative($query, QueryParameters::create($parameters)) as $value) {
             if (! isset($this->service_cache[$value['service_id']])) {
                 $this->service_cache[$value['service_id']] = $value;
             }
