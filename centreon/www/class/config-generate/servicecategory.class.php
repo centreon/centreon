@@ -82,7 +82,8 @@ final class ServiceCategory extends AbstractObject
         int $serviceId,
         string $serviceDescription,
     ): void {
-        if (! isset($this->serviceCategories[$serviceCategoryId])) {
+        // A null entry remembers a category that is not loadable (a severity or a disabled one): no new query.
+        if (! array_key_exists($serviceCategoryId, $this->serviceCategories)) {
             $this->addServiceCategoryToList($serviceCategoryId);
         }
         if (
@@ -175,10 +176,14 @@ final class ServiceCategory extends AbstractObject
         );
         $stmt->bindParam(':serviceCategoryId', $serviceCategoryId, PDO::PARAM_INT);
         $stmt->execute();
-        if ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $this->serviceCategories[$serviceCategoryId] = $row;
-            $this->serviceCategories[$serviceCategoryId]['members'] = [];
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row === false) {
+            $this->serviceCategories[$serviceCategoryId] = null;
+
+            return $this;
         }
+        $this->serviceCategories[$serviceCategoryId] = $row;
+        $this->serviceCategories[$serviceCategoryId]['members'] = [];
 
         return $this;
     }
