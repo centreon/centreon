@@ -769,6 +769,18 @@ final readonly class DbalResourceAccessRepository implements ResourceAccessRepos
             ['serviceGroupId' => $serviceGroupId->value, 'groupIds' => $groupIds],
             ['serviceGroupId' => ParameterType::INTEGER, 'groupIds' => ArrayParameterType::INTEGER],
         );
+
+        // Another Access Group may share a resource: flagging the resources, not only the given groups, has centAcl
+        // recompute every group that uses them.
+        $qb = $this->connection->createQueryBuilder();
+        $holders = $this->connection->createQueryBuilder()
+            ->select('arsr.acl_res_id')
+            ->from('acl_resources_sg_relations', 'arsr')
+            ->where($qb->expr()->eq('arsr.sg_id', $qb->createNamedParameter($serviceGroupId->value, ParameterType::INTEGER)));
+        $qb->update('acl_resources')
+            ->set('changed', '1')
+            ->where($qb->expr()->in('acl_res_id', $holders->getSQL()))
+            ->executeStatement();
     }
 
     /**

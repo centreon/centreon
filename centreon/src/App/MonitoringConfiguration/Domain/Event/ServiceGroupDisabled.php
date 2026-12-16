@@ -36,7 +36,7 @@ use App\Shared\Domain\Event\EventInterface;
 final readonly class ServiceGroupDisabled implements EventInterface
 {
     /**
-     * @param Collection<PollerId> $pollerIds the pollers whose configuration held the group, computed whatever its status
+     * @param Collection<PollerId> $pollerIds the pollers whose configuration held the group, computed as if it were enabled
      */
     public function __construct(
         public ServiceGroupId $id,

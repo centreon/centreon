@@ -71,8 +71,8 @@ interface ServiceGroupRepository
 
     /**
      * The pollers whose configuration holds the group, none while it is disabled: those of the enabled hosts that carry
-     * its enabled services, the enabled services inheriting its enabled service templates, or that belong to the
-     * enabled host groups of its enabled host group services.
+     * its enabled services or the enabled services inheriting its enabled service templates, directly or through an
+     * enabled host group they belong to.
      *
      * @return Collection<PollerId>
      */
@@ -95,5 +95,5 @@ interface ServiceGroupRepository
      *
      * @return Collection<PollerId>
      */
-    public function findPollerIdsToFlagWhateverItsStatus(ServiceGroupId $id): Collection;
+    public function findPollerIdsToFlagIncludingDisabled(ServiceGroupId $id): Collection;
 }

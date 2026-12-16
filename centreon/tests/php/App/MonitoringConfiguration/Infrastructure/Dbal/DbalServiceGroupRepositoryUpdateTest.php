@@ -167,7 +167,7 @@ final class DbalServiceGroupRepositoryUpdateTest extends KernelTestCase
         self::assertFalse($this->repository->isNameUsedByAnotherGroup(new ServiceGroupName("free-{$this->tag}"), new ServiceGroupId($otherId)));
     }
 
-    public function testADisabledGroupGivesItsPollersWhateverItsStatusOnly(): void
+    public function testADisabledGroupGivesItsPollersOnlyWhenDisabledGroupsAreIncluded(): void
     {
         $pollerId = $this->insertPoller();
         $id = $this->insertServiceGroupRow('web', activate: '0');
@@ -175,7 +175,7 @@ final class DbalServiceGroupRepositoryUpdateTest extends KernelTestCase
         $this->linkServiceGroup($id, $this->insertHost('h', pollerId: $pollerId), $serviceId);
 
         self::assertSame([], $this->pollerIdValues($this->repository->findPollerIdsToFlag(new ServiceGroupId($id))));
-        self::assertSame([$pollerId], $this->pollerIdValues($this->repository->findPollerIdsToFlagWhateverItsStatus(new ServiceGroupId($id))));
+        self::assertSame([$pollerId], $this->pollerIdValues($this->repository->findPollerIdsToFlagIncludingDisabled(new ServiceGroupId($id))));
     }
 
     private function load(int $id): ServiceGroup

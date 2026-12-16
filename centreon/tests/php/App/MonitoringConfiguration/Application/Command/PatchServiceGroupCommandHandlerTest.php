@@ -141,11 +141,11 @@ final class PatchServiceGroupCommandHandlerTest extends TestCase
         self::assertSame(['web_sg', 'Web front', '45.76,4.83', 'Front', true], [$group->name->value, $group->alias?->value, (string) $group->geoCoordinates, $group->comment?->value, $group->isActivated]);
     }
 
-    public function testDisablingWithOtherChangesAlsoFlagsThePollersOfTheGroupWhateverItsStatus(): void
+    public function testDisablingWithOtherChangesAlsoFlagsThePollersOfTheGroupIncludingDisabled(): void
     {
         $this->repository->pollerIdsToFlag[12] = [1];
         $this->repository->pollerIdsToFlagAfterUpdate[12] = [];
-        $this->repository->pollerIdsToFlagWhateverItsStatus[12] = [1, 4];
+        $this->repository->pollerIdsToFlagIncludingDisabled[12] = [1, 4];
 
         $this->handler()(new PatchServiceGroupCommand(new ServiceGroupId(12), TestActingUsers::unrestricted(), alias: new ServiceGroupAlias('x'), activated: false));
 
@@ -172,7 +172,7 @@ final class PatchServiceGroupCommandHandlerTest extends TestCase
     public function testTheStatusAloneDisablesTheGroupWithThePollersItReachedEvenWhenAlreadyDisabled(): void
     {
         $this->repository->stored[12]->disable();
-        $this->repository->pollerIdsToFlagWhateverItsStatus[12] = [4];
+        $this->repository->pollerIdsToFlagIncludingDisabled[12] = [4];
 
         $this->handler()(new PatchServiceGroupCommand(new ServiceGroupId(12), TestActingUsers::unrestricted(), activated: false));
 

@@ -69,6 +69,20 @@ final class DbalResourceAccessRepositoryServiceGroupTest extends KernelTestCase
         self::assertNotContains($other, $this->resourcesOf($serviceGroupId));
     }
 
+    public function testTheResourcesGivenTheGroupAreFlaggedForEveryAccessGroupUsingThem(): void
+    {
+        $serviceGroupId = $this->insertServiceGroup();
+        $creatorGroup = $this->insertAccessGroup();
+        $sharingGroup = $this->insertAccessGroup();
+        $shared = $this->insertResource([$creatorGroup, $sharingGroup]);
+        $other = $this->insertResource([$sharingGroup]);
+
+        $this->repository->grantServiceGroupAccess(new ServiceGroupId($serviceGroupId), $this->ids($creatorGroup));
+
+        self::assertSame(1, $this->changedOf($shared));
+        self::assertSame(0, $this->changedOf($other));
+    }
+
     public function testNoAccessGroupWritesNothing(): void
     {
         $serviceGroupId = $this->insertServiceGroup();
@@ -97,6 +111,14 @@ final class DbalResourceAccessRepositoryServiceGroupTest extends KernelTestCase
         return array_map(static fn (mixed $id): int => (int) $id, $ids);
     }
 
+    private function changedOf(int $resourceId): int
+    {
+        $changed = $this->connection->fetchOne('SELECT changed FROM acl_resources WHERE acl_res_id = ?', [$resourceId]);
+        Assert::integerish($changed);
+
+        return (int) $changed;
+    }
+
     private function insertServiceGroup(): int
     {
         $this->connection->insert('servicegroup', ['sg_name' => 'sg-' . Uuid::v4()->toRfc4122()]);
@@ -118,7 +140,7 @@ final class DbalResourceAccessRepositoryServiceGroupTest extends KernelTestCase
     private function insertResource(array $accessGroupIds, bool $active = true): int
     {
         $name = 'resource-' . Uuid::v4()->toRfc4122();
-        $this->connection->insert('acl_resources', ['acl_res_name' => $name, 'acl_res_alias' => $name, 'acl_res_activate' => $active ? '1' : '0']);
+        $this->connection->insert('acl_resources', ['acl_res_name' => $name, 'acl_res_alias' => $name, 'acl_res_activate' => $active ? '1' : '0', 'changed' => 0]);
         $resourceId = (int) $this->connection->lastInsertId();
         foreach ($accessGroupIds as $accessGroupId) {
             $this->connection->insert('acl_res_group_relations', ['acl_res_id' => $resourceId, 'acl_group_id' => $accessGroupId]);

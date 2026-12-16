@@ -58,8 +58,8 @@ final class FakeServiceGroupRepository implements ServiceGroupRepository
     /** @var array<int, list<int>> poller ids indexed by service group id, what findPollerIdsToFlag() knows */
     public array $pollerIdsToFlag = [];
 
-    /** @var array<int, list<int>> poller ids indexed by service group id, what findPollerIdsToFlagWhateverItsStatus() knows */
-    public array $pollerIdsToFlagWhateverItsStatus = [];
+    /** @var array<int, list<int>> poller ids indexed by service group id, what findPollerIdsToFlagIncludingDisabled() knows */
+    public array $pollerIdsToFlagIncludingDisabled = [];
 
     /** @var array<int, list<int>> poller ids indexed by service group id, what findPollerIdsToFlag() knows once update() ran */
     public array $pollerIdsToFlagAfterUpdate = [];
@@ -152,10 +152,10 @@ final class FakeServiceGroupRepository implements ServiceGroupRepository
         }
     }
 
-    public function findPollerIdsToFlagWhateverItsStatus(ServiceGroupId $id): Collection
+    public function findPollerIdsToFlagIncludingDisabled(ServiceGroupId $id): Collection
     {
         return new Collection(
-            array_map(static fn (int $pollerId): PollerId => new PollerId($pollerId), $this->pollerIdsToFlagWhateverItsStatus[$id->value] ?? []),
+            array_map(static fn (int $pollerId): PollerId => new PollerId($pollerId), $this->pollerIdsToFlagIncludingDisabled[$id->value] ?? []),
             PollerId::class,
         );
     }
