@@ -600,6 +600,17 @@ describe('Line chart', () => {
       await expectVisible(() => element('[data-metric="13534"]'));
       await expectVisible(() => element('[data-metric="13535"]'));
 
+      // only the top of an area is drawn: an outline would draw over the axes
+      const areas = document.querySelectorAll('path.visx-area-closed');
+      expect(areas).toHaveLength(3);
+      areas.forEach((area) => {
+        expect(area).toHaveAttribute('stroke', 'none');
+      });
+      expect(element('path.visx-linepath[data-metric="13536"]')).toHaveAttribute(
+        'stroke',
+        'rgb(102, 153, 204)'
+      );
+
       await checkLegendInformation();
       expect(getNormalizedChart()).toMatchSnapshot();
     });
@@ -679,10 +690,9 @@ describe('Line chart', () => {
       await checkGraphWidth();
 
       await expectTextVisible(':00 AM');
-      expect(element('path.visx-area-closed')).toHaveAttribute(
-        'stroke-dasharray',
-        '5 4'
-      );
+      expect(
+        element('path.visx-linepath[data-metric="13534"]')
+      ).toHaveAttribute('stroke-dasharray', '5 4');
       expect(document.querySelectorAll('circle')).toHaveLength(288);
       expect(getNormalizedChart()).toMatchSnapshot();
     });
