@@ -128,7 +128,7 @@ final readonly class PatchHostCommandFactory
                 ? $this->listChange($payload->section('notifications'), 'contact_groups', $input->notifications->contactGroups, $input->notifications->contactGroupsToAdd, $input->notifications->contactGroupsToRemove, static fn (int $id): ContactGroupId => new ContactGroupId($id))
                 : new NoValue(),
             macros: $this->macroChanges($payload->section('check_options'), $input->checkOptions),
-            deployServicesFromTemplates: $input->createServicesLinkedToTemplates ?? false,
+            deployServicesFromTemplates: $this->provided($payload, 'create_services_linked_to_templates', fn (): bool => $this->required($input->createServicesLinkedToTemplates)),
         );
     }
 

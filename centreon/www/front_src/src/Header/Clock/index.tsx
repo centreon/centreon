@@ -3,28 +3,8 @@ import { Typography } from '@mui/material';
 import { useLocaleDateTimeFormat } from '@centreon/ui';
 
 import { useEffect, useRef, useState } from 'react';
-import { makeStyles } from 'tss-react/mui';
-
-const useStyles = makeStyles()((theme) => ({
-  dateTime: {
-    color: theme.palette.text.primary,
-    display: 'flex',
-    flexDirection: 'column',
-    height: '100%',
-    justifyContent: 'space-between',
-    marginLeft: theme.spacing(4),
-    [theme.breakpoints.down(769)]: {
-      display: 'none'
-    }
-  },
-  nowrap: {
-    whiteSpace: 'nowrap'
-  }
-}));
 
 const Clock = (): JSX.Element => {
-  const { classes } = useStyles();
-
   const refreshIntervalRef = useRef<number | undefined>(undefined);
   const [dateTime, setDateTime] = useState(new Date());
 
@@ -49,14 +29,15 @@ const Clock = (): JSX.Element => {
   }, []);
 
   return (
-    <div className={classes.dateTime} data-cy="clock">
-      <Typography className={classes.nowrap} variant="body2">
+    <div
+      className="ml-8 flex items-baseline gap-2 whitespace-nowrap text-text-primary max-[769px]:hidden"
+      data-cy="clock"
+    >
+      <Typography variant="body2">
         {format({ date: dateTime, formatString: 'LL' })}
       </Typography>
 
-      <Typography className={classes.nowrap} variant="body1">
-        {toTime(dateTime)}
-      </Typography>
+      <Typography variant="body1">{toTime(dateTime)}</Typography>
     </div>
   );
 };
