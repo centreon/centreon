@@ -1,9 +1,10 @@
 import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
 import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
 
+import { runNightlyPurge } from '../common';
+
 const dbConfiguration = 'quality-centreon_config';
 const dbStorage = 'quality-centreon_storage';
-const purgeScript = '/usr/share/centreon/cron/centstorage_purge.php';
 
 let purgeOutput = '';
 
@@ -46,11 +47,7 @@ Then('the configuration is generated and reloaded successfully', () => {
 });
 
 When('the nightly purge runs as its cron user', () => {
-  // execInContainer fails the step on a non-zero exit code.
-  cy.execInContainer({
-    command: `su -s /bin/sh centreon -c "/usr/bin/php ${purgeScript}"`,
-    name: 'web'
-  }).then(({ output }) => {
+  runNightlyPurge().then(({ output }) => {
     purgeOutput = output;
   });
 });
