@@ -10,11 +10,7 @@ const ReasoningHint = (): JSX.Element => {
   const { t } = useTranslation();
 
   return (
-    <Typography
-      color="textSecondary"
-      data-testid="reasoningHint"
-      variant="caption"
-    >
+    <Typography color="textSecondary" variant="caption">
       {t(labelReasoningHint)}
     </Typography>
   );

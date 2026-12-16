@@ -7500,15 +7500,15 @@ paths:
             application/ld+json:
               schema:
                 type: object
-                description: 'ListAiProviderResource.jsonld collection.'
+                description: 'AiProvider.AiProviderCollectionOutput.jsonld collection.'
                 allOf:
                   - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
-                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/ListAiProviderResource.jsonld' } } } }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/AiProvider.AiProviderCollectionOutput.jsonld' } } } }
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ListAiProviderResource'
+                  $ref: '#/components/schemas/AiProvider.AiProviderCollectionOutput'
       summary: 'List the AI provider configurations'
       description: 'List the AI provider configurations'
       parameters:
@@ -7612,10 +7612,10 @@ paths:
           content:
             application/ld+json:
               schema:
-                $ref: '#/components/schemas/CreateAiProviderResource.jsonld'
+                $ref: '#/components/schemas/AiProvider.jsonld'
             application/json:
               schema:
-                $ref: '#/components/schemas/CreateAiProviderResource'
+                $ref: '#/components/schemas/AiProvider'
           links: {}
         '400':
           description: 'Invalid input'
@@ -7638,10 +7638,10 @@ paths:
         content:
           application/ld+json:
             schema:
-              $ref: '#/components/schemas/CreateAiProviderResource'
+              $ref: '#/components/schemas/AiProvider.CreateAiProviderInput'
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateAiProviderResource'
+              $ref: '#/components/schemas/AiProvider.CreateAiProviderInput'
         required: true
   '/api/administration/ai-providers/{id}':
     get:
@@ -7794,10 +7794,10 @@ paths:
           content:
             application/ld+json:
               schema:
-                $ref: '#/components/schemas/DiscoverModelsResource.jsonld'
+                $ref: '#/components/schemas/AiProvider.DiscoverModelsOutput.jsonld'
             application/json:
               schema:
-                $ref: '#/components/schemas/DiscoverModelsResource'
+                $ref: '#/components/schemas/AiProvider.DiscoverModelsOutput'
           links: {}
         '400':
           description: 'Invalid input'
@@ -7820,10 +7820,10 @@ paths:
         content:
           application/ld+json:
             schema:
-              $ref: '#/components/schemas/DiscoverModelsResource.DiscoverModelsInput'
+              $ref: '#/components/schemas/AiProvider.DiscoverModelsInput'
           application/json:
             schema:
-              $ref: '#/components/schemas/DiscoverModelsResource.DiscoverModelsInput'
+              $ref: '#/components/schemas/AiProvider.DiscoverModelsInput'
         required: true
   /api/administration/ai-providers/test-connection:
     post:
@@ -7853,10 +7853,10 @@ paths:
           content:
             application/ld+json:
               schema:
-                $ref: '#/components/schemas/TestConnectionResource.jsonld'
+                $ref: '#/components/schemas/AiProvider.TestAiProviderOutput.jsonld'
             application/json:
               schema:
-                $ref: '#/components/schemas/TestConnectionResource'
+                $ref: '#/components/schemas/AiProvider.TestAiProviderOutput'
           links: {}
         '400':
           description: 'Invalid input'
@@ -7879,10 +7879,10 @@ paths:
         content:
           application/ld+json:
             schema:
-              $ref: '#/components/schemas/TestConnectionResource.TestConnectionInput'
+              $ref: '#/components/schemas/AiProvider.TestConnectionInput'
           application/json:
             schema:
-              $ref: '#/components/schemas/TestConnectionResource.TestConnectionInput'
+              $ref: '#/components/schemas/AiProvider.TestConnectionInput'
         required: true
   '/api/administration/ai-providers/{id}/test':
     post:
@@ -7903,10 +7903,10 @@ paths:
           content:
             application/ld+json:
               schema:
-                $ref: '#/components/schemas/TestAiProviderResource.jsonld'
+                $ref: '#/components/schemas/AiProvider.TestAiProviderOutput.jsonld'
             application/json:
               schema:
-                $ref: '#/components/schemas/TestAiProviderResource'
+                $ref: '#/components/schemas/AiProvider.TestAiProviderOutput'
           links: {}
         '400':
           description: 'Invalid input'
@@ -7952,10 +7952,10 @@ paths:
         content:
           application/ld+json:
             schema:
-              $ref: '#/components/schemas/TestAiProviderResource.TestAiProviderInput'
+              $ref: '#/components/schemas/AiProvider.TestAiProviderInput'
           application/json:
             schema:
-              $ref: '#/components/schemas/TestAiProviderResource.TestAiProviderInput'
+              $ref: '#/components/schemas/AiProvider.TestAiProviderInput'
         required: true
   /api/administration/ai-providers/model-prices:
     post:
@@ -7972,10 +7972,10 @@ paths:
           content:
             application/ld+json:
               schema:
-                $ref: '#/components/schemas/ModelPricesResource.jsonld'
+                $ref: '#/components/schemas/AiProvider.ModelPricesOutput.jsonld'
             application/json:
               schema:
-                $ref: '#/components/schemas/ModelPricesResource'
+                $ref: '#/components/schemas/AiProvider.ModelPricesOutput'
           links: {}
         '400':
           description: 'Invalid input'
@@ -8011,10 +8011,10 @@ paths:
         content:
           application/ld+json:
             schema:
-              $ref: '#/components/schemas/ModelPricesResource.ModelPricesInput'
+              $ref: '#/components/schemas/AiProvider.ModelPricesInput'
           application/json:
             schema:
-              $ref: '#/components/schemas/ModelPricesResource.ModelPricesInput'
+              $ref: '#/components/schemas/AiProvider.ModelPricesInput'
         required: true
   /api/ai/alert-correlation:
     post:
@@ -18244,424 +18244,6 @@ components:
               writeOnly: true
               description: 'Set to true to remove the stored API token, for an OpenAI-compatible server that needs none (refused for the other types). Ignored when a new api_token is given. Leaving api_token out never removes the token.'
               type: boolean
-    CreateAiProviderResource:
-      type: object
-      properties:
-        name:
-          minLength: 1
-          maxLength: 255
-          description: 'Name of the AI provider configuration'
-          type: string
-          example: 'Anthropic production'
-        type:
-          enum:
-            - anthropic
-            - openai
-            - mistral
-            - google
-            - bedrock
-            - openai_compatible
-          description: 'Type of the AI provider'
-          type: string
-          example: anthropic
-        default_model:
-          minLength: 1
-          maxLength: 255
-          description: 'Model used by AI features for this provider'
-          type: string
-          example: claude-sonnet-5-5
-        endpoint_url:
-          minLength: 1
-          maxLength: 2048
-          format: uri
-          description: 'Base URL of the AI provider API. Only used for OpenAI-compatible and Amazon Bedrock providers, where it is required (for Bedrock, the Mantle endpoint of an AWS region); for the other provider types the official endpoint is enforced and any provided value is ignored.'
-          externalDocs:
-            url: 'https://schema.org/url'
-          type:
-            - string
-            - 'null'
-          example: 'https://api.anthropic.com'
-        api_token:
-          minLength: 1
-          maxLength: 4096
-          pattern: '^(((?!^secret::).)*)$'
-          description: 'API token used to authenticate against the AI provider. Required, except for an OpenAI-compatible server that needs none. This field is write-only: it is never returned by the API.'
-          type:
-            - string
-            - 'null'
-          example: sk-...
-        fast_model:
-          minLength: 1
-          maxLength: 255
-          description: 'Model used by AI features requesting the fast tier. Defaults to the default model when not set.'
-          type:
-            - string
-            - 'null'
-          example: claude-haiku-5-5
-        default_model_reasoning:
-          enum:
-            - minimal
-            - default
-          description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
-          type: string
-          example: minimal
-        fast_model_reasoning:
-          enum:
-            - minimal
-            - default
-          description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
-          type: string
-          example: minimal
-        description:
-          minLength: 1
-          maxLength: 65535
-          description: 'Description of the AI provider configuration'
-          type:
-            - string
-            - 'null'
-        is_activated:
-          description: 'Whether this provider is enabled on creation. At most one provider is enabled at a time: enabling this one disables the currently enabled one. The first created configuration is always enabled.'
-          type: boolean
-        currency:
-          minLength: 3
-          maxLength: 3
-          description: 'ISO 4217 currency of the prices and spend limits. Required when any price or limit is set.'
-          type:
-            - string
-            - 'null'
-          example: USD
-        price_default_input:
-          minimum: 0
-          description: 'Price per 1M input tokens for the default model tier'
-          type:
-            - number
-            - 'null'
-        price_default_output:
-          minimum: 0
-          description: 'Price per 1M output tokens for the default model tier'
-          type:
-            - number
-            - 'null'
-        price_fast_input:
-          minimum: 0
-          description: 'Price per 1M input tokens for the fast model tier'
-          type:
-            - number
-            - 'null'
-        price_fast_output:
-          minimum: 0
-          description: 'Price per 1M output tokens for the fast model tier'
-          type:
-            - number
-            - 'null'
-        limit_daily:
-          minimum: 0
-          exclusiveMinimum: 0
-          description: 'Daily spend limit in the configured currency. Requires prices to be set.'
-          type:
-            - number
-            - 'null'
-        limit_monthly:
-          minimum: 0
-          exclusiveMinimum: 0
-          description: 'Monthly spend limit in the configured currency. Requires prices to be set.'
-          type:
-            - number
-            - 'null'
-    CreateAiProviderResource.jsonld:
-      allOf:
-        -
-          $ref: '#/components/schemas/HydraItemBaseSchema'
-        -
-          type: object
-          properties:
-            name:
-              minLength: 1
-              maxLength: 255
-              description: 'Name of the AI provider configuration'
-              type: string
-              example: 'Anthropic production'
-            type:
-              enum:
-                - anthropic
-                - openai
-                - mistral
-                - google
-                - bedrock
-                - openai_compatible
-              description: 'Type of the AI provider'
-              type: string
-              example: anthropic
-            default_model:
-              minLength: 1
-              maxLength: 255
-              description: 'Model used by AI features for this provider'
-              type: string
-              example: claude-sonnet-5-5
-            endpoint_url:
-              minLength: 1
-              maxLength: 2048
-              format: uri
-              description: 'Base URL of the AI provider API. Only used for OpenAI-compatible and Amazon Bedrock providers, where it is required (for Bedrock, the Mantle endpoint of an AWS region); for the other provider types the official endpoint is enforced and any provided value is ignored.'
-              externalDocs:
-                url: 'https://schema.org/url'
-              type:
-                - string
-                - 'null'
-              example: 'https://api.anthropic.com'
-            api_token:
-              minLength: 1
-              maxLength: 4096
-              pattern: '^(((?!^secret::).)*)$'
-              description: 'API token used to authenticate against the AI provider. Required, except for an OpenAI-compatible server that needs none. This field is write-only: it is never returned by the API.'
-              type:
-                - string
-                - 'null'
-              example: sk-...
-            fast_model:
-              minLength: 1
-              maxLength: 255
-              description: 'Model used by AI features requesting the fast tier. Defaults to the default model when not set.'
-              type:
-                - string
-                - 'null'
-              example: claude-haiku-5-5
-            default_model_reasoning:
-              enum:
-                - minimal
-                - default
-              description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
-              type: string
-              example: minimal
-            fast_model_reasoning:
-              enum:
-                - minimal
-                - default
-              description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
-              type: string
-              example: minimal
-            description:
-              minLength: 1
-              maxLength: 65535
-              description: 'Description of the AI provider configuration'
-              type:
-                - string
-                - 'null'
-            is_activated:
-              description: 'Whether this provider is enabled on creation. At most one provider is enabled at a time: enabling this one disables the currently enabled one. The first created configuration is always enabled.'
-              type: boolean
-            currency:
-              minLength: 3
-              maxLength: 3
-              description: 'ISO 4217 currency of the prices and spend limits. Required when any price or limit is set.'
-              type:
-                - string
-                - 'null'
-              example: USD
-            price_default_input:
-              minimum: 0
-              description: 'Price per 1M input tokens for the default model tier'
-              type:
-                - number
-                - 'null'
-            price_default_output:
-              minimum: 0
-              description: 'Price per 1M output tokens for the default model tier'
-              type:
-                - number
-                - 'null'
-            price_fast_input:
-              minimum: 0
-              description: 'Price per 1M input tokens for the fast model tier'
-              type:
-                - number
-                - 'null'
-            price_fast_output:
-              minimum: 0
-              description: 'Price per 1M output tokens for the fast model tier'
-              type:
-                - number
-                - 'null'
-            limit_daily:
-              minimum: 0
-              exclusiveMinimum: 0
-              description: 'Daily spend limit in the configured currency. Requires prices to be set.'
-              type:
-                - number
-                - 'null'
-            limit_monthly:
-              minimum: 0
-              exclusiveMinimum: 0
-              description: 'Monthly spend limit in the configured currency. Requires prices to be set.'
-              type:
-                - number
-                - 'null'
-    ListAiProviderResource:
-      type: object
-      properties:
-        id:
-          type: integer
-        name:
-          description: 'Name of the AI provider configuration'
-          type: string
-          example: 'Anthropic production'
-        type:
-          description: 'Type of the AI provider'
-          type: string
-          example: anthropic
-          enum:
-            - anthropic
-            - openai
-            - mistral
-            - google
-            - bedrock
-            - openai_compatible
-        endpoint_url:
-          description: 'Base URL of the AI provider API'
-          type: string
-          example: 'https://api.anthropic.com'
-        default_model:
-          description: 'Model used by AI features for this provider'
-          type: string
-          example: claude-sonnet-5-5
-        fast_model:
-          description: 'Model used by AI features requesting the fast tier'
-          type:
-            - string
-            - 'null'
-          example: claude-haiku-5-5
-        default_model_reasoning:
-          description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
-          type: string
-          example: minimal
-          enum:
-            - minimal
-            - default
-        fast_model_reasoning:
-          description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
-          type: string
-          example: minimal
-          enum:
-            - minimal
-            - default
-        description:
-          description: 'Description of the AI provider configuration'
-          type:
-            - string
-            - 'null'
-        is_activated:
-          description: 'Whether this provider is enabled (the enabled provider is the one used by AI features)'
-          type: boolean
-        currency:
-          description: 'ISO 4217 currency of the prices and spend limits'
-          type:
-            - string
-            - 'null'
-        limit_daily:
-          description: 'Daily spend limit in the configured currency'
-          type:
-            - number
-            - 'null'
-        limit_monthly:
-          description: 'Monthly spend limit in the configured currency'
-          type:
-            - number
-            - 'null'
-        used_daily:
-          description: 'Spend in the current day window, in the configured currency'
-          type:
-            - number
-            - 'null'
-        used_monthly:
-          description: 'Spend in the current month window, in the configured currency'
-          type:
-            - number
-            - 'null'
-    ListAiProviderResource.jsonld:
-      allOf:
-        -
-          $ref: '#/components/schemas/HydraItemBaseSchema'
-        -
-          type: object
-          properties:
-            id:
-              type: integer
-            name:
-              description: 'Name of the AI provider configuration'
-              type: string
-              example: 'Anthropic production'
-            type:
-              description: 'Type of the AI provider'
-              type: string
-              example: anthropic
-              enum:
-                - anthropic
-                - openai
-                - mistral
-                - google
-                - bedrock
-                - openai_compatible
-            endpoint_url:
-              description: 'Base URL of the AI provider API'
-              type: string
-              example: 'https://api.anthropic.com'
-            default_model:
-              description: 'Model used by AI features for this provider'
-              type: string
-              example: claude-sonnet-5-5
-            fast_model:
-              description: 'Model used by AI features requesting the fast tier'
-              type:
-                - string
-                - 'null'
-              example: claude-haiku-5-5
-            default_model_reasoning:
-              description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
-              type: string
-              example: minimal
-              enum:
-                - minimal
-                - default
-            fast_model_reasoning:
-              description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
-              type: string
-              example: minimal
-              enum:
-                - minimal
-                - default
-            description:
-              description: 'Description of the AI provider configuration'
-              type:
-                - string
-                - 'null'
-            is_activated:
-              description: 'Whether this provider is enabled (the enabled provider is the one used by AI features)'
-              type: boolean
-            currency:
-              description: 'ISO 4217 currency of the prices and spend limits'
-              type:
-                - string
-                - 'null'
-            limit_daily:
-              description: 'Daily spend limit in the configured currency'
-              type:
-                - number
-                - 'null'
-            limit_monthly:
-              description: 'Monthly spend limit in the configured currency'
-              type:
-                - number
-                - 'null'
-            used_daily:
-              description: 'Spend in the current day window, in the configured currency'
-              type:
-                - number
-                - 'null'
-            used_monthly:
-              description: 'Spend in the current month window, in the configured currency'
-              type:
-                - number
-                - 'null'
     AiProvider.jsonMergePatch:
       type: object
       properties:
@@ -18794,350 +18376,6 @@ components:
           writeOnly: true
           description: 'Set to true to remove the stored API token, for an OpenAI-compatible server that needs none (refused for the other types). Ignored when a new api_token is given. Leaving api_token out never removes the token.'
           type: boolean
-    DiscoverModelsResource:
-      type: object
-      properties:
-        models:
-          description: 'Model identifiers the provider exposes'
-          type: array
-          items:
-            type: string
-          example:
-            - claude-haiku-5-5
-            - claude-sonnet-5-5
-    DiscoverModelsResource.DiscoverModelsInput:
-      type: object
-      properties:
-        type:
-          enum:
-            - anthropic
-            - openai
-            - mistral
-            - google
-            - bedrock
-            - openai_compatible
-          description: 'Type of the AI provider'
-          type: string
-          example: anthropic
-        api_token:
-          minLength: 1
-          maxLength: 4096
-          pattern: '^(((?!^secret::).)*)$'
-          description: 'API token to use; omit while editing to use the stored token'
-          type:
-            - string
-            - 'null'
-        endpoint_url:
-          minLength: 1
-          maxLength: 2048
-          description: 'Endpoint URL; only used for OpenAI-compatible and Bedrock providers'
-          type:
-            - string
-            - 'null'
-        provider_id:
-          description: 'Id of the provider being edited, to reuse its stored token'
-          type:
-            - integer
-            - 'null'
-    DiscoverModelsResource.jsonld:
-      allOf:
-        -
-          $ref: '#/components/schemas/HydraItemBaseSchema'
-        -
-          type: object
-          properties:
-            models:
-              description: 'Model identifiers the provider exposes'
-              type: array
-              items:
-                type: string
-              example:
-                - claude-haiku-5-5
-                - claude-sonnet-5-5
-    TestAiProviderResource:
-      type: object
-      properties:
-        success:
-          description: 'Whether the test request succeeded'
-          type: boolean
-        message:
-          description: 'Error message when the test failed, or the reason of a refusal when the warning is "refused"'
-          type:
-            - string
-            - 'null'
-        model:
-          description: 'Model that answered the test request'
-          type:
-            - string
-            - 'null'
-          example: claude-sonnet-5-5
-        reasoning:
-          description: 'Setting sent to turn the reasoning of the tested model down, e.g. "reasoning_effort: none" or "thinking: disabled"; null when none was sent (the model reasons as it does by default)'
-          type:
-            - string
-            - 'null'
-          example: 'reasoning_effort: none'
-        warning:
-          description: 'What a successful test still reveals about the model: "budget_used_without_answer" when it used its whole answer budget without writing anything, most likely reasoning; "empty_answer" when it wrote nothing within its budget (the AI features reject both); "no_reasoning_setting" when, set to reason as little as it allows, it accepted no setting that turns its reasoning down; "refused" when the provider refused to answer, its reason in message. Null otherwise'
-          type:
-            - string
-            - 'null'
-          enum:
-            - budget_used_without_answer
-            - empty_answer
-            - no_reasoning_setting
-            - refused
-            - null
-          example: no_reasoning_setting
-    TestAiProviderResource.TestAiProviderInput:
-      type: object
-      properties:
-        model:
-          minLength: 1
-          maxLength: 255
-          description: 'Model to use for the test. Defaults to the default model of the configuration.'
-          type:
-            - string
-            - 'null'
-          example: claude-sonnet-5-5
-    TestAiProviderResource.jsonld:
-      allOf:
-        -
-          $ref: '#/components/schemas/HydraItemBaseSchema'
-        -
-          type: object
-          properties:
-            success:
-              description: 'Whether the test request succeeded'
-              type: boolean
-            message:
-              description: 'Error message when the test failed, or the reason of a refusal when the warning is "refused"'
-              type:
-                - string
-                - 'null'
-            model:
-              description: 'Model that answered the test request'
-              type:
-                - string
-                - 'null'
-              example: claude-sonnet-5-5
-            reasoning:
-              description: 'Setting sent to turn the reasoning of the tested model down, e.g. "reasoning_effort: none" or "thinking: disabled"; null when none was sent (the model reasons as it does by default)'
-              type:
-                - string
-                - 'null'
-              example: 'reasoning_effort: none'
-            warning:
-              description: 'What a successful test still reveals about the model: "budget_used_without_answer" when it used its whole answer budget without writing anything, most likely reasoning; "empty_answer" when it wrote nothing within its budget (the AI features reject both); "no_reasoning_setting" when, set to reason as little as it allows, it accepted no setting that turns its reasoning down; "refused" when the provider refused to answer, its reason in message. Null otherwise'
-              type:
-                - string
-                - 'null'
-              enum:
-                - budget_used_without_answer
-                - empty_answer
-                - no_reasoning_setting
-                - refused
-                - null
-              example: no_reasoning_setting
-    TestConnectionResource:
-      type: object
-      properties:
-        success:
-          description: 'Whether the test request succeeded'
-          type: boolean
-        message:
-          description: 'Error message when the test failed, or the reason of a refusal when the warning is "refused"'
-          type:
-            - string
-            - 'null'
-        model:
-          description: 'Model that answered the test request'
-          type:
-            - string
-            - 'null'
-          example: claude-sonnet-5-5
-        reasoning:
-          description: 'Setting sent to turn the reasoning of the tested model down, e.g. "reasoning_effort: none" or "thinking: disabled"; null when none was sent (the model reasons as it does by default)'
-          type:
-            - string
-            - 'null'
-          example: 'reasoning_effort: none'
-        warning:
-          description: 'What a successful test still reveals about the model: "budget_used_without_answer" when it used its whole answer budget without writing anything, most likely reasoning; "empty_answer" when it wrote nothing within its budget (the AI features reject both); "no_reasoning_setting" when, set to reason as little as it allows, it accepted no setting that turns its reasoning down; "refused" when the provider refused to answer, its reason in message. Null otherwise'
-          type:
-            - string
-            - 'null'
-          enum:
-            - budget_used_without_answer
-            - empty_answer
-            - no_reasoning_setting
-            - refused
-            - null
-          example: no_reasoning_setting
-    TestConnectionResource.TestConnectionInput:
-      type: object
-      properties:
-        type:
-          enum:
-            - anthropic
-            - openai
-            - mistral
-            - google
-            - bedrock
-            - openai_compatible
-          description: 'Type of the AI provider'
-          type: string
-          example: anthropic
-        default_model:
-          minLength: 1
-          maxLength: 255
-          description: 'Model to use for the test'
-          type: string
-          example: claude-sonnet-5-5
-        api_token:
-          minLength: 1
-          maxLength: 4096
-          pattern: '^(((?!^secret::).)*)$'
-          description: 'API token to test; omit while editing to test the stored token'
-          type:
-            - string
-            - 'null'
-        endpoint_url:
-          minLength: 1
-          maxLength: 2048
-          description: 'Endpoint URL; only used for OpenAI-compatible and Bedrock providers'
-          type:
-            - string
-            - 'null'
-        provider_id:
-          description: 'Id of the provider being edited, to reuse its stored token'
-          type:
-            - integer
-            - 'null'
-        default_model_reasoning:
-          enum:
-            - minimal
-            - default
-          description: 'How much the model may reason: "minimal" (as little as it allows) or "default" (no setting sent)'
-          type: string
-          example: minimal
-    TestConnectionResource.jsonld:
-      allOf:
-        -
-          $ref: '#/components/schemas/HydraItemBaseSchema'
-        -
-          type: object
-          properties:
-            success:
-              description: 'Whether the test request succeeded'
-              type: boolean
-            message:
-              description: 'Error message when the test failed, or the reason of a refusal when the warning is "refused"'
-              type:
-                - string
-                - 'null'
-            model:
-              description: 'Model that answered the test request'
-              type:
-                - string
-                - 'null'
-              example: claude-sonnet-5-5
-            reasoning:
-              description: 'Setting sent to turn the reasoning of the tested model down, e.g. "reasoning_effort: none" or "thinking: disabled"; null when none was sent (the model reasons as it does by default)'
-              type:
-                - string
-                - 'null'
-              example: 'reasoning_effort: none'
-            warning:
-              description: 'What a successful test still reveals about the model: "budget_used_without_answer" when it used its whole answer budget without writing anything, most likely reasoning; "empty_answer" when it wrote nothing within its budget (the AI features reject both); "no_reasoning_setting" when, set to reason as little as it allows, it accepted no setting that turns its reasoning down; "refused" when the provider refused to answer, its reason in message. Null otherwise'
-              type:
-                - string
-                - 'null'
-              enum:
-                - budget_used_without_answer
-                - empty_answer
-                - no_reasoning_setting
-                - refused
-                - null
-              example: no_reasoning_setting
-    ModelPricesResource:
-      type: object
-      properties:
-        default_model_input:
-          description: 'Default model price per 1M input tokens (USD), null when not found'
-          type:
-            - number
-            - 'null'
-        default_model_output:
-          description: 'Default model price per 1M output tokens (USD), null when not found'
-          type:
-            - number
-            - 'null'
-        fast_model_input:
-          description: 'Fast model price per 1M input tokens (USD), null when not found'
-          type:
-            - number
-            - 'null'
-        fast_model_output:
-          description: 'Fast model price per 1M output tokens (USD), null when not found'
-          type:
-            - number
-            - 'null'
-    ModelPricesResource.ModelPricesInput:
-      type: object
-      properties:
-        type:
-          enum:
-            - anthropic
-            - openai
-            - mistral
-            - google
-            - bedrock
-            - openai_compatible
-          description: 'Provider type, to resolve the catalog provider-prefixed keys'
-          type: string
-          example: mistral
-        default_model:
-          minLength: 1
-          maxLength: 255
-          description: 'Default model name to look up'
-          type: string
-          example: gpt-4o
-        fast_model:
-          minLength: 1
-          maxLength: 255
-          description: 'Fast model name to look up'
-          type:
-            - string
-            - 'null'
-          example: gpt-4o-mini
-    ModelPricesResource.jsonld:
-      allOf:
-        -
-          $ref: '#/components/schemas/HydraItemBaseSchema'
-        -
-          type: object
-          properties:
-            default_model_input:
-              description: 'Default model price per 1M input tokens (USD), null when not found'
-              type:
-                - number
-                - 'null'
-            default_model_output:
-              description: 'Default model price per 1M output tokens (USD), null when not found'
-              type:
-                - number
-                - 'null'
-            fast_model_input:
-              description: 'Fast model price per 1M input tokens (USD), null when not found'
-              type:
-                - number
-                - 'null'
-            fast_model_output:
-              description: 'Fast model price per 1M output tokens (USD), null when not found'
-              type:
-                - number
-                - 'null'
     CorrelateAlertsResource:
       type: object
       properties:
@@ -19226,3 +18464,563 @@ components:
         is_in_downtime:
           description: 'Whether the resource is in downtime'
           type: boolean
+    AiProvider.AiProviderCollectionOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          description: 'Name of the AI provider configuration'
+          type: string
+          example: 'Anthropic production'
+        type:
+          description: 'Type of the AI provider'
+          type: string
+          example: anthropic
+          enum:
+            - anthropic
+            - openai
+            - mistral
+            - google
+            - bedrock
+            - openai_compatible
+        endpoint_url:
+          description: 'Base URL of the AI provider API'
+          type: string
+          example: 'https://api.anthropic.com'
+        default_model:
+          description: 'Model used by AI features for this provider'
+          type: string
+          example: claude-sonnet-5-5
+        fast_model:
+          description: 'Model used by AI features requesting the fast tier'
+          type:
+            - string
+            - 'null'
+          example: claude-haiku-5-5
+        default_model_reasoning:
+          description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
+          type: string
+          example: minimal
+          enum:
+            - minimal
+            - default
+        fast_model_reasoning:
+          description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
+          type: string
+          example: minimal
+          enum:
+            - minimal
+            - default
+        description:
+          description: 'Description of the AI provider configuration'
+          type:
+            - string
+            - 'null'
+        is_activated:
+          description: 'Whether this provider is enabled (the enabled provider is the one used by AI features)'
+          type: boolean
+        currency:
+          description: 'ISO 4217 currency of the prices and spend limits'
+          type:
+            - string
+            - 'null'
+        limit_daily:
+          description: 'Daily spend limit in the configured currency'
+          type:
+            - number
+            - 'null'
+        limit_monthly:
+          description: 'Monthly spend limit in the configured currency'
+          type:
+            - number
+            - 'null'
+        used_daily:
+          description: 'Spend in the current day window, in the configured currency'
+          type:
+            - number
+            - 'null'
+        used_monthly:
+          description: 'Spend in the current month window, in the configured currency'
+          type:
+            - number
+            - 'null'
+    AiProvider.AiProviderCollectionOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              description: 'Name of the AI provider configuration'
+              type: string
+              example: 'Anthropic production'
+            type:
+              description: 'Type of the AI provider'
+              type: string
+              example: anthropic
+              enum:
+                - anthropic
+                - openai
+                - mistral
+                - google
+                - bedrock
+                - openai_compatible
+            endpoint_url:
+              description: 'Base URL of the AI provider API'
+              type: string
+              example: 'https://api.anthropic.com'
+            default_model:
+              description: 'Model used by AI features for this provider'
+              type: string
+              example: claude-sonnet-5-5
+            fast_model:
+              description: 'Model used by AI features requesting the fast tier'
+              type:
+                - string
+                - 'null'
+              example: claude-haiku-5-5
+            default_model_reasoning:
+              description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
+              type: string
+              example: minimal
+              enum:
+                - minimal
+                - default
+            fast_model_reasoning:
+              description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
+              type: string
+              example: minimal
+              enum:
+                - minimal
+                - default
+            description:
+              description: 'Description of the AI provider configuration'
+              type:
+                - string
+                - 'null'
+            is_activated:
+              description: 'Whether this provider is enabled (the enabled provider is the one used by AI features)'
+              type: boolean
+            currency:
+              description: 'ISO 4217 currency of the prices and spend limits'
+              type:
+                - string
+                - 'null'
+            limit_daily:
+              description: 'Daily spend limit in the configured currency'
+              type:
+                - number
+                - 'null'
+            limit_monthly:
+              description: 'Monthly spend limit in the configured currency'
+              type:
+                - number
+                - 'null'
+            used_daily:
+              description: 'Spend in the current day window, in the configured currency'
+              type:
+                - number
+                - 'null'
+            used_monthly:
+              description: 'Spend in the current month window, in the configured currency'
+              type:
+                - number
+                - 'null'
+    AiProvider.CreateAiProviderInput:
+      type: object
+      properties:
+        name:
+          minLength: 1
+          maxLength: 255
+          description: 'Name of the AI provider configuration'
+          type: string
+          example: 'Anthropic production'
+        type:
+          enum:
+            - anthropic
+            - openai
+            - mistral
+            - google
+            - bedrock
+            - openai_compatible
+          description: 'Type of the AI provider'
+          type: string
+          example: anthropic
+        default_model:
+          minLength: 1
+          maxLength: 255
+          description: 'Model used by AI features for this provider'
+          type: string
+          example: claude-sonnet-5-5
+        endpoint_url:
+          minLength: 1
+          maxLength: 2048
+          format: uri
+          description: 'Base URL of the AI provider API. Only used for OpenAI-compatible and Amazon Bedrock providers, where it is required (for Bedrock, the Mantle endpoint of an AWS region); for the other provider types the official endpoint is enforced and any provided value is ignored.'
+          externalDocs:
+            url: 'https://schema.org/url'
+          type:
+            - string
+            - 'null'
+          example: 'https://api.anthropic.com'
+        api_token:
+          minLength: 1
+          maxLength: 4096
+          pattern: '^(((?!^secret::).)*)$'
+          description: 'API token used to authenticate against the AI provider. Required, except for an OpenAI-compatible server that needs none. This field is write-only: it is never returned by the API.'
+          type:
+            - string
+            - 'null'
+          example: sk-...
+        fast_model:
+          minLength: 1
+          maxLength: 255
+          description: 'Model used by AI features requesting the fast tier. Defaults to the default model when not set.'
+          type:
+            - string
+            - 'null'
+          example: claude-haiku-5-5
+        default_model_reasoning:
+          enum:
+            - minimal
+            - default
+          description: 'How much the default model may reason before it answers: "minimal" turns its reasoning as far down as the model allows, "default" sends no setting and lets the model reason as it does by default.'
+          type: string
+          example: minimal
+        fast_model_reasoning:
+          enum:
+            - minimal
+            - default
+          description: 'How much the fast model may reason before it answers, like default_model_reasoning. Without a fast model, the fast tier follows default_model_reasoning.'
+          type: string
+          example: minimal
+        description:
+          minLength: 1
+          maxLength: 65535
+          description: 'Description of the AI provider configuration'
+          type:
+            - string
+            - 'null'
+        is_activated:
+          description: 'Whether this provider is enabled on creation. At most one provider is enabled at a time: enabling this one disables the currently enabled one. The first created configuration is always enabled.'
+          type: boolean
+        currency:
+          minLength: 3
+          maxLength: 3
+          description: 'ISO 4217 currency of the prices and spend limits. Required when any price or limit is set.'
+          type:
+            - string
+            - 'null'
+          example: USD
+        price_default_input:
+          minimum: 0
+          description: 'Price per 1M input tokens for the default model tier'
+          type:
+            - number
+            - 'null'
+        price_default_output:
+          minimum: 0
+          description: 'Price per 1M output tokens for the default model tier'
+          type:
+            - number
+            - 'null'
+        price_fast_input:
+          minimum: 0
+          description: 'Price per 1M input tokens for the fast model tier'
+          type:
+            - number
+            - 'null'
+        price_fast_output:
+          minimum: 0
+          description: 'Price per 1M output tokens for the fast model tier'
+          type:
+            - number
+            - 'null'
+        limit_daily:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'Daily spend limit in the configured currency. Requires prices to be set.'
+          type:
+            - number
+            - 'null'
+        limit_monthly:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'Monthly spend limit in the configured currency. Requires prices to be set.'
+          type:
+            - number
+            - 'null'
+    AiProvider.DiscoverModelsInput:
+      type: object
+      properties:
+        type:
+          enum:
+            - anthropic
+            - openai
+            - mistral
+            - google
+            - bedrock
+            - openai_compatible
+          description: 'Type of the AI provider'
+          type: string
+          example: anthropic
+        api_token:
+          minLength: 1
+          maxLength: 4096
+          pattern: '^(((?!^secret::).)*)$'
+          description: 'API token to use; omit while editing to use the stored token'
+          type:
+            - string
+            - 'null'
+        endpoint_url:
+          minLength: 1
+          maxLength: 2048
+          description: 'Endpoint URL; only used for OpenAI-compatible and Bedrock providers'
+          type:
+            - string
+            - 'null'
+        provider_id:
+          description: 'Id of the provider being edited, to reuse its stored token'
+          type:
+            - integer
+            - 'null'
+    AiProvider.DiscoverModelsOutput:
+      type: object
+      properties:
+        models:
+          description: 'Model identifiers the provider exposes'
+          type: array
+          items:
+            type: string
+          example:
+            - claude-haiku-5-5
+            - claude-sonnet-5-5
+    AiProvider.DiscoverModelsOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            models:
+              description: 'Model identifiers the provider exposes'
+              type: array
+              items:
+                type: string
+              example:
+                - claude-haiku-5-5
+                - claude-sonnet-5-5
+    AiProvider.ModelPricesInput:
+      type: object
+      properties:
+        type:
+          enum:
+            - anthropic
+            - openai
+            - mistral
+            - google
+            - bedrock
+            - openai_compatible
+          description: 'Provider type, to resolve the catalog provider-prefixed keys'
+          type: string
+          example: mistral
+        default_model:
+          minLength: 1
+          maxLength: 255
+          description: 'Default model name to look up'
+          type: string
+          example: gpt-4o
+        fast_model:
+          minLength: 1
+          maxLength: 255
+          description: 'Fast model name to look up'
+          type:
+            - string
+            - 'null'
+          example: gpt-4o-mini
+    AiProvider.ModelPricesOutput:
+      type: object
+      properties:
+        default_model_input:
+          description: 'Default model price per 1M input tokens (USD), null when not found'
+          type:
+            - number
+            - 'null'
+        default_model_output:
+          description: 'Default model price per 1M output tokens (USD), null when not found'
+          type:
+            - number
+            - 'null'
+        fast_model_input:
+          description: 'Fast model price per 1M input tokens (USD), null when not found'
+          type:
+            - number
+            - 'null'
+        fast_model_output:
+          description: 'Fast model price per 1M output tokens (USD), null when not found'
+          type:
+            - number
+            - 'null'
+    AiProvider.ModelPricesOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            default_model_input:
+              description: 'Default model price per 1M input tokens (USD), null when not found'
+              type:
+                - number
+                - 'null'
+            default_model_output:
+              description: 'Default model price per 1M output tokens (USD), null when not found'
+              type:
+                - number
+                - 'null'
+            fast_model_input:
+              description: 'Fast model price per 1M input tokens (USD), null when not found'
+              type:
+                - number
+                - 'null'
+            fast_model_output:
+              description: 'Fast model price per 1M output tokens (USD), null when not found'
+              type:
+                - number
+                - 'null'
+    AiProvider.TestAiProviderInput:
+      type: object
+      properties:
+        model:
+          minLength: 1
+          maxLength: 255
+          description: 'Model to use for the test. Defaults to the default model of the configuration.'
+          type:
+            - string
+            - 'null'
+          example: claude-sonnet-5-5
+    AiProvider.TestAiProviderOutput:
+      type: object
+      properties:
+        success:
+          description: 'Whether the test request succeeded'
+          type: boolean
+        message:
+          description: 'Error message when the test failed, or the reason of a refusal when the warning is "refused"'
+          type:
+            - string
+            - 'null'
+        model:
+          description: 'Model that answered the test request'
+          type:
+            - string
+            - 'null'
+          example: claude-sonnet-5-5
+        reasoning:
+          description: 'Setting sent to turn the reasoning of the tested model down, e.g. "reasoning_effort: none" or "thinking: disabled"; null when none was sent (the model reasons as it does by default)'
+          type:
+            - string
+            - 'null'
+          example: 'reasoning_effort: none'
+        warning:
+          description: 'What a successful test still reveals about the model: "budget_used_without_answer" when it used its whole answer budget without writing anything, most likely reasoning; "empty_answer" when it wrote nothing within its budget (the AI features reject both); "no_reasoning_setting" when, set to reason as little as it allows, it accepted no setting that turns its reasoning down; "refused" when the provider refused to answer, its reason in message. Null otherwise'
+          type:
+            - string
+            - 'null'
+          enum:
+            - budget_used_without_answer
+            - empty_answer
+            - no_reasoning_setting
+            - refused
+            - null
+          example: no_reasoning_setting
+    AiProvider.TestAiProviderOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            success:
+              description: 'Whether the test request succeeded'
+              type: boolean
+            message:
+              description: 'Error message when the test failed, or the reason of a refusal when the warning is "refused"'
+              type:
+                - string
+                - 'null'
+            model:
+              description: 'Model that answered the test request'
+              type:
+                - string
+                - 'null'
+              example: claude-sonnet-5-5
+            reasoning:
+              description: 'Setting sent to turn the reasoning of the tested model down, e.g. "reasoning_effort: none" or "thinking: disabled"; null when none was sent (the model reasons as it does by default)'
+              type:
+                - string
+                - 'null'
+              example: 'reasoning_effort: none'
+            warning:
+              description: 'What a successful test still reveals about the model: "budget_used_without_answer" when it used its whole answer budget without writing anything, most likely reasoning; "empty_answer" when it wrote nothing within its budget (the AI features reject both); "no_reasoning_setting" when, set to reason as little as it allows, it accepted no setting that turns its reasoning down; "refused" when the provider refused to answer, its reason in message. Null otherwise'
+              type:
+                - string
+                - 'null'
+              enum:
+                - budget_used_without_answer
+                - empty_answer
+                - no_reasoning_setting
+                - refused
+                - null
+              example: no_reasoning_setting
+    AiProvider.TestConnectionInput:
+      type: object
+      properties:
+        type:
+          enum:
+            - anthropic
+            - openai
+            - mistral
+            - google
+            - bedrock
+            - openai_compatible
+          description: 'Type of the AI provider'
+          type: string
+          example: anthropic
+        default_model:
+          minLength: 1
+          maxLength: 255
+          description: 'Model to use for the test'
+          type: string
+          example: claude-sonnet-5-5
+        api_token:
+          minLength: 1
+          maxLength: 4096
+          pattern: '^(((?!^secret::).)*)$'
+          description: 'API token to test; omit while editing to test the stored token'
+          type:
+            - string
+            - 'null'
+        endpoint_url:
+          minLength: 1
+          maxLength: 2048
+          description: 'Endpoint URL; only used for OpenAI-compatible and Bedrock providers'
+          type:
+            - string
+            - 'null'
+        provider_id:
+          description: 'Id of the provider being edited, to reuse its stored token'
+          type:
+            - integer
+            - 'null'
+        default_model_reasoning:
+          enum:
+            - minimal
+            - default
+          description: 'How much the model may reason: "minimal" (as little as it allows) or "default" (no setting sent)'
+          type: string
+          example: minimal

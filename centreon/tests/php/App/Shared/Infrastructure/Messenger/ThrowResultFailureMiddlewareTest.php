@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Shared\Infrastructure\Messenger;
 
-use App\Shared\Application\Command\FailsAfterCommitResult;
+use App\Shared\Application\Command\FailsAfterCommitResultInterface;
 use App\Shared\Infrastructure\Messenger\ThrowResultFailureMiddleware;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Envelope;
@@ -102,9 +102,9 @@ final class ThrowResultFailureMiddlewareTest extends TestCase
         return new Envelope(new \stdClass(), [new HandledStamp($result, 'handler')]);
     }
 
-    private function resultCarrying(?\Throwable $failure): FailsAfterCommitResult
+    private function resultCarrying(?\Throwable $failure): FailsAfterCommitResultInterface
     {
-        return new readonly class ($failure) implements FailsAfterCommitResult {
+        return new readonly class ($failure) implements FailsAfterCommitResultInterface {
             public function __construct(private ?\Throwable $failure)
             {
             }

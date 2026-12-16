@@ -28,19 +28,19 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\AiConfiguration\Application\Command\DiscoverModelsCommand;
 use App\AiConfiguration\Application\Command\DiscoverModelsResult;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
 use App\AiConfiguration\Infrastructure\AiFeatureAvailability;
-use App\AiConfiguration\Infrastructure\ApiPlatform\Dto\DiscoverModelsInput;
-use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\DiscoverModelsResource;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\DiscoverModelsInput;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\DiscoverModelsOutput;
 use App\Shared\Application\Command\CommandBus;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Webmozart\Assert\Assert;
 
 /**
- * @implements ProcessorInterface<DiscoverModelsInput, DiscoverModelsResource>
+ * @implements ProcessorInterface<DiscoverModelsInput, DiscoverModelsOutput>
  */
 final readonly class DiscoverModelsProcessor implements ProcessorInterface
 {
@@ -57,7 +57,7 @@ final readonly class DiscoverModelsProcessor implements ProcessorInterface
      * @throws InvalidAiProviderConfigurationException when the endpoint does not fit the type
      * @throws UnprocessableEntityHttpException when the provider rejects the request
      */
-    public function process($data, Operation $operation, array $uriVariables = [], array $context = []): DiscoverModelsResource
+    public function process($data, Operation $operation, array $uriVariables = [], array $context = []): DiscoverModelsOutput
     {
         $this->availability->assertAvailable();
 
@@ -81,6 +81,6 @@ final readonly class DiscoverModelsProcessor implements ProcessorInterface
             throw new UnprocessableEntityHttpException($result->error);
         }
 
-        return new DiscoverModelsResource(models: $result->models);
+        return new DiscoverModelsOutput(models: $result->models);
     }
 }

@@ -28,7 +28,7 @@ interface UseAnalyzeResourcesState {
   isMutating: boolean;
 }
 
-const useAnalyzeResources = (): UseAnalyzeResourcesState => {
+export const useAnalyzeResources = (): UseAnalyzeResourcesState => {
   const { call, isMutating } = useAiCall<AnalyzePayload, CorrelateAlertsResult>(
     {
       decoder: correlateAlertsDecoder,
@@ -56,5 +56,3 @@ const useAnalyzeResources = (): UseAnalyzeResourcesState => {
 
   return { analyze, isMutating };
 };
-
-export default useAnalyzeResources;

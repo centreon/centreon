@@ -51,7 +51,7 @@ final class FetchModelPricesProcessorTest extends AiProviderApiTestCase
         self::assertResponseStatusCodeSame(403);
     }
 
-    public function testUnknownTypeReturns400(): void
+    public function testUnknownTypeReturns422(): void
     {
         $this->login();
 
@@ -60,6 +60,6 @@ final class FetchModelPricesProcessorTest extends AiProviderApiTestCase
             'json' => ['type' => 'unknown', 'default_model' => 'gpt-4o'],
         ]);
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseStatusCodeSame(422);
     }
 }

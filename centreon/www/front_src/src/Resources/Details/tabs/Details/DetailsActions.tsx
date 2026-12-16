@@ -12,7 +12,7 @@ import {
   MainActionModel
 } from '../../../Actions/model';
 import ResourceActions from '../../../Actions/Resource';
-import useAiAvailability from '../../../AiAssistance/useAiAvailability';
+import { useAiAvailability } from '../../../AiAssistance/useAiAvailability';
 import {
   labelResourceDetailsCheckCommandSent,
   labelResourceDetailsCheckDescription,

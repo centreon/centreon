@@ -20,13 +20,7 @@ import {
 } from './translatedLabels';
 import { unescaped } from './utils';
 
-const MarkdownContent = lazy(() =>
-  import('./MarkdownContent').then((module) => ({
-    default: module.MarkdownContent
-  }))
-);
-
-export const aiResultLoadingTestId = 'ai-result-loading';
+const MarkdownContent = lazy(() => import('./MarkdownContent'));
 
 interface Props {
   // more buttons, displayed before Close
@@ -55,7 +49,7 @@ const AiResultDialog = ({
 
   const loader = (
     <div className="flex justify-center p-6">
-      <CircularProgress data-testid={aiResultLoadingTestId} />
+      <CircularProgress />
     </div>
   );
 

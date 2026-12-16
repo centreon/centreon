@@ -24,8 +24,8 @@ declare(strict_types=1);
 namespace App\AiConfiguration\Infrastructure\Vault;
 
 use App\AiConfiguration\Application\AiProviderVaultPurgerInterface;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\Shared\Application\Vault\VaultCredentialWriter;
 use App\Shared\Domain\Vault\VaultPathEnum;
 use App\Shared\Domain\VaultInterface;

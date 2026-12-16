@@ -23,8 +23,8 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Application\Command;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 
 final readonly class TestAiProviderResult
 {

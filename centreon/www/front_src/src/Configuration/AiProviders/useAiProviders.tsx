@@ -3,6 +3,7 @@ import { Method } from '@centreon/ui';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { newKernelBaseEndpoint } from '../../api/endpoint';
 import { APIType, FieldType, FilterConfiguration } from '../models';
 import {
   aiProviderDecoder,
@@ -60,13 +61,14 @@ export const adaptFormToApiPayload = (data: unknown): Payload => {
   };
 };
 
-const useAiProviders = (): UseAiProvidersState => {
+export const useAiProviders = (): UseAiProvidersState => {
   const { t } = useTranslation();
 
   const api: APIType = useMemo(
     () => ({
       adapter: adaptFormToApiPayload,
       apiFormat: 'JSON-LD',
+      baseEndpoint: newKernelBaseEndpoint,
       decoders: {
         getAll: aiProvidersListDecoder,
         getOne: aiProviderDecoder
@@ -84,7 +86,8 @@ const useAiProviders = (): UseAiProvidersState => {
         disable: Method.PATCH,
         enable: Method.PATCH,
         update: Method.PATCH
-      }
+      },
+      writeBaseEndpoint: newKernelBaseEndpoint
     }),
     []
   );
@@ -114,5 +117,3 @@ const useAiProviders = (): UseAiProvidersState => {
     filtersConfiguration
   };
 };
-
-export default useAiProviders;

@@ -57,7 +57,7 @@ const RegionField = ({
   return (
     <Autocomplete
       autoHighlight
-      className="max-w-[360px]"
+      className="max-w-90"
       disabled={isDisabled}
       freeSolo
       inputValue={region}
@@ -72,10 +72,6 @@ const RegionField = ({
           {...params}
           error={Boolean(error)}
           helperText={error}
-          inputProps={{
-            ...params.inputProps,
-            'data-testid': t(labelAwsRegion)
-          }}
           label={t(labelAwsRegion)}
           placeholder={t(labelAwsRegionPlaceholder)}
           size="small"
@@ -86,7 +82,7 @@ const RegionField = ({
 
         return (
           <li key={key} {...rest}>
-            <Typography className="min-w-[116px]" component="span">
+            <Typography className="min-w-29" component="span">
               {code}
             </Typography>
             <Typography color="textSecondary" component="span">

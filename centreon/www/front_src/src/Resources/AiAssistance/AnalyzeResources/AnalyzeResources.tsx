@@ -17,11 +17,11 @@ import {
   labelAnalyzeMostSevere,
   labelExplain
 } from '../translatedLabels';
-import useAiAvailability from '../useAiAvailability';
+import { useAiAvailability } from '../useAiAvailability';
 import { useLatestRequest } from '../useLatestRequest';
 import { maxCorrelatedResources } from '../utils';
 import AnalysisDialog from './AnalysisDialog';
-import useAnalyzeOrExplain from './useAnalyzeOrExplain';
+import { useAnalyzeOrExplain } from './useAnalyzeOrExplain';
 
 const labelSlotClassName = 'col-start-1 row-start-1 whitespace-nowrap';
 
@@ -112,7 +112,6 @@ const AnalyzeResources = ({
       {displayCondensed ? (
         <IconButton
           ariaLabel={t(actionLabel)}
-          data-testid={actionLabel}
           disabled={disabled}
           onClick={openAnalysis}
           size="large"
@@ -126,7 +125,6 @@ const AnalyzeResources = ({
             <Button
               aria-label={t(actionLabel)}
               color="primary"
-              data-testid={actionLabel}
               disabled={disabled}
               onClick={openAnalysis}
               size="small"

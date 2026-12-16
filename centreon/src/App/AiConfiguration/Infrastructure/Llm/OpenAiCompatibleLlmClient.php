@@ -23,10 +23,6 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
@@ -34,6 +30,10 @@ use App\AiConfiguration\Domain\Llm\LlmModelTierEnum;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
 use App\AiConfiguration\Domain\Llm\LlmUsage;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -84,13 +84,13 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
             $cache,
             $logger,
             'openai_compatible ' . $this->chatCompletionsUrl(),
-            ReasoningCandidate::reasoningEffort(),
+            array_values(ReasoningCandidate::reasoningEffort()->toArray()),
         );
     }
 
     public function complete(LlmRequest $request): LlmResponse
     {
-        [$response, $reasoning, $reasoningMode] = $this->send($request, stream: false);
+        [$response, $reasoning, $reasoningMode] = $this->send($request);
         $data = $this->decodeOrFail($response, $this->timeoutFor($request));
 
         $choice = ProviderPayload::array(ProviderPayload::array($data['choices'] ?? null)[0] ?? null);
@@ -117,92 +117,6 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
             reasoning: $reasoning?->label,
             maxTokens: ReasoningNegotiator::maxTokensFor($request->maxTokens, $reasoning),
             reasoningMode: $reasoningMode,
-        );
-    }
-
-    public function stream(LlmRequest $request): \Generator
-    {
-        $timeout = $this->timeoutFor($request);
-        // a rejected reasoning setting comes with the status, before any chunk
-        [$response, $reasoning, $reasoningMode] = $this->send($request, stream: true);
-
-        $parser = new ServerSentEventParser();
-        $thinkBlockFilter = new ThinkBlockFilter();
-        $content = '';
-        $model = '';
-        $inputTokens = 0;
-        $outputTokens = 0;
-        $truncated = false;
-        $refusal = '';
-        $finishReason = null;
-
-        try {
-            foreach ($this->httpClient->stream($response) as $chunk) {
-                foreach ($parser->push($chunk->getContent()) as $payload) {
-                    if ($payload === '[DONE]') {
-                        continue;
-                    }
-
-                    try {
-                        $event = ProviderPayload::array(json_decode($payload, true, 512, \JSON_THROW_ON_ERROR));
-                    } catch (\JsonException) {
-                        // a malformed event is skipped
-                        $event = [];
-                    }
-
-                    if (isset($event['error'])) {
-                        throw LlmRequestFailedException::fromInvalidResponse(
-                            ProviderPayload::errorMessage($event, $this->apiToken) ?? 'unknown streaming error'
-                        );
-                    }
-
-                    $usage = ProviderPayload::array($event['usage'] ?? null);
-                    $choice = ProviderPayload::array(ProviderPayload::array($event['choices'] ?? null)[0] ?? null);
-                    $delta = ProviderPayload::array($choice['delta'] ?? null);
-
-                    $model = ProviderPayload::string($event['model'] ?? null) ?? $model;
-                    if (isset($usage['prompt_tokens'])) {
-                        $inputTokens = ProviderPayload::tokenCount($usage['prompt_tokens']);
-                    }
-                    if (isset($usage['completion_tokens'])) {
-                        $outputTokens = ProviderPayload::tokenCount($usage['completion_tokens']);
-                    }
-                    $finishReason = ProviderPayload::string($choice['finish_reason'] ?? null) ?? $finishReason;
-                    if ($finishReason === 'length') {
-                        $truncated = true;
-                    }
-                    $refusal .= ProviderPayload::string($delta['refusal'] ?? null) ?? '';
-
-                    $text = $thinkBlockFilter->push($this->textOf($delta['content'] ?? null));
-                    if ($text !== '') {
-                        $content .= $text;
-
-                        yield $text;
-                    }
-                }
-            }
-        } catch (TimeoutExceptionInterface $exception) {
-            throw LlmRequestFailedException::fromTimeout($timeout, $exception);
-        } catch (TransportExceptionInterface $exception) {
-            throw LlmRequestFailedException::fromTransportError($exception->getMessage(), $exception);
-        }
-
-        $text = $thinkBlockFilter->finish();
-        if ($text !== '') {
-            $content .= $text;
-
-            yield $text;
-        }
-
-        return new LlmResponse(
-            $content,
-            $model,
-            new LlmUsage($inputTokens, $outputTokens),
-            $truncated,
-            $this->refusalOf($refusal, $finishReason),
-            $reasoning?->label,
-            ReasoningNegotiator::maxTokensFor($request->maxTokens, $reasoning),
-            $reasoningMode,
         );
     }
 
@@ -331,7 +245,7 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
      *                                                                              was sent with, and
      *                                                                              the mode of the model
      */
-    private function send(LlmRequest $request, bool $stream): array
+    private function send(LlmRequest $request): array
     {
         $model = $request->model ?? $this->resolveTierModel($request->tier);
         $mode = $this->resolveReasoning($request, $model);
@@ -339,8 +253,8 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
         [$response, $reasoning] = $this->reasoningNegotiator->send(
             $model,
             $mode,
-            function (?ReasoningCandidate $reasoning) use ($request, $model, $stream): ResponseInterface {
-                $response = $this->sendRequest($request, $model, $reasoning, $stream);
+            function (?ReasoningCandidate $reasoning) use ($request, $model): ResponseInterface {
+                $response = $this->sendRequest($request, $model, $reasoning);
                 $this->assertSuccessful($response, $this->timeoutFor($request));
 
                 return $response;
@@ -357,7 +271,6 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
         LlmRequest $request,
         ModelName $model,
         ?ReasoningCandidate $reasoning,
-        bool $stream,
     ): ResponseInterface {
         $messages = array_map(
             static fn (LlmMessage $message): array => [
@@ -376,9 +289,6 @@ final readonly class OpenAiCompatibleLlmClient implements LlmClientInterface
             'model' => $model->value,
             ...($reasoning instanceof ReasoningCandidate ? $reasoning->payload : []),
         ];
-        if ($stream) {
-            $payload['stream'] = true;
-        }
 
         try {
             return $this->httpClient->request('POST', $this->chatCompletionsUrl(), [

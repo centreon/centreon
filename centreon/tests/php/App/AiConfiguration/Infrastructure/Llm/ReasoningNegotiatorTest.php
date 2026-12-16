@@ -23,9 +23,9 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Infrastructure\Llm\ReasoningCandidate;
 use App\AiConfiguration\Infrastructure\Llm\ReasoningNegotiator;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -46,8 +46,8 @@ final class ReasoningNegotiatorTest extends TestCase
      */
     public static function provideBudgets(): iterable
     {
-        [$effortNone, $effortMinimal, $effortLow] = ReasoningCandidate::reasoningEffort();
-        [$thinkingDisabled, $thinkingBetweenTools, $effortLowAnthropic] = ReasoningCandidate::anthropicThinking();
+        [$effortNone, $effortMinimal, $effortLow] = ReasoningCandidate::reasoningEffort()->toArray();
+        [$thinkingDisabled, $thinkingBetweenTools, $effortLowAnthropic] = ReasoningCandidate::anthropicThinking()->toArray();
 
         yield 'reasoning turned off' => [2048, $effortNone, 2048];
 
@@ -73,7 +73,7 @@ final class ReasoningNegotiatorTest extends TestCase
 
     public function testOnlyTheFirstCandidatesTurnReasoningOff(): void
     {
-        foreach ([ReasoningCandidate::reasoningEffort(), ReasoningCandidate::anthropicThinking()] as $candidates) {
+        foreach ([ReasoningCandidate::reasoningEffort()->toArray(), ReasoningCandidate::anthropicThinking()->toArray()] as $candidates) {
             self::assertSame(
                 [true, false, false],
                 array_map(static fn (ReasoningCandidate $candidate): bool => $candidate->turnsReasoningOff, $candidates)
@@ -84,11 +84,11 @@ final class ReasoningNegotiatorTest extends TestCase
     public function testTheCacheKeyChangesWithTheCandidateList(): void
     {
         $cache = new ArrayAdapter();
-        $this->send($cache, ReasoningCandidate::reasoningEffort(), 'reasoning_effort: minimal');
+        $this->send($cache, array_values(ReasoningCandidate::reasoningEffort()->toArray()), 'reasoning_effort: minimal');
         self::assertSame(['reasoning_effort: none', 'reasoning_effort: minimal'], $this->sentLabels);
 
         $this->sentLabels = [];
-        $this->send($cache, ReasoningCandidate::reasoningEffort(), 'reasoning_effort: minimal');
+        $this->send($cache, array_values(ReasoningCandidate::reasoningEffort()->toArray()), 'reasoning_effort: minimal');
         self::assertSame(['reasoning_effort: minimal'], $this->sentLabels);
 
         // the remembered index 1 would still name an accepted setting: it is not used
@@ -116,7 +116,7 @@ final class ReasoningNegotiatorTest extends TestCase
     public function testARememberedValueNotMatchingTheListIsRediscoveredAndReplaced(mixed $remembered): void
     {
         $cache = new ArrayAdapter();
-        $this->send($cache, ReasoningCandidate::reasoningEffort(), 'reasoning_effort: minimal');
+        $this->send($cache, array_values(ReasoningCandidate::reasoningEffort()->toArray()), 'reasoning_effort: minimal');
         $key = array_key_first($cache->getValues());
         self::assertIsString($key);
         $item = $cache->getItem($key);
@@ -125,16 +125,23 @@ final class ReasoningNegotiatorTest extends TestCase
         $cache->save($item);
         $this->sentLabels = [];
 
-        $this->send($cache, ReasoningCandidate::reasoningEffort(), 'reasoning_effort: minimal');
+        $this->send($cache, array_values(ReasoningCandidate::reasoningEffort()->toArray()), 'reasoning_effort: minimal');
 
         self::assertSame(['reasoning_effort: none', 'reasoning_effort: minimal'], $this->sentLabels);
         self::assertSame(1, $cache->getItem($key)->get());
     }
 
+    public function testItRefusesToNegotiateWithoutCandidates(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new ReasoningNegotiator(new ArrayAdapter(), new NullLogger(), 'openai_compatible https://api.example.com', []);
+    }
+
     /**
      * Sends a request to a model that only accepts the given setting.
      *
-     * @param non-empty-list<ReasoningCandidate> $candidates
+     * @param list<ReasoningCandidate> $candidates
      *
      * @throws LlmRequestFailedException
      */

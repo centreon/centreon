@@ -23,8 +23,6 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Application\Command;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Event\AiProviderVaultPurgeRequested;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Exception\AiProviderWriteFailedException;
@@ -32,10 +30,13 @@ use App\AiConfiguration\Domain\Exception\VaultEntryHoldsNoValidTokenException;
 use App\AiConfiguration\Domain\Exception\VaultNotConfiguredException;
 use App\AiConfiguration\Domain\Exception\VaultReferenceNamesNoValidEntryException;
 use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\Event\EventBus;
 use App\Shared\Domain\VaultInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -52,6 +53,7 @@ final readonly class RevertAiProviderTokenCommandHandler
         private VaultInterface $vault,
         private AiProviderRepository $repository,
         private EventBus $eventBus,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -100,7 +102,7 @@ final readonly class RevertAiProviderTokenCommandHandler
         $this->repository->update($aiProvider);
 
         // purged once the save is committed: an entry left behind by a failed purge is harmless
-        $this->eventBus->fire(new AiProviderVaultPurgeRequested($apiToken, $command->aiProviderId));
+        $this->eventBus->fire(new AiProviderVaultPurgeRequested($apiToken, $command->aiProviderId, $this->clock->now()));
 
         return 1;
     }

@@ -28,9 +28,9 @@ use ApiPlatform\State\ProcessorInterface;
 use App\AiAssistance\Application\Command\CorrelateAlertsCommand;
 use App\AiAssistance\Application\Command\CorrelateAlertsResult;
 use App\AiAssistance\Application\Command\CorrelatedResource;
-use App\AiAssistance\Infrastructure\ApiPlatform\Dto\CorrelateAlertsInput;
-use App\AiAssistance\Infrastructure\ApiPlatform\Dto\CorrelatedResourceInput;
+use App\AiAssistance\Infrastructure\ApiPlatform\Resource\CorrelateAlertsInput;
 use App\AiAssistance\Infrastructure\ApiPlatform\Resource\CorrelateAlertsResource;
+use App\AiAssistance\Infrastructure\ApiPlatform\Resource\CorrelatedResourceInput;
 use App\Shared\Application\Command\CommandBus;
 use Webmozart\Assert\Assert;
 

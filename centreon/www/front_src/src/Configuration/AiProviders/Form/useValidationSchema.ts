@@ -6,10 +6,13 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { number, ObjectSchema, object, string } from 'yup';
 
-import { baseEndpoint } from '../../../api/endpoint';
+import { newKernelBaseEndpoint } from '../../../api/endpoint';
 import useGetDetails from '../../ConfigurationBase/api/useGetOne';
 import { formStateAtom } from '../../ConfigurationBase/atoms';
-import { aiProvidersEndpoint, aiProvidersListDecoder } from '../api';
+import {
+  aiProvidersListDecoder,
+  getAiProvidersNamedLikeEndpoint
+} from '../api';
 import { AiProviderType } from '../models';
 import {
   labelApiTokenRequiredForNewEndpoint,
@@ -74,9 +77,10 @@ export const useValidationSchema = (): {
   // the lookup runs
   const lookedUpNameRef = useRef('');
   const { fetchQuery: fetchProvidersNamedLike } = useFetchQuery({
+    baseEndpoint: newKernelBaseEndpoint,
     decoder: aiProvidersListDecoder,
     getEndpoint: () =>
-      `${baseEndpoint}${aiProvidersEndpoint}?name[lk]=${encodeURIComponent(lookedUpNameRef.current)}`,
+      getAiProvidersNamedLikeEndpoint({ name: lookedUpNameRef.current }),
     getQueryKey: () => ['aiProviderNameLookup', lookedUpNameRef.current],
     // a failed lookup does not block the form: the API rejects duplicate
     // names anyway

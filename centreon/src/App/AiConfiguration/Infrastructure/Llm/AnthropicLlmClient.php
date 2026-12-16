@@ -23,10 +23,6 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
@@ -34,6 +30,10 @@ use App\AiConfiguration\Domain\Llm\LlmModelTierEnum;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
 use App\AiConfiguration\Domain\Llm\LlmUsage;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -80,13 +80,13 @@ final readonly class AnthropicLlmClient implements LlmClientInterface
             $cache,
             $logger,
             'anthropic ' . $this->messagesUrl(),
-            ReasoningCandidate::anthropicThinking(),
+            array_values(ReasoningCandidate::anthropicThinking()->toArray()),
         );
     }
 
     public function complete(LlmRequest $request): LlmResponse
     {
-        [$response, $reasoning, $reasoningMode] = $this->send($request, stream: false);
+        [$response, $reasoning, $reasoningMode] = $this->send($request);
         $data = $this->decodeOrFail($response, $this->timeoutFor($request));
 
         if (! is_array($data['content'] ?? null)) {
@@ -119,90 +119,6 @@ final readonly class AnthropicLlmClient implements LlmClientInterface
             reasoning: $reasoning?->label,
             maxTokens: ReasoningNegotiator::maxTokensFor($request->maxTokens, $reasoning),
             reasoningMode: $reasoningMode,
-        );
-    }
-
-    public function stream(LlmRequest $request): \Generator
-    {
-        $timeout = $this->timeoutFor($request);
-        // a rejected reasoning setting comes with the status, before any chunk
-        [$response, $reasoning, $reasoningMode] = $this->send($request, stream: true);
-
-        $parser = new ServerSentEventParser();
-        $thinkBlockFilter = new ThinkBlockFilter();
-        $content = '';
-        $model = '';
-        $inputTokens = 0;
-        $outputTokens = 0;
-        $stopReason = null;
-
-        try {
-            foreach ($this->httpClient->stream($response) as $chunk) {
-                foreach ($parser->push($chunk->getContent()) as $payload) {
-                    try {
-                        $event = ProviderPayload::array(json_decode($payload, true, 512, \JSON_THROW_ON_ERROR));
-                    } catch (\JsonException) {
-                        // a malformed event is skipped
-                        $event = [];
-                    }
-                    $delta = ProviderPayload::array($event['delta'] ?? null);
-
-                    switch ($event['type'] ?? null) {
-                        case 'message_start':
-                            $message = ProviderPayload::array($event['message'] ?? null);
-                            $usage = ProviderPayload::array($message['usage'] ?? null);
-                            $model = ProviderPayload::string($message['model'] ?? null) ?? $model;
-                            if (isset($usage['input_tokens'])) {
-                                $inputTokens = ProviderPayload::tokenCount($usage['input_tokens']);
-                            }
-                            break;
-                        case 'content_block_delta':
-                            // thinking_delta and signature_delta carry the reasoning, not the answer
-                            $text = ($delta['type'] ?? null) === 'text_delta'
-                                ? $thinkBlockFilter->push(ProviderPayload::string($delta['text'] ?? null) ?? '')
-                                : '';
-                            if ($text !== '') {
-                                $content .= $text;
-
-                                yield $text;
-                            }
-                            break;
-                        case 'message_delta':
-                            $usage = ProviderPayload::array($event['usage'] ?? null);
-                            if (isset($usage['output_tokens'])) {
-                                $outputTokens = ProviderPayload::tokenCount($usage['output_tokens']);
-                            }
-                            $stopReason = ProviderPayload::string($delta['stop_reason'] ?? null) ?? $stopReason;
-                            break;
-                        case 'error':
-                            throw LlmRequestFailedException::fromInvalidResponse(
-                                ProviderPayload::errorMessage($event, $this->apiToken) ?? 'unknown streaming error'
-                            );
-                    }
-                }
-            }
-        } catch (TimeoutExceptionInterface $exception) {
-            throw LlmRequestFailedException::fromTimeout($timeout, $exception);
-        } catch (TransportExceptionInterface $exception) {
-            throw LlmRequestFailedException::fromTransportError($exception->getMessage(), $exception);
-        }
-
-        $text = $thinkBlockFilter->finish();
-        if ($text !== '') {
-            $content .= $text;
-
-            yield $text;
-        }
-
-        return new LlmResponse(
-            $content,
-            $model,
-            new LlmUsage($inputTokens, $outputTokens),
-            $stopReason === 'max_tokens',
-            $this->refusalOf($stopReason),
-            $reasoning?->label,
-            ReasoningNegotiator::maxTokensFor($request->maxTokens, $reasoning),
-            $reasoningMode,
         );
     }
 
@@ -273,7 +189,7 @@ final readonly class AnthropicLlmClient implements LlmClientInterface
      *                                                                              was sent with, and
      *                                                                              the mode of the model
      */
-    private function send(LlmRequest $request, bool $stream): array
+    private function send(LlmRequest $request): array
     {
         $model = $request->model ?? $this->resolveTierModel($request->tier);
         $mode = $this->resolveReasoning($request, $model);
@@ -281,8 +197,8 @@ final readonly class AnthropicLlmClient implements LlmClientInterface
         [$response, $reasoning] = $this->reasoningNegotiator->send(
             $model,
             $mode,
-            function (?ReasoningCandidate $reasoning) use ($request, $model, $stream): ResponseInterface {
-                $response = $this->sendRequest($request, $model, $reasoning, $stream);
+            function (?ReasoningCandidate $reasoning) use ($request, $model): ResponseInterface {
+                $response = $this->sendRequest($request, $model, $reasoning);
                 $this->assertSuccessful($response, $this->timeoutFor($request));
 
                 return $response;
@@ -299,7 +215,6 @@ final readonly class AnthropicLlmClient implements LlmClientInterface
         LlmRequest $request,
         ModelName $model,
         ?ReasoningCandidate $reasoning,
-        bool $stream,
     ): ResponseInterface {
         $payload = [
             'max_tokens' => ReasoningNegotiator::maxTokensFor($request->maxTokens, $reasoning),
@@ -315,9 +230,6 @@ final readonly class AnthropicLlmClient implements LlmClientInterface
         ];
         if ($request->systemPrompt !== null) {
             $payload['system'] = $request->systemPrompt;
-        }
-        if ($stream) {
-            $payload['stream'] = true;
         }
 
         try {

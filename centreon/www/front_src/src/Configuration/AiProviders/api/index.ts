@@ -12,6 +12,8 @@ export {
   aiProvidersEndpoint,
   discoverModelsEndpoint,
   getAiProviderEndpoint,
+  getAiProvidersCountEndpoint,
+  getAiProvidersNamedLikeEndpoint,
   modelPricesEndpoint,
   testConnectionEndpoint
 } from './endpoints';

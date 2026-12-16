@@ -23,21 +23,22 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Dbal;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Exception\AiProviderWriteFailedException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
+use App\AiConfiguration\Infrastructure\Dbal\AiProviderTransformer;
 use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderRepository;
-use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderTransformer;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\AbstractException;
 use Doctrine\DBAL\Driver\PDO\SQLite\Driver as SqliteDriver;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\DeadlockException;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * The write fails for a reason other than a unique key (here the table is missing from an in-memory
@@ -52,7 +53,7 @@ final class DbalAiProviderRepositoryWriteFailureTest extends TestCase
     protected function setUp(): void
     {
         $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        $this->repository = new DbalAiProviderRepository($connection, new DbalAiProviderTransformer());
+        $this->repository = new DbalAiProviderRepository($connection, new AiProviderTransformer(), new MockClock());
     }
 
     public function testAFailedInsertThrowsAGenericExceptionWithoutThePreviousOne(): void
@@ -79,10 +80,43 @@ final class DbalAiProviderRepositoryWriteFailureTest extends TestCase
         }
     }
 
+    public function testTheTimestampsComeFromTheClock(): void
+    {
+        $connection = new class (['memory' => true], new SqliteDriver()) extends Connection {
+            /** @var list<array<mixed>> */
+            public array $sentParameters = [];
+
+            public function executeStatement(string $sql, array $params = [], array $types = []): int
+            {
+                $this->sentParameters[] = $params;
+
+                return 1;
+            }
+
+            public function lastInsertId(): int
+            {
+                return 1;
+            }
+        };
+        $clock = new MockClock('2026-03-15 12:00:00');
+        $repository = new DbalAiProviderRepository($connection, new AiProviderTransformer(), $clock);
+        $expected = $clock->now()->getTimestamp();
+
+        $repository->add($this->newAiProvider(null));
+        $clock->sleep(60);
+        $repository->update($this->newAiProvider(new AiProviderId(7)));
+
+        [$insert, $update] = $connection->sentParameters;
+        self::assertSame($expected, $insert['created_at']);
+        self::assertSame($expected, $insert['updated_at']);
+        self::assertArrayNotHasKey('created_at', $update);
+        self::assertSame($expected + 60, $update['updated_at']);
+    }
+
     public function testADeadlockOnInsertIsLetThroughUnchanged(): void
     {
         $deadlock = $this->deadlock();
-        $repository = new DbalAiProviderRepository($this->failingConnection($deadlock), new DbalAiProviderTransformer());
+        $repository = new DbalAiProviderRepository($this->failingConnection($deadlock), new AiProviderTransformer(), new MockClock());
 
         $this->expectExceptionObject($deadlock);
 
@@ -92,7 +126,7 @@ final class DbalAiProviderRepositoryWriteFailureTest extends TestCase
     public function testADeadlockOnUpdateIsLetThroughUnchanged(): void
     {
         $deadlock = $this->deadlock();
-        $repository = new DbalAiProviderRepository($this->failingConnection($deadlock), new DbalAiProviderTransformer());
+        $repository = new DbalAiProviderRepository($this->failingConnection($deadlock), new AiProviderTransformer(), new MockClock());
 
         $this->expectExceptionObject($deadlock);
 

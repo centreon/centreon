@@ -23,16 +23,16 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Double;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
-use App\AiConfiguration\Domain\Repository\AiProviderTokenStorage;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Repository\AiProviderTokenStorageInterface;
 
 /**
  * Marks persisted tokens with a prefix so tests can verify the storage was used. The result is a
  * vault reference, as the real storage returns with the vault on.
  */
-final class FakeAiProviderTokenStorage implements AiProviderTokenStorage
+final class FakeAiProviderTokenStorage implements AiProviderTokenStorageInterface
 {
     public const STORED_PREFIX = 'secret::vault::configuration/aiProviders/fake::';
 

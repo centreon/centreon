@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\ApiPlatform;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\Billing;
+use App\AiConfiguration\Domain\Model\AiProvider\Billing;
 use App\AiConfiguration\Infrastructure\ApiPlatform\AiProvider\BillingInput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
