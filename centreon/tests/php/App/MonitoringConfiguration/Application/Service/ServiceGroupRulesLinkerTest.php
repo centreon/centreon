@@ -176,13 +176,56 @@ final class ServiceGroupRulesLinkerTest extends TestCase
     public function testAFilterOnServiceGroupsAtAChildLevelCountsToo(): void
     {
         $datasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_1');
-        $this->datasets->seedFilter($datasetId, 'hostgroup', '1');
-        $filterId = $this->datasets->seedFilter($datasetId, 'servicegroup', '3');
+        $parentFilterId = $this->datasets->seedFilter($datasetId, 'hostgroup', '1');
+        $filterId = $this->datasets->seedFilter($datasetId, 'servicegroup', '3', parentId: $parentFilterId);
 
         $this->link([self::RULE_ID]);
 
         self::assertSame('3,7', $this->datasets->filters[$filterId]['resourceIds']);
         self::assertSame([[$datasetId, self::GROUP_ID]], $this->datasets->serviceGroupLinks);
+    }
+
+    /**
+     * @return iterable<string, array{string, ?string}>
+     */
+    public static function provideNarrowedServiceGroupFilters(): iterable
+    {
+        yield 'narrowed to services' => ['service', '3'];
+
+        yield 'every service group narrowed to services' => ['service', ''];
+
+        yield 'narrowed to service categories' => ['service_category', '3'];
+    }
+
+    #[DataProvider('provideNarrowedServiceGroupFilters')]
+    public function testAServiceGroupFilterWithAFilterUnderItIsNotJoined(string $childType, ?string $stored): void
+    {
+        $datasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_1');
+        $filterId = $this->datasets->seedFilter($datasetId, 'servicegroup', $stored);
+        $this->datasets->seedFilter($datasetId, $childType, '10', parentId: $filterId);
+
+        $this->link([self::RULE_ID]);
+
+        $newDatasetId = $datasetId + 1;
+        self::assertSame($stored, $this->datasets->filters[$filterId]['resourceIds']);
+        self::assertSame([[$newDatasetId, self::GROUP_ID]], $this->datasets->serviceGroupLinks);
+        self::assertSame(['name' => 'dataset_for_rule_5_2', 'ruleId' => self::RULE_ID], $this->datasets->datasets[$newDatasetId] ?? null);
+    }
+
+    public function testTheGroupJoinsAnOlderServiceGroupFilterWhenTheHighestOneHasAFilterUnderIt(): void
+    {
+        $olderDatasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_1');
+        $olderFilterId = $this->datasets->seedFilter($olderDatasetId, 'servicegroup', '4');
+        $datasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_2');
+        $filterId = $this->datasets->seedFilter($datasetId, 'servicegroup', '3');
+        $this->datasets->seedFilter($datasetId, 'service', '10', parentId: $filterId);
+
+        $this->link([self::RULE_ID]);
+
+        self::assertSame([[$olderDatasetId, self::GROUP_ID]], $this->datasets->serviceGroupLinks);
+        self::assertSame('4,7', $this->datasets->filters[$olderFilterId]['resourceIds']);
+        self::assertSame('3', $this->datasets->filters[$filterId]['resourceIds']);
+        self::assertCount(2, $this->datasets->datasets);
     }
 
     /**
@@ -213,7 +256,7 @@ final class ServiceGroupRulesLinkerTest extends TestCase
         self::assertSame(['name' => $expectedName, 'ruleId' => self::RULE_ID], $this->datasets->datasets[$newDatasetId] ?? null);
         self::assertSame([[$newDatasetId, self::GROUP_ID]], $this->datasets->serviceGroupLinks);
         self::assertSame(
-            [['datasetId' => $newDatasetId, 'ruleId' => self::RULE_ID, 'type' => 'servicegroup', 'resourceIds' => '7']],
+            [['datasetId' => $newDatasetId, 'ruleId' => self::RULE_ID, 'type' => 'servicegroup', 'resourceIds' => '7', 'parentId' => null]],
             array_values(array_filter($this->datasets->filters, static fn (array $filter): bool => $filter['datasetId'] === $newDatasetId)),
         );
     }
