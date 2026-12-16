@@ -58,10 +58,12 @@ export default () => {
       expect(screen.getByText('generic-service-custom')).toBeVisible();
       expect(screen.getByText('Generic service')).toBeVisible();
       expect(screen.getByText('OS-Linux-SNMP-cpu-custom')).toBeVisible();
-      expect(screen.getByTestId('service-template-link_4')).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: 'OS-Linux-SNMP-cpu' })
+      ).toBeVisible();
       // The image replaces its placeholder once loaded.
       await waitFor(() => {
-        expect(screen.getByTestId('centreon.png')).toHaveAttribute(
+        expect(screen.getByAltText('centreon.png')).toHaveAttribute(
           'src',
           serviceTemplateIcon
         );
