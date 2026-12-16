@@ -25,6 +25,7 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Double;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostState;
+use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceMacro;
@@ -103,6 +104,12 @@ final class FakeServiceRepository implements ServiceRepository
 
     /** Thrown by update(), to stand for a failure after the vault was written. */
     public ?\Throwable $updateThrows = null;
+
+    /** @var list<array{hostId: int, serviceId: int}> pairs {@see findVisiblePairs()} hides from an actor whose access is restricted */
+    public array $hiddenPairs = [];
+
+    /** @var array<int, string> names indexed by service id, what {@see findStoredNamesByIds()} knows */
+    public array $names = [];
 
     public function add(Service $service): void
     {
@@ -327,5 +334,36 @@ final class FakeServiceRepository implements ServiceRepository
     public function updateActivationStatus(ServiceId $id, bool $activated): void
     {
         $this->activationUpdates[] = ['id' => $id->value, 'activated' => $activated];
+    }
+
+    public function findVisiblePairs(Collection $pairs, ActingUser $actor): Collection
+    {
+        if ($actor->hasUnrestrictedResourceAccess()) {
+            return $pairs;
+        }
+
+        return new Collection(
+            array_values(array_filter(
+                $pairs->toArray(),
+                fn (HostServicePair $pair): bool => ! in_array(
+                    ['hostId' => $pair->hostId->value, 'serviceId' => $pair->serviceId->value],
+                    $this->hiddenPairs,
+                    true,
+                ),
+            )),
+            HostServicePair::class,
+        );
+    }
+
+    public function findStoredNamesByIds(Collection $ids): array
+    {
+        $names = [];
+        foreach ($ids as $id) {
+            if (isset($this->names[$id->value])) {
+                $names[$id->value] = $this->names[$id->value];
+            }
+        }
+
+        return $names;
     }
 }
