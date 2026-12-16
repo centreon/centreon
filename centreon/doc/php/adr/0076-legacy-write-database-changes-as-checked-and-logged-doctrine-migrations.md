@@ -6,7 +6,7 @@
 
 ## Context
 
-Database changes ship as `www/install/php/Update-<version>.php` scripts and `Update-DB-*.sql` / `Update-CSTG-*.sql` files, and as `upgrade/<version>/` scripts for modules. A PHP script runs whole once per version, an SQL file resumes per query, none can be reverted, and the tracing of a script depends on the author calling `LoggerUpgrade` ([logging guide](../guide/logging.md#13-writing-upgrade-scripts-update-php)).
+Database changes ship as `www/install/php/Update-<version>.php` scripts and `Update-DB-*.sql` / `Update-CSTG-*.sql` files, and as `upgrade/<version>/` scripts for modules. A PHP script runs whole once per version, an SQL file resumes per query, none can be reverted, and the tracing of a script depends on the author calling `LoggerUpgrade` ([logging guide](../guide/logging.md#upgrade-scripts)).
 
 The upgrade engine runs on `doctrine/migrations`. It records each migration once executed, resumes after a failure, and reverts on demand. Doctrine alone accepts any class, runs DDL inside transactions that MySQL silently commits, and writes no platform context to the logs.
 
