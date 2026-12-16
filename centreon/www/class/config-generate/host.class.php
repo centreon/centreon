@@ -186,6 +186,7 @@ class Host extends AbstractHost
         $loadHostsByBatch = is_null($this->hosts);
         if ($loadHostsByBatch) {
             $this->loadHostNames((int) $pollerId);
+            $this->orderParentsFirst((int) $pollerId);
         }
 
         $serviceInstance = Service::getInstance($this->dependencyInjector);
@@ -655,6 +656,63 @@ class Host extends AbstractHost
     }
 
     /**
+     * Put each host after its parents, so that the batch of a parent is loaded before or with the batch
+     * of its children: a parent deleted during the export is then dropped before any child is written
+     * with it, instead of leaving a child that refers to a host missing from the configuration.
+     * Hosts keep their order otherwise. Parents on another poller are not written, so they do not
+     * count; a cycle of parents, which Engine refuses anyway, is cut where it is met.
+     *
+     * @throws Throwable
+     */
+    private function orderParentsFirst(int $pollerId): void
+    {
+        $parentIdsByHostId = [];
+        $links = $this->backend_instance->db->iterateNumeric(
+            <<<'SQL'
+                SELECT hhr.host_host_id, hhr.host_parent_hp_id
+                FROM host_hostparent_relation hhr
+                INNER JOIN ns_host_relation nhr ON nhr.host_host_id = hhr.host_host_id
+                WHERE nhr.nagios_server_id = :pollerId
+                ORDER BY hhr.host_host_id, hhr.host_parent_hp_id
+                SQL,
+            QueryParameters::create([QueryParameter::int('pollerId', $pollerId)])
+        );
+        foreach ($links as [$hostId, $parentId]) {
+            if (isset($this->hosts[$hostId], $this->hosts[$parentId])) {
+                $parentIdsByHostId[(int) $hostId][] = (int) $parentId;
+            }
+        }
+        if ($parentIdsByHostId === []) {
+            return;
+        }
+
+        $orderedHosts = [];
+        $visitedHostIds = [];
+        foreach (array_keys($this->hosts) as $firstHostId) {
+            // Depth-first, without recursion: a long chain of parents must not hit the call depth limit.
+            $pendingHostIds = [$firstHostId];
+            while ($pendingHostIds !== []) {
+                $hostId = end($pendingHostIds);
+                if (! isset($visitedHostIds[$hostId])) {
+                    $visitedHostIds[$hostId] = true;
+                    foreach (array_reverse($parentIdsByHostId[$hostId] ?? []) as $parentId) {
+                        if (! isset($visitedHostIds[$parentId])) {
+                            $pendingHostIds[] = $parentId;
+                        }
+                    }
+
+                    continue;
+                }
+                array_pop($pendingHostIds);
+                if (! isset($orderedHosts[$hostId])) {
+                    $orderedHosts[$hostId] = $this->hosts[$hostId];
+                }
+            }
+        }
+        $this->hosts = $orderedHosts;
+    }
+
+    /**
      * The host and its services are written: free the memory held by the rest of its row.
      */
     private function releaseWrittenHost(int $hostId): void
@@ -666,7 +724,8 @@ class Host extends AbstractHost
      * Replace the ID and name loaded by loadHostNames() with the whole row of each host of a batch.
      * The hosts and names of the poller stay those read by loadHostNames(), as parents already
      * written in earlier batches refer to them: a host disabled, moved or renamed since then is
-     * still exported as it was, and only a deleted host is dropped.
+     * still exported as it was, and only a deleted host is dropped (before any of its children is
+     * written, see orderParentsFirst()).
      *
      * @param list<int> $hostIds
      *
