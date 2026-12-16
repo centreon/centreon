@@ -1,12 +1,10 @@
-import { isNil } from 'ramda';
 import { useTranslation } from 'react-i18next';
 
 import { labelCentreonLogo } from '../translatedLabels';
 
 interface Props {
   isMiniLogo: boolean;
-  /** Without it, the logo is only an image. */
-  onClick?: () => void;
+  onClick: () => void;
 }
 
 // The official logo provided by the UX team: glyph, wordmark and tagline. The
@@ -44,14 +42,6 @@ const Logo = ({ onClick, isMiniLogo }: Props): JSX.Element => {
       )}
     </svg>
   );
-
-  if (isNil(onClick)) {
-    return (
-      <span aria-label={t(labelCentreonLogo)} className={className} role="img">
-        {image}
-      </span>
-    );
-  }
 
   return (
     <button
