@@ -22,7 +22,7 @@ interface UseExplainResourceState {
   isMutating: boolean;
 }
 
-const useExplainResource = (): UseExplainResourceState => {
+export const useExplainResource = (): UseExplainResourceState => {
   const { call, isMutating } = useAiCall<
     ExplainResourcePayload,
     ExplainResourceResult
@@ -48,5 +48,3 @@ const useExplainResource = (): UseExplainResourceState => {
 
   return { explain, isMutating };
 };
-
-export default useExplainResource;

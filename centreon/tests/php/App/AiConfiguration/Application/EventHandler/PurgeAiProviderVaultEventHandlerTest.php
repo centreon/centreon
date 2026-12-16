@@ -24,9 +24,9 @@ declare(strict_types=1);
 namespace Tests\App\AiConfiguration\Application\EventHandler;
 
 use App\AiConfiguration\Application\EventHandler\PurgeAiProviderVaultEventHandler;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Event\AiProviderVaultPurgeRequested;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use PHPUnit\Framework\TestCase;
 use Tests\App\AiConfiguration\Infrastructure\Double\SpyAiProviderVaultPurger;
 
@@ -39,6 +39,7 @@ final class PurgeAiProviderVaultEventHandlerTest extends TestCase
         (new PurgeAiProviderVaultEventHandler($purger))(new AiProviderVaultPurgeRequested(
             new StoredApiToken('secret::vault::configuration/aiProviders/abc-123::_AI_API_TOKEN'),
             new AiProviderId(7),
+            new \DateTimeImmutable('2026-03-15 12:00:00'),
         ));
 
         self::assertSame(

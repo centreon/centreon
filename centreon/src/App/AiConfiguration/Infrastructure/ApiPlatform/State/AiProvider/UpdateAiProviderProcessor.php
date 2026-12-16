@@ -27,15 +27,15 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\AiConfiguration\Application\Command\UpdatableAiProviderFieldEnum;
 use App\AiConfiguration\Application\Command\UpdateAiProviderCommand;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderDescription;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderDescription;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use App\AiConfiguration\Infrastructure\ApiPlatform\AiProvider\SentAiProviderFields;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderResource;
 use App\Security\Infrastructure\Security\CredentialUser;
@@ -57,7 +57,7 @@ final readonly class UpdateAiProviderProcessor implements ProcessorInterface
      */
     public function __construct(
         private CommandBus $commandBus,
-        #[Autowire(service: ResourceAiProviderTransformer::class)]
+        #[Autowire(service: AiProviderResourceTransformer::class)]
         private TransformerInterface $transformer,
         private Security $security,
     ) {
@@ -86,7 +86,7 @@ final readonly class UpdateAiProviderProcessor implements ProcessorInterface
         // an endpoint the body leaves out, or sends back unchanged, is not refused here: a stored one a later
         // rule rejects must not block other changes (retarget() decides)
         $endpointUrl = new EndpointUrl($previousData->endpointUrl);
-        if (\in_array(UpdatableAiProviderFieldEnum::EndpointUrl, $sentFields, true)) {
+        if ($sentFields->contains(UpdatableAiProviderFieldEnum::EndpointUrl)) {
             try {
                 $endpointUrl = $type->resolveEndpoint($data->endpointUrl);
             } catch (InvalidAiProviderConfigurationException $exception) {
@@ -109,7 +109,7 @@ final readonly class UpdateAiProviderProcessor implements ProcessorInterface
             removeApiToken: $data->removeApiToken,
             // $data is a copy read before the transaction: the handler takes the fields the body
             // leaves out from the stored provider
-            sentFields: $sentFields,
+            sentFields: array_values($sentFields->toArray()),
         );
 
         $aiProvider = $this->commandBus->execute($command);

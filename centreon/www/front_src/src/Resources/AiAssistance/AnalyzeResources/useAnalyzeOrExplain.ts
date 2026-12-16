@@ -1,11 +1,11 @@
 import { ResourceDetails } from '../../Details/models';
 import { Resource } from '../../models';
-import useExplainResource from '../ExplainResource/useExplainResource';
+import { useExplainResource } from '../ExplainResource/useExplainResource';
 import { AiResult } from '../models';
 
 // The resource is explained. Resolves to null when the call failed (the
 // error snackbar already says why).
-const useAnalyzeOrExplain = (): ((
+export const useAnalyzeOrExplain = (): ((
   resources: Array<Resource>
 ) => Promise<AiResult | null>) => {
   const { explain } = useExplainResource();
@@ -20,5 +20,3 @@ const useAnalyzeOrExplain = (): ((
         }
     );
 };
-
-export default useAnalyzeOrExplain;

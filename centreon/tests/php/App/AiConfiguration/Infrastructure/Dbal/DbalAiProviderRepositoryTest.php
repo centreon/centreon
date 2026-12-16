@@ -23,25 +23,26 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Dbal;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderDescription;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Exception\AiProviderActivationConflictException;
 use App\AiConfiguration\Domain\Exception\AiProviderAlreadyExistsException;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderDescription;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Repository\Criteria\AiProviderCriteria;
+use App\AiConfiguration\Infrastructure\Dbal\AiProviderTransformer;
 use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderRepository;
-use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderTransformer;
 use App\Shared\Domain\Repository\Pagination;
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Logging\Middleware;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\MockClock;
 use Tests\App\AiConfiguration\Infrastructure\Double\RecordingLogger;
 
 final class DbalAiProviderRepositoryTest extends KernelTestCase
@@ -92,9 +93,9 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
         /** @var Connection $connection */
         $connection = self::getContainer()->get('doctrine.dbal.default_connection');
         $logged = DriverManager::getConnection($connection->getParams(), $configuration);
-        /** @var DbalAiProviderTransformer $transformer */
-        $transformer = self::getContainer()->get(DbalAiProviderTransformer::class);
-        $repository = new DbalAiProviderRepository($logged, $transformer);
+        /** @var AiProviderTransformer $transformer */
+        $transformer = self::getContainer()->get(AiProviderTransformer::class);
+        $repository = new DbalAiProviderRepository($logged, $transformer, new MockClock());
 
         $repository->findActivated();
         $repository->findActivatedForUpdate();
@@ -311,6 +312,24 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
         $criteria = new AiProviderCriteria()->withPagination(new Pagination(1, 1))->withSort('name', 'ASC');
         $paginated = $this->repository->findAll($criteria);
         self::assertCount(1, $paginated);
+    }
+
+    public function testFindAllWithSeveralTypes(): void
+    {
+        $this->repository->add($this->newAiProvider('Anthropic production'));
+        $this->repository->add($this->newAiProvider('Mistral fallback', type: AiProviderTypeEnum::Mistral));
+        $this->repository->add($this->newAiProvider('Gemini lab', type: AiProviderTypeEnum::Google));
+
+        $criteria = new AiProviderCriteria()
+            ->withType(AiProviderTypeEnum::Anthropic->value)
+            ->withType(AiProviderTypeEnum::Mistral->value);
+        $names = array_map(
+            static fn (AiProvider $aiProvider): string => $aiProvider->name()->value,
+            iterator_to_array($this->repository->findAll($criteria), false),
+        );
+
+        sort($names);
+        self::assertSame(['Anthropic production', 'Mistral fallback'], $names);
     }
 
     private function newAiProvider(

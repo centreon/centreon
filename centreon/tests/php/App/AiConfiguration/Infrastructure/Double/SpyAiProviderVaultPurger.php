@@ -24,8 +24,8 @@ declare(strict_types=1);
 namespace Tests\App\AiConfiguration\Infrastructure\Double;
 
 use App\AiConfiguration\Application\AiProviderVaultPurgerInterface;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 
 final class SpyAiProviderVaultPurger implements AiProviderVaultPurgerInterface
 {

@@ -25,7 +25,7 @@ namespace Tests\App\AiAssistance\Infrastructure\ApiPlatform\State;
 
 final class ExplainResourceProcessorTest extends AiAssistanceApiTestCase
 {
-    private const ENDPOINT = '/api/latest/ai/resource-explanation';
+    private const ENDPOINT = '/api/ai/resource-explanation';
     private const PAYLOAD = [
         'name' => 'Ping',
         'resource_type' => 'service',
@@ -70,7 +70,7 @@ final class ExplainResourceProcessorTest extends AiAssistanceApiTestCase
         self::assertResponseStatusCodeSame(502);
     }
 
-    public function testMissingNameReturns400(): void
+    public function testMissingNameReturns422(): void
     {
         $this->login();
 
@@ -79,6 +79,6 @@ final class ExplainResourceProcessorTest extends AiAssistanceApiTestCase
 
         $this->request('POST', self::ENDPOINT, ['json' => $payload]);
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseStatusCodeSame(422);
     }
 }

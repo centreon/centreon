@@ -62,8 +62,14 @@ final readonly class ExplainResourceCommand
         if ($performanceData !== null) {
             Assert::maxLength($performanceData, 10000, 'The performance data is too long.');
         }
+        if ($duration !== null) {
+            Assert::maxLength($duration, 255);
+        }
         if ($tries !== null) {
             Assert::maxLength($tries, 50);
+        }
+        if ($parentName !== null) {
+            Assert::maxLength($parentName, 255);
         }
     }
 }

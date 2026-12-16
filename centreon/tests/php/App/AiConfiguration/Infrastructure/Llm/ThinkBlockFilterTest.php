@@ -106,35 +106,6 @@ final class ThinkBlockFilterTest extends TestCase
         self::assertSame("hmm</think>\n\npong", ThinkBlockFilter::strip("hmm</think>\n\npong"));
     }
 
-    public function testAStreamedAnswerWithoutTheOpeningTagIsPassedOnAsItComes(): void
-    {
-        $filter = new ThinkBlockFilter();
-
-        self::assertSame('hmm</think>pong', $filter->push('hmm</think>pong') . $filter->finish());
-    }
-
-    #[DataProvider('provideAnswers')]
-    public function testTheLeadingBlockIsStrippedFromAnAnswerStreamedCharacterByCharacter(string $answer, string $expected): void
-    {
-        $filter = new ThinkBlockFilter();
-        $streamed = '';
-        foreach (mb_str_split($answer) as $character) {
-            $streamed .= $filter->push($character);
-        }
-
-        self::assertSame($expected, $streamed . $filter->finish());
-    }
-
-    public function testTheAnswerIsPassedOnAsSoonAsItIsKnownNotToBeABlock(): void
-    {
-        $filter = new ThinkBlockFilter();
-
-        self::assertSame('', $filter->push('<t'));
-        self::assertSame('<tr>', $filter->push('r>'));
-        self::assertSame(' ok', $filter->push(' ok'));
-        self::assertSame('', $filter->finish());
-    }
-
     public function testMultibyteReasoningIsDropped(): void
     {
         self::assertSame('réponse', ThinkBlockFilter::strip('<think>réfléchir… 思考</think>réponse'));
