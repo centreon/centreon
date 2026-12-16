@@ -63,9 +63,9 @@ Describe the change in `getDescription()`, pass one statement per `addSql()` cal
 which `down()` calls. `$schema` is read only: a migration changing it fails, as Doctrine would run the SQL of the
 change out of reach of these checks.
 
-The rules the engine cannot check (released migrations, base SQL, module scripts, secrets) are in the
-[upgrade guide](../doc/php/guide/upgrade.md). The engine logs each set and each migration to
-`<APP_ENV>.upgrade.log`, in the Centreon log directory, like the legacy scripts.
+The rules of shipping a migration (release, fixes, base SQL, module scripts, secrets) are in the [upgrade
+guide](../doc/php/guide/upgrade.md). The engine logs each set and each migration to `<APP_ENV>.upgrade.log`, in the
+Centreon log directory, like the legacy scripts.
 
 ## Operating
 
@@ -85,9 +85,6 @@ bin/console.new centreon:migrations:rollback <version|prev|first> (--set=realtim
 - A failing migration stops the run: a `DmlMigration` leaves nothing behind, the migrations executed before it stay
   applied, and the next run resumes there. A module left with pending migrations is reported as outdated, even at its
   installed version.
-- Each run opens its own connection, with the parameters of the DoctrineBundle one without its `server_version`: DBAL
-  detects the actual server (MySQL or MariaDB), which the schema introspection of Doctrine and of the migrations
-  relies on. The DoctrineBundle connections declare `DATABASE_SERVER_VERSION`, a MariaDB server by default.
 - A rollback is explicit and per set: it reverts the executed migrations versioned after the given one (as `status -v`
   lists it, or its timestamp), whatever order they ran in, after listing them for confirmation (skipped with
   `--no-interaction`). It changes neither `informations.version`, nor `mod_release`, nor the code. The legacy scripts
@@ -97,11 +94,7 @@ bin/console.new centreon:migrations:rollback <version|prev|first> (--set=realtim
 
 - A module set targets the `centreon` database only: a module owning tables in `centreon_storage` cannot change
   them through migrations yet.
-- Migrations run behind web requests (wizard, Extension Manager): a long change on a large table can hit the web
-  server timeout. The console has none.
-- A module set only takes its own lock, as the platform update upgrades the modules while holding the update one: the
-  console can migrate a module while the platform is being updated. The Extension Manager takes the update lock, and
-  refuses after a minute. The wizard holds the update lock per request only.
+- Web timeouts and concurrent upgrades: see the pitfalls of the [upgrade guide](../doc/php/guide/upgrade.md#pitfalls).
 - After a doctrine/migrations upgrade changing its metadata table, `status` and `rollback` fail until `migrate`
   syncs the table.
 - A migration statement holds no semicolon outside its literals and comments: a trigger, procedure, function or event

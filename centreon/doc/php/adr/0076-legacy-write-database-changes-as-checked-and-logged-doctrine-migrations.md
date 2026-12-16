@@ -6,7 +6,7 @@
 
 ## Context
 
-Database changes ship as `www/install/php/Update-<version>.php` scripts, and as `upgrade.sql` files for modules. A PHP script runs whole once per version, an SQL file resumes per query, none can be reverted, and the tracing of a script depends on the author calling `LoggerUpgrade` ([logging guide](../guide/logging.md#13-writing-upgrade-scripts-update-php)).
+Database changes ship as `www/install/php/Update-<version>.php` scripts and `Update-DB-*.sql` / `Update-CSTG-*.sql` files, and as `upgrade/<version>/` scripts for modules. A PHP script runs whole once per version, an SQL file resumes per query, none can be reverted, and the tracing of a script depends on the author calling `LoggerUpgrade` ([logging guide](../guide/logging.md#13-writing-upgrade-scripts-update-php)).
 
 The upgrade engine runs on `doctrine/migrations`. It records each migration once executed, resumes after a failure, and reverts on demand. Doctrine alone accepts any class, runs DDL inside transactions that MySQL silently commits, and writes no platform context to the logs.
 
@@ -31,7 +31,7 @@ Every new schema or data change is a **Doctrine migration of the upgrade engine*
 - The upgrade log reads as one with the legacy scripts: the lines of a set carry `event`, `status`, `version` and `step`.
   - Each set runs as an upgrade step (`migrations:realtime`, `migrations_rollback:configuration`), logged through `UpgradeLoggerInterface` as `upgrade.step`, `upgrade.step_completed` (with `duration_ms`) or `upgrade.step_failure`.
   - Each Doctrine log line becomes an `upgrade.migration` line of that step, the description and duration of a migration included.
-- The engine runs on a dedicated connection, on which DBAL detects the actual server ([README](../../../migrations/README.md#operating)).
+- The engine runs on a dedicated connection, without `server_version` nor the primary/replica split: DBAL detects the actual server (MySQL or MariaDB), which the schema introspection relies on. The DoctrineBundle connections declare `DATABASE_SERVER_VERSION`, a MariaDB server by default.
 - A failed write to the upgrade log never fails an upgrade, as with `LoggerUpgrade`. The file is group-writable (`0664`).
 - Idempotency, revert scripts and the relevance of the traced decisions are checked in review only.
 - The usage details live in [`migrations/README.md`](../../../migrations/README.md).
@@ -39,7 +39,7 @@ Every new schema or data change is a **Doctrine migration of the upgrade engine*
 ## When to Amend
 
 - Doctrine migrations gain native per-statement transaction handling on MySQL and MariaDB, making the DDL/DML split unnecessary.
-- The DoctrineBundle connections declare the actual server version, making the dedicated connection unnecessary.
+- The DoctrineBundle connections declare the actual server version, making the detection on the dedicated connection unnecessary.
 - The upgrade log moves to another sink or format, such as structured JSON shipped to a central platform.
 
 ## Relates to
