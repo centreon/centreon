@@ -23,11 +23,12 @@ declare(strict_types=1);
 
 namespace Centreon\Infrastructure\MonitoringServer\Repository;
 
+use Adaptation\Log\Enum\LogChannelEnum;
+use Adaptation\Log\Logger;
 use Centreon\Domain\Authentication\Exception\AuthenticationException;
 use Centreon\Domain\Common\Assertion\Assertion;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Centreon\Domain\Exception\TimeoutException;
-use Centreon\Domain\Log\LoggerTrait;
 use Centreon\Domain\MonitoringServer\Interfaces\MonitoringServerConfigurationRepositoryInterface;
 use Centreon\Domain\Repository\RepositoryException;
 use Centreon\Infrastructure\MonitoringServer\Repository\Exception\MonitoringServerConfigurationRepositoryException;
@@ -43,7 +44,6 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  */
 class MonitoringServerConfigurationRepositoryApi implements MonitoringServerConfigurationRepositoryInterface
 {
-    use LoggerTrait;
     private const STEP_GENERATE = 'generate';
     private const STEP_MOVE = 'move';
 
@@ -195,13 +195,12 @@ class MonitoringServerConfigurationRepositoryApi implements MonitoringServerConf
 
     private function logStepDuration(int $serverId, string $step, ResponseInterface $response, bool $succeeded): void
     {
-        $this->info(sprintf(
-            'Monitoring server #%d: %s %s in %.1f s',
-            $serverId,
-            $step,
-            $succeeded ? 'done' : 'failed',
-            (float) $response->getInfo('total_time'),
-        ));
+        Logger::create(LogChannelEnum::WEB)->info('Configuration export step finished', [
+            'monitoring_server_id' => $serverId,
+            'step' => $step,
+            'succeeded' => $succeeded,
+            'duration_seconds' => round((float) $response->getInfo('total_time'), 1),
+        ]);
     }
 
     /**

@@ -23,10 +23,11 @@ declare(strict_types=1);
 
 namespace Centreon\Domain\MonitoringServer\UseCase;
 
+use Adaptation\Log\Enum\LogChannelEnum;
+use Adaptation\Log\Logger;
 use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Centreon\Domain\Exception\TimeoutException;
-use Centreon\Domain\Log\LoggerTrait;
 use Centreon\Domain\MonitoringServer\Exception\ConfigurationMonitoringServerException;
 use Centreon\Domain\MonitoringServer\Interfaces\MonitoringServerConfigurationRepositoryInterface;
 use Centreon\Domain\MonitoringServer\Interfaces\MonitoringServerRepositoryInterface;
@@ -40,8 +41,6 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  */
 class GenerateAllConfigurations
 {
-    use LoggerTrait;
-
     /**
      * @param MonitoringServerRepositoryInterface $monitoringServerRepository
      * @param MonitoringServerConfigurationRepositoryInterface $configurationRepository
@@ -92,12 +91,15 @@ class GenerateAllConfigurations
         foreach ($monitoringServers as $monitoringServer) {
             $monitoringServerId = $monitoringServer->getId();
             if ($monitoringServerId === null) {
-                $this->error('Monitoring server id from repository is null');
+                Logger::create(LogChannelEnum::WEB)->error('Monitoring server id from repository is null');
 
                 continue;
             }
             if ($monitoringServer->isActivate() === false) {
-                $this->info('Monitoring server #' . $monitoringServerId . ' is disabled');
+                Logger::create(LogChannelEnum::WEB)->info(
+                    'Monitoring server disabled, not exported',
+                    ['monitoring_server_id' => $monitoringServerId]
+                );
 
                 continue;
             }
@@ -107,14 +109,17 @@ class GenerateAllConfigurations
             return;
         }
 
-        $this->info('Synchronize LDAP contact groups');
+        Logger::create(LogChannelEnum::WEB)->info('Synchronize LDAP contact groups');
         try {
             $this->configurationRepository->synchronizeLdapContactGroups();
         } catch (\Throwable $ex) {
             throw ConfigurationMonitoringServerException::errorOnLdapSynchronization($ex);
         }
 
-        $this->info('Generate and move configuration files for monitoring servers #' . implode(', #', $monitoringServerIds));
+        Logger::create(LogChannelEnum::WEB)->info(
+            'Generate and move configuration files',
+            ['monitoring_server_ids' => $monitoringServerIds]
+        );
         $errors = $this->configurationRepository->generateAndMoveConfigurations($monitoringServerIds);
         if ($errors === []) {
             return;
