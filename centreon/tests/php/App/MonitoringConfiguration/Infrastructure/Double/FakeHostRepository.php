@@ -277,6 +277,18 @@ final class FakeHostRepository implements HostRepository
         return new Collection($names, HostName::class);
     }
 
+    public function findStoredNamesByIds(Collection $ids): array
+    {
+        $names = [];
+        foreach ($ids as $id) {
+            if (isset($this->hosts[$id->value])) {
+                $names[$id->value] = $this->hosts[$id->value]->name->value;
+            }
+        }
+
+        return $names;
+    }
+
     public function findIconIdsByIds(Collection $ids): Collection
     {
         $this->receivedIconHostIds[] = array_values(array_map(static fn (HostId $id): int => $id->value, $ids->toArray()));

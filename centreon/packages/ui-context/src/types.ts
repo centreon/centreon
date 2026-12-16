@@ -149,6 +149,7 @@ export interface UserPermissions {
   configuration_host_template_write: boolean;
   configuration_service_write: boolean;
   configuration_service_template_write: boolean;
+  configuration_service_group_write: boolean;
   see_check_commands: boolean;
   manage_check_commands: boolean;
   see_notification_commands: boolean;
