@@ -44,6 +44,7 @@ final class LinkServiceGroupRulesEventHandlerTest extends TestCase
         self::assertSame([[$datasetId, 12], [$datasetId + 1, 12]], $datasets->serviceGroupLinks);
         self::assertSame('3,12', $datasets->filters[$filterId]['resourceIds']);
         self::assertSame(['name' => 'dataset_for_rule_21_1', 'ruleId' => 21], $datasets->datasets[$datasetId + 1]);
+        self::assertSame(0, $datasets->serviceGroupFilterReads);
     }
 
     public function testOnPremiseNothingIsWritten(): void

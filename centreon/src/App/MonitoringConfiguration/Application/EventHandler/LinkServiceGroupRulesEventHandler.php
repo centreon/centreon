@@ -40,6 +40,6 @@ final readonly class LinkServiceGroupRulesEventHandler
 
     public function __invoke(ServiceGroupCreated $event): void
     {
-        $this->linker->link($event->id, $event->resourceAccessRuleIds);
+        $this->linker->linkNewGroup($event->id, $event->resourceAccessRuleIds);
     }
 }

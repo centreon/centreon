@@ -78,9 +78,13 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
     public function findFiltersByRule(AccessGroupId $ruleId): Collection
     {
         $qb = $this->filtersQuery();
+        // Locked until the command's transaction ends: a filter's resource_ids is rewritten from what was read, and a
+        // concurrent write must wait to read the stored value instead of overwriting it. The rule's foreign key index
+        // keeps the lock to its own filters.
         $qb->where($qb->expr()->eq('df.acl_group_id', $qb->createNamedParameter($ruleId->value, ParameterType::INTEGER)))
             ->orderBy('df.acl_resource_id', 'DESC')
-            ->addOrderBy('df.id');
+            ->addOrderBy('df.id')
+            ->forUpdate();
 
         return $this->filters($qb);
     }
@@ -167,17 +171,12 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
         $this->connection->delete('acl_resources', ['acl_res_id' => $datasetId->value], ['acl_res_id' => ParameterType::INTEGER]);
     }
 
-    /**
-     * Locks the rows it reads until the command's transaction ends: a filter's resource_ids is rewritten from what was
-     * read, and a concurrent write must wait to read the stored value instead of overwriting it.
-     */
     private function filtersQuery(): QueryBuilder
     {
         return $this->connection->createQueryBuilder()
             ->select('df.id', 'df.acl_resource_id', 'ar.acl_res_name', 'df.acl_group_id', 'df.type', 'df.resource_ids', 'df.parent_id')
             ->from('dataset_filters', 'df')
-            ->innerJoin('df', 'acl_resources', 'ar', 'ar.acl_res_id = df.acl_resource_id')
-            ->forUpdate();
+            ->innerJoin('df', 'acl_resources', 'ar', 'ar.acl_res_id = df.acl_resource_id');
     }
 
     /**

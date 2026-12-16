@@ -49,7 +49,7 @@ interface DatasetRepository
     public function findFiltersByRule(AccessGroupId $ruleId): Collection;
 
     /**
-     * The service group filters of every rule, each with its dataset, locked until the transaction ends.
+     * The service group filters of every rule, each with its dataset.
      *
      * @return Collection<DatasetFilter>
      */
