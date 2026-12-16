@@ -247,8 +247,8 @@ interface ResourceAccessRepository
     public function findExistingRuleIds(Collection $ids): Collection;
 
     /**
-     * Adds the service group to every active ACL resource of the given Access Groups, so their members see it once
-     * the `centAcl` cron recomputes them.
+     * Adds the service group to every active ACL resource of the given Access Groups and flags these resources, so
+     * the members of every Access Group using them see it once the `centAcl` cron recomputes them.
      *
      * @param Collection<AccessGroupId> $accessGroupIds
      */

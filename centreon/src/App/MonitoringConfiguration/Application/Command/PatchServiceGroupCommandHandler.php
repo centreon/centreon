@@ -130,7 +130,7 @@ final readonly class PatchServiceGroupCommandHandler
 
         $pollerIds = $this->repository->findPollerIdsToFlag($serviceGroup->id());
         if ($command->activated === false) {
-            $pollerIds = $this->union($pollerIds, $this->repository->findPollerIdsToFlagWhateverItsStatus($serviceGroup->id()));
+            $pollerIds = $this->union($pollerIds, $this->repository->findPollerIdsToFlagIncludingDisabled($serviceGroup->id()));
         }
 
         $this->eventBus->fire(ServiceGroupUpdated::of(
@@ -188,7 +188,7 @@ final readonly class PatchServiceGroupCommandHandler
         $this->eventBus->fire(new ServiceGroupDisabled(
             $serviceGroup->id(),
             $serviceGroup->name,
-            $this->repository->findPollerIdsToFlagWhateverItsStatus($serviceGroup->id()),
+            $this->repository->findPollerIdsToFlagIncludingDisabled($serviceGroup->id()),
             $command->actor,
             $this->clock->now(),
         ));

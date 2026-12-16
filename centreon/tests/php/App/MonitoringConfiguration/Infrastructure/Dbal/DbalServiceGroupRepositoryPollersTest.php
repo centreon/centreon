@@ -88,6 +88,22 @@ final class DbalServiceGroupRepositoryPollersTest extends KernelTestCase
         self::assertSame([$directPoller, $deepPoller], $this->pollerIds($groupId));
     }
 
+    public function testAServiceInheritingTheTemplateThroughAHostGroupGivesThePollersOfItsHosts(): void
+    {
+        [$memberPoller, $disabledGroupPoller] = [$this->insertPoller(), $this->insertPoller()];
+        $templateId = $this->insertService('generic', register: '0');
+        $hostGroupId = $this->insertHostGroup('hg');
+        $disabledHostGroupId = $this->insertHostGroup('hg-off', activate: '0');
+        $this->connection->insert('hostgroup_relation', ['hostgroup_hg_id' => $hostGroupId, 'host_host_id' => $this->insertHost('m', pollerId: $memberPoller)]);
+        $this->connection->insert('hostgroup_relation', ['hostgroup_hg_id' => $disabledHostGroupId, 'host_host_id' => $this->insertHost('n', pollerId: $disabledGroupPoller)]);
+        $this->linkHostService(null, $this->insertService('s1', templateId: $templateId), $hostGroupId);
+        $this->linkHostService(null, $this->insertService('s2', templateId: $templateId), $disabledHostGroupId);
+        $groupId = $this->insertServiceGroupRow('sg');
+        $this->linkServiceGroup($groupId, $this->insertHost('tpl', register: '0'), $templateId);
+
+        self::assertSame([$memberPoller], $this->pollerIds($groupId));
+    }
+
     public function testATemplateLoopEnds(): void
     {
         $pollerId = $this->insertPoller();

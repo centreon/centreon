@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Validator;
 
+use App\MonitoringConfiguration\Application\Service\ResourceAccessRuleGuard;
 use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum;
 use App\MonitoringConfiguration\Infrastructure\Validator\AccessibleResourceAccessRules;
 use App\MonitoringConfiguration\Infrastructure\Validator\AccessibleResourceAccessRulesValidator;
@@ -119,7 +120,10 @@ final class AccessibleResourceAccessRulesValidatorTest extends ConstraintValidat
             fn (mixed $attribute): bool => $this->managesRules && $attribute === ResourceAccessRulePermissionEnum::CanReadAndWrite->value,
         );
 
-        return new AccessibleResourceAccessRulesValidator($security, $this->resourceAccess, new AccessScopeResolver($this->resourceAccess));
+        return new AccessibleResourceAccessRulesValidator(
+            $security,
+            new ResourceAccessRuleGuard($this->resourceAccess, new AccessScopeResolver($this->resourceAccess)),
+        );
     }
 
     private function reset(bool $isAdmin, bool $managesRules): void

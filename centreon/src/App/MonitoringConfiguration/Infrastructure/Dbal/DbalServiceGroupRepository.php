@@ -244,7 +244,7 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
 
     public function findPollerIdsToFlag(ServiceGroupId $id): Collection
     {
-        return $this->findPollerIds($id, whateverItsStatus: false);
+        return $this->findPollerIds($id, includeDisabled: false);
     }
 
     public function isNameUsedByAnotherGroup(ServiceGroupName $name, ServiceGroupId $id): bool
@@ -291,9 +291,9 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
         );
     }
 
-    public function findPollerIdsToFlagWhateverItsStatus(ServiceGroupId $id): Collection
+    public function findPollerIdsToFlagIncludingDisabled(ServiceGroupId $id): Collection
     {
-        return $this->findPollerIds($id, whateverItsStatus: true);
+        return $this->findPollerIds($id, includeDisabled: true);
     }
 
     public function remove(ServiceGroup $serviceGroup): void
@@ -312,14 +312,14 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
     /**
      * @return Collection<PollerId>
      */
-    private function findPollerIds(ServiceGroupId $id, bool $whateverItsStatus): Collection
+    private function findPollerIds(ServiceGroupId $id, bool $includeDisabled): Collection
     {
         // UNION dedupes, so a template loop cannot recurse forever. A disabled template stops the descent.
         $sql = <<<'SQL'
             WITH RECURSIVE group_rows AS (
                 SELECT sgr.host_host_id, sgr.hostgroup_hg_id, s.service_id, s.service_register
                 FROM servicegroup_relation sgr
-                INNER JOIN servicegroup sg ON sg.sg_id = sgr.servicegroup_sg_id AND (sg.sg_activate = '1' OR :whateverItsStatus = 1)
+                INNER JOIN servicegroup sg ON sg.sg_id = sgr.servicegroup_sg_id AND (sg.sg_activate = '1' OR :includeDisabled = 1)
                 INNER JOIN service s ON s.service_id = sgr.service_service_id AND s.service_activate = '1'
                 WHERE sgr.servicegroup_sg_id = :id
             ),
@@ -348,6 +348,13 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
                 SELECT hsr.host_host_id
                 FROM inheritors i
                 INNER JOIN host_service_relation hsr ON hsr.service_service_id = i.id
+                WHERE i.register != '0' AND hsr.hostgroup_hg_id IS NULL
+                UNION
+                SELECT hgr.host_host_id
+                FROM inheritors i
+                INNER JOIN host_service_relation hsr ON hsr.service_service_id = i.id
+                INNER JOIN hostgroup hg ON hg.hg_id = hsr.hostgroup_hg_id AND hg.hg_activate = '1'
+                INNER JOIN hostgroup_relation hgr ON hgr.hostgroup_hg_id = hg.hg_id
                 WHERE i.register != '0'
             )
             SELECT DISTINCT nhr.nagios_server_id
@@ -360,8 +367,8 @@ final readonly class DbalServiceGroupRepository extends DbalRepository implement
         /** @var list<int|string> $pollerIds */
         $pollerIds = $this->connection->executeQuery(
             $sql,
-            ['id' => $id->value, 'whateverItsStatus' => (int) $whateverItsStatus],
-            ['id' => ParameterType::INTEGER, 'whateverItsStatus' => ParameterType::INTEGER],
+            ['id' => $id->value, 'includeDisabled' => (int) $includeDisabled],
+            ['id' => ParameterType::INTEGER, 'includeDisabled' => ParameterType::INTEGER],
         )->fetchFirstColumn();
 
         return new Collection(
