@@ -549,7 +549,7 @@ final class ReloadAclEventHandlerTest extends TestCase
         $resourceAccessRepository = new FakeResourceAccessRepository();
         $resourceAccessRepository->serviceGroupJoinedResourceCount = 0;
 
-        $handler =$this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 7, isAdmin: false);
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 7, isAdmin: false);
 
         $handler(ServiceGroupEvents::created(id: 12, actor: TestActingUsers::restricted(7)));
 
