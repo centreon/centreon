@@ -13,6 +13,7 @@
     "iteration": {"type": "integer", "minimum": 1},
     "status": {"enum": ["incomplete", "complete"]},
     "updated_at": {"type": "string", "format": "date-time"},
+    "completed_at": {"type": ["string", "null"], "format": "date-time", "description": "first time the bundle was complete (a file written before this field: its first update while or after complete), never cleared: from then on it takes no new repository"},
     "repos": {
       "type": "object",
       "additionalProperties": {
@@ -31,7 +32,8 @@
           "repo": {"type": "string"}, "state": {"enum": ["success", "failed", "cancelled"]},
           "commit": {"type": "string"}, "run_url": {"type": "string"}, "attempt": {"type": "integer", "minimum": 1},
           "finished_at": {"type": "string", "format": "date-time"},
-          "packages": {"type": "array", "items": {"$ref": "component.schema.json#/$defs/package"}}
+          "packages": {"type": "array", "items": {"$ref": "component.schema.json#/$defs/package"}},
+          "images": {"type": "array", "items": {"$ref": "component.schema.json#/$defs/image"}}
         }
       }
     }

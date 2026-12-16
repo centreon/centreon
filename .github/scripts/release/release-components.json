@@ -63,6 +63,7 @@
         ".github/scripts/helm-chart-images-check.sh",
         ".github/scripts/helm-chart-line-tags.sh",
         ".github/scripts/helm-chart-package.sh",
+        ".github/scripts/helm-chart-stable-candidate.sh",
         ".github/scripts/helm-chart-version-check.sh",
         ".github/scripts/helm-chart-version.sh"
       ]

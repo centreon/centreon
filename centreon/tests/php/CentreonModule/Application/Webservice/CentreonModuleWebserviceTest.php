@@ -28,6 +28,7 @@ use CentreonLegacy\Core\Cache\PendingCacheClearRepository;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\Infrastructure\Entity\Module;
 use CentreonModule\Infrastructure\Service\CentreonModuleService;
+use CentreonModule\Infrastructure\Service\ModuleChangeGuard;
 use CentreonModule\ServiceProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -36,6 +37,7 @@ use Symfony\Component\Lock\Exception\LockAcquiringException;
 use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\PersistingStoreInterface;
+use Symfony\Component\Lock\SharedLockInterface;
 use Symfony\Component\Lock\Store\InMemoryStore;
 use Tests\CentreonLegacy\Core\Module\Double\InMemoryOptionsConnection;
 
@@ -74,15 +76,10 @@ class CentreonModuleWebserviceTest extends TestCase
         $this->options = new InMemoryOptionsConnection();
         $this->lockFactory = new LockFactory(new InMemoryStore());
 
-        $this->webservice = new class ($this->pause(...)) extends CentreonModuleWebservice {
+        $this->webservice = new class () extends CentreonModuleWebservice {
             // The parent constructor opens a database connection the actions under test do not use.
-            public function __construct(private readonly \Closure $onPause)
+            public function __construct()
             {
-            }
-
-            protected function pause(): void
-            {
-                ($this->onPause)();
             }
         };
         $this->webservice->setDi($this->container($this->cacheClearer));
@@ -446,18 +443,22 @@ class CentreonModuleWebserviceTest extends TestCase
 
     public function testListingWithNothingPendingLeavesTheUpdateLockAlone(): void
     {
-        $container = $this->container($this->cacheClearer);
-        $isLockFactoryBuilt = false;
-        $container[LegacyServiceProvider::CENTREON_LEGACY_LOCK_FACTORY] = function () use (&$isLockFactoryBuilt): LockFactory {
-            $isLockFactoryBuilt = true;
+        $lockFactory = new class (new InMemoryStore()) extends LockFactory {
+            public int $locksCreated = 0;
 
-            return $this->lockFactory;
+            public function createLock(string $resource, ?float $ttl = 300.0, bool $autoRelease = true): SharedLockInterface
+            {
+                ++$this->locksCreated;
+
+                return parent::createLock($resource, $ttl, $autoRelease);
+            }
         };
-        $this->webservice->setDi($container);
+        $this->lockFactory = $lockFactory;
+        $this->webservice->setDi($this->container($this->cacheClearer));
         $this->moduleService->method('getList')->willReturn([]);
 
         $this->assertTrue($this->webservice->getList()->jsonSerialize()['status']);
-        $this->assertFalse($isLockFactoryBuilt);
+        $this->assertSame(0, $lockFactory->locksCreated);
     }
 
     public function testRefusesToClearTheCachesWhenTheUpdateLockCannotBeTaken(): void
@@ -525,6 +526,12 @@ class CentreonModuleWebserviceTest extends TestCase
         $container[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER] = $cacheClearer;
         $container[LegacyServiceProvider::CENTREON_LEGACY_PENDING_CACHE_CLEAR] = new PendingCacheClearRepository($this->options);
         $container[LegacyServiceProvider::CENTREON_LEGACY_LOCK_FACTORY] = $this->lockFactory;
+        $container[ServiceProvider::CENTREON_MODULE_CHANGE_GUARD] = fn (Container $container): ModuleChangeGuard => new ModuleChangeGuard(
+            $container[LegacyServiceProvider::CENTREON_LEGACY_LOCK_FACTORY],
+            $container[LegacyServiceProvider::CENTREON_LEGACY_PENDING_CACHE_CLEAR],
+            $container[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER],
+            $this->pause(...),
+        );
 
         return $container;
     }
