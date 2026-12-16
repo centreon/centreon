@@ -296,7 +296,8 @@ msgstr ""
 msgid "Aborted."
 msgstr ""
 
-#: centreon/www/install/menu_translation.php
+#: centreon/www/install/front_translate.php
+#: centreon/www/install/react_translation.php
 msgid "About"
 msgstr ""
 
@@ -1146,6 +1147,7 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
+#: centreon/www/install/front_translate.php
 msgid "Advanced"
 msgstr ""
 
@@ -1573,7 +1575,6 @@ msgstr ""
 msgid "Apply only first role"
 msgstr ""
 
-#: centreon/www/include/eventLogs/viewLog.php
 #: centreon/www/include/eventLogs/viewLog.php
 #: centreon/www/include/reporting/dashboard/initReport.php
 msgid "Apply period"
@@ -5614,6 +5615,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
+#: centreon/www/install/front_translate.php
 msgid "Down"
 msgstr ""
 
@@ -8156,6 +8158,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
+#: centreon/www/install/front_translate.php
 msgid "Flapping"
 msgstr ""
 
@@ -9115,6 +9118,7 @@ msgid "Host basic information"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+#: centreon/www/install/front_translate.php
 msgid "Host categories"
 msgstr ""
 
@@ -9153,6 +9157,7 @@ msgstr ""
 msgid "Host dependency"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
 msgid "Host details"
 msgstr ""
@@ -9309,6 +9314,7 @@ msgstr ""
 #: centreon/www/include/Administration/configChangelog/viewLogs.php
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
+#: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
 msgid "Host severity"
@@ -12127,6 +12133,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
+#: centreon/www/install/front_translate.php
 msgid "Monitoring engine / Scheduling options"
 msgstr ""
 
@@ -12586,6 +12593,7 @@ msgstr ""
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Next page"
 msgstr ""
@@ -13172,6 +13180,7 @@ msgstr ""
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
+#: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/menu_translation.php
 #: centreon/www/install/smarty_translate.php
@@ -14441,6 +14450,7 @@ msgstr ""
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Previous page"
 msgstr ""
@@ -14743,6 +14753,7 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
+#: centreon/www/install/front_translate.php
 msgid "Recovery"
 msgstr ""
 
@@ -14838,6 +14849,7 @@ msgstr ""
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
 #: centreon/www/include/options/accessLists/actionsACL/formActionsAccess.php
 #: centreon/www/include/options/accessLists/groupsACL/formGroupConfig.php
+#: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
@@ -15641,6 +15653,10 @@ msgstr ""
 msgid "Run monitoring engine debug (-v)"
 msgstr ""
 
+#: centreon/www/include/eventLogs/viewLog.php
+msgid "Run query"
+msgstr ""
+
 #: centreon/www/install/front_translate.php
 msgid "Run the following command on each host you want to monitor with the agent."
 msgstr ""
@@ -15949,6 +15965,7 @@ msgstr ""
 
 #: centreon/www/include/reporting/dashboard/initReport.php
 #: centreon/www/install/front_translate.php
+#: centreon/www/install/front_translate.php
 msgid "Scheduled downtime"
 msgstr ""
 
@@ -15963,6 +15980,7 @@ msgstr ""
 msgid "Scheduling"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
@@ -17342,6 +17360,10 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Some examples:"
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/downtime.php
+msgid "Some recurring downtimes were not processed because you don't have access to all of their resources"
 msgstr ""
 
 #: centreon/www/install/dashboard_widgets.php
@@ -19585,6 +19607,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/front_translate.php
+#: centreon/www/install/front_translate.php
 msgid "Unreachable"
 msgstr ""
 
@@ -21146,6 +21169,18 @@ msgstr ""
 msgid "You can use regular expression syntax to retrieve more relevant results"
 msgstr ""
 
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to disabled resources"
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to resources you don't have access to"
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply this downtime because this service is not linked to this host"
+msgstr ""
+
 #: centreon/www/class/centreonContact.class.php
 msgid "You can't change your password because the delay before changing password is not over."
 msgstr ""
@@ -21659,6 +21694,7 @@ msgid "dotOffset"
 msgstr ""
 
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
 msgid "error"
 msgstr ""
 
@@ -22013,6 +22049,16 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "{{name}} ({{level}})"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+#: centreon/www/install/front_translate.php
+msgid "{{status}} — {{total}} in total"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+#: centreon/www/install/front_translate.php
+msgid "{{status}} — {{unhandled}} unhandled out of {{total}}"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
