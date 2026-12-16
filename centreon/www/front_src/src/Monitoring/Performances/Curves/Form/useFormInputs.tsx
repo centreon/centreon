@@ -17,6 +17,8 @@ import {
   twoColumns,
   twoColumnsFromNarrow
 } from '../../../../Configuration/ResourceForm/grid';
+import DefaultSwitch from '../../shared/DefaultSwitch';
+import Hint from '../../shared/Hint';
 import {
   labelAllServices,
   labelAppearance,
@@ -26,7 +28,9 @@ import {
   labelColorMode,
   labelComment,
   labelDefaultCurve,
+  labelDefaultCurveHelper,
   labelDefaultCurveLegendHelper,
+  labelDefaultCurveLocked,
   labelFillArea,
   labelGeneral,
   labelInvertCurve,
@@ -52,8 +56,6 @@ import {
   labelTransparency
 } from '../translatedLabels';
 import ColorField from './ColorField';
-import DefaultCurveSwitch from './DefaultCurveSwitch';
-import Hint from './Hint';
 import MetricNameField from './MetricNameField';
 import ServiceField from './ServiceField';
 import StylePreview from './StylePreview';
@@ -65,6 +67,16 @@ const legendValuesColumns = 'grid-cols-1 @[600px]:grid-cols-3';
 // Falls back on the line colour while empty, as the graphs do.
 const AreaColorField = (props: InputPropsWithoutGroup): JSX.Element => (
   <ColorField {...props} fallbackFieldName="lineColor" />
+);
+
+// The default curve has no legend: the metric name is shown.
+const DefaultCurveSwitch = (props: InputPropsWithoutGroup): JSX.Element => (
+  <DefaultSwitch
+    {...props}
+    labelHelper={labelDefaultCurveHelper}
+    labelLocked={labelDefaultCurveLocked}
+    onCheck={(setFieldValue) => setFieldValue('legend', '')}
+  />
 );
 
 const getSwitch = ({

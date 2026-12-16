@@ -3,14 +3,12 @@ import type { ComponentColumnProps } from '@centreon/ui';
 import type { JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { Curve } from '../models';
-import { labelDefault } from '../translatedLabels';
+import { labelDefault } from './translatedLabels';
 
 const DefaultBadge = ({ row }: ComponentColumnProps): JSX.Element | null => {
   const { t } = useTranslation();
-  const { isDefault } = row as unknown as Curve;
 
-  if (!isDefault) {
+  if (!row.isDefault) {
     return null;
   }
 

@@ -265,6 +265,54 @@ $switchCurvesPageToReact = function () use ($pearDB, &$errorMessage, $version): 
     }
 };
 
+/**
+ * Serves Monitoring > Performances > Templates with its React page. It keeps topology_page 20404, so the menu access
+ * rights granted on it still apply. Idempotent: it only sets the row to what it must be.
+ */
+$switchGraphTemplatesPageToReact = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to switch the graph Templates menu to its React page';
+    LoggerUpgrade::create()->info($version, 'Switching the Monitoring > Performances > Templates menu to its React page');
+
+    $switchedCount = $pearDB->update(
+        $pearDB->createQueryBuilder()
+            ->update('topology')
+            ->set('topology_url', ':url')
+            ->set('topology_url_opt', 'NULL')
+            ->set('is_react', ':isReact')
+            ->set('topology_show', ':show')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
+            ->getQuery(),
+        QueryParameters::create([
+            QueryParameter::string('url', '/monitoring/performances/templates'),
+            QueryParameter::string('isReact', '1'),
+            QueryParameter::string('show', '1'),
+            QueryParameter::int('page', 20404),
+        ])
+    );
+
+    if ($switchedCount > 0) {
+        LoggerUpgrade::create()->info($version, 'Switched the graph Templates menu to its React page');
+
+        return;
+    }
+
+    // Nothing changed: the menu is already switched, or its row is missing.
+    $isMenuPresent = $pearDB->fetchOne(
+        $pearDB->createQueryBuilder()
+            ->select('1')
+            ->from('topology')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
+            ->getQuery(),
+        QueryParameters::create([QueryParameter::int('page', 20404)])
+    ) !== false;
+
+    if ($isMenuPresent) {
+        LoggerUpgrade::create()->info($version, 'The graph Templates menu is already served by its React page');
+    } else {
+        LoggerUpgrade::create()->warning($version, 'The graph Templates menu is missing: it was not switched to its React page');
+    }
+};
+
 try {
     LoggerUpgrade::create()->info($version, "Starting upgrade script for version {$version}");
 
@@ -289,6 +337,7 @@ try {
     $normalizeGeoCoords('meta_service', 'meta_id');
     $decodeContactPagerAndAddressHtmlEntities();
     $switchCurvesPageToReact();
+    $switchGraphTemplatesPageToReact();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();

@@ -10,8 +10,9 @@ import { type FormikValues, useFormikContext } from 'formik';
 import { type JSX, type SyntheticEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { performancesBaseEndpoint } from '../../shared/endpoints';
 import { metricNamesDecoder } from '../api/decoders';
-import { curvesBaseEndpoint, getMetricNamesEndpoint } from '../api/endpoints';
+import { getMetricNamesEndpoint } from '../api/endpoints';
 import { labelMetricNameHelper } from '../translatedLabels';
 
 const getOptionLabel = (option: SelectEntry | string): string =>
@@ -45,7 +46,7 @@ const MetricNameField = ({
   const error = touched[fieldName] ? (errors[fieldName] as string) : undefined;
 
   const { data, isFetching } = useFetchQuery({
-    baseEndpoint: curvesBaseEndpoint,
+    baseEndpoint: performancesBaseEndpoint,
     decoder: metricNamesDecoder,
     getEndpoint: () => getMetricNamesEndpoint({ search }),
     getQueryKey: () => ['curve-metric-names', search],

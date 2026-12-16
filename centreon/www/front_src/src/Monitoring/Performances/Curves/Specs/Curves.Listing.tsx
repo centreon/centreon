@@ -5,18 +5,20 @@ import i18next from 'i18next';
 
 import { panelDataTestIds } from '../../../../Configuration/ConfigurationBase/Panel/dataTestIds';
 import {
+  labelCurves,
+  labelDefault,
+  labelTemplates,
+  labelVirtualMetrics
+} from '../../shared/translatedLabels';
+import {
   labelAddCurve,
   labelAllServices,
-  labelCurves,
   labelCurvesDescription,
-  labelDefault,
   labelFilled,
   labelInverted,
   labelMetricName,
   labelRandomColor,
   labelStackedAt,
-  labelTemplates,
-  labelVirtualMetrics,
   labelWelcomeToCurves,
   labelWildcard
 } from '../translatedLabels';
@@ -49,7 +51,7 @@ export default () => {
       expect(screen.getByText(labelCurvesDescription)).toBeVisible();
       expect(
         screen.getByRole('link', { name: labelTemplates })
-      ).toHaveAttribute('href', '/main.php?p=20404');
+      ).toHaveAttribute('href', '/monitoring/performances/templates');
       expect(
         screen.getByRole('link', { name: labelVirtualMetrics })
       ).toHaveAttribute('href', '/main.php?p=20408');

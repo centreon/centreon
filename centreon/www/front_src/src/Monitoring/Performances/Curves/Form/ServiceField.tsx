@@ -9,8 +9,9 @@ import { type FormikValues, useFormikContext } from 'formik';
 import type { JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { performancesBaseEndpoint } from '../../shared/endpoints';
 import { serviceOptionsDecoder } from '../api/decoders';
-import { curvesBaseEndpoint, getCurveServicesEndpoint } from '../api/endpoints';
+import { getCurveServicesEndpoint } from '../api/endpoints';
 import type { ServiceOption } from '../models';
 import { labelServiceScopeHelper } from '../translatedLabels';
 
@@ -61,7 +62,7 @@ const ServiceField = ({
 
   return (
     <SingleConnectedAutocompleteField
-      baseEndpoint={curvesBaseEndpoint}
+      baseEndpoint={performancesBaseEndpoint}
       dataTestId={dataTestId}
       decoder={serviceOptionsDecoder}
       disableClearable={false}

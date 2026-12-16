@@ -24996,3 +24996,159 @@ msgstr "Vous êtes sur le point de dupliquer la courbe <strong>{{ name }}</stron
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} curves.</strong> How many duplications would you like to make?"
 msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} courbes.</strong> Combien de duplications souhaitez-vous effectuer ?"
+
+#: unknown
+msgid "How the performance graphs scale and bound their values"
+msgstr "Comment les graphiques de performance mettent à l'échelle et bornent leurs valeurs"
+
+#: unknown
+msgid "Welcome to the Templates page"
+msgstr "Bienvenue sur la page Modèles"
+
+#: unknown
+msgid "A graph template sets how a performance graph scales its values and the lowest value it draws. Services with no template of their own use the default one."
+msgstr "Un modèle de graphique définit comment un graphique de performance met ses valeurs à l'échelle et la plus petite valeur qu'il trace. Les services sans modèle propre utilisent le modèle par défaut."
+
+#: unknown
+msgid "Add a graph template"
+msgstr "Ajouter un modèle de graphique"
+
+#: unknown
+msgid "Minimum value"
+msgstr "Valeur minimale"
+
+#: unknown
+msgid "Usage"
+msgstr "Utilisation"
+
+#: unknown
+msgid "Unused"
+msgstr "Inutilisé"
+
+#: unknown
+msgid "{{count}} service"
+msgstr "{{count}} service"
+
+#: unknown
+msgid "{{count}} services"
+msgstr "{{count}} services"
+
+#: unknown
+msgid "{{count}} meta service"
+msgstr "{{count}} méta-service"
+
+#: unknown
+msgid "{{count}} meta services"
+msgstr "{{count}} méta-services"
+
+#: unknown
+msgid "{{count}} command"
+msgstr "{{count}} commande"
+
+#: unknown
+msgid "{{count}} commands"
+msgstr "{{count}} commandes"
+
+#: unknown
+msgid "Default template changed"
+msgstr "Modèle par défaut modifié"
+
+#: unknown
+msgid "Used by {{usage}}, which will then use the default template."
+msgstr "Utilisé par {{usage}}, qui utiliseront alors le modèle par défaut."
+
+#: unknown
+msgid "1 k = 1000 (most units) or 1024 (bytes)"
+msgstr "1 k = 1000 (la plupart des unités) ou 1024 (octets)"
+
+#: unknown
+msgid "Values below are not drawn"
+msgstr "Les valeurs inférieures ne sont pas tracées"
+
+#: unknown
+msgid "Default template"
+msgstr "Modèle par défaut"
+
+#: unknown
+msgid "Used by every service with no template of its own."
+msgstr "Utilisé par chaque service qui n'a pas de modèle propre."
+
+#: unknown
+msgid "Make another template the default to change this one."
+msgstr "Définissez un autre modèle par défaut pour modifier celui-ci."
+
+#: unknown
+msgid "View a graph template"
+msgstr "Voir un modèle de graphique"
+
+#: unknown
+msgid "Modify a graph template"
+msgstr "Modifier un modèle de graphique"
+
+#: unknown
+msgid "Graph template created"
+msgstr "Modèle de graphique créé"
+
+#: unknown
+msgid "Graph template updated"
+msgstr "Modèle de graphique mis à jour"
+
+#: unknown
+msgid "Delete graph template"
+msgstr "Supprimer le modèle de graphique"
+
+#: unknown
+msgid "Delete graph templates"
+msgstr "Supprimer les modèles de graphique"
+
+#: unknown
+msgid "Graph template deleted"
+msgstr "Modèle de graphique supprimé"
+
+#: unknown
+msgid "Graph templates deleted"
+msgstr "Modèles de graphique supprimés"
+
+#: unknown
+msgid "Failed to delete the graph templates"
+msgstr "Échec de la suppression des modèles de graphique"
+
+#: unknown
+msgid "You are about to delete the <strong>{{ name }}</strong> graph template. This action cannot be undone. Do you want to delete it?"
+msgstr "Vous êtes sur le point de supprimer le modèle de graphique <strong>{{ name }}</strong>. Cette action est irréversible. Voulez-vous le supprimer ?"
+
+#: unknown
+msgid "You are about to delete <strong>{{ count }} graph templates.</strong> This action cannot be undone. Do you want to delete them?"
+msgstr "Vous êtes sur le point de supprimer <strong>{{ count }} modèles de graphique.</strong> Cette action est irréversible. Voulez-vous les supprimer ?"
+
+#: unknown
+msgid "Duplicate graph template"
+msgstr "Dupliquer le modèle de graphique"
+
+#: unknown
+msgid "Duplicate graph templates"
+msgstr "Dupliquer les modèles de graphique"
+
+#: unknown
+msgid "Graph template duplicated"
+msgstr "Modèle de graphique dupliqué"
+
+#: unknown
+msgid "Graph templates duplicated"
+msgstr "Modèles de graphique dupliqués"
+
+#: unknown
+msgid "Failed to duplicate the graph template"
+msgstr "Échec de la duplication du modèle de graphique"
+
+#: unknown
+msgid "Failed to duplicate the graph templates"
+msgstr "Échec de la duplication des modèles de graphique"
+
+#: unknown
+msgid "You are about to duplicate the <strong>{{ name }}</strong> graph template. How many duplications would you like to make?"
+msgstr "Vous êtes sur le point de dupliquer le modèle de graphique <strong>{{ name }}</strong>. Combien de duplications souhaitez-vous effectuer ?"
+
+#: unknown
+msgid "You are about to duplicate <strong>{{ count }} graph templates.</strong> How many duplications would you like to make?"
+msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} modèles de graphique.</strong> Combien de duplications souhaitez-vous effectuer ?"

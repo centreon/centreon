@@ -2,23 +2,34 @@ import { FormControlLabel, Switch, Typography } from '@mui/material';
 
 import type { InputPropsWithoutGroup } from '@centreon/ui';
 
-import { type FormikValues, useFormikContext } from 'formik';
+import {
+  type FormikHelpers,
+  type FormikValues,
+  useFormikContext
+} from 'formik';
 import type { ChangeEvent, JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import {
-  labelDefaultCurveHelper,
-  labelDefaultCurveLocked
-} from '../translatedLabels';
+interface Props extends InputPropsWithoutGroup {
+  // What the default is for, then what to do to change it once it is.
+  labelHelper: string;
+  labelLocked: string;
+  onCheck?: (
+    setFieldValue: FormikHelpers<FormikValues>['setFieldValue']
+  ) => void;
+}
 
-// The curve every metric no other curve matches gets. There is always one, so
-// the current default stays so until another curve takes over.
-const DefaultCurveSwitch = ({
+// There is always one default, so the current one stays so until another
+// takes over: `wasDefault` tells the form opened it.
+const DefaultSwitch = ({
   dataTestId,
   fieldName,
   getDisabled,
-  label
-}: InputPropsWithoutGroup): JSX.Element => {
+  label,
+  labelHelper,
+  labelLocked,
+  onCheck
+}: Props): JSX.Element => {
   const { t } = useTranslation();
 
   const { values, setFieldValue } = useFormikContext<FormikValues>();
@@ -29,9 +40,8 @@ const DefaultCurveSwitch = ({
   const change = (event: ChangeEvent<HTMLInputElement>): void => {
     setFieldValue(fieldName, event.target.checked);
 
-    // The default curve has no legend: the metric name is shown.
     if (event.target.checked) {
-      setFieldValue('legend', '');
+      onCheck?.(setFieldValue);
     }
   };
 
@@ -51,7 +61,7 @@ const DefaultCurveSwitch = ({
         <span className="flex flex-col pt-2">
           <span>{t(label)}</span>
           <Typography color="textSecondary" variant="caption">
-            {t(isLocked ? labelDefaultCurveLocked : labelDefaultCurveHelper)}
+            {t(isLocked ? labelLocked : labelHelper)}
           </Typography>
         </span>
       }
@@ -59,4 +69,4 @@ const DefaultCurveSwitch = ({
   );
 };
 
-export default DefaultCurveSwitch;
+export default DefaultSwitch;

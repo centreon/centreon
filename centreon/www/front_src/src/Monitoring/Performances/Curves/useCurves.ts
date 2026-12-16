@@ -8,10 +8,10 @@ import {
   FieldType,
   type FilterConfiguration
 } from '../../../Configuration/models';
+import { performancesBaseEndpoint } from '../shared/endpoints';
 import { adaptFormToApiPayload } from './api/adapter';
 import { curveFormDecoder, curvesListDecoder } from './api/decoders';
 import {
-  curvesBaseEndpoint,
   curvesEndpoint,
   duplicateCurvesEndpoint,
   getCurveEndpoint
@@ -27,7 +27,7 @@ interface UseCurvesState {
 export const api: APIType = {
   adapter: (values) => adaptFormToApiPayload(values as FormValues),
   apiFormat: 'JSON-LD',
-  baseEndpoint: curvesBaseEndpoint,
+  baseEndpoint: performancesBaseEndpoint,
   decoders: { getAll: curvesListDecoder, getOne: curveFormDecoder },
   // A deletion names one curve, so a selection becomes one request per row.
   endpoints: {
@@ -39,7 +39,7 @@ export const api: APIType = {
     update: getCurveEndpoint
   },
   methods: { update: Method.PATCH },
-  writeBaseEndpoint: curvesBaseEndpoint
+  writeBaseEndpoint: performancesBaseEndpoint
 };
 
 export const useCurves = (): UseCurvesState => {

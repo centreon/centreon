@@ -78,6 +78,10 @@ const reactRoutes = [
   {
     comp: lazy(() => import('../Monitoring/Performances/Curves')),
     path: routeMap.performanceCurves
+  },
+  {
+    comp: lazy(() => import('../Monitoring/Performances/Templates')),
+    path: routeMap.performanceTemplates
   }
 ];
 

@@ -17,6 +17,7 @@ const routeMap = {
   logout: '/logout',
   notAllowedPage: '/not-allowed',
   performanceCurves: '/monitoring/performances/curves',
+  performanceTemplates: '/monitoring/performances/templates',
   pollerList: '/main.php?p=60901',
   pollerWizard: '/poller-wizard/1',
   publicPages: '/public/*',

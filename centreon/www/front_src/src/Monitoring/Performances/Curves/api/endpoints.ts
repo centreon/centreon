@@ -3,9 +3,6 @@ import {
   buildListingEndpoint
 } from '@centreon/ui';
 
-// Curves are served by API Platform at `./api`, not the legacy `./api/latest`.
-export const curvesBaseEndpoint = './api';
-
 export const curvesEndpoint = '/configuration/graph_curves';
 
 export const getCurveEndpoint = ({ id }: { id: number | string }): string =>

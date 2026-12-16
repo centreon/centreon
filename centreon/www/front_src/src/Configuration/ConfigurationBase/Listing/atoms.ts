@@ -30,6 +30,9 @@ export const sortsByListingAtom = atom<Record<string, Sort>>({});
 
 export const selectedRowsAtom = atom([]);
 
-export const resourcesToDeleteAtom = atom<Array<NamedEntity>>([]);
+// Whole rows, for a module that spells out what deleting them entails.
+export const resourcesToDeleteAtom = atom<
+  Array<NamedEntity & Record<string, unknown>>
+>([]);
 export const resourcesToDuplicateAtom = atom<Array<NamedEntity>>([]);
 export const resourceToDuplicateWithNameAtom = atom<NamedEntity | null>(null);

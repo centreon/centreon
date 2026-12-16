@@ -102,8 +102,7 @@ const useMassiveActions = (): UseMassiveActions => {
     });
   };
 
-  const openDeleteModal = (): void =>
-    setResourcesToDelete(selectedRowsEntities);
+  const openDeleteModal = (): void => setResourcesToDelete(selectedResources);
   const openDuplicateModal = (): void =>
     setResourcesToDuplicate(selectedRowsEntities);
 

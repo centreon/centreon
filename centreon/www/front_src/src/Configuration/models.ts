@@ -20,7 +20,8 @@ export enum ResourceType {
   AdditionalConfiguration = 'additional configuration',
   Command = 'command',
   HostTemplate = 'host template',
-  GraphCurve = 'curve'
+  GraphCurve = 'curve',
+  GraphTemplate = 'graph template'
 }
 
 export interface Form {
@@ -68,6 +69,8 @@ export interface MassiveAction {
 
 export interface Actions {
   delete?: (row?: ResourceRow) => boolean;
+  // A consequence the delete confirmation spells out, given the rows deleted.
+  getDeleteWarning?: (rows: Array<ResourceRow>) => string | null;
   duplicate?: (row?: ResourceRow) => boolean;
   enableDisable?: (row?: ResourceRow) => boolean;
   massive?:

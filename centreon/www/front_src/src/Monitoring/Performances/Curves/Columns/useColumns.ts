@@ -3,15 +3,15 @@ import { type Column, ColumnType, truncate } from '@centreon/ui';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import DefaultBadge from '../../shared/DefaultBadge';
+import { labelDefault } from '../../shared/translatedLabels';
 import {
-  labelDefault,
   labelLegend,
   labelMetricName,
   labelName,
   labelScope,
   labelStyle
 } from '../translatedLabels';
-import DefaultBadge from './DefaultBadge';
 import MetricName from './MetricName';
 import Scope from './Scope';
 import Style from './Style';
