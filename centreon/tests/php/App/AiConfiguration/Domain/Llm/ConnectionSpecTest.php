@@ -23,11 +23,11 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Domain\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\AiConfiguration\Domain\Llm\ConnectionSpec;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use PHPUnit\Framework\TestCase;
 
 final class ConnectionSpecTest extends TestCase

@@ -19,11 +19,11 @@ import {
   labelSummaryCopied,
   labelSummaryCopyFailed
 } from '../translatedLabels';
-import useAiAvailability from '../useAiAvailability';
+import { useAiAvailability } from '../useAiAvailability';
 import { useLatestRequest } from '../useLatestRequest';
 import { unescaped } from '../utils';
-import useHasRecentEvents from './useHasRecentEvents';
-import useSummarizeIncident from './useSummarizeIncident';
+import { useHasRecentEvents } from './useHasRecentEvents';
+import { useSummarizeIncident } from './useSummarizeIncident';
 
 interface Props {
   details: ResourceDetails;
@@ -97,7 +97,6 @@ const SummarizeIncident = ({ details }: Props): JSX.Element | null => {
         <span className="ml-auto">
           <Button
             color="primary"
-            data-testid={labelSummarize}
             disabled={disabled}
             onClick={openSummary}
             size="small"
@@ -111,7 +110,6 @@ const SummarizeIncident = ({ details }: Props): JSX.Element | null => {
       <AiResultDialog
         actions={
           <Button
-            data-testid={labelCopy}
             disabled={result === null}
             onClick={() => result && copy(result.content)}
             size="small"

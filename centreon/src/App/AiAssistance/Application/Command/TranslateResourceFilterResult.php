@@ -24,9 +24,9 @@ declare(strict_types=1);
 namespace App\AiAssistance\Application\Command;
 
 use App\AiConfiguration\Domain\Llm\Exception\LlmException;
-use App\Shared\Application\Command\FailsAfterCommitResult;
+use App\Shared\Application\Command\FailsAfterCommitResultInterface;
 
-final readonly class TranslateResourceFilterResult implements FailsAfterCommitResult
+final readonly class TranslateResourceFilterResult implements FailsAfterCommitResultInterface
 {
     public function __construct(
         /**

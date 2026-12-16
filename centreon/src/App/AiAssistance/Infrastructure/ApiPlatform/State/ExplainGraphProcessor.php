@@ -28,9 +28,9 @@ use ApiPlatform\State\ProcessorInterface;
 use App\AiAssistance\Application\Command\ExplainGraphCommand;
 use App\AiAssistance\Application\Command\ExplainGraphResult;
 use App\AiAssistance\Application\Command\GraphMetric;
-use App\AiAssistance\Infrastructure\ApiPlatform\Dto\ExplainGraphInput;
-use App\AiAssistance\Infrastructure\ApiPlatform\Dto\GraphMetricInput;
+use App\AiAssistance\Infrastructure\ApiPlatform\Resource\ExplainGraphInput;
 use App\AiAssistance\Infrastructure\ApiPlatform\Resource\ExplainGraphResource;
+use App\AiAssistance\Infrastructure\ApiPlatform\Resource\GraphMetricInput;
 use App\Shared\Application\Command\CommandBus;
 use Webmozart\Assert\Assert;
 

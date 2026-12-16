@@ -25,7 +25,7 @@ namespace Tests\App\AiAssistance\Infrastructure\ApiPlatform\State;
 
 final class TranslateResourceFilterProcessorTest extends AiAssistanceApiTestCase
 {
-    private const ENDPOINT = '/api/latest/ai/resource-filter';
+    private const ENDPOINT = '/api/ai/resource-filter';
 
     public function testUnauthenticatedReturns401(): void
     {
@@ -62,12 +62,12 @@ final class TranslateResourceFilterProcessorTest extends AiAssistanceApiTestCase
         self::assertResponseStatusCodeSame(502);
     }
 
-    public function testEmptyPromptReturns400(): void
+    public function testEmptyPromptReturns422(): void
     {
         $this->login();
 
         $this->request('POST', self::ENDPOINT, ['json' => ['prompt' => '']]);
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseStatusCodeSame(422);
     }
 }

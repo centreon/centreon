@@ -1,5 +1,4 @@
 import {
-  buildListingEndpoint,
   type ListingModel,
   Method,
   useMutationQuery,
@@ -13,7 +12,10 @@ import { ResourceDetails } from '../../Details/models';
 import { listTimelineEventsDecoder } from '../../Details/tabs/Timeline/api/decoders';
 import { TimelineEvent } from '../../Details/tabs/Timeline/models';
 import { summarizeIncidentDecoder } from '../api/decoders';
-import { aiIncidentSummaryEndpoint } from '../api/endpoints';
+import {
+  aiIncidentSummaryEndpoint,
+  buildTimelineWindowEndpoint
+} from '../api/endpoints';
 import { useAiCall } from '../api/useAiCall';
 import { SummarizeIncidentResult } from '../models';
 import { labelNoRecentEvents } from '../translatedLabels';
@@ -26,28 +28,6 @@ const maxEventContentLength = 2000;
 
 export const getWindowStart = (): string =>
   dayjs().subtract(windowInHours, 'hour').toISOString();
-
-// The events of the resource since the start of the window. The resource's
-// timeline link is used as is (no API prefix), as the timeline tab does.
-export const buildTimelineWindowEndpoint = ({
-  endpoint,
-  limit,
-  since
-}: {
-  endpoint: string;
-  limit: number;
-  since: string;
-}): string =>
-  buildListingEndpoint({
-    baseEndpoint: endpoint,
-    parameters: {
-      limit,
-      page: 1,
-      search: {
-        conditions: [{ field: 'date', values: { $gt: since } }]
-      }
-    }
-  });
 
 interface IncidentEventPayload {
   author: string | null;
@@ -89,7 +69,7 @@ const toEventPayload = (event: TimelineEvent): IncidentEventPayload => ({
   type: event.type
 });
 
-const useSummarizeIncident = (): UseSummarizeIncidentState => {
+export const useSummarizeIncident = (): UseSummarizeIncidentState => {
   const { t } = useTranslation();
   const { showWarningMessage } = useSnackbar();
 
@@ -159,5 +139,3 @@ const useSummarizeIncident = (): UseSummarizeIncidentState => {
 
   return { isLoading: isListingEvents || isMutating, summarize };
 };
-
-export default useSummarizeIncident;

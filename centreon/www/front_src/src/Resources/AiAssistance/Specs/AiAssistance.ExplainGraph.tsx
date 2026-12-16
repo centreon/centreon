@@ -14,6 +14,7 @@ import {
 import { maxGraphMetrics, maxTextLength } from '../utils';
 import {
   closeDialog,
+  expectNewKernelRequest,
   expectTooltip,
   interceptSlowFirstRequest,
   interceptUnreadableAnswer,
@@ -53,11 +54,14 @@ export default (): void => {
         />
       );
 
-      await userEvent.click(await screen.findByTestId(labelExplainGraph));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelExplainGraph })
+      );
 
       const { request } = await waitForRequest('@explainGraph');
       const body = request.body as GraphPayload;
 
+      expectNewKernelRequest(request.url, aiGraphExplanationEndpoint);
       expect(body.name).toBe('Ping');
       expect(body.resource_type).toBe('service');
       expect(body.parent_name).toBe('db-server-01');
@@ -83,7 +87,9 @@ export default (): void => {
 
       await waitForRequest('@getAiAvailability');
 
-      expect(await screen.findByTestId(labelExplainGraph)).toBeDisabled();
+      expect(
+        await screen.findByRole('button', { name: labelExplainGraph })
+      ).toBeDisabled();
     });
 
     it('is visible but disabled when the AI budget is exhausted', async () => {
@@ -94,7 +100,9 @@ export default (): void => {
 
       await waitForRequest('@getAiAvailability');
 
-      const button = await screen.findByTestId(labelExplainGraph);
+      const button = await screen.findByRole('button', {
+        name: labelExplainGraph
+      });
 
       expect(button).toBeDisabled();
       await expectTooltip(button, labelAiBudgetExhausted);
@@ -111,7 +119,9 @@ export default (): void => {
         />
       );
 
-      await userEvent.click(await screen.findByTestId(labelExplainGraph));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelExplainGraph })
+      );
 
       const { request } = await waitForRequest('@explainGraph');
 
@@ -128,7 +138,9 @@ export default (): void => {
 
       initialize(<ExplainGraph details={graphDetails} metrics={manyMetrics} />);
 
-      await userEvent.click(await screen.findByTestId(labelExplainGraph));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelExplainGraph })
+      );
 
       const { request } = await waitForRequest('@explainGraph');
       const { metrics } = request.body as GraphPayload;
@@ -150,7 +162,9 @@ export default (): void => {
         }
       );
 
-      await userEvent.click(await screen.findByTestId(labelExplainGraph));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelExplainGraph })
+      );
 
       expect(await screen.findByText(labelAnswerTruncated)).toBeVisible();
     });
@@ -161,10 +175,12 @@ export default (): void => {
       );
       interceptUnreadableAnswer({
         alias: 'unreadableGraphExplanation',
-        path: aiGraphExplanationEndpoint
+        path: `**/api${aiGraphExplanationEndpoint}`
       });
 
-      await userEvent.click(await screen.findByTestId(labelExplainGraph));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelExplainGraph })
+      );
 
       await waitForRequest('@unreadableGraphExplanation');
 
@@ -172,7 +188,9 @@ export default (): void => {
       await waitFor(() =>
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       );
-      expect(screen.getByTestId(labelExplainGraph)).toBeEnabled();
+      expect(
+        screen.getByRole('button', { name: labelExplainGraph })
+      ).toBeEnabled();
     });
 
     it('closes the dialog and shows the error once when the explanation fails', async () => {
@@ -181,7 +199,9 @@ export default (): void => {
         { failures: { explainGraph: 502 } }
       );
 
-      await userEvent.click(await screen.findByTestId(labelExplainGraph));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelExplainGraph })
+      );
 
       await waitForRequest('@explainGraph');
 
@@ -201,13 +221,17 @@ export default (): void => {
         alias: 'slowGraphExplanation',
         first: { body: getErrorResponse(502), status: 502 },
         next: { explanation: 'Second explanation', model },
-        path: aiGraphExplanationEndpoint
+        path: `**/api${aiGraphExplanationEndpoint}`
       });
 
-      await userEvent.click(await screen.findByTestId(labelExplainGraph));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelExplainGraph })
+      );
       await closeDialog();
 
-      await userEvent.click(screen.getByTestId(labelExplainGraph));
+      await userEvent.click(
+        screen.getByRole('button', { name: labelExplainGraph })
+      );
       expect(await screen.findByText('Second explanation')).toBeVisible();
 
       releaseFirst();
@@ -228,7 +252,9 @@ export default (): void => {
       await waitForRequest('@getAiAvailability');
 
       await waitFor(() =>
-        expect(screen.queryByTestId(labelExplainGraph)).not.toBeInTheDocument()
+        expect(
+          screen.queryByRole('button', { name: labelExplainGraph })
+        ).not.toBeInTheDocument()
       );
     });
   });

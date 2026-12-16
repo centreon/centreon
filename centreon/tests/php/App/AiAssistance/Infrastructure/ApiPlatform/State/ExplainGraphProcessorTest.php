@@ -25,7 +25,7 @@ namespace Tests\App\AiAssistance\Infrastructure\ApiPlatform\State;
 
 final class ExplainGraphProcessorTest extends AiAssistanceApiTestCase
 {
-    private const ENDPOINT = '/api/latest/ai/graph-explanation';
+    private const ENDPOINT = '/api/ai/graph-explanation';
     private const PAYLOAD = [
         'name' => 'Ping',
         'resource_type' => 'service',
@@ -79,7 +79,7 @@ final class ExplainGraphProcessorTest extends AiAssistanceApiTestCase
         self::assertResponseStatusCodeSame(502);
     }
 
-    public function testNoMetricsReturns400(): void
+    public function testNoMetricsReturns422(): void
     {
         $this->login();
 
@@ -88,6 +88,6 @@ final class ExplainGraphProcessorTest extends AiAssistanceApiTestCase
 
         $this->request('POST', self::ENDPOINT, ['json' => $payload]);
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseStatusCodeSame(422);
     }
 }

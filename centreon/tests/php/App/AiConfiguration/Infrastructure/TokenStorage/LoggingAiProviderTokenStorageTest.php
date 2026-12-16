@@ -23,9 +23,9 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\TokenStorage;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Infrastructure\TokenStorage\LoggingAiProviderTokenStorage;
 use App\AiConfiguration\Infrastructure\TokenStorage\VaultAiProviderTokenStorage;
 use App\Shared\Application\Vault\VaultCredentialWriter;

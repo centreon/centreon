@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { makeStyles } from 'tss-react/mui';
 
 import AnalyzeResources from '../../AiAssistance/AnalyzeResources/AnalyzeResources';
-import useAiAvailability from '../../AiAssistance/useAiAvailability';
+import { useAiAvailability } from '../../AiAssistance/useAiAvailability';
 import AddCommentForm from '../../Graph/Performance/Graph/AddCommentForm';
 import Downtime from '../../icons/Downtime';
 import { type Resource, ResourceType } from '../../models';

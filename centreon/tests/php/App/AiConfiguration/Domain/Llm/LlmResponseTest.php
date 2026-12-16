@@ -23,13 +23,13 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Domain\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Llm\AiFeatureEnum;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
 use App\AiConfiguration\Domain\Llm\LlmRoleEnum;
 use App\AiConfiguration\Domain\Llm\LlmUsage;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use PHPUnit\Framework\TestCase;
 
 final class LlmResponseTest extends TestCase

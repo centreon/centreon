@@ -26,18 +26,18 @@ namespace App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\AiConfiguration\Application\Command\CreateAiProviderCommand;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderDescription;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderDescription;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Infrastructure\AiFeatureAvailability;
 use App\AiConfiguration\Infrastructure\ApiPlatform\AiProvider\BillingInput;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderResource;
-use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\CreateAiProviderResource;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\CreateAiProviderInput;
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Application\Command\CommandBus;
 use App\Shared\Infrastructure\TransformerInterface;
@@ -46,7 +46,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
 /**
- * @implements ProcessorInterface<CreateAiProviderResource, AiProviderResource>
+ * @implements ProcessorInterface<CreateAiProviderInput, AiProviderResource>
  */
 final readonly class CreateAiProviderProcessor implements ProcessorInterface
 {
@@ -55,7 +55,7 @@ final readonly class CreateAiProviderProcessor implements ProcessorInterface
      */
     public function __construct(
         private CommandBus $commandBus,
-        #[Autowire(service: ResourceAiProviderTransformer::class)]
+        #[Autowire(service: AiProviderResourceTransformer::class)]
         private TransformerInterface $transformer,
         private Security $security,
         private AiFeatureAvailability $availability,
@@ -63,7 +63,7 @@ final readonly class CreateAiProviderProcessor implements ProcessorInterface
     }
 
     /**
-     * @param CreateAiProviderResource $data
+     * @param CreateAiProviderInput $data
      *
      * @throws InvalidAiProviderConfigurationException when the endpoint does not fit the type, or the
      *                                                 type needs a token and none is given

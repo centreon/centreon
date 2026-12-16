@@ -24,16 +24,16 @@ declare(strict_types=1);
 namespace Tests\App\AiAssistance\Infrastructure\ApiPlatform\State;
 
 use App\AiAssistance\Application\Command\ExplainResourceCommand;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\Billing;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\Currency;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\Pricing;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\TierPricing;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\Billing;
+use App\AiConfiguration\Domain\Model\AiProvider\Currency;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\TierPricing;
 use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderRepository;
 use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderUsageRepository;
 use Doctrine\DBAL\Connection;
@@ -51,7 +51,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
  */
 final class UsageRecordingTest extends AiAssistanceApiTestCase
 {
-    private const ENDPOINT = '/api/latest/ai/resource-explanation';
+    private const ENDPOINT = '/api/ai/resource-explanation';
     private const PAYLOAD = [
         'name' => 'Ping',
         'resource_type' => 'service',
@@ -64,9 +64,9 @@ final class UsageRecordingTest extends AiAssistanceApiTestCase
      */
     public static function provideAssistanceEndpoints(): iterable
     {
-        yield 'resource explanation' => ['/api/latest/ai/resource-explanation', self::PAYLOAD, 'resource_explanation'];
+        yield 'resource explanation' => ['/api/ai/resource-explanation', self::PAYLOAD, 'resource_explanation'];
 
-        yield 'graph explanation' => ['/api/latest/ai/graph-explanation', [
+        yield 'graph explanation' => ['/api/ai/graph-explanation', [
             'name' => 'Ping',
             'resource_type' => 'service',
             'time_range' => 'the last 24 hours',
@@ -75,11 +75,14 @@ final class UsageRecordingTest extends AiAssistanceApiTestCase
             ],
         ], 'performance_graph_explanation'];
 
-        yield 'alert correlation' => ['/api/latest/ai/alert-correlation', [
-            'resources' => [['name' => 'Ping', 'resource_type' => 'service', 'status' => 'CRITICAL']],
+        yield 'alert correlation' => ['/api/ai/alert-correlation', [
+            'resources' => [
+                ['name' => 'Ping', 'resource_type' => 'service', 'status' => 'CRITICAL'],
+                ['name' => 'Disk', 'resource_type' => 'service', 'status' => 'WARNING'],
+            ],
         ], 'alert_correlation'];
 
-        yield 'incident summary' => ['/api/latest/ai/incident-summary', [
+        yield 'incident summary' => ['/api/ai/incident-summary', [
             'name' => 'Ping',
             'resource_type' => 'service',
             'status' => 'CRITICAL',
@@ -90,7 +93,7 @@ final class UsageRecordingTest extends AiAssistanceApiTestCase
             ],
         ], 'incident_summary'];
 
-        yield 'resource filter' => ['/api/latest/ai/resource-filter', ['prompt' => 'critical services'], 'resource_filter'];
+        yield 'resource filter' => ['/api/ai/resource-filter', ['prompt' => 'critical services'], 'resource_filter'];
     }
 
     public function testAnAnswerIsReturnedAndItsUsageRecorded(): void

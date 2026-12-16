@@ -29,7 +29,7 @@ const MoneyField = ({
       error={Boolean(error)}
       fullWidth
       helperText={error as string | undefined}
-      inputProps={{ 'data-testid': t(label), min: 0, step: 'any' }}
+      inputProps={{ min: 0, step: 'any' }}
       label={t(label)}
       onBlur={() => setFieldTouched(fieldName, true, true)}
       onChange={(event) =>

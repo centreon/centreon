@@ -27,7 +27,6 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model;
 use App\AiAssistance\Domain\Security\AiAssistancePermissionEnum;
-use App\AiAssistance\Infrastructure\ApiPlatform\Dto\SummarizeIncidentInput;
 use App\AiAssistance\Infrastructure\ApiPlatform\State\SummarizeIncidentProcessor;
 
 #[Post(

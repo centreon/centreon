@@ -32,7 +32,7 @@ interface UseExplainGraphState {
   isMutating: boolean;
 }
 
-const useExplainGraph = (): UseExplainGraphState => {
+export const useExplainGraph = (): UseExplainGraphState => {
   const { call, isMutating } = useAiCall<
     ExplainGraphPayload,
     ExplainGraphResult
@@ -61,5 +61,3 @@ const useExplainGraph = (): UseExplainGraphState => {
 
   return { explain, isMutating };
 };
-
-export default useExplainGraph;

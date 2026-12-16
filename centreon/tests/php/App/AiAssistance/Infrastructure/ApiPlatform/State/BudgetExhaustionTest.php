@@ -48,7 +48,7 @@ final class BudgetExhaustionTest extends AiAssistanceApiTestCase
         $this->login();
         $this->createProviderOverItsBudget();
 
-        $this->request('GET', '/api/latest/ai/availability');
+        $this->request('GET', '/api/ai/availability');
 
         self::assertResponseIsSuccessful();
         self::assertJsonContains(['is_available' => false, 'reason' => 'budget_exhausted']);
@@ -59,7 +59,7 @@ final class BudgetExhaustionTest extends AiAssistanceApiTestCase
         $this->login();
         $this->createProviderOverItsBudget();
 
-        $this->request('POST', '/api/latest/ai/resource-filter', ['json' => ['prompt' => 'critical services']]);
+        $this->request('POST', '/api/ai/resource-filter', ['json' => ['prompt' => 'critical services']]);
 
         // refused before any call: the provider endpoint is unreachable, which would be a 502
         self::assertResponseStatusCodeSame(409);
@@ -67,7 +67,7 @@ final class BudgetExhaustionTest extends AiAssistanceApiTestCase
 
     private function createProviderOverItsBudget(): void
     {
-        $response = $this->request('POST', '/api/latest/administration/ai-providers', [
+        $response = $this->request('POST', '/api/administration/ai-providers', [
             'json' => [
                 'name' => 'Capped provider',
                 'type' => 'openai_compatible',

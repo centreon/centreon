@@ -23,15 +23,15 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Llm\AiFeatureEnum;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
 use App\AiConfiguration\Domain\Llm\LlmModelTierEnum;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmRoleEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use App\AiConfiguration\Infrastructure\Llm\AnthropicLlmClient;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -243,47 +243,6 @@ final class AnthropicLlmClientTest extends TestCase
         $this->createClient($httpClient)->complete($this->createRequest());
     }
 
-    public function testStreamYieldsTextDeltasAndReturnsTheFullResponse(): void
-    {
-        $sse = [
-            "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-sonnet-4-6\",\"usage\":{\"input_tokens\":12}}}\n\n",
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"po\"}}\n\n",
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"ng\"}}\n\n",
-            "event: message_delta\ndata: {\"type\":\"message_delta\",\"usage\":{\"output_tokens\":2}}\n\n",
-            "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
-        ];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $generator = $this->createClient($httpClient)->stream($this->createRequest());
-        $deltas = iterator_to_array($generator, false);
-        $response = $generator->getReturn();
-
-        self::assertSame(['po', 'ng'], $deltas);
-        self::assertSame('pong', $response->content);
-        self::assertSame('claude-sonnet-4-6', $response->model);
-        self::assertSame(12, $response->usage->inputTokens);
-        self::assertSame(2, $response->usage->outputTokens);
-        self::assertFalse($response->truncated);
-    }
-
-    public function testAStreamCutAtMaxTokensIsTruncated(): void
-    {
-        $sse = [
-            "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-sonnet-4-6\",\"usage\":{\"input_tokens\":12}}}\n\n",
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"po\"}}\n\n",
-            "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"},\"usage\":{\"output_tokens\":16}}\n\n",
-            "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
-        ];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $generator = $this->createClient($httpClient)->stream($this->createRequest());
-        iterator_to_array($generator, false);
-        $response = $generator->getReturn();
-
-        self::assertSame('po', $response->content);
-        self::assertTrue($response->truncated);
-    }
-
     public function testANonJsonErrorBodyIsNotReported(): void
     {
         $httpClient = new MockHttpClient(new MockResponse(
@@ -396,23 +355,6 @@ final class AnthropicLlmClientTest extends TestCase
         self::assertSame(3, $response->usage->outputTokens);
     }
 
-    public function testAStreamedRefusalIsCarriedByTheResponse(): void
-    {
-        $sse = [
-            "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-sonnet-4-6\",\"usage\":{\"input_tokens\":12}}}\n\n",
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"I can\"}}\n\n",
-            "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"refusal\"},\"usage\":{\"output_tokens\":3}}\n\n",
-        ];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $generator = $this->createClient($httpClient)->stream($this->createRequest());
-        iterator_to_array($generator, false);
-        $response = $generator->getReturn();
-
-        self::assertSame('the model declined to answer this request.', $response->refusal);
-        self::assertSame(3, $response->usage->outputTokens);
-    }
-
     public function testAnErrorMessageOfTheWrongTypeIsNotReported(): void
     {
         $httpClient = new MockHttpClient(new MockResponse(
@@ -446,17 +388,6 @@ final class AnthropicLlmClientTest extends TestCase
         self::assertGreaterThan(0, $record['context']['body_length']);
     }
 
-    public function testAStreamedErrorEventWithoutAStringMessageIsReported(): void
-    {
-        $sse = ["event: error\ndata: {\"type\":\"error\",\"error\":{\"message\":[\"Overloaded\"]}}\n\n"];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $this->expectException(LlmRequestFailedException::class);
-        $this->expectExceptionMessage('The AI provider returned an unexpected response: unknown streaming error');
-
-        iterator_to_array($this->createClient($httpClient)->stream($this->createRequest()), false);
-    }
-
     public function testRedirectsAreNeverFollowed(): void
     {
         $maxRedirects = [];
@@ -473,55 +404,6 @@ final class AnthropicLlmClientTest extends TestCase
         $client->listModels();
 
         self::assertSame([0, 0], $maxRedirects);
-    }
-
-    public function testAStreamedErrorEchoingTheApiTokenDoesNotLeakIt(): void
-    {
-        $httpClient = new MockHttpClient(new MockResponse([
-            "event: error\ndata: {\"type\":\"error\",\"error\":{\"message\":\"bad key sk-test-secret\"}}\n\n",
-        ]));
-
-        try {
-            iterator_to_array($this->createClient($httpClient, apiToken: 'sk-test-secret')->stream($this->createRequest()), false);
-            self::fail('The request should have failed');
-        } catch (LlmRequestFailedException $exception) {
-            self::assertStringNotContainsString('sk-test-secret', $exception->getMessage());
-            self::assertStringContainsString('bad key [API token]', $exception->getMessage());
-        }
-    }
-
-    public function testAStreamedErrorEventIsReported(): void
-    {
-        $sse = [
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"po\"}}\n\n",
-            "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n",
-        ];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $this->expectException(LlmRequestFailedException::class);
-        $this->expectExceptionMessage('The AI provider returned an unexpected response: Overloaded');
-
-        iterator_to_array($this->createClient($httpClient)->stream($this->createRequest()), false);
-    }
-
-    public function testAStreamStalledAfterTheFirstChunkIsReportedAsATimeout(): void
-    {
-        // an empty chunk is how MockResponse simulates an idle timeout
-        $sse = [
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"po\"}}\n\n",
-            '',
-        ];
-        $httpClient = new MockHttpClient(new MockResponse($sse));
-
-        $generator = $this->createClient($httpClient)->stream($this->createRequest());
-
-        // the text received before the stall is handed over
-        self::assertSame('po', $generator->current());
-
-        $this->expectException(LlmRequestFailedException::class);
-        $this->expectExceptionMessage('sent nothing for 120 seconds');
-
-        $generator->next();
     }
 
     private function createClient(

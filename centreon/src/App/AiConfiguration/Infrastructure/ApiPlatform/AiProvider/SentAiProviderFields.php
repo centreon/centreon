@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\AiConfiguration\Infrastructure\ApiPlatform\AiProvider;
 
 use App\AiConfiguration\Application\Command\UpdatableAiProviderFieldEnum;
+use App\Shared\Domain\Collection;
 use App\Shared\Infrastructure\ApiPlatform\RequestPayload;
 use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 
@@ -61,9 +62,9 @@ final readonly class SentAiProviderFields
     }
 
     /**
-     * @return list<UpdatableAiProviderFieldEnum>
+     * @return Collection<UpdatableAiProviderFieldEnum>
      */
-    public static function fromPayload(RequestPayload $payload): array
+    public static function fromPayload(RequestPayload $payload): Collection
     {
         // a key counts as sent when the deserializer maps it onto a property: snake_case or camelCase,
         // and the odd spellings it also accepts, such as is_Activated or endpoint__url
@@ -76,6 +77,6 @@ final readonly class SentAiProviderFields
             }
         }
 
-        return $fields;
+        return new Collection($fields, UpdatableAiProviderFieldEnum::class);
     }
 }

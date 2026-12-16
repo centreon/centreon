@@ -14,10 +14,10 @@ import {
   labelExplainGraph,
   labelOnlyFirstMetricsAnalyzed
 } from '../translatedLabels';
-import useAiAvailability from '../useAiAvailability';
+import { useAiAvailability } from '../useAiAvailability';
 import { useLatestRequest } from '../useLatestRequest';
 import { maxGraphMetrics, unescaped } from '../utils';
-import useExplainGraph, { type GraphMetricSummary } from './useExplainGraph';
+import { type GraphMetricSummary, useExplainGraph } from './useExplainGraph';
 
 interface Props {
   details: ResourceDetails;
@@ -81,7 +81,6 @@ const ExplainGraph = ({
         <span>
           <Button
             color="primary"
-            data-testid={labelExplainGraph}
             disabled={disabled}
             onClick={openExplanation}
             size="small"

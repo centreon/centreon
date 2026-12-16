@@ -23,10 +23,10 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\TokenStorage;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
-use App\AiConfiguration\Domain\Repository\AiProviderTokenStorage;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Repository\AiProviderTokenStorageInterface;
 use App\Shared\Infrastructure\Logging\ExceptionFormatter;
 use Psr\Log\LoggerInterface;
 
@@ -34,7 +34,7 @@ use Psr\Log\LoggerInterface;
  * Reports the discard failures, as errors (the web log drops a warning unless an error follows), instead of failing
  * the configuration change: they only leave an unused vault entry behind.
  */
-final readonly class LoggingAiProviderTokenStorage implements AiProviderTokenStorage
+final readonly class LoggingAiProviderTokenStorage implements AiProviderTokenStorageInterface
 {
     public function __construct(
         private VaultAiProviderTokenStorage $storage,

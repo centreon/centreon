@@ -64,7 +64,6 @@ const ModelField = ({
           {...params}
           error={Boolean(error)}
           helperText={error}
-          inputProps={{ ...params.inputProps, 'data-testid': t(label) }}
           label={t(label)}
           placeholder={t(placeholder(fieldName))}
           required={isRequired(fieldName)}

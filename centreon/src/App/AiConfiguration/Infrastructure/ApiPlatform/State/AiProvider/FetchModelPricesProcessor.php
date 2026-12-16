@@ -25,20 +25,20 @@ namespace App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Llm\Exception\PriceCatalogUnavailableException;
-use App\AiConfiguration\Domain\Llm\ModelPriceCatalog;
+use App\AiConfiguration\Domain\Llm\ModelPriceCatalogInterface;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Infrastructure\AiFeatureAvailability;
-use App\AiConfiguration\Infrastructure\ApiPlatform\Dto\ModelPricesInput;
-use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\ModelPricesResource;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\ModelPricesInput;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\ModelPricesOutput;
 
 /**
- * @implements ProcessorInterface<ModelPricesInput, ModelPricesResource>
+ * @implements ProcessorInterface<ModelPricesInput, ModelPricesOutput>
  */
 final readonly class FetchModelPricesProcessor implements ProcessorInterface
 {
     public function __construct(
-        private ModelPriceCatalog $catalog,
+        private ModelPriceCatalogInterface $catalog,
         private AiFeatureAvailability $availability,
     ) {
     }
@@ -48,7 +48,7 @@ final readonly class FetchModelPricesProcessor implements ProcessorInterface
      *
      * @throws PriceCatalogUnavailableException when the price list can not be fetched (mapped to a 502)
      */
-    public function process($data, Operation $operation, array $uriVariables = [], array $context = []): ModelPricesResource
+    public function process($data, Operation $operation, array $uriVariables = [], array $context = []): ModelPricesOutput
     {
         $this->availability->assertAvailable();
 
@@ -56,7 +56,7 @@ final readonly class FetchModelPricesProcessor implements ProcessorInterface
         $default = $this->catalog->priceFor($data->defaultModel, $type);
         $fast = $data->fastModel !== null ? $this->catalog->priceFor($data->fastModel, $type) : null;
 
-        return new ModelPricesResource(
+        return new ModelPricesOutput(
             defaultModelInput: $default?->inputPricePerMillion,
             defaultModelOutput: $default?->outputPricePerMillion,
             fastModelInput: $fast?->inputPricePerMillion,

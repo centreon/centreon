@@ -10,9 +10,11 @@ import {
 } from '../../Filter/filterAtoms';
 import { listingAtom, sendingAtom } from '../../Listing/listingAtoms';
 import { ResourceListing } from '../../models';
-import { aiResultLoadingTestId } from '../AiResultDialog';
 import AskAiFilter from '../AskAiFilter/AskAiFilter';
-import { aiAlertCorrelationEndpoint } from '../api/endpoints';
+import {
+  aiAlertCorrelationEndpoint,
+  aiResourceFilterEndpoint
+} from '../api/endpoints';
 import {
   labelAiBudgetExhausted,
   labelAiCouldNotTranslate,
@@ -23,7 +25,9 @@ import {
 } from '../translatedLabels';
 import {
   closeDialog,
+  expectNewKernelRequest,
   expectTooltip,
+  findResultLoader,
   interceptSlowFirstRequest,
   waitForAllAnswers
 } from './helpers';
@@ -37,6 +41,7 @@ import {
   explainDerivedQueryResponse,
   filterTranslationResponse,
   getDerivedListing,
+  getErrorResponse,
   model,
   unsupportedResponse
 } from './utils';
@@ -101,12 +106,14 @@ const getCorrelatedNames = async (): Promise<Array<string>> => {
 };
 
 const ask = async (prompt: string): Promise<void> => {
-  await userEvent.click(await screen.findByTestId(labelAskAi));
+  await userEvent.click(
+    await screen.findByRole('button', { name: labelAskAi })
+  );
   await userEvent.type(
-    await screen.findByTestId(labelAskAiPlaceholder),
+    await screen.findByRole('textbox', { name: labelAskAiPlaceholder }),
     prompt
   );
-  await userEvent.click(screen.getByTestId(labelAskAiApply));
+  await userEvent.click(screen.getByRole('button', { name: labelAskAiApply }));
 };
 
 export default (): void => {
@@ -120,6 +127,7 @@ export default (): void => {
 
       const { request } = await waitForRequest('@translateFilter');
 
+      expectNewKernelRequest(request.url, aiResourceFilterEndpoint);
       expect((request.body as { prompt: string }).prompt).toBe(
         'critical services'
       );
@@ -252,20 +260,28 @@ export default (): void => {
 
     it('closes the dialog and shows the error once when the explanation fails', async () => {
       const store = initialize(<AskAiFilter />, {
-        failures: { correlateAlerts: 502 },
         filterTranslation: explainCurrentViewResponse
       });
       store.set(listingAtom, displayedListing);
 
+      const releaseFirst = interceptSlowFirstRequest({
+        alias: 'failingCorrelation',
+        first: { body: getErrorResponse(502), status: 502 },
+        next: { analysis: 'Unused', model },
+        path: `**/api${aiAlertCorrelationEndpoint}`
+      });
+
       await ask('why is everything failing?');
 
-      await waitForRequest('@correlateAlerts');
+      const loader = await findResultLoader();
+
+      releaseFirst();
 
       expect(await screen.findByText(aiErrorMessage)).toBeVisible();
       await waitFor(() =>
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       );
-      expect(screen.queryByTestId(aiResultLoadingTestId)).toBeNull();
+      expect(loader).not.toBeInTheDocument();
       expect(screen.getAllByText(aiErrorMessage)).toHaveLength(1);
     });
 
@@ -279,11 +295,11 @@ export default (): void => {
         alias: 'slowCorrelation',
         first: { body: { analysis: 'First analysis', model } },
         next: { analysis: 'Second analysis', model },
-        path: aiAlertCorrelationEndpoint
+        path: `**/api${aiAlertCorrelationEndpoint}`
       });
 
       await ask('why is everything failing?');
-      expect(await screen.findByTestId(aiResultLoadingTestId)).toBeVisible();
+      expect(await findResultLoader()).toBeVisible();
       await closeDialog();
 
       await ask('why is everything failing?');
@@ -306,7 +322,7 @@ export default (): void => {
         alias: 'slowCorrelation',
         first: { body: { analysis: 'First analysis', model } },
         next: { analysis: 'Second analysis', model },
-        path: aiAlertCorrelationEndpoint
+        path: `**/api${aiAlertCorrelationEndpoint}`
       });
 
       await ask('why is everything failing?');
@@ -319,7 +335,7 @@ export default (): void => {
       });
 
       // the dialog lives in the store: it survives the remount
-      expect(await screen.findByTestId(aiResultLoadingTestId)).toBeVisible();
+      expect(await findResultLoader()).toBeVisible();
       await closeDialog();
 
       await ask('why is everything failing?');
@@ -335,18 +351,22 @@ export default (): void => {
     it('closes the popup on Escape and gives the focus back to its button', async () => {
       initialize(<AskAiFilter />);
 
-      const trigger = await screen.findByTestId(labelAskAi);
+      const trigger = await screen.findByRole('button', { name: labelAskAi });
 
       await userEvent.click(trigger);
 
-      const input = await screen.findByTestId(labelAskAiPlaceholder);
+      const input = await screen.findByRole('textbox', {
+        name: labelAskAiPlaceholder
+      });
 
       await waitFor(() => expect(input).toHaveFocus());
 
       await userEvent.keyboard('{Escape}');
 
       await waitFor(() =>
-        expect(screen.queryByTestId(labelAskAiPlaceholder)).toBeNull()
+        expect(
+          screen.queryByRole('textbox', { name: labelAskAiPlaceholder })
+        ).toBeNull()
       );
       expect(trigger).toHaveFocus();
     });
@@ -361,9 +381,11 @@ export default (): void => {
         store.set(searchAtom, 'typed search');
       });
 
-      await userEvent.click(await screen.findByTestId(labelAskAi));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelAskAi })
+      );
       await userEvent.type(
-        await screen.findByTestId(labelAskAiPlaceholder),
+        await screen.findByRole('textbox', { name: labelAskAiPlaceholder }),
         'critical services{Enter}'
       );
       await waitForRequest('@translateFilter');
@@ -380,7 +402,7 @@ export default (): void => {
 
       await waitForRequest('@getAiAvailability');
 
-      const button = await screen.findByTestId(labelAskAi);
+      const button = await screen.findByRole('button', { name: labelAskAi });
 
       expect(button).toBeDisabled();
       await expectTooltip(button, labelAiBudgetExhausted);
@@ -392,7 +414,9 @@ export default (): void => {
       await waitForRequest('@getAiAvailability');
 
       await waitFor(() =>
-        expect(screen.queryByTestId(labelAskAi)).not.toBeInTheDocument()
+        expect(
+          screen.queryByRole('button', { name: labelAskAi })
+        ).not.toBeInTheDocument()
       );
       expect(screen.queryByText(aiErrorMessage)).toBeNull();
     });

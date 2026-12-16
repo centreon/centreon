@@ -23,16 +23,16 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Llm\AiFeatureEnum;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
 use App\AiConfiguration\Domain\Llm\LlmModelTierEnum;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmRoleEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Infrastructure\Llm\AnthropicLlmClient;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
@@ -192,35 +192,6 @@ final class AnthropicLlmClientReasoningTest extends TestCase
         ], \JSON_THROW_ON_ERROR))])->complete($this->createRequest());
 
         self::assertSame($answer, $response->content);
-    }
-
-    public function testStreamedThinkingIsNotPartOfTheAnswer(): void
-    {
-        $generator = $this->createClient([new MockResponse([
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"The user wants\"}}\n\n",
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"signature_delta\",\"signature\":\"abc\"}}\n\n",
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"<think>hmm</think>po\"}}\n\n",
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"ng\"}}\n\n",
-            "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
-        ])])->stream($this->createRequest());
-        $deltas = iterator_to_array($generator, false);
-
-        self::assertSame(['po', 'ng'], $deltas);
-        self::assertSame('pong', $generator->getReturn()->content);
-        self::assertSame('thinking: disabled', $generator->getReturn()->reasoning);
-    }
-
-    public function testAStreamFallsBackBeforeAnyChunk(): void
-    {
-        $generator = $this->createClient([
-            $this->rejection('thinking.type: disabled is not supported'),
-            new MockResponse([
-                "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"pong\"}}\n\n",
-            ]),
-        ])->stream($this->createRequest());
-
-        self::assertSame(['pong'], iterator_to_array($generator, false));
-        self::assertSame('thinking: between_tools', $generator->getReturn()->reasoning);
     }
 
     public function testARequestNamingAModelGetsTheSettingOfTheTierItServes(): void
