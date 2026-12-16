@@ -42,14 +42,14 @@ interface DatasetRepository
     public function unlinkServiceGroup(ServiceGroupId $serviceGroupId): void;
 
     /**
-     * The filters the rule holds, each with its dataset, highest dataset id first.
+     * The filters the rule holds, each with its dataset, highest dataset id first, locked until the transaction ends.
      *
      * @return Collection<DatasetFilter>
      */
     public function findFiltersByRule(AccessGroupId $ruleId): Collection;
 
     /**
-     * The service group filters of every rule, each with its dataset.
+     * The service group filters of every rule, each with its dataset, locked until the transaction ends.
      *
      * @return Collection<DatasetFilter>
      */

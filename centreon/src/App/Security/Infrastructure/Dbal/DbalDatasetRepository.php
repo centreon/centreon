@@ -167,12 +167,17 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
         $this->connection->delete('acl_resources', ['acl_res_id' => $datasetId->value], ['acl_res_id' => ParameterType::INTEGER]);
     }
 
+    /**
+     * Locks the rows it reads until the command's transaction ends: a filter's resource_ids is rewritten from what was
+     * read, and a concurrent write must wait to read the stored value instead of overwriting it.
+     */
     private function filtersQuery(): QueryBuilder
     {
         return $this->connection->createQueryBuilder()
             ->select('df.id', 'df.acl_resource_id', 'ar.acl_res_name', 'df.acl_group_id', 'df.type', 'df.resource_ids', 'df.parent_id')
             ->from('dataset_filters', 'df')
-            ->innerJoin('df', 'acl_resources', 'ar', 'ar.acl_res_id = df.acl_resource_id');
+            ->innerJoin('df', 'acl_resources', 'ar', 'ar.acl_res_id = df.acl_resource_id')
+            ->forUpdate();
     }
 
     /**
