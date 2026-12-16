@@ -23,14 +23,14 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Dbal;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderDescription;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderDescription;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\Shared\Infrastructure\TransformerInterface;
 use Webmozart\Assert\Assert;
 
@@ -39,7 +39,7 @@ use Webmozart\Assert\Assert;
  *
  * @implements TransformerInterface<RowTypeAlias, AiProvider>
  */
-final readonly class DbalAiProviderTransformer implements TransformerInterface
+final readonly class AiProviderTransformer implements TransformerInterface
 {
     /**
      * @param RowTypeAlias $from

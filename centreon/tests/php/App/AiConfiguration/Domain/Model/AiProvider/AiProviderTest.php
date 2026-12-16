@@ -21,16 +21,16 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\AiConfiguration\Domain\Aggregate\AiProvider;
+namespace Tests\App\AiConfiguration\Domain\Model\AiProvider;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

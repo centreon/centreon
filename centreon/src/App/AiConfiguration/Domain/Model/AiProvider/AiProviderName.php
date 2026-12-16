@@ -21,17 +21,15 @@
 
 declare(strict_types=1);
 
-namespace App\Shared\Application\Command;
+namespace App\AiConfiguration\Domain\Model\AiProvider;
 
-/**
- * A command result carrying a failure that command.bus throws once the transaction is committed, so the
- * handler keeps its writes (a billed LLM usage row) although the command fails. Only command.bus throws it:
- * a query.bus handler returning one would silently succeed.
- *
- * - The handler must queue no after-commit event: the throw discards the events queued by that dispatch.
- * - In a nested dispatch the commit is only a savepoint that the outer transaction can still roll back.
- */
-interface FailsAfterCommitResult
+use Webmozart\Assert\Assert;
+
+final readonly class AiProviderName
 {
-    public function failure(): ?\Throwable;
+    public function __construct(
+        public string $value,
+    ) {
+        Assert::lengthBetween($value, 1, 255);
+    }
 }

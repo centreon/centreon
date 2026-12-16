@@ -21,13 +21,22 @@
 
 declare(strict_types=1);
 
-namespace App\Shared\Infrastructure\Proxy;
+namespace Tests\App\AiConfiguration\Domain\Model\AiProvider;
 
-interface HttpProxyProvider
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use PHPUnit\Framework\TestCase;
+
+final class ApiTokenTest extends TestCase
 {
-    /**
-     * Proxy to use for outbound HTTP requests, or null when the platform has
-     * no proxy configured.
-     */
-    public function findProxyUrl(): ?ProxyUrl;
+    public function testATooLongTokenIsNotInTheErrorMessage(): void
+    {
+        $token = str_repeat('k', 4097);
+
+        try {
+            new ApiToken($token);
+            self::fail('A too long token must be rejected.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertStringNotContainsString($token, $exception->getMessage());
+        }
+    }
 }

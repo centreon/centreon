@@ -21,15 +21,13 @@
 
 declare(strict_types=1);
 
-namespace App\AiConfiguration\Domain\Aggregate\AiProvider;
+namespace App\Shared\Infrastructure\Proxy;
 
-use Webmozart\Assert\Assert;
-
-final readonly class AiProviderName
+interface HttpProxyProviderInterface
 {
-    public function __construct(
-        public string $value,
-    ) {
-        Assert::lengthBetween($value, 1, 255);
-    }
+    /**
+     * Proxy to use for outbound HTTP requests, or null when the platform has
+     * no proxy configured.
+     */
+    public function findProxyUrl(): ?ProxyUrl;
 }

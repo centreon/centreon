@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace App\AiAssistance\Infrastructure\ApiPlatform\Dto;
+namespace App\AiAssistance\Infrastructure\ApiPlatform\Resource;
 
 use ApiPlatform\Metadata\ApiProperty;
 use Symfony\Component\Validator\Constraints as Assert;

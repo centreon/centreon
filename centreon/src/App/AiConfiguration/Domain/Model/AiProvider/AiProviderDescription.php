@@ -21,15 +21,15 @@
 
 declare(strict_types=1);
 
-namespace App\AiConfiguration\Domain\Aggregate\AiProvider;
+namespace App\AiConfiguration\Domain\Model\AiProvider;
 
 use Webmozart\Assert\Assert;
 
-final readonly class ModelName
+final readonly class AiProviderDescription
 {
     public function __construct(
         public string $value,
     ) {
-        Assert::lengthBetween($value, 1, 255);
+        Assert::lengthBetween($value, 1, 65535);
     }
 }

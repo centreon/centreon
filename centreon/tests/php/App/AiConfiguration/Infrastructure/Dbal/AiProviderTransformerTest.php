@@ -23,11 +23,11 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Dbal;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderTransformer;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Infrastructure\Dbal\AiProviderTransformer;
 use PHPUnit\Framework\TestCase;
 
-final class DbalAiProviderTransformerTest extends TestCase
+final class AiProviderTransformerTest extends TestCase
 {
     public function testAServerThatNeedsNoTokenIsReadWithoutOne(): void
     {
@@ -40,7 +40,7 @@ final class DbalAiProviderTransformerTest extends TestCase
      */
     private function transform(array $settings): AiProvider
     {
-        return new DbalAiProviderTransformer()->transform([
+        return new AiProviderTransformer()->transform([
             'ap_id' => '1',
             'ap_type' => 'mistral',
             'ap_name' => 'Mistral',

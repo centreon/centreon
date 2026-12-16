@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Domain\Exception;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 
 /**
  * The AI provider configuration given by the user is not coherent (billing

@@ -23,10 +23,10 @@ declare(strict_types=1);
 
 namespace Tests\App\Shared\Double;
 
-use App\Shared\Infrastructure\Proxy\HttpProxyProvider;
+use App\Shared\Infrastructure\Proxy\HttpProxyProviderInterface;
 use App\Shared\Infrastructure\Proxy\ProxyUrl;
 
-final class FakeHttpProxyProvider implements HttpProxyProvider
+final class FakeHttpProxyProvider implements HttpProxyProviderInterface
 {
     public function __construct(
         public ?string $proxyUrl = null,

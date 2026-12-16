@@ -27,7 +27,7 @@ use Webmozart\Assert\Assert;
 
 /**
  * Token usage of an LLM call, as reported by the provider.
- * Counts may be zero when the provider does not report usage (e.g. while streaming).
+ * Counts may be zero when the provider does not report usage.
  */
 final readonly class LlmUsage
 {

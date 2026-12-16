@@ -26,7 +26,7 @@ namespace App\AiConfiguration\Infrastructure\Llm;
 /**
  * Name resolution as the platform sees it, for the provider hosts reached through the proxy.
  */
-interface HostLookup
+interface HostLookupInterface
 {
     public function findIpv4Address(string $host): ?string;
 

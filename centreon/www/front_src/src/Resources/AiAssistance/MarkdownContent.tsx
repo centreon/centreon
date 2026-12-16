@@ -64,7 +64,7 @@ interface Props {
   content: string;
 }
 
-export const MarkdownContent = ({ content }: Props): JSX.Element => (
+const MarkdownContent = ({ content }: Props): JSX.Element => (
   // the theme's body2 typography: no Tailwind token matches it
   <Typography className={contentClassName} component="div" variant="body2">
     <Markdown components={components} remarkPlugins={[remarkGfm]}>
@@ -72,3 +72,5 @@ export const MarkdownContent = ({ content }: Props): JSX.Element => (
     </Markdown>
   </Typography>
 );
+
+export default MarkdownContent;

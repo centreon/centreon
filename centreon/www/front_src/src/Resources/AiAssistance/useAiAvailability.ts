@@ -1,5 +1,6 @@
 import { useFetchQuery } from '@centreon/ui';
 
+import { newKernelBaseEndpoint } from '../../api/endpoint';
 import { aiAvailabilityDecoder } from './api/decoders';
 import { aiAvailabilityEndpoint } from './api/endpoints';
 import { AiAvailability } from './models';
@@ -12,8 +13,9 @@ export interface AiAvailabilityState {
   isConfigured: boolean;
 }
 
-const useAiAvailability = (): AiAvailabilityState => {
+export const useAiAvailability = (): AiAvailabilityState => {
   const { data } = useFetchQuery<AiAvailability>({
+    baseEndpoint: newKernelBaseEndpoint,
     decoder: aiAvailabilityDecoder,
     getEndpoint: () => aiAvailabilityEndpoint,
     getQueryKey: () => ['aiAvailability'],
@@ -32,5 +34,3 @@ const useAiAvailability = (): AiAvailabilityState => {
     isConfigured: data?.isAvailable ?? false
   };
 };
-
-export default useAiAvailability;

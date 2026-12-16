@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace App\AiConfiguration\Domain\Aggregate\AiProvider;
+namespace App\AiConfiguration\Domain\Model\AiProvider;
 
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 

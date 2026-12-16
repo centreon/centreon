@@ -23,14 +23,14 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Dbal;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Exception\AiProviderActivationConflictException;
 use App\AiConfiguration\Domain\Exception\AiProviderAlreadyExistsException;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Exception\AiProviderWriteFailedException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\AiConfiguration\Domain\Repository\Criteria\AiProviderCriteria;
 use App\Shared\Domain\Collection;
@@ -45,6 +45,7 @@ use Doctrine\DBAL\Exception as DbalException;
 use Doctrine\DBAL\Exception\RetryableException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Query\QueryBuilder;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
@@ -71,8 +72,10 @@ final readonly class DbalAiProviderRepository extends DbalRepository implements 
         #[Autowire(service: 'doctrine.dbal.default_connection')]
         private Connection $connection,
 
-        #[Autowire(service: DbalAiProviderTransformer::class)]
+        #[Autowire(service: AiProviderTransformer::class)]
         private TransformerInterface $transformer,
+
+        private ClockInterface $clock,
     ) {
     }
 
@@ -167,6 +170,8 @@ final readonly class DbalAiProviderRepository extends DbalRepository implements 
      */
     public function add(AiProvider $aiProvider): void
     {
+        $now = $this->clock->now()->getTimestamp();
+
         $qb = $this->connection->createQueryBuilder();
 
         $qb->insert(self::TABLE_NAME)
@@ -184,8 +189,8 @@ final readonly class DbalAiProviderRepository extends DbalRepository implements 
             ->setParameter('description', $aiProvider->description()?->value)
             ->setParameter('is_activated', $aiProvider->isActivated() ? 1 : 0)
             ->setParameter('configuration', $this->encodeConfiguration($aiProvider))
-            ->setParameter('created_at', time())
-            ->setParameter('updated_at', time());
+            ->setParameter('created_at', $now)
+            ->setParameter('updated_at', $now);
 
         try {
             $qb->executeStatement();
@@ -238,7 +243,7 @@ final readonly class DbalAiProviderRepository extends DbalRepository implements 
                 ->setParameter('description', $aiProvider->description()?->value)
                 ->setParameter('is_activated', $aiProvider->isActivated() ? 1 : 0)
                 ->setParameter('configuration', $this->encodeConfiguration($aiProvider))
-                ->setParameter('updated_at', time());
+                ->setParameter('updated_at', $this->clock->now()->getTimestamp());
 
             try {
                 $qb->executeStatement();
@@ -339,11 +344,11 @@ final readonly class DbalAiProviderRepository extends DbalRepository implements 
                 ->setParameter('names', $names, ArrayParameterType::STRING);
         }
 
-        if ($criteria->getTypes() !== []) {
+        if (count($criteria->getTypes()) > 0) {
             $qb->andWhere($qb->expr()->in('ap.type', ':types'))
                 ->setParameter(
                     'types',
-                    array_map(static fn (AiProviderTypeEnum $type): string => $type->value, $criteria->getTypes()),
+                    array_map(static fn (AiProviderTypeEnum $type): string => $type->value, $criteria->getTypes()->toArray()),
                     ArrayParameterType::STRING
                 );
         }
