@@ -21,13 +21,26 @@
 
 declare(strict_types=1);
 
-namespace App\Shared\Infrastructure\Proxy;
+namespace App\AiConfiguration\Domain\Model\AiProvider;
 
-interface HttpProxyProvider
+use App\Shared\Domain\Logging\Attribute\Sensitive;
+use Webmozart\Assert\Assert;
+
+/**
+ * Plain API token of an AI provider.
+ *
+ * It must never be exposed through the API, and is masked in logs wherever it
+ * travels (the bus logs every command).
+ */
+#[Sensitive]
+final readonly class ApiToken
 {
-    /**
-     * Proxy to use for outbound HTTP requests, or null when the platform has
-     * no proxy configured.
-     */
-    public function findProxyUrl(): ?ProxyUrl;
+    public function __construct(
+        #[\SensitiveParameter]
+        #[Sensitive]
+        public string $value,
+    ) {
+        // constant messages: the token must not end up in the exception text
+        Assert::lengthBetween($value, 1, 4096, 'The API token must be between 1 and 4096 characters long.');
+    }
 }

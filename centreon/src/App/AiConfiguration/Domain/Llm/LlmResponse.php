@@ -44,7 +44,7 @@ final readonly class LlmResponse
 
     /**
      * Why the request got no answer, for the handler to return on a
-     * FailsAfterCommitResult: the bus throws it once the handler has returned,
+     * FailsAfterCommitResultInterface: the bus throws it once the handler has returned,
      * not from inside it. Null when it was answered.
      */
     public function failureFor(LlmRequest $request): ?LlmRequestFailedException

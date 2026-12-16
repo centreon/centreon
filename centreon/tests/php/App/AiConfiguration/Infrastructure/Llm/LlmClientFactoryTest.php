@@ -29,7 +29,7 @@ use App\AiConfiguration\Domain\Llm\LlmMessage;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmRoleEnum;
 use App\AiConfiguration\Infrastructure\Llm\EnvAiProviderConfiguration;
-use App\AiConfiguration\Infrastructure\Llm\HostLookup;
+use App\AiConfiguration\Infrastructure\Llm\HostLookupInterface;
 use App\AiConfiguration\Infrastructure\Llm\LlmClientFactory;
 use App\AiConfiguration\Infrastructure\Llm\OpenAiCompatibleLlmClient;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -218,7 +218,7 @@ final class LlmClientFactoryTest extends TestCase
         ?FakeHttpProxyProvider $proxyProvider = null,
         ?LoggerInterface $logger = null,
         ?HttpClientInterface $unguardedHttpClient = null,
-        ?HostLookup $hostLookup = null,
+        ?HostLookupInterface $hostLookup = null,
         ?EnvAiProviderConfiguration $configuration = null,
     ): LlmClientFactory {
         return new LlmClientFactory(

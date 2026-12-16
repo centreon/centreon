@@ -21,9 +21,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\AiConfiguration\Domain\Aggregate\AiProvider;
+namespace Tests\App\AiConfiguration\Domain\Model\AiProvider;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

@@ -23,11 +23,11 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
-use App\Shared\Infrastructure\Proxy\HttpProxyProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\Shared\Infrastructure\Proxy\HttpProxyProviderInterface;
 use App\Shared\Infrastructure\Proxy\ProxyUrl;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -40,9 +40,9 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
         private HttpClientInterface $httpClient,
         #[Autowire(service: 'http_client')]
         private HttpClientInterface $unguardedHttpClient,
-        private HttpProxyProvider $proxyProvider,
+        private HttpProxyProviderInterface $proxyProvider,
         private LoggerInterface $logger,
-        private HostLookup $hostLookup,
+        private HostLookupInterface $hostLookup,
         private EnvAiProviderConfiguration $configuration,
     ) {
     }
