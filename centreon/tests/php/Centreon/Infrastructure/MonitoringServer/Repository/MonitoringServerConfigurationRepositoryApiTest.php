@@ -23,16 +23,14 @@ declare(strict_types=1);
 
 namespace Tests\Centreon\Infrastructure\MonitoringServer\Repository;
 
-use Centreon\Domain\Contact\Interfaces\ContactInterface;
+use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\Exception\TimeoutException;
 use Centreon\Domain\Repository\RepositoryException;
 use Centreon\Infrastructure\MonitoringServer\Repository\MonitoringServerConfigurationRepositoryApi;
-use Core\Security\Authentication\Domain\Model\AuthenticationTokens;
-use Core\Security\Authentication\Domain\Model\NewProviderToken;
 use PHPUnit\Framework\TestCase;
-use Security\Domain\Authentication\Interfaces\AuthenticationTokenServiceInterface;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Tests\Centreon\Infrastructure\MonitoringServer\Repository\Double\FakeAuthenticationTokenService;
 
 final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
 {
@@ -174,14 +172,9 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
             }
         );
 
-        $tokenService = $this->createMock(AuthenticationTokenServiceInterface::class);
-        $tokenService->method('findByContact')->willReturn(
-            new AuthenticationTokens(1, 1, 'session', new NewProviderToken('token', new \DateTimeImmutable()), null)
-        );
-
         return new MonitoringServerConfigurationRepositoryApi(
-            $tokenService,
-            $this->createMock(ContactInterface::class),
+            new FakeAuthenticationTokenService(),
+            new Contact(),
             $httpClient,
         );
     }
