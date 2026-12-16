@@ -50,13 +50,7 @@ final class UniqueServiceGroupNameValidator extends ConstraintValidator
             return;
         }
 
-        try {
-            $name = ServiceGroupName::fromUserInput($value);
-        } catch (\InvalidArgumentException) {
-            return;
-        }
-
-        if ($this->repository->isNameUsed($name)) {
+        if ($this->repository->isNameUsed(ServiceGroupName::fromUserInput($value))) {
             $this->context->buildViolation($constraint->message)->addViolation();
         }
     }

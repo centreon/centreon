@@ -99,7 +99,7 @@ final readonly class CreateServiceGroupCommandHandler
     }
 
     /**
-     * Each service on the host the services selector offers it on to this actor.
+     * Pairs each service with the lowest-id host the actor sees it on.
      *
      * @param Collection<ServiceId> $serviceIds
      *
