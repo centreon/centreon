@@ -21,7 +21,11 @@
 
 use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ConnectionInterface;
+use Adaptation\Database\Connection\Enum\QueryParameterTypeEnum;
+use Adaptation\Database\Connection\Exception\ConnectionException;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
+
+require_once _CENTREON_PATH_ . '/www/include/common/sqlCommonFunction.php';
 
 /**
  * Init functions
@@ -86,23 +90,49 @@ function releaseLockAfterError(ConnectionInterface $db, int $appId): void
  * Marks the rows of a table flagged as changed (1) as taken by this run (2). A change saved during the run writes 1
  * again, which the resets of the run, on 2 only, leave for the next run. By id, so that only the flagged rows are
  * locked.
+ *
+ * @param 'acl_groups'|'acl_resources' $table
+ *
+ * @throws InvalidArgumentException
+ * @throws ConnectionException
  */
-function centAclClaimFlags(ConnectionInterface $db, string $table, string $idColumn, string $flagColumn): void
+function centAclClaimFlags(ConnectionInterface $db, string $table): void
 {
-    $flaggedIds = $db->fetchFirstColumn("SELECT {$idColumn} FROM {$table} WHERE {$flagColumn} = '1'");
+    [$idColumn, $flagColumn] = match ($table) {
+        'acl_groups' => ['acl_group_id', 'acl_group_changed'],
+        'acl_resources' => ['acl_res_id', 'changed'],
+        default => throw new InvalidArgumentException("No changed flag in table {$table}"),
+    };
+
+    $selectBuilder = $db->createQueryBuilder();
+    $flaggedIds = $db->fetchFirstColumn(
+        $selectBuilder->select($idColumn)
+            ->from($table)
+            ->where($selectBuilder->expr()->equal($flagColumn, ':changed'))
+            ->getQuery(),
+        QueryParameters::create([QueryParameter::int('changed', 1)])
+    );
     if ($flaggedIds === []) {
         return;
     }
-    $idPlaceholders = [];
-    $claimParameters = [];
-    foreach ($flaggedIds as $index => $flaggedId) {
-        $idPlaceholders[] = ":id{$index}";
-        $claimParameters[] = QueryParameter::int("id{$index}", (int) $flaggedId);
-    }
-    $db->executeStatement(
-        "UPDATE {$table} SET {$flagColumn} = '2'
-        WHERE {$idColumn} IN (" . implode(', ', $idPlaceholders) . ") AND {$flagColumn} = '1'",
-        QueryParameters::create($claimParameters)
+
+    ['parameters' => $idParameters, 'placeholderList' => $idPlaceholders] = createMultipleBindParameters(
+        $flaggedIds,
+        'id',
+        QueryParameterTypeEnum::INTEGER,
+    );
+    $updateBuilder = $db->createQueryBuilder();
+    $db->update(
+        $updateBuilder->update($table)
+            ->set($flagColumn, ':claimed')
+            ->where($updateBuilder->expr()->in($idColumn, $idPlaceholders))
+            ->andWhere($updateBuilder->expr()->equal($flagColumn, ':changed'))
+            ->getQuery(),
+        QueryParameters::create([
+            ...$idParameters,
+            QueryParameter::int('claimed', 2),
+            QueryParameter::int('changed', 1),
+        ])
     );
 }
 

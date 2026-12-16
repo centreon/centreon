@@ -373,8 +373,8 @@ try {
 
     // After the all_* expansion, whose flags this run must take, and before the selection and every configuration read,
     // so that a change saved during the run is left for the next run.
-    centAclClaimFlags($pearDB, 'acl_groups', 'acl_group_id', 'acl_group_changed');
-    centAclClaimFlags($pearDB, 'acl_resources', 'acl_res_id', 'changed');
+    centAclClaimFlags($pearDB, 'acl_groups');
+    centAclClaimFlags($pearDB, 'acl_resources');
 
     /**
      * Check that the ACL resources have changed
