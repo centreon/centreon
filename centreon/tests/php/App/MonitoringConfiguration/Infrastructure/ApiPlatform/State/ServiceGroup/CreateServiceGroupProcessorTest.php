@@ -517,9 +517,9 @@ final class CreateServiceGroupProcessorTest extends ApiTestCase
         self::assertSame("7,{$id}", $this->filterResourceIds($listingFilterId));
         self::assertSame('', $this->filterResourceIds($allFilterId));
         self::assertSame(
-            ['acl_res_name' => "dataset_for_rule_{$newRuleId}_1", 'cloud_specific' => 1, 'type' => 'servicegroup', 'resource_ids' => (string) $id],
+            ['acl_res_name' => "dataset_for_rule_{$newRuleId}_1", 'cloud_specific' => 1, 'all_image_folders' => 0, 'type' => 'servicegroup', 'resource_ids' => (string) $id],
             $this->connection->fetchAssociative(
-                'SELECT ar.acl_res_name, ar.cloud_specific, df.type, df.resource_ids
+                'SELECT ar.acl_res_name, ar.cloud_specific, CAST(ar.all_image_folders AS SIGNED) AS all_image_folders, df.type, df.resource_ids
                  FROM acl_resources ar INNER JOIN dataset_filters df ON df.acl_resource_id = ar.acl_res_id
                  WHERE ar.acl_res_id = ?',
                 [$newDatasetId],

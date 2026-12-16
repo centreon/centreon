@@ -131,6 +131,8 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
             'all_hosts' => '0',
             'all_hostgroups' => '0',
             'all_servicegroups' => '0',
+            // Not left to the column default, '1' (every image folder) on a fresh install.
+            'all_image_folders' => '0',
             'acl_res_activate' => '1',
             'changed' => 1,
             'cloud_specific' => 1,
