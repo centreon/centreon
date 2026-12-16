@@ -507,7 +507,10 @@ class CentreonConfigPoller
                         @chown($file, $apacheUser);
                         @chgrp($file, $apacheUser);
                         // Writable by the group too, as the web export leaves them: Gorgone is in the apache group.
-                        @chmod($file, 0664);
+                        if (! chmod($file, 0664)) {
+                            $msg_copy .= $this->displayCopyingFile(basename($file), ' - ' . _('rights') . ' KO');
+                            $return = 1;
+                        }
                     }
                 }
                 foreach (glob($Nagioscfg['cfg_dir'] . '/*.DEBUG') as $file) {
@@ -580,8 +583,9 @@ class CentreonConfigPoller
                 if (! copy($listVmWareFile[0], $vmWareConfigurationFile)) {
                     $msg_copy .= _('Could not copy VMWare configuration file') . " - KO\n";
                     $return = 1;
-                } else {
-                    $this->setVmWareConfigurationFileRights($vmWareConfigurationFile, $apacheUser);
+                } elseif (! $this->setVmWareConfigurationFileRights($vmWareConfigurationFile, $apacheUser)) {
+                    $msg_copy .= _('Could not set the rights of the VMWare configuration file') . " - KO\n";
+                    $return = 1;
                 }
             }
 
@@ -761,18 +765,21 @@ class CentreonConfigPoller
     /**
      * Gives the VMWare configuration file the rights of the generated one (660 apache centreon), so that the web
      * server and Gorgone can overwrite it at the next export: run as root, copy() creates it owned by root.
+     *
+     * @return bool false when a right could not be set
      */
-    private function setVmWareConfigurationFileRights(string $file, string $apacheUser): void
+    private function setVmWareConfigurationFileRights(string $file, string $apacheUser): bool
     {
         $isRoot = posix_getuid() === 0;
         if (! $isRoot && posix_getuid() !== fileowner($file)) {
-            return;
+            // Not the owner: the file keeps the rights it already had.
+            return true;
         }
-        @chmod($file, 0660);
-        @chgrp($file, self::CENTREON_SYSTEM_USER);
-        if ($isRoot && $apacheUser !== '') {
-            @chown($file, $apacheUser);
+        if (! chmod($file, 0660) || ! chgrp($file, self::CENTREON_SYSTEM_USER)) {
+            return false;
         }
+
+        return ! $isRoot || $apacheUser === '' || chown($file, $apacheUser);
     }
 
     /**
