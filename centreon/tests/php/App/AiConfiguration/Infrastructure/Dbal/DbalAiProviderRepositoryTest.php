@@ -23,16 +23,16 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Dbal;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderDescription;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ModelName;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Exception\AiProviderActivationConflictException;
 use App\AiConfiguration\Domain\Exception\AiProviderAlreadyExistsException;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderDescription;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Repository\Criteria\AiProviderCriteria;
 use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderRepository;
 use App\Shared\Domain\Repository\Pagination;
@@ -203,6 +203,24 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
         $criteria = new AiProviderCriteria()->withPagination(new Pagination(1, 1))->withSort('name', 'ASC');
         $paginated = $this->repository->findAll($criteria);
         self::assertCount(1, $paginated);
+    }
+
+    public function testFindAllWithSeveralTypes(): void
+    {
+        $this->repository->add($this->newAiProvider('Anthropic production'));
+        $this->repository->add($this->newAiProvider('Mistral fallback', type: AiProviderTypeEnum::Mistral));
+        $this->repository->add($this->newAiProvider('Gemini lab', type: AiProviderTypeEnum::Google));
+
+        $criteria = new AiProviderCriteria()
+            ->withType(AiProviderTypeEnum::Anthropic->value)
+            ->withType(AiProviderTypeEnum::Mistral->value);
+        $names = array_map(
+            static fn (AiProvider $aiProvider): string => $aiProvider->name()->value,
+            iterator_to_array($this->repository->findAll($criteria), false),
+        );
+
+        sort($names);
+        self::assertSame(['Anthropic production', 'Mistral fallback'], $names);
     }
 
     private function newAiProvider(

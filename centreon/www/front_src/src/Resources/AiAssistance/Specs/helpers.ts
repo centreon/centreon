@@ -1,5 +1,5 @@
 import { getRequestCalls, interceptRequest, Method } from '@test-setup/api';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 
@@ -46,6 +46,13 @@ export const interceptSlowFirstRequest = ({
   );
 
   return release;
+};
+
+// A request of the AI endpoints goes straight to the new kernel: under /api,
+// with no API version in the path.
+export const expectNewKernelRequest = (url: URL, path: string): void => {
+  expect(url.pathname.endsWith(`/api${path}`)).toBe(true);
+  expect(url.pathname).not.toContain('latest');
 };
 
 export const closeDialog = async (): Promise<void> => {
@@ -101,3 +108,7 @@ export const interceptUnreadableAnswer = ({
     alias
   );
 };
+
+// The spinner shown in the dialog while the answer is awaited.
+export const findResultLoader = async (): Promise<HTMLElement> =>
+  within(await screen.findByRole('dialog')).getByRole('progressbar');

@@ -26,7 +26,7 @@ namespace App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\AiConfiguration\Application\Command\DeleteAiProviderCommand;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderResource;
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Application\Command\CommandBus;

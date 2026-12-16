@@ -24,9 +24,9 @@ declare(strict_types=1);
 namespace App\AiAssistance\Application\Command;
 
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
-use App\Shared\Application\Command\FailsAfterCommitResult;
+use App\Shared\Application\Command\FailsAfterCommitResultInterface;
 
-final readonly class ExplainResourceResult implements FailsAfterCommitResult
+final readonly class ExplainResourceResult implements FailsAfterCommitResultInterface
 {
     public function __construct(
         /** Plain-text explanation of the resource state. */

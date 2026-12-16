@@ -21,7 +21,9 @@ export default (): void => {
         }
       });
 
-      await userEvent.click(await screen.findByTestId(labelExplain));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelExplain })
+      );
 
       expect(await screen.findByText(labelAnswerTruncated)).toBeVisible();
     });
@@ -30,7 +32,9 @@ export default (): void => {
       initialize(<AnalyzeResources resources={[selectedResources[0]]} />);
 
       // a single resource turns the action into the explain feature
-      await userEvent.click(await screen.findByTestId(labelExplain));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelExplain })
+      );
 
       const { request } = await waitForRequest('@explainResource');
       const body = request.body as Record<string, unknown>;
@@ -58,7 +62,9 @@ export default (): void => {
         failures: { explainResource: 409 }
       });
 
-      await userEvent.click(await screen.findByTestId(labelExplain));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelExplain })
+      );
 
       await waitForRequest('@explainResource');
 
@@ -77,7 +83,9 @@ export default (): void => {
       await waitForRequest('@getAiAvailability');
 
       await waitFor(() =>
-        expect(screen.queryByTestId(labelExplain)).not.toBeInTheDocument()
+        expect(
+          screen.queryByRole('button', { name: labelExplain })
+        ).not.toBeInTheDocument()
       );
     });
   });

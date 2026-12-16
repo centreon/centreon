@@ -27,17 +27,95 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Security\AiProviderActionEnum;
+use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\CreateAiProviderProcessor;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\DeleteAiProviderProcessor;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\FindAiProviderProvider;
+use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\ListAiProvidersProvider;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
     shortName: 'AiProvider',
     operations: [
+        new Post(
+            uriTemplate: '/administration/ai-providers',
+            processor: CreateAiProviderProcessor::class,
+            input: CreateAiProviderInput::class,
+            openapi: new Model\Operation(
+                summary: 'Create an AI provider configuration',
+                description: 'Create an AI provider configuration. The first configuration is automatically '
+                    . 'enabled, and at most one provider is enabled at a time: creating an enabled provider '
+                    . 'disables the currently enabled one. The endpoint URL is only used for OpenAI-compatible '
+                    . 'and Amazon Bedrock providers, where it is required (for Bedrock, the Mantle endpoint of '
+                    . 'an AWS region).',
+                responses: [
+                    409 => new Model\Response('An AI provider configuration with this name already exists, or another provider was enabled at the same time'),
+                    403 => new Model\Response('You are not allowed to create AI provider configurations'),
+                    422 => new Model\Response('The endpoint URL is missing or not accepted for this provider type'),
+                ],
+            ),
+            securityPostValidation: "is_granted('" . AiProviderActionEnum::Create->value . "', object)",
+            securityPostValidationMessage: 'You are not allowed to create AI provider configurations',
+        ),
+        new GetCollection(
+            uriTemplate: '/administration/ai-providers',
+            provider: ListAiProvidersProvider::class,
+            output: AiProviderCollectionOutput::class,
+            openapi: new Model\Operation(
+                summary: 'List the AI provider configurations',
+                responses: [
+                    403 => new Model\Response('You are not allowed to access AI provider configurations'),
+                ],
+                parameters: [
+                    new Model\Parameter(
+                        name: 'name',
+                        in: 'query',
+                        description: 'Filter by name, e.g. ?name[lk]=anthropic (partial match) or ?name[eq]=Anthropic production (exact match)',
+                        required: false,
+                        schema: ['type' => 'object'],
+                    ),
+                    new Model\Parameter(
+                        name: 'type',
+                        in: 'query',
+                        description: 'Filter by provider type. Multiple values can be provided using type[]=anthropic&type[]=mistral',
+                        required: false,
+                        schema: [
+                            'type' => 'array',
+                            'items' => [
+                                'type' => 'string',
+                                'enum' => [
+                                    AiProviderTypeEnum::Anthropic->value,
+                                    AiProviderTypeEnum::OpenAi->value,
+                                    AiProviderTypeEnum::Mistral->value,
+                                    AiProviderTypeEnum::Google->value,
+                                    AiProviderTypeEnum::Bedrock->value,
+                                    AiProviderTypeEnum::OpenAiCompatible->value,
+                                ],
+                            ],
+                        ],
+                    ),
+                    new Model\Parameter(
+                        name: 'is_activated',
+                        in: 'query',
+                        description: 'Filter by enabled state',
+                        required: false,
+                        schema: ['type' => 'boolean'],
+                    ),
+                    new Model\Parameter(
+                        name: 'sort',
+                        in: 'query',
+                        description: 'Sort by field and direction, e.g. ?sort[name]=ASC',
+                        required: false,
+                        schema: ['type' => 'object'],
+                    ),
+                ],
+            ),
+        ),
         new Get(
             uriTemplate: '/administration/ai-providers/{id}',
             provider: FindAiProviderProvider::class,

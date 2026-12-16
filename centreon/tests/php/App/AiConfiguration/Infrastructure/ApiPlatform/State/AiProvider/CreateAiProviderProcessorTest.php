@@ -187,7 +187,7 @@ final class CreateAiProviderProcessorTest extends AiProviderApiTestCase
         self::assertResponseStatusCodeSame(422);
     }
 
-    public function testCreateWithoutDefaultModelReturns400(): void
+    public function testCreateWithoutDefaultModelReturns422(): void
     {
         $this->login();
 
@@ -199,7 +199,7 @@ final class CreateAiProviderProcessorTest extends AiProviderApiTestCase
             ],
         ]);
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseStatusCodeSame(422);
     }
 
     public function testSecondProviderIsNotDefault(): void
