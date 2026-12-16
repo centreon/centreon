@@ -104,12 +104,10 @@ function centAclClaimFlags(ConnectionInterface $db, string $table): void
         default => throw new InvalidArgumentException("No changed flag in table {$table}"),
     };
 
-    $selectBuilder = $db->createQueryBuilder();
+    // Literal SQL instead of the query builder: loading the builder alone adds about 12 % to the PHP memory of the ACL
+    // cron, above the limit its CI qualification allows. Identifiers come from the fixed list above, values are bound.
     $flaggedIds = $db->fetchFirstColumn(
-        $selectBuilder->select($idColumn)
-            ->from($table)
-            ->where($selectBuilder->expr()->equal($flagColumn, ':changed'))
-            ->getQuery(),
+        "SELECT {$idColumn} FROM {$table} WHERE {$flagColumn} = :changed",
         QueryParameters::create([QueryParameter::int('changed', 1)])
     );
     if ($flaggedIds === []) {
@@ -121,13 +119,9 @@ function centAclClaimFlags(ConnectionInterface $db, string $table): void
         'id',
         QueryParameterTypeEnum::INTEGER,
     );
-    $updateBuilder = $db->createQueryBuilder();
     $db->update(
-        $updateBuilder->update($table)
-            ->set($flagColumn, ':claimed')
-            ->where($updateBuilder->expr()->in($idColumn, $idPlaceholders))
-            ->andWhere($updateBuilder->expr()->equal($flagColumn, ':changed'))
-            ->getQuery(),
+        "UPDATE {$table} SET {$flagColumn} = :claimed
+        WHERE {$idColumn} IN ({$idPlaceholders}) AND {$flagColumn} = :changed",
         QueryParameters::create([
             ...$idParameters,
             QueryParameter::int('claimed', 2),
