@@ -30,6 +30,7 @@ use App\Shared\Infrastructure\ApiPlatform\RequestPayload;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 
 final class SentAiProviderFieldsTest extends TestCase
 {
@@ -42,7 +43,7 @@ final class SentAiProviderFieldsTest extends TestCase
     {
         $payload = RequestPayload::fromRequest(new Request(content: json_encode($body, \JSON_THROW_ON_ERROR)));
 
-        self::assertSame($expected, SentAiProviderFields::fromPayload($payload));
+        self::assertSame($expected, SentAiProviderFields::fromPayload($payload)->toArray());
     }
 
     /**
@@ -122,5 +123,29 @@ final class SentAiProviderFieldsTest extends TestCase
             UpdatableAiProviderFieldEnum::cases(),
             array_values(array_unique($mapped, \SORT_REGULAR)),
         );
+    }
+
+    public function testTheValuesOfTheMappedFieldsCoverEveryCase(): void
+    {
+        $nameConverter = new CamelCaseToSnakeCaseNameConverter();
+        $values = [];
+        foreach (SentAiProviderFields::fieldsByProperty() as $property => $field) {
+            $values[] = $nameConverter->normalize($property);
+        }
+
+        $expected = array_map(
+            static fn (UpdatableAiProviderFieldEnum $field): string => $field->value,
+            UpdatableAiProviderFieldEnum::cases(),
+        );
+        self::assertEqualsCanonicalizing($expected, $values);
+    }
+
+    public function testEveryFieldIsNamedAfterTheBodyKeyItStandsFor(): void
+    {
+        $nameConverter = new CamelCaseToSnakeCaseNameConverter();
+
+        foreach (SentAiProviderFields::fieldsByProperty() as $property => $field) {
+            self::assertSame($nameConverter->normalize($property), $field->value);
+        }
     }
 }

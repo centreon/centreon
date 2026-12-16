@@ -28,6 +28,7 @@ use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\Event\EventBus;
+use Psr\Clock\ClockInterface;
 
 #[AsCommandHandler]
 final readonly class DeleteAiProviderCommandHandler
@@ -35,6 +36,7 @@ final readonly class DeleteAiProviderCommandHandler
     public function __construct(
         private AiProviderRepository $repository,
         private EventBus $eventBus,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -48,6 +50,6 @@ final readonly class DeleteAiProviderCommandHandler
         // deleting the activated provider is allowed: it turns AI features off
         $this->repository->delete($aiProvider);
 
-        $this->eventBus->fire(new AiProviderDeleted($aiProvider, $command->deletedBy));
+        $this->eventBus->fire(new AiProviderDeleted($aiProvider, $command->deletedBy, $this->clock->now()));
     }
 }

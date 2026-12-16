@@ -23,8 +23,8 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Domain\Llm;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
 
 interface LlmClientFactoryInterface
 {

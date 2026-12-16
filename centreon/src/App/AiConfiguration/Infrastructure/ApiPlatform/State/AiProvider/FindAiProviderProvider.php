@@ -25,8 +25,8 @@ namespace App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\AiConfiguration\Infrastructure\AiFeatureAvailability;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderResource;
@@ -43,7 +43,7 @@ final readonly class FindAiProviderProvider implements ProviderInterface
      * @param TransformerInterface<AiProvider, AiProviderResource> $transformer
      */
     public function __construct(
-        #[Autowire(service: ResourceAiProviderTransformer::class)]
+        #[Autowire(service: AiProviderResourceTransformer::class)]
         private TransformerInterface $transformer,
         private AiProviderRepository $repository,
         private AiFeatureAvailability $availability,

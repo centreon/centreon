@@ -41,7 +41,7 @@ abstract class AiAssistanceApiTestCase extends ApiTestCase
      */
     final protected function createUnreachableDefaultProvider(): void
     {
-        $this->request('POST', '/api/latest/administration/ai-providers', [
+        $this->request('POST', '/api/administration/ai-providers', [
             'json' => [
                 'name' => 'Unreachable provider',
                 'type' => 'openai_compatible',

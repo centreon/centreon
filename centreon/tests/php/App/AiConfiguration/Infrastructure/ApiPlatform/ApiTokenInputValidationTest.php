@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\AiConfiguration\Infrastructure\ApiPlatform;
 
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderResource;
-use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\CreateAiProviderResource;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\CreateAiProviderInput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Validation;
@@ -63,7 +63,7 @@ final class ApiTokenInputValidationTest extends TestCase
      */
     public static function inputProvider(): iterable
     {
-        yield 'create' => [CreateAiProviderResource::class];
+        yield 'create' => [CreateAiProviderInput::class];
 
         yield 'update' => [AiProviderResource::class];
     }

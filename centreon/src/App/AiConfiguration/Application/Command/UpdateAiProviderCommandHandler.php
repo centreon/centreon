@@ -23,9 +23,6 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Application\Command;
 
-use App\AiConfiguration\Domain\Aggregate\AiProvider\AiProvider;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Aggregate\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Event\AiProviderUpdated;
 use App\AiConfiguration\Domain\Exception\AiProviderActivationConflictException;
 use App\AiConfiguration\Domain\Exception\AiProviderAlreadyExistsException;
@@ -33,9 +30,13 @@ use App\AiConfiguration\Domain\Exception\AiProviderCanNotBeUpdatedException;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Exception\AiProviderWriteFailedException;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\Event\EventBus;
+use Psr\Clock\ClockInterface;
 
 #[AsCommandHandler]
 final readonly class UpdateAiProviderCommandHandler
@@ -43,6 +44,7 @@ final readonly class UpdateAiProviderCommandHandler
     public function __construct(
         private AiProviderRepository $repository,
         private EventBus $eventBus,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -76,9 +78,9 @@ final readonly class UpdateAiProviderCommandHandler
 
         $this->applyChanges($aiProvider, $command, $storedApiToken, $currentlyActivated);
 
-        $this->eventBus->fire(new AiProviderUpdated($aiProvider, $command->updatedBy));
+        $this->eventBus->fire(new AiProviderUpdated($aiProvider, $command->updatedBy, $this->clock->now()));
         if ($currentlyActivated instanceof AiProvider) {
-            $this->eventBus->fire(new AiProviderUpdated($currentlyActivated, $command->updatedBy));
+            $this->eventBus->fire(new AiProviderUpdated($currentlyActivated, $command->updatedBy, $this->clock->now()));
         }
 
         return $aiProvider;
