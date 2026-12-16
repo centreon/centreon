@@ -285,6 +285,8 @@ class MonitoringServerConfigurationRepositoryApi implements MonitoringServerConf
             'headers' => ['X-AUTH-TOKEN' => $providerToken->getToken()],
             'body' => $payloadBody,
             'timeout' => $this->timeout,
+            // The idle timeout is shared by the concurrent requests: it alone does not bound each export.
+            'max_duration' => $this->timeout,
         ];
 
         $optionPayload['verify_host'] = $optionPayload['verify_peer'];
@@ -322,10 +324,23 @@ class MonitoringServerConfigurationRepositoryApi implements MonitoringServerConf
         if ($ex instanceof \Assert\AssertionFailedException) {
             return MonitoringServerConfigurationRepositoryException::errorWhenInitializingApiUri();
         }
-        if ($ex instanceof TransportException && mb_strpos($ex->getMessage(), 'timeout') > 0) {
+        if ($ex instanceof TransportException && $this->isTimeout($ex)) {
             return MonitoringServerConfigurationRepositoryException::timeout($ex);
         }
 
         return MonitoringServerConfigurationRepositoryException::unexpectedError($ex);
+    }
+
+    /**
+     * The HTTP client reports an idle timeout ("Idle timeout reached") and a reached max_duration
+     * ("Max duration was reached", or curl's "Operation timed out") with different messages.
+     */
+    private function isTimeout(TransportException $ex): bool
+    {
+        $message = mb_strtolower($ex->getMessage());
+
+        return str_contains($message, 'timeout')
+            || str_contains($message, 'timed out')
+            || str_contains($message, 'max duration');
     }
 }

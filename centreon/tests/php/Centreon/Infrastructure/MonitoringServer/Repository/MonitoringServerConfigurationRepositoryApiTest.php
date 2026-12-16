@@ -27,6 +27,7 @@ use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\Exception\TimeoutException;
 use Centreon\Domain\Repository\RepositoryException;
 use Centreon\Infrastructure\MonitoringServer\Repository\MonitoringServerConfigurationRepositoryApi;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -39,6 +40,9 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
     /** @var list<string> step and server of each request, in the order they were started */
     private array $startedRequests = [];
 
+    /** @var list<array<string, mixed>> options of each request, in the order they were started */
+    private array $requestOptions = [];
+
     /** @var array<string, mixed> */
     private array $serverBackup = [];
 
@@ -49,6 +53,7 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
         $_SERVER['SERVER_NAME'] = 'localhost';
         $_SERVER['REQUEST_URI'] = '/centreon/api/latest/configuration/monitoring-servers/generate-and-reload';
         $this->startedRequests = [];
+        $this->requestOptions = [];
     }
 
     protected function tearDown(): void
@@ -136,11 +141,24 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
         $this->assertContains('move 3', $this->startedRequests);
     }
 
-    public function testTimeoutIsReportedAsTimeout(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideTimeoutErrors(): iterable
+    {
+        yield 'idle timeout' => ['Idle timeout reached for "http://localhost/generateFiles.php".'];
+
+        yield 'max duration' => ['Max duration was reached for "http://localhost/generateFiles.php".'];
+
+        yield 'curl total timeout' => ['Operation timed out after 3001 milliseconds with 0 bytes received for "http://localhost/generateFiles.php".'];
+    }
+
+    #[DataProvider('provideTimeoutErrors')]
+    public function testTimeoutIsReportedAsTimeout(string $error): void
     {
         $repository = $this->createRepository(
             fn (string $step, int $serverId): MockResponse => $serverId === 1
-                ? new MockResponse('', ['error' => 'Idle timeout reached'])
+                ? new MockResponse('', ['error' => $error])
                 : new MockResponse(self::SUCCESS)
         );
 
@@ -149,6 +167,20 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
         $this->assertSame([1], array_keys($errors));
         $this->assertInstanceOf(TimeoutException::class, $errors[1]);
         $this->assertContains('move 2', $this->startedRequests);
+    }
+
+    public function testEachRequestIsBoundedByTheTimeoutAsAWhole(): void
+    {
+        // The idle timeout is reset by the activity of the other servers exported at the same time.
+        $repository = $this->createRepository(fn (): MockResponse => new MockResponse(self::SUCCESS));
+        $repository->setTimeout(3);
+
+        $repository->generateAndMoveConfigurations([1, 2]);
+
+        $this->assertCount(4, $this->requestOptions);
+        foreach ($this->requestOptions as $options) {
+            $this->assertEquals(3, $options['max_duration']);
+        }
     }
 
     /**
@@ -164,6 +196,7 @@ final class MonitoringServerConfigurationRepositoryApiTest extends TestCase
                     return $responseFactory('sync', 0);
                 }
                 $step = str_ends_with($url, 'generateFiles.php') ? 'generate' : 'move';
+                $this->requestOptions[] = $options;
                 parse_str((string) $options['body'], $body);
                 $serverId = (int) $body['poller'];
                 $this->startedRequests[] = "{$step} {$serverId}";
