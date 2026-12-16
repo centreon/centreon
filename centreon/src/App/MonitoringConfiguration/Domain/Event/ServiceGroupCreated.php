@@ -37,9 +37,6 @@ use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\Event\EventInterface;
 
-/**
- * A service group as created, with its relations.
- */
 final readonly class ServiceGroupCreated implements EventInterface
 {
     /**

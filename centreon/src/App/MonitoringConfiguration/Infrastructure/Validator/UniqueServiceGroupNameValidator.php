@@ -54,11 +54,7 @@ final class UniqueServiceGroupNameValidator extends ConstraintValidator
             return;
         }
 
-        try {
-            $name = ServiceGroupName::fromUserInput($value);
-        } catch (\InvalidArgumentException) {
-            return;
-        }
+        $name = ServiceGroupName::fromUserInput($value);
 
         if (! $constraint->ignoresTheRouteGroup) {
             if ($this->repository->isNameUsed($name)) {

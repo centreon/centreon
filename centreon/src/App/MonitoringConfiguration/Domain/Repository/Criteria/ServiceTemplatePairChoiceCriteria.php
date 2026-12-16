@@ -70,8 +70,6 @@ final class ServiceTemplatePairChoiceCriteria implements PaginableCriteria
     }
 
     /**
-     * Matches only these pairs.
-     *
      * @param Collection<ServiceTemplatePair> $pairs
      */
     public function withPairs(Collection $pairs): self

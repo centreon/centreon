@@ -517,15 +517,16 @@ final class CreateServiceGroupProcessorTest extends ApiTestCase
         self::assertSame("7,{$id}", $this->filterResourceIds($listingFilterId));
         self::assertSame('', $this->filterResourceIds($allFilterId));
         self::assertSame(
-            ['acl_res_name' => "dataset_for_rule_{$newRuleId}_1", 'cloud_specific' => 1, 'type' => 'servicegroup', 'resource_ids' => (string) $id],
+            ['acl_res_name' => "dataset_for_rule_{$newRuleId}_1", 'cloud_specific' => 1, 'all_image_folders' => 0, 'type' => 'servicegroup', 'resource_ids' => (string) $id],
             $this->connection->fetchAssociative(
-                'SELECT ar.acl_res_name, ar.cloud_specific, df.type, df.resource_ids
+                'SELECT ar.acl_res_name, ar.cloud_specific, CAST(ar.all_image_folders AS SIGNED) AS all_image_folders, df.type, df.resource_ids
                  FROM acl_resources ar INNER JOIN dataset_filters df ON df.acl_resource_id = ar.acl_res_id
                  WHERE ar.acl_res_id = ?',
                 [$newDatasetId],
             ),
         );
         self::assertSame(['all', 'listing', 'new'], $this->ruleNames($body));
+        $this->assertSameKeysAndValues($body, $this->request('GET', self::URI . '/' . $id, ['headers' => self::JSON])->toArray());
         self::assertSame('1', $this->pollerUpdated($pollerId));
         self::assertSame(1, $this->intValue('SELECT changed FROM acl_resources WHERE acl_res_id = ?', [$listingDatasetId]));
         $this->assertLoggedCreation($id, "sg-{$this->tag}", ['resource_access_rules' => "{$listingRuleId},{$allRuleId},{$newRuleId}"]);
@@ -553,6 +554,7 @@ final class CreateServiceGroupProcessorTest extends ApiTestCase
             $this->intColumn('SELECT acl_res_id FROM acl_resources_sg_relations WHERE sg_id = ?', [$this->idOf($body)]),
         );
         self::assertSame([['id' => $ruleId, 'name' => "team-{$this->tag}"]], $body['resource_access_rules']);
+        $this->assertSameKeysAndValues($body, $this->request('GET', self::URI . '/' . $this->idOf($body), ['headers' => self::JSON])->toArray());
         self::assertSame(1, $this->intValue('SELECT acl_group_changed FROM acl_groups WHERE acl_group_id = ?', [$user['accessGroupId']]));
         self::assertSame('1', $this->pollerUpdated($pollerId));
         $this->assertLoggedCreation($this->idOf($body), "sg-{$this->tag}", ['resource_access_rules' => (string) $ruleId]);

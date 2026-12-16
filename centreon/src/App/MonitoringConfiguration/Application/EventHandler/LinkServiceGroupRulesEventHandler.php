@@ -42,9 +42,14 @@ final readonly class LinkServiceGroupRulesEventHandler
 
     public function __invoke(ServiceGroupCreated|ServiceGroupUpdated $event): void
     {
-        $ruleIds = $event instanceof ServiceGroupUpdated ? $event->newResourceAccessRuleIds : $event->resourceAccessRuleIds;
-        if ($ruleIds instanceof Collection) {
-            $this->linker->link($event->id, $ruleIds);
+        if ($event instanceof ServiceGroupCreated) {
+            $this->linker->linkNewGroup($event->id, $event->resourceAccessRuleIds);
+
+            return;
+        }
+
+        if ($event->newResourceAccessRuleIds instanceof Collection) {
+            $this->linker->link($event->id, $event->newResourceAccessRuleIds);
         }
     }
 }
