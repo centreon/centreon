@@ -119,3 +119,36 @@ it('keeps the exported row and skips the generation when a reduced row can no lo
         ->and($reducedRow['service_description'])->toBe('Ping')
         ->and(($this->getProperty)('releasedServiceIds'))->toBe([5 => true]);
 });
+
+it('reloads a reduced row before generating the service again', function (): void {
+    $this->service->setExpectedGenerations([5 => 1]);
+    ($this->generate)(5);
+
+    // The service was already written for this host: the generation stops right after the reload.
+    ($this->setProperty)('done_cache', 1);
+    ($this->setProperty)('use_cache', 1);
+    ($this->setProperty)('exported', ['7.5' => 1]);
+    $statement = $this->createMock(PDOStatement::class);
+    $statement->expects($this->once())->method('fetchAll')->willReturn([$this->fullRow]);
+    ($this->setProperty)('stmt_service', $statement);
+
+    $description = $this->service->generateFromServiceId(7, 'host-7', 5);
+
+    expect($description)->toBe('Ping')
+        ->and(($this->getProperty)('service_cache')[5])->toBe($this->fullRow)
+        ->and(($this->getProperty)('releasedServiceIds'))->toBe([]);
+});
+
+it('skips the generation of a reduced row that can no longer be reloaded', function (): void {
+    $this->service->setExpectedGenerations([5 => 1]);
+    ($this->generate)(5);
+
+    // The service was disabled during the export: no active row comes back.
+    ($this->setProperty)('done_cache', 1);
+    ($this->setProperty)('use_cache', 1);
+    $statement = $this->createMock(PDOStatement::class);
+    $statement->method('fetchAll')->willReturn([]);
+    ($this->setProperty)('stmt_service', $statement);
+
+    expect($this->service->generateFromServiceId(7, 'host-7', 5))->toBeNull();
+});
