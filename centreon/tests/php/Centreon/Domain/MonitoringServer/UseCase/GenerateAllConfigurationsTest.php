@@ -161,7 +161,7 @@ class GenerateAllConfigurationsTest extends TestCase
         $useCase->execute();
     }
 
-    public function testTimeoutOnGeneration(): void
+    public function testErrorsAreNotHiddenByATimeoutOnAnotherServer(): void
     {
         $this->contact
             ->expects($this->any())
@@ -188,10 +188,45 @@ class GenerateAllConfigurationsTest extends TestCase
             $this->contact
         );
 
-        $this->expectException(TimeoutException::class);
-        $this->expectExceptionMessage(ConfigurationMonitoringServerException::timeoutOnServers([
+        $this->expectException(ConfigurationMonitoringServerException::class);
+        $this->expectExceptionMessage(ConfigurationMonitoringServerException::errorOnGenerations([
             1 => 'Generation failed',
             2 => 'Timeout reached',
+        ])->getMessage());
+        $useCase->execute();
+    }
+
+    public function testTimeoutOnGeneration(): void
+    {
+        $this->contact
+            ->expects($this->any())
+            ->method('isAdmin')
+            ->willReturn(true);
+
+        $this->monitoringServerRepository
+            ->expects($this->once())
+            ->method('findServersWithoutRequestParameters')
+            ->willReturn([(new MonitoringServer())->setId(1), (new MonitoringServer())->setId(2)]);
+
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->once())
+            ->method('generateAndMoveConfigurations')
+            ->willReturn([
+                2 => new TimeoutException('Idle timeout reached'),
+                1 => new TimeoutException('Timeout reached'),
+            ]);
+
+        $useCase = new GenerateAllConfigurations(
+            $this->monitoringServerRepository,
+            $this->monitoringServerConfigurationRepository,
+            $this->readAccessGroupRepository,
+            $this->contact
+        );
+
+        $this->expectException(TimeoutException::class);
+        $this->expectExceptionMessage(ConfigurationMonitoringServerException::timeoutOnServers([
+            1 => 'Timeout reached',
+            2 => 'Idle timeout reached',
         ])->getMessage());
         $useCase->execute();
     }

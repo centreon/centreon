@@ -126,15 +126,16 @@ class GenerateAllConfigurations
         }
 
         $errorMessages = [];
-        $hasTimeout = false;
+        $onlyTimeouts = true;
         foreach ($errors as $monitoringServerId => $error) {
             $errorMessages[$monitoringServerId] = $error->getMessage();
-            $hasTimeout = $hasTimeout || $error instanceof TimeoutException;
+            $onlyTimeouts = $onlyTimeouts && $error instanceof TimeoutException;
         }
         ksort($errorMessages);
 
-        // A timeout keeps its own exception so that the API still suggests the legacy export menu.
-        if ($hasTimeout) {
+        // Only timeouts: the API suggests the legacy export menu. Any other error is reported as a generation
+        // error, so that a timeout on one server does not hide the errors of the others.
+        if ($onlyTimeouts) {
             throw ConfigurationMonitoringServerException::timeoutOnServers($errorMessages);
         }
 
