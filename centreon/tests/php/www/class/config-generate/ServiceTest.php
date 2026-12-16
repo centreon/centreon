@@ -21,134 +21,169 @@
 
 declare(strict_types=1);
 
+namespace Tests\www\class\ConfigGenerate;
+
+use PDOStatement;
+use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+use ReflectionMethod;
+use ReflectionProperty;
+use Service;
+
 require_once __DIR__ . '/../../../../../www/class/config-generate/service.class.php';
 
-beforeEach(function (): void {
-    // The constructor boots the backend, which the cache bookkeeping does not need.
-    $this->service = (new ReflectionClass(Service::class))->newInstanceWithoutConstructor();
-
-    $this->setProperty = fn (string $property, mixed $value) => (new ReflectionProperty(Service::class, $property))
-        ->setValue($this->service, $value);
-    $this->getProperty = fn (string $property): mixed => (new ReflectionProperty(Service::class, $property))
-        ->getValue($this->service);
-    $this->generate = fn (int $serviceId) => (new ReflectionMethod(Service::class, 'releaseAfterLastGeneration'))
-        ->invoke($this->service, $serviceId);
-
-    $this->fullRow = [
+class ServiceTest extends TestCase
+{
+    private const FULL_ROW = [
         'service_id' => 5,
         'service_description' => 'Ping',
         'register' => '1',
         'check_command' => 'check_ping',
         'macros' => ['_SERVICE_ID' => 5],
     ];
-    ($this->setProperty)('service_cache', [5 => $this->fullRow, 6 => $this->fullRow]);
-});
 
-it('keeps the whole row of a service until its last expected generation', function (): void {
-    $this->service->setExpectedGenerations([5 => 2]);
+    private Service $service;
 
-    ($this->generate)(5);
+    protected function setUp(): void
+    {
+        // The constructor boots the backend, which the cache bookkeeping does not need.
+        $this->service = (new ReflectionClass(Service::class))->newInstanceWithoutConstructor();
+        $this->setProperty('service_cache', [5 => self::FULL_ROW, 6 => self::FULL_ROW]);
+    }
 
-    expect(($this->getProperty)('service_cache')[5])->toBe($this->fullRow)
-        ->and(($this->getProperty)('releasedServiceIds'))->toBe([]);
-});
+    public function testRowIsKeptWholeUntilTheLastExpectedGeneration(): void
+    {
+        $this->service->setExpectedGenerations([5 => 2]);
 
-it('reduces the row of a service to the fields read later after its last expected generation', function (): void {
-    $this->service->setExpectedGenerations([5 => 2]);
+        $this->generate(5);
 
-    ($this->generate)(5);
-    ($this->generate)(5);
+        $this->assertSame(self::FULL_ROW, $this->getProperty('service_cache')[5]);
+        $this->assertSame([], $this->getProperty('releasedServiceIds'));
+    }
 
-    expect(($this->getProperty)('service_cache')[5])->toBe([
-        'service_id' => 5,
-        'service_description' => 'Ping',
-        'register' => '1',
-    ])->and(($this->getProperty)('releasedServiceIds'))->toBe([5 => true]);
-});
+    public function testRowIsReducedToTheFieldsReadLaterAfterTheLastExpectedGeneration(): void
+    {
+        $this->service->setExpectedGenerations([5 => 2]);
 
-it('never reduces the row of a service missing from the expected generations', function (): void {
-    $this->service->setExpectedGenerations([5 => 1]);
+        $this->generate(5);
+        $this->generate(5);
 
-    ($this->generate)(6);
-    ($this->generate)(6);
+        $this->assertSame(
+            ['service_id' => 5, 'service_description' => 'Ping', 'register' => '1'],
+            $this->getProperty('service_cache')[5]
+        );
+        $this->assertSame([5 => true], $this->getProperty('releasedServiceIds'));
+    }
 
-    expect(($this->getProperty)('service_cache')[6])->toBe($this->fullRow)
-        ->and(($this->getProperty)('releasedServiceIds'))->toBe([]);
-});
+    public function testRowMissingFromTheExpectedGenerationsIsNeverReduced(): void
+    {
+        $this->service->setExpectedGenerations([5 => 1]);
 
-it('does not reduce a reloaded row again once its expected generations are used up', function (): void {
-    $this->service->setExpectedGenerations([5 => 1]);
-    ($this->generate)(5);
+        $this->generate(6);
+        $this->generate(6);
 
-    // A link added during the export: the row is reloaded, then generated once more.
-    ($this->setProperty)('service_cache', [5 => $this->fullRow]);
-    ($this->generate)(5);
+        $this->assertSame(self::FULL_ROW, $this->getProperty('service_cache')[6]);
+        $this->assertSame([], $this->getProperty('releasedServiceIds'));
+    }
 
-    expect(($this->getProperty)('service_cache')[5])->toBe($this->fullRow);
-});
+    public function testReloadedRowIsNotReducedAgainOnceItsExpectedGenerationsAreUsedUp(): void
+    {
+        $this->service->setExpectedGenerations([5 => 1]);
+        $this->generate(5);
 
-it('keeps the exported description when reloading a reduced row', function (): void {
-    $this->service->setExpectedGenerations([5 => 1]);
-    ($this->generate)(5);
+        // A link added during the export: the row is reloaded, then generated once more.
+        $this->setProperty('service_cache', [5 => self::FULL_ROW]);
+        $this->generate(5);
 
-    // The service was renamed during the export.
-    $statement = $this->createMock(PDOStatement::class);
-    $statement->method('fetchAll')->willReturn([array_replace($this->fullRow, ['service_description' => 'Pong'])]);
-    ($this->setProperty)('stmt_service', $statement);
+        $this->assertSame(self::FULL_ROW, $this->getProperty('service_cache')[5]);
+    }
 
-    (new ReflectionMethod(Service::class, 'reloadReleasedService'))->invoke($this->service, 5);
+    public function testReloadKeepsTheExportedDescription(): void
+    {
+        $this->service->setExpectedGenerations([5 => 1]);
+        $this->generate(5);
 
-    expect(($this->getProperty)('service_cache')[5])->toBe($this->fullRow)
-        ->and(($this->getProperty)('releasedServiceIds'))->toBe([]);
-});
+        // The service was renamed during the export.
+        $this->givenServiceQueryReturns([array_replace(self::FULL_ROW, ['service_description' => 'Pong'])]);
 
-it('keeps the exported row and skips the generation when a reduced row can no longer be reloaded', function (): void {
-    $this->service->setExpectedGenerations([5 => 1]);
-    ($this->generate)(5);
-    $reducedRow = ($this->getProperty)('service_cache')[5];
+        (new ReflectionMethod(Service::class, 'reloadReleasedService'))->invoke($this->service, 5);
 
-    // The service was disabled during the export: no active row comes back.
-    $statement = $this->createMock(PDOStatement::class);
-    $statement->method('fetchAll')->willReturn([]);
-    ($this->setProperty)('stmt_service', $statement);
+        $this->assertSame(self::FULL_ROW, $this->getProperty('service_cache')[5]);
+        $this->assertSame([], $this->getProperty('releasedServiceIds'));
+    }
 
-    $reloaded = (new ReflectionMethod(Service::class, 'reloadReleasedService'))->invoke($this->service, 5);
+    public function testRowThatCanNoLongerBeReloadedIsKeptAndSkipped(): void
+    {
+        $this->service->setExpectedGenerations([5 => 1]);
+        $this->generate(5);
+        $reducedRow = $this->getProperty('service_cache')[5];
 
-    expect($reloaded)->toBeFalse()
-        ->and(($this->getProperty)('service_cache')[5])->toBe($reducedRow)
-        ->and($reducedRow['service_description'])->toBe('Ping')
-        ->and(($this->getProperty)('releasedServiceIds'))->toBe([5 => true]);
-});
+        // The service was disabled during the export: no active row comes back.
+        $this->givenServiceQueryReturns([]);
 
-it('reloads a reduced row before generating the service again', function (): void {
-    $this->service->setExpectedGenerations([5 => 1]);
-    ($this->generate)(5);
+        $reloaded = (new ReflectionMethod(Service::class, 'reloadReleasedService'))->invoke($this->service, 5);
 
-    // The service was already written for this host: the generation stops right after the reload.
-    ($this->setProperty)('done_cache', 1);
-    ($this->setProperty)('use_cache', 1);
-    ($this->setProperty)('exported', ['7.5' => 1]);
-    $statement = $this->createMock(PDOStatement::class);
-    $statement->expects($this->once())->method('fetchAll')->willReturn([$this->fullRow]);
-    ($this->setProperty)('stmt_service', $statement);
+        $this->assertFalse($reloaded);
+        $this->assertSame($reducedRow, $this->getProperty('service_cache')[5]);
+        $this->assertSame('Ping', $reducedRow['service_description']);
+        $this->assertSame([5 => true], $this->getProperty('releasedServiceIds'));
+    }
 
-    $description = $this->service->generateFromServiceId(7, 'host-7', 5);
+    public function testReducedRowIsReloadedBeforeTheServiceIsGeneratedAgain(): void
+    {
+        $this->service->setExpectedGenerations([5 => 1]);
+        $this->generate(5);
 
-    expect($description)->toBe('Ping')
-        ->and(($this->getProperty)('service_cache')[5])->toBe($this->fullRow)
-        ->and(($this->getProperty)('releasedServiceIds'))->toBe([]);
-});
+        // The service was already written for this host: the generation stops right after the reload.
+        $this->setProperty('done_cache', 1);
+        $this->setProperty('use_cache', 1);
+        $this->setProperty('exported', ['7.5' => 1]);
+        $statement = $this->createMock(PDOStatement::class);
+        $statement->expects($this->once())->method('fetchAll')->willReturn([self::FULL_ROW]);
+        $this->setProperty('stmt_service', $statement);
 
-it('skips the generation of a reduced row that can no longer be reloaded', function (): void {
-    $this->service->setExpectedGenerations([5 => 1]);
-    ($this->generate)(5);
+        $description = $this->service->generateFromServiceId(7, 'host-7', 5);
 
-    // The service was disabled during the export: no active row comes back.
-    ($this->setProperty)('done_cache', 1);
-    ($this->setProperty)('use_cache', 1);
-    $statement = $this->createMock(PDOStatement::class);
-    $statement->method('fetchAll')->willReturn([]);
-    ($this->setProperty)('stmt_service', $statement);
+        $this->assertSame('Ping', $description);
+        $this->assertSame(self::FULL_ROW, $this->getProperty('service_cache')[5]);
+        $this->assertSame([], $this->getProperty('releasedServiceIds'));
+    }
 
-    expect($this->service->generateFromServiceId(7, 'host-7', 5))->toBeNull();
-});
+    public function testReducedRowThatCanNoLongerBeReloadedIsNotGenerated(): void
+    {
+        $this->service->setExpectedGenerations([5 => 1]);
+        $this->generate(5);
+
+        // The service was disabled during the export: no active row comes back.
+        $this->setProperty('done_cache', 1);
+        $this->setProperty('use_cache', 1);
+        $this->givenServiceQueryReturns([]);
+
+        $this->assertNull($this->service->generateFromServiceId(7, 'host-7', 5));
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     */
+    private function givenServiceQueryReturns(array $rows): void
+    {
+        $statement = $this->createMock(PDOStatement::class);
+        $statement->method('fetchAll')->willReturn($rows);
+        $this->setProperty('stmt_service', $statement);
+    }
+
+    private function generate(int $serviceId): void
+    {
+        (new ReflectionMethod(Service::class, 'releaseAfterLastGeneration'))->invoke($this->service, $serviceId);
+    }
+
+    private function setProperty(string $property, mixed $value): void
+    {
+        (new ReflectionProperty(Service::class, $property))->setValue($this->service, $value);
+    }
+
+    private function getProperty(string $property): mixed
+    {
+        return (new ReflectionProperty(Service::class, $property))->getValue($this->service);
+    }
+}
