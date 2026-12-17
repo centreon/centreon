@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\GraphCurve;
 
+use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\GraphCurveComment;
 use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\GraphCurveApiTestTrait;
 use Tests\App\Shared\ApiTestCase;
 use Webmozart\Assert\Assert;
@@ -84,7 +85,6 @@ final class CreateGraphCurveProcessorTest extends ApiTestCase
             'color_mode' => 'manual',
             'line_color' => '#FF0000',
             'is_filled' => true,
-            'area_color' => '#FF0000',
             'transparency' => 30,
             'is_inverted' => true,
             'is_stacked' => true,
@@ -96,6 +96,7 @@ final class CreateGraphCurveProcessorTest extends ApiTestCase
         ], $this->withoutJsonLdKeys($body));
         $stored = $this->storedCurve($body['id']);
         self::assertSame(['1', '0', 1], [$stored['ds_last'], $stored['ds_total'], $stored['ds_tickness']]);
+        self::assertSame('#FF0000', $stored['ds_color_area'], 'an area without colour of its own is stored with the line colour, as legacy does');
     }
 
     public function testOnlyTheNameAndTheMetricAreRequired(): void
@@ -178,6 +179,22 @@ final class CreateGraphCurveProcessorTest extends ApiTestCase
             ['metric_name' => 'The graphs read this value as a regular expression: escape its special characters with "\\".'],
             $this->violations($response->toArray(false)),
         );
+    }
+
+    public function testTheCommentIsBoundInBytes(): void
+    {
+        $this->login();
+        $atTheLimit = str_repeat('é', intdiv(GraphCurveComment::MAX_LENGTH, 2)) . 'a';
+
+        $response = $this->request('POST', self::URI, ['json' => ['name' => "{$this->tag} over", 'metric_name' => "{$this->tag}_over", 'comment' => $atTheLimit . 'a']]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['comment' => 'This value is too long. It should have 65535 bytes or less.'], $this->violations($response->toArray(false)));
+
+        $body = $this->request('POST', self::URI, ['json' => ['name' => "{$this->tag} at", 'metric_name' => "{$this->tag}_at", 'comment' => $atTheLimit]])->toArray();
+
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame($atTheLimit, $body['comment']);
     }
 
     public function testAFilledAreaOfARandomLineIsLeftForTheGraphsToColour(): void

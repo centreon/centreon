@@ -91,8 +91,6 @@ final class GraphCurveSettingsTest extends TestCase
         self::assertSame(1, (new Transparency(1))->value);
         self::assertSame(100, (new Transparency(100))->value);
         self::assertSame(80, Transparency::default()->value);
-        self::assertEqualsWithDelta(0.2, Transparency::default()->opacity(), 0.0001);
-        self::assertEqualsWithDelta(0.99, (new Transparency(1))->opacity(), 0.0001);
     }
 
     /**

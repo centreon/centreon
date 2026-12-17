@@ -15,7 +15,6 @@ describe('adaptFormToApiPayload', () => {
       area_color: null,
       color_mode: 'manual',
       comment: null,
-      is_default: false,
       is_filled: false,
       is_inverted: false,
       is_stacked: false,
@@ -58,6 +57,49 @@ describe('adaptFormToApiPayload', () => {
     expect(adaptFormToApiPayload(values({ legend: ' Traffic ' })).legend).toBe(
       'Traffic'
     );
+  });
+
+  it('only sends the default flag to make the curve the default', () => {
+    expect(adaptFormToApiPayload(values({ isDefault: true })).is_default).toBe(
+      true
+    );
+    // Already the default, which may have moved since the form was opened.
+    expect(
+      adaptFormToApiPayload(values({ isDefault: true, wasDefault: true }))
+    ).not.toHaveProperty('is_default');
+    expect(adaptFormToApiPayload(values())).not.toHaveProperty('is_default');
+  });
+
+  it('sends no area colour when the area takes the line colour', () => {
+    expect(
+      adaptFormToApiPayload(values({ areaColor: ' ', isFilled: true }))
+        .area_color
+    ).toBeNull();
+    expect(
+      adaptFormToApiPayload(values({ areaColor: '#00FF00', isFilled: true }))
+        .area_color
+    ).toBe('#00FF00');
+  });
+
+  it('leaves out what a hidden field holds when the API would refuse it', () => {
+    const payload = adaptFormToApiPayload(
+      values({
+        areaColor: 'blue',
+        colorMode: 'random',
+        lineColor: '#12',
+        order: 0,
+        transparency: 0
+      })
+    );
+
+    expect(payload).not.toHaveProperty('area_color');
+    expect(payload).not.toHaveProperty('line_color');
+    expect(payload).not.toHaveProperty('order');
+    expect(payload).not.toHaveProperty('transparency');
+    // What it holds is still sent when valid: switching back restores it.
+    expect(
+      adaptFormToApiPayload(values({ colorMode: 'random' })).line_color
+    ).toBe('#0000FF');
   });
 
   it('keeps the engine transparency when the field is empty', () => {

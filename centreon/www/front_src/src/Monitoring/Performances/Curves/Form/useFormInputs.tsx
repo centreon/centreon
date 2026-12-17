@@ -73,9 +73,9 @@ const AreaColorField = (props: InputPropsWithoutGroup): JSX.Element => (
 const DefaultCurveSwitch = (props: InputPropsWithoutGroup): JSX.Element => (
   <DefaultSwitch
     {...props}
+    clearedField="legend"
     labelHelper={labelDefaultCurveHelper}
     labelLocked={labelDefaultCurveLocked}
-    onCheck={(setFieldValue) => setFieldValue('legend', '')}
   />
 );
 

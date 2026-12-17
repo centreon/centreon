@@ -45,6 +45,7 @@ final readonly class CreateGraphCurveInput
     public const FORBIDDEN_CHARACTERS_MESSAGE = 'This value must not contain "<", ">" nor control characters.';
     public const COLOR_MESSAGE = 'This value must be a colour written "#RRGGBB".';
     public const LINE_COLOR_REQUIRED_MESSAGE = 'A line colour is required when the colour mode is manual.';
+    public const COMMENT_TOO_LONG_MESSAGE = 'This value is too long. It should have {{ limit }} bytes or less.';
 
     public function __construct(
         #[Assert\Sequentially([
@@ -110,7 +111,7 @@ final readonly class CreateGraphCurveInput
         #[ApiProperty(description: 'The curve becomes the default one in place of the current default')]
         public bool $isDefault = false,
 
-        #[Assert\Length(max: GraphCurveComment::MAX_LENGTH, countUnit: Assert\Length::COUNT_BYTES)]
+        #[Assert\Length(max: GraphCurveComment::MAX_LENGTH, countUnit: Assert\Length::COUNT_BYTES, maxMessage: self::COMMENT_TOO_LONG_MESSAGE)]
         public ?string $comment = null,
     ) {
     }

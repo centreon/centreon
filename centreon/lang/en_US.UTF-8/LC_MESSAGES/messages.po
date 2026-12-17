@@ -20597,7 +20597,7 @@ msgstr ""
 msgid "At most {{max}} characters"
 msgstr ""
 
-msgid "Must not contain < or >"
+msgid "Must not contain <, > nor control characters"
 msgstr ""
 
 #: unknown
@@ -20838,4 +20838,14 @@ msgstr ""
 
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} graph templates.</strong> How many duplications would you like to make?"
+
+msgid "At most {{max}} bytes"
+msgstr ""
+
+#: unknown
+msgid "Read as a regular expression by the graphs: escape its special characters with \\"
+msgstr ""
+
+#: unknown
+msgid "{{ count }} could not be duplicated"
 msgstr ""

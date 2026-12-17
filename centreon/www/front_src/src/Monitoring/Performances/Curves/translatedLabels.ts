@@ -73,6 +73,10 @@ export const labelRoundMinMax = 'Round the minimum and maximum';
 export const labelRequired = 'Required';
 export const labelInvalidColor = 'Must be a hexadecimal colour, as #1A2B3C';
 export const labelMaxLength = 'At most {{max}} characters';
-export const labelForbiddenCharacters = 'Must not contain < or >';
+export const labelForbiddenCharacters =
+  'Must not contain <, > nor control characters';
+export const labelMaxBytes = 'At most {{max}} bytes';
+export const labelUnreadableMetricName =
+  'Read as a regular expression by the graphs: escape its special characters with \\';
 export const labelBetween = 'Between {{min}} and {{max}}';
 export const labelInteger = 'Must be a whole number';

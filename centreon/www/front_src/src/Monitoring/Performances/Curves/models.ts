@@ -68,23 +68,25 @@ export interface FormValues {
   wasDefault: boolean;
 }
 
+// The settings a hidden field holds are left out when the API would refuse
+// them: they are then left as they are.
 export interface Payload {
-  area_color: string | null;
+  area_color?: string | null;
   color_mode: ColorMode;
   comment: string | null;
-  is_default: boolean;
+  is_default?: true;
   is_filled: boolean;
   is_inverted: boolean;
   is_stacked: boolean;
   legend: string | null;
   legend_values: LegendValues;
-  line_color: string | null;
+  line_color?: string | null;
   metric_name: string;
   name: string;
-  order: number | null;
+  order?: number | null;
   round_min_max: boolean;
   service: { host_id: number; service_id: number } | null;
-  transparency: number;
+  transparency?: number;
 }
 
 export interface Filters {

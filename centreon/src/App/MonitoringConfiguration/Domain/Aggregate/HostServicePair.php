@@ -33,4 +33,17 @@ final readonly class HostServicePair
         public ServiceId $serviceId,
     ) {
     }
+
+    /**
+     * Whether both name the same service, or are both null.
+     */
+    public static function same(?self $left, ?self $right): bool
+    {
+        if (! $left instanceof self || ! $right instanceof self) {
+            return $left === $right;
+        }
+
+        return $left->hostId->value === $right->hostId->value
+            && $left->serviceId->value === $right->serviceId->value;
+    }
 }

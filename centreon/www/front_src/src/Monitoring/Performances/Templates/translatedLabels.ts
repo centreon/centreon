@@ -36,5 +36,6 @@ export const labelComment = 'Comment';
 export const labelRequired = 'Required';
 export const labelMaxLength = 'At most {{max}} characters';
 export const labelMustBeNumber = 'Must be a number';
-export const labelForbiddenCharacters = 'Must not contain < or >';
+export const labelForbiddenCharacters =
+  'Must not contain <, > nor control characters';
 export const labelBetween = 'Between {{min}} and {{max}}';

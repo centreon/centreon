@@ -24929,8 +24929,8 @@ msgstr "Doit être une couleur hexadécimale, comme #1A2B3C"
 msgid "At most {{max}} characters"
 msgstr "{{max}} caractères au maximum"
 
-msgid "Must not contain < or >"
-msgstr "Ne doit contenir ni < ni >"
+msgid "Must not contain <, > nor control characters"
+msgstr "Ne doit contenir ni <, ni >, ni caractères de contrôle"
 
 #: unknown
 msgid "Between {{min}} and {{max}}"
@@ -25171,3 +25171,14 @@ msgstr "Vous êtes sur le point de dupliquer le modèle de graphique <strong>{{ 
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} graph templates.</strong> How many duplications would you like to make?"
 msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} modèles de graphique.</strong> Combien de duplications souhaitez-vous effectuer ?"
+
+msgid "At most {{max}} bytes"
+msgstr "{{max}} octets au maximum"
+
+#: unknown
+msgid "Read as a regular expression by the graphs: escape its special characters with \\"
+msgstr "Lu comme une expression régulière par les graphiques : échappez ses caractères spéciaux avec \\"
+
+#: unknown
+msgid "{{ count }} could not be duplicated"
+msgstr "Duplication impossible pour {{ count }} élément(s)"

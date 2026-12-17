@@ -112,7 +112,7 @@ final readonly class PatchGraphCurveInput
         #[NotNullWhenProvided]
         public ?bool $isDefault = null,
 
-        #[Assert\Length(max: GraphCurveComment::MAX_LENGTH, countUnit: Assert\Length::COUNT_BYTES)]
+        #[Assert\Length(max: GraphCurveComment::MAX_LENGTH, countUnit: Assert\Length::COUNT_BYTES, maxMessage: CreateGraphCurveInput::COMMENT_TOO_LONG_MESSAGE)]
         public ?string $comment = null,
     ) {
     }

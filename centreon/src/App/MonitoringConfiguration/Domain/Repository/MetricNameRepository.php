@@ -31,15 +31,11 @@ interface MetricNameRepository
 {
     /**
      * The distinct names of the metrics collected so far that a curve can style, whatever their host or service, in
-     * alphabetical order; the search ignores the case. Not scoped by ACL, as legacy. Only the page the criteria's
-     * pagination asks for, if any.
+     * alphabetical order; the search ignores the case. Not scoped by ACL, as legacy. With a pagination, the page it
+     * asks for, followed by the first name of the next page when there is one: whether another page follows is
+     * known without counting every name, which takes a second scan of the metrics.
      *
      * @return Collection<MetricName>
      */
     public function findAll(MetricNameCriteria $criteria): Collection;
-
-    /**
-     * The number of names {@see findAll()} lists for the criteria, whatever its pagination.
-     */
-    public function countAll(MetricNameCriteria $criteria): int;
 }

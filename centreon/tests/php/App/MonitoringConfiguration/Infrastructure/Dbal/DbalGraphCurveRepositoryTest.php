@@ -134,6 +134,74 @@ final class DbalGraphCurveRepositoryTest extends KernelTestCase
         );
     }
 
+    public function testAnAreaWithoutColourOfItsOwnIsStoredWithTheLineColourAndFollowsIt(): void
+    {
+        $curve = $this->curve("{$this->tag}-rta", lineColor: CurveLineColor::manual(new HexColor('#FF0000')), isFilled: true);
+        $this->repository->add($curve);
+
+        self::assertSame(['ds_color_area' => '#FF0000'], $this->storedColumns($curve->id()->value, ['ds_color_area']), 'as the graphs and legacy read it');
+        $read = $this->repository->getById($curve->id());
+        self::assertNull($read->areaColor);
+
+        $this->repository->update($read->with(lineColor: CurveLineColor::manual(new HexColor('#00FF00'))));
+        self::assertSame(['ds_color_area' => '#00FF00'], $this->storedColumns($curve->id()->value, ['ds_color_area']));
+        self::assertNull($this->repository->getById($curve->id())->areaColor);
+
+        $this->repository->update($this->repository->getById($curve->id())->with(lineColor: CurveLineColor::random(new HexColor('#00FF00'))));
+        self::assertSame(['ds_color_area' => null], $this->storedColumns($curve->id()->value, ['ds_color_area']), 'the graphs fill it with the colour they pick');
+    }
+
+    public function testAnEditKeepsTheValuesLegacyStoredInAFormTheApiCannotExpress(): void
+    {
+        $this->connection->insert(DbalGraphCurveRepository::TABLE_NAME, [
+            'name' => "{$this->tag}-legacy",
+            'ds_name' => "{$this->tag}-legacy",
+            'ds_color_line_mode' => '0',
+            'ds_color_line' => '#FF000080',
+            'ds_filled' => '1',
+            'ds_color_area' => '#00FF0080',
+            'ds_transparency' => '50%',
+        ]);
+        $id = new GraphCurveId((int) $this->connection->lastInsertId());
+        $this->connection->insert(DbalGraphCurveRepository::TABLE_NAME, [
+            'name' => "{$this->tag}-unreadable",
+            'ds_name' => "{$this->tag}-unreadable",
+            'ds_color_line_mode' => '0',
+            'ds_color_line' => 'red',
+            'ds_transparency' => '0',
+        ]);
+        $unreadableId = new GraphCurveId((int) $this->connection->lastInsertId());
+        $columns = ['ds_color_line_mode', 'ds_color_line', 'ds_color_area', 'ds_transparency'];
+        $before = $this->storedColumns($id->value, $columns);
+        $unreadableBefore = $this->storedColumns($unreadableId->value, $columns);
+
+        $curve = $this->repository->getById($id);
+        self::assertSame('#FF0000', $curve->lineColor->color?->value);
+        self::assertSame('#00FF00', $curve->areaColor?->value);
+        self::assertSame(50, $curve->transparency->value);
+
+        $this->repository->update($curve->with(comment: new GraphCurveComment('edited')));
+        $this->repository->update($this->repository->getById($unreadableId)->with(comment: new GraphCurveComment('edited')));
+
+        self::assertSame($before, $this->storedColumns($id->value, $columns));
+        self::assertSame($unreadableBefore, $this->storedColumns($unreadableId->value, $columns));
+        self::assertSame('edited', $this->repository->getById($id)->comment?->value);
+
+        $this->repository->update($curve->with(transparency: new Transparency(20)));
+        self::assertSame('20', $this->storedColumns($id->value, ['ds_transparency'])['ds_transparency'], 'a changed setting is written');
+    }
+
+    public function testAnUnknownCurveCannotBeUpdated(): void
+    {
+        $curve = $this->curve("{$this->tag}-rta");
+        $this->repository->add($curve);
+        $this->connection->delete(DbalGraphCurveRepository::TABLE_NAME, ['compo_id' => $curve->id()->value]);
+
+        $this->expectException(GraphCurveNotFoundException::class);
+
+        $this->repository->update($curve);
+    }
+
     public function testAnUpdateKeepsTheStoredDefaultFlag(): void
     {
         $curve = $this->curve("{$this->tag}-rta", legend: new GraphCurveLegend('Round trip'));
@@ -351,7 +419,7 @@ final class DbalGraphCurveRepositoryTest extends KernelTestCase
         self::assertSame("{$this->tag}-legacy 'quoted'", $curve->name->value);
         self::assertSame(CurveColorModeEnum::Manual, $curve->lineColor->mode);
         self::assertSame('#AABBCC', $curve->lineColor->color?->value);
-        self::assertSame('#AABBCC', $curve->areaColor?->value);
+        self::assertSame('#AABBCC', $curve->drawnAreaColor()?->value);
         self::assertSame(80, $curve->transparency->value);
         self::assertNull($curve->order);
         self::assertFalse($curve->legendValues->average);

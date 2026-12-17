@@ -57,8 +57,27 @@ final class ListGraphCurveMetricNamesProviderTest extends ApiTestCase
         $body = $this->request('GET', self::URI, ['query' => ['search' => mb_strtoupper($this->tag), 'page' => '2', 'itemsPerPage' => '1']])->toArray();
 
         self::assertResponseStatusCodeSame(200);
-        self::assertSame(3, $body['totalItems']);
+        self::assertSame(3, $body['totalItems'], 'the pages up to this one, and one name of the next');
         self::assertSame([['name' => "{$this->tag}_b"]], $this->withoutJsonLdKeys($body['member']));
+        self::assertIsArray($body['view']);
+        self::assertArrayHasKey('next', $body['view']);
+    }
+
+    public function testTheLastPageCountsTheNamesUpToIt(): void
+    {
+        /** @var Connection $realTimeConnection */
+        $realTimeConnection = self::getContainer()->get('doctrine.dbal.realtime_connection');
+        foreach (["{$this->tag}_a", "{$this->tag}_b", "{$this->tag}_c"] as $index => $name) {
+            $realTimeConnection->insert('metrics', ['index_id' => $index, 'metric_name' => $name]);
+        }
+        $this->loginAsCurveUser(self::ACL_ACCESS_READ_WRITE);
+
+        $body = $this->request('GET', self::URI, ['query' => ['search' => $this->tag, 'page' => '2', 'itemsPerPage' => '2']])->toArray();
+
+        self::assertSame(3, $body['totalItems']);
+        self::assertSame([['name' => "{$this->tag}_c"]], $this->withoutJsonLdKeys($body['member']));
+        self::assertIsArray($body['view']);
+        self::assertArrayNotHasKey('next', $body['view']);
     }
 
     public function testItIsForbiddenWithThePageReadOnly(): void

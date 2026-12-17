@@ -63,6 +63,7 @@ interface GraphCurveRepository
 
     /**
      * Makes a stored curve the default in place of every current one, and clears its legend, in a single change.
+     * Concurrent changes of the default wait for one another.
      *
      * @throws GraphCurveNotFoundException
      */
@@ -93,9 +94,12 @@ interface GraphCurveRepository
     public function addCopy(GraphCurve $copy, GraphCurveId $originalId): void;
 
     /**
-     * Writes the exposed settings of a stored curve; the others are left as they are. The default flag is left as
-     * stored, as it may have changed since the curve was read: see {@see makeDefault()}. The default curve keeps no
-     * legend.
+     * Writes the exposed settings of a stored curve that changed; the others are left as they are, so that a value
+     * legacy stored in a form the API cannot express survives the edit of another setting. The default flag is left
+     * as stored, as it may have changed since the curve was read: see {@see makeDefault()}. The default curve keeps
+     * no legend.
+     *
+     * @throws GraphCurveNotFoundException
      */
     public function update(GraphCurve $curve): void;
 

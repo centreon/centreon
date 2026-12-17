@@ -88,6 +88,21 @@ final class DuplicateGraphCurvesCommandHandlerTest extends TestCase
         self::assertSame([99], $result->missingIds);
     }
 
+    public function testACurveDeletedOnceReadIsReportedAsUnknownAndTheOthersAreCopied(): void
+    {
+        $this->repository->store(new GraphCurve(new GraphCurveId(3), new GraphCurveName('pl'), new GraphCurveMetricName('pl')));
+        $this->repository->beforeAddCopy = function (GraphCurveId $originalId): void {
+            if ($originalId->value === 2) {
+                unset($this->repository->curves[2]);
+            }
+        };
+
+        $result = ($this->handler)($this->command([2, 3], 1));
+
+        self::assertSame([2], $result->missingIds);
+        self::assertSame(['pl_1'], array_map(static fn (GraphCurve $copy): string => $copy->name->value, $result->copies->toArray()));
+    }
+
     public function testACurveWhoseCopyNameWouldBeTooLongIsNotCopied(): void
     {
         $this->repository->store(new GraphCurve(new GraphCurveId(5), new GraphCurveName(str_repeat('a', GraphCurveName::MAX_LENGTH - 1)), new GraphCurveMetricName('long')));

@@ -210,6 +210,36 @@ final class PatchGraphCurveCommandHandlerTest extends TestCase
         self::assertSame(1, $this->repository->defaultChanges);
     }
 
+    public function testTheDefaultChangesBeforeTheCurveIsWritten(): void
+    {
+        ($this->handler)(new PatchGraphCurveCommand(
+            id: new GraphCurveId(self::CURVE_ID),
+            actor: TestActingUsers::unrestricted(),
+            isDefault: true,
+            comment: null,
+        ));
+
+        self::assertSame(['makeDefault ' . self::CURVE_ID, 'update ' . self::CURVE_ID], $this->repository->writes);
+    }
+
+    public function testAnEditWithoutTheDefaultFlagLeavesItAsStored(): void
+    {
+        // the curve opened as the default has lost it since
+        $this->repository->makeDefault(new GraphCurveId(self::CURVE_ID));
+        $this->repository->defaultChanges = 0;
+
+        $previous = ($this->handler)(new PatchGraphCurveCommand(
+            id: new GraphCurveId(self::DEFAULT_ID),
+            actor: TestActingUsers::unrestricted(),
+            comment: new GraphCurveComment('edited'),
+        ));
+
+        self::assertFalse($previous->isDefault);
+        self::assertSame('edited', $previous->comment?->value);
+        self::assertTrue($this->repository->curves[self::CURVE_ID]->isDefault);
+        self::assertSame(0, $this->repository->defaultChanges);
+    }
+
     public function testAnEditReadsBackADefaultMadeSinceTheCurveWasRead(): void
     {
         $this->repository->makeDefault(new GraphCurveId(self::CURVE_ID));

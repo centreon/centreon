@@ -69,6 +69,33 @@ final class DeleteGraphCurveCommandHandlerTest extends TestCase
         self::assertCount(2, $this->repository->curves);
     }
 
+    public function testACurveDeletedOnceReadIsNotFound(): void
+    {
+        $this->repository->beforeDelete = function (GraphCurve $curve): void {
+            unset($this->repository->curves[$curve->id()->value]);
+        };
+
+        $this->expectException(GraphCurveNotFoundException::class);
+
+        ($this->handler)(new DeleteGraphCurveCommand(new GraphCurveId(2), TestActingUsers::unrestricted()));
+    }
+
+    public function testACurveMadeTheDefaultOnceReadIsNotDeleted(): void
+    {
+        $this->repository->beforeDelete = function (GraphCurve $curve): void {
+            $this->repository->makeDefault($curve->id());
+        };
+
+        try {
+            ($this->handler)(new DeleteGraphCurveCommand(new GraphCurveId(2), TestActingUsers::unrestricted()));
+            self::fail('The default curve cannot be deleted.');
+        } catch (DefaultGraphCurveCanNotBeDeletedException $exception) {
+            self::assertSame(['id' => 2], $exception->criteria);
+        }
+
+        self::assertTrue($this->repository->curves[2]->isDefault);
+    }
+
     public function testAnUnknownCurveIsNotFound(): void
     {
         $this->expectException(GraphCurveNotFoundException::class);

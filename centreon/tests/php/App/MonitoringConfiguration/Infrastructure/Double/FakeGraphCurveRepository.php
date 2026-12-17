@@ -45,11 +45,17 @@ final class FakeGraphCurveRepository implements GraphCurveRepository
     /** @var array<int, int> copy id => original id */
     public array $copiedFrom = [];
 
-    /** @var list<int> ids of the curves written by update(), in call order */
-    public array $updatedIds = [];
-
     /** How many times the default was withdrawn or switched */
     public int $defaultChanges = 0;
+
+    /** @var list<string> the writes, in call order, as "<method> <id>" */
+    public array $writes = [];
+
+    /** @var ?\Closure(GraphCurve): void run as delete() starts, to change the stored curves in the meantime */
+    public ?\Closure $beforeDelete = null;
+
+    /** @var ?\Closure(GraphCurveId): void run as addCopy() starts, with the original's id */
+    public ?\Closure $beforeAddCopy = null;
 
     private int $nextId = 1;
 
@@ -91,7 +97,7 @@ final class FakeGraphCurveRepository implements GraphCurveRepository
         $this->defaultChanges++;
         foreach ($this->curves as $id => $curve) {
             if ($curve->isDefault) {
-                $this->curves[$id] = $curve->withdrawDefault();
+                $this->curves[$id] = $this->withDefaultFlag($curve, false);
             }
         }
     }
@@ -100,7 +106,8 @@ final class FakeGraphCurveRepository implements GraphCurveRepository
     {
         $newDefault = $this->getById($id);
         $this->withdrawDefault();
-        $this->curves[$id->value] = $newDefault->makeDefault();
+        $this->curves[$id->value] = $this->withDefaultFlag($newDefault, true);
+        $this->writes[] = 'makeDefault ' . $id->value;
     }
 
     public function isNameUsed(GraphCurveName $name, ?HostServicePair $service, ?GraphCurveId $excludingId = null): bool
@@ -120,6 +127,9 @@ final class FakeGraphCurveRepository implements GraphCurveRepository
 
     public function addCopy(GraphCurve $copy, GraphCurveId $originalId): void
     {
+        if ($this->beforeAddCopy instanceof \Closure) {
+            ($this->beforeAddCopy)($originalId);
+        }
         $this->getById($originalId);
         $this->store($copy);
         $this->copiedFrom[$copy->id()->value] = $originalId->value;
@@ -129,18 +139,49 @@ final class FakeGraphCurveRepository implements GraphCurveRepository
     {
         $stored = $this->getById($curve->id());
         // the stored default flag is kept, as the database does
-        $this->curves[$curve->id()->value] = $stored->isDefault ? $curve->makeDefault() : $curve->withdrawDefault();
-        $this->updatedIds[] = $curve->id()->value;
+        $this->curves[$curve->id()->value] = $this->withDefaultFlag($curve, $stored->isDefault);
+        $this->writes[] = 'update ' . $curve->id()->value;
     }
 
     public function delete(GraphCurve $curve): bool
     {
-        if (($this->curves[$curve->id()->value] ?? null)?->isDefault) {
+        if ($this->beforeDelete instanceof \Closure) {
+            ($this->beforeDelete)($curve);
+        }
+
+        // as the database does: nothing deleted when the curve is gone or is now the default
+        $stored = $this->curves[$curve->id()->value] ?? null;
+        if (! $stored instanceof GraphCurve || $stored->isDefault) {
             return false;
         }
         unset($this->curves[$curve->id()->value]);
 
         return true;
+    }
+
+    /**
+     * The curve as the repository stores it once the default changed, legend included.
+     */
+    public function withDefaultFlag(GraphCurve $curve, bool $isDefault): GraphCurve
+    {
+        return new GraphCurve(
+            id: $curve->id(),
+            name: $curve->name,
+            metricName: $curve->metricName,
+            service: $curve->service,
+            legend: $curve->legend,
+            lineColor: $curve->lineColor,
+            isFilled: $curve->isFilled,
+            areaColor: $curve->areaColor,
+            transparency: $curve->transparency,
+            isInverted: $curve->isInverted,
+            isStacked: $curve->isStacked,
+            order: $curve->order,
+            legendValues: $curve->legendValues,
+            roundMinMax: $curve->roundMinMax,
+            isDefault: $isDefault,
+            comment: $curve->comment,
+        );
     }
 
     /**
@@ -152,7 +193,7 @@ final class FakeGraphCurveRepository implements GraphCurveRepository
             if ($excludingId instanceof GraphCurveId && $excludingId->value === $id) {
                 continue;
             }
-            if (GraphCurve::sameService($curve->service, $service) && mb_strtolower($valueOf($curve)) === mb_strtolower($value)) {
+            if (HostServicePair::same($curve->service, $service) && mb_strtolower($valueOf($curve)) === mb_strtolower($value)) {
                 return true;
             }
         }

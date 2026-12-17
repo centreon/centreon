@@ -2,21 +2,17 @@ import { FormControlLabel, Switch, Typography } from '@mui/material';
 
 import type { InputPropsWithoutGroup } from '@centreon/ui';
 
-import {
-  type FormikHelpers,
-  type FormikValues,
-  useFormikContext
-} from 'formik';
-import type { ChangeEvent, JSX } from 'react';
+import { type FormikValues, useFormikContext } from 'formik';
+import { type ChangeEvent, type JSX, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface Props extends InputPropsWithoutGroup {
   // What the default is for, then what to do to change it once it is.
   labelHelper: string;
   labelLocked: string;
-  onCheck?: (
-    setFieldValue: FormikHelpers<FormikValues>['setFieldValue']
-  ) => void;
+  // A field the default does without: emptied while the switch is on, and
+  // given back as typed when it is turned off again.
+  clearedField?: string;
 }
 
 // There is always one default, so the current one stays so until another
@@ -28,11 +24,13 @@ const DefaultSwitch = ({
   label,
   labelHelper,
   labelLocked,
-  onCheck
+  clearedField
 }: Props): JSX.Element => {
   const { t } = useTranslation();
 
   const { values, setFieldValue } = useFormikContext<FormikValues>();
+
+  const typedValue = useRef('');
 
   const isLocked = !!values.wasDefault;
   const disabled = isLocked || (getDisabled?.(values) ?? false);
@@ -40,9 +38,18 @@ const DefaultSwitch = ({
   const change = (event: ChangeEvent<HTMLInputElement>): void => {
     setFieldValue(fieldName, event.target.checked);
 
-    if (event.target.checked) {
-      onCheck?.(setFieldValue);
+    if (!clearedField) {
+      return;
     }
+
+    if (event.target.checked) {
+      typedValue.current = (values[clearedField] as string) ?? '';
+      setFieldValue(clearedField, '');
+
+      return;
+    }
+
+    setFieldValue(clearedField, typedValue.current);
   };
 
   return (

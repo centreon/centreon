@@ -41,8 +41,10 @@ use App\Shared\Infrastructure\TransformerInterface;
 
 /**
  * Reads what legacy stored without ever failing on it: the quotes legacy HTML-encoded are decoded, a text is made
- * valid (markup and control characters blanked, trimmed, cut to its length), an unreadable colour, transparency or
- * order reads as unset, and a manual line without a readable colour reads as random.
+ * valid (markup and control characters blanked, trimmed, cut to its length), a colour with an alpha channel reads
+ * as its RGB part, a transparency written "50%" as 50, an unreadable colour, transparency or order reads as unset,
+ * and a manual line without a readable colour reads as random. An area of the manual line colour, which legacy
+ * stores for an area without a colour of its own, reads as none.
  *
  * @phpstan-import-type RowTypeAlias from DbalGraphCurveRepository
  *
@@ -59,7 +61,10 @@ final readonly class GraphCurveTransformer implements TransformerInterface
     public function transform(mixed $from): GraphCurve
     {
         $id = (int) $from['compo_id'];
-        $lineColor = $this->color($from['ds_color_line']);
+        $color = $this->color($from['ds_color_line']);
+        $lineColor = $from['ds_color_line_mode'] !== DbalGraphCurveRepository::COLOR_MODE_RANDOM && $color instanceof HexColor
+            ? CurveLineColor::manual($color)
+            : CurveLineColor::random($color);
 
         return new GraphCurve(
             id: new GraphCurveId($id),
@@ -67,11 +72,9 @@ final readonly class GraphCurveTransformer implements TransformerInterface
             metricName: new GraphCurveMetricName($this->text($from['ds_name'], GraphCurveMetricName::MAX_LENGTH) ?? $this->fallbackName($id)),
             service: $this->service($from['host_id'], $from['service_id']),
             legend: ($legend = $this->text($from['ds_legend'], GraphCurveLegend::MAX_LENGTH)) !== null ? new GraphCurveLegend($legend) : null,
-            lineColor: $from['ds_color_line_mode'] === DbalGraphCurveRepository::COLOR_MODE_RANDOM || ! $lineColor instanceof HexColor
-                ? CurveLineColor::random($lineColor)
-                : CurveLineColor::manual($lineColor),
+            lineColor: $lineColor,
             isFilled: $from['ds_filled'] === '1',
-            areaColor: $this->color($from['ds_color_area']),
+            areaColor: $this->areaColor($from['ds_color_area'], $lineColor),
             transparency: $this->transparency($from['ds_transparency']),
             isInverted: $from['ds_invert'] === '1',
             isStacked: $from['ds_stack'] === '1',
@@ -116,18 +119,32 @@ final readonly class GraphCurveTransformer implements TransformerInterface
     private function color(?string $stored): ?HexColor
     {
         $stored = trim((string) $stored);
-        // the short form "#RGB" is read as "#RRGGBB"
-        if (preg_match('/^#([0-9A-Fa-f])([0-9A-Fa-f])([0-9A-Fa-f])$/', $stored, $matches) === 1) {
-            $stored = '#' . $matches[1] . $matches[1] . $matches[2] . $matches[2] . $matches[3] . $matches[3];
+        // "#RGB" and "#RGBA" read as "#RRGGBB", "#RRGGBBAA" as its RGB part
+        if (preg_match('/^#([0-9A-Fa-f])([0-9A-Fa-f])([0-9A-Fa-f])[0-9A-Fa-f]?$/D', $stored, $matches) === 1) {
+            return new HexColor('#' . $matches[1] . $matches[1] . $matches[2] . $matches[2] . $matches[3] . $matches[3]);
+        }
+        if (preg_match('/^(#[0-9A-Fa-f]{6})(?:[0-9A-Fa-f]{2})?$/D', $stored, $matches) === 1) {
+            return new HexColor($matches[1]);
         }
 
-        return preg_match(HexColor::PATTERN, $stored) === 1 ? new HexColor($stored) : null;
+        return null;
+    }
+
+    private function areaColor(?string $stored, CurveLineColor $lineColor): ?HexColor
+    {
+        $color = $this->color($stored);
+        if ($color instanceof HexColor && $lineColor->isManual() && $lineColor->color?->equals($color)) {
+            return null;
+        }
+
+        return $color;
     }
 
     private function transparency(?string $stored): Transparency
     {
+        // legacy took free text: "50" and "50 %" alike
         $value = filter_var(
-            trim((string) $stored),
+            rtrim(trim((string) $stored), ' %'),
             FILTER_VALIDATE_INT,
             ['options' => ['min_range' => Transparency::MIN, 'max_range' => Transparency::MAX]],
         );

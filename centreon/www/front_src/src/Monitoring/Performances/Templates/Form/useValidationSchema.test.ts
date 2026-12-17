@@ -44,9 +44,10 @@ describe('graph template validation', () => {
     expect(errorsFor({ name: 'a'.repeat(201) })).toEqual([labelMaxLength]);
   });
 
-  it('refuses a name with < or >, as the API does', () => {
+  it('refuses a name with <, > or control characters, as the API does', () => {
     expect(errorsFor({ name: 'a<b' })).toEqual([labelForbiddenCharacters]);
     expect(errorsFor({ name: 'a>b' })).toEqual([labelForbiddenCharacters]);
+    expect(errorsFor({ name: 'a\tb' })).toEqual([labelForbiddenCharacters]);
     expect(errorsFor({ name: 'Mémoire & swap' })).toEqual([]);
   });
 
