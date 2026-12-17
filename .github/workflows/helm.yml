@@ -349,8 +349,9 @@ jobs:
           WAIT_TIMEOUT: 1800
         run: |
           set -euo pipefail
-          helm pull "oci://$CHART_REPOSITORY/${{ matrix.chart }}" --version "$VERSION" --destination /tmp/candidate
-          CHART_REF="/tmp/candidate/${{ matrix.chart }}-$VERSION.tgz" bash .github/scripts/helm-chart-images-check.sh
+          dest=$(mktemp -d "$RUNNER_TEMP/candidate.XXXXXX")
+          helm pull "oci://$CHART_REPOSITORY/${{ matrix.chart }}" --version "$VERSION" --destination "$dest"
+          CHART_REF="$dest/${{ matrix.chart }}-$VERSION.tgz" bash .github/scripts/helm-chart-images-check.sh
         shell: bash
 
       - name: Logout helm from Harbor registry
