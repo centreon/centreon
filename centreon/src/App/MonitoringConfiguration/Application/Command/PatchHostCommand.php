@@ -54,8 +54,10 @@ final readonly class PatchHostCommand
      * @param NoValue|ListChange<HostId> $childHostIds
      * @param NoValue|ListChange<NotificationContactId> $contactIds
      * @param NoValue|ListChange<ContactGroupId> $contactGroupIds
-     * @param bool $deployServicesFromTemplates whether the services of the templates the host has after the
-     *                                          update are created on it, once the update is committed
+     * @param NoValue|bool $deployServicesFromTemplates whether the services of the templates the host has after
+     *                                                  the update are created on it, once the update is
+     *                                                  committed; refused on Cloud, which creates them
+     *                                                  whenever the patch sends the templates
      * @param ActingUser $actor the acting user: the action-log actor, whose ACL scope also bounds the
      *                          host lookup, so a host outside it is reported as not found rather
      *                          than leaking its existence
@@ -87,7 +89,7 @@ final readonly class PatchHostCommand
         public NoValue|ListChange $contactIds = new NoValue(),
         public NoValue|ListChange $contactGroupIds = new NoValue(),
         public NoValue|MacroChanges $macros = new NoValue(),
-        public bool $deployServicesFromTemplates = false,
+        public NoValue|bool $deployServicesFromTemplates = new NoValue(),
     ) {
     }
 }

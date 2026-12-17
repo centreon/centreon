@@ -1,6 +1,6 @@
 ---
 name: release-trigger-builds
-run-name: 'release-trigger-builds ${{ inputs.dispatch_target_release_branch }} ${{ inputs.dispatch_content }}${{ inputs.release_number && format('' {0}'', inputs.release_number) || '''' }}${{ inputs.dry_run && '' (dry run)'' || '''' }}'
+run-name: 'release-trigger-builds ${{ inputs.dispatch_target_release_branch }} ${{ inputs.dispatch_content }}${{ inputs.release_number && format('' {0}'', inputs.release_number) || '''' }}${{ inputs.replace_unrecorded_tag && '' (replace tag)'' || '''' }}${{ inputs.dry_run && '' (dry run)'' || '''' }}'
 
 # Two modes, chosen by "testing_tag_builds" in release-components.json at the target branch:
 # legacy (dispatch on the branch, job 1 only) or testing tag (job 1 checks + tags, job 2 records + dispatches).
@@ -38,6 +38,11 @@ on:
         description: "Opener only (testing-tag mode): repositories taking part in the bundle, space separated. The bundle is complete once each has reported: remove the ones this release or hotfix skips"
         required: false
         default: "centreon-collect centreon centreon-modules"
+      replace_unrecorded_tag:
+        description: "Wrong inputs on the last run here: tag the same commit again with these inputs. Only while that run recorded nothing and started no build (cancelled before its job 2 recorded); otherwise start bundle N+1 from the opener. Never re-run the replaced run afterwards"
+        required: false
+        type: boolean
+        default: false
 
 # one run at a time per branch (two runs would pick the same bundle number); GitHub keeps at most one
 # waiting run per group: a third dispatch cancels the one still waiting
@@ -77,6 +82,7 @@ jobs:
       role: ${{ steps.validate.outputs.role }}
       bundle_repos: ${{ steps.validate.outputs.bundle_repos }}
       stopped: ${{ steps.tag.outputs.stopped }}
+      tag_object: ${{ steps.tag.outputs.tag_object }}
       abandoned_bundle: ${{ steps.validate.outputs.abandoned_bundle }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -90,6 +96,7 @@ jobs:
         env:
           DISPATCH_TARGET_RELEASE_BRANCH: ${{ inputs.dispatch_target_release_branch }}
           RELEASE_NUMBER: ${{ inputs.release_number }}
+          REPLACE_UNRECORDED_TAG: ${{ inputs.replace_unrecorded_tag }}
           DRY_RUN: ${{ inputs.dry_run }}
           BRANCH_TOKEN: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
         run: .github/scripts/release/release-trigger-builds.sh prepare
@@ -161,6 +168,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           ABANDON_PREVIOUS_BUNDLE: ${{ inputs.abandon_previous_bundle }}
           BUNDLE_REPOSITORIES: ${{ inputs.bundle_repositories }}
+          REPLACE_UNRECORDED_TAG: ${{ inputs.replace_unrecorded_tag }}
           BRANCH: ${{ steps.prepare.outputs.branch }}
           BRANCH_EXISTS: ${{ steps.prepare.outputs.branch_exists }}
           HEAD_SHA: ${{ steps.prepare.outputs.head_sha }}
@@ -183,6 +191,7 @@ jobs:
           HEAD_SHA: ${{ steps.prepare.outputs.head_sha }}
           TAG: ${{ steps.validate.outputs.tag }}
           STOP_AFTER_BRANCH: ${{ steps.validate.outputs.stop_after_branch }}
+          REPLACE_TAG: ${{ steps.validate.outputs.replace_tag }}
         run: .github/scripts/release/release-trigger-builds.sh tag
 
   # testing-tag mode, job 2: re-runnable with "Re-run failed jobs" (same tag, same plan)
@@ -205,6 +214,7 @@ jobs:
       RELEASE_SCOPE: ${{ needs.release-trigger-builds.outputs.release_scope }}
       PREVIOUS_STABLE_BUNDLE_TAG: ${{ needs.release-trigger-builds.outputs.previous_stable_bundle_tag }}
       ABANDONED_BUNDLE: ${{ needs.release-trigger-builds.outputs.abandoned_bundle }}
+      TAG_OBJECT: ${{ needs.release-trigger-builds.outputs.tag_object }}
       CHANGED_FILE: artifacts/changed-components.txt
       COMMIT_LISTS_DIR: artifacts/commit-lists
     steps:
@@ -243,6 +253,7 @@ jobs:
 
       - name: Record the bundle in the status bucket
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMPONENTS_FILE: ${{ steps.mapping.outputs.components_file }}
         run: .github/scripts/release/release-trigger-builds.sh record
 
