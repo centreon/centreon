@@ -2,13 +2,13 @@ import { Link } from '@mui/material';
 
 import type { ComponentColumnProps } from '@centreon/ui';
 
-import type { JSX } from 'react';
+import type { ReactElement } from 'react';
 import { Link as RouterLink } from 'react-router';
 
 import type { NamedEntity } from '../models';
 import { getServiceTemplateSearch } from '../utils';
 
-const Template = ({ row }: ComponentColumnProps): JSX.Element | null => {
+const Template = ({ row }: ComponentColumnProps): ReactElement | null => {
   const template = row.template as NamedEntity | null | undefined;
 
   if (!template) {

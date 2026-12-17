@@ -16,12 +16,12 @@ import {
 import Name from './Name';
 import Template from './Template';
 
-interface Props {
+interface UseColumnsState {
   columns: Array<Column>;
 }
 
 // DataCell shows '' without `getFormattedString`, not `row[id]`.
-const useColumns = (): Props => {
+const useColumns = (): UseColumnsState => {
   const { t } = useTranslation();
   const intervalLength = useAtomValue(intervalLengthAtom);
 
