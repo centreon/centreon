@@ -2,7 +2,7 @@ import { Method, SnackbarProvider, TestQueryProvider } from '@centreon/ui';
 import { defaultLimitPerPageAtom } from '@centreon/ui-context';
 
 import i18next from 'i18next';
-import { getDefaultStore } from 'jotai';
+import { createStore, Provider } from 'jotai';
 import { initReactI18next } from 'react-i18next';
 import { BrowserRouter as Router } from 'react-router';
 
@@ -19,9 +19,11 @@ const initialize = (): void => {
     resources: {}
   });
 
-  // The platform default page size, which listings wait for, in jotai's
-  // default store: the page is mounted without a Provider.
-  getDefaultStore().set(defaultLimitPerPageAtom, 10);
+  // A fresh store per test, so that no state leaks from one test to the next.
+  const store = createStore();
+
+  // The platform default page size, which listings wait for.
+  store.set(defaultLimitPerPageAtom, 10);
 
   cy.fixture('ACC/additionalConnectors.json').then((connectors) => {
     cy.interceptAPIRequest({
@@ -69,9 +71,11 @@ const initialize = (): void => {
       <Router>
         <SnackbarProvider>
           <TestQueryProvider>
-            <div style={{ height: '100vh' }}>
-              <AdditionnalConnectors />
-            </div>
+            <Provider store={store}>
+              <div style={{ height: '100vh' }}>
+                <AdditionnalConnectors />
+              </div>
+            </Provider>
           </TestQueryProvider>
         </SnackbarProvider>
       </Router>
