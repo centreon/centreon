@@ -25,6 +25,7 @@ namespace App\Security\Infrastructure\EventHandler;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
 use App\MonitoringConfiguration\Domain\Event\ServiceMassChanged;
 use App\MonitoringConfiguration\Domain\Event\ServiceUpdated;
 use App\Security\Domain\Aggregate\AccessGroupId;
@@ -40,7 +41,9 @@ use App\Shared\Domain\Event\AggregateDeleted;
 use App\Shared\Domain\Event\AggregateDuplicated;
 use App\Shared\Domain\Event\AggregateUpdated;
 use App\Shared\Domain\Event\AsEventHandler;
+use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
 /**
@@ -63,6 +66,9 @@ use Webmozart\Assert\Assert;
  * is gated on {@see AggregateCreated}). A batch duplication carries an array aggregate, which the
  * {@see AclScopedInterface} guard below skips; only the single-aggregate form (e.g. HostDuplicated) is
  * handled here.
+ *
+ * A service group created on-premise by a non-admin joins every active ACL resource of the creator's active Access
+ * Groups; on a Cloud platform, its resource access rules alone give access to it.
  */
 #[AsEventHandler]
 final readonly class ReloadAclEventHandler
@@ -71,14 +77,23 @@ final readonly class ReloadAclEventHandler
         private Security $security,
         private AccessGroupRepository $accessGroupRepository,
         private ResourceAccessRepository $resourceAccessRepository,
+        private LoggerInterface $logger,
+        #[Autowire(env: 'bool:default::IS_CLOUD_PLATFORM')]
+        private bool $isCloudPlatform = false,
     ) {
     }
 
     /**
-     * @param AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated<covariant AggregateRoot<AggregateRootId>>|ServiceMassChanged $event
+     * @param AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated<covariant AggregateRoot<AggregateRootId>>|ServiceMassChanged|ServiceGroupCreated $event
      */
-    public function __invoke(AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated|ServiceMassChanged $event): void
+    public function __invoke(AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated|ServiceMassChanged|ServiceGroupCreated $event): void
     {
+        if ($event instanceof ServiceGroupCreated) {
+            $this->reloadForServiceGroup($event);
+
+            return;
+        }
+
         if (! $event instanceof ServiceMassChanged && ! $event->aggregate instanceof AclScopedInterface) {
             return;
         }
@@ -110,6 +125,41 @@ final readonly class ReloadAclEventHandler
         if (count($groupIdsToFlag) > 0) {
             $this->accessGroupRepository->flagGroupsAsChanged($groupIdsToFlag);
         }
+    }
+
+    private function reloadForServiceGroup(ServiceGroupCreated $event): void
+    {
+        if ($event->actor->hasUnrestrictedResourceAccess()) {
+            $this->resourceAccessRepository->flagAllResourcesAsChanged();
+
+            return;
+        }
+
+        $accessGroupIds = $this->accessGroupRepository->findActiveGroupIdsForUser($event->actor->userId);
+        if (count($accessGroupIds) === 0) {
+            if (! $this->isCloudPlatform) {
+                $this->warnTheCreatorCannotSeeIt($event);
+            }
+
+            return;
+        }
+
+        if (! $this->isCloudPlatform && $this->resourceAccessRepository->grantServiceGroupAccess($event->id, $accessGroupIds) === 0) {
+            $this->warnTheCreatorCannotSeeIt($event);
+        }
+        $this->accessGroupRepository->flagGroupsAsChanged($accessGroupIds);
+    }
+
+    /**
+     * As in legacy and Core, the creation still succeeds: the creator's Access Groups hold no active ACL resource the
+     * group could join, so they cannot read the group they created.
+     */
+    private function warnTheCreatorCannotSeeIt(ServiceGroupCreated $event): void
+    {
+        $this->logger->warning('The new service group joined no ACL resource of its creator, who cannot see it.', [
+            'service_group_id' => $event->id->value,
+            'user_id' => $event->actor->userId->value,
+        ]);
     }
 
     /**
