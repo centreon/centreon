@@ -9,7 +9,9 @@ export const useTextStyles = makeStyles()((theme) => ({
     display: 'flex',
     flexDirection: 'column',
     gap: theme.spacing(1),
-    justifyContent: 'center'
+    height: '100%',
+    justifyContent: 'center',
+    width: '100%'
   },
   thresholdLabel: {
     textAlign: 'center'
@@ -19,6 +21,18 @@ export const useTextStyles = makeStyles()((theme) => ({
     flexDirection: 'row',
     gap: theme.spacing(1),
     whiteSpace: 'nowrap',
+    width: '100%'
+  },
+  // Sized by the free space, not by the text, so that the value can follow
+  // both the width and the height of the widget.
+  value: {
+    alignItems: 'center',
+    containerType: 'size',
+    display: 'flex',
+    flex: '1 1 0',
+    justifyContent: 'center',
+    minHeight: 0,
+    overflow: 'hidden',
     width: '100%'
   },
   warning: {

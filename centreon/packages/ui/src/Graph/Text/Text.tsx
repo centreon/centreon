@@ -1,4 +1,4 @@
-import { useTheme } from '@mui/material';
+import { Typography, useTheme } from '@mui/material';
 
 import { isNil } from 'ramda';
 import type { ReactElement } from 'react';
@@ -12,6 +12,18 @@ import {
 } from '../common/timeSeries';
 import { getColorFromDataAndTresholds } from '../common/utils';
 import { useTextStyles } from './Text.styles';
+
+// Bold digits average about 0.6em: `valueWidthBudget / length` cqi keeps the
+// value within the width whatever its length.
+const valueWidthBudget = 140;
+// Leaves room for the line height (1.2) within the value's box.
+const valueHeightRatio = 75;
+
+const getValueFontSize = (text: string): string => {
+  const widthRatio = (valueWidthBudget / Math.max(text.length, 1)).toFixed(2);
+
+  return `clamp(10px, min(${widthRatio}cqi, ${valueHeightRatio}cqh), 150px)`;
+};
 
 export interface Props {
   baseColor?: string;
@@ -72,21 +84,30 @@ export const Text = ({
   const warningLabel = canDisplayThresholdLabel ? `${labels.warning}: ` : '';
   const criticalLabel = canDisplayThresholdLabel ? `${labels.critical}: ` : '';
 
+  const value =
+    formatMetricValueWithUnit({
+      isRaw: displayAsRaw,
+      unit: metricUnit,
+      value: metricValue
+    }) || '';
+
   return (
     <div className={classes.graphText} ref={ref}>
-      <FluidTypography
-        max="40px"
-        pref={14}
-        sx={{ color, fontWeight: 'bold', textAlign: 'center' }}
-        text={
-          formatMetricValueWithUnit({
-            isRaw: displayAsRaw,
-            unit: metricUnit,
-            value: metricValue
-          }) || ''
-        }
-        variant="h2"
-      />
+      <div className={classes.value} data-testid="single-metric-value">
+        <Typography
+          sx={{
+            color,
+            fontSize: getValueFontSize(value),
+            fontWeight: 'bold',
+            lineHeight: 1.2,
+            textAlign: 'center',
+            whiteSpace: 'nowrap'
+          }}
+          variant="h2"
+        >
+          {value}
+        </Typography>
+      </div>
       {thresholds.enabled && (
         <div className={classes.thresholds}>
           <FluidTypography
