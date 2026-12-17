@@ -21,6 +21,7 @@ api_platform:
         App\Shared\Domain\Exception\EngineSecretsUnavailableException: 503
         App\MonitoringConfiguration\Domain\Exception\VaultPurgeFailedException: 502 # the change is committed, only the vault (an upstream dependency) failed
         App\MonitoringConfiguration\Domain\Exception\VaultWriteFailedException: 502 # nothing was saved, the vault (an upstream dependency) failed first
+        App\AiConfiguration\Domain\Exception\AiProviderCanNotBeUpdatedException: 422
         App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException: 409 # no provider enabled, it has no API token, or its stored endpoint is now refused
         App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException: 502
         App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException: 422

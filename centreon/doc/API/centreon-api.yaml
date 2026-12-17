@@ -7759,6 +7759,73 @@ paths:
             type: string
           style: simple
           explode: false
+    patch:
+      operationId: api_administrationai-providers_id_patch
+      tags:
+        - AiProvider
+      responses:
+        '404':
+          description: 'AI provider configuration not found'
+        '403':
+          description: 'You are not allowed to update AI provider configurations'
+        '409':
+          description: 'An AI provider configuration with this name already exists, or another provider was enabled at the same time'
+        '200':
+          description: 'AiProvider resource updated'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/AiProvider.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiProvider'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '422':
+          description: 'An error occurred'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+      summary: 'Update an AI provider configuration'
+      description: 'Update an AI provider configuration. The provider type can not be changed. Omitting the api_token field keeps the current token, unless the endpoint URL changes: the token must then be provided again, or, for an OpenAI-compatible server that needs none, removed with remove_api_token. At most one provider is enabled: enabling a provider disables the currently enabled one, and disabling the enabled provider turns AI features off.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'AiProvider identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated AiProvider resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/AiProvider.jsonMergePatch'
+        required: true
 components:
   securitySchemes:
     Token:
@@ -17690,13 +17757,17 @@ components:
           maxLength: 4096
           pattern: '^(((?!^secret::).)*)$'
           writeOnly: true
-          description: 'API token used to authenticate against the AI provider. This field is write-only: it is never returned by the API.'
+          description: 'API token used to authenticate against the AI provider. This field is write-only: it is never returned by the API. Omit it to keep the current token.'
           type:
             - string
             - 'null'
           example: sk-...
         has_api_token:
           description: 'Whether an API token is stored. Only an OpenAI-compatible server that needs none can be without one.'
+          type: boolean
+        remove_api_token:
+          writeOnly: true
+          description: 'Set to true to remove the stored API token, for an OpenAI-compatible server that needs none (refused for the other types). Ignored when a new api_token is given. Leaving api_token out never removes the token.'
           type: boolean
     AiProvider.AiProviderCollectionOutput:
       type: object
@@ -17850,6 +17921,78 @@ components:
         is_activated:
           description: 'Whether this provider is enabled on creation. At most one provider is enabled at a time: enabling this one disables the currently enabled one. The first created configuration is always enabled.'
           type: boolean
+    AiProvider.jsonMergePatch:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          minLength: 1
+          maxLength: 255
+          description: 'Name of the AI provider configuration'
+          type: string
+          example: 'Anthropic production'
+        type:
+          description: 'Type of the AI provider. The type can not be changed after creation.'
+          type: string
+          example: anthropic
+          enum:
+            - anthropic
+            - openai
+            - mistral
+            - google
+            - bedrock
+            - openai_compatible
+        endpoint_url:
+          minLength: 1
+          maxLength: 2048
+          format: uri
+          description: 'Base URL of the AI provider API. Only customizable for OpenAI-compatible and Amazon Bedrock providers (for Bedrock, the Mantle endpoint of an AWS region); for the other provider types the official endpoint is enforced and any provided value is ignored.'
+          externalDocs:
+            url: 'https://schema.org/url'
+          type: string
+          example: 'https://api.anthropic.com'
+        default_model:
+          minLength: 1
+          maxLength: 255
+          description: 'Model used by AI features for this provider'
+          type: string
+          example: claude-sonnet-5-5
+        fast_model:
+          minLength: 1
+          maxLength: 255
+          description: 'Model used by AI features requesting the fast tier. Defaults to the default model when not set.'
+          type:
+            - string
+            - 'null'
+          example: claude-haiku-5-5
+        description:
+          minLength: 1
+          maxLength: 65535
+          description: 'Description of the AI provider configuration'
+          type:
+            - string
+            - 'null'
+        is_activated:
+          description: 'Whether this provider is enabled. At most one provider is enabled at a time, and it is the one used by AI features: enabling a provider disables the currently enabled one. When no provider is enabled, AI features are unavailable.'
+          type: boolean
+        api_token:
+          minLength: 1
+          maxLength: 4096
+          pattern: '^(((?!^secret::).)*)$'
+          writeOnly: true
+          description: 'API token used to authenticate against the AI provider. This field is write-only: it is never returned by the API. Omit it to keep the current token.'
+          type:
+            - string
+            - 'null'
+          example: sk-...
+        has_api_token:
+          description: 'Whether an API token is stored. Only an OpenAI-compatible server that needs none can be without one.'
+          type: boolean
+        remove_api_token:
+          writeOnly: true
+          description: 'Set to true to remove the stored API token, for an OpenAI-compatible server that needs none (refused for the other types). Ignored when a new api_token is given. Leaving api_token out never removes the token.'
+          type: boolean
     AiProvider.jsonld:
       allOf:
         -
@@ -17914,13 +18057,17 @@ components:
               maxLength: 4096
               pattern: '^(((?!^secret::).)*)$'
               writeOnly: true
-              description: 'API token used to authenticate against the AI provider. This field is write-only: it is never returned by the API.'
+              description: 'API token used to authenticate against the AI provider. This field is write-only: it is never returned by the API. Omit it to keep the current token.'
               type:
                 - string
                 - 'null'
               example: sk-...
             has_api_token:
               description: 'Whether an API token is stored. Only an OpenAI-compatible server that needs none can be without one.'
+              type: boolean
+            remove_api_token:
+              writeOnly: true
+              description: 'Set to true to remove the stored API token, for an OpenAI-compatible server that needs none (refused for the other types). Ignored when a new api_token is given. Leaving api_token out never removes the token.'
               type: boolean
     ExplainResourceResource:
       type: object

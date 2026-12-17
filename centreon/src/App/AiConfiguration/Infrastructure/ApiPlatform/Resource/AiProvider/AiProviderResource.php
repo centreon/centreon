@@ -28,6 +28,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
@@ -36,6 +37,7 @@ use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\CreateAiProv
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\DeleteAiProviderProcessor;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\FindAiProviderProvider;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\ListAiProvidersProvider;
+use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\UpdateAiProviderProcessor;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -129,6 +131,27 @@ use Symfony\Component\Validator\Constraints as Assert;
             securityPostValidation: "is_granted('" . AiProviderActionEnum::Read->value . "', object)",
             securityPostValidationMessage: 'You are not allowed to access AI provider configurations',
         ),
+        new Patch(
+            uriTemplate: '/administration/ai-providers/{id}',
+            provider: FindAiProviderProvider::class,
+            processor: UpdateAiProviderProcessor::class,
+            openapi: new Model\Operation(
+                summary: 'Update an AI provider configuration',
+                description: 'Update an AI provider configuration. The provider type can not be changed. '
+                    . 'Omitting the api_token field keeps the current token, unless the endpoint URL '
+                    . 'changes: the token must then be provided again, or, for an OpenAI-compatible server '
+                    . 'that needs none, removed with remove_api_token. At most one provider is '
+                    . 'enabled: enabling a provider disables the currently enabled one, and disabling '
+                    . 'the enabled provider turns AI features off.',
+                responses: [
+                    404 => new Model\Response('AI provider configuration not found'),
+                    403 => new Model\Response('You are not allowed to update AI provider configurations'),
+                    409 => new Model\Response('An AI provider configuration with this name already exists, or another provider was enabled at the same time'),
+                ],
+            ),
+            securityPostValidation: "is_granted('" . AiProviderActionEnum::Update->value . "', object)",
+            securityPostValidationMessage: 'You are not allowed to update AI provider configurations',
+        ),
         new Delete(
             uriTemplate: '/administration/ai-providers/{id}',
             provider: FindAiProviderProvider::class,
@@ -218,7 +241,8 @@ final class AiProviderResource
 
         #[ApiProperty(
             description: 'API token used to authenticate against the AI provider. '
-                . 'This field is write-only: it is never returned by the API.',
+                . 'This field is write-only: it is never returned by the API. '
+                . 'Omit it to keep the current token.',
             readable: false,
             openapiContext: ['example' => 'sk-...'],
         )]
@@ -233,6 +257,14 @@ final class AiProviderResource
             writable: false,
         )]
         public bool $hasApiToken = true,
+
+        #[ApiProperty(
+            description: 'Set to true to remove the stored API token, for an OpenAI-compatible server that needs '
+                . 'none (refused for the other types). Ignored when a new api_token is given. Leaving api_token out '
+                . 'never removes the token.',
+            readable: false,
+        )]
+        public bool $removeApiToken = false,
     ) {
     }
 }

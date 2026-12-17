@@ -54,6 +54,14 @@ final readonly class RequestPayload
         return array_key_exists($key, $this->data);
     }
 
+    /**
+     * @return list<string> the keys sent, as they came
+     */
+    public function keys(): array
+    {
+        return array_map(strval(...), array_keys($this->data));
+    }
+
     public function isNull(string $key): bool
     {
         return array_key_exists($key, $this->data) && $this->data[$key] === null;
