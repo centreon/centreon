@@ -20,7 +20,6 @@ interface ImagesState {
   // after a refresh fails. Left out after a failure for other filters, sort
   // or page than those images answer.
   data?: ListingModel<Image>;
-  // The latest request failed.
   hasFailed: boolean;
   isFetching: boolean;
   isLoading: boolean;

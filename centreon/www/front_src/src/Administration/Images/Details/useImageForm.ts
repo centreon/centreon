@@ -82,10 +82,9 @@ const imageNameErrorLabels: Record<ImageNameError, string> = {
   tooLong: labelNameTooLong
 };
 
-// What the API checks too: it stays the authority, this only spares a request
-// it would refuse. The name is checked only once changed: an image named
-// before the rule, with dots or accents, keeps its name while its folder or
-// comment changes, as a rename alone is sent with the name.
+// The name is checked only once changed: an image named before the rule, with
+// dots or accents, keeps its name while its folder or comment changes, as the
+// name is sent only when renamed.
 export const useImageValidationSchema = (
   currentName: string
 ): Schema<ImageFormValues> => {

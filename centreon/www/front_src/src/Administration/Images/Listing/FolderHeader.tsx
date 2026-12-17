@@ -30,7 +30,7 @@ interface Props {
 }
 
 // The header of the images of a folder: its name, comment and count, the
-// actions on it for the users who keep the folders. An image dragged from
+// actions on it for the users who manage the folders. An image dragged from
 // another folder and dropped on it moves there, keeping its id.
 const FolderHeader = ({ row }: Props): JSX.Element => {
   const { t } = useTranslation();

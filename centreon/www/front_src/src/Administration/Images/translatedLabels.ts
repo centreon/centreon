@@ -6,11 +6,14 @@ export const labelNoImage = 'No image yet';
 export const labelNoImageDescription =
   'Upload the icons and pictures to show on hosts, services, groups and categories';
 export const labelLoadFailed = 'The images could not be loaded';
+export const labelFoldersLoadFailed = 'The image folders could not be loaded';
 export const labelLoadingFailed =
   'The images could not be loaded: what is shown may be out of date';
 export const labelNoImageFound = 'No image matches the search';
 export const labelSelectAtLeastOneColumn =
   'At least one column must be selected';
+export const labelRefresh = 'Refresh';
+export const labelRetry = 'Retry';
 
 // Toolbar
 export const labelUpload = 'Upload';
@@ -34,7 +37,7 @@ export const labelUsedByCount = 'Used by {{count}} objects';
 export const labelUsedByOne = 'Used by 1 object';
 export const labelNotUsed = 'Not used';
 export const labelDragToFolder =
-  'Drag onto a folder to move the image, or use the Move action';
+  'Drag {{name}} onto a folder to move it, or use the Move action';
 
 // Folder rows
 export const labelFolderImageCount = '{{count}} images';
@@ -110,6 +113,20 @@ export const labelSynchronizeDescription =
   'The image folders on the server are scanned: the images copied there without Centreon are added, and the images whose file is gone are removed.';
 export const labelSynchronizationDone =
   'Synchronization done. Folders added: {{foldersAdded}}, images added: {{imagesAdded}}, images removed: {{imagesRemoved}}, files skipped: {{filesSkipped}}';
+export const labelSynchronizationResultTitle = 'Synchronization done';
+export const labelFilesSkippedCount =
+  'Files left on the server without being listed: {{count}}';
+export const labelSkipReasons = 'Why the files were skipped';
+export const labelSkippedFiles = 'Files skipped';
+export const labelSkipReasonCount = '{{reason}}: {{count}}';
+export const labelSkippedFileEntry = '{{folder}}/{{file}}: {{reason}}';
+export const labelMoreSkippedFiles = 'And {{count}} more';
+export const labelSkipReasonUnsupportedFolderName = 'Folder name not supported';
+export const labelSkipReasonUnsupportedFileName = 'File name not supported';
+export const labelSkipReasonTooLarge = 'File too large';
+export const labelSkipReasonUnreadable = 'File not readable by the server';
+export const labelSkipReasonInvalidContent = 'Content not a valid image';
+export const labelSkipReasonUnwritable = 'Not writable by the server';
 
 // Panel
 export const labelClose = 'Close';
@@ -146,6 +163,10 @@ export const labelFileTooLargeForServer =
   'The file is larger than the server accepts';
 export const labelServerUnreachable =
   'The server could not be reached: check your connection and try again';
+export const labelUploadTimedOut =
+  'The server took too long to answer: try again later';
+export const labelUploadsNeedAttention =
+  'Uploads waiting for your decision or failed: {{count}}';
 export const labelOverwrite = 'Overwrite';
 export const labelOverwriteFile = 'Overwrite {{name}}';
 export const labelSkip = 'Skip';
@@ -161,6 +182,7 @@ export const labelFileList = 'Files to upload';
 
 // Detail panel
 export const labelFile = 'File';
+export const labelFileMissing = 'File missing';
 export const labelDimensions = 'Dimensions';
 export const labelDimensionsValue = '{{width}} × {{height}} px';
 export const labelUrl = 'URL';
@@ -173,6 +195,10 @@ export const labelImageUpdated = 'Image updated';
 export const labelNameTaken =
   'An image with this name already exists in this folder';
 export const labelDetailsLoadFailed = 'The image could not be loaded';
+export const labelDetailsReloadFailed =
+  'The image could not be reloaded: what is shown may be out of date';
+export const labelImageNotFound =
+  'This image no longer exists: another user or a synchronization may have deleted it';
 export const labelPreviewOf = 'Preview of {{name}}';
 export const labelEdit = 'Edit';
 

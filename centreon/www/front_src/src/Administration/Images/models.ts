@@ -15,9 +15,7 @@ export interface Image {
   path: string;
   // In bytes, read from the file: missing when the file is gone.
   size?: number | null;
-  // When the file last changed.
   updatedAt?: string | null;
-  // How many objects show the image.
   usedBy: number;
   // Root-relative, ready for an `<img src>`.
   url: string;
@@ -84,11 +82,24 @@ export interface FolderPayload {
   name?: string;
 }
 
+// A file the synchronization left on the server unlisted. `folder` is the
+// directory name on disk, which may not name a folder of the listing.
+export interface SkippedFile {
+  file: string;
+  folder: string;
+  reason: string;
+}
+
 export interface SynchronizationSummary {
   filesSkipped: number;
   foldersAdded: number;
   imagesAdded: number;
   imagesRemoved: number;
+  // The first files skipped, by folder then file: fewer than `filesSkipped`
+  // when cut.
+  skipped: Array<SkippedFile>;
+  // How many files each reason skipped, every reason included.
+  skippedByReason: Array<{ count: number; reason: string }>;
 }
 
 // What the right panel shows: the upload of images, or one image.
@@ -106,7 +117,6 @@ export type UploadStatus =
   | { kind: 'ready' }
   // Waiting for a free slot: a few files go at once.
   | { kind: 'queued'; overwrite: boolean }
-  // `progress` from 0 to 1.
   | { kind: 'uploading'; overwrite: boolean; progress: number }
   // The folder holds an image of that name: the user picks what to do.
   | { kind: 'conflict' }

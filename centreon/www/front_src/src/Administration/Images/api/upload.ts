@@ -17,9 +17,14 @@ interface UploadParameters {
 // for an answer without one.
 export interface UploadMessages {
   failed: string;
+  timedOut: string;
   tooLarge: string;
   unreachable: string;
 }
+
+// Past this without an answer, the upload fails and frees its slot: 2 MB at
+// 64 kbit/s takes about 4 minutes.
+export const uploadTimeoutMs = 5 * 60 * 1000;
 
 export const buildUploadFormData = ({
   comment,
@@ -105,6 +110,13 @@ export const uploadImage = (
     request.addEventListener('error', () => {
       resolve({ kind: 'failed', message: messages.unreachable });
     });
+    request.addEventListener('timeout', () => {
+      resolve({ kind: 'failed', message: messages.timedOut });
+    });
+    request.addEventListener('abort', () => {
+      resolve({ kind: 'failed', message: messages.failed });
+    });
 
+    request.timeout = uploadTimeoutMs;
     request.send(buildUploadFormData(parameters));
   });

@@ -1,6 +1,7 @@
 import type { UploadItem, UploadState, UploadStatus } from '../models';
 import {
   applyOutcome,
+  getAttentionCount,
   getConflictCount,
   getItemsToStart,
   getReadyCount,
@@ -288,6 +289,22 @@ describe('conflicts', () => {
 
   it('counts the files in conflict', () => {
     expect(getConflictCount(state([conflict, queued, conflict]))).toBe(2);
+  });
+});
+
+describe('getAttentionCount', () => {
+  it('counts the files in conflict and those failed', () => {
+    expect(
+      getAttentionCount(
+        state([
+          { kind: 'conflict' },
+          { kind: 'failed', message: 'Refused' },
+          { kind: 'uploading', overwrite: false, progress: 0.5 },
+          { kind: 'uploaded', overwritten: false },
+          { kind: 'refused', reason: 'type' }
+        ])
+      )
+    ).toBe(2);
   });
 });
 

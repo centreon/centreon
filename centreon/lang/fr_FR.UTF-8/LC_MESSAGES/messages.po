@@ -24700,8 +24700,8 @@ msgid "Not used"
 msgstr "Non utilisée"
 
 #: unknown
-msgid "Drag onto a folder to move the image, or use the Move action"
-msgstr "Faites glisser sur un dossier pour déplacer l'image, ou utilisez l'action Déplacer"
+msgid "Drag {{name}} onto a folder to move it, or use the Move action"
+msgstr "Faites glisser {{name}} sur un dossier pour le déplacer, ou utilisez l'action Déplacer"
 
 #: unknown
 msgid "{{count}} images"
@@ -25098,3 +25098,79 @@ msgstr "Téléversées : {{uploaded}}, remplacées : {{overwritten}}, ignorées 
 #: unknown
 msgid "{{kind}}: {{count}}"
 msgstr "{{kind}} : {{count}}"
+
+#: unknown
+msgid "This image no longer exists: another user or a synchronization may have deleted it"
+msgstr "Cette image n'existe plus : un autre utilisateur ou une synchronisation l'a peut-être supprimée"
+
+#: unknown
+msgid "The image could not be reloaded: what is shown may be out of date"
+msgstr "L'image n'a pas pu être rechargée : ce qui est affiché n'est peut-être plus à jour"
+
+#: unknown
+msgid "The image folders could not be loaded"
+msgstr "Les dossiers d'images n'ont pas pu être chargés"
+
+#: unknown
+msgid "The server took too long to answer: try again later"
+msgstr "Le serveur a mis trop de temps à répondre : réessayez plus tard"
+
+#: unknown
+msgid "Uploads waiting for your decision or failed: {{count}}"
+msgstr "Téléversements en attente de votre décision ou en échec : {{count}}"
+
+#: unknown
+msgid "File missing"
+msgstr "Fichier manquant"
+
+#: unknown
+msgid "Synchronization done"
+msgstr "Synchronisation terminée"
+
+#: unknown
+msgid "Files left on the server without being listed: {{count}}"
+msgstr "Fichiers laissés sur le serveur sans être listés : {{count}}"
+
+#: unknown
+msgid "Why the files were skipped"
+msgstr "Pourquoi les fichiers ont été ignorés"
+
+#: unknown
+msgid "Files skipped"
+msgstr "Fichiers ignorés"
+
+#: unknown
+msgid "{{reason}}: {{count}}"
+msgstr "{{reason}} : {{count}}"
+
+#: unknown
+msgid "{{folder}}/{{file}}: {{reason}}"
+msgstr "{{folder}}/{{file}} : {{reason}}"
+
+#: unknown
+msgid "And {{count}} more"
+msgstr "Et {{count}} de plus"
+
+#: unknown
+msgid "Folder name not supported"
+msgstr "Nom de dossier non pris en charge"
+
+#: unknown
+msgid "File name not supported"
+msgstr "Nom de fichier non pris en charge"
+
+#: unknown
+msgid "File too large"
+msgstr "Fichier trop volumineux"
+
+#: unknown
+msgid "File not readable by the server"
+msgstr "Fichier illisible par le serveur"
+
+#: unknown
+msgid "Content not a valid image"
+msgstr "Contenu qui n'est pas une image valide"
+
+#: unknown
+msgid "Not writable by the server"
+msgstr "Non modifiable par le serveur"

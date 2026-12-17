@@ -47,7 +47,6 @@ export const acceptedFileTypes = allowedExtensions
   .map((extension) => `.${extension}`)
   .join(',');
 
-// How many files are sent at once.
 export const uploadConcurrency = 3;
 
 const getExtension = (fileName: string): string => {
@@ -92,7 +91,8 @@ export const formatSize = (bytes: number, locale: string): string => {
 };
 
 // Mirrors the API: a folder is a directory of the media folder, named with
-// letters, digits, `_` and `-`; the folders of the modules are reserved.
+// letters, digits, `_` and `-`; the folders of Centreon and its modules are
+// reserved.
 const folderNamePattern = /^[a-zA-Z0-9_-]+$/;
 export const folderNameMaxLength = 255;
 const reservedFolderNames = ['centreon-map', 'dashboards', 'ppm'];
@@ -265,11 +265,9 @@ export const toListingRows = ({
       usedBy: 0
     };
 
-  // The folders without any image on this page that start on it, walking the
-  // folders and counting the images before each of them: the empty ones, and
-  // those whose count, read before their last images went, is out of date.
-  // A folder whose images are listed is never one of them, whatever its
-  // count, read before its first images came, says.
+  // The folders with no image on this page that fall on it, by the images
+  // counted before them: empty ones, or ones whose count is stale. A folder
+  // with images on the page is never one, whatever its count says.
   const pageFolderIds = new Set(images.map(({ folder }) => folder.id));
   const emptyFolders = includeEmptyFolders
     ? orderedFolders.reduce<{ imagesBefore: number; onPage: Array<Folder> }>(
@@ -323,3 +321,50 @@ export const isFolderRow = (
   row: ListingRow
 ): row is Extract<ListingRow, { isFolderRow: true }> =>
   row.isFolderRow === true;
+
+// Each request takes the lock of the image's folder: a large selection is
+// sent a few requests at a time.
+export const maxConcurrentRequests = 5;
+
+// Sends a request for each id, `maxConcurrentRequests` at most at once, and
+// resolves with the answers in the order of the ids. A request that throws
+// reads as one without an answer.
+export const sendAll = async (
+  ids: Array<number>,
+  send: (id: number) => Promise<unknown>
+): Promise<Array<unknown>> => {
+  const answers: Array<unknown> = new Array(ids.length);
+  let next = 0;
+
+  const sendNext = async (): Promise<void> => {
+    while (next < ids.length) {
+      const index = next;
+      next += 1;
+      answers[index] = await send(ids[index]).catch(() => ({
+        isError: true,
+        message: '',
+        statusCode: 0
+      }));
+    }
+  };
+
+  await Promise.all(
+    Array.from(
+      { length: Math.min(maxConcurrentRequests, ids.length) },
+      sendNext
+    )
+  );
+
+  return answers;
+};
+
+// The distinct reasons of the failures, the first three of them: requests
+// refused for the same reason say it once.
+const maxReasons = 3;
+export const toReasons = (reasons: Array<string>): string => {
+  const distinct = [...new Set(reasons)];
+
+  return `${distinct.slice(0, maxReasons).join('; ')}${
+    distinct.length > maxReasons ? '; …' : ''
+  }`;
+};

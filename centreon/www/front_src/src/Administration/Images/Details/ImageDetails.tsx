@@ -1,5 +1,6 @@
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import { Alert } from '@mui/material';
 
 import {
   IconButton,
@@ -13,24 +14,28 @@ import { useSetAtom } from 'jotai';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { toIntlLocale } from '../../shared/dates';
-import DateTime from '../../shared/Listing/DateTime';
-import { emptyCellValue } from '../../shared/Listing/emptyCellValue';
-import LoadFailure from '../../shared/Listing/LoadFailure';
 import { deleteImagesDialogAtom } from '../atoms';
 import Checkerboard from '../Checkerboard';
+import { toIntlLocale } from '../dates';
 import { imageQueryKey, useImage } from '../hooks/useImage';
 import { usePermissions } from '../hooks/usePermissions';
+import DateTime from '../Listing/DateTime';
+import { emptyCellValue } from '../Listing/emptyCellValue';
+import LoadFailure from '../Listing/LoadFailure';
+import Picture from '../Picture';
 import {
   labelComment,
   labelCopyFailed,
   labelCopyUrl,
   labelDelete,
   labelDetailsLoadFailed,
+  labelDetailsReloadFailed,
   labelDimensions,
   labelDimensionsValue,
   labelFile,
+  labelFileMissing,
   labelFolder,
+  labelImageNotFound,
   labelModified,
   labelNotUsed,
   labelPreviewOf,
@@ -84,14 +89,13 @@ interface Props {
   imageId: number;
 }
 
-// One image: large, over squares that show its transparency, with what is
-// known of it and what shows it; edited and deleted by the users who may.
 const ImageDetails = ({ imageId }: Props): JSX.Element => {
   const { t } = useTranslation();
   const locale = toIntlLocale(useLocale());
   const { canWrite } = usePermissions();
   const openDeleteDialog = useSetAtom(deleteImagesDialogAtom);
-  const { image, isFetching, isLoading } = useImage(imageId);
+  const { hasFailed, image, isFetching, isLoading, isNotFound } =
+    useImage(imageId);
   const { copy } = useCopyToClipboard({
     errorMessage: t(labelCopyFailed),
     successMessage: t(labelUrlCopied)
@@ -102,6 +106,15 @@ const ImageDetails = ({ imageId }: Props): JSX.Element => {
     height: number;
     width: number;
   } | null>(null);
+
+  // Gone since read, as deleted by another user: nothing left to edit.
+  if (isNotFound) {
+    return (
+      <div className="p-5">
+        <Alert severity="warning">{t(labelImageNotFound)}</Alert>
+      </div>
+    );
+  }
 
   if (!image && isLoading) {
     return (
@@ -128,13 +141,17 @@ const ImageDetails = ({ imageId }: Props): JSX.Element => {
 
   return (
     <div className="flex flex-col gap-6 p-5">
+      {hasFailed && (
+        <Alert severity="warning">{t(labelDetailsReloadFailed)}</Alert>
+      )}
       <Checkerboard className="h-60 w-full">
-        <img
+        <Picture
           alt={t(labelPreviewOf, {
             interpolation: { escapeValue: false },
             name: fileName
           })}
           className="max-h-full max-w-full object-contain"
+          iconSize="large"
           onLoad={(event) =>
             setDimensions({
               height: event.currentTarget.naturalHeight,
@@ -149,7 +166,7 @@ const ImageDetails = ({ imageId }: Props): JSX.Element => {
         <Fact label={t(labelFolder)}>{image.folder.name}</Fact>
         <Fact label={t(labelSize)}>
           {image.size === null || image.size === undefined
-            ? emptyCellValue
+            ? t(labelFileMissing)
             : formatSize(image.size, locale)}
         </Fact>
         <Fact label={t(labelDimensions)}>

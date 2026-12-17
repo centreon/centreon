@@ -48,8 +48,10 @@ import {
   manyImagesResponse,
   pathNamedDetails,
   readMultipart,
+  synchronizationNothingSkippedResponse,
   synchronizationResponse,
   tooManyFoldersPage,
+  withMissingFileResponse,
   withPathNamedImageResponse
 } from './utils';
 
@@ -57,6 +59,12 @@ export interface InitializeProps {
   canWrite?: boolean;
   // The images whose deletion the API refuses (503).
   deleteFails?: Array<number>;
+  // The images deleted by someone else meanwhile: their deletion answers 404.
+  deleteGone?: Array<number>;
+  // The images whose deletion gets no answer.
+  deleteUnreachable?: Array<number>;
+  // The deletions wait to be answered until `releaseDeletes()`.
+  holdDeletes?: boolean;
   // How the API refuses a folder create or rename.
   folderRefusal?:
     | 'nameTaken'
@@ -73,6 +81,8 @@ export interface InitializeProps {
   deleteFolderConflict?: boolean;
   // An image whose stored name holds a path is listed.
   withPathNamedImage?: boolean;
+  // An image whose file is gone from the server is listed.
+  withMissingFile?: boolean;
   isEmpty?: boolean;
   isFolderAdmin?: boolean;
   // The listing answers an error.
@@ -83,6 +93,11 @@ export interface InitializeProps {
   moveFails?: Array<number>;
   // The images whose move meets an image of the same name (409).
   moveConflicts?: Array<number>;
+  // The images whose move gets no answer.
+  moveUnreachable?: Array<number>;
+  // The folder whose directory is a link to a missing place: an upload or a
+  // move into it is refused (409).
+  brokenLinkFolder?: number;
   noFolders?: boolean;
   // 102 folders, on two pages.
   manyFolders?: boolean;
@@ -92,6 +107,8 @@ export interface InitializeProps {
   foldersFail?: boolean;
   // The synchronization answers 503.
   syncFails?: boolean;
+  // The synchronization finds no file to skip.
+  syncSkipsNothing?: boolean;
   // The width the panel was left at.
   storedPanelWidth?: number;
   storedFilters?: Partial<Filters>;
@@ -124,6 +141,8 @@ export const sharedDirectoryMessage =
   'Another folder keeps its files in the same directory on disk: rename or delete that folder first.';
 export const missingFileMessage =
   'The file of this image is missing from disk: synchronize the images to forget it, or delete it.';
+export const brokenLinkMessage =
+  'The directory of this folder is a link to a place that is missing, such as a disk not mounted: restore that place, or remove the link.';
 export const missingDirectoryMessage =
   'The directory of this folder is missing from disk: restore it, or synchronize the images to forget the images it held.';
 export const unmovableImageMessage =
@@ -164,6 +183,17 @@ export const releaseUploads = (): void => {
     release();
   });
   heldUploads = [];
+  heldDeletes = new Map();
+};
+// The deletions held, by image, answered when the test says so.
+let heldDeletes = new Map<number, () => void>();
+export const releaseDeletes = (
+  ids: Array<number> = [...heldDeletes.keys()]
+): void => {
+  ids.forEach((id) => {
+    heldDeletes.get(id)?.();
+    heldDeletes.delete(id);
+  });
 };
 export const deleteRefusedMessage = 'The image could not be deleted.';
 export const uploadRefusedMessage = 'The file content does not match its type.';
@@ -181,15 +211,21 @@ const noContent = (): Response => new HttpResponse(null, { status: 204 });
 const initialize = ({
   canWrite = true,
   deleteFails = [],
+  deleteGone = [],
+  deleteUnreachable = [],
+  holdDeletes = false,
   folderRefusal,
   deleteFolderConflict = false,
   withPathNamedImage = false,
+  withMissingFile = false,
   isEmpty = false,
   isFolderAdmin = true,
   listFails = false,
   many = false,
   moveFails = [],
   moveConflicts = [],
+  moveUnreachable = [],
+  brokenLinkFolder,
   missingFiles = [],
   movedMeanwhile = [],
   noFolders = false,
@@ -197,6 +233,7 @@ const initialize = ({
   tooManyFolders = false,
   foldersFail = false,
   syncFails = false,
+  syncSkipsNothing = false,
   selectedColumns,
   storedFilters,
   storedPanelWidth,
@@ -249,6 +286,10 @@ const initialize = ({
 
     if (withPathNamedImage) {
       return withPathNamedImageResponse;
+    }
+
+    if (withMissingFile) {
+      return withMissingFileResponse;
     }
 
     return many ? manyImagesResponse : imagesResponse;
@@ -328,6 +369,24 @@ const initialize = ({
     'getDarkLogoFile'
   );
 
+  // Served, so that its preview does not turn into the broken-image icon.
+  interceptRequest(
+    Method.GET,
+    '**/img/media/logos/logo.png',
+    () =>
+      new HttpResponse(darkLogoSvg, {
+        headers: { 'Content-Type': 'image/svg+xml' }
+      }),
+    'getLogoFile'
+  );
+
+  interceptRequest(
+    Method.GET,
+    '**/img/media/logos/gone.png',
+    () => new HttpResponse(null, { status: 404 }),
+    'getMissingFile'
+  );
+
   interceptAPIRequest({
     alias: 'getImage14',
     method: Method.GET,
@@ -355,20 +414,53 @@ const initialize = ({
     interceptRequest(
       Method.DELETE,
       `**${getImageEndpoint({ id })}`,
-      () =>
-        deleteFails.includes(id)
+      async () => {
+        if (holdDeletes) {
+          await new Promise<void>((release) => {
+            heldDeletes.set(id, release);
+          });
+        }
+
+        if (deleteUnreachable.includes(id)) {
+          return HttpResponse.error();
+        }
+
+        if (deleteGone.includes(id)) {
+          return HttpResponse.json(
+            { code: 404, message: 'Media not found' },
+            { status: 404 }
+          );
+        }
+
+        return deleteFails.includes(id)
           ? HttpResponse.json(
               { code: 503, message: deleteRefusedMessage },
               { status: 503 }
             )
-          : noContent(),
+          : noContent();
+      },
       `deleteImage${id}`
     );
 
     interceptRequest(
       Method.PATCH,
       `**${getImageEndpoint({ id })}`,
-      () => {
+      ({ request }) => {
+        if (
+          brokenLinkFolder !== undefined &&
+          (request.body as Record<string, unknown>)?.folder_id ===
+            brokenLinkFolder
+        ) {
+          return HttpResponse.json(
+            { code: missingDirectoryCode, message: brokenLinkMessage },
+            { status: 409 }
+          );
+        }
+
+        if (moveUnreachable.includes(id)) {
+          return HttpResponse.error();
+        }
+
         if (moveFails.includes(id)) {
           return HttpResponse.json(
             { code: 422, message: `${moveRefusedMessage}\n` },
@@ -411,6 +503,16 @@ const initialize = ({
         await new Promise<void>((release) => {
           heldUploads.push(release);
         });
+      }
+
+      if (
+        brokenLinkFolder !== undefined &&
+        fields.folder_id === String(brokenLinkFolder)
+      ) {
+        return HttpResponse.json(
+          { code: missingDirectoryCode, message: brokenLinkMessage },
+          { status: 409 }
+        );
       }
 
       if (uploadTooLarge.includes(fields.file)) {
@@ -499,7 +601,9 @@ const initialize = ({
     path: `**${synchronizationEndpoint}`,
     response: syncFails
       ? { code: 503, message: syncRefusedMessage }
-      : synchronizationResponse,
+      : syncSkipsNothing
+        ? synchronizationNothingSkippedResponse
+        : synchronizationResponse,
     statusCode: syncFails ? 503 : 200
   });
 

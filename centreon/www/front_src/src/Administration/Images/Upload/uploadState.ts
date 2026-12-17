@@ -135,7 +135,6 @@ const decide = (decision: ConflictDecision): UploadStatus =>
     ? { kind: 'queued', overwrite: true }
     : { kind: 'skipped' };
 
-// The user's choice for one file in conflict.
 export const resolveConflict = (
   state: UploadState,
   id: string,
@@ -177,6 +176,12 @@ export const isSettled = (state: UploadState): boolean =>
 
 export const getConflictCount = (state: UploadState): number =>
   state.items.filter(({ status }) => status.kind === 'conflict').length;
+
+// The files the user has to look at: a conflict to decide, or a failure.
+export const getAttentionCount = (state: UploadState): number =>
+  state.items.filter(({ status }) =>
+    ['conflict', 'failed'].includes(status.kind)
+  ).length;
 
 export const getSummary = (state: UploadState): UploadSummary =>
   state.items.reduce<UploadSummary>(
@@ -220,7 +225,6 @@ export const removeItems = (
   };
 };
 
-// The files done with: sent, skipped, failed or refused.
 export const isFinished = ({ status }: UploadItem): boolean =>
   ['uploaded', 'skipped', 'failed', 'refused'].includes(status.kind);
 

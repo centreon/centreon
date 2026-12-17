@@ -1,31 +1,45 @@
 import {
   getRequestCalls,
   interceptAPIRequest,
+  interceptRequest,
   Method,
   waitForRequest
 } from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 
-import { labelRefresh, labelRetry } from '../../shared/translatedLabels';
-import { imagesEndpoint } from '../api/endpoints';
+import {
+  foldersEndpoint,
+  getImageEndpoint,
+  imagesEndpoint
+} from '../api/endpoints';
 import {
   labelActions,
   labelAllFolders,
   labelComment,
+  labelDelete,
+  labelDeleteImage,
   labelEmptyFolder,
+  labelFileMissing,
   labelFolder,
+  labelFoldersLoadFailed,
   labelImages,
   labelLoadFailed,
   labelLoadingFailed,
   labelName,
   labelNoImage,
+  labelNoImageFound,
+  labelRefresh,
+  labelRetry,
   labelSearch,
   labelUsedBy
 } from '../translatedLabels';
 import initialize, { type InitializeProps } from './initialize';
 import {
+  emptyImagesResponse,
   folderRow,
+  foldersResponse,
   imagesResponse,
   row,
   secondPageResponse,
@@ -127,6 +141,18 @@ export default () => {
       expect(within(row('logo.png')).getByText(/12\.3\skB/)).toBeVisible();
       expect(within(row('logo-dark.svg')).getByText(/2\sMB/)).toBeVisible();
       expect(within(row('server.gif')).getByText(/512\sbyte/)).toBeVisible();
+    });
+
+    it('tells when the file of an image is missing, without a broken picture', async () => {
+      await initializeListing({ withMissingFile: true });
+
+      const missing = row('gone.png');
+      expect(within(missing).getByText(labelFileMissing)).toBeVisible();
+      await waitForRequest('@getMissingFile');
+      await waitFor(() => {
+        expect(missing.querySelector('img')).toBeNull();
+      });
+      expect(row('logo.png').querySelector('img')).not.toBeNull();
     });
 
     it('tells how many objects show each image', async () => {
@@ -250,7 +276,10 @@ export default () => {
           calls[calls.length - 1].request.url.searchParams.has('folder_id')
         ).toBe(false);
       });
-      expect(screen.getByLabelText(labelFolder)).toHaveValue(labelAllFolders);
+      // The listing replaces the skeleton once the images answer.
+      expect(await screen.findByLabelText(labelFolder)).toHaveValue(
+        labelAllFolders
+      );
     });
 
     it('keeps a folder filter on a folder of the last page of folders', async () => {
@@ -356,6 +385,59 @@ export default () => {
       });
     });
 
+    it('goes back to the last page holding images once the page shown is emptied', async () => {
+      await initializeListing({ many: true });
+      interceptAPIRequest({
+        alias: 'getSecondPage',
+        method: Method.GET,
+        path: `**${imagesEndpoint}?**`,
+        query: { name: 'page', value: '2' },
+        response: secondPageResponse
+      });
+      interceptRequest(
+        Method.DELETE,
+        `**${getImageEndpoint({ id: 13 })}`,
+        () => new HttpResponse(null, { status: 204 }),
+        'deleteImage13'
+      );
+
+      await userEvent.click(screen.getByLabelText('Next page'));
+      await screen.findByText('router.gif');
+
+      await userEvent.click(
+        within(row('router.gif')).getByRole('button', {
+          name: labelDeleteImage
+        })
+      );
+      const dialog = await screen.findByRole('dialog');
+      // Its last image deleted, the second page holds none.
+      interceptAPIRequest({
+        alias: 'getEmptiedPage',
+        method: Method.GET,
+        path: `**${imagesEndpoint}?**`,
+        query: { name: 'page', value: '2' },
+        response: { ...emptyImagesResponse, totalItems: 30 }
+      });
+      const firstPageCalls = getRequestCalls('@getImages').length;
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelDelete })
+      );
+
+      await waitForRequest('@deleteImage13');
+      await waitForRequest('@getEmptiedPage');
+      await waitFor(() => {
+        expect(getRequestCalls('@getImages').length).toBeGreaterThan(
+          firstPageCalls
+        );
+      });
+      const calls = getRequestCalls('@getImages');
+      expect(calls[calls.length - 1].request.url.searchParams.get('page')).toBe(
+        '1'
+      );
+      expect(await screen.findByText('logo.png')).toBeVisible();
+      expect(screen.queryByText(labelNoImageFound)).not.toBeInTheDocument();
+    });
+
     it('refreshes the images and the folders on demand', async () => {
       await initializeListing();
       await waitForRequest('@getFolders');
@@ -372,6 +454,26 @@ export default () => {
 
       expect(await screen.findByText(labelNoImage)).toBeVisible();
       expect(screen.getByRole('button', { name: 'create' })).toBeVisible();
+    });
+
+    it('says the folders could not be loaded rather than that there is no image', async () => {
+      initialize({ foldersFail: true, isEmpty: true });
+      await waitForRequest('@getFolders');
+
+      expect(await screen.findByText(labelFoldersLoadFailed)).toBeVisible();
+      expect(screen.queryByText(labelNoImage)).not.toBeInTheDocument();
+
+      interceptAPIRequest({
+        alias: 'getFoldersAgain',
+        method: Method.GET,
+        path: `**${foldersEndpoint}?**`,
+        response: foldersResponse
+      });
+      await userEvent.click(screen.getByRole('button', { name: labelRetry }));
+
+      await waitForRequest('@getFoldersAgain');
+      expect(await screen.findByText(labelEmptyFolder)).toBeVisible();
+      expect(folderRow('logos')).toBeVisible();
     });
 
     it('offers to try again when the images cannot be loaded', async () => {

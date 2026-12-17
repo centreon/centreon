@@ -23,11 +23,12 @@ const toOutcome = (response: unknown): Outcome =>
     ? { error: response as ResponseError }
     : { error: null, response };
 
-// 409 and 422 are shown by the form, not the snackbar.
+// Reported by `useFolderFormErrors`: a refused name on the field, another
+// conflict in a snackbar with the API's message.
 const formCodes = [409, 422];
 
-// The folders are kept by administrators and the users granted every folder.
-// The forms tell a refused name on the field: see `useFolderFormErrors`.
+// The folders are managed by the users with the page in read and write mode
+// who are administrators or granted every folder.
 export const useFolderMutations = (): FolderMutationsState => {
   const refresh = useRefreshImages();
 

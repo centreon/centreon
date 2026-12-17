@@ -32,6 +32,7 @@ import {
   labelWaiting
 } from '../translatedLabels';
 import initialize, {
+  brokenLinkMessage,
   createdFolderId,
   type InitializeProps,
   releaseUploads,
@@ -206,6 +207,25 @@ export default () => {
       expect(
         within(fileRow('bad.png')).queryByRole('button', {
           name: 'Overwrite bad.png'
+        })
+      ).not.toBeInTheDocument();
+    });
+
+    it('fails a file refused for a folder whose directory is a broken link, in the words of the API', async () => {
+      await openUploadPanel({ brokenLinkFolder: 2 });
+      await pickFolder('icons');
+      await pickFiles(image('a.png'));
+
+      await user.click(uploadButton(1));
+
+      expect(
+        await within(fileRow('a.png')).findByText(brokenLinkMessage)
+      ).toBeVisible();
+      await summary('Uploaded: 0, replaced: 0, skipped: 0, failed: 1');
+      // Only a name taken asks for a decision.
+      expect(
+        within(fileRow('a.png')).queryByRole('button', {
+          name: 'Overwrite a.png'
         })
       ).not.toBeInTheDocument();
     });
@@ -516,6 +536,36 @@ export default () => {
           await screen.findByRole('region', { name: labelUploadImages })
         ).findByText(labelUploaded)
       ).toBeVisible();
+    });
+
+    it('counts on the upload button the files failed or in conflict while closed', async () => {
+      await openUploadPanel({
+        holdUploads: true,
+        uploadConflicts: ['a.png'],
+        uploadFails: ['b.png']
+      });
+      await pickFolder('icons');
+      await pickFiles(image('a.png'), image('b.png'), image('c.png'));
+      await user.click(uploadButton(3));
+      await waitFor(() => {
+        expect(getRequestCalls('@uploadImage')).toHaveLength(3);
+      });
+
+      await user.click(
+        within(panel()).getByRole('button', { name: labelClose })
+      );
+      releaseUploads();
+
+      const openButton = screen.getByRole('button', { name: labelUpload });
+      await waitFor(() => {
+        expect(openButton).toHaveAccessibleDescription(
+          'Uploads waiting for your decision or failed: 2'
+        );
+      });
+
+      await user.click(openButton);
+      await screen.findByRole('region', { name: labelUploadImages });
+      expect(openButton).not.toHaveAccessibleDescription();
     });
   });
 };

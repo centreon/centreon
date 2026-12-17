@@ -1,5 +1,5 @@
 import { imageNameTakenCode } from './errors';
-import { buildUploadFormData, uploadImage } from './upload';
+import { buildUploadFormData, uploadImage, uploadTimeoutMs } from './upload';
 
 const file = new File(['x'], 'logo.png', { type: 'image/png' });
 
@@ -66,6 +66,7 @@ describe('uploadImage', () => {
   const nativeRequest = window.XMLHttpRequest;
   const messages = {
     failed: 'The image could not be uploaded',
+    timedOut: 'Timed out',
     tooLarge: 'Too large',
     unreachable: 'Unreachable'
   };
@@ -106,5 +107,38 @@ describe('uploadImage', () => {
       kind: 'failed',
       message: messages.failed
     });
+  });
+
+  it('gives up on an upload without an answer in time', async () => {
+    let requestTimeout = 0;
+
+    class SilentRequest {
+      private listeners: Record<string, () => void> = {};
+
+      public upload = { addEventListener: (): void => undefined };
+
+      public set timeout(value: number) {
+        requestTimeout = value;
+      }
+
+      public addEventListener(type: string, listener: () => void): void {
+        this.listeners[type] = listener;
+      }
+
+      public open = (): void => undefined;
+
+      public send(): void {
+        this.listeners.timeout?.();
+      }
+
+      public setRequestHeader = (): void => undefined;
+    }
+    window.XMLHttpRequest = SilentRequest as unknown as typeof XMLHttpRequest;
+
+    await expect(upload()).resolves.toEqual({
+      kind: 'failed',
+      message: messages.timedOut
+    });
+    expect(requestTimeout).toBe(uploadTimeoutMs);
   });
 });

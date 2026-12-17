@@ -3,12 +3,12 @@ import { type Column, ColumnType, useLocale } from '@centreon/ui';
 import { T } from 'ramda';
 import { useTranslation } from 'react-i18next';
 
-import { toIntlLocale } from '../../shared/dates';
-import { emptyCellValue } from '../../shared/Listing/emptyCellValue';
+import { toIntlLocale } from '../dates';
 import type { Image } from '../models';
 import {
   labelActions,
   labelComment,
+  labelFileMissing,
   labelFolder,
   labelModified,
   labelName,
@@ -17,6 +17,7 @@ import {
   labelUsedBy
 } from '../translatedLabels';
 import { formatSize } from '../utils';
+import { emptyCellValue } from './emptyCellValue';
 import ImageName from './ImageName';
 import Modified from './Modified';
 import RowActions from './RowActions';
@@ -63,7 +64,7 @@ export const useColumns = (): Array<Column> => {
         const { size } = toImage(row);
 
         return size === null || size === undefined
-          ? emptyCellValue
+          ? t(labelFileMissing)
           : formatSize(size, locale);
       },
       id: 'size',

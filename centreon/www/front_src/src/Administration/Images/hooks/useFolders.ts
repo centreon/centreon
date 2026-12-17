@@ -13,6 +13,7 @@ export const foldersQueryKey = 'administration-images-folders';
 interface FolderPage {
   data?: ListingModel<Folder>;
   hasFailed: boolean;
+  isFetching: boolean;
   isLoading: boolean;
 }
 
@@ -26,9 +27,12 @@ const useFolderPage = (
     (previous.data !== undefined &&
       previous.data.meta.total > (page - 1) * foldersPageSize);
 
-  const { data, error, isLoading } = useFetchQuery({
+  const { data, error, isFetching, isLoading } = useFetchQuery({
     baseEndpoint: imagesBaseEndpoint,
     decoder: foldersListDecoder,
+    // A panel or dialog reading the folders may close while they reload: the
+    // page still needs them.
+    doNotCancelCallsOnUnmount: true,
     getEndpoint: () => getFoldersEndpoint(page),
     getQueryKey: () => [foldersQueryKey, page],
     // Each component reading the folders would otherwise read every page
@@ -39,6 +43,7 @@ const useFolderPage = (
   return {
     data: isNeeded ? data : undefined,
     hasFailed: isNeeded && !!error,
+    isFetching: isNeeded && isFetching,
     isLoading: isNeeded && isLoading
   };
 };
@@ -46,6 +51,7 @@ const useFolderPage = (
 interface FoldersState {
   folders: Array<Folder>;
   hasFailed: boolean;
+  isFetching: boolean;
   isLoading: boolean;
   // More folders exist than the pages read hold: a folder missing from the
   // list may still exist.
@@ -83,6 +89,7 @@ export const useFolders = (): FoldersState => {
   return {
     folders: pages.flatMap(({ data }) => data?.result ?? []),
     hasFailed: pages.some(({ hasFailed }) => hasFailed),
+    isFetching: pages.some(({ isFetching }) => isFetching),
     isLoading: pages.some(({ isLoading }) => isLoading),
     isTruncated: (page1.data?.meta.total ?? 0) > pages.length * foldersPageSize
   };

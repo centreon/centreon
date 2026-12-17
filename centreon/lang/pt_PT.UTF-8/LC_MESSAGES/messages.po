@@ -23914,7 +23914,7 @@ msgid "Not used"
 msgstr ""
 
 #: unknown
-msgid "Drag onto a folder to move the image, or use the Move action"
+msgid "Drag {{name}} onto a folder to move it, or use the Move action"
 msgstr ""
 
 #: unknown
@@ -24311,4 +24311,80 @@ msgstr ""
 
 #: unknown
 msgid "{{kind}}: {{count}}"
+msgstr ""
+
+#: unknown
+msgid "This image no longer exists: another user or a synchronization may have deleted it"
+msgstr ""
+
+#: unknown
+msgid "The image could not be reloaded: what is shown may be out of date"
+msgstr ""
+
+#: unknown
+msgid "The image folders could not be loaded"
+msgstr ""
+
+#: unknown
+msgid "The server took too long to answer: try again later"
+msgstr ""
+
+#: unknown
+msgid "Uploads waiting for your decision or failed: {{count}}"
+msgstr ""
+
+#: unknown
+msgid "File missing"
+msgstr ""
+
+#: unknown
+msgid "Synchronization done"
+msgstr ""
+
+#: unknown
+msgid "Files left on the server without being listed: {{count}}"
+msgstr ""
+
+#: unknown
+msgid "Why the files were skipped"
+msgstr ""
+
+#: unknown
+msgid "Files skipped"
+msgstr ""
+
+#: unknown
+msgid "{{reason}}: {{count}}"
+msgstr ""
+
+#: unknown
+msgid "{{folder}}/{{file}}: {{reason}}"
+msgstr ""
+
+#: unknown
+msgid "And {{count}} more"
+msgstr ""
+
+#: unknown
+msgid "Folder name not supported"
+msgstr ""
+
+#: unknown
+msgid "File name not supported"
+msgstr ""
+
+#: unknown
+msgid "File too large"
+msgstr ""
+
+#: unknown
+msgid "File not readable by the server"
+msgstr ""
+
+#: unknown
+msgid "Content not a valid image"
+msgstr ""
+
+#: unknown
+msgid "Not writable by the server"
 msgstr ""

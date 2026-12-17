@@ -3,22 +3,26 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import DriveFileMoveOutlinedIcon from '@mui/icons-material/DriveFileMoveOutlined';
 import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
 import SyncIcon from '@mui/icons-material/Sync';
+import { Badge } from '@mui/material';
 
 import { Button } from '@centreon/ui/components';
 
 import { useAtomValue, useSetAtom } from 'jotai';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import RefreshButton from '../../shared/Listing/RefreshButton';
 import {
   deleteImagesDialogAtom,
   folderFormAtom,
   isSynchronizeDialogOpenAtom,
   moveImagesDialogAtom,
+  panelAtom,
   requestPanelAtom,
-  selectedImagesAtom
+  selectedImagesAtom,
+  uploadAtom
 } from '../atoms';
 import { foldersQueryKey, useFolders } from '../hooks/useFolders';
+import { imageQueryKey } from '../hooks/useImage';
 import { imagesQueryKey } from '../hooks/useImages';
 import { usePermissions } from '../hooks/usePermissions';
 import type { Image } from '../models';
@@ -27,18 +31,18 @@ import {
   labelMoveSelection,
   labelNewFolder,
   labelSynchronize,
-  labelUpload
+  labelUpload,
+  labelUploadsNeedAttention
 } from '../translatedLabels';
+import { getAttentionCount } from '../Upload/uploadState';
 import FolderFilter from './FolderFilter';
+import RefreshButton from './RefreshButton';
 import SearchFilter from './SearchFilter';
 
 interface Props {
-  // The images the listing shows now.
   images: Array<Image>;
 }
 
-// The page's actions, left to right: upload, the folder actions, the actions
-// on the selection, then the search, the folder filter and the refresh.
 const ActionsBar = ({ images }: Props): JSX.Element => {
   const { t } = useTranslation();
   const { canWrite, isFolderAdmin } = usePermissions();
@@ -51,6 +55,13 @@ const ActionsBar = ({ images }: Props): JSX.Element => {
   const openMoveDialog = useSetAtom(moveImagesDialogAtom);
   const openDeleteDialog = useSetAtom(deleteImagesDialogAtom);
 
+  // Uploads go on with the panel closed: the files waiting for a decision or
+  // failed meanwhile are counted on the button that opens it again.
+  const isUploadPanelOpen = useAtomValue(panelAtom).mode === 'upload';
+  const attentionCount = getAttentionCount(useAtomValue(uploadAtom));
+  const hasUploadAttention = !isUploadPanelOpen && attentionCount > 0;
+  const attentionId = useId();
+
   // The selection as the images are now: a refresh may have changed them.
   const selection = images.filter(({ id }) =>
     selectedImages.some((selected) => selected.id === id)
@@ -59,14 +70,27 @@ const ActionsBar = ({ images }: Props): JSX.Element => {
   return (
     <div className="flex w-full flex-wrap items-center gap-3">
       {canWrite && (
-        <Button
-          icon={<FileUploadOutlinedIcon />}
-          iconVariant="start"
-          onClick={() => requestPanel({ mode: 'upload' })}
-          size="medium"
+        <Badge
+          badgeContent={attentionCount}
+          color="warning"
+          invisible={!hasUploadAttention}
+          slotProps={{ badge: { 'aria-hidden': true } }}
         >
-          {t(labelUpload)}
-        </Button>
+          <Button
+            aria-describedby={hasUploadAttention ? attentionId : undefined}
+            icon={<FileUploadOutlinedIcon />}
+            iconVariant="start"
+            onClick={() => requestPanel({ mode: 'upload' })}
+            size="medium"
+          >
+            {t(labelUpload)}
+          </Button>
+          {hasUploadAttention && (
+            <span className="sr-only" id={attentionId}>
+              {t(labelUploadsNeedAttention, { count: attentionCount })}
+            </span>
+          )}
+        </Badge>
       )}
       {isFolderAdmin && (
         <>
@@ -121,7 +145,9 @@ const ActionsBar = ({ images }: Props): JSX.Element => {
         </div>
         <FolderFilter folders={folders} />
       </div>
-      <RefreshButton queryKeys={[imagesQueryKey, foldersQueryKey]} />
+      <RefreshButton
+        queryKeys={[imagesQueryKey, foldersQueryKey, imageQueryKey]}
+      />
     </div>
   );
 };

@@ -12,8 +12,8 @@ interface Permissions {
 
 // What the user may do, as the API decides it: writing needs the page in read
 // and write mode; the folders and the synchronization also need to be an
-// administrator or granted every image folder. The API checks every write
-// again: this only spares offering what it refuses.
+// administrator or granted every image folder. The API stays the authority:
+// this and the form checks only spare requests it would refuse.
 export const usePermissions = (): Permissions => {
   const userPermissions = useAtomValue(userPermissionsAtom);
 

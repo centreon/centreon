@@ -84,8 +84,6 @@ export const folderNameErrorLabels: Record<FolderNameError, string> = {
   tooLong: labelNameTooLong
 };
 
-// What the API checks too: it stays the authority, this only spares a request
-// it would refuse.
 export const useFolderNameSchema = () => {
   const { t } = useTranslation();
 

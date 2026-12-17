@@ -13,13 +13,16 @@ import {
   labelImagesMoved,
   labelMove,
   labelMoveImage,
+  labelServerUnreachable,
   labelTargetFolder
 } from '../translatedLabels';
 import initialize, {
+  brokenLinkMessage,
   deleteRefusedMessage,
   type InitializeProps,
   imageNameTakenMessage,
-  moveRefusedMessage
+  moveRefusedMessage,
+  releaseDeletes
 } from './initialize';
 import { dragImageOnto, fireDrag, folderRow, row } from './utils';
 
@@ -144,6 +147,73 @@ export default () => {
       ).toBeVisible();
     });
 
+    it('counts an image deleted meanwhile by someone else as deleted', async () => {
+      await initializeListing({ deleteGone: [12] });
+      await select(10, 12);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Delete (2)' }));
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelDelete
+        })
+      );
+
+      await waitForRequest('@deleteImage12');
+      expect(await screen.findByText(labelImagesDeleted)).toBeVisible();
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('button', { name: /^Delete \(/ })
+        ).not.toBeInTheDocument();
+      });
+    });
+
+    it('says the server could not be reached when a deletion gets no answer', async () => {
+      await initializeListing({ deleteUnreachable: [11] });
+
+      await userEvent.click(
+        within(row('logo-dark.svg')).getByRole('button', {
+          name: labelDeleteImage
+        })
+      );
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelDelete
+        })
+      );
+
+      expect(await screen.findByText(labelServerUnreachable)).toBeVisible();
+      expect(screen.queryByText(labelImageDeleted)).not.toBeInTheDocument();
+    });
+
+    it('keeps the deletion waiting until every request of the selection is answered', async () => {
+      await initializeListing({ holdDeletes: true });
+      await select(10, 12);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Delete (2)' }));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelDelete })
+      );
+
+      await waitFor(() => {
+        expect(getRequestCalls('@deleteImage10')).toHaveLength(1);
+      });
+      await waitFor(() => {
+        expect(getRequestCalls('@deleteImage12')).toHaveLength(1);
+      });
+      // The last request sent is answered first.
+      releaseDeletes([12]);
+      await waitForRequest('@deleteImage12');
+
+      expect(
+        within(dialog).getByRole('button', { name: labelDelete })
+      ).toBeDisabled();
+      expect(screen.queryByText(labelImagesDeleted)).not.toBeInTheDocument();
+
+      releaseDeletes([10]);
+      expect(await screen.findByText(labelImagesDeleted)).toBeVisible();
+    });
+
     it('deletes one image from its row, naming it', async () => {
       await initializeListing();
 
@@ -197,6 +267,53 @@ export default () => {
       expect(
         await screen.findByText(
           `1 of the 2 images could not be moved: ${moveRefusedMessage}`
+        )
+      ).toBeVisible();
+    });
+
+    it('says the server could not be reached when the moves get no answer', async () => {
+      await initializeListing({ moveUnreachable: [10, 12] });
+      await select(10, 12);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Move (2)' }));
+      await screen.findByRole('dialog');
+      await pickTargetFolder('empty');
+      await userEvent.click(screen.getByRole('button', { name: labelMove }));
+
+      expect(
+        await screen.findByText(
+          `None of the 2 images could be moved: ${labelServerUnreachable}`
+        )
+      ).toBeVisible();
+    });
+
+    it('tells in the words of the API that the target folder is a broken link', async () => {
+      await initializeListing({ brokenLinkFolder: 3 });
+
+      await userEvent.click(
+        within(row('server.gif')).getByRole('button', { name: labelMoveImage })
+      );
+      await screen.findByRole('dialog');
+      await pickTargetFolder('empty');
+      await userEvent.click(screen.getByRole('button', { name: labelMove }));
+
+      await waitForRequest('@patchImage12');
+      expect(await screen.findByText(brokenLinkMessage)).toBeVisible();
+      expect(screen.queryByText(labelImageMoved)).not.toBeInTheDocument();
+    });
+
+    it('tells once for a selection that the target folder is a broken link', async () => {
+      await initializeListing({ brokenLinkFolder: 3 });
+      await select(10, 12);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Move (2)' }));
+      await screen.findByRole('dialog');
+      await pickTargetFolder('empty');
+      await userEvent.click(screen.getByRole('button', { name: labelMove }));
+
+      expect(
+        await screen.findByText(
+          `None of the 2 images could be moved: ${brokenLinkMessage}`
         )
       ).toBeVisible();
     });

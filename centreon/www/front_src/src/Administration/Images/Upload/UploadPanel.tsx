@@ -204,8 +204,7 @@ const UploadForm = ({ folders }: UploadFormProps): JSX.Element => {
   );
 };
 
-// Uploads images into a folder, several at once, each with its progress.
-// The panel stays open once done, to show what happened to each file.
+// Stays open once done, to show what happened to each file.
 const UploadPanel = (): JSX.Element => {
   const { folders, isLoading } = useFolders();
 

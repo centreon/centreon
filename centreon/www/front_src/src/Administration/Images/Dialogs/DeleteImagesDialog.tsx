@@ -22,9 +22,8 @@ import {
   labelDeleteUsedWarningOne
 } from '../translatedLabels';
 
-// The confirmation of the deletion of one image or of a selection, telling
-// how many objects show them: those lose their icon. Once done, the images
-// deleted leave the selection and the panel.
+// The objects showing the images lose their icon: the dialog counts them.
+// Once done, the images deleted leave the selection and the panel.
 const DeleteImagesDialog = (): JSX.Element => {
   const { t } = useTranslation();
   const [{ images, isOpen }, setDialog] = useAtom(deleteImagesDialogAtom);

@@ -8,8 +8,7 @@ import { equals, isNil } from 'ramda';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import LoadFailure from '../shared/Listing/LoadFailure';
-import { filtersAtom, requestPanelAtom } from './atoms';
+import { filtersAtom, limitAtom, pageAtom, requestPanelAtom } from './atoms';
 import DeleteFolderDialog from './Dialogs/DeleteFolderDialog';
 import DeleteImagesDialog from './Dialogs/DeleteImagesDialog';
 import FolderFormModal from './Dialogs/FolderFormModal';
@@ -19,8 +18,10 @@ import { foldersQueryKey, useFolders } from './hooks/useFolders';
 import { imagesQueryKey, useImages } from './hooks/useImages';
 import { usePermissions } from './hooks/usePermissions';
 import Listing from './Listing/Listing';
+import LoadFailure from './Listing/LoadFailure';
 import ImagesPanel from './Panel/ImagesPanel';
 import {
+  labelFoldersLoadFailed,
   labelImages,
   labelImagesDescription,
   labelLoadFailed,
@@ -41,6 +42,7 @@ const Page = (): JSX.Element => {
   const {
     folders,
     hasFailed: haveFoldersFailed,
+    isFetching: areFoldersFetching,
     isLoading: areFoldersLoading,
     isTruncated: areFoldersTruncated
   } = useFolders();
@@ -61,18 +63,39 @@ const Page = (): JSX.Element => {
     }
   }, [isFolderFilterStale, store]);
 
-  // The empty state only for an unfiltered, successful empty answer without
-  // any folder: a filter matching nothing keeps the listing so that it can be
-  // changed, and an empty folder is still listed to be kept.
-  const isEmptyPage =
+  // A page emptied by a deletion or a move, or by another user, is past the
+  // last one: the listing goes back to the last page holding images. Read
+  // only from an answer to the request under way.
+  const page = useAtomValue(pageAtom);
+  const limit = useAtomValue(limitAtom);
+  const lastPage =
+    isNil(data) || hasFailed || isFetching
+      ? null
+      : Math.max(1, Math.ceil(data.meta.total / limit));
+  useEffect(() => {
+    if (lastPage !== null && page > lastPage) {
+      store.set(pageAtom, lastPage);
+    }
+  }, [lastPage, page, store]);
+
+  // Without any image, whether the page is empty hangs on the folders: an
+  // empty folder is still listed to be managed.
+  const hasNoImage =
     !hasFailed &&
     !isNil(data) &&
     data.meta.total === 0 &&
-    folders.length === 0 &&
     equals(filters, defaultFilters);
+  // The empty state only for an unfiltered, successful empty answer without
+  // any folder: a filter matching nothing keeps the listing so that it can be
+  // changed.
+  const isEmptyPage =
+    hasNoImage &&
+    !areFoldersLoading &&
+    !haveFoldersFailed &&
+    folders.length === 0;
 
   const renderBody = (): JSX.Element => {
-    if (isNil(data) && isLoading) {
+    if ((isNil(data) && isLoading) || (hasNoImage && areFoldersLoading)) {
       return <LoadingSkeleton />;
     }
 
@@ -82,6 +105,16 @@ const Page = (): JSX.Element => {
           isFetching={isFetching}
           label={labelLoadFailed}
           queryKeys={[imagesQueryKey, foldersQueryKey]}
+        />
+      );
+    }
+
+    if (hasNoImage && haveFoldersFailed && folders.length === 0) {
+      return (
+        <LoadFailure
+          isFetching={areFoldersFetching}
+          label={labelFoldersLoadFailed}
+          queryKeys={[foldersQueryKey]}
         />
       );
     }

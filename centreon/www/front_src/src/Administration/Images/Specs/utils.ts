@@ -162,7 +162,7 @@ export const manyFoldersPages = [
   toCollection(numberedFolders.slice(97), 102, 'Folder')
 ];
 
-// A page of 1,500 folders: more than the front reads.
+// One page of 100 folders out of 1,500: more than the front reads.
 export const tooManyFoldersPage = (page: number) =>
   toCollection(
     Array.from({ length: 100 }, (_, index) =>
@@ -208,6 +208,22 @@ export const withPathNamedImageResponse = toCollection(
   [server, logo, darkLogo, pathNamed],
   4
 );
+
+// An image whose file is gone from the server: the API reads no size.
+const missingFile = {
+  '@id': '/centreon/api/administration/images/15',
+  '@type': 'Media',
+  folder: imageFolder(1, 'logos'),
+  id: 15,
+  name: 'gone',
+  path: 'gone.png',
+  url: '/centreon/img/media/logos/gone.png',
+  used_by: 0
+};
+export const withMissingFileResponse = toCollection(
+  [server, logo, darkLogo, missingFile],
+  4
+);
 export const pathNamedDetails = {
   '@context': '/centreon/api/contexts/Media',
   ...pathNamed,
@@ -223,14 +239,52 @@ export const legacyServerDetails = {
   usages: usages({ service_icon: 1 })
 };
 
+const skippedFile = (folder: string, file: string, reason: string) => ({
+  '@type': 'MediaSkippedFileOutput',
+  file,
+  folder,
+  reason
+});
+
+// Seven files skipped, the API listing six of them.
 export const synchronizationResponse = {
   '@context': '/centreon/api/contexts/Media',
   '@id': '/centreon/api/administration/images/synchronization',
   '@type': 'Media',
-  files_skipped: 1,
+  files_skipped: 7,
   folders_added: 2,
   images_added: 5,
-  images_removed: 3
+  images_removed: 3,
+  skipped: [
+    skippedFile('bad name', 'logo.png', 'unsupported_folder_name'),
+    skippedFile('logos', 'notes.txt', 'unsupported_file_name'),
+    skippedFile('logos', 'shell.png', 'invalid_content'),
+    skippedFile('logos', 'shell2.png', 'invalid_content'),
+    skippedFile('logos', 'shell3.png', 'invalid_content'),
+    skippedFile('logos', 'shell4.png', 'invalid_content')
+  ],
+  skipped_by_reason: {
+    invalid_content: 5,
+    too_large: 0,
+    unreadable: 0,
+    unsupported_file_name: 1,
+    unsupported_folder_name: 1,
+    unwritable: 0
+  }
+};
+
+export const synchronizationNothingSkippedResponse = {
+  ...synchronizationResponse,
+  files_skipped: 0,
+  skipped: [],
+  skipped_by_reason: {
+    invalid_content: 0,
+    too_large: 0,
+    unreadable: 0,
+    unsupported_file_name: 0,
+    unsupported_folder_name: 0,
+    unwritable: 0
+  }
 };
 
 // A picture 48 by 24 pixels, so its size can be read once drawn.

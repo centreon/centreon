@@ -7,8 +7,8 @@ import { Button } from '@centreon/ui/components';
 
 import { useTranslation } from 'react-i18next';
 
-import { toIntlLocale } from '../../shared/dates';
 import Checkerboard from '../Checkerboard';
+import { toIntlLocale } from '../dates';
 import type { RefusalReason, UploadItem } from '../models';
 import {
   labelNameTaken,

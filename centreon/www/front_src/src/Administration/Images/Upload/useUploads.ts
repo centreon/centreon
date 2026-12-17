@@ -4,11 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { uploadImage } from '../api/upload';
 import { uploadAtom } from '../atoms';
 import { useRefreshImages } from '../hooks/useRefreshImages';
-import type { UploadItem, UploadState, UploadTarget } from '../models';
+import type {
+  UploadItem,
+  UploadOutcome,
+  UploadState,
+  UploadTarget
+} from '../models';
 import {
   labelFileTooLargeForServer,
   labelServerUnreachable,
-  labelUploadFailed
+  labelUploadFailed,
+  labelUploadTimedOut
 } from '../translatedLabels';
 import { uploadConcurrency } from '../utils';
 import {
@@ -61,6 +67,7 @@ export const useUploads = (): UploadsState => {
 
   const messages = {
     failed: t(labelUploadFailed),
+    timedOut: t(labelUploadTimedOut),
     tooLarge: t(labelFileTooLargeForServer),
     unreachable: t(labelServerUnreachable)
   };
@@ -96,14 +103,19 @@ export const useUploads = (): UploadsState => {
             overwrite: status.kind === 'queued' && status.overwrite
           },
           messages
-        ).then((outcome) => {
-          update((current) => applyOutcome(current, item.id, outcome));
-          pump();
+        )
+          // Whatever went wrong, the file fails and frees its slot.
+          .catch(
+            (): UploadOutcome => ({ kind: 'failed', message: messages.failed })
+          )
+          .then((outcome) => {
+            update((current) => applyOutcome(current, item.id, outcome));
+            pump();
 
-          if (isIdle()) {
-            refresh();
-          }
-        });
+            if (isIdle()) {
+              refresh();
+            }
+          });
       }
     );
   };

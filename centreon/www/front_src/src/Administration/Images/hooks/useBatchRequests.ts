@@ -6,25 +6,16 @@ import {
 } from '@centreon/ui';
 
 import { range } from 'ramda';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { getImageEndpoint, imagesBaseEndpoint } from '../api/endpoints';
 import { labelServerUnreachable } from '../translatedLabels';
+import { sendAll, toReasons } from '../utils';
 
 // Every error status, and 0 for a request that got no answer: the outcome of a
 // selection is reported once, as a whole, rather than by each of its requests.
 const errorStatuses = [0, ...range(400, 600)];
-
-// The distinct reasons of the failures, the first three of them: requests
-// refused for the same reason say it once.
-const maxReasons = 3;
-export const toReasons = (reasons: Array<string>): string => {
-  const distinct = [...new Set(reasons)];
-
-  return `${distinct.slice(0, maxReasons).join('; ')}${
-    distinct.length > maxReasons ? '; …' : ''
-  }`;
-};
 
 interface Labels {
   // Every request of a selection accepted.
@@ -51,10 +42,9 @@ interface UseBatchRequestsState {
   run: (ids: Array<number>, payload?: object) => Promise<Array<number>>;
 }
 
-// Sends a request for each image, together, and reports the outcome of them
-// all at once: done when every request was accepted, partly done with the
-// reasons of the failures, or not done. A refused single image reports its
-// reason alone.
+// Sends a request for each image and reports the outcome of them all at
+// once: done when every request was accepted, partly done with the reasons of
+// the failures, or not done. A refused single image reports its reason alone.
 export const useBatchRequests = ({
   labels,
   method,
@@ -64,7 +54,10 @@ export const useBatchRequests = ({
   const { showErrorMessage, showSuccessMessage, showWarningMessage } =
     useSnackbar();
 
-  const { isMutating, mutateAsync } = useMutationQuery<object, { id: number }>({
+  // The whole batch: the mutation's own flag follows its latest request only.
+  const [isRunning, setIsRunning] = useState(false);
+
+  const { mutateAsync } = useMutationQuery<object, { id: number }>({
     baseEndpoint: imagesBaseEndpoint,
     getEndpoint: getImageEndpoint,
     httpCodesBypassErrorSnackbar: errorStatuses,
@@ -89,16 +82,10 @@ export const useBatchRequests = ({
       : error.message.trim();
   };
 
-  const run = async (
+  const report = (
     ids: Array<number>,
-    payload?: object
-  ): Promise<Array<number>> => {
-    const responses = await Promise.all(
-      ids.map((id) => mutateAsync({ _meta: { id }, payload }))
-    );
-
-    onSettled();
-
+    responses: Array<unknown>
+  ): Array<number> => {
     const failures = responses
       .map((response, index) => ({
         id: ids[index],
@@ -142,5 +129,23 @@ export const useBatchRequests = ({
     return failures.map(({ id }) => id);
   };
 
-  return { isMutating, run };
+  const run = async (
+    ids: Array<number>,
+    payload?: object
+  ): Promise<Array<number>> => {
+    setIsRunning(true);
+
+    try {
+      const responses = await sendAll(ids, (id) =>
+        mutateAsync({ _meta: { id }, payload })
+      );
+      onSettled();
+
+      return report(ids, responses);
+    } finally {
+      setIsRunning(false);
+    }
+  };
+
+  return { isMutating: isRunning, run };
 };

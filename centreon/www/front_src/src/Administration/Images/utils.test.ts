@@ -7,8 +7,11 @@ import {
   getFolderNameError,
   getImageNameError,
   getRefusalReason,
+  maxConcurrentRequests,
+  sendAll,
   toFolderPayload,
   toListingRows,
+  toReasons,
   toUpdateImagePayload
 } from './utils';
 
@@ -411,5 +414,62 @@ describe('getDisplayUrl', () => {
     expect(getDisplayUrl({ url: '/centreon/img/media/a.png' })).toBe(
       '/centreon/img/media/a.png'
     );
+  });
+});
+
+describe('toReasons', () => {
+  it('says each reason once', () => {
+    expect(toReasons(['Locked', 'Locked', 'Gone'])).toBe('Locked; Gone');
+  });
+
+  it('keeps the first three distinct reasons and marks the others left out', () => {
+    expect(toReasons(['A', 'B', 'A', 'C', 'D', 'E'])).toBe('A; B; C; …');
+  });
+});
+
+describe('sendAll', () => {
+  it('sends a few requests at a time and answers in the order of the ids', async () => {
+    const ids = Array.from({ length: 12 }, (_, index) => index + 1);
+    const pending: Array<() => void> = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const answers = sendAll(
+      ids,
+      (id) =>
+        new Promise((resolve) => {
+          inFlight += 1;
+          maxInFlight = Math.max(maxInFlight, inFlight);
+          pending.push(() => {
+            inFlight -= 1;
+            resolve(`answer ${id}`);
+          });
+        })
+    );
+
+    const settle = (): Promise<void> =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+
+    // Answered last in, first out: the answers still follow the ids.
+    for (const _id of ids) {
+      await settle();
+      pending.pop()?.();
+    }
+
+    await expect(answers).resolves.toEqual(ids.map((id) => `answer ${id}`));
+    expect(maxInFlight).toBe(maxConcurrentRequests);
+  });
+
+  it('reads a request that throws as one without an answer', async () => {
+    const answers = await sendAll([1, 2], (id) =>
+      id === 1 ? Promise.reject(new Error('aborted')) : Promise.resolve(null)
+    );
+
+    expect(answers).toEqual([
+      { isError: true, message: '', statusCode: 0 },
+      null
+    ]);
   });
 });

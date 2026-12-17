@@ -15,11 +15,13 @@ import {
   labelCopyUrl,
   labelDelete,
   labelDeleteImageTitle,
+  labelDetailsReloadFailed,
   labelDiscard,
   labelDiscardChangesTitle,
   labelFolder,
   labelImageDeleted,
   labelImageDetails,
+  labelImageNotFound,
   labelImageUpdated,
   labelKeepEditing,
   labelMove,
@@ -28,6 +30,7 @@ import {
   labelNamePattern,
   labelNameTaken,
   labelNotUsed,
+  labelRefresh,
   labelRequired,
   labelSave,
   labelTargetFolder,
@@ -508,8 +511,72 @@ export default () => {
 
       await waitForRequest('@getImage10');
       expect(
-        await within(panel()).findByAltText('Preview of logo.png')
+        await within(panel()).findByRole('img', { name: 'Preview of logo.png' })
       ).toBeVisible();
+    });
+
+    it('opens an image from the keyboard, through its name', async () => {
+      initialize();
+      await screen.findByText('logo-dark.svg');
+
+      const name = within(row('logo-dark.svg')).getByRole('button', {
+        name: 'logo-dark.svg'
+      });
+      screen.getByLabelText('Select row 11').focus();
+      await userEvent.tab();
+      expect(name).toHaveFocus();
+
+      await userEvent.keyboard('{Enter}');
+
+      expect(
+        await within(
+          await screen.findByRole('region', { name: labelImageDetails })
+        ).findByAltText('Preview of logo-dark.svg')
+      ).toBeVisible();
+    });
+
+    it('says the image no longer exists once a reload answers 404, without a form', async () => {
+      await openImage('logo-dark.svg');
+
+      interceptAPIRequest({
+        alias: 'getImage11Gone',
+        method: Method.GET,
+        path: `**${getImageEndpoint({ id: 11 })}`,
+        response: { code: 404, message: 'Media not found' },
+        statusCode: 404
+      });
+      await userEvent.click(screen.getByRole('button', { name: labelRefresh }));
+
+      await waitForRequest('@getImage11Gone');
+      expect(
+        await within(panel()).findByText(labelImageNotFound)
+      ).toBeVisible();
+      expect(
+        within(panel()).queryByLabelText(labelName)
+      ).not.toBeInTheDocument();
+      expect(
+        within(panel()).queryByRole('button', { name: labelDelete })
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText('Media not found')).not.toBeInTheDocument();
+    });
+
+    it('warns that the image shown may be out of date when a reload fails', async () => {
+      await openImage('logo-dark.svg');
+
+      interceptAPIRequest({
+        alias: 'getImage11Failed',
+        method: Method.GET,
+        path: `**${getImageEndpoint({ id: 11 })}`,
+        response: { code: 500, message: 'Internal error' },
+        statusCode: 500
+      });
+      await userEvent.click(screen.getByRole('button', { name: labelRefresh }));
+
+      await waitForRequest('@getImage11Failed');
+      expect(
+        await within(panel()).findByText(labelDetailsReloadFailed)
+      ).toBeVisible();
+      expect(nameField()).toHaveValue('logo-dark');
     });
 
     it('opens at the width it was left at, within 85 % of the window', async () => {

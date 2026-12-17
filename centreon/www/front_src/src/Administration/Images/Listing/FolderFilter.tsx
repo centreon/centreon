@@ -13,7 +13,6 @@ interface Props {
   folders: Array<Folder>;
 }
 
-// Narrows the listing to one folder, or shows them all.
 const FolderFilter = ({ folders }: Props): JSX.Element => {
   const { t } = useTranslation();
   const [filters, setFilters] = useAtom(filtersAtom);

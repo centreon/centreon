@@ -96,12 +96,72 @@ describe('the other decoders of the page', () => {
           '@context': '/centreon/api/contexts/Media',
           '@id': '/centreon/api/administration/images/synchronization',
           '@type': 'Media',
-          files_skipped: 1,
+          files_skipped: 0,
           folders_added: 2,
           images_added: 5,
-          images_removed: 3
+          images_removed: 3,
+          skipped: [],
+          skipped_by_reason: { invalid_content: 0 }
         })
         .isOk()
     ).toBe(true);
+  });
+});
+
+describe('synchronizationSummaryDecoder', () => {
+  it('reads the files skipped and the counts by reason, JSON-LD keys aside', () => {
+    const decoded = synchronizationSummaryDecoder.decode({
+      '@type': 'Media',
+      files_skipped: 3,
+      folders_added: 0,
+      images_added: 0,
+      images_removed: 0,
+      skipped: [
+        {
+          '@type': 'MediaSkippedFileOutput',
+          file: 'logo.png',
+          folder: 'bad name',
+          reason: 'unsupported_folder_name'
+        }
+      ],
+      skipped_by_reason: {
+        '@type': 'MediaSkippedByReasonOutput',
+        invalid_content: 2,
+        unsupported_folder_name: 1
+      }
+    });
+
+    expect(decoded.isOk() && decoded.value).toEqual({
+      filesSkipped: 3,
+      foldersAdded: 0,
+      imagesAdded: 0,
+      imagesRemoved: 0,
+      skipped: [
+        {
+          file: 'logo.png',
+          folder: 'bad name',
+          reason: 'unsupported_folder_name'
+        }
+      ],
+      skippedByReason: [
+        { count: 2, reason: 'invalid_content' },
+        { count: 1, reason: 'unsupported_folder_name' }
+      ]
+    });
+  });
+
+  it('refuses a count by reason that is not a number', () => {
+    expect(
+      synchronizationSummaryDecoder
+        .decode({
+          files_skipped: 1,
+          folders_added: 0,
+          images_added: 0,
+          images_removed: 0,
+          skipped: [],
+          skipped_by_reason: { invalid_content: '1' }
+        })
+        .isOk()
+    ).toBe(false);
   });
 });

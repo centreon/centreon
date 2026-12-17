@@ -417,3 +417,31 @@ export const ListingWithResponsive = {
   },
   render: TemplateSubItems
 };
+
+const groupedListing = [
+  { id: 'group-even', isGroup: true, name: 'Even entities' },
+  ...listing.filter(({ id }) => id % 2 === 0),
+  { id: 'group-odd', isGroup: true, name: 'Odd entities' },
+  ...listing.filter(({ id }) => id % 2 === 1)
+];
+
+const GroupHeader = ({ row }): JSX.Element => (
+  <strong className="px-2">{row.name}</strong>
+);
+
+export const ListingWithGroupRows = {
+  args: {
+    checkable: true,
+    columns: defaultColumns,
+    currentPage: 0,
+    groupRows: {
+      Component: GroupHeader,
+      isGroupRow: (row): boolean => !!row.isGroup
+    },
+    limit: groupedListing.length,
+    loading: false,
+    rows: groupedListing,
+    totalRows: listing.length
+  },
+  render: TemplateSubItems
+};

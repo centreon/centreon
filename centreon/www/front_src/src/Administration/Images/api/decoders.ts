@@ -8,6 +8,7 @@ import type {
   ImageDetails,
   ImageUsage,
   NamedFolder,
+  SkippedFile,
   SynchronizationSummary
 } from '../models';
 
@@ -106,20 +107,55 @@ export const createdFolderDecoder = JsonDecoder.object<{ id: number }>(
   'Created folder'
 );
 
+const skippedFileDecoder = JsonDecoder.object<SkippedFile>(
+  {
+    file: JsonDecoder.string,
+    folder: JsonDecoder.string,
+    reason: JsonDecoder.string
+  },
+  'Skipped file'
+);
+
+// The counts by reason, any JSON-LD key aside.
+const skippedByReasonDecoder = JsonDecoder.dictionary(
+  JsonDecoder.oneOf<number | string>(
+    [JsonDecoder.number, JsonDecoder.string],
+    'Skipped count or JSON-LD key'
+  ),
+  'Skipped by reason'
+).chain((byReason) => {
+  const counts = Object.entries(byReason).filter(
+    ([reason]) => !reason.startsWith('@')
+  );
+  const invalid = counts.find(([, count]) => typeof count !== 'number');
+
+  return invalid
+    ? JsonDecoder.fail<SynchronizationSummary['skippedByReason']>(
+        `<Skipped by reason> decoder failed at key "${invalid[0]}": not a number`
+      )
+    : JsonDecoder.constant(
+        counts.map(([reason, count]) => ({ count: count as number, reason }))
+      );
+});
+
 export const synchronizationSummaryDecoder =
   JsonDecoder.object<SynchronizationSummary>(
     {
       filesSkipped: JsonDecoder.number,
       foldersAdded: JsonDecoder.number,
       imagesAdded: JsonDecoder.number,
-      imagesRemoved: JsonDecoder.number
+      imagesRemoved: JsonDecoder.number,
+      skipped: JsonDecoder.array(skippedFileDecoder, 'Skipped files'),
+      skippedByReason: skippedByReasonDecoder
     },
     'Synchronization summary',
     {
       filesSkipped: 'files_skipped',
       foldersAdded: 'folders_added',
       imagesAdded: 'images_added',
-      imagesRemoved: 'images_removed'
+      imagesRemoved: 'images_removed',
+      skipped: 'skipped',
+      skippedByReason: 'skipped_by_reason'
     }
   );
 

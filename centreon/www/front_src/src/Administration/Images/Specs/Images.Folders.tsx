@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 import {
   labelCancel,
+  labelClose,
   labelComment,
   labelCreate,
   labelDelete,
@@ -22,7 +23,10 @@ import {
   labelNewFolderTitle,
   labelRenameFolder,
   labelSave,
+  labelSkippedFiles,
+  labelSkipReasons,
   labelSynchronizationDone,
+  labelSynchronizationResultTitle,
   labelSynchronize,
   labelSynchronizeTitle
 } from '../translatedLabels';
@@ -388,20 +392,112 @@ export default () => {
       );
 
       await waitForRequest('@synchronize');
+      const message = await screen.findByText(
+        labelSynchronizationDone
+          .replace('{{foldersAdded}}', '2')
+          .replace('{{imagesAdded}}', '5')
+          .replace('{{imagesRemoved}}', '3')
+          .replace('{{filesSkipped}}', '7')
+      );
+      expect(message).toBeVisible();
+      // A file skipped stays on the server unlisted: a warning, not a success.
       expect(
-        await screen.findByText(
-          labelSynchronizationDone
-            .replace('{{foldersAdded}}', '2')
-            .replace('{{imagesAdded}}', '5')
-            .replace('{{imagesRemoved}}', '3')
-            .replace('{{filesSkipped}}', '1')
+        within(message.closest('[role="alert"]') as HTMLElement).getByTestId(
+          'ReportProblemOutlinedIcon'
         )
-      ).toBeVisible();
+      ).toBeInTheDocument();
       await waitFor(() => {
         expect(getRequestCalls('@getImages').length).toBeGreaterThan(
           listingRequests
         );
       });
+    });
+
+    it('tells why files were skipped, and lists the first of them', async () => {
+      await initializeListing();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: labelSynchronize })
+      );
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelSynchronize
+        })
+      );
+
+      const dialog = (
+        await screen.findByText(labelSynchronizationResultTitle)
+      ).closest('[role="dialog"]') as HTMLElement;
+      expect(
+        within(dialog).getByText(
+          'Files left on the server without being listed: 7'
+        )
+      ).toBeVisible();
+
+      // Only the reasons that skipped files, in the user's words.
+      const reasons = within(
+        within(dialog).getByRole('list', { name: labelSkipReasons })
+      )
+        .getAllByRole('listitem')
+        .map(({ textContent }) => textContent);
+      expect(reasons).toEqual([
+        'Content not a valid image: 5',
+        'File name not supported: 1',
+        'Folder name not supported: 1'
+      ]);
+
+      // The first five files, then those the API listed or not.
+      const files = within(
+        within(dialog).getByRole('list', { name: labelSkippedFiles })
+      )
+        .getAllByRole('listitem')
+        .map(({ textContent }) => textContent);
+      expect(files).toEqual([
+        'bad name/logo.png: Folder name not supported',
+        'logos/notes.txt: File name not supported',
+        'logos/shell.png: Content not a valid image',
+        'logos/shell2.png: Content not a valid image',
+        'logos/shell3.png: Content not a valid image'
+      ]);
+      expect(within(dialog).getByText('And 2 more')).toBeVisible();
+
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelClose })
+      );
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+
+      // Opened again, it asks before scanning again.
+      await userEvent.click(
+        screen.getByRole('button', { name: labelSynchronize })
+      );
+      expect(
+        within(await screen.findByRole('dialog')).getByText(
+          labelSynchronizeTitle
+        )
+      ).toBeVisible();
+    });
+
+    it('tells of a synchronization skipping no file as a success', async () => {
+      await initializeListing({ syncSkipsNothing: true });
+
+      await userEvent.click(
+        screen.getByRole('button', { name: labelSynchronize })
+      );
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelSynchronize
+        })
+      );
+
+      const message = await screen.findByText(/^Synchronization done/);
+      expect(message).toHaveTextContent('files skipped: 0');
+      expect(
+        within(message.closest('[role="alert"]') as HTMLElement).getByTestId(
+          'SuccessOutlinedIcon'
+        )
+      ).toBeInTheDocument();
     });
 
     it('tells why the synchronization failed, and still refreshes the listing', async () => {

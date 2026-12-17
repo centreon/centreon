@@ -34,8 +34,7 @@ const Buttons = (): JSX.Element => {
   );
 };
 
-// Moves one image, or a selection, to another folder. The keyboard's way to
-// what dragging an image onto a folder does.
+// The keyboard's way to what dragging an image onto a folder does.
 const MoveImagesDialog = (): JSX.Element => {
   const { t } = useTranslation();
   const [{ images, isOpen }, setDialog] = useAtom(moveImagesDialogAtom);
