@@ -67,9 +67,19 @@ const updateWebServerPort = (port: number): Cypress.Chainable => {
   return cy.execInContainer({ command: 'apachectl -t', name: 'web' });
 };
 
+const purgeScript = '/usr/share/centreon/cron/centstorage_purge.php';
+
+// Runs as the user of /etc/cron.d/centstorage; fails on a non-zero exit code.
+const runNightlyPurge = (): Cypress.Chainable =>
+  cy.execInContainer({
+    command: `su -s /bin/sh centreon -c "/usr/bin/php ${purgeScript}"`,
+    name: 'web'
+  });
+
 export {
   reloadWebServer,
+  replaceCustomUri,
+  runNightlyPurge,
   updateWebServerConfig,
-  updateWebServerPort,
-  replaceCustomUri
+  updateWebServerPort
 };
