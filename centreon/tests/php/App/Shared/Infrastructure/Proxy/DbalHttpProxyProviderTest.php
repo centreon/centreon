@@ -35,13 +35,11 @@ final class DbalHttpProxyProviderTest extends KernelTestCase
 
     protected function setUp(): void
     {
-        /** @var DbalHttpProxyProvider $provider */
-        $provider = self::getContainer()->get(DbalHttpProxyProvider::class);
-        $this->provider = $provider;
-
         /** @var Connection $connection */
         $connection = self::getContainer()->get('doctrine.dbal.default_connection');
         $this->connection = $connection;
+        // built here: nothing uses the service until a later feature, so the container drops it
+        $this->provider = new DbalHttpProxyProvider($connection);
 
         $this->connection->executeStatement("DELETE FROM options WHERE `key` LIKE 'proxy%'");
     }
