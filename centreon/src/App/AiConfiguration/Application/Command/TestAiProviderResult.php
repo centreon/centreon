@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\AiConfiguration\Application\Command;
 
 use App\AiConfiguration\Domain\Llm\LlmResponse;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 
 final readonly class TestAiProviderResult
 {
@@ -31,6 +32,9 @@ final readonly class TestAiProviderResult
         public bool $success,
         public ?string $message = null,
         public ?string $model = null,
+        // the setting sent to turn the reasoning of the tested model down, if any
+        public ?string $reasoning = null,
+        public ?ConnectionTestWarningEnum $warning = null,
     ) {
     }
 
@@ -39,6 +43,20 @@ final readonly class TestAiProviderResult
      */
     public static function fromResponse(LlmResponse $response): self
     {
-        return new self(success: true, model: $response->model);
+        return new self(
+            success: true,
+            // the reason of a refusal, the rest of the result being a success
+            message: $response->refusal,
+            model: $response->model,
+            reasoning: $response->reasoning,
+            // an answer the AI features would reject comes first
+            warning: match (true) {
+                $response->refusal !== null => ConnectionTestWarningEnum::Refused,
+                trim($response->content) === '' && $response->truncated => ConnectionTestWarningEnum::BudgetUsedWithoutAnswer,
+                trim($response->content) === '' => ConnectionTestWarningEnum::EmptyAnswer,
+                $response->reasoningMode === ReasoningModeEnum::Minimal && $response->reasoning === null => ConnectionTestWarningEnum::NoReasoningSetting,
+                default => null,
+            },
+        );
     }
 }

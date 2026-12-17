@@ -24,15 +24,68 @@ declare(strict_types=1);
 namespace Tests\App\AiConfiguration\Infrastructure\Dbal;
 
 use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Infrastructure\Dbal\AiProviderTransformer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class AiProviderTransformerTest extends TestCase
 {
+    /**
+     * @return iterable<string, array{array<string, string|null>, ReasoningModeEnum, ReasoningModeEnum}>
+     */
+    public static function provideReasoningSettings(): iterable
+    {
+        yield 'saved before the settings existed' => [[], ReasoningModeEnum::Minimal, ReasoningModeEnum::Minimal];
+
+        yield 'both set' => [
+            ['default_model_reasoning' => 'default', 'fast_model_reasoning' => 'minimal'],
+            ReasoningModeEnum::Default,
+            ReasoningModeEnum::Minimal,
+        ];
+
+        yield 'only the fast model set' => [
+            ['fast_model_reasoning' => 'default'],
+            ReasoningModeEnum::Minimal,
+            ReasoningModeEnum::Default,
+        ];
+
+        yield 'stored as null' => [
+            ['default_model_reasoning' => null, 'fast_model_reasoning' => null],
+            ReasoningModeEnum::Minimal,
+            ReasoningModeEnum::Minimal,
+        ];
+    }
+
+    /**
+     * @param array<string, string|null> $settings
+     */
+    #[DataProvider('provideReasoningSettings')]
+    public function testTheReasoningSettingsAreRead(
+        array $settings,
+        ReasoningModeEnum $defaultModelReasoning,
+        ReasoningModeEnum $fastModelReasoning,
+    ): void {
+        $aiProvider = $this->transform($settings);
+
+        self::assertSame('mistral-large-latest', $aiProvider->defaultModel()->value);
+        self::assertSame($defaultModelReasoning, $aiProvider->defaultModelReasoning());
+        self::assertSame($fastModelReasoning, $aiProvider->fastModelReasoning());
+    }
+
     public function testAServerThatNeedsNoTokenIsReadWithoutOne(): void
     {
         self::assertNull($this->transform(['api_token' => null])->apiToken());
         self::assertSame('a-token', $this->transform([])->apiToken()?->value);
+    }
+
+    public function testAnUnknownReasoningValueFailsLikeAnUnknownType(): void
+    {
+        // read as another value, it would be overwritten on the next save
+        $this->expectException(\UnexpectedValueException::class);
+        $this->expectExceptionMessage('The AI provider 1 has an unknown default_model_reasoning: "high"');
+
+        $this->transform(['default_model_reasoning' => 'high']);
     }
 
     /**

@@ -34,6 +34,7 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\AiConfiguration\Domain\Repository\AiProviderUsageRepository;
@@ -41,6 +42,7 @@ use App\AiConfiguration\Domain\Usage\BudgetStatusChecker;
 use App\Shared\Domain\VaultInterface;
 use App\Shared\Infrastructure\Proxy\HttpProxyProviderInterface;
 use App\Shared\Infrastructure\Proxy\ProxyUrl;
+use Psr\Cache\CacheItemPoolInterface;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -66,6 +68,8 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
         private VaultInterface $vault,
         private LoggerInterface $logger,
         private HostLookupInterface $hostLookup,
+        // remembers which reasoning setting each model accepts, across requests
+        private CacheItemPoolInterface $cache,
     ) {
     }
 
@@ -109,6 +113,8 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
                 $aiProvider->apiToken(),
                 $aiProvider->defaultModel(),
                 $aiProvider->fastModel(),
+                $aiProvider->defaultModelReasoning(),
+                $aiProvider->fastModelReasoning(),
             ),
             $aiProvider,
             $this->usageRepository,
@@ -132,6 +138,8 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
             $spec->apiToken,
             $spec->model ?? new ModelName(self::NO_MODEL),
             null,
+            $spec->modelReasoning,
+            $spec->modelReasoning,
         );
     }
 
@@ -145,6 +153,8 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
         ?StoredApiToken $storedApiToken,
         ModelName $defaultModel,
         ?ModelName $fastModel,
+        ReasoningModeEnum $defaultModelReasoning,
+        ReasoningModeEnum $fastModelReasoning,
     ): LlmClientInterface {
         $apiToken = $storedApiToken instanceof StoredApiToken ? $this->getApiToken($storedApiToken) : null;
         if (! $apiToken instanceof ApiToken && $type->requiresApiToken()) {
@@ -163,6 +173,9 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
             $type->chatCompletionsPath(),
             $type->chatMaxTokensField(),
             $this->logger,
+            $defaultModelReasoning,
+            $fastModelReasoning,
+            $this->cache,
         );
         $anthropic = fn (string $messagesPath): AnthropicLlmClient => new AnthropicLlmClient(
             $httpClient,
@@ -172,6 +185,9 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
             $fastModel,
             $messagesPath,
             $this->logger,
+            $defaultModelReasoning,
+            $fastModelReasoning,
+            $this->cache,
         );
 
         // Gemini and Bedrock mix transports: see GeminiLlmClient and BedrockLlmClient

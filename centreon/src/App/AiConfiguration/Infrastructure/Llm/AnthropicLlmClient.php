@@ -33,8 +33,11 @@ use App\AiConfiguration\Domain\Llm\LlmUsage;
 use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
+use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TimeoutExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -44,8 +47,9 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 /**
  * Client for the Anthropic Messages API (https://docs.anthropic.com).
  *
- * A model's thinking is never part of the answer: only the text blocks are,
- * without a leading <think> block.
+ * A model set to reason minimally is sent the least thinking it accepts. Its
+ * thinking is never part of the answer: only the text blocks are, without a
+ * leading <think> block.
  */
 final readonly class AnthropicLlmClient implements LlmClientInterface
 {
@@ -53,6 +57,8 @@ final readonly class AnthropicLlmClient implements LlmClientInterface
     private const TIMEOUT_SECONDS = 120;
     private const MODEL_PAGE_SIZE = 1000;
     private const MAX_MODEL_PAGES = 10;
+
+    private ReasoningNegotiator $reasoningNegotiator;
 
     public function __construct(
         private HttpClientInterface $httpClient,
@@ -64,12 +70,23 @@ final readonly class AnthropicLlmClient implements LlmClientInterface
         // Mantle exposes the same API at /anthropic/v1/messages
         private string $messagesPath = '/v1/messages',
         private LoggerInterface $logger = new NullLogger(),
+        private ReasoningModeEnum $defaultModelReasoning = ReasoningModeEnum::Minimal,
+        // without a fast model, the default model serves the fast tier with its own setting
+        private ReasoningModeEnum $fastModelReasoning = ReasoningModeEnum::Minimal,
+        // remembers which reasoning setting each model accepts
+        CacheItemPoolInterface $cache = new ArrayAdapter(),
     ) {
+        $this->reasoningNegotiator = new ReasoningNegotiator(
+            $cache,
+            $logger,
+            'anthropic ' . $this->messagesUrl(),
+            array_values(ReasoningCandidate::anthropicThinking()->toArray()),
+        );
     }
 
     public function complete(LlmRequest $request): LlmResponse
     {
-        $response = $this->send($request);
+        [$response, $reasoning, $reasoningMode] = $this->send($request);
         $data = $this->decodeOrFail($response, $this->timeoutFor($request));
 
         if (! is_array($data['content'] ?? null)) {
@@ -99,6 +116,9 @@ final readonly class AnthropicLlmClient implements LlmClientInterface
             ),
             truncated: $stopReason === 'max_tokens',
             refusal: $this->refusalOf($stopReason),
+            reasoning: $reasoning?->label,
+            maxTokens: ReasoningNegotiator::maxTokensFor($request->maxTokens, $reasoning),
+            reasoningMode: $reasoningMode,
         );
     }
 
@@ -158,23 +178,46 @@ final readonly class AnthropicLlmClient implements LlmClientInterface
     }
 
     /**
+     * Send the request, with the thinking setting the model accepts when it is set to
+     * reason minimally.
+     *
      * @throws LlmRequestFailedException when the request fails or the provider answers with an error status
+     *
+     * @return array{ResponseInterface, ReasoningCandidate|null, ReasoningModeEnum} the successful
+     *                                                                              response, the
+     *                                                                              reasoning setting it
+     *                                                                              was sent with, and
+     *                                                                              the mode of the model
      */
-    private function send(LlmRequest $request): ResponseInterface
+    private function send(LlmRequest $request): array
     {
-        $response = $this->sendRequest($request);
-        $this->assertSuccessful($response, $this->timeoutFor($request));
+        $model = $request->model ?? $this->resolveTierModel($request->tier);
+        $mode = $this->resolveReasoning($request, $model);
 
-        return $response;
+        [$response, $reasoning] = $this->reasoningNegotiator->send(
+            $model,
+            $mode,
+            function (?ReasoningCandidate $reasoning) use ($request, $model): ResponseInterface {
+                $response = $this->sendRequest($request, $model, $reasoning);
+                $this->assertSuccessful($response, $this->timeoutFor($request));
+
+                return $response;
+            },
+        );
+
+        return [$response, $reasoning, $mode];
     }
 
     /**
      * @throws LlmRequestFailedException when the request can not be sent
      */
-    private function sendRequest(LlmRequest $request): ResponseInterface
-    {
+    private function sendRequest(
+        LlmRequest $request,
+        ModelName $model,
+        ?ReasoningCandidate $reasoning,
+    ): ResponseInterface {
         $payload = [
-            'max_tokens' => $request->maxTokens,
+            'max_tokens' => ReasoningNegotiator::maxTokensFor($request->maxTokens, $reasoning),
             'messages' => array_map(
                 static fn (LlmMessage $message): array => [
                     'content' => $message->content,
@@ -182,7 +225,8 @@ final readonly class AnthropicLlmClient implements LlmClientInterface
                 ],
                 $request->messages
             ),
-            'model' => ($request->model ?? $this->resolveTierModel($request->tier))->value,
+            'model' => $model->value,
+            ...($reasoning instanceof ReasoningCandidate ? $reasoning->payload : []),
         ];
         if ($request->systemPrompt !== null) {
             $payload['system'] = $request->systemPrompt;
@@ -219,6 +263,24 @@ final readonly class AnthropicLlmClient implements LlmClientInterface
             LlmModelTierEnum::Default => $this->defaultModel,
             LlmModelTierEnum::Fast => $this->fastModel ?? $this->defaultModel,
         };
+    }
+
+    /**
+     * The setting of the tier the model serves; a model named by the request that
+     * serves neither tier gets the setting of the default model.
+     */
+    private function resolveReasoning(LlmRequest $request, ModelName $model): ReasoningModeEnum
+    {
+        if (! $this->fastModel instanceof ModelName) {
+            return $this->defaultModelReasoning;
+        }
+
+        $servesFastTier = $request->model instanceof ModelName
+            ? $model->value === $this->fastModel->value
+                && ($model->value !== $this->defaultModel->value || $request->tier === LlmModelTierEnum::Fast)
+            : $request->tier === LlmModelTierEnum::Fast;
+
+        return $servesFastTier ? $this->fastModelReasoning : $this->defaultModelReasoning;
     }
 
     /**

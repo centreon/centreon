@@ -31,6 +31,7 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderRepository;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeLlmClient;
@@ -66,7 +67,7 @@ final class TestAiProviderProcessorTest extends AiProviderApiTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
-    public function testASuccessfulTestReportsTheModel(): void
+    public function testASuccessfulTestReportsTheSettingAndTheWarning(): void
     {
         // added through the repository: an API request would reboot the kernel and drop the fake factory
         /** @var DbalAiProviderRepository $repository */
@@ -85,17 +86,18 @@ final class TestAiProviderProcessorTest extends AiProviderApiTestCase
         $repository->add($aiProvider);
         $id = $aiProvider->id()->value;
         self::getContainer()->set(LlmClientFactoryInterface::class, new FakeLlmClientFactory(new FakeLlmClient(
-            new LlmResponse('pong', 'a-model', new LlmUsage(1, 1))
+            new LlmResponse('pong', 'a-model', new LlmUsage(1, 1), reasoningMode: ReasoningModeEnum::Minimal)
         )));
         $this->login();
 
         $response = $this->request('POST', self::ENDPOINT . '/' . $id . '/test', ['json' => []]);
 
         self::assertResponseStatusCodeSame(200);
-        /** @var array{success: bool, model: string|null} $result */
+        /** @var array{success: bool, reasoning?: string|null, warning?: string|null} $result */
         $result = $response->toArray();
         self::assertTrue($result['success']);
-        self::assertSame('a-model', $result['model']);
+        self::assertNull($result['reasoning'] ?? null);
+        self::assertSame('no_reasoning_setting', $result['warning'] ?? null);
     }
 
     public function testAStoredEndpointTheRulesRefuseReturns409(): void
@@ -147,9 +149,11 @@ final class TestAiProviderProcessorTest extends AiProviderApiTestCase
         $testResponse = $this->request('POST', self::ENDPOINT . '/' . $id . '/test', ['json' => []]);
 
         self::assertResponseStatusCodeSame(200);
-        /** @var array{success: bool, message: string|null} $result */
+        /** @var array{success: bool, message: string|null, reasoning?: string|null} $result */
         $result = $testResponse->toArray();
         self::assertFalse($result['success']);
         self::assertNotEmpty($result['message']);
+        // a failed test reports no setting
+        self::assertNull($result['reasoning'] ?? null);
     }
 }

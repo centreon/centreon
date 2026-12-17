@@ -30,6 +30,7 @@ use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Model\AiProvider\Billing;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
 
 final readonly class CreateAiProviderCommand
@@ -47,6 +48,8 @@ final readonly class CreateAiProviderCommand
         public bool $isActivated,
         public int $creatorId,
         public Billing $billing = new Billing(),
+        public ReasoningModeEnum $defaultModelReasoning = ReasoningModeEnum::Minimal,
+        public ReasoningModeEnum $fastModelReasoning = ReasoningModeEnum::Minimal,
     ) {
     }
 }

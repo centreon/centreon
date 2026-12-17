@@ -6,8 +6,13 @@ import { panelDataTestIds } from '../../ConfigurationBase/Panel/dataTestIds';
 import { labelAdd } from '../../ConfigurationBase/translatedLabels';
 import {
   labelApiToken,
+  labelDefaultModel,
   labelDescription,
+  labelFastModel,
   labelName,
+  labelReasoning,
+  labelReasoningMinimal,
+  labelReasoningModelDefault,
   labelType
 } from '../translatedLabels';
 import initialize from './initialize';
@@ -105,3 +110,78 @@ export const queryAllFields = async (
   within(await getPanel())
     .queryAllByLabelText(hasLabel(label))
     .filter(isInput);
+
+// The reasoning settings of the form: the default model's, then the fast
+// model's when there is one.
+type ReasoningSetting = 'default' | 'fast';
+
+const modelLabels: Record<ReasoningSetting, string> = {
+  default: labelDefaultModel,
+  fast: labelFastModel
+};
+
+// The group of a model: the nearest ancestor of its field that does not hold
+// the other model's field.
+const getModelGroup = async (
+  setting: ReasoningSetting
+): Promise<HTMLElement> => {
+  const otherSetting = setting === 'default' ? 'fast' : 'default';
+  const other = await getField(modelLabels[otherSetting]);
+
+  let group: HTMLElement = await getField(modelLabels[setting]);
+
+  while (group.parentElement && !group.parentElement.contains(other)) {
+    group = group.parentElement;
+  }
+
+  return group;
+};
+
+export const queryReasoning = async (
+  setting: ReasoningSetting
+): Promise<HTMLElement | null> =>
+  within(await getModelGroup(setting)).queryByRole('combobox', {
+    name: labelReasoning
+  });
+
+export const getReasoning = async (
+  setting: ReasoningSetting
+): Promise<HTMLElement> =>
+  within(await getModelGroup(setting)).findByRole('combobox', {
+    name: labelReasoning
+  });
+
+export const reasoningLabels = {
+  default: labelReasoningModelDefault,
+  minimal: labelReasoningMinimal
+};
+
+export const expectReasoning = (
+  setting: ReasoningSetting,
+  value: keyof typeof reasoningLabels
+): Promise<void> =>
+  waitFor(async () =>
+    expect(await getReasoning(setting)).toHaveTextContent(
+      reasoningLabels[value]
+    )
+  );
+
+// a reasoning setting is a select: open it, then pick the option by its label
+export const selectReasoning = async (
+  setting: ReasoningSetting,
+  option: string
+): Promise<void> => {
+  await userEvent.click(await getReasoning(setting));
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+  await waitFor(() =>
+    expect(screen.queryByRole('option', { name: option })).toBeNull()
+  );
+};
+
+// The note under the connection test: its warning, or what the test could not
+// check.
+export const findConnectionNote = async (): Promise<HTMLElement> =>
+  within(await getPanel()).findByRole('status');
+
+export const queryConnectionNote = async (): Promise<HTMLElement | null> =>
+  within(await getPanel()).queryByRole('status');

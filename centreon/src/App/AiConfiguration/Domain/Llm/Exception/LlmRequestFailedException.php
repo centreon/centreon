@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Domain\Llm\Exception;
 
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\Shared\Domain\Exception\ExpectedFailureInterface;
 
 /**
@@ -50,14 +51,24 @@ final class LlmRequestFailedException extends LlmException implements ExpectedFa
 
     /**
      * @param int $maxTokens the output token limit sent
+     * @param ReasoningModeEnum|null $reasoningMode how much the model was set to reason, if known
+     * @param bool $reasoningSettingSent whether a setting to turn its reasoning down was sent
      */
-    public static function fromEmptyAnswer(bool $truncated, int $maxTokens): self
-    {
+    public static function fromEmptyAnswer(
+        bool $truncated,
+        int $maxTokens,
+        ?ReasoningModeEnum $reasoningMode = null,
+        bool $reasoningSettingSent = true,
+    ): self {
         if ($truncated) {
             return new self(sprintf(
-                'The model used its whole budget of %d tokens without writing an answer, probably reasoning. '
-                . 'Turn reasoning down for this model, or choose another model.',
-                $maxTokens
+                'The model used its whole budget of %d tokens without writing an answer, probably reasoning. %s',
+                $maxTokens,
+                match (true) {
+                    $reasoningMode !== ReasoningModeEnum::Minimal => 'Turn reasoning down for this model, or choose another model.',
+                    $reasoningSettingSent => 'It reasons even at its lowest setting: choose another model.',
+                    default => 'It accepts no setting that turns its reasoning down: choose another model.',
+                }
             ));
         }
 

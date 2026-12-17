@@ -21,6 +21,11 @@ export const labelDefaultModelPlaceholder =
 export const labelFastModel = 'Fast model';
 export const labelFastModelPlaceholder =
   'e.g. claude-haiku-5-5, mistral-small-latest, gpt-6-luna — defaults to the default model';
+export const labelReasoning = 'Reasoning';
+export const labelReasoningMinimal = 'As little as the model allows';
+export const labelReasoningModelDefault = 'Model default';
+export const labelReasoningHint =
+  'Reasoning makes answers slower and costlier, and can use up the answer budget. Keep it minimal unless the model needs it.';
 export const labelDescription = 'Description';
 export const labelEnabled = 'Enabled';
 
@@ -61,6 +66,20 @@ export const labelTestingConnection = 'Testing connection…';
 export const labelConnectionSucceeded = 'Connection successful';
 export const labelConnectionSucceededWithModel =
   'Connection successful ({{model}})';
+export const labelConnectionSucceededWithReasoning =
+  'Connection successful (reasoning: {{reasoning}})';
+export const labelConnectionSucceededWithModelAndReasoning =
+  'Connection successful ({{model}}, reasoning: {{reasoning}})';
+export const labelConnectionWarningNoReasoningSetting =
+  'The model accepts no setting that turns its reasoning down: if it reasons, it does as much as by default.';
+export const labelConnectionWarningBudgetUsed =
+  'The model used its whole answer budget without writing anything, most likely reasoning: the AI features may get no answer from it.';
+export const labelConnectionWarningEmptyAnswer =
+  'The model answered with nothing: the AI features may get no answer from it. Try again, or choose another model.';
+export const labelConnectionWarningRefused =
+  'The provider refused to answer: {{reason}}. The AI features would fail the same way: check its content filter, or choose another model.';
+export const labelConnectionWarningUnknown =
+  'The test reported something this page does not know: reload the page.';
 export const labelConnectionFailed = 'Connection failed';
 export const labelTestConnectionHint =
   'Sends a minimal request to the provider (billed by the provider, not counted toward the spend limit)';

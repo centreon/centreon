@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Application\Command;
 
+use App\AiConfiguration\Application\Command\ConnectionTestWarningEnum;
 use App\AiConfiguration\Application\Command\TestAiProviderCommand;
 use App\AiConfiguration\Application\Command\TestAiProviderCommandHandler;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
@@ -37,6 +38,7 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\Shared\Application\Command\NonTransactionalCommand;
 use PHPUnit\Framework\TestCase;
@@ -79,6 +81,32 @@ final class TestAiProviderCommandHandlerTest extends TestCase
         self::assertTrue($result->success);
         self::assertSame('claude-sonnet-4-6', $result->model);
         self::assertNull($result->message);
+        self::assertNull($result->reasoning);
+    }
+
+    public function testTheReasoningSettingSentIsReported(): void
+    {
+        $client = new FakeLlmClient(
+            response: new LlmResponse('pong', 'claude-sonnet-4-6', new LlmUsage(12, 2), reasoning: 'thinking: disabled')
+        );
+        $handler = new TestAiProviderCommandHandler($this->repository, new FakeLlmClientFactory($client));
+
+        $result = $handler(new TestAiProviderCommand($this->aiProvider->id()));
+
+        self::assertSame('thinking: disabled', $result->reasoning);
+    }
+
+    public function testASuccessfulTestWarnsWhenTheModelAcceptsNoReasoningSetting(): void
+    {
+        $client = new FakeLlmClient(
+            response: new LlmResponse('pong', 'a-model', new LlmUsage(12, 2), reasoningMode: ReasoningModeEnum::Minimal)
+        );
+        $handler = new TestAiProviderCommandHandler($this->repository, new FakeLlmClientFactory($client));
+
+        $result = $handler(new TestAiProviderCommand($this->aiProvider->id()));
+
+        self::assertTrue($result->success);
+        self::assertSame(ConnectionTestWarningEnum::NoReasoningSetting, $result->warning);
     }
 
     public function testModelOverrideIsForwardedToTheClient(): void

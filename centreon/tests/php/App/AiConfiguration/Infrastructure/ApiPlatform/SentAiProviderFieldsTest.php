@@ -77,9 +77,10 @@ final class SentAiProviderFieldsTest extends TestCase
         ];
 
         yield 'camelCase keys are sent too' => [
-            ['endpointUrl' => 'https://x.example.com', 'apiToken' => 't', 'isActivated' => true],
+            ['endpointUrl' => 'https://x.example.com', 'apiToken' => 't', 'isActivated' => true, 'defaultModelReasoning' => 'default'],
             [
                 UpdatableAiProviderFieldEnum::EndpointUrl,
+                UpdatableAiProviderFieldEnum::DefaultModelReasoning,
                 UpdatableAiProviderFieldEnum::IsActivated,
             ],
         ];
@@ -104,11 +105,13 @@ final class SentAiProviderFieldsTest extends TestCase
         ];
 
         yield 'the models and endpoint' => [
-            ['endpoint_url' => 'https://x.example.com', 'default_model' => 'a', 'fast_model' => 'b'],
+            ['endpoint_url' => 'https://x.example.com', 'default_model' => 'a', 'fast_model' => 'b', 'default_model_reasoning' => 'default', 'fast_model_reasoning' => 'default'],
             [
                 UpdatableAiProviderFieldEnum::EndpointUrl,
                 UpdatableAiProviderFieldEnum::DefaultModel,
                 UpdatableAiProviderFieldEnum::FastModel,
+                UpdatableAiProviderFieldEnum::DefaultModelReasoning,
+                UpdatableAiProviderFieldEnum::FastModelReasoning,
             ],
         ];
     }

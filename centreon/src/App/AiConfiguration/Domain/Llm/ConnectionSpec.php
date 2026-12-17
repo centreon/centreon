@@ -27,6 +27,7 @@ use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
 
@@ -40,6 +41,7 @@ final readonly class ConnectionSpec
 
     /**
      * @param ModelName|null $model the model to address, if the check sends a request to one
+     * @param ReasoningModeEnum $modelReasoning how much that model may reason
      *
      * @throws InvalidAiProviderConfigurationException when the endpoint is not acceptable for the type
      */
@@ -50,6 +52,7 @@ final readonly class ConnectionSpec
         #[Sensitive]
         public ?StoredApiToken $apiToken,
         public ?ModelName $model = null,
+        public ReasoningModeEnum $modelReasoning = ReasoningModeEnum::Minimal,
     ) {
         // the same rule as for a saved provider: a curated provider is only
         // reached at its official endpoint

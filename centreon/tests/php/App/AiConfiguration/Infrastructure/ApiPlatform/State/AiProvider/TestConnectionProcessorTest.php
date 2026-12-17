@@ -26,6 +26,7 @@ namespace Tests\App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
 use App\AiConfiguration\Domain\Llm\LlmUsage;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeLlmClient;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeLlmClientFactory;
 
@@ -104,27 +105,70 @@ final class TestConnectionProcessorTest extends AiProviderApiTestCase
         self::assertNotEmpty($result['message']);
     }
 
-    public function testASuccessfulTestReportsTheModel(): void
+    public function testTheReasoningSettingOfTheModelIsAccepted(): void
     {
-        self::getContainer()->set(LlmClientFactoryInterface::class, new FakeLlmClientFactory(new FakeLlmClient(
-            new LlmResponse('pong', 'a-model', new LlmUsage(1, 1))
-        )));
+        $this->login();
+
+        // no service listens on port 1: the test fails, and so sends no setting
+        $response = $this->request('POST', self::TEST_ENDPOINT, [
+            'json' => [
+                'type' => 'openai_compatible',
+                'default_model' => 'a-model',
+                'default_model_reasoning' => 'default',
+                'api_token' => 'a-token',
+                'endpoint_url' => 'http://127.0.0.1:1',
+            ],
+        ]);
+
+        self::assertResponseStatusCodeSame(200);
+        /** @var array{success: bool, reasoning?: string|null} $result */
+        $result = $response->toArray();
+        self::assertFalse($result['success']);
+        self::assertNull($result['reasoning'] ?? null);
+    }
+
+    public function testASuccessfulTestSendsTheChosenSettingAndReportsTheOneApplied(): void
+    {
+        $factory = new FakeLlmClientFactory(new FakeLlmClient(
+            // the whole budget used without an answer: still a working connection
+            new LlmResponse('', 'a-model', new LlmUsage(1, 16), truncated: true, reasoning: 'reasoning_effort: low')
+        ));
+        self::getContainer()->set(LlmClientFactoryInterface::class, $factory);
         $this->login();
 
         $response = $this->request('POST', self::TEST_ENDPOINT, [
             'json' => [
                 'type' => 'openai_compatible',
                 'default_model' => 'a-model',
+                'default_model_reasoning' => 'default',
                 'api_token' => 'a-token',
                 'endpoint_url' => 'https://llm.example.com/v1',
             ],
         ]);
 
         self::assertResponseStatusCodeSame(200);
-        /** @var array{success: bool, model: string|null} $result */
+        self::assertSame(ReasoningModeEnum::Default, $factory->lastConnectionSpec?->modelReasoning);
+        /** @var array{success: bool, reasoning?: string|null, warning?: string|null} $result */
         $result = $response->toArray();
         self::assertTrue($result['success']);
-        self::assertSame('a-model', $result['model']);
+        self::assertSame('reasoning_effort: low', $result['reasoning'] ?? null);
+        self::assertSame('budget_used_without_answer', $result['warning'] ?? null);
+    }
+
+    public function testAnUnknownReasoningSettingIsRejected(): void
+    {
+        $this->login();
+
+        $response = $this->request('POST', self::TEST_ENDPOINT, [
+            'json' => [
+                'type' => 'anthropic',
+                'default_model' => 'a-model',
+                'default_model_reasoning' => 'high',
+                'api_token' => 'a-token',
+            ],
+        ]);
+
+        self::assertSame(422, $response->getStatusCode());
     }
 
     public function testUnknownTypeReturns422(): void

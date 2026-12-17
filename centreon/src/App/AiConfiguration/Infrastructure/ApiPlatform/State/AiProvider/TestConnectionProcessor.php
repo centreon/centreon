@@ -32,6 +32,7 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Infrastructure\AiFeatureAvailability;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\TestAiProviderOutput;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\TestConnectionInput;
@@ -71,6 +72,7 @@ final readonly class TestConnectionProcessor implements ProcessorInterface
             endpointUrl: $endpointUrl,
             apiToken: $typedToken,
             id: $data->providerId !== null ? new AiProviderId($data->providerId) : null,
+            modelReasoning: ReasoningModeEnum::from($data->defaultModelReasoning),
         ));
         Assert::isInstanceOf($result, TestAiProviderResult::class);
 
@@ -78,6 +80,8 @@ final readonly class TestConnectionProcessor implements ProcessorInterface
             success: $result->success,
             message: $result->message,
             model: $result->model,
+            reasoning: $result->reasoning,
+            warning: $result->warning?->value,
         );
     }
 }
