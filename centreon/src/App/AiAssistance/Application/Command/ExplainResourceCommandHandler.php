@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\AiAssistance\Application\Command;
 
+use App\AiAssistance\Domain\CheckCommandSummary;
 use App\AiConfiguration\Domain\Llm\AiFeatureEnum;
 use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
@@ -111,8 +112,11 @@ final readonly class ExplainResourceCommandHandler
         if ($command->tries !== null) {
             $facts[] = sprintf('Check attempts: %s', $command->tries);
         }
-        if ($command->commandLine !== null) {
-            $facts[] = sprintf("Check command:\n%s", $command->commandLine);
+        $checkCommand = $command->commandLine !== null
+            ? CheckCommandSummary::fromCommandLine($command->commandLine)
+            : null;
+        if ($checkCommand !== null) {
+            $facts[] = sprintf("Check command (plugin and options, other values removed):\n%s", $checkCommand);
         }
         if ($command->information !== null) {
             $facts[] = sprintf("Check output:\n%s", $command->information);

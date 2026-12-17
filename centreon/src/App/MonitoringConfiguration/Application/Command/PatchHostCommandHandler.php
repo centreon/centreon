@@ -50,6 +50,7 @@ use App\MonitoringConfiguration\Domain\Event\HostTemplateServicesCleanupRequeste
 use App\MonitoringConfiguration\Domain\Event\HostVaultPurgeRequested;
 use App\MonitoringConfiguration\Domain\Exception\CheckArgumentsRequireACommandException;
 use App\MonitoringConfiguration\Domain\Exception\HostAlreadyExistsException;
+use App\MonitoringConfiguration\Domain\Exception\HostFieldsNotAvailableOnCloudException;
 use App\MonitoringConfiguration\Domain\Exception\HostNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\VaultWriteFailedException;
 use App\MonitoringConfiguration\Domain\Repository\CommandRepository;
@@ -65,6 +66,7 @@ use App\Shared\Domain\Vault\VaultKeyEnum;
 use App\Shared\Domain\Vault\VaultPathEnum;
 use App\Shared\Domain\VaultInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 #[AsCommandHandler]
 final readonly class PatchHostCommandHandler
@@ -82,6 +84,8 @@ final readonly class PatchHostCommandHandler
         private EventBus $eventBus,
         private LoggerInterface $logger,
         private AccessScopeResolver $accessScopes,
+        #[Autowire(env: 'bool:default::IS_CLOUD_PLATFORM')]
+        private bool $isCloudPlatform = false,
     ) {
     }
 
@@ -95,6 +99,7 @@ final readonly class PatchHostCommandHandler
     public function __invoke(PatchHostCommand $command): Host
     {
         $host = $this->getHost($command);
+        $this->assertAvailableOnThePlatform($command);
         // The references come before the name: a restricted actor must not be able to tell a duplicate
         // name from a resource they cannot access.
         $this->assertReferencesExist($command);
@@ -131,11 +136,31 @@ final readonly class PatchHostCommandHandler
             throw $exception;
         }
 
-        if ($command->deployServicesFromTemplates && count($updatedHost->templateIds) > 0) {
+        if ($this->deploysServicesFromTemplates($command) && count($updatedHost->templateIds) > 0) {
             $this->eventBus->fire(new HostServicesDeploymentRequested($updatedHost->id(), $command->actor));
         }
 
         return $updatedHost;
+    }
+
+    /**
+     * @throws HostFieldsNotAvailableOnCloudException
+     */
+    private function assertAvailableOnThePlatform(PatchHostCommand $command): void
+    {
+        if ($this->isCloudPlatform && ! $command->deployServicesFromTemplates instanceof NoValue) {
+            throw new HostFieldsNotAvailableOnCloudException(['createServicesLinkedToTemplates' => true]);
+        }
+    }
+
+    /**
+     * Cloud creates the services of the templates whenever the patch sends the templates, on-premise only when asked.
+     */
+    private function deploysServicesFromTemplates(PatchHostCommand $command): bool
+    {
+        return $this->isCloudPlatform
+            ? ! $command->templateIds instanceof NoValue
+            : $command->deployServicesFromTemplates === true;
     }
 
     private function getHost(PatchHostCommand $command): Host
