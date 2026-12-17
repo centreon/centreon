@@ -1,9 +1,9 @@
 import { Button } from '@centreon/ui/components';
 
-import { useQueryClient } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useReloadQueries } from '../hooks/useReloadQueries';
 import { labelRetry } from '../translatedLabels';
 
 interface Props {
@@ -18,18 +18,14 @@ interface Props {
 // to try again without reloading the page.
 const LoadFailure = ({ isFetching, label, queryKeys }: Props): ReactElement => {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
+  const reload = useReloadQueries(queryKeys);
 
   return (
     <div className="flex flex-col items-center gap-4 py-10" role="alert">
       <p className="m-0 text-base text-text-primary">{t(label)}</p>
       <Button
         disabled={isFetching}
-        onClick={() =>
-          queryKeys.forEach((queryKey) => {
-            queryClient.invalidateQueries({ queryKey: [queryKey] });
-          })
-        }
+        onClick={reload}
         size="small"
         variant="secondary"
       >
