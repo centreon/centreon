@@ -4,7 +4,12 @@ import {
   platformFeaturesAtom
 } from '@centreon/ui-context';
 
-import { interceptAPIRequest, Method } from '@test-setup/api';
+import {
+  getRequestCalls,
+  interceptAPIRequest,
+  Method,
+  waitForRequest
+} from '@test-setup/api';
 import { render } from '@test-setup/render';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -20,7 +25,10 @@ import { dashboardsEndpoint } from '../../api/endpoints';
 import { labelCreateADashboard, labelPlaylists } from '../../translatedLabels';
 import { DashboardsQuickAccessMenu } from '../DashboardLibrary/DashboardsQuickAccess/DashboardsQuickAccessMenu';
 import PlaylistsButton from './PlaylistsButton';
-import { playlistsRoute } from './usePlaylistsNavigation';
+import {
+  playlistsLicenseEndpoint,
+  playlistsRoute
+} from './usePlaylistsNavigation';
 
 const libraryRoute = '/home/dashboards/library';
 
@@ -38,6 +46,7 @@ interface InitializeProps {
   component: ReactElement;
   featureFlags?: Record<string, boolean>;
   allowedPage?: string;
+  isLicenseValid?: boolean;
   modules?: Array<FederatedModule>;
 }
 
@@ -45,8 +54,16 @@ const initialize = ({
   component,
   featureFlags = {},
   allowedPage = '/home/dashboards',
+  isLicenseValid = true,
   modules = [playlistsModule()]
 }: InitializeProps): void => {
+  interceptAPIRequest({
+    alias: 'getLicense',
+    method: Method.GET,
+    path: playlistsLicenseEndpoint,
+    response: { success: isLicenseValid }
+  });
+
   const store = createStore();
 
   store.set(federatedModulesAtom, modules);
@@ -85,7 +102,14 @@ describe('Dashboards library playlists button', () => {
   it('opens the playlists when the playlists page is available', async () => {
     initialize({ component: <PlaylistsButton /> });
 
-    const button = screen.getByRole('button', { name: labelPlaylists });
+    const button = await screen.findByRole('button', { name: labelPlaylists });
+
+    // The licence of the extension serving the page is checked.
+    expect(
+      getRequestCalls('getLicense')[0].request.url.searchParams.get(
+        'productName'
+      )
+    ).toBe('epp');
 
     // Framed like the dashboard header buttons.
     expect(button.getBoundingClientRect().height).toBe(32);
@@ -98,6 +122,20 @@ describe('Dashboards library playlists button', () => {
 
   it('is hidden when no installed module serves the playlists page', () => {
     initialize({ component: <PlaylistsButton />, modules: [] });
+
+    expect(
+      screen.queryByRole('button', { name: labelPlaylists })
+    ).not.toBeInTheDocument();
+    expect(getRequestCalls('getLicense')).toHaveLength(0);
+  });
+
+  it('is hidden when the licence of the playlists extension is not valid', async () => {
+    initialize({ component: <PlaylistsButton />, isLicenseValid: false });
+
+    await waitForRequest('@getLicense');
+
+    // The response applied, the button would have shown by now.
+    await new Promise((resolve) => setTimeout(resolve, 100));
 
     expect(
       screen.queryByRole('button', { name: labelPlaylists })
@@ -116,14 +154,16 @@ describe('Dashboards library playlists button', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('is displayed when the feature flag of the playlists page is on', () => {
+  it('is displayed when the feature flag of the playlists page is on', async () => {
     initialize({
       component: <PlaylistsButton />,
       featureFlags: { playlists: true },
       modules: [playlistsModule('playlists')]
     });
 
-    expect(screen.getByRole('button', { name: labelPlaylists })).toBeVisible();
+    expect(
+      await screen.findByRole('button', { name: labelPlaylists })
+    ).toBeVisible();
   });
 
   it('is hidden when only a page whose path starts the same is allowed', () => {
