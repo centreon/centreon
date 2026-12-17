@@ -67,6 +67,7 @@ use App\MonitoringConfiguration\Domain\Exception\CircularHostRelationException;
 use App\MonitoringConfiguration\Domain\Exception\ContactGroupNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\ExclusiveNotificationOptionException;
 use App\MonitoringConfiguration\Domain\Exception\HostCategoryNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\HostFieldsNotAvailableOnCloudException;
 use App\MonitoringConfiguration\Domain\Exception\HostGroupNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\HostNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\HostTemplateNotFoundException;
@@ -132,6 +133,9 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
 
     private PatchHostCommandHandler $handler;
 
+    /** @var \Closure(bool): PatchHostCommandHandler */
+    private \Closure $handlerOnPlatform;
+
     protected function setUp(): void
     {
         $this->repository = new FakeHostRepository();
@@ -150,7 +154,7 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         $commandRepository = new FakeCommandRepository();
         $logger = new LoggerSpy();
 
-        $this->handler = new PatchHostCommandHandler(
+        $this->handlerOnPlatform = fn (bool $isCloudPlatform): PatchHostCommandHandler => new PatchHostCommandHandler(
             $this->repository,
             $commandRepository,
             new HostReferencesChecker(
@@ -188,7 +192,9 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
             $this->eventBus,
             $logger,
             new AccessScopeResolver($this->resourceAccessRepository),
+            isCloudPlatform: $isCloudPlatform,
         );
+        $this->handler = ($this->handlerOnPlatform)(false);
 
         foreach ([1, 2, 3] as $id) {
             $this->hostGroupRepository->hostGroups[$id] = new HostGroup(new HostGroupId($id), new HostGroupName('group-' . $id));
@@ -722,6 +728,91 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         self::assertTrue($this->eventBus->shouldNotHaveDispatched(HostServicesDeploymentRequested::class));
     }
 
+    public function testOnPremiseSendingTheTemplatesDoesNotCreateTheirServices(): void
+    {
+        $this->seedHost(templateIds: [1]);
+
+        ($this->handler)($this->command(templateIds: ListChange::add([new HostTemplateId(2)])));
+        ($this->handler)($this->command(templateIds: ListChange::add([new HostTemplateId(3)]), deployServicesFromTemplates: false));
+
+        self::assertTrue($this->eventBus->shouldNotHaveDispatched(HostServicesDeploymentRequested::class));
+    }
+
+    /**
+     * @param ListChange<HostTemplateId> $templateIds
+     */
+    #[DataProvider('provideTemplateChanges')]
+    public function testOnCloudSendingTheTemplatesCreatesTheirServices(ListChange $templateIds): void
+    {
+        $this->seedHost(templateIds: [1, 2]);
+        $this->handler = ($this->handlerOnPlatform)(true);
+
+        ($this->handler)($this->command(templateIds: $templateIds));
+
+        self::assertTrue($this->eventBus->shouldHaveDispatched(HostServicesDeploymentRequested::class, 1));
+    }
+
+    /**
+     * @return iterable<string, array{ListChange<HostTemplateId>}>
+     */
+    public static function provideTemplateChanges(): iterable
+    {
+        yield 'replaced' => [ListChange::replace([new HostTemplateId(3)])];
+
+        yield 'added' => [ListChange::add([new HostTemplateId(3)])];
+
+        yield 'removed' => [ListChange::remove([new HostTemplateId(1)])];
+
+        yield 'sent unchanged' => [ListChange::replace([new HostTemplateId(1), new HostTemplateId(2)])];
+    }
+
+    public function testOnCloudAPatchLeavingTheTemplatesOutCreatesNoService(): void
+    {
+        $this->seedHost(templateIds: [1]);
+        $this->handler = ($this->handlerOnPlatform)(true);
+
+        ($this->handler)($this->command(alias: new HostAlias('front')));
+
+        self::assertTrue($this->eventBus->shouldNotHaveDispatched(HostServicesDeploymentRequested::class));
+    }
+
+    public function testOnCloudRemovingEveryTemplateCreatesNoService(): void
+    {
+        $this->seedHost(templateIds: [1]);
+        $this->handler = ($this->handlerOnPlatform)(true);
+
+        ($this->handler)($this->command(templateIds: ListChange::replace([])));
+
+        self::assertTrue($this->eventBus->shouldNotHaveDispatched(HostServicesDeploymentRequested::class));
+    }
+
+    #[DataProvider('provideFlagValues')]
+    public function testOnCloudTheServicesFlagIsRefusedBeforeAnythingIsSaved(bool $value): void
+    {
+        $this->seedHost(templateIds: [1]);
+        $this->handler = ($this->handlerOnPlatform)(true);
+
+        try {
+            ($this->handler)($this->command(templateIds: ListChange::add([new HostTemplateId(2)]), deployServicesFromTemplates: $value));
+            self::fail('The flag must be refused on Cloud.');
+        } catch (HostFieldsNotAvailableOnCloudException $exception) {
+            self::assertSame(['createServicesLinkedToTemplates' => true], $exception->criteria);
+        }
+
+        self::assertSame([], $this->repository->relationsReplacedHosts);
+        self::assertSame([], $this->eventBus->getDispatchedEventClasses());
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function provideFlagValues(): iterable
+    {
+        yield 'asked' => [true];
+
+        yield 'declined' => [false];
+    }
+
     public function testItKeepsTemplatesTheLicenseNoLongerAllows(): void
     {
         $this->seedHost(templateIds: [1, 2]);
@@ -816,7 +907,7 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         NoValue|ListChange $contactGroupIds = new NoValue(),
         NoValue|NotificationsChanges $notifications = new NoValue(),
         NoValue|HostAlias $alias = new NoValue(),
-        bool $deployServicesFromTemplates = false,
+        NoValue|bool $deployServicesFromTemplates = new NoValue(),
         ActingUser $actor = new ActingUser(new UserId(1), unrestrictedResourceAccess: true),
     ): PatchHostCommand {
         return new PatchHostCommand(

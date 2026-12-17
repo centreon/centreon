@@ -57,10 +57,11 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
 
     protected function setUp(): void
     {
-        /** @var DbalAiProviderRepository $repository */
-        $repository = self::getContainer()->get(DbalAiProviderRepository::class);
+        /** @var Connection $connection */
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
 
-        $this->repository = $repository;
+        // built here: nothing uses the service until a later feature, so the container drops it
+        $this->repository = new DbalAiProviderRepository($connection, new AiProviderTransformer(), new MockClock());
     }
 
     public function testAddAndGetById(): void
@@ -99,9 +100,7 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
         /** @var Connection $connection */
         $connection = self::getContainer()->get('doctrine.dbal.default_connection');
         $logged = DriverManager::getConnection($connection->getParams(), $configuration);
-        /** @var AiProviderTransformer $transformer */
-        $transformer = self::getContainer()->get(AiProviderTransformer::class);
-        $repository = new DbalAiProviderRepository($logged, $transformer, new MockClock());
+        $repository = new DbalAiProviderRepository($logged, new AiProviderTransformer(), new MockClock());
 
         $repository->findActivated();
         $repository->findActivatedForUpdate();
