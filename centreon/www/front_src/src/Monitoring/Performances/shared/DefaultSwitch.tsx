@@ -30,7 +30,7 @@ const DefaultSwitch = ({
 
   const { values, setFieldValue } = useFormikContext<FormikValues>();
 
-  const typedValue = useRef('');
+  const typedValueRef = useRef('');
 
   const isLocked = !!values.wasDefault;
   const disabled = isLocked || (getDisabled?.(values) ?? false);
@@ -43,13 +43,13 @@ const DefaultSwitch = ({
     }
 
     if (event.target.checked) {
-      typedValue.current = (values[clearedField] as string) ?? '';
+      typedValueRef.current = (values[clearedField] as string) ?? '';
       setFieldValue(clearedField, '');
 
       return;
     }
 
-    setFieldValue(clearedField, typedValue.current);
+    setFieldValue(clearedField, typedValueRef.current);
   };
 
   return (
