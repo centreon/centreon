@@ -1,4 +1,7 @@
-import { TestQueryProvider } from '@centreon/ui';
+import {
+  TestQueryProvider,
+  useFullscreen as useAppFullscreen
+} from '@centreon/ui';
 
 import { rs } from '@rstest/core';
 import { interceptAPIRequest, Method } from '@test-setup/api';
@@ -19,6 +22,7 @@ import { labelMoreActions, labelRefresh } from '../translatedLabels';
 import { useFullscreen } from './useFullscreen';
 
 const labelToggle = 'Toggle fullscreen';
+const labelAppToggle = 'Toggle app fullscreen';
 
 // The Fullscreen API is shared by the whole browser and needs a real user
 // gesture: it is faked, with the same contract.
@@ -46,6 +50,17 @@ const fakeFullscreenApi = (): void => {
   });
   rs.spyOn(Document.prototype, 'exitFullscreen').mockImplementation(() =>
     changeFullscreenElement(null)
+  );
+};
+
+// Enters fullscreen as the F key of the app does.
+const AppFullscreenButton = (): JSX.Element => {
+  const { toggleFullscreen } = useAppFullscreen();
+
+  return (
+    <button onClick={() => toggleFullscreen(document.body)} type="button">
+      {labelAppToggle}
+    </button>
   );
 };
 
@@ -109,6 +124,7 @@ const initialize = (): { unmount: () => void } => {
     <TestQueryProvider>
       <Provider store={store}>
         <MemoryRouter>
+          <AppFullscreenButton />
           <Header />
         </MemoryRouter>
       </Provider>
@@ -197,8 +213,24 @@ describe('Dashboard fullscreen', () => {
     const { unmount } = initialize();
 
     // Entered elsewhere in the app, with the F key for instance.
-    await act(() => document.body.requestFullscreen());
+    await userEvent.click(screen.getByText(labelAppToggle));
+    await expectFullscreen(true);
+
+    unmount();
+
+    expect(document.fullscreenElement).toBe(document.body);
+  });
+
+  it('keeps a fullscreen entered with the F key after its own was left with Escape', async () => {
+    const { unmount } = initialize();
+
+    await userEvent.click(screen.getByText(labelToggle));
+    await expectFullscreen(true);
+    await act(() => changeFullscreenElement(null));
     await expectFullscreen(false);
+
+    await userEvent.click(screen.getByText(labelAppToggle));
+    await expectFullscreen(true);
 
     unmount();
 

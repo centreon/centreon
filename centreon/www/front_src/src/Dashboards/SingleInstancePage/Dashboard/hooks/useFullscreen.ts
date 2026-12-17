@@ -23,9 +23,11 @@ export const useFullscreen = (): UseFullscreenState => {
   exitFullscreenRef.current = exitFullscreen;
 
   useEffect(() => {
-    // Escape leaves fullscreen without going through the toggle.
+    // Escape leaves fullscreen without going through the toggle. The
+    // fullscreen the dashboard entered is over: a later one is not its own.
     const onFullscreenChange = (): void => {
       if (!document.fullscreenElement) {
+        hasEnteredFullscreenRef.current = false;
         resetVariables();
       }
     };
