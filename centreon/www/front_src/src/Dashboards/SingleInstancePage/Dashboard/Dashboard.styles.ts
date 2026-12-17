@@ -40,21 +40,24 @@ export const useDashboardStyles = makeStyles()((theme) => ({
     justifyContent: 'center'
   },
   headerActionsRow: {
+    // In fullscreen, out of the way of the widgets until hovered or focused.
+    // Kept visible while editing and on devices that cannot hover, such as
+    // touch screens.
+    '@media (hover: hover) and (pointer: fine)': {
+      '&[data-fullscreen="true"][data-editing="false"]:not(:hover):not(:focus-within)':
+        {
+          opacity: 0
+        }
+    },
     '& > span': {
       display: 'flex',
       gap: theme.spacing(1.5)
     },
-    '&[data-fullscreen="true"]': {
-      '&:hover, &:focus-within': {
-        opacity: 1
-      },
-      opacity: 0,
-      transition: theme.transitions.create('opacity')
-    },
     alignItems: 'center',
     display: 'flex',
     gap: theme.spacing(1.5),
-    justifyContent: 'flex-end'
+    justifyContent: 'flex-end',
+    transition: theme.transitions.create('opacity')
   },
   // Separated from the content by the page divider, 8px below the content
   // as the header has 8px above it.

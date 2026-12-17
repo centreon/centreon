@@ -148,6 +148,7 @@ const Dashboard = (): ReactElement => {
           </div>
           <div
             className={classes.headerActionsRow}
+            data-editing={isEditing}
             data-fullscreen={isFullscreen}
           >
             <span>
@@ -194,7 +195,8 @@ const Dashboard = (): ReactElement => {
                   </MuiIconButton>
                 </>
               )}
-              {!isEditing && (
+              {/* Fullscreen can always be left, even while editing. */}
+              {(!isEditing || isFullscreen) && (
                 <MuiIconButton
                   aria-label={t(
                     isFullscreen ? labelExitFullscreen : labelEnterFullscreen
