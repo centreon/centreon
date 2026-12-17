@@ -58,4 +58,7 @@ enum MediaConflictEnum: int
 
     /** Another write moved the image while this one was starting: reloading and trying again is enough. */
     case ImageMovedMeanwhile = 40909;
+
+    /** Legacy linked the image to several folders: it cannot be renamed, nor moved into one of them. */
+    case ImageSharedByFolders = 40910;
 }

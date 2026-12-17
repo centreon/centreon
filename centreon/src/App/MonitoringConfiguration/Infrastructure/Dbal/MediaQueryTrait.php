@@ -97,6 +97,36 @@ trait MediaQueryTrait
     }
 
     /**
+     * Deletes those of the media that no folder links any more.
+     *
+     * @param list<int> $ids
+     */
+    private static function deleteUnlinkedMedia(Connection $connection, array $ids): void
+    {
+        if ($ids === []) {
+            return;
+        }
+
+        $qb = $connection->createQueryBuilder();
+        $qb->select('DISTINCT rel.img_img_id')
+            ->from(DbalMediaRepository::DIR_RELATION_TABLE_NAME, 'rel')
+            ->where($qb->expr()->in('rel.img_img_id', $qb->createNamedParameter($ids, ArrayParameterType::INTEGER)));
+        /** @var list<int|string> $linkedIds */
+        $linkedIds = $qb->executeQuery()->fetchFirstColumn();
+        $linked = array_map(intval(...), $linkedIds);
+        $unlinked = array_values(array_diff($ids, $linked));
+        if ($unlinked === []) {
+            return;
+        }
+
+        $delete = $connection->createQueryBuilder();
+        $delete->delete(DbalMediaRepository::TABLE_NAME)
+            ->where($delete->expr()->in('img_id', ':ids'))
+            ->setParameter('ids', $unlinked, ArrayParameterType::INTEGER);
+        $delete->executeStatement();
+    }
+
+    /**
      * A LIKE pattern matching the value anywhere, its wildcards taken literally.
      */
     private static function containing(string $value): string

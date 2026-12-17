@@ -258,7 +258,7 @@ use App\Shared\Infrastructure\ApiPlatform\SameOriginRequestListener;
                     401 => new Model\Response('Authentication required'),
                     403 => new Model\Response('You are not allowed to update images'),
                     404 => new Model\Response('Image not found'),
-                    409 => new Model\Response('Code 40901: the target folder already holds an image of that name. Code 40903: the image is stored under a name holding a path, it can only be commented or deleted. Code 40905: the file of the image is missing from disk. Code 40906: the directory of the target folder is a link that leads to no reachable directory. Code 40909: another request moved the image meanwhile, reload and try again'),
+                    409 => new Model\Response('Code 40901: the target folder already holds an image of that name. Code 40903: the image is stored under a name holding a path, it can only be commented or deleted. Code 40905: the file of the image is missing from disk. Code 40906: the directory of the target folder is a link that leads to no reachable directory. Code 40909: another request moved the image meanwhile, reload and try again. Code 40910: the image is linked to several folders, so it cannot be renamed, nor moved into another of its folders'),
                     415 => new Model\Response('The body is not sent as application/merge-patch+json'),
                     422 => new Model\Response('Invalid input'),
                 ],

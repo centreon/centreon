@@ -380,10 +380,10 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         self::assertInstanceOf(Media::class, $media);
 
         $media->changeComment('kept name');
-        $this->repository->update($media);
+        $this->repository->update($media, $media->directoryId);
         $keptName = $this->mediaRow($imgId)['img_name'] ?? null;
         $media->rename(new MediaName("Logo-{$this->tag}.png"));
-        $this->repository->update($media);
+        $this->repository->update($media, $media->directoryId);
 
         self::assertSame('Company logo', $keptName);
         self::assertSame(["Logo-{$this->tag}", "Logo-{$this->tag}.png"], [$this->mediaRow($imgId)['img_name'] ?? null, $this->mediaRow($imgId)['img_path'] ?? null]);
@@ -418,7 +418,7 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         $media->moveTo(new MediaFolder(new MediaDirectoryId($targetDirId), new MediaDirectory("target-{$this->tag}")));
         $media->changeComment(null);
 
-        $this->repository->update($media);
+        $this->repository->update($media, new MediaDirectoryId($this->defaultDirId));
 
         self::assertSame(
             ['img_name' => "after-{$this->tag}", 'img_path' => "after-{$this->tag}.png", 'img_comment' => null, 'dir_dir_parent_id' => $targetDirId],
@@ -433,11 +433,45 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         $hostId = (int) $this->connection->lastInsertId();
         $this->connection->insert('extended_host_information', ['host_host_id' => $hostId, 'ehi_icon_image' => $imgId]);
 
-        $this->repository->delete(new MediaId($imgId));
+        $this->repository->delete(new MediaId($imgId), new MediaDirectoryId($this->defaultDirId));
 
         self::assertNull($this->mediaRow($imgId));
         self::assertSame('0', $this->fetchString('SELECT COUNT(*) FROM view_img_dir_relation WHERE img_img_id = ?', [$imgId]));
         self::assertNull($this->connection->fetchOne('SELECT ehi_icon_image FROM extended_host_information WHERE host_host_id = ?', [$hostId]));
+    }
+
+    public function testUpdateMovesOnlyTheLinkTheImageWasReadThroughAndACommentNoLink(): void
+    {
+        [$imgId, $otherDirId] = $this->insertImageLinkedToTwoFolders();
+        $this->connection->insert('view_img_dir', ['dir_name' => "target-{$this->tag}"]);
+        $targetDirId = (int) $this->connection->lastInsertId();
+        $media = $this->repository->findOneInUserFolders(new MediaId($imgId), TestActingUsers::unrestricted());
+        self::assertInstanceOf(Media::class, $media);
+
+        $media->changeComment('Brand');
+        $this->repository->update($media, $media->directoryId);
+        self::assertSame([$this->defaultDirId, $otherDirId], $this->linkedFolderIds($imgId));
+
+        $media->moveTo(new MediaFolder(new MediaDirectoryId($targetDirId), new MediaDirectory("target-{$this->tag}")));
+        $this->repository->update($media, new MediaDirectoryId($this->defaultDirId));
+
+        self::assertSame([$otherDirId, $targetDirId], $this->linkedFolderIds($imgId));
+        self::assertSame('Brand', $this->mediaRow($imgId)['img_comment'] ?? null);
+    }
+
+    public function testDeleteRemovesTheLinkToTheFolderAndTheImageWithItsLastLink(): void
+    {
+        [$imgId, $otherDirId] = $this->insertImageLinkedToTwoFolders();
+
+        $this->repository->delete(new MediaId($imgId), new MediaDirectoryId($this->defaultDirId));
+
+        self::assertSame([$otherDirId], $this->linkedFolderIds($imgId));
+        self::assertNotFalse($this->connection->fetchOne('SELECT 1 FROM view_img WHERE img_id = ?', [$imgId]));
+
+        $this->repository->delete(new MediaId($imgId), new MediaDirectoryId($otherDirId));
+
+        self::assertSame([], $this->linkedFolderIds($imgId));
+        self::assertFalse($this->connection->fetchOne('SELECT 1 FROM view_img WHERE img_id = ?', [$imgId]));
     }
 
     public function testDeleteDanglingFolderLinksRemovesOnlyTheLinksToNothing(): void
@@ -617,5 +651,32 @@ final class DbalMediaRepositoryTest extends KernelTestCase
                 'dir_id' => $imageFolderId,
             ]);
         }
+    }
+
+    /**
+     * @return array{int, int} the image, linked to the default folder then to another one, and the other folder
+     */
+    private function insertImageLinkedToTwoFolders(): array
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => "other-{$this->tag}"]);
+        $otherDirId = (int) $this->connection->lastInsertId();
+        $imgId = $this->insertMedia("shared-{$this->tag}.png", $this->defaultDirId);
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $otherDirId, 'img_img_id' => $imgId]);
+
+        return [$imgId, $otherDirId];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function linkedFolderIds(int $imgId): array
+    {
+        /** @var list<int|string> $folderIds */
+        $folderIds = $this->connection->fetchFirstColumn('SELECT dir_dir_parent_id FROM view_img_dir_relation WHERE img_img_id = ? ORDER BY dir_dir_parent_id', [$imgId]);
+
+        $ids = array_map(intval(...), $folderIds);
+        sort($ids);
+
+        return $ids;
     }
 }

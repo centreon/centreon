@@ -89,9 +89,16 @@ interface MediaRepository
 
     public function add(Media $media): void;
 
-    public function update(Media $media): void;
+    /**
+     * Saves its name and comment, and moves its link to the folder it was read through, which legacy may have
+     * linked it to among others, to its current folder.
+     */
+    public function update(Media $media, MediaDirectoryId $fromFolderId): void;
 
-    public function delete(MediaId $id): void;
+    /**
+     * Removes its link to the folder, and the media once no folder links it.
+     */
+    public function delete(MediaId $id, MediaDirectoryId $folderId): void;
 
     /**
      * Removes the folder links whose media or folder no longer exists, which legacy deletions left behind.

@@ -147,7 +147,7 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
                 }
             }
         } catch (IOException $exception) {
-            throw new MediaStorageFailedException($failure, previous: $exception);
+            throw new MediaStorageFailedException($failure . $this->causeOf($exception), previous: $exception);
         }
     }
 
@@ -177,7 +177,7 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
             }
             $this->filesystem->rename($source, $target);
         } catch (IOException $exception) {
-            throw new MediaStorageFailedException($failure, previous: $exception);
+            throw new MediaStorageFailedException($failure . $this->causeOf($exception), previous: $exception);
         }
     }
 
@@ -201,7 +201,7 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
         try {
             $this->filesystem->remove($path);
         } catch (IOException $exception) {
-            throw new MediaStorageFailedException(sprintf('The file of the image "%s/%s" cannot be deleted.', $directory->value, $name->value), previous: $exception);
+            throw new MediaStorageFailedException(sprintf('The file of the image "%s/%s" cannot be deleted.', $directory->value, $name->value) . $this->causeOf($exception), previous: $exception);
         }
     }
 
@@ -216,7 +216,7 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
             $this->filesystem->mkdir($path, self::DIRECTORY_MODE);
             $this->filesystem->touch($path . '/' . self::INDEX_PAGE);
         } catch (IOException $exception) {
-            throw new MediaStorageFailedException(sprintf('The directory of the folder "%s" cannot be created.', $directory->value), previous: $exception);
+            throw new MediaStorageFailedException(sprintf('The directory of the folder "%s" cannot be created.', $directory->value) . $this->causeOf($exception), previous: $exception);
         }
     }
 
@@ -240,7 +240,7 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
         try {
             $this->filesystem->rename($sourcePath, $targetPath);
         } catch (IOException $exception) {
-            throw new MediaStorageFailedException(sprintf('The directory of the folder "%s" cannot be renamed to "%s".', $source->value, $target->value), previous: $exception);
+            throw new MediaStorageFailedException(sprintf('The directory of the folder "%s" cannot be renamed to "%s".', $source->value, $target->value) . $this->causeOf($exception), previous: $exception);
         }
     }
 
@@ -254,7 +254,7 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
         try {
             $this->filesystem->remove($path);
         } catch (IOException $exception) {
-            throw new MediaStorageFailedException(sprintf('The directory of the folder "%s" cannot be deleted.', $directory->value), previous: $exception);
+            throw new MediaStorageFailedException(sprintf('The directory of the folder "%s" cannot be deleted.', $directory->value) . $this->causeOf($exception), previous: $exception);
         }
     }
 
@@ -322,6 +322,17 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
         $free = disk_free_space($this->rootPath);
 
         return $free === false ? null : (int) $free;
+    }
+
+    /**
+     * The reason the file system gave, its paths told relative to the media root; nothing when it names another
+     * place on the server.
+     */
+    private function causeOf(IOException $exception): string
+    {
+        $cause = str_replace($this->rootPath . '/', '', $exception->getMessage());
+
+        return preg_match('#(^|[\s"\'(,])/#', $cause) === 1 ? '' : " {$cause}";
     }
 
     private function directoryPath(MediaDirectory $directory): string

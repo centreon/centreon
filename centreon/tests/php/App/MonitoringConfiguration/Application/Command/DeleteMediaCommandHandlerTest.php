@@ -80,6 +80,20 @@ final class DeleteMediaCommandHandlerTest extends TestCase
         self::assertSame(['db:delete:40', 'disk:delete:logos/logo.png'], $this->journal->entries);
     }
 
+    public function testAnImageLinkedToSeveralFoldersLosesOnlyTheLinkItWasReachedThroughAndItsFile(): void
+    {
+        $this->store(40, 'logos');
+        $this->mediaRepository->extraLinks[40] = [9];
+        $this->storage->addFile('logos', 'logo.png', 'bytes');
+        $this->storage->addFile('icons', 'logo.png', 'other bytes');
+
+        ($this->handler)(new DeleteMediaCommand(new MediaId(40), TestActingUsers::restricted(7)));
+
+        self::assertSame([], $this->mediaRepository->deleted, 'The image stays in its other folder.');
+        self::assertSame(['icons/logo.png' => 'other bytes'], $this->storage->files);
+        self::assertSame(['db:unlink:40/3', 'disk:delete:logos/logo.png'], $this->journal->entries);
+    }
+
     public function testItLocksTheFolderOfTheImageBeforeReadingIt(): void
     {
         $this->store(40, 'logos');

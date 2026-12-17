@@ -106,7 +106,7 @@ interface MediaFolderRepository
     public function update(MediaFolder $folder): void;
 
     /**
-     * Deletes the folder with every media it holds.
+     * Deletes the folder with every media it holds, but those legacy also linked to another folder.
      */
     public function delete(MediaDirectoryId $id): void;
 }

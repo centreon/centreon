@@ -27,7 +27,14 @@ use Adaptation\Database\Connection\Adapter\Dbal\DbalConnectionAdapter;
 use Adaptation\Database\Connection\ConnectionInterface;
 use Adaptation\Database\Connection\Model\ConnectionConfig;
 use Adaptation\Log\LoggerUpgrade;
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver;
+use Doctrine\DBAL\Driver\Connection as DriverConnection;
+use Doctrine\DBAL\Driver\Middleware;
+use Doctrine\DBAL\Driver\Middleware\AbstractConnectionMiddleware;
+use Doctrine\DBAL\Driver\Middleware\AbstractDriverMiddleware;
+use Doctrine\DBAL\Driver\Statement;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -51,15 +58,7 @@ final class UpdateNextImagesMenuIntegrationTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->connection = DriverManager::getConnection([
-            'driver' => 'pdo_mysql',
-            'host' => self::env('hostCentreon'),
-            'port' => (int) self::env('port'),
-            'user' => self::env('user'),
-            'password' => self::env('password'),
-            'dbname' => self::env('db'),
-            'charset' => 'utf8mb4',
-        ]);
+        $this->connection = self::connect();
         $this->connection->beginTransaction();
 
         $spy = new class ($this->logs) extends AbstractLogger {
@@ -212,6 +211,10 @@ final class UpdateNextImagesMenuIntegrationTest extends TestCase
         $this->runUpgrade();
 
         self::assertSame('0', $this->connection->fetchOne('SELECT topology_show FROM topology WHERE topology_page = 511'));
+        self::assertContains(
+            'The Images menu (page 50102) is missing: Administration > Images (page 511) was created hidden, as on any remote server',
+            $this->logs,
+        );
     }
 
     public function testItWarnsAboutTheImageFoldersOfUnsupportedNames(): void
@@ -228,6 +231,31 @@ final class UpdateNextImagesMenuIntegrationTest extends TestCase
         self::assertMatchesRegularExpression('/dir_id: \[(.*, )?' . $unsupportedId . '(, .*)?\]/', $warnings[0]);
         self::assertDoesNotMatchRegularExpression('/[\[ ]' . $renamedId . '[,\]]/', $warnings[0], 'A folder whose directory is supported is shown under its directory name.');
         self::assertSame('cisco.v2', $this->connection->fetchOne('SELECT dir_alias FROM view_img_dir WHERE dir_id = ?', [$unsupportedId]));
+    }
+
+    public function testAFailedLookForUnsupportedFolderNamesIsAWarningAndTheUpgradeGoesOn(): void
+    {
+        $this->connection->rollBack();
+        $this->connection->close();
+        $this->connection = self::connectRefusingRegexp();
+        $this->connection->beginTransaction();
+        $this->restoreTheMenuAsBeforeTheUpgrade();
+
+        $this->runUpgrade();
+
+        self::assertContains('Unable to look for the image folders of unsupported names: skipped', $this->logs);
+        self::assertSame(511, $this->imagesMenu()['topology_page'], 'The other actions ran.');
+        self::assertContains('Upgrade script for version xx.xx.x completed', $this->logs);
+    }
+
+    public function testAMissingRemoteFlagCreatesAShownMenu(): void
+    {
+        $this->connection->delete('informations', ['`key`' => 'isRemote']);
+        $this->connection->delete('topology', ['topology_id' => self::IMAGES_TOPOLOGY_ID]);
+
+        $this->runUpgrade();
+
+        self::assertSame('1', $this->connection->fetchOne('SELECT topology_show FROM topology WHERE topology_page = 511'));
     }
 
     public function testItKeepsTheOrdersAnAdministratorChanged(): void
@@ -256,6 +284,48 @@ final class UpdateNextImagesMenuIntegrationTest extends TestCase
 
         self::assertTrue($this->mediaHeaderExists());
         self::assertContains('The Media group of Administration > Parameters still holds 1 menus: it is kept', $this->logs);
+    }
+
+    private static function connect(?Configuration $configuration = null): Connection
+    {
+        return DriverManager::getConnection([
+            'driver' => 'pdo_mysql',
+            'host' => self::env('hostCentreon'),
+            'port' => (int) self::env('port'),
+            'user' => self::env('user'),
+            'password' => self::env('password'),
+            'dbname' => self::env('db'),
+            'charset' => 'utf8mb4',
+        ], $configuration);
+    }
+
+    /**
+     * A connection whose REGEXP queries fail, as on a database whose regular expression library refuses the pattern.
+     */
+    private static function connectRefusingRegexp(): Connection
+    {
+        $middleware = new class () implements Middleware {
+            public function wrap(Driver $driver): Driver
+            {
+                return new class ($driver) extends AbstractDriverMiddleware {
+                    public function connect(#[\SensitiveParameter] array $params): DriverConnection
+                    {
+                        return new class (parent::connect($params)) extends AbstractConnectionMiddleware {
+                            public function prepare(string $sql): Statement
+                            {
+                                if (str_contains($sql, 'REGEXP')) {
+                                    throw new \RuntimeException('REGEXP refused');
+                                }
+
+                                return parent::prepare($sql);
+                            }
+                        };
+                    }
+                };
+            }
+        };
+
+        return self::connect((new Configuration())->setMiddlewares([$middleware]));
     }
 
     private function runUpgrade(): void

@@ -56,7 +56,8 @@ final readonly class DeleteMediaCommandHandler
             throw new MediaNotFoundException($command->id->value);
         }
 
-        $this->mediaRepository->delete($media->id());
+        // only the link it was reached through: legacy may have linked it to other folders, which keep it
+        $this->mediaRepository->delete($media->id(), $media->directoryId);
         $this->storage->delete($media->directory, $media->name);
     }
 }

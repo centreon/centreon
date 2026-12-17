@@ -84,7 +84,7 @@ final readonly class UploadMediaCommandHandler
 
             if ($command->comment !== null) {
                 $media->changeComment($command->comment);
-                $this->mediaRepository->update($media);
+                $this->mediaRepository->update($media, $media->directoryId);
             }
         } else {
             // A file nobody registered, left there by hand: it is not replaced unasked either.

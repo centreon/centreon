@@ -88,7 +88,7 @@ final readonly class SynchronizeMediaCommandHandler
             $registered[$media->directory->value][$media->name->value] = true;
             $directoryStates[$media->directory->value] ??= $this->storage->inspectDirectory($media->directory);
             if ($this->isGone($media, $directoryStates[$media->directory->value])) {
-                $this->mediaRepository->delete($media->id());
+                $this->mediaRepository->delete($media->id(), $media->directoryId);
                 $imagesRemoved++;
             }
         }

@@ -229,7 +229,7 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
         $this->setId($media, new MediaId($id));
     }
 
-    public function update(Media $media): void
+    public function update(Media $media, MediaDirectoryId $fromFolderId): void
     {
         $id = $media->id()->value;
         $qb = $this->connection->createQueryBuilder();
@@ -242,17 +242,20 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
             ->set('img_comment', $qb->createNamedParameter($media->comment))
             ->where($qb->expr()->eq('img_id', $qb->createNamedParameter($id, ParameterType::INTEGER)))
             ->executeStatement();
-        $this->connection->update(
-            self::DIR_RELATION_TABLE_NAME,
-            ['dir_dir_parent_id' => $media->directoryId->value],
-            ['img_img_id' => $id],
-        );
+        if ($media->directoryId->value !== $fromFolderId->value) {
+            // only the link it was read through: the other folders legacy linked it to keep theirs
+            $this->connection->update(
+                self::DIR_RELATION_TABLE_NAME,
+                ['dir_dir_parent_id' => $media->directoryId->value],
+                ['img_img_id' => $id, 'dir_dir_parent_id' => $fromFolderId->value],
+            );
+        }
     }
 
-    public function delete(MediaId $id): void
+    public function delete(MediaId $id, MediaDirectoryId $folderId): void
     {
-        $this->connection->delete(self::DIR_RELATION_TABLE_NAME, ['img_img_id' => $id->value]);
-        $this->connection->delete(self::TABLE_NAME, ['img_id' => $id->value]);
+        $this->connection->delete(self::DIR_RELATION_TABLE_NAME, ['img_img_id' => $id->value, 'dir_dir_parent_id' => $folderId->value]);
+        self::deleteUnlinkedMedia($this->connection, [$id->value]);
     }
 
     public function deleteDanglingFolderLinks(): int

@@ -281,13 +281,8 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
         $mediaIds = $qb->executeQuery()->fetchFirstColumn();
 
         $this->connection->delete(DbalMediaRepository::DIR_RELATION_TABLE_NAME, ['dir_dir_parent_id' => $id->value]);
-        if ($mediaIds !== []) {
-            $delete = $this->connection->createQueryBuilder();
-            $delete->delete(DbalMediaRepository::TABLE_NAME)
-                ->where($delete->expr()->in('img_id', ':ids'))
-                ->setParameter('ids', array_map(intval(...), $mediaIds), ArrayParameterType::INTEGER);
-            $delete->executeStatement();
-        }
+        // an image legacy also linked to another folder stays there
+        self::deleteUnlinkedMedia($this->connection, array_map(intval(...), $mediaIds));
 
         // the image folder access rules on it go with it (ON DELETE CASCADE)
         $this->connection->delete(DbalMediaRepository::DIR_TABLE_NAME, ['dir_id' => $id->value]);

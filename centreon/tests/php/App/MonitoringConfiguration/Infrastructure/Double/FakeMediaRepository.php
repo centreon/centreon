@@ -54,6 +54,9 @@ final class FakeMediaRepository implements MediaRepository
     /** @var list<int> ids passed to {@see update()} */
     public array $updated = [];
 
+    /** @var list<int> the folder each {@see update()} moved the media from */
+    public array $updatedFrom = [];
+
     /** @var list<int> ids passed to {@see delete()} */
     public array $deleted = [];
 
@@ -204,19 +207,37 @@ final class FakeMediaRepository implements MediaRepository
         $this->journal?->record("db:add:{$media->directory->value}/{$media->name->value}");
     }
 
-    public function update(Media $media): void
+    public function update(Media $media, MediaDirectoryId $fromFolderId): void
     {
         $this->failIfAsked();
         $this->stored[$media->id()->value] = $media;
         $this->rows[$media->id()->value] = [$media->directoryId->value, $media->name->value];
         $this->updated[] = $media->id()->value;
+        $this->updatedFrom[] = $fromFolderId->value;
         $this->journal?->record("db:update:{$media->id()->value}");
     }
 
-    public function delete(MediaId $id): void
+    /**
+     * As the database: only the link to that folder goes, the media with its last link.
+     */
+    public function delete(MediaId $id, MediaDirectoryId $folderId): void
     {
         $this->failIfAsked();
-        unset($this->stored[$id->value], $this->rows[$id->value]);
+        $otherLinks = array_values(array_diff($this->extraLinks[$id->value] ?? [], [$folderId->value]));
+        $rowFolderId = $this->rows[$id->value][0] ?? null;
+        if ($otherLinks !== [] || $rowFolderId !== $folderId->value) {
+            $nextFolderId = $otherLinks[0] ?? null;
+            if ($rowFolderId === $folderId->value && $nextFolderId !== null) {
+                $this->rows[$id->value][0] = $nextFolderId;
+                array_shift($otherLinks);
+            }
+            $this->extraLinks[$id->value] = $otherLinks;
+            $this->journal?->record("db:unlink:{$id->value}/{$folderId->value}");
+
+            return;
+        }
+
+        unset($this->stored[$id->value], $this->rows[$id->value], $this->extraLinks[$id->value]);
         $this->deleted[] = $id->value;
         $this->journal?->record("db:delete:{$id->value}");
     }

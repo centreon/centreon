@@ -473,7 +473,9 @@ final class MediaFileStorageTest extends TestCase
             $this->storage->write(new MediaDirectory('logos'), new MediaName('logo.png'), 'content');
             self::fail('The write must fail.');
         } catch (MediaStorageFailedException $exception) {
-            self::assertSame('The file of the image "logos/logo.png" cannot be written.', $exception->getMessage());
+            self::assertStringStartsWith('The file of the image "logos/logo.png" cannot be written. ', $exception->getMessage());
+            self::assertStringContainsString('"logos/logo.png"', $exception->getMessage(), 'The cause names the file relative to the media root.');
+            self::assertStringNotContainsString((string) $this->mediaRoot, $exception->getMessage());
         }
 
         self::assertSame(['logos', 'logos/logo.png'], $this->mediaRootEntries());

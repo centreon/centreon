@@ -180,7 +180,9 @@ $moveImagesMenu = function () use ($pearDB, &$errorMessage, $version): void {
         );
         LoggerUpgrade::create()->warning(
             $version,
-            'The Images menu (page 50102) is missing: Administration > Images (page 511) was created, grant it in the menu access rules'
+            $isRemote
+                ? 'The Images menu (page 50102) is missing: Administration > Images (page 511) was created hidden, as on any remote server'
+                : 'The Images menu (page 50102) is missing: Administration > Images (page 511) was created, grant it in the menu access rules'
         );
 
         return;

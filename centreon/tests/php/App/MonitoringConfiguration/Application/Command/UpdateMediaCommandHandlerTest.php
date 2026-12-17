@@ -39,6 +39,7 @@ use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
 use App\MonitoringConfiguration\Domain\Exception\MissingMediaDirectoryException;
 use App\MonitoringConfiguration\Domain\Exception\MissingMediaFileException;
+use App\MonitoringConfiguration\Domain\Exception\SharedMediaImageException;
 use App\MonitoringConfiguration\Domain\Exception\UnmovableMediaException;
 use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\NoValue;
@@ -366,6 +367,54 @@ final class UpdateMediaCommandHandlerTest extends TestCase
         $this->expectException(MissingMediaFileException::class);
 
         ($this->handler)($this->command(baseName: 'brand'));
+    }
+
+    public function testAnImageLinkedToSeveralFoldersIsNotRenamed(): void
+    {
+        $this->mediaRepository->extraLinks[self::IMAGE_ID] = [9];
+
+        try {
+            ($this->handler)($this->command(baseName: 'brand'));
+            self::fail('A shared image must not be renamed.');
+        } catch (SharedMediaImageException $exception) {
+            self::assertSame(40910, $exception->getCode());
+        }
+
+        self::assertSame([], $this->journal->entries);
+        self::assertSame(['logos/logo.png' => 'bytes'], $this->storage->files);
+    }
+
+    public function testAnImageLinkedToSeveralFoldersIsMovedByItsOwnLink(): void
+    {
+        $this->mediaRepository->extraLinks[self::IMAGE_ID] = [9];
+
+        ($this->handler)($this->command(folderId: self::ICONS));
+
+        self::assertSame([self::LOGOS], $this->mediaRepository->updatedFrom, 'Only the link it was read through moves.');
+        self::assertSame(['db:update:40', 'disk:move:logos/logo.png>icons/logo.png'], $this->journal->entries);
+    }
+
+    public function testMovingAnImageIntoAnotherFolderItIsLinkedToIsAConflictWithoutAnyWrite(): void
+    {
+        $this->mediaRepository->extraLinks[self::IMAGE_ID] = [self::ICONS];
+
+        $this->expectException(SharedMediaImageException::class);
+
+        try {
+            ($this->handler)($this->command(folderId: self::ICONS));
+        } finally {
+            self::assertSame([], $this->journal->entries);
+        }
+    }
+
+    public function testACommentOfAnImageLinkedToSeveralFoldersMovesNoLink(): void
+    {
+        $this->mediaRepository->extraLinks[self::IMAGE_ID] = [9];
+
+        ($this->handler)($this->command(comment: 'Brand'));
+
+        self::assertSame([self::LOGOS], $this->mediaRepository->updatedFrom);
+        self::assertSame(['db:update:40'], $this->journal->entries);
     }
 
     public function testAnImageStoredUnderAPathCannotBeRenamedNorMovedButCanBeCommented(): void

@@ -73,21 +73,40 @@ final class DeleteMediaProcessorTest extends ApiTestCase
         self::assertSame(['logos', 'logos/kept.png'], $this->mediaRootEntries());
     }
 
-    public function testARestrictedUserDeletesAnImageLegacyLinkedToAFolderNotGrantedToo(): void
+    public function testARestrictedUserDeletesOnlyTheLinkOfAnImageLegacyLinkedToAFolderNotGrantedToo(): void
     {
         $otherId = $this->insertFolder('logos');
         $grantedId = $this->insertFolder('granted');
-        $imageId = $this->insertImage($otherId, 'logo.png', null);
+        $imageId = $this->insertImage($otherId, 'logo.png', 'theirs');
         $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $grantedId, 'img_img_id' => $imageId]);
-        $this->writeMediaFile('granted', 'logo.png', 'png');
+        $this->writeMediaFile('granted', 'logo.png', 'mine');
         $this->loginAsImagesUser(self::ACL_ACCESS_READ_WRITE, [$grantedId]);
 
         $this->request('DELETE', self::URI . $imageId);
 
         self::assertResponseStatusCodeSame(204);
+        self::assertSame($otherId, $this->imageRow($imageId)['folder_id'] ?? null, 'The image stays in the other folder.');
+        self::assertSame('1', $this->fetchString('SELECT COUNT(*) FROM view_img_dir_relation WHERE img_img_id = ?', [$imageId]));
+        self::assertSame(['granted', 'logos', 'logos/logo.png'], $this->mediaRootEntries());
+    }
+
+    public function testDeletingTheLastLinkOfAnImageDeletesIt(): void
+    {
+        $logosId = $this->insertFolder('logos');
+        $iconsId = $this->insertFolder('icons');
+        $imageId = $this->insertImage($logosId, 'logo.png', 'png');
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $iconsId, 'img_img_id' => $imageId]);
+        $this->writeMediaFile('icons', 'logo.png', 'png');
+        $this->login();
+
+        $this->request('DELETE', self::URI . $imageId);
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame($iconsId, $this->imageRow($imageId)['folder_id'] ?? null);
+
+        $this->request('DELETE', self::URI . $imageId);
+        self::assertResponseStatusCodeSame(204);
         self::assertNull($this->imageRow($imageId));
-        self::assertSame('0', $this->fetchString('SELECT COUNT(*) FROM view_img_dir_relation WHERE img_img_id = ?', [$imageId]));
-        self::assertSame(['granted', 'logos'], $this->mediaRootEntries());
+        self::assertSame(['icons', 'logos'], $this->mediaRootEntries());
     }
 
     public function testAnImageWhoseFileIsMissingIsDeletedToo(): void

@@ -274,6 +274,19 @@ final class DbalMediaFolderRepositoryTest extends KernelTestCase
         self::assertSame('1', $this->fetchString('SELECT 1 FROM view_img WHERE img_id = ?', [$keptImageId]));
     }
 
+    public function testDeletingAFolderKeepsAnImageLegacyAlsoLinkedToAnotherFolder(): void
+    {
+        $folderId = $this->insertFolder("deleted-{$this->tag}");
+        $keptFolderId = $this->insertFolder("kept-{$this->tag}");
+        $imageId = $this->insertMedia($folderId, 'shared.png');
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $keptFolderId, 'img_img_id' => $imageId]);
+
+        $this->repository->delete(new MediaDirectoryId($folderId));
+
+        self::assertSame('1', $this->fetchString('SELECT 1 FROM view_img WHERE img_id = ?', [$imageId]));
+        self::assertSame((string) $keptFolderId, $this->fetchString('SELECT dir_dir_parent_id FROM view_img_dir_relation WHERE img_img_id = ?', [$imageId]));
+    }
+
     /**
      * @param \IteratorAggregate<int, MediaFolder>&\Countable $folders
      *
