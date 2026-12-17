@@ -56,10 +56,11 @@ const defaultPayload = {
   transparency: 80
 };
 
+// The panel shows before the form it loads: wait for the field.
 const getField = async (label: string): Promise<HTMLInputElement> =>
-  within(await getPanel()).getByLabelText(label, {
+  (await within(await getPanel()).findByLabelText(label, {
     selector: 'input, textarea'
-  }) as HTMLInputElement;
+  })) as HTMLInputElement;
 
 const fillIdentity = async (): Promise<void> => {
   await userEvent.type(await getField(labelName), 'CPU');
