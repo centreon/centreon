@@ -23,6 +23,9 @@ declare(strict_types=1);
 
 namespace Tests\App\AiAssistance\Application\Command;
 
+use App\AiAssistance\Application\Command\CorrelateAlertsCommand;
+use App\AiAssistance\Application\Command\CorrelateAlertsResult;
+use App\AiAssistance\Application\Command\CorrelatedResource;
 use App\AiAssistance\Application\Command\ExplainResourceCommand;
 use App\AiAssistance\Application\Command\ExplainResourceResult;
 use App\Shared\Application\Command\FailsAfterCommitResultInterface;
@@ -38,6 +41,8 @@ final class AiAssistanceCommandsTest extends TestCase
      */
     public static function provideCommands(): iterable
     {
+        yield 'correlate alerts' => [CorrelateAlertsCommand::class];
+
         yield 'explain resource' => [ExplainResourceCommand::class];
     }
 
@@ -57,6 +62,8 @@ final class AiAssistanceCommandsTest extends TestCase
      */
     public static function provideResults(): iterable
     {
+        yield 'correlate alerts' => [CorrelateAlertsResult::class];
+
         yield 'explain resource' => [ExplainResourceResult::class];
     }
 
@@ -80,6 +87,8 @@ final class AiAssistanceCommandsTest extends TestCase
         yield 'resource command line' => [ExplainResourceCommand::class, 'commandLine'];
 
         yield 'resource performance data' => [ExplainResourceCommand::class, 'performanceData'];
+
+        yield 'correlated resource output' => [CorrelatedResource::class, 'information'];
     }
 
     /**
@@ -107,6 +116,10 @@ final class AiAssistanceCommandsTest extends TestCase
 
         yield 'resource performance data' => [
             static fn (string $text): object => new ExplainResourceCommand('Ping', 'service', 'CRITICAL', performanceData: $text),
+        ];
+
+        yield 'correlated resource output' => [
+            static fn (string $text): object => new CorrelatedResource('Ping', 'service', 'CRITICAL', information: $text),
         ];
     }
 

@@ -8,17 +8,22 @@ import { createStore, Provider } from 'jotai';
 import { initReactI18next } from 'react-i18next';
 
 import {
+  aiAlertCorrelationEndpoint,
   aiAvailabilityEndpoint,
   aiResourceExplanationEndpoint
 } from '../api/endpoints';
-import { getErrorResponse, resourceExplanationResponse } from './utils';
+import {
+  correlationResponse,
+  getErrorResponse,
+  resourceExplanationResponse
+} from './utils';
 
 interface Availability {
   is_available: boolean;
   reason?: string | null;
 }
 
-type AiCall = 'explainResource';
+type AiCall = 'correlateAlerts' | 'explainResource';
 
 interface Props {
   availability?: Availability;
@@ -79,6 +84,12 @@ const initialize = (
         ? availability
         : getErrorResponse(availabilityStatus),
     statusCode: availabilityStatus
+  });
+
+  interceptAiCall({
+    alias: 'correlateAlerts',
+    path: `**/api${aiAlertCorrelationEndpoint}`,
+    response: correlationResponse
   });
 
   interceptAiCall({

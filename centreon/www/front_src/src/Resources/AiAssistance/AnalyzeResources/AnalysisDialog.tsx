@@ -4,13 +4,15 @@ import { Resource } from '../../models';
 import AiResultDialog from '../AiResultDialog';
 import { AiResult } from '../models';
 import {
+  labelAiAnalysis,
+  labelAiAnalysisDisclaimer,
   labelAiExplanationDisclaimer,
   labelAiExplanationOf
 } from '../translatedLabels';
 import { unescaped } from '../utils';
 
 interface Props {
-  // the resource being explained
+  // the single resource being explained; null when several are analyzed
   explainedResource: Resource | null;
   onClose: () => void;
   open: boolean;
@@ -28,7 +30,11 @@ const AnalysisDialog = ({
 
   return (
     <AiResultDialog
-      disclaimer={t(labelAiExplanationDisclaimer)}
+      disclaimer={t(
+        explainedResource
+          ? labelAiExplanationDisclaimer
+          : labelAiAnalysisDisclaimer
+      )}
       host={explainedResource?.parent?.name}
       onClose={onClose}
       open={open}
@@ -39,7 +45,7 @@ const AnalysisDialog = ({
               name: explainedResource.name,
               ...unescaped
             })
-          : ''
+          : t(labelAiAnalysis)
       }
     />
   );
