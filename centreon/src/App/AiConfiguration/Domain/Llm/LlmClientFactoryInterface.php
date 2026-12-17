@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\AiConfiguration\Domain\Llm;
 
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
 
 interface LlmClientFactoryInterface
 {
@@ -33,4 +34,9 @@ interface LlmClientFactoryInterface
      * @throws LlmConfigurationException when the AI provider configuration does not allow the request
      */
     public function forActivatedProvider(): LlmClientInterface;
+
+    /**
+     * @throws LlmConfigurationException when the AI provider configuration does not allow the request
+     */
+    public function forProvider(AiProvider $aiProvider): LlmClientInterface;
 }

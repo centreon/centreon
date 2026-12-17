@@ -24,19 +24,45 @@ declare(strict_types=1);
 namespace Tests\App\AiConfiguration\Domain\Model\AiProvider;
 
 use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use PHPUnit\Framework\TestCase;
 
 final class ApiTokenTest extends TestCase
 {
+    public function testAPlainTokenCanNotBeAVaultReference(): void
+    {
+        // otherwise a user could make the platform send the secret stored at that path
+        $this->expectException(\InvalidArgumentException::class);
+
+        new ApiToken('secret::vault::configuration/aiProviders/abc-123::_AI_API_TOKEN');
+    }
+
     public function testATooLongTokenIsNotInTheErrorMessage(): void
     {
         $token = str_repeat('k', 4097);
 
-        try {
-            new ApiToken($token);
-            self::fail('A too long token must be rejected.');
-        } catch (\InvalidArgumentException $exception) {
-            self::assertStringNotContainsString($token, $exception->getMessage());
+        foreach ([static fn (): ApiToken => new ApiToken($token), static fn (): StoredApiToken => new StoredApiToken($token)] as $build) {
+            try {
+                $build();
+                self::fail('A too long token must be rejected.');
+            } catch (\InvalidArgumentException $exception) {
+                self::assertStringNotContainsString($token, $exception->getMessage());
+            }
         }
+    }
+
+    public function testAStoredPlainToken(): void
+    {
+        $stored = StoredApiToken::plain(new ApiToken('a-token'));
+
+        self::assertFalse($stored->isVaultReference());
+        self::assertSame('a-token', $stored->plainToken()->value);
+    }
+
+    public function testAVaultReferenceIsNotAPlainToken(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new StoredApiToken('secret::vault::configuration/aiProviders/abc-123::_AI_API_TOKEN')->plainToken();
     }
 }
