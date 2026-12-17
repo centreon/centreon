@@ -1,11 +1,11 @@
-import { TestQueryProvider } from '@centreon/ui';
-
 import { rs } from '@rstest/core';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@test-setup/render';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
 import { createStore, Provider } from 'jotai';
+import { equals } from 'ramda';
 import { initReactI18next } from 'react-i18next';
 import { MemoryRouter } from 'react-router';
 
@@ -27,6 +27,8 @@ import PanelMoreActionsButton from './PanelMoreActionsButton';
 const labelSeeMoreOnResourcesStatus = 'See more on the Resources Status page';
 const linkToResourceStatus = '/monitoring/resources?filter=host';
 const url = 'https://docs.centreon.com/';
+const path = '/widgets/graph';
+const widgetQueryKey = [`${path}_a`, 'metrics'];
 
 interface InitializeProps {
   basename?: string;
@@ -34,6 +36,7 @@ interface InitializeProps {
   changeViewMode?: () => void;
   link?: string;
   name?: string;
+  queryState?: 'none' | 'fetched' | 'fetching';
   setRefreshCount?: (id: string) => void;
 }
 
@@ -43,9 +46,24 @@ const initialize = ({
   changeViewMode,
   link,
   name = 'centreon-widget-graph',
+  queryState = 'fetched',
   setRefreshCount
 }: InitializeProps): ReturnType<typeof createStore> => {
   const store = createStore();
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity, retry: false } }
+  });
+
+  if (equals(queryState, 'fetched')) {
+    queryClient.setQueryData(widgetQueryKey, {});
+  }
+
+  if (equals(queryState, 'fetching')) {
+    queryClient.prefetchQuery({
+      queryFn: () => new Promise(() => undefined),
+      queryKey: widgetQueryKey
+    });
+  }
 
   store.set(hasEditPermissionAtom, canEdit);
   store.set(dashboardAtom, {
@@ -64,7 +82,7 @@ const initialize = ({
   });
 
   render(
-    <TestQueryProvider>
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter
         basename={basename}
         initialEntries={[`${basename ?? ''}/home/dashboards/library/1`]}
@@ -75,11 +93,12 @@ const initialize = ({
             id="a"
             linkToResourceStatus={link}
             name={name}
+            path={path}
             setRefreshCount={setRefreshCount}
           />
         </Provider>
       </MemoryRouter>
-    </TestQueryProvider>
+    </QueryClientProvider>
   );
 
   return store;
@@ -115,6 +134,29 @@ describe('Widget more actions', () => {
     await waitFor(() =>
       expect(screen.queryByRole('menuitem')).not.toBeInTheDocument()
     );
+  });
+
+  it('does not offer Refresh for a widget that fetches nothing', async () => {
+    initialize({
+      name: 'centreon-widget-generictext',
+      queryState: 'none',
+      setRefreshCount: rs.fn()
+    });
+
+    await openMenu();
+
+    expect(menuItemNames()).toEqual([labelViewProperties]);
+  });
+
+  it('disables Refresh while the widget is fetching', async () => {
+    initialize({ queryState: 'fetching', setRefreshCount: rs.fn() });
+
+    await openMenu();
+
+    const refresh = screen.getByRole('menuitem', { name: labelRefresh });
+
+    expect(refresh).toHaveAttribute('aria-disabled', 'true');
+    expect(getComputedStyle(refresh).pointerEvents).toBe('none');
   });
 
   it('lists the Refresh entry before the edition entries when the user can edit', async () => {
@@ -191,6 +233,7 @@ describe('Widget more actions', () => {
     const setRefreshCount = rs.fn();
     const store = initialize({
       name: 'centreon-widget-webpage',
+      queryState: 'none',
       setRefreshCount
     });
     const urls: Array<string> = [];

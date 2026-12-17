@@ -45,6 +45,7 @@ interface Props {
   duplicate: (event: React.MouseEvent) => void;
   id: string;
   expandableData?: ExpandableData;
+  isRefreshing?: boolean;
   onRefresh?: () => void;
   resourceStatusAction?: ResourceStatusAction;
 }
@@ -55,6 +56,7 @@ const MorePanelActions = ({
   id,
   duplicate,
   expandableData,
+  isRefreshing,
   onRefresh,
   resourceStatusAction
 }: Props): JSX.Element => {
@@ -125,6 +127,7 @@ const MorePanelActions = ({
   const refreshAction = onRefresh
     ? [
         {
+          disabled: isRefreshing,
           Icon: UpdateIcon,
           label: t(labelRefresh),
           onClick: handleRefresh

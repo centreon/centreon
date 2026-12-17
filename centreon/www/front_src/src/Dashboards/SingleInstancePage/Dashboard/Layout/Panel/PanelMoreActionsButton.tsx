@@ -3,8 +3,9 @@ import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 
 import { IconButton } from '@centreon/ui';
 
+import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useAtom, useSetAtom } from 'jotai';
-import { equals } from 'ramda';
+import { equals, isEmpty } from 'ramda';
 import { type MouseEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useHref } from 'react-router';
@@ -27,6 +28,7 @@ interface Props {
   linkToResourceStatus?: string;
   name?: string;
   pageType?: string | null;
+  path?: string;
   setRefreshCount?: (id: string) => void;
 }
 
@@ -39,6 +41,7 @@ const PanelMoreActionsButton = ({
   changeViewMode,
   name,
   pageType,
+  path,
   setRefreshCount
 }: Props): JSX.Element => {
   const { t } = useTranslation();
@@ -85,6 +88,16 @@ const PanelMoreActionsButton = ({
   const refreshWebPage = useRefreshWebPageWidget(id);
   const isWebPageWidget = equals(name, 'centreon-widget-webpage');
 
+  // The queries of the widget: it can be refreshed once it has some, and not
+  // again while they are fetching.
+  const widgetPrefixQuery = `${path}_${id}`;
+  const queryClient = useQueryClient();
+  const isFetching = useIsFetching({ queryKey: [widgetPrefixQuery] });
+  const hasQueries = !isEmpty(
+    queryClient.getQueriesData({ queryKey: [widgetPrefixQuery] })
+  );
+  const canRefresh = isWebPageWidget || (!!setRefreshCount && hasQueries);
+
   const refresh = (): void => {
     if (isWebPageWidget) {
       refreshWebPage();
@@ -110,7 +123,8 @@ const PanelMoreActionsButton = ({
         duplicate={duplicate}
         expandableData={expandableData}
         id={id}
-        onRefresh={isWebPageWidget || setRefreshCount ? refresh : undefined}
+        isRefreshing={!isWebPageWidget && isFetching > 0}
+        onRefresh={canRefresh ? refresh : undefined}
         resourceStatusAction={resourceStatusAction}
       />
     </>

@@ -18,7 +18,7 @@ import { DashboardsQuickAccessMenu } from '../../../components/DashboardLibrary/
 import { dashboardAtom } from '../atoms';
 import PanelMoreActionsButton from '../Layout/Panel/PanelMoreActionsButton';
 import type { Panel } from '../models';
-import { labelMoreActions, labelRefresh } from '../translatedLabels';
+import { labelMoreActions, labelViewProperties } from '../translatedLabels';
 import { useFullscreen } from './useFullscreen';
 
 const labelToggle = 'Toggle fullscreen';
@@ -181,10 +181,12 @@ describe('Dashboard fullscreen', () => {
 
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByLabelText(labelMoreActions));
-    const refresh = await screen.findByRole('menuitem', { name: labelRefresh });
+    const viewProperties = await screen.findByRole('menuitem', {
+      name: labelViewProperties
+    });
 
-    expect(refresh).toBeVisible();
-    expect(document.fullscreenElement?.contains(refresh)).toBe(true);
+    expect(viewProperties).toBeVisible();
+    expect(document.fullscreenElement?.contains(viewProperties)).toBe(true);
   });
 
   it('follows a fullscreen left with the Escape key', async () => {

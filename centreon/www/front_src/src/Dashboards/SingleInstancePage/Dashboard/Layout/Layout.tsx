@@ -113,6 +113,7 @@ const PanelsLayout = ({
                           }
                           name={name}
                           pageType={getPageType(data)}
+                          path={panelConfiguration?.path}
                           setRefreshCount={setRefreshCount}
                         />
                       );
