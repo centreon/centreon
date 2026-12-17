@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Dbal;
 
+use App\ActivityLogging\Domain\Security\ActivityLogPermissionEnum;
 use App\Monitoring\Domain\Security\CommentPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\AgentConfigurationPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\CommandPermissionEnum;
@@ -100,6 +101,8 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_RW' => TimePeriodPermissionEnum::CanReadAndWrite->value,
         'ROLE_MONITORING_DOWNTIMES_COMMENTS_R' => CommentPermissionEnum::CanRead->value,
         'ROLE_MONITORING_DOWNTIMES_COMMENTS_RW' => CommentPermissionEnum::CanReadAndWrite->value,
+        'ROLE_ADMINISTRATION_LOGS_R' => ActivityLogPermissionEnum::CanRead->value,
+        'ROLE_ADMINISTRATION_LOGS_RW' => ActivityLogPermissionEnum::CanRead->value,
     ];
 
     /**
