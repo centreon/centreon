@@ -28,6 +28,9 @@ use App\AiAssistance\Application\Command\CorrelateAlertsCommandHandler;
 use App\AiAssistance\Application\Command\CorrelatedResource;
 use App\AiAssistance\Application\Command\ExplainResourceCommand;
 use App\AiAssistance\Application\Command\ExplainResourceCommandHandler;
+use App\AiAssistance\Application\Command\IncidentEvent;
+use App\AiAssistance\Application\Command\SummarizeIncidentCommand;
+use App\AiAssistance\Application\Command\SummarizeIncidentCommandHandler;
 use App\AiAssistance\Application\Command\TranslateResourceFilterCommand;
 use App\AiAssistance\Application\Command\TranslateResourceFilterCommandHandler;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
@@ -81,6 +84,10 @@ final class UnansweredRequestTest extends TestCase
 
         yield 'explain resource' => [static fn (LlmClientFactoryInterface $factory): ?LlmRequestFailedException => new ExplainResourceCommandHandler($factory)(
             new ExplainResourceCommand('Ping', 'service', 'CRITICAL')
+        )->failure()];
+
+        yield 'summarize incident' => [static fn (LlmClientFactoryInterface $factory): ?LlmRequestFailedException => new SummarizeIncidentCommandHandler($factory)(
+            new SummarizeIncidentCommand('Ping', 'service', 'CRITICAL', [new IncidentEvent('2026-06-12T08:00:00+02:00', 'status_change', 'down')])
         )->failure()];
 
         yield 'translate resource filter' => [static fn (LlmClientFactoryInterface $factory): ?LlmException => new TranslateResourceFilterCommandHandler($factory)(

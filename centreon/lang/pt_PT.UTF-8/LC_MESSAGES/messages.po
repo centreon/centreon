@@ -24348,6 +24348,30 @@ msgid "on {{host}}"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Summarize"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "AI timeline summary — {{name}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "AI-generated from the last 24 hours of timeline events: verify before sharing."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Summary copied to the clipboard"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "The summary could not be copied"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "No timeline events in the last 24 hours to summarize"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "AI budget reached for the current period"
 msgstr ""
 

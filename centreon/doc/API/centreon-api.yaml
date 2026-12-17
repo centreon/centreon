@@ -7546,6 +7546,67 @@ paths:
       summary: 'Get the AI features availability'
       description: 'AI features are available when an AI provider is enabled and its spend limit is not reached. The frontend hides the AI features when no provider is enabled, and disables them when the budget is exhausted.'
       parameters: []
+  /api/ai/incident-summary:
+    post:
+      operationId: api_aiincident-summary_post
+      tags:
+        - AiAssistance
+      responses:
+        '403':
+          description: 'The user has no access to the Resources Status page'
+        '409':
+          description: 'No AI provider is enabled, or its spend limit is reached'
+        '502':
+          description: 'The AI provider could not be reached or rejected the request, or its API token could not be read from the vault'
+        '200':
+          description: 'AiAssistance resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/SummarizeIncidentResource.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummarizeIncidentResource'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '422':
+          description: 'An error occurred'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+      summary: 'Summarize an incident from the resource timeline'
+      description: 'Produce a plain-text incident summary (overview, timeline of significant moments, current state) from the current state of a resource and its recent timeline events, suitable for a ticket or a shift handover. The summary is produced by the enabled AI provider: the provided data is sent to it.'
+      parameters: []
+      requestBody:
+        description: 'The new AiAssistance resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/SummarizeIncidentResource.SummarizeIncidentInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SummarizeIncidentResource.SummarizeIncidentInput'
+        required: true
   /api/ai/resource-explanation:
     post:
       operationId: api_airesource-explanation_post
@@ -19208,6 +19269,128 @@ components:
               example: claude-sonnet-4-6
             truncated:
               description: 'Whether the explanation was cut at the length limit of the answer: it is then incomplete'
+              type: boolean
+    IncidentEventInput:
+      type: object
+      properties:
+        date:
+          minLength: 1
+          maxLength: 64
+          description: 'Date of the event, as displayed'
+          type: string
+          example: '2026-06-12T10:24:00+02:00'
+        type:
+          minLength: 1
+          maxLength: 64
+          description: 'Type of the event'
+          type: string
+          example: acknowledgement
+        content:
+          maxLength: 2000
+          description: 'Content or output of the event'
+          type:
+            - string
+            - 'null'
+        author:
+          maxLength: 255
+          description: 'Author of the event, when user-generated'
+          type:
+            - string
+            - 'null'
+        status:
+          maxLength: 50
+          description: 'Status of the resource after the event, for status changes'
+          type:
+            - string
+            - 'null'
+          example: CRITICAL
+    SummarizeIncidentResource:
+      type: object
+      properties:
+        summary:
+          description: 'Plain-text incident summary'
+          type: string
+        model:
+          description: 'Model that produced the summary'
+          type: string
+          example: claude-sonnet-4-6
+        truncated:
+          description: 'Whether the summary was cut at the length limit of the answer: it is then incomplete'
+          type: boolean
+    SummarizeIncidentResource.SummarizeIncidentInput:
+      type: object
+      properties:
+        name:
+          minLength: 1
+          maxLength: 255
+          description: 'Name of the resource'
+          type: string
+          example: Ping
+        resource_type:
+          minLength: 1
+          maxLength: 50
+          description: 'Type of the resource'
+          type: string
+          example: service
+        status:
+          minLength: 1
+          maxLength: 50
+          description: 'Current status of the resource'
+          type: string
+          example: CRITICAL
+        events:
+          minItems: 1
+          maxItems: 100
+          description: 'Timeline events of the incident, oldest first'
+          type: array
+          items:
+            $ref: '#/components/schemas/IncidentEventInput'
+        information:
+          maxLength: 10000
+          description: 'Latest check output'
+          type:
+            - string
+            - 'null'
+        duration:
+          maxLength: 255
+          description: 'Time spent in the current status'
+          type:
+            - string
+            - 'null'
+          example: '2h 31m'
+        parent_name:
+          maxLength: 255
+          description: 'Name of the parent host, for services'
+          type:
+            - string
+            - 'null'
+          example: db-server-01
+        since:
+          maxLength: 64
+          description: 'Start of the event window, as displayed'
+          type:
+            - string
+            - 'null'
+          example: '2026-06-11T10:24:00+02:00'
+        is_truncated:
+          description: 'Whether more events existed in the window than provided'
+          type: boolean
+    SummarizeIncidentResource.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            summary:
+              description: 'Plain-text incident summary'
+              type: string
+            model:
+              description: 'Model that produced the summary'
+              type: string
+              example: claude-sonnet-4-6
+            truncated:
+              description: 'Whether the summary was cut at the length limit of the answer: it is then incomplete'
               type: boolean
     TranslateResourceFilterResource:
       type: object
