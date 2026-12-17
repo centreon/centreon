@@ -14,7 +14,7 @@ interface Props {
 }
 
 // How long ago a date is; hovering it, or focusing it from the keyboard,
-// tells exactly when, in the user's time zone.
+// tells the date and time in the user's format and time zone.
 const DateTime = ({ date }: Props): ReactElement => {
   const now = useAtomValue(nowAtom);
   const { timezone } = useAtomValue(userAtom);
@@ -39,11 +39,9 @@ const DateTime = ({ date }: Props): ReactElement => {
       label={
         <span className="flex flex-col gap-0.5 px-1 py-0.5">
           <span className="font-medium">
-            {format({ date, formatString: 'dddd LL' })}
+            {format({ date, formatString: 'LLLL' })}
           </span>
-          <span className="opacity-80">
-            {format({ date, formatString: 'LTS' })} · {timezone}
-          </span>
+          <span className="opacity-80">{timezone}</span>
         </span>
       }
       position="top"
