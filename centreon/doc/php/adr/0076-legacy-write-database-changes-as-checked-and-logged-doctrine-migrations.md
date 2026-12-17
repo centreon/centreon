@@ -19,7 +19,7 @@ Settled in [#12170](https://github.com/centreon/centreon/pull/12170).
 
 ## Decision
 
-Every new schema or data change is a **Doctrine migration of the upgrade engine**. Add no new `Update-*.php` script, `Update-DB-*.sql` or `Update-CSTG-*.sql` file, nor a module `upgrade/<version>/` script: they are legacy, and [ADR-0041](0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md) governs the existing `Update-*.php` scripts.
+Every new schema or data change is a **Doctrine migration of the upgrade engine**. Write no change in `Update-next.php`, and add no `Update-DB-*.sql` or `Update-CSTG-*.sql` file nor module `upgrade/<version>/` script: they are legacy, and [ADR-0041](0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md) governs the existing `Update-*.php` scripts. A release still ships `Update-next.php` as its `Update-<version>.php`. A module change to its `centreon_storage` tables stays an `upgrade/<version>/` script: a module set reaches the `centreon` database only.
 
 - **Split schema and data changes:** a `DdlMigration` holds a single idempotent statement, a `DmlMigration` runs in a transaction.
 - **Let the engine log:** describe the change in `getDescription()`, do not log the statements nor a secret, trace a decision with `$this->write()` and a degraded outcome with `$this->warnIf()`.
@@ -40,6 +40,8 @@ Every new schema or data change is a **Doctrine migration of the upgrade engine*
 
 - Doctrine migrations gain native per-statement transaction handling on MySQL and MariaDB, making the DDL/DML split unnecessary.
 - The DoctrineBundle connections declare the actual server version, making the detection on the dedicated connection unnecessary.
+- Module sets reach `centreon_storage`, ending the exception for module scripts.
+- The legacy scripts are decommissioned: a release no longer ships an `Update-<version>.php`.
 - The upgrade log moves to another sink or format, such as structured JSON shipped to a central platform.
 
 ## Relates to
