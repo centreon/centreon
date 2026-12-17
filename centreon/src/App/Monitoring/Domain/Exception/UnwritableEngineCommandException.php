@@ -31,6 +31,6 @@ final class UnwritableEngineCommandException extends \RuntimeException
 {
     public static function author(): self
     {
-        return new self('The comments cannot be signed with your alias: it holds a control character. Nothing was sent.');
+        return new self('The commands cannot be signed with your alias: it holds a control character. Nothing was sent.');
     }
 }

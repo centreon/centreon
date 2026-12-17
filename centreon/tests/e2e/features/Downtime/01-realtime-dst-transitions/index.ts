@@ -5,12 +5,12 @@ import { PAGES } from 'fixtures/shared/constants/pages';
 import {
   centralHost,
   expectedSeconds,
-  formDate,
   latestDowntimeQuery,
   monitoredServiceQuery,
   realtimeCases,
-  stubIframeAlert,
-  transitionDay
+  scheduleDowntimeThroughForm,
+  transitionDay,
+  wallClockPickerDate
 } from '../common';
 
 interface ResolvedService {
@@ -21,40 +21,25 @@ interface ResolvedService {
 let service: ResolvedService;
 let appliedKey: string;
 
+// The case's wall-clock times are typed as they read in the form of the
+// Downtimes page, in the Europe/Paris timezone of the user: the page sends them
+// with their offset. The form resolves a repeated wall-clock time (fall back)
+// to its first occurrence, and moves a skipped one (spring forward) an hour
+// later: the expected windows say so.
 const applyRealtimeDowntime = (key: string): void => {
   appliedKey = key;
-  const { transition, start, end } = realtimeCases[key];
+  const { transition, start, end, expected } = realtimeCases[key];
   const day = transitionDay(transition);
 
-  cy.visit(
-    `${PAGES.monitoring.downtimesLegacy}&o=a&host_id=${service.hostId}&service_id=${service.serviceId}`
-  );
-  cy.waitForElementInIframe('#main-content', 'input[name="start_time"]');
-  stubIframeAlert();
-
-  cy.getIframeBody()
-    .find('input[name="start"]')
-    .clear()
-    .type(formDate(day, start.dayOffset));
-  // The datepicker JS may refill this field after a clear(): replace the whole value.
-  cy.getIframeBody()
-    .find('input[name="start_time"]')
-    .type(`{selectall}${start.time}`);
-  cy.getIframeBody()
-    .find('input[name="end"]')
-    .clear()
-    .type(formDate(day, end.dayOffset));
-  cy.getIframeBody()
-    .find('input[name="end_time"]')
-    .type(`{selectall}${end.time}`);
-
-  // Guard: the datepicker JS can silently recompute end_time from the duration.
-  // Fail loudly if our value was overwritten rather than submit wrong data.
-  cy.getIframeBody()
-    .find('input[name="end_time"]')
-    .should('have.value', end.time);
-
-  cy.getIframeBody().find('input[name="submitA"]').click();
+  scheduleDowntimeThroughForm({
+    end: wallClockPickerDate(day, end),
+    hostId: service.hostId,
+    serviceId: service.serviceId,
+    // the picker shows a skipped time resolved, as it will be scheduled
+    shownEnd: expected ? wallClockPickerDate(day, expected.end) : undefined,
+    shownStart: expected ? wallClockPickerDate(day, expected.start) : undefined,
+    start: wallClockPickerDate(day, start)
+  });
 };
 
 beforeEach(() => {
@@ -64,10 +49,6 @@ beforeEach(() => {
   cy.intercept({ method: 'GET', url: INTERCEPTORS.api.navigation_list }).as(
     'getNavigationList'
   );
-
-  // The legacy downtime form alert()s when its moment.js (browser TZ) treats the
-  // DST wall-clock time as inconsistent. Accept it deterministically.
-  cy.on('window:alert', () => true);
 });
 
 // NB: the slash in "Europe/Paris" must be escaped — in a Cucumber Expression an
@@ -109,7 +90,7 @@ When('a realtime downtime covering the whole fall-back day is applied', () =>
   applyRealtimeDowntime('fullFall')
 );
 When(
-  'a realtime downtime starting at the non-existent spring-forward time is applied',
+  'a realtime downtime starting at a non-existent spring-forward time is applied',
   () => applyRealtimeDowntime('nonExistentStart')
 );
 When('a realtime downtime fully inside the spring-forward gap is applied', () =>
@@ -152,32 +133,16 @@ Then(
       }
     );
 
-    // UI check: the scheduled downtime is visible in the monitoring list.
-    cy.visit(PAGES.monitoring.downtimesLegacy);
-    cy.waitForElementInIframe('#main-content', 'table');
-    cy.getIframeBody().contains('td', centralHost).should('be.visible');
+    // UI check: the scheduled downtime is visible in the monitoring list, a
+    // React page whose listing is in the page, not in a legacy iframe.
+    cy.visit(PAGES.monitoring.downtimes);
+    // The listing's rows have no box of their own (display: contents): their
+    // text is what shows.
+    cy.contains('tr, [role="row"]', centralHost)
+      .contains(centralHost)
+      .should('be.visible');
   }
 );
-
-Then('the downtime is not scheduled', () => {
-  // A window fully inside the spring-forward gap is rejected at the form's
-  // timestamp conversion: no SCHEDULE command is ever emitted, so the rejection
-  // is verified by the absence in DB and in the UI list (not via the engine log).
-  cy.requestOnDatabase({
-    database: 'centreon_storage',
-    query: latestDowntimeQuery(service.hostId, service.serviceId)
-  }).then(([rows]) => {
-    expect(
-      rows.length,
-      'no downtime should be scheduled inside the DST gap'
-    ).to.eq(0);
-  });
-
-  // UI check: the monitoring list confirms nothing was scheduled.
-  cy.visit(PAGES.monitoring.downtimesLegacy);
-  cy.waitForElementInIframe('#main-content', 'table');
-  cy.getIframeBody().contains('No downtime scheduled').should('be.visible');
-});
 
 afterEach(() => {
   cy.stopContainers();

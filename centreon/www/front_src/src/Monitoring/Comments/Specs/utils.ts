@@ -74,3 +74,5 @@ export const serviceChoicesResponse = toCollection([
   { host_id: 10, name: 'web-01 / HTTP', service_id: 20 },
   { host_id: 11, name: 'web-02 / HTTP', service_id: 21 }
 ]);
+
+export const resolvedHostResponse = toCollection([{ id: 10, name: 'web-01' }]);

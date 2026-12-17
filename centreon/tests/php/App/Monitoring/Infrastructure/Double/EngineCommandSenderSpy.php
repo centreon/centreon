@@ -25,6 +25,8 @@ namespace Tests\App\Monitoring\Infrastructure\Double;
 
 use App\Monitoring\Domain\Model\Comment\Comment;
 use App\Monitoring\Domain\Model\Comment\CommentText;
+use App\Monitoring\Domain\Model\Downtime\Downtime;
+use App\Monitoring\Domain\Model\Downtime\DowntimeWindow;
 use App\Monitoring\Domain\Model\Resource\MonitoredResource;
 use App\Monitoring\Domain\Service\EngineCommandSenderInterface;
 use App\Shared\Domain\Collection;
@@ -39,6 +41,12 @@ final class EngineCommandSenderSpy implements EngineCommandSenderInterface
 
     /** @var list<list<Comment>> the comments of each deleteComments() call */
     public array $deletedComments = [];
+
+    /** @var list<array{resources: list<MonitoredResource>, window: DowntimeWindow, author: string, comment: string}> */
+    public array $scheduledDowntimes = [];
+
+    /** @var list<list<Downtime>> the downtimes of each cancelDowntimes() call */
+    public array $cancelledDowntimes = [];
 
     /** thrown by every call when set, before anything is recorded */
     public ?\Throwable $exception = null;
@@ -64,5 +72,28 @@ final class EngineCommandSenderSpy implements EngineCommandSenderInterface
         }
 
         $this->deletedComments[] = array_values($comments->toArray());
+    }
+
+    public function scheduleDowntimes(Collection $resources, DowntimeWindow $window, string $author, CommentText $comment): void
+    {
+        if ($this->exception instanceof \Throwable) {
+            throw $this->exception;
+        }
+
+        $this->scheduledDowntimes[] = [
+            'resources' => array_values($resources->toArray()),
+            'window' => $window,
+            'author' => $author,
+            'comment' => $comment->value,
+        ];
+    }
+
+    public function cancelDowntimes(Collection $downtimes): void
+    {
+        if ($this->exception instanceof \Throwable) {
+            throw $this->exception;
+        }
+
+        $this->cancelledDowntimes[] = array_values($downtimes->toArray());
     }
 }

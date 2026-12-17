@@ -261,7 +261,7 @@ final class AddCommentsProcessorTest extends ApiTestCase
         self::assertResponseStatusCodeSame(422);
         self::assertJsonEquals([
             'code' => 0,
-            'message' => 'The comments cannot be signed with your alias: it holds a control character. Nothing was sent.',
+            'message' => 'The commands cannot be signed with your alias: it holds a control character. Nothing was sent.',
         ]);
         self::assertSame([], $this->centcoreEntries());
     }

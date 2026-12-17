@@ -8,16 +8,19 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 
+import { labelCancel } from '../../shared/translatedLabels';
 import { getCommentEndpoint } from '../api/endpoints';
 import {
-  labelCancel,
   labelDelete,
   labelDeleteComment,
   labelDeleteCommentTitle,
   labelDeleteSelection,
   labelDeletionRequested
 } from '../translatedLabels';
-import initialize, { deleteRefusedMessage } from './initialize';
+import initialize, {
+  deleteForbiddenMessage,
+  deleteRefusedMessage
+} from './initialize';
 
 const initializeListing = async (
   props: Parameters<typeof initialize>[0] = {}
@@ -317,6 +320,26 @@ export default () => {
       expect(
         await screen.findByRole('button', { name: selectionButtonName(1) })
       ).toBeInTheDocument();
+    });
+
+    it('lets a forbidden deletion leave the selection, as it would be refused again', async () => {
+      await initializeListing({ deleteForbidden: [2] });
+
+      await userEvent.click(screen.getByLabelText('Select row 1'));
+      await userEvent.click(screen.getByLabelText('Select row 2'));
+      await userEvent.click(screen.getByTestId('delete-comments'));
+      await userEvent.click(
+        await screen.findByRole('button', { name: labelDelete })
+      );
+
+      expect(
+        await screen.findByText(
+          `1 of the 2 comments could not be deleted: ${deleteForbiddenMessage}`
+        )
+      ).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByTestId('delete-comments')).not.toBeInTheDocument();
+      });
     });
   });
 };

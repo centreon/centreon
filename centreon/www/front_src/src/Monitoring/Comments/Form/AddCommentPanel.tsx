@@ -5,6 +5,8 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 
 import FormPanel from '../../shared/Form/FormPanel';
+import PublishedActions from '../../shared/Form/PublishedActions';
+import { toResourcesPayload, toSingleLine } from '../../shared/utils';
 import {
   addFormResourcesAtom,
   closeAddFormAtom,
@@ -17,16 +19,10 @@ import { useAddComments } from '../hooks/useAddComments';
 import type { CommentFormValues } from '../models';
 import {
   labelAddComment,
-  labelClose,
   labelCommentAdditionRequested,
-  labelDiscard,
   labelDiscardChangesDescription,
-  labelDiscardChangesTitle,
-  labelKeepEditing,
-  labelSave
+  labelDiscardChangesTitle
 } from '../translatedLabels';
-import { toResourcesPayload, toSingleLine } from '../utils';
-import PublishedActions from './PublishedActions';
 import { useFormInputs } from './useFormInputs';
 import { useValidationSchema } from './useValidationSchema';
 
@@ -36,6 +32,21 @@ const defaultValues: CommentFormValues = {
   services: [],
   text: ''
 };
+
+const atoms = {
+  closeAtom: closeAddFormAtom,
+  formActionsAtom: commentFormActionsAtom,
+  isDirtyAtom: isCommentFormDirtyAtom,
+  isDiscardConfirmationOpenAtom,
+  isOpenAtom: isAddFormOpenAtom
+};
+const labels = {
+  discardDescription: labelDiscardChangesDescription,
+  discardTitle: labelDiscardChangesTitle,
+  title: labelAddComment
+};
+
+const Actions = (): JSX.Element => <PublishedActions atoms={atoms} />;
 
 const AddCommentPanel = (): JSX.Element => {
   const { t } = useTranslation();
@@ -61,7 +72,7 @@ const AddCommentPanel = (): JSX.Element => {
 
     // A refused request is reported by the request itself: the form stays open
     // with what was typed.
-    if ((response as { isError?: boolean } | null)?.isError) {
+    if (response) {
       return;
     }
 
@@ -70,27 +81,9 @@ const AddCommentPanel = (): JSX.Element => {
   };
 
   return (
-    <FormPanel
-      atoms={{
-        closeAtom: closeAddFormAtom,
-        formActionsAtom: commentFormActionsAtom,
-        isDirtyAtom: isCommentFormDirtyAtom,
-        isDiscardConfirmationOpenAtom,
-        isOpenAtom: isAddFormOpenAtom
-      }}
-      labels={{
-        close: labelClose,
-        discard: labelDiscard,
-        discardDescription: labelDiscardChangesDescription,
-        discardTitle: labelDiscardChangesTitle,
-        keepEditing: labelKeepEditing,
-        save: labelSave,
-        title: labelAddComment
-      }}
-      submitTestId="submit-comment"
-    >
+    <FormPanel atoms={atoms} labels={labels} submitTestId="submit-comment">
       <Form<CommentFormValues>
-        Buttons={PublishedActions}
+        Buttons={Actions}
         groups={groups}
         initialValues={{ ...defaultValues, ...addFormResources }}
         inputs={inputs}

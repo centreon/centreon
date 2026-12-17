@@ -78,6 +78,10 @@ const reactRoutes = [
   {
     comp: lazy(() => import('../Monitoring/Comments')),
     path: routeMap.monitoringComments
+  },
+  {
+    comp: lazy(() => import('../Monitoring/Downtimes')),
+    path: routeMap.monitoringDowntimes
   }
 ];
 

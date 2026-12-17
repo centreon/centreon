@@ -7,30 +7,34 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { commentsEndpoint } from '../api/endpoints';
 import {
   labelActions,
-  labelAddComment,
   labelAuthor,
   labelClearFilters,
-  labelComments,
-  labelDeleteComment,
   labelEntryTime,
   labelFilters,
   labelHost,
-  labelLoadingFailed,
   labelMetaService,
+  labelRefresh,
+  labelRetry,
+  labelSearch,
+  labelService,
+  labelServices
+} from '../../shared/translatedLabels';
+import { commentsEndpoint } from '../api/endpoints';
+import {
+  labelAddComment,
+  labelComments,
+  labelDeleteComment,
+  labelLoadFailed,
+  labelLoadingFailed,
   labelNoComment,
   labelPersistent,
   labelPersistentOnly,
-  labelRefresh,
-  labelSearch,
-  labelService,
-  labelServices,
   labelSource
 } from '../translatedLabels';
 import initialize from './initialize';
-import { xssText } from './utils';
+import { commentsResponse, xssText } from './utils';
 
 const initializeListing = async (
   props: Parameters<typeof initialize>[0] = {}
@@ -432,12 +436,26 @@ export default () => {
       );
     });
 
-    it('says when the comments could not be loaded', async () => {
+    it('offers to try again when the comments could not be loaded at all', async () => {
       initialize({ listFails: true });
       await waitForRequest('@getComments');
 
-      expect(await screen.findByText(labelLoadingFailed)).toBeInTheDocument();
+      expect(await screen.findByText(labelLoadFailed)).toBeInTheDocument();
+      expect(screen.queryByText(labelLoadingFailed)).not.toBeInTheDocument();
+
+      interceptAPIRequest({
+        alias: 'getComments',
+        method: Method.GET,
+        path: `**${commentsEndpoint}?**`,
+        response: commentsResponse
+      });
+      await userEvent.click(screen.getByRole('button', { name: labelRetry }));
+
+      await waitForRequest('@getComments');
+      expect(await screen.findByText('Disk replaced')).toBeInTheDocument();
+      expect(screen.queryByText(labelLoadFailed)).not.toBeInTheDocument();
     });
+
     it('shows the applied filters in their fields when the panel opens again', async () => {
       await initializeListing();
 
@@ -486,6 +504,24 @@ export default () => {
           )
         ).toBe(true);
       });
+    });
+
+    it('drops the rows of other filters when the request for the new ones fails', async () => {
+      await initializeListing();
+
+      interceptAPIRequest({
+        alias: 'getComments',
+        method: Method.GET,
+        path: `**${commentsEndpoint}?**`,
+        response: { code: 500, message: 'Internal error' },
+        statusCode: 500
+      });
+      await userEvent.type(screen.getByPlaceholderText(labelSearch), 'db');
+      await waitForRequest('@getComments');
+
+      expect(await screen.findByText(labelLoadFailed)).toBeInTheDocument();
+      expect(screen.queryByText('Disk replaced')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('delete-comment-1')).not.toBeInTheDocument();
     });
   });
 };

@@ -1,26 +1,20 @@
-import { Method, useMutationQuery } from '@centreon/ui';
+import type { ResponseError } from '@centreon/ui';
 
-import { commentsEndpoint, monitoringBaseEndpoint } from '../api/endpoints';
+import { useAddItems } from '../../shared/hooks/useAddItems';
+import { commentsEndpoint } from '../api/endpoints';
 import type { AddCommentsPayload } from '../models';
-import { useRefreshComments } from './useRefreshComments';
+import { commentsQueryKey } from './useComments';
 
 interface UseAddCommentsState {
-  addComments: (payload: AddCommentsPayload) => Promise<unknown>;
+  // Resolves with the error, or null when the request was accepted.
+  addComments: (payload: AddCommentsPayload) => Promise<ResponseError | null>;
 }
 
 export const useAddComments = (): UseAddCommentsState => {
-  const refreshComments = useRefreshComments();
-
-  // A refused add goes to onError: onSuccess only sees accepted ones.
-  const { mutateAsync } = useMutationQuery<AddCommentsPayload, undefined>({
-    baseEndpoint: monitoringBaseEndpoint,
-    getEndpoint: () => commentsEndpoint,
-    method: Method.POST,
-    onSuccess: () => refreshComments()
+  const { add } = useAddItems<AddCommentsPayload>({
+    endpoint: commentsEndpoint,
+    queryKey: commentsQueryKey
   });
 
-  const addComments = (payload: AddCommentsPayload): Promise<unknown> =>
-    mutateAsync({ payload });
-
-  return { addComments };
+  return { addComments: add };
 };

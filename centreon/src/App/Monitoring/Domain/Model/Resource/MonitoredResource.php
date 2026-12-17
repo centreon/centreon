@@ -31,6 +31,15 @@ use Webmozart\Assert\Assert;
  */
 final readonly class MonitoredResource
 {
+    /** How the module hosts are named: they carry meta services, business activities and the like, not real hosts. */
+    public const MODULE_HOSTS_PREFIX = '_Module_';
+
+    /** The host of the meta services. */
+    public const META_SERVICES_HOST = '_Module_Meta';
+
+    /** The hosts of the business activities, one per activity. */
+    public const BUSINESS_ACTIVITIES_HOST_PREFIX = '_Module_BAM_';
+
     /**
      * @param string|null $serviceDisplayName the name users know a service by, when it differs from its
      *                                        description: a meta service is described `meta_<id>`
@@ -54,5 +63,31 @@ final readonly class MonitoredResource
     public function isHost(): bool
     {
         return $this->id->isHost();
+    }
+
+    /**
+     * Whether the resource hangs on a technical host that users do not know: a meta service or a business activity
+     * is known by its own name alone.
+     */
+    public function isOnTechnicalHost(): bool
+    {
+        return $this->hostName === self::META_SERVICES_HOST
+            || str_starts_with($this->hostName, self::BUSINESS_ACTIVITIES_HOST_PREFIX);
+    }
+
+    /**
+     * The name users know the resource by: the host name; for a service its display name, or its description when it
+     * has none, after the name of its host, or alone for a meta service or a business activity, whose host is
+     * technical.
+     */
+    public function name(): string
+    {
+        if ($this->isHost()) {
+            return $this->hostName;
+        }
+
+        $serviceName = $this->serviceDisplayName ?? (string) $this->serviceDescription;
+
+        return $this->isOnTechnicalHost() ? $serviceName : $this->hostName . ' / ' . $serviceName;
     }
 }

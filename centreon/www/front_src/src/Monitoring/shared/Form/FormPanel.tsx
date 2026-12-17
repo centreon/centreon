@@ -23,6 +23,12 @@ import { useTranslation } from 'react-i18next';
 import { makeStyles } from 'tss-react/mui';
 
 import useAvailableWidth from '../../../Configuration/ConfigurationBase/Panel/useAvailableWidth';
+import {
+  labelClose,
+  labelDiscard,
+  labelKeepEditing,
+  labelSave
+} from '../translatedLabels';
 
 // What the form publishes for the header, which sits outside its Formik context.
 export interface FormActions {
@@ -55,13 +61,11 @@ interface Props {
     isOpenAtom: PrimitiveAtom<boolean>;
   };
   children: ReactNode;
+  // `submit` names the save action, "Save" by default.
   labels: {
-    close: string;
-    discard: string;
     discardDescription: string;
     discardTitle: string;
-    keepEditing: string;
-    save: string;
+    submit?: string;
     title: string;
   };
   submitTestId: string;
@@ -141,6 +145,7 @@ const FormPanel = ({
   };
 
   const canSubmit = !!formActions?.canSubmit;
+  const labelSubmit = t(labels.submit ?? labelSave);
 
   return (
     <>
@@ -175,11 +180,11 @@ const FormPanel = ({
                   </Typography>
                   <Box className="ml-auto flex items-center gap-1">
                     <IconButton
-                      ariaLabel={t(labels.save)}
+                      ariaLabel={labelSubmit}
                       dataTestid={submitTestId}
                       disabled={!canSubmit}
                       onClick={() => formActions?.submit()}
-                      title={t(labels.save)}
+                      title={labelSubmit}
                     >
                       <SaveIcon color={canSubmit ? 'primary' : 'disabled'} />
                     </IconButton>
@@ -187,7 +192,7 @@ const FormPanel = ({
                 </Box>
               }
               headerBackgroundColor={theme.palette.background.default}
-              labelClose={t(labels.close)}
+              labelClose={t(labelClose)}
               // Already below its minimum on a narrow page: dragging must not
               // push it back out.
               minWidth={Math.min(minWidth, panelWidth)}
@@ -213,7 +218,7 @@ const FormPanel = ({
         <Modal.Body>{t(labels.discardDescription)}</Modal.Body>
         <Modal.Actions
           isDanger
-          labels={{ cancel: t(labels.keepEditing), confirm: t(labels.discard) }}
+          labels={{ cancel: t(labelKeepEditing), confirm: t(labelDiscard) }}
           onCancel={() => setIsDiscardConfirmationOpen(false)}
           onConfirm={close}
         />

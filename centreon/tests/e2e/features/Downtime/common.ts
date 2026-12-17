@@ -1,3 +1,5 @@
+import { PAGES } from 'fixtures/shared/constants/pages';
+
 /**
  * Shared helpers and fixtures for the Downtime e2e tests.
  *
@@ -120,8 +122,10 @@ const isoDateInTz = (date: Date): string =>
  *  - one  -> the normal case.
  *  - two  -> fall-back repeated hour; `prefer` picks which one: 'earlier' (first
  *            occurrence, larger UTC offset) or 'later' (second, smaller offset).
- * The engine opens a downtime on the earlier occurrence and closes it on the
- * later one, so resolve a start with 'earlier' and an end with 'later'.
+ * The recurrent downtimes cron (the engine) opens a downtime on the earlier
+ * occurrence and closes it on the later one: resolve its start with 'earlier'
+ * and its end with 'later'. The form of the Downtimes page resolves a repeated
+ * time to its first occurrence: resolve both ends of a realtime case 'earlier'.
  */
 const clockTimeToInstant = (
   year: number,
@@ -182,8 +186,8 @@ const clockTimeToInstant = (
 
 // --- Test cases ------------------------------------------------------------
 
-// Realtime downtimes scheduled directly from the form (MON-164065).
-// DST contract enforced by centreonExternalCommand::getDowntimeTimestampFromDate.
+// Realtime downtimes scheduled from the form of the Downtimes page, which
+// turns the wall-clock times typed in the user's timezone into instants.
 const realtimeCases: Record<string, DstCase> = {
   fullFall: {
     end: { dayOffset: 0, time: '24:00' },
@@ -205,20 +209,26 @@ const realtimeCases: Record<string, DstCase> = {
     start: { dayOffset: 0, time: '00:00' },
     transition: 'spring'
   },
+  // The form moves a wall-clock time the change skips one hour later, as the
+  // clocks do: a window in the gap is scheduled, shifted, never refused.
   insideGap: {
     end: { dayOffset: 0, time: '02:33' },
-    expected: null,
+    expected: {
+      durationSeconds: 1800, // 30m
+      end: { dayOffset: 0, time: '03:33' },
+      start: { dayOffset: 0, time: '03:03' }
+    },
     start: { dayOffset: 0, time: '02:03' }, // whole window inside the non-existent hour
     transition: 'spring'
   },
   nonExistentStart: {
-    end: { dayOffset: 0, time: '03:30' },
+    end: { dayOffset: 0, time: '05:00' },
     expected: {
-      durationSeconds: 1800, // 30m
-      end: { dayOffset: 0, time: '03:30' },
-      start: { dayOffset: 0, time: '03:00' }
+      durationSeconds: 5400, // 1h30
+      end: { dayOffset: 0, time: '05:00' },
+      start: { dayOffset: 0, time: '03:30' }
     },
-    start: { dayOffset: 0, time: '02:30' }, // does not exist -> clamped to 03:00
+    start: { dayOffset: 0, time: '02:30' }, // does not exist -> 03:30, at +02:00
     transition: 'spring'
   }
 };
@@ -343,16 +353,6 @@ const transitionDay = (kind: 'spring' | 'fall'): DateParts =>
     .split('-')
     .map(Number) as DateParts;
 
-// MM/DD/YYYY expected by the legacy datepicker (CENTREON_LANG=en_US), for a day
-// offset relative to the transition day.
-const formDate = ([year, month, day]: DateParts, dayOffset: number): string => {
-  const d = new Date(Date.UTC(year, month - 1, day + dayOffset));
-  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(d.getUTCDate()).padStart(2, '0');
-
-  return `${mm}/${dd}/${d.getUTCFullYear()}`;
-};
-
 // YYYY-MM-DD for a day offset relative to the transition day (faketime input).
 const isoDay = ([year, month, day]: DateParts, dayOffset: number): string =>
   new Date(Date.UTC(year, month - 1, day + dayOffset))
@@ -435,28 +435,135 @@ const scheduledWindowFor = (
   return { end: parsedEnd, start: parsedStart };
 };
 
-// The legacy downtime form raises a native alert() from its iframe while the
-// dates are typed, which window:alert does not catch and Chrome blocks on.
-const stubIframeAlert = (): void => {
-  cy.get<HTMLIFrameElement>('iframe#main-content')
-    .its('0.contentWindow')
-    .then((win) => {
-      cy.stub(win as Window, 'alert');
-    });
+interface DowntimeForm {
+  hostId: number;
+  serviceId: number;
+  /** wall-clock times as the date picker shows them, `MM/DD/YYYY hh:mm AM`, read in the user's timezone */
+  start: string;
+  end: string;
+  /** the dates as the picker shows them once resolved, when they differ from what is typed */
+  shownStart?: string;
+  shownEnd?: string;
+  /** seconds, for a flexible downtime; a fixed one when left out */
+  flexibleDuration?: number;
+}
+
+const pad = (value: number): string => String(value).padStart(2, '0');
+
+// A wall-clock time in the picker's format, `MM/DD/YYYY hh:mm AM`.
+const toPickerFormat = (
+  [year, month, day]: DateParts,
+  hours: number,
+  minutes: number
+): string =>
+  `${pad(month)}/${pad(day)}/${year} ${pad(hours % 12 || 12)}:${pad(minutes)} ${hours < 12 ? 'AM' : 'PM'}`;
+
+// A clock time of a case as typed in the picker, written from the wall clock
+// rather than from an instant: a time the change skips is typed as it reads.
+// "24:00" is typed as the next day's midnight.
+const wallClockPickerDate = (
+  [year, month, day]: DateParts,
+  point: ClockTime
+): string => {
+  const [hours, minutes] = point.time.split(':').map(Number);
+  const date = new Date(
+    Date.UTC(year, month - 1, day + point.dayOffset, hours, minutes)
+  );
+
+  return toPickerFormat(
+    [date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate()],
+    date.getUTCHours(),
+    date.getUTCMinutes()
+  );
+};
+
+// An instant as the Downtimes page's date picker shows it in timezone,
+// `MM/DD/YYYY hh:mm AM`.
+const pickerDate = (seconds: number): string => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    day: '2-digit',
+    hour: '2-digit',
+    hour12: false,
+    minute: '2-digit',
+    month: '2-digit',
+    timeZone: timezone,
+    year: 'numeric'
+  })
+    .formatToParts(new Date(seconds * 1000))
+    .reduce(
+      (acc, part) => ({ ...acc, [part.type]: part.value }),
+      {} as Record<string, string>
+    );
+  // hour12:false can format midnight as "24" in some engines; normalise to 0.
+  return toPickerFormat(
+    [Number(parts.year), Number(parts.month), Number(parts.day)],
+    Number(parts.hour) % 24,
+    Number(parts.minute)
+  );
+};
+
+// The picker takes a date pasted over its whole value, as a user would paste
+// it, then shows it resolved: a wall-clock time the change skips reads an
+// hour later.
+const pasteDate = (label: string, value: string, shown = value): void => {
+  cy.get(`input[data-testid="${label}"]`)
+    .click()
+    .type('{selectall}')
+    .trigger('paste', { clipboardData: { getData: () => value } });
+  cy.get(`input[data-testid="${label}"]`).should('have.value', shown);
+};
+
+// Schedules a downtime on the service through the add form of the Downtimes
+// page, opened on the service by its deep link: the page sends the dates
+// picked with the offset of the user's timezone (web -> gorgone -> engine).
+const scheduleDowntimeThroughForm = ({
+  hostId,
+  serviceId,
+  start,
+  end,
+  shownStart,
+  shownEnd,
+  flexibleDuration
+}: DowntimeForm): void => {
+  cy.visit(
+    `${PAGES.monitoring.downtimes}?mode=add&host_id=${hostId}&service_id=${serviceId}`
+  );
+  cy.get('[data-testid="submit-downtime"]').should('be.visible');
+
+  pasteDate('Start', start, shownStart);
+  pasteDate('End', end, shownEnd);
+
+  if (flexibleDuration === undefined) {
+    // the platform default may be flexible
+    cy.contains('button', 'Fixed').click();
+  } else {
+    cy.contains('button', 'Flexible').click();
+    // The visible list, not the hidden native input carrying the test id.
+    cy.get('[role="combobox"][aria-label="Unit"]').click();
+    cy.contains('[role="option"]', 'Seconds').click();
+    cy.get('input[data-testid="Duration"]')
+      .clear()
+      .type(String(flexibleDuration));
+  }
+
+  cy.get('[data-testid="submit-downtime"]').should('be.enabled').click();
+  // the form closes once the API has accepted the downtime
+  cy.get('[data-testid="submit-downtime"]').should('not.exist');
 };
 
 export {
   centralHost,
   downtimeLifecycleQuery,
   expectedSeconds,
-  formDate,
   isoDay,
   latestDowntimeQuery,
   monitoredServiceQuery,
+  pickerDate,
   readEmittedDowntimeCommands,
   realtimeCases,
   recurrentCases,
+  scheduleDowntimeThroughForm,
   scheduledWindowFor,
-  stubIframeAlert,
-  transitionDay
+  transitionDay,
+  wallClockPickerDate
 };

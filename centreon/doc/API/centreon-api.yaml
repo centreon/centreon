@@ -54,7 +54,10 @@ tags:
     description: 'Endpoints to manage contact groups'
   -
     name: Downtime
-    description: 'Endpoints to manage downtimes'
+    description: |-
+      The downtimes of hosts and services: scheduled maintenance windows during which their alerts and notifications
+      are suspended. Scheduling and cancelling are asynchronous: the request answers 202 once the engines are asked,
+      and the change shows in the listing once the broker has stored it.
   -
     name: Gorgone
     description: 'Endpoints to manage Gorgone'
@@ -7990,6 +7993,339 @@ paths:
           name: id
           in: path
           description: 'Comment identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+  /api/monitoring/downtimes:
+    get:
+      operationId: api_monitoringdowntimes_get_collection
+      tags:
+        - Downtime
+      responses:
+        '400':
+          description: 'Invalid filter, sort or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list downtimes. With an API token, the contact also needs the "Reach API Realtime" right.'
+        '200':
+          description: 'Downtime collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'Downtime.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/Downtime.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Downtime'
+      summary: 'List the downtimes'
+      description: 'Only the downtimes of the hosts and services the user may see are listed. By default, only the scheduled and in progress downtimes, latest start first.'
+      parameters:
+        -
+          name: search
+          in: query
+          description: 'Plain text: keeps the downtimes whose host name, service name, author or comment contains it'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'host_name[lk]'
+          in: query
+          description: 'Keeps the downtimes whose host name contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'service_name[lk]'
+          in: query
+          description: 'Keeps the downtimes whose service display name or description contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'author[lk]'
+          in: query
+          description: 'Keeps the downtimes whose author contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'comment[lk]'
+          in: query
+          description: 'Keeps the downtimes whose comment contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: type
+          in: query
+          description: 'Keeps the downtimes of hosts or of services'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - host
+              - service
+          style: form
+          explode: true
+        -
+          name: status
+          in: query
+          description: 'Comma-separated list of the statuses to keep, among scheduled, in_progress, finished and cancelled. Default: scheduled,in_progress'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            example: 'scheduled,in_progress'
+          style: form
+          explode: true
+        -
+          name: recurrent
+          in: query
+          description: 'Keeps the downtimes a recurrent downtime scheduled (true), or the others (false)'
+          required: false
+          deprecated: false
+          schema:
+            type: boolean
+          style: form
+          explode: true
+        -
+          name: 'sort[start_time]'
+          in: query
+          description: 'Sort by start time'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[end_time]'
+          in: query
+          description: 'Sort by end time'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[entry_time]'
+          in: query
+          description: 'Sort by entry time'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[host_name]'
+          in: query
+          description: 'Sort by host name'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[service_name]'
+          in: query
+          description: 'Sort by service name'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[author]'
+          in: query
+          description: 'Sort by author'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+    post:
+      operationId: api_monitoringdowntimes_post
+      tags:
+        - Downtime
+      responses:
+        '202':
+          description: 'The engines were asked to schedule the downtimes'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to schedule downtimes, or on these targets. With an API token, the contact also needs the "Reach API Realtime" right.'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '503':
+          description: 'The commands could not be handed to the engines'
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Schedule a downtime on hosts and services'
+      description: 'The same downtime is scheduled on every host and service targeted, one by one or through host groups, service groups and pollers, or on none of them when one target is unknown or not accessible. Dates are ISO 8601, with their offset.'
+      parameters: []
+      requestBody:
+        description: 'The new Downtime resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/Downtime.ScheduleDowntimesInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Downtime.ScheduleDowntimesInput'
+        required: true
+  '/api/monitoring/downtimes/{id}':
+    get:
+      operationId: api_monitoringdowntimes_id_get
+      tags:
+        - Downtime
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view downtimes. With an API token, the contact also needs the "Reach API Realtime" right.'
+        '404':
+          description: 'Downtime not found'
+        '200':
+          description: 'Downtime resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Downtime.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Downtime'
+      summary: 'Get a downtime'
+      description: 'Get a downtime'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'Downtime identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    delete:
+      operationId: api_monitoringdowntimes_id_delete
+      tags:
+        - Downtime
+      responses:
+        '202':
+          description: 'The engine was asked to cancel the downtime'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to cancel downtimes, or this downtime. With an API token, the contact also needs the "Reach API Realtime" right.'
+        '404':
+          description: 'Downtime not found'
+        '409':
+          description: 'The downtime cannot be cancelled: it is no longer scheduled or in progress, the poller that held it was deleted, or the engine never gave it an id'
+        '503':
+          description: 'The command could not be handed to the engine'
+      summary: 'Cancel a downtime'
+      description: 'Only a scheduled or in progress downtime can be cancelled.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'Downtime identifier'
           required: true
           deprecated: false
           schema:
@@ -18313,6 +18649,257 @@ components:
         description:
           type: string
     CommentTargetInput:
+      type: object
+      required:
+        - host_id
+      properties:
+        host_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type: integer
+        service_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+    Downtime:
+      type: object
+      description: |-
+        The downtimes of hosts and services: scheduled maintenance windows during which their alerts and notifications
+        are suspended. Scheduling and cancelling are asynchronous: the request answers 202 once the engines are asked,
+        and the change shows in the listing once the broker has stored it.
+      properties:
+        id:
+          type: integer
+        resource_type:
+          type: string
+        host:
+          $ref: '#/components/schemas/DowntimeHostOutput'
+        service:
+          anyOf:
+            -
+              $ref: '#/components/schemas/DowntimeServiceOutput'
+            -
+              type: 'null'
+        author:
+          type:
+            - string
+            - 'null'
+        comment:
+          description: 'as stored: render it as plain text, never as HTML'
+          type:
+            - string
+            - 'null'
+        entry_time:
+          description: 'left out, as the start and end times, when the broker stored none'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        start_time:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        end_time:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        actual_start_time:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        actual_end_time:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        duration:
+          description: |-
+            in seconds: for a fixed downtime the length of its window, for a flexible one how long it
+            runs once started
+          type: integer
+        fixed:
+          description: 'whether it lasts its whole window, rather than its duration from when the resource fails'
+          type: boolean
+        status:
+          type: string
+        is_recurrent:
+          description: 'whether a recurrent downtime scheduled it'
+          type: boolean
+        is_cancellable:
+          description: |-
+            whether it may be cancelled: it is scheduled or in progress, its poller still exists
+            and its engine gave it an id. The user's rights are not taken into account.
+          type: boolean
+    Downtime.ScheduleDowntimesInput:
+      type: object
+      description: |-
+        The downtimes of hosts and services: scheduled maintenance windows during which their alerts and notifications
+        are suspended. Scheduling and cancelling are asynchronous: the request answers 202 once the engines are asked,
+        and the change shows in the listing once the broker has stored it.
+      properties:
+        resources:
+          maxItems: 500
+          type: array
+          items:
+            $ref: '#/components/schemas/DowntimeTargetInput'
+        host_group_ids:
+          maxItems: 100
+          type: array
+          items:
+            type: integer
+        service_group_ids:
+          maxItems: 100
+          type: array
+          items:
+            type: integer
+        poller_ids:
+          maxItems: 100
+          type: array
+          items:
+            type: integer
+        start_time:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        end_time:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        fixed:
+          type: boolean
+        duration:
+          description: 'in seconds, for a flexible downtime only: a fixed one lasts its whole window'
+          type:
+            - integer
+            - 'null'
+        with_services:
+          description: 'whether the downtime of a host also applies to each of its services the user may see'
+          type: boolean
+        comment:
+          maxLength: 4096
+          type: string
+      required:
+        - start_time
+        - end_time
+        - comment
+    Downtime.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            resource_type:
+              type: string
+            host:
+              $ref: '#/components/schemas/DowntimeHostOutput.jsonld'
+            service:
+              anyOf:
+                -
+                  $ref: '#/components/schemas/DowntimeServiceOutput.jsonld'
+                -
+                  type: 'null'
+            author:
+              type:
+                - string
+                - 'null'
+            comment:
+              description: 'as stored: render it as plain text, never as HTML'
+              type:
+                - string
+                - 'null'
+            entry_time:
+              description: 'left out, as the start and end times, when the broker stored none'
+              type:
+                - string
+                - 'null'
+              format: date-time
+            start_time:
+              type:
+                - string
+                - 'null'
+              format: date-time
+            end_time:
+              type:
+                - string
+                - 'null'
+              format: date-time
+            actual_start_time:
+              type:
+                - string
+                - 'null'
+              format: date-time
+            actual_end_time:
+              type:
+                - string
+                - 'null'
+              format: date-time
+            duration:
+              description: |-
+                in seconds: for a fixed downtime the length of its window, for a flexible one how long it
+                runs once started
+              type: integer
+            fixed:
+              description: 'whether it lasts its whole window, rather than its duration from when the resource fails'
+              type: boolean
+            status:
+              type: string
+            is_recurrent:
+              description: 'whether a recurrent downtime scheduled it'
+              type: boolean
+            is_cancellable:
+              description: |-
+                whether it may be cancelled: it is scheduled or in progress, its poller still exists
+                and its engine gave it an id. The user's rights are not taken into account.
+              type: boolean
+      description: |-
+        The downtimes of hosts and services: scheduled maintenance windows during which their alerts and notifications
+        are suspended. Scheduling and cancelling are asynchronous: the request answers 202 once the engines are asked,
+        and the change shows in the listing once the broker has stored it.
+    DowntimeHostOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    DowntimeHostOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    DowntimeServiceOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          description: "the name users know the service by: a meta service's name, not its `meta_<id>` description"
+          type: string
+        description:
+          type: string
+    DowntimeServiceOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          description: "the name users know the service by: a meta service's name, not its `meta_<id>` description"
+          type: string
+        description:
+          type: string
+    DowntimeTargetInput:
       type: object
       required:
         - host_id

@@ -6,9 +6,6 @@ import {
 
 import type { Filters, SortField, SortOrder } from '../models';
 
-// Comments are served by API Platform at `./api`, not the legacy `./api/latest`.
-export const monitoringBaseEndpoint = './api';
-
 export const commentsEndpoint = '/monitoring/comments';
 
 export const getCommentEndpoint = ({ id }: { id: number }): string =>

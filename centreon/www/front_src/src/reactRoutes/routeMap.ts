@@ -16,6 +16,7 @@ const routeMap = {
   login: '/login',
   logout: '/logout',
   monitoringComments: '/monitoring/comments',
+  monitoringDowntimes: '/monitoring/downtimes',
   notAllowedPage: '/not-allowed',
   pollerList: '/main.php?p=60901',
   pollerWizard: '/poller-wizard/1',

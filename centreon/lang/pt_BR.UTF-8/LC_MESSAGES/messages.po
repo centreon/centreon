@@ -27,10 +27,6 @@ msgstr "Campos requeridos"
 msgid " Table is not partitioned "
 msgstr ""
 
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
-msgid " The timezone used is configured on your user settings"
-msgstr "O fuso horário utilizado é o mesmo que foi configurado no seu perfil de usuário"
-
 #: centreon/www/install/step_upgrade/step3.php
 msgid " to "
 msgstr ""
@@ -546,10 +542,6 @@ msgstr "Active Directory :"
 msgid "Actual"
 msgstr "Atual"
 
-#: centreon/www/install/smarty_translate.php
-msgid "Actual End"
-msgstr "Fim atual"
-
 #: centreon/www/class/centreonConfigCentreonBroker.php
 #: centreon/www/include/Administration/parameters/ldap/list.php
 #: centreon/www/include/configuration/configCentreonBroker/formCentreonBroker.php
@@ -762,7 +754,6 @@ msgstr ""
 msgid "Add a contact group"
 msgstr ""
 
-#: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
 msgid "Add a downtime"
 msgstr "Adiciona manutenção"
@@ -1668,7 +1659,6 @@ msgid "Authentication tokens"
 msgstr ""
 
 #: centreon/www/include/monitoring/acknowlegement/xml/broker/makeXMLForAck.php
-#: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/downtime/xml/broker/makeXMLForDowntime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
@@ -2237,7 +2227,6 @@ msgstr ""
 msgid "Can't write in directory"
 msgstr "Não é possivel escrever no diretorio"
 
-#: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/options/media/images/formDirectory.php
 #: centreon/www/include/options/media/images/formImg.php
 #: centreon/www/install/front_translate.php
@@ -3276,7 +3265,6 @@ msgstr "Comentário é requerido"
 #: centreon/www/include/configuration/configObject/servicegroup/formServiceGroup.php
 #: centreon/www/include/configuration/configObject/servicegroup_dependency/formServiceGroupDependency.php
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
 #: centreon/www/include/options/accessLists/menusACL/formMenusAccess.php
@@ -5037,10 +5025,6 @@ msgstr "Mostrar atalho para Auto-Login"
 msgid "Display Chart"
 msgstr ""
 
-#: centreon/www/include/monitoring/downtime/listDowntime.php
-msgid "Display Finished Downtimes"
-msgstr "Exibir Manutenção Finalizada"
-
 #: centreon/www/include/views/componentTemplates/formComponentTemplate.php
 msgid "Display Only The Legend"
 msgstr "Exibir somente a Legenda"
@@ -5052,10 +5036,6 @@ msgstr "Exibe Modificador Opcional"
 #: centreon/www/include/options/accessLists/actionsACL/formActionsAccess.php
 msgid "Display Poller Listing"
 msgstr "Listagem de Exibição de Coletor"
-
-#: centreon/www/include/monitoring/downtime/listDowntime.php
-msgid "Display Recurring Downtimes"
-msgstr "Exibir Ciclo de Manutenções"
 
 #: centreon/www/include/views/graphs/graphs.php
 msgid "Display Status"
@@ -5277,10 +5257,6 @@ msgstr ""
 #: centreon/www/include/configuration/configServers/formServers.php
 msgid "Do not use proxy defined in global configuration"
 msgstr ""
-
-#: centreon/www/include/monitoring/downtime/listDowntime.php
-msgid "Do you confirm the cancellation ?"
-msgstr "Você confirma este cancelamento ?"
 
 #: centreon/www/include/Administration/performance/viewMetrics.php
 msgid "Do you confirm the change of the RRD data source type ? If yes, you must rebuild the RRD Database"
@@ -5507,7 +5483,6 @@ msgstr "Manutenção não encontada"
 msgid "Downtime set by"
 msgstr ""
 
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/external_cmd/popup/massive_downtime.php
 #: centreon/www/widgets/host-monitoring/src/action.php
 #: centreon/www/widgets/service-monitoring/src/action.php
@@ -5515,7 +5490,6 @@ msgstr ""
 msgid "Downtime set by %s"
 msgstr "Manutenção configurada por %s"
 
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/recurrentDowntime/ajaxForms.php
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
 msgid "Downtime type"
@@ -5602,7 +5576,6 @@ msgstr ""
 #: centreon/src/Core/Resources/Infrastructure/API/ExportResources/ExportResourcesPresenterCsv.php
 #: centreon/www/include/Administration/parameters/engine/form.php
 #: centreon/www/include/Administration/parameters/general/form.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/external_cmd/popup/massive_downtime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/status/HostGroups/hostGroup.php
@@ -6103,7 +6076,6 @@ msgstr ""
 msgid "End"
 msgstr ""
 
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/downtime/xml/broker/makeXMLForDowntime.php
 #: centreon/www/include/monitoring/external_cmd/popup/massive_downtime.php
 #: centreon/www/install/smarty_translate.php
@@ -7760,7 +7732,6 @@ msgid "First page"
 msgstr "Primeira página"
 
 #: centreon/www/include/Administration/parameters/engine/form.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/downtime/xml/broker/makeXMLForDowntime.php
 #: centreon/www/include/monitoring/external_cmd/popup/massive_downtime.php
 #: centreon/www/include/monitoring/recurrentDowntime/ajaxForms.php
@@ -8597,7 +8568,6 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/meta_service/metric.php
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service/listServiceByHost.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/status/Hosts/host.php
 #: centreon/www/include/monitoring/status/Services/service.php
@@ -8754,7 +8724,6 @@ msgstr "Metodo de atraso para inter-checagem de Host"
 
 #: centreon/www/include/monitoring/acknowlegement/hostAcknowledge.php
 #: centreon/www/include/monitoring/acknowlegement/serviceAcknowledge.php
-#: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
 #: centreon/www/include/monitoring/submitPassivResults/hostPassiveCheck.php
@@ -9092,8 +9061,6 @@ msgstr "Grupos de Hosts"
 
 #: centreon/www/include/configuration/configKnowledge/search.php
 #: centreon/www/include/configuration/configObject/host/listHost.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
-#: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/status/Hosts/host.php
 #: centreon/www/include/monitoring/status/Services/service.php
 #: centreon/www/include/monitoring/status/Services/serviceGrid.php
@@ -9121,10 +9088,6 @@ msgstr "Dependencia de grupo de Hosts"
 msgid "Hostgroup inheritance to services"
 msgstr "Herança de Grupo de Host para serviços"
 
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
-msgid "Hostgroups"
-msgstr "Grupos de Host"
-
 #: centreon/www/include/monitoring/status/ServicesHostGroups/serviceGridByHGJS.php
 #: centreon/www/include/monitoring/status/ServicesHostGroups/serviceSummaryByHGJS.php
 msgid "Hostgroups / Hosts"
@@ -9144,7 +9107,6 @@ msgstr "Resumo de Grupo de Hosts"
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service/listServiceByHost.php
 #: centreon/www/include/eventLogs/viewLog.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/status/HostGroups/hostGroup.php
 #: centreon/www/include/monitoring/status/Hosts/host.php
 #: centreon/www/include/monitoring/status/Hosts/hostJS.php
@@ -9729,11 +9691,6 @@ msgstr ""
 
 #: centreon/src/Core/Domain/Exception/InvalidGeoCoordException.php
 msgid "Invalid coordinates values specified"
-msgstr ""
-
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
-#, php-format
-msgid "Invalid date format"
 msgstr ""
 
 #: centreon/www/include/options/media/images/formDirectory.php
@@ -11986,7 +11943,6 @@ msgstr "Caminho do arquivo de configuração do MySQL"
 #: centreon/src/CentreonLegacy/Core/Module/Information.php
 #: centreon/src/CentreonLegacy/Core/Widget/Information.php
 #: centreon/www/include/configuration/configServers/listServers.php
-#: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/status/Services/xml/makeXMLForOneService.php
 msgid "N/A"
 msgstr "N/D"
@@ -12101,10 +12057,6 @@ msgstr "Nome do registrador"
 msgid "Need help using the search bar?"
 msgstr ""
 
-#: centreon/www/include/monitoring/downtime/listDowntime.php
-msgid "Never Started"
-msgstr "Nunca iniciado"
-
 #: centreon/www/install/front_translate.php
 msgid "Never expire"
 msgstr ""
@@ -12185,8 +12137,6 @@ msgstr "Próxima página"
 #: centreon/www/include/configuration/configServers/formServers.php
 #: centreon/www/include/configuration/configServers/listServers.php
 #: centreon/www/include/monitoring/acknowlegement/xml/broker/makeXMLForAck.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
-#: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/downtime/xml/broker/makeXMLForDowntime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
@@ -13059,7 +13009,6 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/command/minHelpCommand.php
 #: centreon/www/include/eventLogs/viewLog.php
 #: centreon/www/include/eventLogs/xml/data.php
-#: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/status/Services/service.php
 #: centreon/www/include/monitoring/status/Services/xml/makeXMLForOneService.php
 #: centreon/www/install/front_translate.php
@@ -13472,11 +13421,6 @@ msgstr ""
 msgid "Please check the \"prod.upgrade.log\" and the \"prod.web.log\" located in \"%s\" for more details"
 msgstr ""
 
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
-#, php-format
-msgid "Please choose a date before %d"
-msgstr ""
-
 #: centreon/www/install/front_translate.php
 msgid "Please contact your administrator for more information."
 msgstr ""
@@ -13618,7 +13562,6 @@ msgstr "Diretorio de Plugins"
 #: centreon/www/include/configuration/configObject/host/listHost.php
 #: centreon/www/include/configuration/configServers/listServers.php
 #: centreon/www/include/eventLogs/xml/data.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/status/Hosts/host.php
 #: centreon/www/include/monitoring/status/Services/service.php
@@ -13682,7 +13625,6 @@ msgstr ""
 #: centreon/www/include/Administration/performance/viewData.php
 #: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
 #: centreon/www/include/eventLogs/viewLog.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/menu_translation.php
 msgid "Pollers"
@@ -14371,7 +14313,6 @@ msgstr "Requerido"
 #: centreon/www/include/configuration/configObject/metaservice_dependency/formMetaServiceDependency.php
 #: centreon/www/include/configuration/configObject/service_dependency/formServiceDependency.php
 #: centreon/www/include/configuration/configObject/servicegroup_dependency/formServiceGroupDependency.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/submitPassivResults/hostPassiveCheck.php
 #: centreon/www/include/options/media/images/formDirectory.php
 #: centreon/www/include/options/media/images/formImg.php
@@ -14473,7 +14414,6 @@ msgstr "Reagendar serviços associados"
 #: centreon/www/include/home/customViews/index.php
 #: centreon/www/include/monitoring/acknowlegement/hostAcknowledge.php
 #: centreon/www/include/monitoring/acknowlegement/serviceAcknowledge.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/external_cmd/popup/massive_ack.php
 #: centreon/www/include/monitoring/external_cmd/popup/massive_downtime.php
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
@@ -14966,7 +14906,6 @@ msgstr "Sábado"
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 #: centreon/www/include/configuration/configResources/formResources.php
 #: centreon/www/include/configuration/configServers/formServers.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
 #: centreon/www/include/monitoring/submitPassivResults/hostPassiveCheck.php
 #: centreon/www/include/monitoring/submitPassivResults/servicePassiveCheck.php
@@ -15021,7 +14960,6 @@ msgid "Scale Graph Values"
 msgstr "Valores de escala do Gráfico"
 
 #: centreon/www/include/Administration/parameters/engine/form.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/external_cmd/popup/massive_downtime.php
 msgid "Scale of time"
 msgstr "Escala de tempo"
@@ -15125,7 +15063,6 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/traps-manufacturer/listMnftr.php
 #: centreon/www/include/configuration/configObject/traps/listTraps.php
 #: centreon/www/include/eventLogs/viewLog.php
-#: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/recurrentDowntime/listDowntime.php
 #: centreon/www/include/monitoring/status/Services/serviceGrid.php
 #: centreon/www/include/monitoring/status/Services/serviceSummary.php
@@ -15490,7 +15427,6 @@ msgstr "Tipo de servidor"
 #: centreon/www/include/configuration/configObject/service/listServiceByHost.php
 #: centreon/www/include/configuration/configObject/service/listServiceByHostGroup.php
 #: centreon/www/include/monitoring/acknowlegement/serviceAcknowledge.php
-#: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
 #: centreon/www/include/monitoring/status/Services/service.php
 #: centreon/www/include/reporting/dashboard/csvExport/csv_HostLogs.php
@@ -15855,7 +15791,6 @@ msgid "ServiceGroup"
 msgstr "Grupo de Serviços"
 
 #: centreon/www/include/configuration/configKnowledge/search.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/status/Services/service.php
 #: centreon/www/include/monitoring/status/ServicesServiceGroups/serviceGridBySG.php
 #: centreon/www/include/monitoring/status/ServicesServiceGroups/serviceSummaryBySG.php
@@ -15867,7 +15802,6 @@ msgid "Servicegroup dependency"
 msgstr "Dependencia de Grupo de Serviços"
 
 #: centreon/www/include/configuration/configObject/servicegroup_dependency/formServiceGroupDependency.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 msgid "Servicegroups"
 msgstr "Grupos de Serviço"
 
@@ -15886,7 +15820,6 @@ msgstr "Grupos de Serviço / Hosts"
 #: centreon/www/include/configuration/configObject/service/listServiceByHostGroup.php
 #: centreon/www/include/configuration/configObject/service_dependency/formServiceDependency.php
 #: centreon/www/include/eventLogs/viewLog.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
 #: centreon/www/include/monitoring/status/Services/serviceJS.php
@@ -15966,10 +15899,6 @@ msgstr "Acesso a ações de serviços"
 #: centreon/www/include/Administration/corePerformance/nagiosStats.php
 msgid "Services Actively Checked"
 msgstr "Serviços atualmente checados"
-
-#: centreon/www/include/monitoring/downtime/listDowntime.php
-msgid "Services Downtimes"
-msgstr "Manutenções de Serviços"
 
 #: centreon/www/include/configuration/configObject/escalation/formEscalation.php
 msgid "Services Escalation Options"
@@ -16082,10 +16011,6 @@ msgstr "Configurar por padrão"
 #: centreon/www/install/front_translate.php
 msgid "Set downtime"
 msgstr "Configurar manutenção"
-
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
-msgid "Set downtime for hosts services"
-msgstr "Configura manutenção para os serviços de hosts"
 
 #: centreon/www/install/front_translate.php
 msgid "Set downtime on"
@@ -16532,7 +16457,6 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/downtime/xml/broker/makeXMLForDowntime.php
 #: centreon/www/include/monitoring/external_cmd/popup/massive_downtime.php
 #: centreon/www/install/smarty_translate.php
@@ -18697,7 +18621,6 @@ msgstr ""
 msgid "Username"
 msgstr "Nome do usuário"
 
-#: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/options/session/connected_user.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/menu_translation.php
@@ -19038,10 +18961,6 @@ msgstr "Visualizar Notificações de Grupo de Contato"
 #: centreon/www/include/configuration/configObject/contact/listContact.php
 msgid "View contact notifications"
 msgstr "Visualizar notificações do contato"
-
-#: centreon/www/include/monitoring/downtime/listDowntime.php
-msgid "View downtimes of hosts"
-msgstr "Visualizar manutenções de hosts"
 
 #: centreon/www/include/configuration/configResources/formResources.php
 msgid "View global macro"
@@ -19424,8 +19343,6 @@ msgstr "d/m/Y - H:i:s"
 #: centreon/www/include/configuration/configServers/formServers.php
 #: centreon/www/include/configuration/configServers/listServers.php
 #: centreon/www/include/monitoring/acknowlegement/xml/broker/makeXMLForAck.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
-#: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/downtime/xml/broker/makeXMLForDowntime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
@@ -20320,7 +20237,6 @@ msgstr ""
 
 #: centreon/www/include/Administration/parameters/centstorage/form.php
 #: centreon/www/include/Administration/parameters/engine/form.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/install/smarty_translate.php
 #: centreon/www/widgets/host-monitoring/src/action.php
 #: centreon/www/widgets/service-monitoring/src/action.php
@@ -20390,7 +20306,6 @@ msgid "hour"
 msgstr ""
 
 #: centreon/www/include/Administration/parameters/engine/form.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/widgets/host-monitoring/src/action.php
 #: centreon/www/widgets/service-monitoring/src/action.php
 msgid "hours"
@@ -20463,7 +20378,6 @@ msgstr ""
 #: centreon/www/include/Administration/parameters/engine/form.php
 #: centreon/www/include/Administration/parameters/general/form.php
 #: centreon/www/include/configuration/configNagios/formNagios.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/widgets/host-monitoring/src/action.php
 #: centreon/www/widgets/service-monitoring/src/action.php
@@ -20521,10 +20435,6 @@ msgstr ""
 msgid "removed"
 msgstr ""
 
-#: centreon/www/include/monitoring/downtime/listDowntime.php
-msgid "s"
-msgstr "s"
-
 #: centreon/www/install/dashboard_widgets.php
 msgid "scaleLogarithmicBase"
 msgstr ""
@@ -20543,7 +20453,6 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/meta_service/formMetaService.php
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
-#: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
 #: centreon/www/install/front_translate.php
@@ -24157,4 +24066,228 @@ msgstr ""
 
 #: unknown
 msgid "The link does not name a resource that can be commented"
+msgstr ""
+
+#: unknown
+msgid "Scheduled maintenance windows: alerts and notifications are suspended on the hosts and services while they last"
+msgstr ""
+
+#: unknown
+msgid "Schedule a downtime before a maintenance: the alerts and notifications of the hosts and services it covers are suspended while it lasts"
+msgstr ""
+
+#: unknown
+msgid "Schedule a downtime"
+msgstr ""
+
+#: unknown
+msgid "Show finished and cancelled downtimes"
+msgstr ""
+
+#: unknown
+msgid "Recurrent"
+msgstr ""
+
+#: unknown
+msgid "Scheduled"
+msgstr ""
+
+#: unknown
+msgid "In progress"
+msgstr ""
+
+#: unknown
+msgid "Finished"
+msgstr ""
+
+#: unknown
+msgid "Not started yet: alerts and notifications will be suspended once it starts"
+msgstr ""
+
+#: unknown
+msgid "Under way: alerts and notifications are suspended"
+msgstr ""
+
+#: unknown
+msgid "Over: alerts and notifications are no longer suspended"
+msgstr ""
+
+#: unknown
+msgid "Cancelled: alerts and notifications are no longer suspended"
+msgstr ""
+
+#: unknown
+msgid "Starts and ends at the times set"
+msgstr ""
+
+#: unknown
+msgid "Starts when the resource goes down within the window, then lasts its duration"
+msgstr ""
+
+#: unknown
+msgid "Lasts {{duration}} from when the resource goes down, within the window"
+msgstr ""
+
+#: unknown
+msgid "Set by a recurrent downtime"
+msgstr ""
+
+#: unknown
+msgid "Recurrence"
+msgstr ""
+
+#: unknown
+msgid "One-off only"
+msgstr ""
+
+#: unknown
+msgid "Recurrent only"
+msgstr ""
+
+#: unknown
+msgid "Cancel downtime"
+msgstr ""
+
+#: unknown
+msgid "Cancel ({{count}})"
+msgstr ""
+
+#: unknown
+msgid "Cancel downtime?"
+msgstr ""
+
+#: unknown
+msgid "Cancel {{count}} downtimes?"
+msgstr ""
+
+#: unknown
+msgid "The downtime on {{resource}} will be cancelled: alerts and notifications will no longer be suspended."
+msgstr ""
+
+#: unknown
+msgid "The {{count}} selected downtimes will be cancelled: alerts and notifications will no longer be suspended."
+msgstr ""
+
+#: unknown
+msgid "Cancel downtimes"
+msgstr ""
+
+#: unknown
+msgid "Keep"
+msgstr ""
+
+#: unknown
+msgid "Cancellation requested: the list will update once the monitoring engine has applied it"
+msgstr ""
+
+#: unknown
+msgid "{{failed}} of the {{count}} downtimes could not be cancelled: {{reason}}"
+msgstr ""
+
+#: unknown
+msgid "None of the {{count}} downtimes could be cancelled: {{reason}}"
+msgstr ""
+
+#: unknown
+msgid "The downtimes could not be loaded: what is shown may be out of date"
+msgstr ""
+
+#: unknown
+msgid "New downtime"
+msgstr ""
+
+#: unknown
+msgid "Schedule"
+msgstr ""
+
+#: unknown
+msgid "Groups and pollers stand for the hosts and services they hold when the downtime is scheduled."
+msgstr ""
+
+#: unknown
+msgid "Also put the services of these hosts in maintenance"
+msgstr ""
+
+#: unknown
+msgid "Maintenance window"
+msgstr ""
+
+#: unknown
+msgid "Alerts and notifications are suspended from the start to the end ({{duration}})."
+msgstr ""
+
+#: unknown
+msgid "Alerts and notifications are suspended for the duration below, from when a resource goes down between the start and the end."
+msgstr ""
+
+#: unknown
+msgid "Downtime set by {{alias}}"
+msgstr ""
+
+#: unknown
+msgid "Select at least one resource"
+msgstr ""
+
+#: unknown
+msgid "Invalid date"
+msgstr ""
+
+#: unknown
+msgid "The end must be after the start"
+msgstr ""
+
+#: unknown
+msgid "The end must be in the future"
+msgstr ""
+
+#: unknown
+msgid "The end must be before 2100"
+msgstr ""
+
+#: unknown
+msgid "The duration must be a whole number greater than 0"
+msgstr ""
+
+#: unknown
+msgid "The duration must fit between the start and the end"
+msgstr ""
+
+#: unknown
+msgid "Downtime requested: the list will update once the monitoring engine has applied it"
+msgstr ""
+
+#: unknown
+msgid "Discard the downtime?"
+msgstr ""
+
+#: unknown
+msgid "The downtime you started will be lost."
+msgstr ""
+
+#: unknown
+msgid "You are not allowed to schedule a downtime on this resource"
+msgstr ""
+
+#: unknown
+msgid "The link does not name a resource a downtime can be scheduled on"
+msgstr ""
+
+#: unknown
+msgid "The downtimes could not be loaded"
+msgstr ""
+
+#: unknown
+msgid "No longer visible to you, nothing was sent"
+msgstr ""
+
+#: unknown
+msgid "The comments could not be loaded"
+msgstr ""
+
+#: unknown
+msgid "The server could not be reached: check your connection and try again"
+msgstr ""
+
+#: unknown
+msgid "Your rights could not be loaded: reload the page to open the form"
 msgstr ""

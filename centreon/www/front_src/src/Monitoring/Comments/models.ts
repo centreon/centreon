@@ -1,6 +1,6 @@
 import type { SelectEntry } from '@centreon/ui';
 
-export type ResourceType = 'host' | 'service';
+import type { MonitoredResource, ResourceType } from '../shared/models';
 
 // What wrote a comment: a user, or the engine when a downtime starts, a
 // resource flaps or a problem is acknowledged.
@@ -10,22 +10,13 @@ export type CommentEntryType =
   | 'flapping'
   | 'acknowledgement';
 
-export interface NamedResource {
-  id: number;
-  name: string;
-}
-
 // The API leaves an unset value out: such a field may be missing or null.
-export interface Comment {
+export interface Comment extends MonitoredResource {
   author?: string | null;
   entryTime: string;
   entryType?: CommentEntryType | null;
-  host: NamedResource;
   id: number;
   persistent: boolean;
-  resourceType: ResourceType;
-  // The name users know the service by, its technical description aside.
-  service?: (NamedResource & { description: string }) | null;
   // As stored: always rendered as plain text, never as HTML.
   text?: string | null;
 }

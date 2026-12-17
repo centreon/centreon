@@ -197,7 +197,7 @@ class CentreonRtDowntime extends CentreonObject
             foreach ($hostDowntimesList as $hostDowntime) {
                 $url = '';
                 if (isset($_SERVER['HTTP_HOST'])) {
-                    $url = $this->getBaseUrl() . '/' . 'main.php?p=210&search_host=' . $hostDowntime['name'];
+                    $url = $this->getBaseUrl() . '/monitoring/downtimes?host_name=' . urlencode($hostDowntime['name']);
                 }
 
                 $hostDowntime['actual_start_time'] = $this->GMTObject->getDate(
@@ -290,9 +290,8 @@ class CentreonRtDowntime extends CentreonObject
             foreach ($serviceDowntimesList as $serviceDowntime) {
                 $url = '';
                 if (isset($_SERVER['HTTP_HOST'])) {
-                    $url = $this->getBaseUrl()
-                        . '/' . 'main.php?p=210&search_host=' . $serviceDowntime['name']
-                        . '&search_service=' . $serviceDowntime['description'];
+                    $url = $this->getBaseUrl() . '/monitoring/downtimes?host_name=' . urlencode($serviceDowntime['name'])
+                        . '&service_name=' . urlencode($serviceDowntime['description']);
                 }
 
                 $serviceDowntime['actual_start_time'] = $this->GMTObject->getDate(

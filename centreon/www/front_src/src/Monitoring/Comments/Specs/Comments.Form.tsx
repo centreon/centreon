@@ -3,22 +3,24 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { formPanelTestId } from '../../shared/Form/FormPanel';
-import { commentFormActionsAtom, isAddFormOpenAtom } from '../atoms';
 import {
   labelAdd,
-  labelAddComment,
   labelClose,
-  labelCommentAdditionRequested,
-  labelCommentText,
+  labelComment,
   labelDiscard,
+  labelHosts,
+  labelKeepEditing,
+  labelSave,
+  labelServices
+} from '../../shared/translatedLabels';
+import { commentFormActionsAtom, isAddFormOpenAtom } from '../atoms';
+import {
+  labelAddComment,
+  labelCommentAdditionRequested,
   labelDiscardChangesTitle,
   labelInvalidCommentLink,
-  labelKeepEditing,
   labelKeepOnRestart,
-  labelNotAllowedToComment,
-  labelSave,
-  labelSelectHosts,
-  labelSelectServices
+  labelNotAllowedToComment
 } from '../translatedLabels';
 import initialize, { addRefusedMessage } from './initialize';
 
@@ -33,7 +35,7 @@ const openForm = async (
 };
 
 const pickHost = async (name: string): Promise<void> => {
-  await userEvent.click(screen.getByLabelText(labelSelectHosts));
+  await userEvent.click(screen.getByLabelText(labelHosts));
   await waitForRequest('@getHostChoices');
   await userEvent.click(await screen.findByRole('option', { name }));
   // A multiple selection keeps its options open: closed to reach the next field.
@@ -42,7 +44,7 @@ const pickHost = async (name: string): Promise<void> => {
 
 // Resolves with the search the selector sent for what was typed.
 const pickService = async (name: string): Promise<string | null> => {
-  await userEvent.type(screen.getByLabelText(labelSelectServices), 'http');
+  await userEvent.type(screen.getByLabelText(labelServices), 'http');
   // The first request may leave on focus, before anything is typed.
   await waitFor(() => {
     expect(
@@ -77,7 +79,7 @@ export default () => {
 
       await pickHost('web-01');
       await userEvent.type(
-        screen.getByLabelText(labelCommentText),
+        screen.getByLabelText(labelComment),
         'Disk replaced{enter}by the vendor'
       );
       await userEvent.click(getSubmitButton());
@@ -101,7 +103,7 @@ export default () => {
 
       expect(getSubmitButton()).toBeDisabled();
 
-      await userEvent.type(screen.getByLabelText(labelCommentText), 'Note');
+      await userEvent.type(screen.getByLabelText(labelComment), 'Note');
       await waitFor(() => {
         expect(getSubmitButton()).toBeDisabled();
       });
@@ -115,16 +117,14 @@ export default () => {
     it('offers only the kind of resource the user may comment', async () => {
       await openForm({ canCommentServices: false });
 
-      expect(screen.getByLabelText(labelSelectHosts)).toBeInTheDocument();
-      expect(
-        screen.queryByLabelText(labelSelectServices)
-      ).not.toBeInTheDocument();
+      expect(screen.getByLabelText(labelHosts)).toBeInTheDocument();
+      expect(screen.queryByLabelText(labelServices)).not.toBeInTheDocument();
     });
 
     it('asks before discarding a started comment', async () => {
       await openForm();
 
-      await userEvent.type(screen.getByLabelText(labelCommentText), 'Draft');
+      await userEvent.type(screen.getByLabelText(labelComment), 'Draft');
       await userEvent.click(screen.getByRole('button', { name: labelClose }));
 
       expect(
@@ -151,7 +151,7 @@ export default () => {
     it('keeps what was typed when the discard is declined', async () => {
       await openForm();
 
-      await userEvent.type(screen.getByLabelText(labelCommentText), 'Draft');
+      await userEvent.type(screen.getByLabelText(labelComment), 'Draft');
       await userEvent.click(screen.getByRole('button', { name: labelClose }));
       await userEvent.click(
         await screen.findByRole('button', { name: labelKeepEditing })
@@ -160,7 +160,7 @@ export default () => {
       await waitFor(() => {
         expect(screen.queryByText(labelDiscardChangesTitle)).toBeNull();
       });
-      expect(screen.getByLabelText(labelCommentText)).toHaveValue('Draft');
+      expect(screen.getByLabelText(labelComment)).toHaveValue('Draft');
 
       // Still changed: a second close asks again.
       await userEvent.click(screen.getByRole('button', { name: labelClose }));
@@ -172,7 +172,7 @@ export default () => {
     it('closes on Escape, asking first when something was typed', async () => {
       await openForm();
 
-      await userEvent.type(screen.getByLabelText(labelCommentText), 'Draft');
+      await userEvent.type(screen.getByLabelText(labelComment), 'Draft');
       await userEvent.keyboard('{Escape}');
       await userEvent.click(
         await screen.findByRole('button', { name: labelDiscard })
@@ -210,7 +210,7 @@ export default () => {
     it('opens afresh after a discard', async () => {
       await openForm();
 
-      await userEvent.type(screen.getByLabelText(labelCommentText), 'Draft');
+      await userEvent.type(screen.getByLabelText(labelComment), 'Draft');
       await userEvent.click(screen.getByRole('button', { name: labelClose }));
       await userEvent.click(
         await screen.findByRole('button', { name: labelDiscard })
@@ -225,7 +225,7 @@ export default () => {
       );
       await screen.findByText(labelAddComment);
 
-      expect(screen.getByLabelText(labelCommentText)).toHaveValue('');
+      expect(screen.getByLabelText(labelComment)).toHaveValue('');
       // Nothing typed any more: closing does not ask.
       await userEvent.click(screen.getByRole('button', { name: labelClose }));
       await waitFor(() => {
@@ -248,7 +248,7 @@ export default () => {
       await screen.findByText(labelAddComment);
 
       expect(within(getPanel()).queryByText('web-01')).toBeNull();
-      await userEvent.type(screen.getByLabelText(labelCommentText), 'Check');
+      await userEvent.type(screen.getByLabelText(labelComment), 'Check');
       await waitFor(() => {
         expect(getSubmitButton()).toBeDisabled();
       });
@@ -287,7 +287,7 @@ export default () => {
       await openForm({ addFailsWith: 503 });
 
       await pickHost('web-01');
-      await userEvent.type(screen.getByLabelText(labelCommentText), 'Kept');
+      await userEvent.type(screen.getByLabelText(labelComment), 'Kept');
       await userEvent.click(getSubmitButton());
       await waitForRequest('@addComments');
 
@@ -309,7 +309,7 @@ export default () => {
       await screen.findByText(labelAddComment);
 
       await pickHost('web-01');
-      await userEvent.type(screen.getByLabelText(labelCommentText), 'Once');
+      await userEvent.type(screen.getByLabelText(labelComment), 'Once');
       await waitFor(() => {
         expect(getSubmitButton()).toBeEnabled();
       });
@@ -337,7 +337,7 @@ export default () => {
       // Read once: a reload does not open the form again.
       expect(window.location.search).toBe('');
 
-      await userEvent.type(screen.getByLabelText(labelCommentText), 'Check');
+      await userEvent.type(screen.getByLabelText(labelComment), 'Check');
       await userEvent.click(getSubmitButton());
 
       const { request } = await waitForRequest('@addComments');
@@ -353,7 +353,7 @@ export default () => {
       await pickHost('web-01');
       const typedSearch = await pickService('web-01 / HTTP');
       await userEvent.click(screen.getByLabelText(labelKeepOnRestart));
-      await userEvent.type(screen.getByLabelText(labelCommentText), 'Check');
+      await userEvent.type(screen.getByLabelText(labelComment), 'Check');
       await userEvent.click(getSubmitButton());
 
       // The selector filters with the operator the API takes.
@@ -370,13 +370,13 @@ export default () => {
       await openForm({ addFailsWith: 422 });
 
       await pickHost('web-01');
-      await userEvent.type(screen.getByLabelText(labelCommentText), 'Kept');
+      await userEvent.type(screen.getByLabelText(labelComment), 'Kept');
       await userEvent.click(getSubmitButton());
 
       await waitForRequest('@addComments');
       expect(await screen.findByText(addRefusedMessage)).toBeInTheDocument();
       expect(screen.getByText(labelAddComment)).toBeInTheDocument();
-      expect(screen.getByLabelText(labelCommentText)).toHaveValue('Kept');
+      expect(screen.getByLabelText(labelComment)).toHaveValue('Kept');
       expect(
         screen.queryByText(labelCommentAdditionRequested)
       ).not.toBeInTheDocument();
@@ -388,7 +388,7 @@ export default () => {
         await openForm({ addFailsWith: status });
 
         await pickHost('web-01');
-        await userEvent.type(screen.getByLabelText(labelCommentText), 'Kept');
+        await userEvent.type(screen.getByLabelText(labelComment), 'Kept');
         await userEvent.click(getSubmitButton());
 
         await waitForRequest('@addComments');
@@ -396,7 +396,7 @@ export default () => {
           await screen.findByText(defaultFailureMessage)
         ).toBeInTheDocument();
         expect(screen.getByText(labelAddComment)).toBeInTheDocument();
-        expect(screen.getByLabelText(labelCommentText)).toHaveValue('Kept');
+        expect(screen.getByLabelText(labelComment)).toHaveValue('Kept');
         expect(
           screen.queryByText(labelCommentAdditionRequested)
         ).not.toBeInTheDocument();
@@ -408,7 +408,7 @@ export default () => {
 
       expect(await screen.findByText(labelAddComment)).toBeInTheDocument();
       expect(window.location.search).toBe('');
-      expect(screen.getByLabelText(labelCommentText)).toHaveValue('');
+      expect(screen.getByLabelText(labelComment)).toHaveValue('');
       expect(getSubmitButton()).toBeDisabled();
     });
 
@@ -469,7 +469,7 @@ export default () => {
 
       expect(await screen.findByText(labelAddComment)).toBeInTheDocument();
       expect(window.location.search).toBe('');
-      await userEvent.type(screen.getByLabelText(labelCommentText), 'Check');
+      await userEvent.type(screen.getByLabelText(labelComment), 'Check');
       await userEvent.click(getSubmitButton());
 
       const { request } = await waitForRequest('@addComments');
@@ -501,6 +501,25 @@ export default () => {
 
       expect(
         await screen.findByText(labelNotAllowedToComment)
+      ).toBeInTheDocument();
+      expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
+    });
+
+    it('labels the resource of a deep link as the API names it, whatever the link says', async () => {
+      initialize({ search: '?mode=add&host_id=10&name=evil' });
+
+      expect(await screen.findByText(labelAddComment)).toBeInTheDocument();
+      const { request } = await waitForRequest('@resolveHost');
+      expect(request.url.searchParams.get('id')).toBe('10');
+      expect(await within(getPanel()).findByText('web-01')).toBeInTheDocument();
+      expect(screen.queryByText('evil')).not.toBeInTheDocument();
+    });
+
+    it('opens no form on a link to a resource the API does not give', async () => {
+      initialize({ search: '?mode=add&host_id=99&name=ghost' });
+
+      expect(
+        await screen.findByText(labelInvalidCommentLink)
       ).toBeInTheDocument();
       expect(screen.queryByText(labelAddComment)).not.toBeInTheDocument();
     });

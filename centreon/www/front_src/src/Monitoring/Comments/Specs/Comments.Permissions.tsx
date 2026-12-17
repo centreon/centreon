@@ -1,8 +1,8 @@
 import { waitForRequest } from '@test-setup/api';
 import { screen, within } from '@testing-library/react';
 
+import { labelAdd } from '../../shared/translatedLabels';
 import {
-  labelAdd,
   labelAddComment,
   labelDeleteComment,
   labelNoComment

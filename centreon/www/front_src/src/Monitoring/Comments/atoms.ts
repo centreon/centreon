@@ -2,6 +2,7 @@ import { atom } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
 
 import type { FormActions } from '../shared/Form/FormPanel';
+import type { BatchActionDialogState } from '../shared/Listing/BatchActionDialog';
 import type {
   Comment,
   CommentFormValues,
@@ -33,29 +34,16 @@ export const selectedColumnIdsAtom = atomWithStorage<Array<string>>(
   readOnInit
 );
 
-// "Now" for the entry times, ticking while one is shown: refetching the
-// comments does not move it, so their ages would freeze without it.
-const nowRefreshMs = 30_000;
-export const nowAtom = atom(Date.now());
-nowAtom.onMount = (setNow) => {
-  setNow(Date.now());
-  const timer = window.setInterval(() => setNow(Date.now()), nowRefreshMs);
-
-  return () => window.clearInterval(timer);
-};
-
 export const pageAtom = atom(1);
 export const limitAtom = atom(30);
 export const sortFieldAtom = atom<SortField>('entry_time');
 export const sortOrderAtom = atom<SortOrder>('desc');
 
 export const selectedCommentsAtom = atom<Array<Comment>>([]);
-// The comments of the delete dialog stay set while it closes, so that its
-// text does not vanish during the closing animation.
-export const deleteDialogAtom = atom<{
-  comments: Array<Comment>;
-  isOpen: boolean;
-}>({ comments: [], isOpen: false });
+export const deleteDialogAtom = atom<BatchActionDialogState<Comment>>({
+  isOpen: false,
+  items: []
+});
 export const isAddFormOpenAtom = atom(false);
 // Whether the comment being written holds something a close would lose.
 export const isCommentFormDirtyAtom = atom(false);
@@ -77,3 +65,14 @@ export const closeAddFormAtom = atom(null, (_get, set) => {
 // Bumped when the filters are cleared: the text fields, which keep what is
 // typed until it is applied, start over from the cleared filters.
 export const filtersVersionAtom = atom(0);
+
+export const filterAtoms = { filtersAtom, filtersVersionAtom, pageAtom };
+
+export const listingAtoms = {
+  limitAtom,
+  pageAtom,
+  selectedAtom: selectedCommentsAtom,
+  selectedColumnIdsAtom,
+  sortFieldAtom,
+  sortOrderAtom
+};

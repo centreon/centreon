@@ -4,7 +4,7 @@ export { additionalResourcesAtom } from './additionalResources';
 export { browserLocaleAtom } from './browserLocaleAtom';
 export { default as cloudServicesAtom } from './cloudServicesAtom';
 export { defaultLimitPerPageAtom } from './defaultLimitPerPageAtom';
-export { defaultAcl } from './defaults';
+export { defaultAcl, defaultDowntime } from './defaults';
 export { default as downtimeAtom } from './downtimeAtom';
 export {
   federatedModulesAtom,

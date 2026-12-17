@@ -6,7 +6,8 @@ import { submitResultsViaClapi } from '../../../commons';
 import {
   downtimeLifecycleQuery,
   monitoredServiceQuery,
-  stubIframeAlert
+  pickerDate,
+  scheduleDowntimeThroughForm
 } from '../common';
 
 interface ResolvedService {
@@ -33,34 +34,6 @@ const windowMinutes = 2;
 const flexibleDurationSeconds = 30;
 
 let service: ResolvedService;
-
-// Date (MM/DD/YYYY) and time (HH:mm) of "now + offsetMinutes" in Europe/Paris,
-// the timezone pinned on the user so the form reads the values as intended.
-const parisFormDateTime = (
-  offsetMinutes: number
-): { date: string; time: string } => {
-  const instant = new Date(Date.now() + offsetMinutes * 60000);
-  const parts = new Intl.DateTimeFormat('en-US', {
-    day: '2-digit',
-    hour: '2-digit',
-    hour12: false,
-    minute: '2-digit',
-    month: '2-digit',
-    timeZone: 'Europe/Paris',
-    year: 'numeric'
-  })
-    .formatToParts(instant)
-    .reduce(
-      (acc, part) => ({ ...acc, [part.type]: part.value }),
-      {} as Record<string, string>
-    );
-
-  return {
-    date: `${parts.month}/${parts.day}/${parts.year}`,
-    // hour12:false can format midnight as "24" in some engines; normalise to 00.
-    time: `${parts.hour === '24' ? '00' : parts.hour}:${parts.minute}`
-  };
-};
 
 // Submit a passive check result for the service through the web API (the same
 // path the product uses), driving its state to OK ('0') or CRITICAL ('2').
@@ -122,43 +95,19 @@ const waitForDowntimeState = (expected: DowntimeLifecycle): void => {
   );
 };
 
-// Schedule a downtime on the service through the legacy monitoring form (the
-// proven web -> gorgone -> engine path), open from now for windowMinutes.
+// Schedule a downtime on the service through the form of the Downtimes page,
+// open from now for windowMinutes. The picker shows minutes: the window starts
+// at the current minute, already due.
 const scheduleDowntime = (fixed: boolean): void => {
-  const start = parisFormDateTime(0);
-  const end = parisFormDateTime(windowMinutes);
+  const now = Math.floor(Date.now() / 1000);
 
-  cy.visit(
-    `${PAGES.monitoring.downtimesLegacy}&o=a&host_id=${service.hostId}&service_id=${service.serviceId}`
-  );
-  cy.waitForElementInIframe('#main-content', 'input[name="start_time"]');
-  stubIframeAlert();
-
-  cy.getIframeBody().find('input[name="start"]').clear().type(start.date);
-  // The datepicker JS may refill this field after a clear(): replace the whole value.
-  cy.getIframeBody()
-    .find('input[name="start_time"]')
-    .type(`{selectall}${start.time}`);
-  cy.getIframeBody().find('input[name="end"]').clear().type(end.date);
-  cy.getIframeBody()
-    .find('input[name="end_time"]')
-    .type(`{selectall}${end.time}`);
-
-  // Drive the "Fixed" flag explicitly rather than trusting its default state
-  // (its input name is "persistant"; the id is "fixed"). An unchecked box means
-  // a flexible downtime, which would never activate without a non-OK result.
-  if (fixed) {
-    cy.getIframeBody().find('#fixed').check({ force: true });
-  } else {
-    cy.getIframeBody().find('#fixed').uncheck({ force: true });
-    // Flexible: give the downtime a short duration (field is in seconds).
-    cy.getIframeBody()
-      .find('input[name="duration"]')
-      .clear()
-      .type(`${flexibleDurationSeconds}`);
-  }
-
-  cy.getIframeBody().find('input[name="submitA"]').click();
+  scheduleDowntimeThroughForm({
+    end: pickerDate(now + windowMinutes * 60),
+    flexibleDuration: fixed ? undefined : flexibleDurationSeconds,
+    hostId: service.hostId,
+    serviceId: service.serviceId,
+    start: pickerDate(now)
+  });
 };
 
 beforeEach(() => {
@@ -171,8 +120,9 @@ beforeEach(() => {
 });
 
 Given('a passive service is monitored', () => {
-  // The downtime form reads start/end in the user timezone; pin it to
-  // Europe/Paris BEFORE logging in so the session picks the timezone up.
+  // Pin the user timezone to Europe/Paris BEFORE logging in so the session
+  // picks it up: the form reads the wall-clock times typed in it, and the
+  // pages showing the downtime display them in it.
   cy.executeActionViaClapi({
     bodyContent: {
       action: 'SETPARAM',
@@ -183,7 +133,7 @@ Given('a passive service is monitored', () => {
   cy.loginByTypeOfUser({ jsonName: 'admin', loginViaApi: true });
 
   // Reuse the first monitored service of the central host from the dataset: it
-  // is already known to the monitoring engine, so the downtime form can schedule
+  // is already known to the monitoring engine, so a downtime can be scheduled
   // on it (a freshly CLAPI-created service is not yet monitorable).
   cy.requestOnDatabase({
     database: 'centreon',
@@ -229,10 +179,14 @@ When('the downtime duration has elapsed', () => waitForDowntimeState('over'));
 Then('the service downtime is active', () => {
   waitForDowntimeState('active');
 
-  // UI check: the active downtime is listed on the monitoring downtimes page.
-  cy.visit(PAGES.monitoring.downtimesLegacy);
-  cy.waitForElementInIframe('#main-content', 'table');
-  cy.getIframeBody().contains('td', service.hostName).should('be.visible');
+  // UI check: the active downtime is listed on the monitoring downtimes page,
+  // a React page whose listing is in the page, not in a legacy iframe.
+  cy.visit(PAGES.monitoring.downtimes);
+  // The listing's rows have no box of their own (display: contents): their
+  // text is what shows.
+  cy.contains('tr, [role="row"]', service.hostName)
+    .contains(service.hostName)
+    .should('be.visible');
 });
 
 Then('the service downtime is over', () => waitForDowntimeState('over'));

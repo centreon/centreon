@@ -50,6 +50,7 @@ final class FindUserPermissions
         'manage_miscellaneous_commands' => Contact::ROLE_MANAGE_MISCELLANEOUS_COMMANDS,
         'create_edit_poller_cfg' => Contact::ROLE_CREATE_EDIT_POLLER_CFG,
         'monitoring_comment_write' => Contact::ROLE_MONITORING_COMMENTS_READ_WRITE,
+        'monitoring_downtime_write' => Contact::ROLE_MONITORING_DOWNTIMES_READ_WRITE,
     ];
 
     public function __invoke(ContactInterface $user): FindUserPermissionsResponse|ResponseStatusInterface

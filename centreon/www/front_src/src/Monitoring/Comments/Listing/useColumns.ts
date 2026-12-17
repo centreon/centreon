@@ -3,29 +3,27 @@ import { type Column, ColumnType } from '@centreon/ui';
 import { T } from 'ramda';
 import { useTranslation } from 'react-i18next';
 
-import type { Comment, CommentEntryType } from '../models';
+import AuthorChip from '../../shared/Listing/AuthorChip';
+import { emptyCellValue } from '../../shared/Listing/emptyCellValue';
+import { useResourceColumns } from '../../shared/Listing/useResourceColumns';
 import {
   labelActions,
   labelAuthor,
-  labelBusinessActivity,
   labelComment,
-  labelEntryTime,
+  labelEntryTime
+} from '../../shared/translatedLabels';
+import type { Comment, CommentEntryType } from '../models';
+import {
   labelEntryTypeAcknowledgement,
   labelEntryTypeDowntime,
   labelEntryTypeFlapping,
   labelEntryTypeUser,
-  labelHost,
-  labelMetaService,
   labelPersistent,
-  labelService,
   labelSource
 } from '../translatedLabels';
-import { getResourceKind } from '../utils';
-import AuthorChip from './AuthorChip';
 import CommentText from './CommentText';
 import DeleteAction from './DeleteAction';
 import EntryTime from './EntryTime';
-import { emptyCellValue } from './emptyCellValue';
 import PersistentChip from './PersistentChip';
 
 const entryTypeLabels: Record<CommentEntryType, string> = {
@@ -43,35 +41,10 @@ const toComment = (row: object): Comment => row as unknown as Comment;
 export const useColumns = (): Array<Column> => {
   const { t } = useTranslation();
 
-  const getHost = (comment: Comment): string => {
-    switch (getResourceKind(comment)) {
-      case 'metaService':
-        return t(labelMetaService);
-      case 'businessActivity':
-        return t(labelBusinessActivity);
-      default:
-        return comment.host.name;
-    }
-  };
+  const resourceColumns = useResourceColumns();
 
   return [
-    {
-      getFormattedString: (row) => getHost(toComment(row)),
-      id: 'host',
-      label: t(labelHost),
-      sortable: true,
-      sortField: 'host_name',
-      type: ColumnType.string
-    },
-    {
-      getFormattedString: (row) =>
-        toComment(row).service?.name ?? emptyCellValue,
-      id: 'service',
-      label: t(labelService),
-      sortable: true,
-      sortField: 'service_name',
-      type: ColumnType.string
-    },
+    ...resourceColumns,
     {
       Component: CommentText,
       getRenderComponentOnRowUpdateCondition: T,

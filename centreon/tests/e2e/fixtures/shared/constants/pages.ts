@@ -56,7 +56,7 @@ export const PAGES = {
     customViewsLegacy: '/centreon/main.php?p=103',
     dashboards: '/centreon/home/dashboards',
     dashboardsLibrary: '/centreon/home/dashboards/library',
-    downtimesLegacy: '/centreon/main.php?p=21001',
+    downtimes: '/centreon/monitoring/downtimes',
     eventLogsLegacy: '/centreon/main.php?p=20301',
     eventLogsCsvExport: '/centreon/include/eventLogs/export/data.php',
     recurrentDowntimesLegacy: '/centreon/main.php?p=21003',

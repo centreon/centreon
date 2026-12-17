@@ -27,12 +27,14 @@ use App\Monitoring\Domain\Exception\EngineCommandsNotSentException;
 use App\Monitoring\Domain\Exception\UnaddressableResourceException;
 use App\Monitoring\Domain\Exception\UnwritableEngineCommandException;
 use App\Monitoring\Domain\Model\Comment\CommentText;
+use App\Monitoring\Domain\Model\Downtime\DowntimeWindow;
 use App\Monitoring\Domain\Model\Resource\MonitoredResource;
 use App\Monitoring\Domain\Service\EngineCommandSenderInterface;
 use App\Shared\Domain\Collection;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Webmozart\Assert\Assert;
 
 /**
  * Hands external commands to Gorgone through the centcore directory, as legacy does: Gorgone reads every file
@@ -54,12 +56,7 @@ final readonly class CentcoreEngineCommandSender implements EngineCommandSenderI
 
     public function addComments(Collection $resources, string $author, CommentText $text, bool $persistent): void
     {
-        // The author is a field of the command: a semicolon would shift the fields after it, and a control
-        // character would end the line.
-        $author = str_replace(';', ' ', $author);
-        if (! CommentText::isSingleLine($author)) {
-            throw UnwritableEngineCommandException::author();
-        }
+        $author = $this->author($author);
         $lines = [];
         foreach ($resources as $resource) {
             $lines[] = $this->line(
@@ -84,6 +81,60 @@ final readonly class CentcoreEngineCommandSender implements EngineCommandSenderI
         }
 
         $this->send($lines);
+    }
+
+    public function scheduleDowntimes(Collection $resources, DowntimeWindow $window, string $author, CommentText $comment): void
+    {
+        $author = $this->author($author);
+        // Start, end, fixed, the downtime it is triggered by (none), duration: the engine takes them as timestamps
+        // and seconds, whatever the time zones of the user and of the poller.
+        $timing = [
+            (string) $window->start->getTimestamp(),
+            (string) $window->end->getTimestamp(),
+            $window->fixed ? '1' : '0',
+            '0',
+            (string) $window->duration,
+        ];
+
+        $lines = [];
+        foreach ($resources as $resource) {
+            $lines[] = $this->line(
+                $resource->pollerId,
+                [$resource->isHost() ? 'SCHEDULE_HOST_DOWNTIME' : 'SCHEDULE_SVC_DOWNTIME', ...$this->address($resource), ...$timing, $author, $comment->value],
+            );
+        }
+
+        $this->send($lines);
+    }
+
+    public function cancelDowntimes(Collection $downtimes): void
+    {
+        $lines = [];
+        foreach ($downtimes as $downtime) {
+            // Only the engine holding a downtime knows its engine id: another engine could hold another downtime under it.
+            Assert::notNull($downtime->pollerId, 'A downtime whose poller was deleted cannot be cancelled.');
+            Assert::notNull($downtime->internalId, 'A downtime without an engine id cannot be cancelled.');
+            $lines[] = $this->line(
+                $downtime->pollerId,
+                [$downtime->isOnHost() ? 'DEL_HOST_DOWNTIME' : 'DEL_SVC_DOWNTIME', (string) $downtime->internalId],
+            );
+        }
+
+        $this->send($lines);
+    }
+
+    /**
+     * The author is a field of the command: a semicolon would shift the fields after it, and a control character
+     * would end the line.
+     */
+    private function author(string $author): string
+    {
+        $author = str_replace(';', ' ', $author);
+        if (! CommentText::isSingleLine($author)) {
+            throw UnwritableEngineCommandException::author();
+        }
+
+        return $author;
     }
 
     /**

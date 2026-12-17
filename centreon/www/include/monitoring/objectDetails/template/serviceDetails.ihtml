@@ -340,7 +340,7 @@
                                 {if isset($aclAct.service_schedule_downtime) || $admin == true}
                                     <tr class='list_two'>
                                         <td class="ListColLeft ColPopup">
-                                            <b><a href='./main.php?p=21001&o=a&host_id={$h.host_id}&service_id={$service_data.service_id}'>{$m_mon_schedule_downtime}</a></b>
+                                            <b><a href='./monitoring/downtimes?mode=add&host_id={$h.host_id}&service_id={$service_data.service_id}&name={$h.host_name|cat:' / '|cat:$svc_description|escape:'url'}' target='_top'>{$m_mon_schedule_downtime}</a></b>
                                         </td>
                                     </tr>
                                 {/if}

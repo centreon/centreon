@@ -28,6 +28,8 @@ use App\Monitoring\Domain\Exception\UnaddressableResourceException;
 use App\Monitoring\Domain\Exception\UnwritableEngineCommandException;
 use App\Monitoring\Domain\Model\Comment\Comment;
 use App\Monitoring\Domain\Model\Comment\CommentText;
+use App\Monitoring\Domain\Model\Downtime\Downtime;
+use App\Monitoring\Domain\Model\Downtime\DowntimeWindow;
 use App\Monitoring\Domain\Model\Resource\MonitoredResource;
 use App\Shared\Domain\Collection;
 
@@ -52,4 +54,25 @@ interface EngineCommandSenderInterface
      * @throws EngineCommandsNotSentException
      */
     public function deleteComments(Collection $comments): void;
+
+    /**
+     * Schedules the same downtime on each resource, through the poller that monitors it now. A host's downtime
+     * covers the host only: its services are given one by one.
+     *
+     * @param Collection<MonitoredResource> $resources
+     *
+     * @throws UnaddressableResourceException when the name of a resource cannot be written in a command
+     * @throws UnwritableEngineCommandException when the author cannot be written in a command
+     * @throws EngineCommandsNotSentException
+     */
+    public function scheduleDowntimes(Collection $resources, DowntimeWindow $window, string $author, CommentText $comment): void;
+
+    /**
+     * Cancels each downtime through the engine holding it.
+     *
+     * @param Collection<Downtime> $downtimes each with an engine id and a poller
+     *
+     * @throws EngineCommandsNotSentException
+     */
+    public function cancelDowntimes(Collection $downtimes): void;
 }

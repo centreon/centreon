@@ -72,6 +72,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class DbalCommentRepository implements CommentRepository
 {
     use DbalCriteriaApplierTrait;
+    use RealTimeQueryTrait;
     private const COLUMNS = [
         'c.comment_id',
         'c.internal_id',
@@ -223,14 +224,6 @@ final readonly class DbalCommentRepository implements CommentRepository
         if (($persistent = $criteria->getPersistent()) !== null) {
             $qb->andWhere($persistent ? 'c.persistent = 1' : '(c.persistent IS NULL OR c.persistent <> 1)');
         }
-    }
-
-    /**
-     * A LIKE pattern matching values that contain $value, its wildcards and escape character taken literally.
-     */
-    private function containing(string $value): string
-    {
-        return '%' . addcslashes($value, '%_\\') . '%';
     }
 
     /**

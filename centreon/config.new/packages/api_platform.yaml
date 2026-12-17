@@ -16,6 +16,7 @@ api_platform:
         App\Shared\Domain\Exception\AggregateNotFoundException: 404
         App\MonitoringConfiguration\Domain\Exception\UnlicensedHostTemplatesException: 403 # duplicating a host the license no longer allows; before AggregateConflictException, as the first match wins. A payload's template_ids stays a 422, see InvalidReferenceExceptionListener
         App\MonitoringConfiguration\Domain\Exception\UnlicensedServiceTemplatesException: 403 # duplicating a service or a host the license no longer allows; a payload's service_template_id stays a 422, see InvalidReferenceExceptionListener
+        App\Monitoring\Domain\Exception\InvalidDowntimeWindowException: 422 # listed before AggregateConflictException (first match wins); InvalidReferenceExceptionListener answers it first as a violation of the field it names
         App\Shared\Domain\Exception\AggregateConflictException: 409 # unless the failed criteria name an input field, see InvalidReferenceExceptionListener
         App\Shared\Domain\Exception\EngineSecretsUnavailableException: 503
         App\MonitoringConfiguration\Domain\Exception\VaultPurgeFailedException: 502 # the change is committed, only the vault (an upstream dependency) failed
@@ -23,6 +24,8 @@ api_platform:
         App\Security\Domain\Exception\CredentialDisabledException: 401
         App\Monitoring\Domain\Exception\EngineCommandsNotSentException: 503 # the commands could not be written for Gorgone: nothing was sent
         App\Monitoring\Domain\Exception\UnaddressableResourceException: 422 # a stored host or service name cannot be written in an engine command: nothing was sent
+        App\Monitoring\Domain\Exception\TooManyDowntimeTargetsException: 422 # the targets expand to more resources than a request may schedule: nothing was sent
+        App\Monitoring\Domain\Exception\DowntimeNotCancellableException: 409 # the downtime is over, its poller was deleted, or it has no engine id: nothing was sent
         App\Monitoring\Domain\Exception\UnwritableEngineCommandException: 422 # the author's alias holds a control character: nothing was sent
         App\Upgrade\Domain\Exception\MigrationSetBusyException: 409
 
