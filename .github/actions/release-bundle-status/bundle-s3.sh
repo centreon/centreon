@@ -1,5 +1,6 @@
 # Bundle status files in S3, shared by report.sh (component final jobs) and release-trigger-builds.
 # Sourced, not executed. Needs: BUCKET, aws cli 2.22.5+ (conditional writes), jq.
+# The writer roles must allow PutObject on complete/*.bundle (completion markers, MON-219857).
 # Functions check every command: they run inside $(...), where set -e doesn't apply.
 # Layout and schemas: delivery-tooling docs/release/testing-bundles.md
 
@@ -37,6 +38,57 @@ bundle_s3_put_event() {
   cat "$err" >&2
   rm -f "$err"
   echo "::error::Cannot write s3://$BUCKET/$key"
+  return 1
+}
+
+# usage: bundle_s3_put_marker <global key> <global status file>
+# Completion marker of a complete bundle, complete/<digest>.bundle next to its status file: written once
+# per package set, the S3 event that starts the cloud AMI build listens to it (MON-219857, delivery-tooling
+# docs/release/testing-bundles-ami-trigger.md). Logs to stderr only: callers read the status on stdout.
+bundle_s3_put_marker() {
+  local key=$1 file=$2 work digest marker attempt
+  work=$(mktemp -d)
+  # the package set and its bytes must stay those of `ami-bundle.sh resolve` (centreon-cloud-apps): every
+  # package of every expected component, all distributions, one sorted line each
+  if ! jq -r '[.repos[].expected[]?] as $expected
+    | [.components | to_entries[] | select(.key as $c | $expected | index($c)) | .value.packages[]?]
+    | map([.repository, .distrib, .name, .version, (.release // ""), (.arch // ""), .sha256] | join(" "))
+    | sort | .[]' "$file" > "$work/set.txt"; then
+    rm -rf "$work"
+    echo "::error::Cannot list the packages of s3://$BUCKET/$key for its completion marker" >&2
+    return 1
+  fi
+  digest=$(sha256sum "$work/set.txt" | cut -d' ' -f1)
+  marker="${key%global-build-status.json}complete/$digest.bundle"
+  if ! jq --arg digest "$digest" --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
+      {schema_version: 1, bundle, scope, type, major, release_number, iteration, digest: $digest,
+       written_at: $now, first_completed_at: .completed_at,
+       repos: ((.repos // {}) | map_values(.commit))}' "$file" > "$work/marker.json"; then
+    rm -rf "$work"
+    echo "::error::Cannot build the completion marker of s3://$BUCKET/$key" >&2
+    return 1
+  fi
+  for attempt in 1 2 3; do
+    if aws s3api put-object --bucket "$BUCKET" --key "$marker" --body "$work/marker.json" \
+         --content-type application/json --if-none-match '*' > /dev/null 2> "$work/put.err"; then
+      echo "Completion marker written: s3://$BUCKET/$marker" >&2
+      rm -rf "$work"
+      return 0
+    fi
+    # 412: this package set already has its marker (a re-run, or a writer that completed it again)
+    if grep -q "(PreconditionFailed)" "$work/put.err"; then
+      echo "Completion marker already written: s3://$BUCKET/$marker" >&2
+      rm -rf "$work"
+      return 0
+    fi
+    # 409: a concurrent request on the key, nothing was stored; anything else is not retried
+    grep -q "(ConditionalRequestConflict)" "$work/put.err" || break
+    (( attempt < 3 )) && sleep "$attempt"
+  done
+  cat "$work/put.err" >&2
+  rm -rf "$work"
+  # the job fails: its re-run writes the global status and this marker again
+  echo "::error::Cannot write the completion marker s3://$BUCKET/$marker" >&2
   return 1
 }
 
@@ -105,6 +157,11 @@ bundle_s3_update_global() {
          --content-type application/json "${condition[@]}" > /dev/null 2> "$work/put.err"; then
       local status
       status=$(jq -r .status "$work/global.new.json") || status=unknown
+      # every write that stores a complete status writes its marker (once per package set)
+      if [[ "$status" == "complete" ]] && ! bundle_s3_put_marker "$key" "$work/global.new.json"; then
+        rm -rf "$work"
+        return 1
+      fi
       echo "$status"
       rm -rf "$work"
       return 0
