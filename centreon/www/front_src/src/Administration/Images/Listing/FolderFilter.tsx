@@ -38,6 +38,7 @@ const FolderFilter = ({ folders }: Props): ReactElement => {
   return (
     <div className="w-56">
       <SingleAutocompleteField
+        fullWidth
         label={t(labelFolder)}
         onChange={
           change as Parameters<typeof SingleAutocompleteField>[0]['onChange']
