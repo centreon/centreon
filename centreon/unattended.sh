@@ -117,7 +117,8 @@ CENTREON_DOC_URL=
 ############### ALL INTERNAL FUNCTIONS ##################
 
 #========= begin of function usage()
-# display help usage
+# display help usage, then exit with $1 (default 1: usage shown after an argument error;
+# 'usage 0' for an explicit -h request)
 #
 function usage() {
 
@@ -141,7 +142,7 @@ function usage() {
 	echo " 0 == success, every required service is running"
 	echo " 1 == the run was aborted (see the error and the log file)"
 	echo " 2 == the run completed but some required services are not running (see the platform healthcheck)"
-	exit 1
+	exit "${1:-1}"
 }
 #======== end of function usage()
 
@@ -338,8 +339,7 @@ function parse_subcommand_options() {
 			;;
 
 		h)
-			usage
-			exit 0
+			usage 0
 			;;
 
 		:)
@@ -1513,8 +1513,9 @@ function api_curl() {
 # - $1 : session cookie
 # - $2 : wizard step php script
 # - $3 : request body (optional)
+# - $4 : file receiving the response body (optional, discarded by default)
 function install_wizard_post() {
-	api_curl "install wizard step ${2}" /dev/null \
+	api_curl "install wizard step ${2}" "${4:-/dev/null}" \
 		"http://${central_ip}/centreon/install/steps/process/${2}" \
 		--request POST \
 		--header 'Content-Type: application/x-www-form-urlencoded; charset=UTF-8' \
@@ -1609,6 +1610,17 @@ function play_install_wizard() {
 	fi
 	install_wizard_post ${sessionID} "insertBaseConf.php"
 	install_wizard_post ${sessionID} "partitionTables.php"
+	# 404: older releases lack this step. A failure still answers 200, with "result":1.
+	local migrations_response
+	migrations_response=$(mktemp)
+	API_EXTRA_OK="404" install_wizard_post ${sessionID} "migrateDatabases.php" "" "$migrations_response"
+	if [[ "${API_HTTP_CODE}" != "404" ]] && ! grep -q '"result":0' "$migrations_response"; then
+		local failure
+		failure=$(head -c 400 "$migrations_response" | tr -d '\n')
+		rm -f "$migrations_response"
+		error_and_exit "install wizard step migrateDatabases.php: database migrations failed (response: ${failure})"
+	fi
+	rm -f "$migrations_response"
 	install_wizard_post ${sessionID} "generationCache.php"
 	INSTALLED_EXTENSIONS='modules%5B%5D=centreon-license-manager&modules%5B%5D=centreon-pp-manager&modules%5B%5D=centreon-it-edition-extensions&modules%5B%5D=centreon-autodiscovery-server'
 	install_wizard_post ${sessionID} "process_step8.php" "$INSTALLED_EXTENSIONS"
@@ -2151,16 +2163,13 @@ function display_services_recap() {
 #####################################################
 ################ MAIN SCRIPT EXECUTION ##############
 
-if [ $EUID -ne 0 ]; then
-	error_and_exit "This script must be run as root"
-fi
-
 ## Process the provided arguments in line
+# Parsed before the root check so that '-h' shows the help to any user; parsing only
+# sets variables and never touches the system.
 case "$1" in
 
 -h)
-    usage
-	exit 0
+	usage 0
 	;;
 
 update)
@@ -2181,6 +2190,10 @@ install)
 	;;
 
 esac
+
+if [ $EUID -ne 0 ]; then
+	error_and_exit "This script must be run as root"
+fi
 
 # Keep a handle to the original console (fd 3) for the credentials recap and the
 # start/finish/failure notices, so they remain visible even when all other output
