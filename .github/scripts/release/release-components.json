@@ -8,9 +8,7 @@
       "paths": [
         "centreon",
         ".version.centreon-web",
-        ".version",
-        ".github/docker/centreon-web",
-        ".github/scripts/translation"
+        ".version"
       ]
     },
     "centreon-awie": {
@@ -19,8 +17,7 @@
       "paths": [
         "centreon-awie",
         ".version.centreon-awie",
-        ".version",
-        ".github/docker/centreon-awie"
+        ".version"
       ]
     },
     "centreon-dsm": {
@@ -50,8 +47,7 @@
       "paths": [
         "centreon-open-tickets",
         ".version.centreon-open-tickets",
-        ".version",
-        ".github/docker/centreon-open-tickets"
+        ".version"
       ]
     }
   },
