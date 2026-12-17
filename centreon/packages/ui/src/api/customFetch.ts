@@ -142,7 +142,6 @@ export const customFetch = <T>({
             };
           }
 
-          // A write answered without a body, such as a 202, succeeded.
           return null;
         });
     })
