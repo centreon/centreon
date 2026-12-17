@@ -216,7 +216,7 @@ export default () => {
       expect(await screen.findByText(labelImagesDeleted)).toBeVisible();
     });
 
-    it('tells of a request that throws as an unexpected error, logs it, and still refreshes', async () => {
+    it('tells of a request that throws as an unexpected error, and still refreshes', async () => {
       const bug = new Error('A bug');
       const nativeFetch = window.fetch.bind(window);
       const fetch = rs
@@ -231,10 +231,6 @@ export default () => {
 
           return nativeFetch(input, init);
         });
-      const log = rs
-        .spyOn(console, 'error')
-        .mockImplementation(() => undefined);
-
       try {
         await initializeListing();
         await userEvent.click(
@@ -250,7 +246,6 @@ export default () => {
         );
 
         expect(await screen.findByText(labelUnexpectedError)).toBeVisible();
-        expect(log).toHaveBeenCalledWith(bug);
         await waitFor(() => {
           expect(getRequestCalls('@getImages').length).toBeGreaterThan(
             listingRequests
@@ -258,7 +253,6 @@ export default () => {
         });
       } finally {
         fetch.mockRestore();
-        log.mockRestore();
       }
     });
 

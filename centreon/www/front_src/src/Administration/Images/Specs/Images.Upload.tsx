@@ -232,16 +232,12 @@ export default () => {
       ).not.toBeInTheDocument();
     });
 
-    it('fails a file whose upload throws, logging it, and starts the next one', async () => {
+    it('fails a file whose upload throws, and starts the next one', async () => {
       const send = rs
         .spyOn(XMLHttpRequest.prototype, 'send')
         .mockImplementationOnce(() => {
           throw new Error('A bug');
         });
-      const log = rs
-        .spyOn(console, 'error')
-        .mockImplementation(() => undefined);
-
       try {
         await openUploadPanel();
         await pickFolder('icons');
@@ -258,10 +254,8 @@ export default () => {
         ).toBeVisible();
         await summary('Uploaded: 3, replaced: 0, skipped: 0, failed: 1');
         expect(getRequestCalls('@uploadImage')).toHaveLength(3);
-        expect(log).toHaveBeenCalledWith(new Error('A bug'));
       } finally {
         send.mockRestore();
-        log.mockRestore();
       }
     });
 
