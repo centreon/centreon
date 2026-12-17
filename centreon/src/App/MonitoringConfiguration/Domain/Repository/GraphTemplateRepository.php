@@ -74,7 +74,8 @@ interface GraphTemplateRepository
     public function findUsages(Collection $ids): Collection;
 
     /**
-     * Whether another template has this name, compared as the database collation does.
+     * Whether another template has this name, compared as the database collation does, whether legacy stored it
+     * HTML-encoded or not.
      */
     public function isNameUsed(GraphTemplateName $name, ?GraphTemplateId $excludingId = null): bool;
 
@@ -106,10 +107,13 @@ interface GraphTemplateRepository
     public function addCopy(GraphTemplate $copy, GraphTemplateId $originalId): void;
 
     /**
-     * Writes the exposed settings of a stored template; the others are left as they are. The default flag is left
-     * as stored, as it may have changed since the template was read: see {@see makeDefault()}.
+     * Writes the exposed settings of a stored template that differ from the template as read; the others are left
+     * as they are. The default flag is left as stored, as it may have changed since the template was read: see
+     * {@see makeDefault()}.
+     *
+     * @param GraphTemplate $original the template as read, before its change
      */
-    public function update(GraphTemplate $template): void;
+    public function update(GraphTemplate $template, GraphTemplate $original): void;
 
     /**
      * Deletes the template unless it is the default one, checked as it is deleted: the services, meta services and

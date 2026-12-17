@@ -26,8 +26,8 @@ namespace App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate;
 use Webmozart\Assert\Assert;
 
 /**
- * Raw value, never trimmed nor rewritten: stored names are read as they are. Bounds follow the
- * `giv_graphs_template.name` column.
+ * Raw value, never trimmed nor rewritten: stored names are read as they are, once decoded from the HTML encoding
+ * legacy applied. Bounds follow the `giv_graphs_template.name` column.
  */
 final readonly class GraphTemplateName
 {
@@ -44,6 +44,14 @@ final readonly class GraphTemplateName
         public string $value,
     ) {
         Assert::lengthBetween($value, self::MIN_LENGTH, self::MAX_LENGTH);
+    }
+
+    /**
+     * Whether the name holds a character a name written through the API may not: only a name legacy stored can.
+     */
+    public function hasForbiddenCharacters(): bool
+    {
+        return preg_match(self::FORBIDDEN_CHARACTERS_PATTERN, $this->value) === 1;
     }
 
     /**

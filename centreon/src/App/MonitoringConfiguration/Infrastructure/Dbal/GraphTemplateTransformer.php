@@ -31,8 +31,9 @@ use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplateName
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
- * Reads what legacy stored without failing on it: a base other than 1024 reads as 1000, and a blank comment as none.
- * The minimum value is read with the 7 significant digits its FLOAT column keeps, whatever the driver returns.
+ * Reads what legacy stored without failing on it: the name and the comment legacy HTML-encoded are decoded, a base
+ * other than 1024 reads as 1000, and a blank comment as none. The minimum value is read with the 7 significant digits
+ * its FLOAT column keeps, whatever the driver returns.
  *
  * @phpstan-import-type RowTypeAlias from DbalGraphTemplateRepository
  *
@@ -50,15 +51,24 @@ final readonly class GraphTemplateTransformer implements TransformerInterface
 
         return new GraphTemplate(
             id: new GraphTemplateId((int) $from['graph_id']),
-            name: new GraphTemplateName($from['name']),
+            name: new GraphTemplateName(self::decode($from['name'])),
             base: (int) ($from['base'] ?? 0) === GraphTemplateBaseEnum::Binary->value
                 ? GraphTemplateBaseEnum::Binary
                 : GraphTemplateBaseEnum::Decimal,
             minimumValue: $minimumValue !== null ? (float) sprintf('%.7g', (float) $minimumValue) : null,
             isDefault: ($from['default_tpl1'] ?? null) === '1',
-            comment: $comment !== null && trim($comment) !== ''
-                ? new GraphTemplateComment(mb_substr($comment, 0, GraphTemplateComment::MAX_LENGTH))
+            comment: $comment !== null && trim($comment = self::decode($comment)) !== ''
+                ? new GraphTemplateComment(mb_strcut($comment, 0, GraphTemplateComment::MAX_LENGTH))
                 : null,
         );
+    }
+
+    /**
+     * Decodes a text legacy stored through htmlentities(); a text stored as it is reads the same, unless it holds an
+     * HTML entity itself.
+     */
+    public static function decode(string $stored): string
+    {
+        return html_entity_decode($stored, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 }

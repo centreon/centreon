@@ -75,6 +75,17 @@ final class DuplicateGraphTemplatesCommandHandlerTest extends TestCase
         self::assertSame(['storage_1_1'], array_map(static fn (GraphTemplate $copy): string => $copy->name->value, $result->copies->toArray()));
     }
 
+    public function testATemplateWhoseNameHoldsAForbiddenCharacterIsNotCopied(): void
+    {
+        // a name legacy stored HTML-encoded, read decoded
+        $this->repository->store(new GraphTemplate(new GraphTemplateId(5), new GraphTemplateName('a <b>')));
+
+        $result = ($this->handler)($this->command([5, 2]));
+
+        self::assertSame([5], $result->forbiddenCharacterIds);
+        self::assertSame(['storage_1_1'], array_map(static fn (GraphTemplate $copy): string => $copy->name->value, $result->copies->toArray()));
+    }
+
     /**
      * @param list<int> $ids
      */

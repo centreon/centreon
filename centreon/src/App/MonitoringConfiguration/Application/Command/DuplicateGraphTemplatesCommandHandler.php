@@ -57,10 +57,18 @@ final readonly class DuplicateGraphTemplatesCommandHandler
         $copies = [];
         $missingIds = [];
         $nameTooLongIds = [];
+        $forbiddenCharacterIds = [];
         foreach (array_keys($requestedIds) as $id) {
             $original = $originals[$id] ?? null;
             if (! $original instanceof GraphTemplate) {
                 $missingIds[] = $id;
+
+                continue;
+            }
+
+            // only a name legacy stored can hold one: its copies would be refused
+            if ($original->name->hasForbiddenCharacters()) {
+                $forbiddenCharacterIds[] = $id;
 
                 continue;
             }
@@ -79,7 +87,12 @@ final readonly class DuplicateGraphTemplatesCommandHandler
             }
         }
 
-        return new DuplicatedGraphTemplates(new Collection($copies, GraphTemplate::class), $missingIds, $nameTooLongIds);
+        return new DuplicatedGraphTemplates(
+            new Collection($copies, GraphTemplate::class),
+            $missingIds,
+            $nameTooLongIds,
+            $forbiddenCharacterIds,
+        );
     }
 
     /**

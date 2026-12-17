@@ -63,7 +63,7 @@ final readonly class PatchGraphTemplateInput
         #[NotNullWhenProvided]
         public ?bool $isDefault = null,
 
-        #[Assert\Length(max: GraphTemplateComment::MAX_LENGTH)]
+        #[Assert\Length(max: GraphTemplateComment::MAX_LENGTH, countUnit: Assert\Length::COUNT_BYTES)]
         public ?string $comment = null,
     ) {
     }

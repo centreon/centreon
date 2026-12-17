@@ -60,6 +60,9 @@ final class FakeGraphTemplateRepository implements GraphTemplateRepository
     /** @var list<?int> the new default of each change of the default, null when withdrawn before an add */
     public array $withdrawals = [];
 
+    /** @var ?\Closure(): void run by delete() before it deletes, to change the templates meanwhile */
+    public ?\Closure $beforeDelete = null;
+
     private int $nextId = 1;
 
     public function __construct()
@@ -166,7 +169,7 @@ final class FakeGraphTemplateRepository implements GraphTemplateRepository
         $this->copiedFrom[$copy->id()->value] = $originalId->value;
     }
 
-    public function update(GraphTemplate $template): void
+    public function update(GraphTemplate $template, GraphTemplate $original): void
     {
         // the stored default flag is kept, as the database does
         $stored = $this->getById($template->id());
@@ -175,7 +178,12 @@ final class FakeGraphTemplateRepository implements GraphTemplateRepository
 
     public function delete(GraphTemplate $template): bool
     {
-        if (($this->templates[$template->id()->value] ?? null)?->isDefault) {
+        if ($this->beforeDelete instanceof \Closure) {
+            ($this->beforeDelete)();
+        }
+        // nothing deleted when it is gone or the default, as the database does
+        $stored = $this->templates[$template->id()->value] ?? null;
+        if (! $stored instanceof GraphTemplate || $stored->isDefault) {
             return false;
         }
         unset($this->templates[$template->id()->value]);

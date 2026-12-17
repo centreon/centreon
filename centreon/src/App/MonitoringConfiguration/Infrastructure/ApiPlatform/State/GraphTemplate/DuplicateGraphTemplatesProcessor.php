@@ -79,6 +79,14 @@ final readonly class DuplicateGraphTemplatesProcessor implements ProcessorInterf
                 $id,
             );
         }
+        foreach ($result->forbiddenCharacterIds as $id) {
+            $outputs[] = new DuplicateGraphTemplateResource(
+                null,
+                422,
+                sprintf('The name of the graph template with ID %d contains "<", ">" or control characters: rename it before duplicating it', $id),
+                $id,
+            );
+        }
 
         return $outputs;
     }

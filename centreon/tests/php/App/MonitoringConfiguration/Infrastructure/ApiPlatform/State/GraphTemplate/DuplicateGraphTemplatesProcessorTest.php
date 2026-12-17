@@ -71,6 +71,38 @@ final class DuplicateGraphTemplatesProcessorTest extends ApiTestCase
         }
     }
 
+    public function testATemplateThatCannotBeCopiedIsNamedInItsMember(): void
+    {
+        $tooLongId = $this->insertGraphTemplate(mb_substr($this->tag . str_repeat('é', 200), 0, 199));
+        // a name legacy stored HTML-encoded holds "<" once decoded
+        $forbiddenId = $this->insertGraphTemplate(htmlentities("{$this->tag} <b>", ENT_QUOTES, 'UTF-8'));
+        $this->login();
+
+        $member = $this->request('POST', self::URI, ['json' => ['ids' => [$tooLongId, $forbiddenId]]])->toArray()['member'];
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame([
+            ['status' => 422, 'message' => "The copies of the graph template with ID {$tooLongId} would have a name longer than 200 characters", 'source_id' => $tooLongId],
+            ['status' => 422, 'message' => "The name of the graph template with ID {$forbiddenId} contains \"<\", \">\" or control characters: rename it before duplicating it", 'source_id' => $forbiddenId],
+        ], $this->withoutJsonLdKeys($member));
+        self::assertFalse($this->connection->fetchOne('SELECT 1 FROM giv_graphs_template WHERE name LIKE :tag', ['tag' => "{$this->tag}%\\_1"]), 'no copy is made');
+    }
+
+    public function testTheCopyOfATemplateLegacyStoredHtmlEncodedIsNamedAsItReads(): void
+    {
+        $id = $this->insertGraphTemplate(htmlentities("{$this->tag} Mémoire & swap", ENT_QUOTES, 'UTF-8'));
+        // a copy legacy made, HTML-encoded too
+        $this->insertGraphTemplate(htmlentities("{$this->tag} Mémoire & swap_1", ENT_QUOTES, 'UTF-8'));
+        $this->login();
+
+        $member = $this->request('POST', self::URI, ['json' => ['ids' => [$id]]])->toArray()['member'];
+
+        self::assertResponseStatusCodeSame(200);
+        Assert::isList($member);
+        Assert::allIsArray($member);
+        self::assertSame("{$this->tag} Mémoire & swap_2", $this->storedGraphTemplate($this->idFromIri($member[0]['graph_template']))['name']);
+    }
+
     public function testACopyOfTheDefaultIsNotTheDefault(): void
     {
         $defaultId = $this->defaultGraphTemplateId();

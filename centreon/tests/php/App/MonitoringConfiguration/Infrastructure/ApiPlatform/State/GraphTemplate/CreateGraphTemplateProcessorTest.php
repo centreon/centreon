@@ -151,6 +151,31 @@ final class CreateGraphTemplateProcessorTest extends ApiTestCase
         );
     }
 
+    public function testANameLegacyStoredHtmlEncodedIsTaken(): void
+    {
+        $this->insertGraphTemplate(htmlentities("{$this->tag} Mémoire & swap", ENT_QUOTES, 'UTF-8'));
+        $this->login();
+
+        $this->request('POST', self::URI, ['json' => ['name' => "{$this->tag} Mémoire & swap"]]);
+
+        self::assertResponseStatusCodeSame(409);
+    }
+
+    public function testTheCommentIsBoundedInBytes(): void
+    {
+        $this->login();
+
+        // 'é' takes two bytes
+        $response = $this->request('POST', self::URI, ['json' => ['name' => "{$this->tag} a", 'comment' => str_repeat('é', 32768)]]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['comment'], array_keys($this->violations($response->toArray(false))));
+
+        $body = $this->request('POST', self::URI, ['json' => ['name' => "{$this->tag} a", 'comment' => str_repeat('é', 32767) . 'a']])->toArray();
+        self::assertResponseStatusCodeSame(201);
+        self::assertIsInt($body['id']);
+        self::assertSame(str_repeat('é', 32767) . 'a', $this->storedGraphTemplate($body['id'])['comment']);
+    }
+
     public function testItIsForbiddenWithThePageReadOnly(): void
     {
         $this->loginAsGraphTemplateUser(self::ACL_ACCESS_READ_ONLY);

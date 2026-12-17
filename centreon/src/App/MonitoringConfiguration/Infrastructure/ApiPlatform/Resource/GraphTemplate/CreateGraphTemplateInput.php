@@ -57,7 +57,7 @@ final readonly class CreateGraphTemplateInput
         #[ApiProperty(description: 'The template becomes the default one in place of the current default')]
         public bool $isDefault = false,
 
-        #[Assert\Length(max: GraphTemplateComment::MAX_LENGTH)]
+        #[Assert\Length(max: GraphTemplateComment::MAX_LENGTH, countUnit: Assert\Length::COUNT_BYTES)]
         public ?string $comment = null,
     ) {
     }

@@ -33,7 +33,8 @@ export interface FormValues {
 export interface Payload {
   base: number;
   comment: string | null;
-  is_default: boolean;
+  // Left out unless switched on.
+  is_default?: boolean;
   minimum_value: number | null;
   name: string;
 }

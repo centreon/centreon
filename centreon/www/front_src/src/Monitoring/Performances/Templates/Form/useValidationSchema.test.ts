@@ -2,6 +2,8 @@ import type { TFunction } from 'i18next';
 import type { ValidationError } from 'yup';
 
 import {
+  labelBetween,
+  labelForbiddenCharacters,
   labelMaxLength,
   labelMustBeNumber,
   labelRequired
@@ -42,7 +44,22 @@ describe('graph template validation', () => {
     expect(errorsFor({ name: 'a'.repeat(201) })).toEqual([labelMaxLength]);
   });
 
+  it('refuses a name with < or >, as the API does', () => {
+    expect(errorsFor({ name: 'a<b' })).toEqual([labelForbiddenCharacters]);
+    expect(errorsFor({ name: 'a>b' })).toEqual([labelForbiddenCharacters]);
+    expect(errorsFor({ name: 'Mémoire & swap' })).toEqual([]);
+  });
+
   it('refuses a minimum value that is not a number', () => {
     expect(errorsFor({ minimumValue: 'low' })).toEqual([labelMustBeNumber]);
+  });
+
+  it('keeps the minimum value within the bounds of the API', () => {
+    expect(errorsFor({ minimumValue: '1e15' })).toEqual([]);
+    expect(errorsFor({ minimumValue: '-1e15' })).toEqual([]);
+    expect(errorsFor({ minimumValue: '1e16' })).toEqual([labelBetween]);
+    expect(errorsFor({ minimumValue: '-1000000000000001' })).toEqual([
+      labelBetween
+    ]);
   });
 });

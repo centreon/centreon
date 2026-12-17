@@ -10,6 +10,7 @@ import {
   labelDefaultTemplate,
   labelDefaultTemplateHelper,
   labelDefaultTemplateLocked,
+  labelForbiddenCharacters,
   labelMinimumValue,
   labelMinimumValueHelper,
   labelName,
@@ -24,11 +25,11 @@ import {
   refusedMessage
 } from './initialize';
 
-// What a template given a name alone sends.
+// What a template given a name alone sends: the default flag only once
+// switched on.
 const defaultPayload = {
   base: 1000,
   comment: null,
-  is_default: false,
   minimum_value: null,
   name: 'Network'
 };
@@ -154,6 +155,32 @@ export default () => {
       expect(await screen.findByText('At most 200 characters')).toBeVisible();
       expect(await getSaveButton()).toBeDisabled();
     });
+
+    it('refuses a name with < or >, as the API does', async () => {
+      await initializeListing();
+      await openCreationForm();
+
+      await userEvent.type(await getField(labelName), 'a<b>');
+      await userEvent.tab();
+
+      expect(await screen.findByText(labelForbiddenCharacters)).toBeVisible();
+      expect(await getSaveButton()).toBeDisabled();
+    });
+
+    it('keeps the minimum value within the bounds of the API', async () => {
+      await initializeListing();
+      await openCreationForm();
+
+      await userEvent.type(await getField(labelName), 'Network');
+      await userEvent.type(
+        await getField(labelMinimumValue),
+        '-10000000000000000'
+      );
+      await userEvent.tab();
+
+      expect(await screen.findByText(/^Between /)).toBeVisible();
+      expect(await getSaveButton()).toBeDisabled();
+    });
   });
 
   describe('Edition: ', () => {
@@ -185,7 +212,6 @@ export default () => {
       expect(request.body).toEqual({
         base: 1024,
         comment: 'Disks and memory',
-        is_default: false,
         minimum_value: null,
         name: 'Storage'
       });
@@ -206,6 +232,28 @@ export default () => {
       // Deleting it is refused, duplicating it is not.
       expect(screen.queryByTestId(panelDataTestIds.delete)).toBeNull();
       expect(screen.getByTestId(panelDataTestIds.duplicate)).toBeVisible();
+    });
+
+    it('saves an edit of the default template without its default flag', async () => {
+      await initializeListing();
+      await openRow('Default_Performance', 1);
+
+      await waitFor(async () =>
+        expect(await getField(labelName)).toHaveValue('Default_Performance')
+      );
+      await userEvent.type(await getField(labelComment), 'Every service');
+      await save();
+
+      const { request } = await waitForRequest('@patchTemplate1');
+
+      // Left out: whatever was made the default meanwhile stays it.
+      expect(request.body).toEqual({
+        base: 1000,
+        comment: 'Every service',
+        minimum_value: null,
+        name: 'Default_Performance'
+      });
+      expect(await screen.findByText('Graph template updated')).toBeVisible();
     });
   });
 };

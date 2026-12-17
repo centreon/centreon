@@ -241,13 +241,14 @@ final class DbalGraphTemplateRepositoryTest extends KernelTestCase
     {
         $id = $this->insertGraphTemplate("graph-{$this->tag}", ['vertical_label' => 'Bytes', 'width' => 600, 'upper_limit' => 99, 'scaled' => '0']);
         $before = $this->stored($id);
+        $original = $this->repository->getById(new GraphTemplateId($id));
 
-        $this->repository->update($this->repository->getById(new GraphTemplateId($id))->with(
+        $this->repository->update($original->with(
             name: new GraphTemplateName("renamed-{$this->tag}"),
             base: GraphTemplateBaseEnum::Binary,
             minimumValue: -1.0,
             comment: new GraphTemplateComment('note'),
-        ));
+        ), $original);
 
         self::assertEquals(
             ['name' => "renamed-{$this->tag}", 'base' => 1024, 'lower_limit' => -1.0, 'comment' => 'note'] + $before,
@@ -263,8 +264,8 @@ final class DbalGraphTemplateRepositoryTest extends KernelTestCase
 
         // both read before the first one became the default
         $this->repository->makeDefault(new GraphTemplateId($id));
-        $this->repository->update($default);
-        $this->repository->update($template->with(comment: new GraphTemplateComment('stale')));
+        $this->repository->update($default->with(comment: new GraphTemplateComment('stale')), $default);
+        $this->repository->update($template->with(comment: new GraphTemplateComment('stale')), $template);
 
         self::assertSame([$id], $this->defaultIds());
     }
@@ -320,7 +321,7 @@ final class DbalGraphTemplateRepositoryTest extends KernelTestCase
         self::assertTrue($this->repository->getById(new GraphTemplateId($id))->isDefault);
         self::assertSame(
             [$id],
-            array_map(intval(...), $this->connection->fetchFirstColumn('SELECT graph_id FROM command WHERE command_name = :tag', ['tag' => $this->tag])),
+            array_map(static fn (mixed $value): ?int => is_numeric($value) ? (int) $value : null, $this->connection->fetchFirstColumn('SELECT graph_id FROM command WHERE command_name = :tag', ['tag' => $this->tag])),
             'its commands keep it',
         );
     }
@@ -351,6 +352,125 @@ final class DbalGraphTemplateRepositoryTest extends KernelTestCase
             ['tag' => $this->tag],
         );
         self::assertSame([null, null, null, null], array_column($users, 'graph_id'));
+    }
+
+    public function testDeleteLeavesTheOtherTemplatesAndTheirUsersUntouched(): void
+    {
+        $id = $this->insertGraphTemplate("used-{$this->tag}");
+        $this->useTemplate($id);
+        $deletedTag = $this->tag;
+        // the objects of the other template are named after another tag
+        $this->tag .= '-other';
+        $otherId = $this->insertGraphTemplate("other-{$this->tag}", ['comment' => 'kept']);
+        $this->useTemplate($otherId);
+        $before = $this->stored($otherId);
+
+        self::assertTrue($this->repository->delete($this->repository->getById(new GraphTemplateId($id))));
+
+        self::assertSame($before, $this->stored($otherId));
+        self::assertSame([$otherId, $otherId, $otherId, $otherId], $this->usersOf($this->tag), 'the users of another template keep it');
+        self::assertSame([null, null, null, null], $this->usersOf($deletedTag));
+    }
+
+    public function testUpdateLeavesTheOtherTemplatesUntouched(): void
+    {
+        $id = $this->insertGraphTemplate("graph-{$this->tag}");
+        $otherId = $this->insertGraphTemplate("other-{$this->tag}", ['base' => 1000, 'comment' => 'kept']);
+        $before = $this->stored($otherId);
+        $original = $this->repository->getById(new GraphTemplateId($id));
+
+        $this->repository->update($original->with(
+            name: new GraphTemplateName("renamed-{$this->tag}"),
+            base: GraphTemplateBaseEnum::Binary,
+            comment: new GraphTemplateComment('note'),
+        ), $original);
+
+        self::assertSame($before, $this->stored($otherId));
+    }
+
+    public function testUpdateWritesOnlyWhatChanged(): void
+    {
+        $id = $this->insertGraphTemplate("graph-{$this->tag}", ['base' => 1000, 'comment' => 'note']);
+        $original = $this->repository->getById(new GraphTemplateId($id));
+        // changed by someone else since it was read
+        $this->connection->update('giv_graphs_template', ['name' => "renamed-{$this->tag}", 'comment' => 'theirs'], ['graph_id' => $id]);
+
+        $this->repository->update($original->with(base: GraphTemplateBaseEnum::Binary), $original);
+
+        self::assertSame(
+            ['name' => "renamed-{$this->tag}", 'base' => 1024, 'comment' => 'theirs'],
+            array_intersect_key($this->stored($id), ['name' => true, 'base' => true, 'comment' => true]),
+        );
+    }
+
+    public function testATemplateLegacyStoredHtmlEncodedReadsDecoded(): void
+    {
+        $name = "Mémoire & swap 'a' <b> {$this->tag}";
+        $id = $this->insertGraphTemplate(htmlentities($name, ENT_QUOTES, 'UTF-8'), ['comment' => htmlentities("Bytes & \"bits\"\nété", ENT_QUOTES, 'UTF-8')]);
+
+        $template = $this->repository->getById(new GraphTemplateId($id));
+
+        self::assertSame($name, $template->name->value);
+        self::assertSame("Bytes & \"bits\"\nété", $template->comment?->value);
+        self::assertSame([$name], $this->names($this->repository->findAll((new GraphTemplateCriteria())->withSearch("Mémoire & swap 'a' <b> {$this->tag}"))));
+        self::assertSame([$name], $this->names($this->repository->findAll((new GraphTemplateCriteria())->withName("& swap 'a' <b> {$this->tag}"))));
+        self::assertSame([$id => $name], $this->findNamesByIds($id));
+    }
+
+    public function testANameLegacyStoredHtmlEncodedIsUsed(): void
+    {
+        $id = $this->insertGraphTemplate(htmlentities("Mémoire & swap {$this->tag}", ENT_QUOTES, 'UTF-8'));
+
+        self::assertTrue($this->repository->isNameUsed(new GraphTemplateName("MÉMOIRE & SWAP {$this->tag}")));
+        self::assertFalse($this->repository->isNameUsed(new GraphTemplateName("Mémoire & swap {$this->tag}"), new GraphTemplateId($id)));
+    }
+
+    public function testTheCopyOfATemplateLegacyStoredHtmlEncodedIsNamedAsItIs(): void
+    {
+        $originalId = $this->insertGraphTemplate(htmlentities("Mémoire & swap {$this->tag}", ENT_QUOTES, 'UTF-8'), ['comment' => 'a &amp; b']);
+        $copy = $this->repository->getById(new GraphTemplateId($originalId))->duplicate(new GraphTemplateName("Mémoire & swap {$this->tag}_1"));
+
+        $this->repository->addCopy($copy, new GraphTemplateId($originalId));
+
+        $stored = $this->stored($copy->id()->value);
+        self::assertSame("Mémoire & swap {$this->tag}_1", $stored['name']);
+        self::assertSame('a &amp; b', $stored['comment'], 'the comment is copied as stored');
+        self::assertSame('a & b', $this->repository->getById($copy->id())->comment?->value);
+    }
+
+    public function testAnUpdateWritesTheCommentAsItIsAndLeavesTheEncodedNameAsStored(): void
+    {
+        $storedName = htmlentities("a <b> & c {$this->tag}", ENT_QUOTES, 'UTF-8');
+        $id = $this->insertGraphTemplate($storedName, ['comment' => 'old &amp; encoded']);
+        $original = $this->repository->getById(new GraphTemplateId($id));
+
+        $this->repository->update($original->with(comment: new GraphTemplateComment("new & <raw>\nété")), $original);
+
+        $stored = $this->stored($id);
+        self::assertSame($storedName, $stored['name'], 'the name left unchanged is not written back decoded');
+        self::assertSame("new & <raw>\nété", $stored['comment']);
+        self::assertSame("new & <raw>\nété", $this->repository->getById(new GraphTemplateId($id))->comment?->value);
+    }
+
+    public function testANameWithAForbiddenCharacterIsNeverWritten(): void
+    {
+        $id = $this->insertGraphTemplate(htmlentities("a <b> {$this->tag}", ENT_QUOTES, 'UTF-8'));
+        $original = $this->repository->getById(new GraphTemplateId($id));
+
+        foreach ([
+            'update' => fn () => $this->repository->update($original->with(name: new GraphTemplateName("c <d> {$this->tag}")), $original),
+            'add' => fn () => $this->repository->add(new GraphTemplate(null, new GraphTemplateName("c <d> {$this->tag}"))),
+            'addCopy' => fn () => $this->repository->addCopy($original->duplicate(new GraphTemplateName("a <b> {$this->tag}_1")), new GraphTemplateId($id)),
+        ] as $write => $call) {
+            try {
+                $call();
+                self::fail("{$write} must refuse the name.");
+            } catch (\InvalidArgumentException) {
+            }
+        }
+
+        self::assertSame([], $this->names($this->repository->findAll((new GraphTemplateCriteria())->withName("<d> {$this->tag}"))));
+        self::assertSame(htmlentities("a <b> {$this->tag}", ENT_QUOTES, 'UTF-8'), $this->stored($id)['name']);
     }
 
     public function testIsNameUsedComparesAsTheCollationDoes(): void
@@ -410,6 +530,23 @@ final class DbalGraphTemplateRepositoryTest extends KernelTestCase
         }
         $this->connection->insert('meta_service', ['meta_name' => $this->tag, 'graph_id' => $id]);
         $this->connection->insert('command', ['command_name' => $this->tag, 'command_line' => 'true', 'graph_id' => $id]);
+    }
+
+    /**
+     * The template of each object useTemplate() made for the tag.
+     *
+     * @return list<?int>
+     */
+    private function usersOf(string $tag): array
+    {
+        $users = $this->connection->fetchFirstColumn(
+            'SELECT graph_id FROM extended_service_information WHERE esi_notes = :tag
+             UNION ALL SELECT graph_id FROM meta_service WHERE meta_name = :tag
+             UNION ALL SELECT graph_id FROM command WHERE command_name = :tag',
+            ['tag' => $tag],
+        );
+
+        return array_map(static fn (mixed $value): ?int => is_numeric($value) ? (int) $value : null, $users);
     }
 
     /**

@@ -89,7 +89,7 @@ final readonly class DuplicateGraphTemplateResource
         #[ApiProperty(description: 'IRI of the copy, absent when the duplication failed', readableLink: false)]
         public ?GraphTemplateResource $graphTemplate,
 
-        #[ApiProperty(description: '204 for a copy, 404 for an unknown template, 422 when the name of a copy would be too long')]
+        #[ApiProperty(description: '204 for a copy, 404 for an unknown template, 422 when the name of a copy would be too long or would hold "<", ">" or control characters')]
         public int $status,
 
         public string $message,

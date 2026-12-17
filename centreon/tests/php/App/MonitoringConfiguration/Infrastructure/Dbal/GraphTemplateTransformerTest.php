@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplateBaseEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate\GraphTemplateComment;
 use App\MonitoringConfiguration\Infrastructure\Dbal\GraphTemplateTransformer;
 use PHPUnit\Framework\TestCase;
 
@@ -54,6 +55,28 @@ final class GraphTemplateTransformerTest extends TestCase
         self::assertNull($template->minimumValue);
         self::assertFalse($template->isDefault);
         self::assertNull($template->comment);
+    }
+
+    public function testItDecodesTheTextsLegacyHtmlEncoded(): void
+    {
+        $template = (new GraphTemplateTransformer())->transform([
+            'graph_id' => 6, 'name' => htmlentities('Mémoire & swap \'a\' <b>', ENT_QUOTES, 'UTF-8'), 'base' => 1000, 'lower_limit' => null,
+            'default_tpl1' => '0', 'comment' => htmlentities("Bytes & \"bits\"\nété", ENT_QUOTES, 'UTF-8'),
+        ]);
+
+        self::assertSame('Mémoire & swap \'a\' <b>', $template->name->value);
+        self::assertSame("Bytes & \"bits\"\nété", $template->comment?->value);
+    }
+
+    public function testItCutsACommentTooLongWithoutBreakingACharacter(): void
+    {
+        // one byte too many, then a two-byte character that the cut must not split
+        $template = (new GraphTemplateTransformer())->transform([
+            'graph_id' => 7, 'name' => 'n', 'base' => 1000, 'lower_limit' => null, 'default_tpl1' => '0',
+            'comment' => str_repeat('a', GraphTemplateComment::MAX_LENGTH - 1) . 'éé',
+        ]);
+
+        self::assertSame(str_repeat('a', GraphTemplateComment::MAX_LENGTH - 1), $template->comment?->value);
     }
 
     public function testItKeepsTheDigitsOfTheFloatColumn(): void

@@ -41,6 +41,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Webmozart\Assert\Assert;
 
 /**
  * @phpstan-type RowTypeAlias = array{
@@ -101,10 +102,10 @@ final readonly class DbalGraphTemplateRepository extends DbalRepository implemen
         $qb = $this->selectTemplates();
 
         if (($name = $criteria?->getName()) !== null) {
-            $qb->andWhere($qb->expr()->like('g.name', $qb->createNamedParameter($this->containing($name))));
+            $qb->andWhere($this->nameContains($qb, $name));
         }
         if (($search = $criteria?->getSearch()) !== null) {
-            $qb->andWhere($qb->expr()->like('g.name', $qb->createNamedParameter($this->containing($search))));
+            $qb->andWhere($this->nameContains($qb, $search));
         }
 
         if ($criteria instanceof GraphTemplateCriteria) {
@@ -156,7 +157,7 @@ final readonly class DbalGraphTemplateRepository extends DbalRepository implemen
         $names = [];
         foreach ($rows as $row) {
             if (($name = (string) $row['name']) !== '') {
-                $names[(int) $row['graph_id']] = new GraphTemplateName($name);
+                $names[(int) $row['graph_id']] = new GraphTemplateName(GraphTemplateTransformer::decode($name));
             }
         }
 
@@ -232,7 +233,7 @@ final readonly class DbalGraphTemplateRepository extends DbalRepository implemen
         $qb = $this->connection->createQueryBuilder();
         $qb->select('1')
             ->from(self::TABLE_NAME, 'g')
-            ->where($qb->expr()->eq('g.name', $qb->createNamedParameter($name->value)))
+            ->where($qb->expr()->in('g.name', $qb->createNamedParameter($this->storedForms($name->value), ArrayParameterType::STRING)))
             ->setMaxResults(1);
 
         if ($excludingId instanceof GraphTemplateId) {
@@ -276,6 +277,8 @@ final readonly class DbalGraphTemplateRepository extends DbalRepository implemen
 
     public function add(GraphTemplate $template): void
     {
+        $this->assertWritableName($template->name);
+
         $qb = $this->connection->createQueryBuilder();
         $qb->insert(self::TABLE_NAME);
 
@@ -290,6 +293,8 @@ final readonly class DbalGraphTemplateRepository extends DbalRepository implemen
 
     public function addCopy(GraphTemplate $copy, GraphTemplateId $originalId): void
     {
+        $this->assertWritableName($copy->name);
+
         // INSERT ... SELECT is beyond the QueryBuilder: the name and the default flag are bound, the rest is read
         // from the original.
         $statement = sprintf(
@@ -311,10 +316,21 @@ final readonly class DbalGraphTemplateRepository extends DbalRepository implemen
         $this->setId($copy, new GraphTemplateId((int) $this->connection->lastInsertId()));
     }
 
-    public function update(GraphTemplate $template): void
+    public function update(GraphTemplate $template, GraphTemplate $original): void
     {
-        $columns = $this->exposedColumns($template);
-        unset($columns['default_tpl1']);
+        // only what changed: a value left as read stays as legacy stored it, HTML-encoded or not
+        $read = $this->exposedColumns($original);
+        $columns = array_filter(
+            $this->exposedColumns($template),
+            static fn (float|int|string|null $value, string $column): bool => $column !== 'default_tpl1' && $value !== $read[$column],
+            ARRAY_FILTER_USE_BOTH,
+        );
+        if ($columns === []) {
+            return;
+        }
+        if (array_key_exists('name', $columns)) {
+            $this->assertWritableName($template->name);
+        }
 
         $qb = $this->connection->createQueryBuilder();
         $qb->update(self::TABLE_NAME);
@@ -375,6 +391,33 @@ final readonly class DbalGraphTemplateRepository extends DbalRepository implemen
             'default_tpl1' => $this->flag($template->isDefault),
             'comment' => $template->comment?->value,
         ];
+    }
+
+    /**
+     * Refuses a name the legacy pages could not print as it is, as a last resort: the API refuses it in a name it
+     * writes, but a name legacy stored HTML-encoded may hold one once decoded.
+     */
+    private function assertWritableName(GraphTemplateName $name): void
+    {
+        Assert::false($name->hasForbiddenCharacters(), 'A graph template name must not contain "<", ">" nor control characters.');
+    }
+
+    /**
+     * The forms a name may be stored in: as it is, or HTML-encoded by legacy.
+     *
+     * @return list<string>
+     */
+    private function storedForms(string $name): array
+    {
+        return array_values(array_unique([$name, htmlentities($name, ENT_QUOTES, 'UTF-8')]));
+    }
+
+    private function nameContains(QueryBuilder $qb, string $value): string
+    {
+        return (string) $qb->expr()->or(...array_map(
+            fn (string $form): string => $qb->expr()->like('g.name', $qb->createNamedParameter($this->containing($form))),
+            $this->storedForms($value),
+        ));
     }
 
     /**

@@ -67,6 +67,33 @@ final class DeleteGraphTemplateCommandHandlerTest extends TestCase
         self::assertCount(2, $this->repository->templates);
     }
 
+    public function testATemplateMadeTheDefaultOnceReadIsNotDeleted(): void
+    {
+        $this->repository->beforeDelete = function (): void {
+            $this->repository->makeDefault(new GraphTemplateId(2));
+        };
+
+        try {
+            ($this->handler)(new DeleteGraphTemplateCommand(new GraphTemplateId(2)));
+            self::fail('The default template cannot be deleted.');
+        } catch (DefaultGraphTemplateCanNotBeDeletedException $exception) {
+            self::assertSame(['id' => 2], $exception->criteria);
+        }
+
+        self::assertCount(2, $this->repository->templates);
+    }
+
+    public function testATemplateDeletedOnceReadIsNotFound(): void
+    {
+        $this->repository->beforeDelete = function (): void {
+            unset($this->repository->templates[2]);
+        };
+
+        $this->expectException(GraphTemplateNotFoundException::class);
+
+        ($this->handler)(new DeleteGraphTemplateCommand(new GraphTemplateId(2)));
+    }
+
     public function testAnUnknownTemplateIsNotFound(): void
     {
         $this->expectException(GraphTemplateNotFoundException::class);

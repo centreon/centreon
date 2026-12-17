@@ -68,4 +68,11 @@ final class GraphTemplateNameTest extends TestCase
     {
         self::assertSame(' a name ', (new GraphTemplateName(' a name '))->value);
     }
+
+    public function testItTellsAForbiddenCharacter(): void
+    {
+        self::assertFalse((new GraphTemplateName('Mémoire & swap "a"'))->hasForbiddenCharacters());
+        self::assertTrue((new GraphTemplateName('a <b>'))->hasForbiddenCharacters());
+        self::assertTrue((new GraphTemplateName("a\tb"))->hasForbiddenCharacters());
+    }
 }

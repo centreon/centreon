@@ -26,7 +26,8 @@ namespace App\MonitoringConfiguration\Domain\Aggregate\GraphTemplate;
 use Webmozart\Assert\Assert;
 
 /**
- * Free text, line breaks included. Bounds follow the `giv_graphs_template.comment` column.
+ * Free text, line breaks included. Bounds follow the `giv_graphs_template.comment` column, a TEXT counted in
+ * bytes.
  */
 final readonly class GraphTemplateComment
 {
@@ -36,6 +37,6 @@ final readonly class GraphTemplateComment
         public string $value,
     ) {
         Assert::stringNotEmpty(trim($value), 'The comment must not be blank.');
-        Assert::maxLength($value, self::MAX_LENGTH);
+        Assert::lessThanEq(mb_strlen($value, '8bit'), self::MAX_LENGTH, 'The comment must not exceed %2$s bytes.');
     }
 }

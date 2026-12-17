@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\GraphTemplate;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\GraphTemplateApiTestTrait;
 use Tests\App\Shared\ApiTestCase;
 
@@ -101,6 +102,79 @@ final class PatchGraphTemplateProcessorTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(422);
         self::assertSame(['base', 'is_default', 'name'], array_keys($this->violations($response->toArray(false))));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, array<string, string>}>
+     */
+    public static function invalidValues(): iterable
+    {
+        $forbidden = ['name' => 'This value must not contain "<", ">" nor control characters.'];
+
+        yield 'blank name' => [['name' => ' '], ['name' => 'This value should not be blank.']];
+
+        yield 'name too long' => [['name' => str_repeat('é', 201)], ['name' => 'This value is too long. It should have 200 characters or less.']];
+
+        yield 'name with "<"' => [['name' => 'a<b'], $forbidden];
+
+        yield 'name with ">"' => [['name' => 'a>b'], $forbidden];
+
+        yield 'name with a control character' => [['name' => "a\tb"], $forbidden];
+
+        yield 'minimum value too high' => [['minimum_value' => 1.0E+16], ['minimum_value' => 'This value should be between -1.0E+15 and 1.0E+15.']];
+
+        yield 'minimum value too low' => [['minimum_value' => -1.0E+16], ['minimum_value' => 'This value should be between -1.0E+15 and 1.0E+15.']];
+
+        // 'é' takes two bytes: 65536 bytes
+        yield 'comment too long' => [['comment' => str_repeat('é', 32768)], ['comment' => 'This value is too long. It should have 65535 characters or less.']];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @param array<string, string> $expected
+     */
+    #[DataProvider('invalidValues')]
+    public function testAnInvalidValueIsRefused(array $payload, array $expected): void
+    {
+        $id = $this->insertGraphTemplate("{$this->tag} a", ['comment' => 'note']);
+        $before = $this->storedGraphTemplate($id);
+        $this->login();
+
+        $response = $this->patch($id, $payload);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame($expected, $this->violations($response->toArray(false)));
+        self::assertSame($before, $this->storedGraphTemplate($id));
+    }
+
+    public function testTheBoundsAreAccepted(): void
+    {
+        $id = $this->insertGraphTemplate("{$this->tag} a");
+        $this->login();
+
+        $name = mb_substr($this->tag . str_repeat('é', 200), 0, 200);
+        $this->patch($id, ['name' => $name, 'minimum_value' => -1.0E+15, 'comment' => str_repeat('é', 32767) . 'a']);
+        self::assertResponseStatusCodeSame(200);
+        $stored = $this->storedGraphTemplate($id);
+        self::assertSame([$name, -1.0E+15, str_repeat('é', 32767) . 'a'], [$stored['name'], $stored['lower_limit'], $stored['comment']]);
+
+        $this->patch($id, ['minimum_value' => 1.0E+15]);
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame(1.0E+15, $this->storedGraphTemplate($id)['lower_limit']);
+    }
+
+    public function testATemplateLegacyStoredHtmlEncodedIsReadDecodedAndKeepsItsNameWhenNotRenamed(): void
+    {
+        $storedName = htmlentities("{$this->tag} Mémoire & swap", ENT_QUOTES, 'UTF-8');
+        $id = $this->insertGraphTemplate($storedName, ['comment' => htmlentities('a & b', ENT_QUOTES, 'UTF-8')]);
+        $this->login();
+
+        $body = $this->patch($id, ['comment' => 'c & d'])->toArray();
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame(["{$this->tag} Mémoire & swap", 'c & d'], [$body['name'], $body['comment']]);
+        $stored = $this->storedGraphTemplate($id);
+        self::assertSame([$storedName, 'c & d'], [$stored['name'], $stored['comment']]);
     }
 
     public function testANameTakenByAnotherTemplateIsAConflict(): void

@@ -98,6 +98,28 @@ final class ListGraphTemplatesProviderTest extends ApiTestCase
         ], $this->withoutJsonLdKeys($body));
     }
 
+    public function testAUserWithThePageReadWriteOnlyListsAndReads(): void
+    {
+        $id = $this->insertGraphTemplate("{$this->tag} a");
+        $this->loginAsGraphTemplateUser(self::ACL_ACCESS_READ_WRITE);
+
+        self::assertSame(["{$this->tag} a"], $this->names(['search' => $this->tag]));
+        self::assertResponseStatusCodeSame(200);
+
+        $this->request('GET', self::URI . "/{$id}");
+        self::assertResponseStatusCodeSame(200);
+    }
+
+    public function testATemplateLegacyStoredHtmlEncodedReadsDecoded(): void
+    {
+        $id = $this->insertGraphTemplate(htmlentities("{$this->tag} Mémoire & swap", ENT_QUOTES, 'UTF-8'), ['comment' => htmlentities("a & 'b'", ENT_QUOTES, 'UTF-8')]);
+        $this->login();
+
+        self::assertSame(["{$this->tag} Mémoire & swap"], $this->names(['search' => "{$this->tag} Mémoire &"]));
+        $body = $this->request('GET', self::URI . "/{$id}")->toArray();
+        self::assertSame(["{$this->tag} Mémoire & swap", "a & 'b'"], [$body['name'], $body['comment']]);
+    }
+
     public function testAnUnknownTemplateIsNotFound(): void
     {
         $this->login();

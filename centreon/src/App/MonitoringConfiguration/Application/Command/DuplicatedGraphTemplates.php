@@ -36,11 +36,14 @@ final readonly class DuplicatedGraphTemplates
      * @param list<int> $missingIds the requested templates that do not exist
      * @param list<int> $nameTooLongIds the requested templates whose copy name would exceed the maximum length: none
      *                                  of their copies is made
+     * @param list<int> $forbiddenCharacterIds the requested templates whose name holds a character a name written
+     *                                         through the API may not: none of their copies is made
      */
     public function __construct(
         public Collection $copies,
         public array $missingIds = [],
         public array $nameTooLongIds = [],
+        public array $forbiddenCharacterIds = [],
     ) {
     }
 }

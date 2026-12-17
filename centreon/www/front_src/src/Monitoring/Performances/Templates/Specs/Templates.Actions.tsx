@@ -1,5 +1,5 @@
 import { getRequestCalls, waitForRequest } from '@test-setup/api';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { listingDataTestIds } from '../../../../Configuration/ConfigurationBase/Listing/dataTestIds';
@@ -98,6 +98,8 @@ export default () => {
 
       expect(screen.queryByTestId('make-default_1')).not.toBeInTheDocument();
 
+      const listingsRead = getRequestCalls('@getTemplates').length;
+
       await userEvent.click(screen.getByTestId('make-default_3'));
 
       const { request } = await waitForRequest('@patchTemplate3');
@@ -106,6 +108,12 @@ export default () => {
       expect(
         await screen.findByText(labelDefaultTemplateChanged)
       ).toBeVisible();
+      // Two rows changed: the listing is read again.
+      await waitFor(() =>
+        expect(getRequestCalls('@getTemplates').length).toBeGreaterThan(
+          listingsRead
+        )
+      );
     });
 
     it('deletes a selection one template at a time, warning of what the others leave', async () => {

@@ -43,7 +43,14 @@ final readonly class DeleteGraphTemplateCommandHandler
     public function __invoke(DeleteGraphTemplateCommand $command): void
     {
         $template = $this->repository->getById($command->id);
-        if ($template->isDefault || ! $this->repository->delete($template)) {
+        if ($template->isDefault) {
+            throw new DefaultGraphTemplateCanNotBeDeletedException($template->id()->value);
+        }
+
+        if (! $this->repository->delete($template)) {
+            // changed since it was read: deleted meanwhile (not found), or made the default
+            $this->repository->getById($command->id);
+
             throw new DefaultGraphTemplateCanNotBeDeletedException($template->id()->value);
         }
     }

@@ -97,6 +97,16 @@ final class GraphTemplateTest extends TestCase
         new GraphTemplateComment(" \n ");
     }
 
+    public function testTheCommentIsBoundedInBytes(): void
+    {
+        // 'é' takes two bytes
+        self::assertSame(GraphTemplateComment::MAX_LENGTH, mb_strlen((new GraphTemplateComment(str_repeat('é', intdiv(GraphTemplateComment::MAX_LENGTH, 2)) . 'a'))->value, '8bit'));
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        new GraphTemplateComment(str_repeat('é', intdiv(GraphTemplateComment::MAX_LENGTH, 2) + 1));
+    }
+
     public function testAUsageCountsNothingByDefault(): void
     {
         $usage = new GraphTemplateUsage();

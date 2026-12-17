@@ -13,10 +13,21 @@ describe('adaptFormToApiPayload', () => {
     expect(adaptFormToApiPayload(values({ comment: '  ' }))).toEqual({
       base: 1000,
       comment: null,
-      is_default: false,
       minimum_value: null,
       name: 'Storage'
     });
+  });
+
+  it('sends the default flag only once switched on', () => {
+    expect(adaptFormToApiPayload(values({ isDefault: true })).is_default).toBe(
+      true
+    );
+    // Left as opened: a template made the default meanwhile stays it, the
+    // default one stays it whatever was made the default meanwhile.
+    expect(adaptFormToApiPayload(values())).not.toHaveProperty('is_default');
+    expect(
+      adaptFormToApiPayload(values({ isDefault: true, wasDefault: true }))
+    ).not.toHaveProperty('is_default');
   });
 
   it('sends the minimum value as a number, zero and decimals included', () => {
