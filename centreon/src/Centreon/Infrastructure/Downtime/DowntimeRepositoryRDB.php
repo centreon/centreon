@@ -29,6 +29,7 @@ use Centreon\Domain\Entity\EntityCreator;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
 use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
+use Core\Common\Infrastructure\RequestParameters\Normalizer\DateToTimestampNormalizer;
 use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 
 /**
@@ -548,6 +549,12 @@ class DowntimeRepositoryRDB extends AbstractRepositoryDRB implements DowntimeRep
     private function processRequest(string $request): array
     {
         $request = $this->translateDbName($request);
+
+        $dateNormalizer = new DateToTimestampNormalizer();
+        $this->sqlRequestTranslator->addNormalizer('start_time', $dateNormalizer);
+        $this->sqlRequestTranslator->addNormalizer('end_time', $dateNormalizer);
+        $this->sqlRequestTranslator->addNormalizer('entry_time', $dateNormalizer);
+        $this->sqlRequestTranslator->addNormalizer('deletion_time', $dateNormalizer);
 
         // Search
         $searchRequest = $this->sqlRequestTranslator->translateSearchParameterToSql();
