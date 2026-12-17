@@ -39,6 +39,11 @@ const Listing = <TFilters,>({
 
   const { staticColumns } = useColumns();
 
+  // pages without an enable/disable action must not offer the dead column
+  const availableStaticColumns = actions?.enableDisable
+    ? staticColumns
+    : staticColumns.filter(({ id }) => id !== 'is_activated');
+
   const {
     changePage,
     page,
@@ -71,7 +76,7 @@ const Listing = <TFilters,>({
       }}
       columns={
         hasWriteAccess || actions?.rowActionsWithoutWriteAccess
-          ? [...columns, ...staticColumns]
+          ? [...columns, ...availableStaticColumns]
           : columns
       }
       currentPage={(page || 1) - 1}
@@ -80,7 +85,14 @@ const Listing = <TFilters,>({
       getId={getRowId}
       limit={limit}
       loading={isLoading}
-      memoProps={[columns, staticColumns, page, sorto, sortf, selectedRows]}
+      memoProps={[
+        columns,
+        availableStaticColumns,
+        page,
+        sorto,
+        sortf,
+        selectedRows
+      ]}
       onLimitChange={setLimit}
       onPaginate={changePage}
       onResetColumns={resetColumns}
