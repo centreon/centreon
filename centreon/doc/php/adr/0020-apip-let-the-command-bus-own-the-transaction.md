@@ -47,6 +47,12 @@ A handler that must keep its write although the command fails (a billed LLM call
 - The throw discards the events the dispatch queued, `DeliveredAfterCommitInterface` events included, although the transaction committed: a handler returning such a result must not queue one.
 - In a nested dispatch the commit is only a savepoint: the outer transaction can still roll the write back.
 
+## Amendment: answer a deadlock with a 409
+
+- **Date:** 2026-12-09
+
+A deadlock or lock wait timeout (`Doctrine\DBAL\Exception\RetryableException`) raised by the handler or the commit, directly, wrapped by the bus, or behind a DBAL exception's `previous` chain (a failed savepoint rollback), is rolled back by `DoctrineTransactionMiddleware`, then replaced by `App\Shared\Domain\Exception\ConcurrentUpdateException`, which answers a 409. It has a fixed message and no previous exception, so the response stays generic; the middleware logs the original at error (class, code, message, frames, SQL state), because the web `fingers_crossed` handler drops a request whose records are all below error. A repository therefore lets a `RetryableException` through instead of translating it. A `NonTransactionalCommand` gets no conversion: it has no transaction middleware.
+
 ## When to Amend
 
 - A use case needs a transaction boundary the per-message middleware cannot express (nested or cross-bus transactions).
