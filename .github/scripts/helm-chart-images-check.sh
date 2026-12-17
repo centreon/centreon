@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Every ghcr.io image the chart renders must exist. Env: CHART_DIR (ci/ values), CHART_REF (chart to render, default CHART_DIR).
+# Every ghcr.io image the chart renders must exist. Env: CHART_DIR (ci/ values), CHART_REF (chart to render, default CHART_DIR),
+# WAIT_TIMEOUT, WAIT_INTERVAL.
 set -euo pipefail
 
 shopt -s nullglob
@@ -19,13 +20,25 @@ if [[ -z "$images" ]]; then
   exit 0
 fi
 
-missing=0
-while read -r image; do
-  if digest=$(crane digest "$image" 2>/dev/null); then
-    echo "$image -> $digest"
-  else
-    echo "::error::$image is not available on ghcr.io (not promoted yet, or not readable by this workflow)."
-    missing=1
+# WAIT_TIMEOUT (seconds, default 0): wait for images promoted by other workflows of the release.
+deadline=$((SECONDS + ${WAIT_TIMEOUT:-0}))
+while true; do
+  missing=()
+  while read -r image; do
+    if digest=$(crane digest "$image" 2>/dev/null); then
+      echo "$image -> $digest"
+    else
+      missing+=("$image")
+    fi
+  done <<< "$images"
+  [[ ${#missing[@]} -eq 0 ]] && exit 0
+  if (( SECONDS >= deadline )); then
+    for image in "${missing[@]}"; do
+      echo "::error::$image is not available on ghcr.io (not promoted yet, or not readable by this workflow)."
+    done
+    exit 1
   fi
-done <<< "$images"
-exit "$missing"
+  echo "Waiting for ${missing[*]} ($((deadline - SECONDS))s left)."
+  sleep "${WAIT_INTERVAL:-30}"
+  images=$(printf '%s\n' "${missing[@]}")
+done

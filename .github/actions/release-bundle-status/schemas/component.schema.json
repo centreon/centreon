@@ -14,6 +14,7 @@
     "attempt": {"type": "integer", "minimum": 1},
     "finished_at": {"type": "string", "format": "date-time"},
     "packages": {"type": "array", "items": {"$ref": "#/$defs/package"}},
+    "images": {"type": "array", "items": {"$ref": "#/$defs/image"}},
     "delivery_jobs": {"type": "object", "additionalProperties": {"type": "string"}}
   },
   "$defs": {
@@ -21,9 +22,21 @@
       "type": "object",
       "required": ["name", "version", "arch", "distrib", "sha256", "repository"],
       "properties": {
+        "type": {"enum": ["rpm", "deb"]},
         "name": {"type": "string"}, "version": {"type": "string"}, "release": {"type": "string"},
         "arch": {"type": "string"}, "distrib": {"type": "string"},
         "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "repository": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "image": {
+      "type": "object",
+      "required": ["type", "name", "version", "tag", "digest", "repository"],
+      "properties": {
+        "type": {"const": "docker-image"},
+        "name": {"type": "string", "minLength": 1}, "version": {"type": "string", "minLength": 1},
+        "tag": {"type": "string", "minLength": 1},
+        "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}, "repository": {"type": "string", "minLength": 1}
       },
       "additionalProperties": false
     }
