@@ -24507,6 +24507,7 @@ msgstr ""
 
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} graph templates.</strong> How many duplications would you like to make?"
+msgstr ""
 
 msgid "At most {{max}} bytes"
 msgstr ""
