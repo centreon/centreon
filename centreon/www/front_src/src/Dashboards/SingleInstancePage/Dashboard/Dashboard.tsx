@@ -123,6 +123,7 @@ const Dashboard = (): ReactElement => {
               <Typography
                 aria-label="page header title"
                 className={classes.titleText}
+                title={dashboard?.name}
                 variant="h1"
               >
                 {dashboard?.name || ''}

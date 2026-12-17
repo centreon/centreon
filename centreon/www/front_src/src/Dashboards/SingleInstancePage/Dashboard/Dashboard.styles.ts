@@ -82,8 +82,10 @@ export const useDashboardStyles = makeStyles()((theme) => ({
     display: 'flex',
     flexShrink: 0
   },
+  // Shortened before the title when the header lacks room.
   titleDescription: {
     color: theme.palette.header.page.description,
+    flexShrink: 1000,
     fontSize: '14px',
     maxWidth: '420px',
     overflow: 'hidden',
@@ -105,6 +107,9 @@ export const useDashboardStyles = makeStyles()((theme) => ({
     color: theme.palette.header.page.title,
     fontSize: '20px',
     fontWeight: 700,
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
     whiteSpace: 'nowrap'
   }
 }));
