@@ -26,3 +26,7 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 ## When to Amend
 
 - PHPUnit is replaced as the test framework.
+
+## Relates to
+
+- [testing.md — Rules](../guide/testing.md#rules)

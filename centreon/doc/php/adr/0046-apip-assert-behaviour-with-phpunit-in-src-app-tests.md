@@ -32,3 +32,7 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302#discussion_r
 ## When to Amend
 
 - PHPUnit gains an assertion for every check the tests narrow with `Assert::*`, which would make the latter useless in tests.
+
+## Relates to
+
+- [testing.md — Rules](../guide/testing.md#rules)
