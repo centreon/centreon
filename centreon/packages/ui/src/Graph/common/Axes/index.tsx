@@ -43,7 +43,9 @@ const Axes = ({
     data,
     graphHeight: height,
     graphWidth: width,
-    isHorizontal
+    isHorizontal,
+    leftScale,
+    rightScale
   });
 
   const [, secondUnit] = getUnits(lines);

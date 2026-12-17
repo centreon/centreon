@@ -41,6 +41,7 @@ interface Props
     | 'lineStyle'
     | 'barStyle'
     | 'additionalLines'
+    | 'annotationEvent'
     | 'min'
     | 'max'
     | 'boundariesUnit'
@@ -79,12 +80,13 @@ const checkLegendInformation = async (): Promise<void> => {
   await expectTextVisible('hitratio');
   await expectTextVisible('querytime');
   await expectTextVisible('connTime');
-  await expectTextVisible('Min: 70.31');
+  // One decimal for the percentages; durations keep their own format.
+  await expectTextVisible('Min: 70.3');
   await expectTextVisible('Min: 0.03');
-  await expectTextVisible('Max: 88.03');
+  await expectTextVisible('Max: 88');
   await expectTextVisible('Max: 0.98');
   await expectTextVisible('Max: 0.97');
-  await expectTextVisible('Avg: 78.07');
+  await expectTextVisible('Avg: 78.1');
   await expectTextVisible('Avg: 0.5');
   await expectTextVisible('Avg: 0.51');
 };
@@ -132,6 +134,7 @@ const initialize = ({
   lineStyle,
   barStyle,
   additionalLines,
+  annotationEvent,
   min,
   max,
   boundariesUnit,
@@ -142,6 +145,7 @@ const initialize = ({
       <WrapperChart
         {...argumentsData}
         additionalLines={additionalLines}
+        annotationEvent={annotationEvent}
         axis={axis}
         barStyle={barStyle}
         boundariesUnit={boundariesUnit}
@@ -198,6 +202,23 @@ const moveMouse = (x: number, y: number): void => {
   fireEvent.mouseMove(zone, position);
 };
 
+// Hovers the time at `index` among the `count` evenly spaced times of the data.
+const moveMouseToTime = ({
+  count,
+  index,
+  y
+}: {
+  count: number;
+  index: number;
+  y: number;
+}): void => {
+  const width = Number(
+    screen.getByTestId('graph-interaction-zone').getAttribute('width')
+  );
+
+  moveMouse((width * index) / (count - 1), y);
+};
+
 // Cypress `.parent().click()` clicks the select the parent wraps.
 const openUnitSelector = async (index: number): Promise<void> => {
   const selector = screen.getAllByTestId('unit-selector')[index]
@@ -241,7 +262,7 @@ describe('Line chart', () => {
       await expectTextVisible('hitratio');
       await expectTextVisible('querytime');
       await expectTextVisible('connTime');
-      await expectTextVisible('Min: 70.31');
+      await expectTextVisible('Min: 70.3');
 
       moveMouse(240, 70);
 
@@ -257,7 +278,7 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.31');
+      await expectTextVisible('Min: 70.3');
 
       moveMouse(230, 26);
 
@@ -283,10 +304,16 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.31');
+      await expectTextVisible('Min: 70.3');
 
-      moveMouse(1205, 100);
+      // querytime has no value over its last 7 times, the others have one.
+      moveMouseToTime({
+        count: dataLastDayWithNullValues.times.length,
+        index: 282,
+        y: 100
+      });
 
+      await expectVisible(() => element('[data-metric="connTime"]'));
       expect(element('[data-metric="querytime"]')).not.toBeInTheDocument();
       expect(getNormalizedChart()).toMatchSnapshot();
     });
@@ -296,9 +323,13 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.31');
+      await expectTextVisible('Min: 70.3');
 
-      moveMouse(1100, 100);
+      moveMouseToTime({
+        count: dataLastDayWithIncompleteValues.times.length,
+        index: 260,
+        y: 100
+      });
 
       await expectVisible(() => element('[data-metric="querytime"]'));
       await expectVisible(() => element('[data-metric="hitratio"]'));
@@ -310,9 +341,9 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.31');
+      await expectTextVisible('Min: 70.3');
 
-      moveMouse(452, 26);
+      moveMouse(459, 26);
 
       expect(element('[data-metric="querytime"]')).not.toBeInTheDocument();
       expect(element('[data-metric="connTime"]')).not.toBeInTheDocument();
@@ -324,9 +355,9 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.31');
+      await expectTextVisible('Min: 70.3');
 
-      moveMouse(452, 26);
+      moveMouse(459, 26);
 
       await expectVisible(() => element('[data-metric="querytime"]'));
       await expectVisible(() => element('[data-metric="connTime"]'));
@@ -339,9 +370,9 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.31');
+      await expectTextVisible('Min: 70.3');
 
-      moveMouse(452, 26);
+      moveMouse(459, 26);
 
       await expectVisible(() => element('[data-metric="querytime"]'));
       await expectVisible(() => element('[data-metric="connTime"]'));
@@ -357,9 +388,9 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.31');
+      await expectTextVisible('Min: 70.3');
 
-      moveMouse(452, 26);
+      moveMouse(459, 26);
 
       await expectVisible(() => element('[data-metric="querytime"]'));
       expect(element('[data-metric="connTime"]')).not.toBeInTheDocument();
@@ -373,9 +404,9 @@ describe('Line chart', () => {
 
       await checkGraphWidth();
 
-      await expectTextVisible('Min: 70.31');
+      await expectTextVisible('Min: 70.3');
 
-      moveMouse(452, 26);
+      moveMouse(459, 26);
 
       await expectVisible(() => element('[data-metric="querytime"]'));
       await expectVisible(() => element('[data-metric="connTime"]'));
@@ -388,7 +419,7 @@ describe('Line chart', () => {
     await waitFor(() =>
       expect(screen.getByTestId('graph-interaction-zone')).toHaveAttribute(
         'width',
-        '1220'
+        '1240'
       )
     );
 
@@ -466,6 +497,27 @@ describe('Line chart', () => {
 
       expect(element('[data-display-side="true"]')).toBeInTheDocument();
       expect(element('[data-as-list="true"]')).toBeInTheDocument();
+    });
+
+    it('keeps the significant decimals of the values below 1', async () => {
+      initialize({
+        data: {
+          ...dataLastDay,
+          metrics: dataLastDay.metrics.map((metric) => {
+            if (equals(metric.metric, 'hitratio')) {
+              return { ...metric, minimum_value: 0.42 };
+            }
+
+            return equals(metric.metric, 'connTime')
+              ? { ...metric, minimum_value: 0.05, unit: '' }
+              : metric;
+          })
+        }
+      });
+
+      await expectTextVisible('Min: 0.42');
+      await expectTextVisible('Min: 0.05');
+      await expectTextVisible('Max: 88');
     });
   });
 
@@ -689,6 +741,54 @@ describe('Line chart', () => {
   });
 });
 
+describe('Interactions', () => {
+  it('displays the backward time shift icon at the left edge of the chart', async () => {
+    initialize({});
+
+    await checkGraphWidth();
+
+    fireEvent.mouseOver(
+      document.querySelector('rect.visx-bar[x="-30"][width="30"]') as Element
+    );
+
+    const icon = await screen.findByLabelText('labelBackward');
+    const chart = icon.closest('svg[aria-label="graph"]') as Element;
+
+    expect(icon.getBoundingClientRect().left).toBeCloseTo(
+      chart.getBoundingClientRect().left,
+      0
+    );
+  });
+
+  it('highlights the annotation under the mouse', async () => {
+    initialize({
+      annotationEvent: {
+        data: [
+          {
+            contact: { name: 'admin' },
+            content: 'Restarted',
+            date: '2023-06-19T05:05:00+02:00',
+            id: 1,
+            type: 'comment'
+          }
+        ]
+      }
+    });
+
+    await checkGraphWidth();
+
+    const line = (await screen.findByLabelText('Comment'))
+      .closest('g')
+      ?.parentElement?.querySelector('line') as Element;
+
+    expect(line).toHaveAttribute('stroke-width', '1');
+
+    moveMouse(Number(line.getAttribute('x1')), 100);
+
+    await waitFor(() => expect(line).toHaveAttribute('stroke-width', '3'));
+  });
+});
+
 describe('Time areas', () => {
   it('draws each time area with its background, pattern and label, clamped to the chart', async () => {
     initialize({
@@ -864,7 +964,7 @@ describe('Lines and bars', () => {
     await waitFor(() =>
       expect(screen.getAllByTestId('unit-selector')[0]).toHaveValue('B')
     );
-    await expectTextVisible('8.79 KiB');
+    await expectTextVisible('8.8 KiB');
 
     await openUnitSelector(1);
     await userEvent.click(await screen.findByLabelText('%'));
@@ -937,9 +1037,31 @@ describe('Lines and bars', () => {
     await expectVisible(() => element('path[data-metric="1"]'));
     await expectVisible(() => element('path[data-metric="3"]'));
 
-    await expectTextVisible('0.1 ms');
-    await expectTextVisible('0.1%');
+    await expectTextVisible(/^0\.1$/);
     expect(getNormalizedChart()).toMatchSnapshot();
+  });
+
+  it('labels each axis with its unit', async () => {
+    initialize({ data: dataPingServiceLines });
+
+    await checkGraphWidth();
+
+    await expectTextVisible(/^ms$/);
+    await expectTextVisible(/^%$/);
+  });
+
+  it('keeps the units on the ticks when the legend is hidden', async () => {
+    initialize({
+      data: dataPingServiceLines,
+      legend: { display: false, mode: 'grid', placement: 'bottom' },
+      max: 0.1,
+      min: 0.01
+    });
+
+    await expectVisible(() => element('path[data-metric="1"]'));
+
+    await expectTextVisible(/^0\.1 ms$/);
+    await expectTextVisible(/^0\.1%$/);
   });
 
   it('displays graph according to min and max boundaries for a unit', async () => {
@@ -955,8 +1077,8 @@ describe('Lines and bars', () => {
     await expectVisible(() => element('path[data-metric="1"]'));
     await expectVisible(() => element('path[data-metric="3"]'));
 
-    await expectTextVisible('0.1 ms');
-    await expectTextVisible('2%');
+    await expectTextVisible(/^0\.1$/);
+    await expectTextVisible(/^2$/);
     expect(getNormalizedChart()).toMatchSnapshot();
   });
 
