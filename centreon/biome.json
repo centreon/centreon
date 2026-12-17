@@ -12,5 +12,8 @@
 			"!**/properties.json"
 		]
 	},
-	"plugins": ["./packages/js-config/biome/plugins/noLocalhost.grit"]
+	"plugins": [
+		"./packages/js-config/biome/plugins/noLocalhost.grit",
+		"./packages/js-config/biome/plugins/noHookPropsReturn.grit"
+	]
 }
