@@ -1,7 +1,13 @@
-import { getRequestCalls, waitForRequest } from '@test-setup/api';
+import {
+  getRequestCalls,
+  interceptAPIRequest,
+  Method,
+  waitForRequest
+} from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { synchronizationEndpoint } from '../api/endpoints';
 import {
   labelCancel,
   labelClose,
@@ -37,7 +43,7 @@ import initialize, {
   sharedDirectoryMessage,
   syncRefusedMessage
 } from './initialize';
-import { folderRow, row } from './utils';
+import { folderRow, row, synchronizationResponse } from './utils';
 
 const initializeListing = async (
   props: InitializeProps = {}
@@ -476,6 +482,34 @@ export default () => {
         within(await screen.findByRole('dialog')).getByText(
           labelSynchronizeTitle
         )
+      ).toBeVisible();
+    });
+
+    it('stays open while the scan runs, so that what it skipped can show', async () => {
+      await initializeListing();
+      interceptAPIRequest({
+        alias: 'synchronizeSlowly',
+        delay: 500,
+        method: Method.POST,
+        path: `**${synchronizationEndpoint}`,
+        response: synchronizationResponse
+      });
+
+      await userEvent.click(
+        screen.getByRole('button', { name: labelSynchronize })
+      );
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelSynchronize
+        })
+      );
+      await waitFor(() => {
+        expect(getRequestCalls('@synchronizeSlowly')).toHaveLength(1);
+      });
+      await userEvent.keyboard('{Escape}');
+
+      expect(
+        await screen.findByText(labelSynchronizationResultTitle)
       ).toBeVisible();
     });
 

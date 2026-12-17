@@ -164,7 +164,9 @@ export const labelFileTooLargeForServer =
 export const labelServerUnreachable =
   'The server could not be reached: check your connection and try again';
 export const labelUploadTimedOut =
-  'The server took too long to answer: try again later';
+  'The server stopped answering: the image may have been uploaded anyway. Reload the listing before trying again';
+export const labelUnexpectedError =
+  'An unexpected error occurred: reload the page and try again';
 export const labelUploadsNeedAttention =
   'Uploads waiting for your decision or failed: {{count}}';
 export const labelOverwrite = 'Overwrite';
@@ -198,7 +200,7 @@ export const labelDetailsLoadFailed = 'The image could not be loaded';
 export const labelDetailsReloadFailed =
   'The image could not be reloaded: what is shown may be out of date';
 export const labelImageNotFound =
-  'This image no longer exists: another user or a synchronization may have deleted it';
+  'This image is no longer available: it may have been deleted, or you no longer have access to its folder';
 export const labelPreviewOf = 'Preview of {{name}}';
 export const labelEdit = 'Edit';
 

@@ -142,7 +142,7 @@ export const sharedDirectoryMessage =
 export const missingFileMessage =
   'The file of this image is missing from disk: synchronize the images to forget it, or delete it.';
 export const brokenLinkMessage =
-  'The directory of this folder is a link to a place that is missing, such as a disk not mounted: restore that place, or remove the link.';
+  'The directory of this folder is a link that leads to no reachable directory, such as a disk not mounted: restore what it points to, or remove the link.';
 export const missingDirectoryMessage =
   'The directory of this folder is missing from disk: restore it, or synchronize the images to forget the images it held.';
 export const unmovableImageMessage =

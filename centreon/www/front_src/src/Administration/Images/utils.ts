@@ -327,8 +327,7 @@ export const isFolderRow = (
 export const maxConcurrentRequests = 5;
 
 // Sends a request for each id, `maxConcurrentRequests` at most at once, and
-// resolves with the answers in the order of the ids. A request that throws
-// reads as one without an answer.
+// resolves with the answers in the order of the ids.
 export const sendAll = async (
   ids: Array<number>,
   send: (id: number) => Promise<unknown>
@@ -340,11 +339,7 @@ export const sendAll = async (
     while (next < ids.length) {
       const index = next;
       next += 1;
-      answers[index] = await send(ids[index]).catch(() => ({
-        isError: true,
-        message: '',
-        statusCode: 0
-      }));
+      answers[index] = await send(ids[index]);
     }
   };
 

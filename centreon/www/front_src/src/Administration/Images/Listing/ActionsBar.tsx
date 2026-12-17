@@ -19,7 +19,7 @@ import {
   panelAtom,
   requestPanelAtom,
   selectedImagesAtom,
-  uploadAtom
+  uploadAttentionCountAtom
 } from '../atoms';
 import { foldersQueryKey, useFolders } from '../hooks/useFolders';
 import { imageQueryKey } from '../hooks/useImage';
@@ -34,7 +34,6 @@ import {
   labelUpload,
   labelUploadsNeedAttention
 } from '../translatedLabels';
-import { getAttentionCount } from '../Upload/uploadState';
 import FolderFilter from './FolderFilter';
 import RefreshButton from './RefreshButton';
 import SearchFilter from './SearchFilter';
@@ -58,7 +57,7 @@ const ActionsBar = ({ images }: Props): JSX.Element => {
   // Uploads go on with the panel closed: the files waiting for a decision or
   // failed meanwhile are counted on the button that opens it again.
   const isUploadPanelOpen = useAtomValue(panelAtom).mode === 'upload';
-  const attentionCount = getAttentionCount(useAtomValue(uploadAtom));
+  const attentionCount = useAtomValue(uploadAttentionCountAtom);
   const hasUploadAttention = !isUploadPanelOpen && attentionCount > 0;
   const attentionId = useId();
 

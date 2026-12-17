@@ -1,3 +1,4 @@
+import { rs } from '@rstest/core';
 import {
   getRequestCalls,
   interceptAPIRequest,
@@ -26,6 +27,7 @@ import {
   labelReplaced,
   labelServerUnreachable,
   labelSkipped,
+  labelUnexpectedError,
   labelUpload,
   labelUploaded,
   labelUploadImages,
@@ -38,7 +40,7 @@ import initialize, {
   releaseUploads,
   uploadRefusedMessage
 } from './initialize';
-import { newFolderResponse, readMultipart } from './utils';
+import { foldersResponse, newFolderResponse, readMultipart } from './utils';
 
 const image = (name: string, size = 100): File =>
   new File([new Uint8Array(size)], name, { type: 'image/png' });
@@ -228,6 +230,77 @@ export default () => {
           name: 'Overwrite a.png'
         })
       ).not.toBeInTheDocument();
+    });
+
+    it('fails a file whose upload throws, logging it, and starts the next one', async () => {
+      const send = rs
+        .spyOn(XMLHttpRequest.prototype, 'send')
+        .mockImplementationOnce(() => {
+          throw new Error('A bug');
+        });
+      const log = rs
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        await openUploadPanel();
+        await pickFolder('icons');
+        await pickFiles(
+          image('a.png'),
+          image('b.png'),
+          image('c.png'),
+          image('d.png')
+        );
+        await user.click(uploadButton(4));
+
+        expect(
+          await within(fileRow('a.png')).findByText(labelUnexpectedError)
+        ).toBeVisible();
+        await summary('Uploaded: 3, replaced: 0, skipped: 0, failed: 1');
+        expect(getRequestCalls('@uploadImage')).toHaveLength(3);
+        expect(log).toHaveBeenCalled();
+      } finally {
+        send.mockRestore();
+        log.mockRestore();
+      }
+    });
+
+    it('updates the folder counts even when closed before they reload', async () => {
+      await openUploadPanel({ holdUploads: true });
+      await pickFolder('icons');
+      await pickFiles(image('a.png'));
+      await user.click(uploadButton(1));
+      await waitFor(() => {
+        expect(getRequestCalls('@uploadImage')).toHaveLength(1);
+      });
+
+      interceptAPIRequest({
+        alias: 'getFoldersAfterUpload',
+        delay: 500,
+        method: Method.GET,
+        path: `**${foldersEndpoint}?**`,
+        response: {
+          ...foldersResponse,
+          member: foldersResponse.member.map((member) =>
+            (member as { name: string }).name === 'icons'
+              ? { ...member, image_count: 5 }
+              : member
+          )
+        }
+      });
+      releaseUploads();
+      await waitFor(() => {
+        expect(
+          getRequestCalls('@getFoldersAfterUpload').length
+        ).toBeGreaterThan(0);
+      });
+      await user.click(
+        within(panel()).getByRole('button', { name: labelClose })
+      );
+
+      expect(
+        await screen.findByText('(5 images)', {}, { timeout: 5000 })
+      ).toBeVisible();
     });
 
     it('tells when the web server refuses a file as too large, in HTML', async () => {

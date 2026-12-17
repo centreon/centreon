@@ -8,9 +8,9 @@ import { useImageDrag } from '../hooks/useImageDrag';
 import type { Image } from '../models';
 import { labelDragToFolder } from '../translatedLabels';
 
-// The file name of the image, a button opening the image in the panel: the
-// keyboard's way to what a click on the row does. Dragged, it moves the
-// image to the folder it is dropped on.
+// The file name of the image. The pointer goes to the wrapper, which drags
+// the image onto a folder and lets the row open it: some browsers start no
+// drag from a button. The button opens the image from the keyboard.
 const ImageName = ({ row }: ComponentColumnProps): JSX.Element => {
   const { t } = useTranslation();
   const requestPanel = useSetAtom(requestPanelAtom);
@@ -19,13 +19,8 @@ const ImageName = ({ row }: ComponentColumnProps): JSX.Element => {
   const fileName = image.path;
 
   return (
-    <button
-      className={`block min-w-0 max-w-full truncate border-0 bg-transparent p-0 text-left text-inherit [font:inherit] ${drag.draggable ? 'cursor-grab' : 'cursor-pointer'}`}
-      onClick={(event) => {
-        // The row would open it again.
-        event.stopPropagation();
-        requestPanel({ imageId: image.id, mode: 'details' });
-      }}
+    <span
+      className={`block min-w-0 truncate ${drag.draggable ? 'cursor-grab' : 'cursor-pointer'}`}
       title={
         drag.draggable
           ? t(labelDragToFolder, {
@@ -34,11 +29,20 @@ const ImageName = ({ row }: ComponentColumnProps): JSX.Element => {
             })
           : fileName
       }
-      type="button"
       {...drag}
     >
-      {fileName}
-    </button>
+      <button
+        className="pointer-events-none max-w-full truncate border-0 bg-transparent p-0 text-left text-inherit [font:inherit]"
+        onClick={(event) => {
+          // The row would open it again.
+          event.stopPropagation();
+          requestPanel({ imageId: image.id, mode: 'details' });
+        }}
+        type="button"
+      >
+        {fileName}
+      </button>
+    </span>
   );
 };
 

@@ -11,6 +11,7 @@ import type {
   SortOrder,
   UploadState
 } from './models';
+import { getAttentionCount } from './Upload/uploadState';
 import {
   clampPanelWidth,
   defaultFilters,
@@ -89,6 +90,11 @@ export const draggedImageAtom = atom<Image | null>(null);
 // than in the panel, so that closing the panel does not lose them: the
 // uploads go on and the panel shows them again when it opens.
 export const uploadAtom = atom<UploadState>({ items: [] });
+// Derived: its readers render again when the count changes, not on each
+// progress of an upload.
+export const uploadAttentionCountAtom = atom((get) =>
+  getAttentionCount(get(uploadAtom))
+);
 
 // What the panel shows once the changes not saved are discarded.
 const pendingPanelAtom = atom<PanelState>({ mode: 'closed' });

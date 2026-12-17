@@ -10,7 +10,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { getImageEndpoint, imagesBaseEndpoint } from '../api/endpoints';
-import { labelServerUnreachable } from '../translatedLabels';
+import {
+  labelServerUnreachable,
+  labelUnexpectedError
+} from '../translatedLabels';
 import { sendAll, toReasons } from '../utils';
 
 // Every error status, and 0 for a request that got no answer: the outcome of a
@@ -137,7 +140,18 @@ export const useBatchRequests = ({
 
     try {
       const responses = await sendAll(ids, (id) =>
-        mutateAsync({ _meta: { id }, payload })
+        // The requests answer their failures rather than throw: a throw is a
+        // bug, logged, and not told as the server's.
+        mutateAsync({ _meta: { id }, payload }).catch((error: unknown) => {
+          // biome-ignore lint/suspicious/noConsole: a bug, kept for investigation
+          console.error(error);
+
+          return {
+            isError: true,
+            message: t(labelUnexpectedError),
+            statusCode: -1
+          };
+        })
       );
       onSettled();
 

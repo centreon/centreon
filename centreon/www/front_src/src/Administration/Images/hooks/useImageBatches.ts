@@ -34,7 +34,7 @@ interface BatchState {
 }
 
 // Each delete names one image: a selection becomes one request per image,
-// sent together. The listing is refreshed whatever happened, as even a
+// a few at a time. The listing is refreshed whatever happened, as even a
 // partial failure changed images.
 export const useDeleteImages = (): BatchState => {
   const refresh = useRefreshImages();

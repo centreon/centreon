@@ -13,6 +13,7 @@ import type {
 import {
   labelFileTooLargeForServer,
   labelServerUnreachable,
+  labelUnexpectedError,
   labelUploadFailed,
   labelUploadTimedOut
 } from '../translatedLabels';
@@ -104,10 +105,13 @@ export const useUploads = (): UploadsState => {
           },
           messages
         )
-          // Whatever went wrong, the file fails and frees its slot.
-          .catch(
-            (): UploadOutcome => ({ kind: 'failed', message: messages.failed })
-          )
+          // A throw is a bug, logged: the file fails and frees its slot.
+          .catch((error: unknown): UploadOutcome => {
+            // biome-ignore lint/suspicious/noConsole: a bug, kept for investigation
+            console.error(error);
+
+            return { kind: 'failed', message: t(labelUnexpectedError) };
+          })
           .then((outcome) => {
             update((current) => applyOutcome(current, item.id, outcome));
             pump();

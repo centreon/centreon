@@ -25100,8 +25100,8 @@ msgid "{{kind}}: {{count}}"
 msgstr "{{kind}} : {{count}}"
 
 #: unknown
-msgid "This image no longer exists: another user or a synchronization may have deleted it"
-msgstr "Cette image n'existe plus : un autre utilisateur ou une synchronisation l'a peut-être supprimée"
+msgid "This image is no longer available: it may have been deleted, or you no longer have access to its folder"
+msgstr "Cette image n'est plus disponible : elle a peut-être été supprimée, ou vous n'avez plus accès à son dossier"
 
 #: unknown
 msgid "The image could not be reloaded: what is shown may be out of date"
@@ -25112,8 +25112,8 @@ msgid "The image folders could not be loaded"
 msgstr "Les dossiers d'images n'ont pas pu être chargés"
 
 #: unknown
-msgid "The server took too long to answer: try again later"
-msgstr "Le serveur a mis trop de temps à répondre : réessayez plus tard"
+msgid "The server stopped answering: the image may have been uploaded anyway. Reload the listing before trying again"
+msgstr "Le serveur a cessé de répondre : l'image a peut-être été téléversée malgré tout. Rechargez la liste avant de réessayer"
 
 #: unknown
 msgid "Uploads waiting for your decision or failed: {{count}}"
@@ -25174,3 +25174,7 @@ msgstr "Contenu qui n'est pas une image valide"
 #: unknown
 msgid "Not writable by the server"
 msgstr "Non modifiable par le serveur"
+
+#: unknown
+msgid "An unexpected error occurred: reload the page and try again"
+msgstr "Une erreur inattendue s'est produite : rechargez la page et réessayez"

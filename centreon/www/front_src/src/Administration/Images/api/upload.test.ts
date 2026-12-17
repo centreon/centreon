@@ -1,5 +1,9 @@
 import { imageNameTakenCode } from './errors';
-import { buildUploadFormData, uploadImage, uploadTimeoutMs } from './upload';
+import {
+  buildUploadFormData,
+  uploadIdleTimeoutMs,
+  uploadImage
+} from './upload';
 
 const file = new File(['x'], 'logo.png', { type: 'image/png' });
 
@@ -109,36 +113,84 @@ describe('uploadImage', () => {
     });
   });
 
-  it('gives up on an upload without an answer in time', async () => {
-    let requestTimeout = 0;
+  describe('without any sign of life', () => {
+    // A request that never answers, telling how far its body has gone when
+    // the test says so.
+    let sendProgress: () => void = () => undefined;
+    let aborted = false;
 
-    class SilentRequest {
-      private listeners: Record<string, () => void> = {};
+    beforeEach(() => {
+      jest.useFakeTimers();
+      aborted = false;
 
-      public upload = { addEventListener: (): void => undefined };
+      class SilentRequest {
+        private listeners: Record<string, () => void> = {};
 
-      public set timeout(value: number) {
-        requestTimeout = value;
+        public upload = {
+          addEventListener: (
+            _type: string,
+            listener: (event: object) => void
+          ): void => {
+            sendProgress = () =>
+              listener({ lengthComputable: true, loaded: 1, total: 2 });
+          }
+        };
+
+        public abort(): void {
+          aborted = true;
+          this.listeners.abort?.();
+        }
+
+        public addEventListener(type: string, listener: () => void): void {
+          this.listeners[type] = listener;
+        }
+
+        public open = (): void => undefined;
+
+        public send = (): void => undefined;
+
+        public setRequestHeader = (): void => undefined;
       }
-
-      public addEventListener(type: string, listener: () => void): void {
-        this.listeners[type] = listener;
-      }
-
-      public open = (): void => undefined;
-
-      public send(): void {
-        this.listeners.timeout?.();
-      }
-
-      public setRequestHeader = (): void => undefined;
-    }
-    window.XMLHttpRequest = SilentRequest as unknown as typeof XMLHttpRequest;
-
-    await expect(upload()).resolves.toEqual({
-      kind: 'failed',
-      message: messages.timedOut
+      window.XMLHttpRequest = SilentRequest as unknown as typeof XMLHttpRequest;
     });
-    expect(requestTimeout).toBe(uploadTimeoutMs);
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('gives up, saying the image may have been uploaded anyway', async () => {
+      const outcome = upload();
+
+      jest.advanceTimersByTime(uploadIdleTimeoutMs);
+
+      await expect(outcome).resolves.toEqual({
+        kind: 'failed',
+        message: messages.timedOut
+      });
+      expect(aborted).toBe(true);
+    });
+
+    it('waits again from each progress of the upload', async () => {
+      let isSettled = false;
+      const outcome = upload().then((result) => {
+        isSettled = true;
+
+        return result;
+      });
+
+      jest.advanceTimersByTime(uploadIdleTimeoutMs - 1000);
+      sendProgress();
+      jest.advanceTimersByTime(uploadIdleTimeoutMs - 1000);
+      await Promise.resolve();
+      expect(isSettled).toBe(false);
+      expect(aborted).toBe(false);
+
+      jest.advanceTimersByTime(1000);
+
+      await expect(outcome).resolves.toEqual({
+        kind: 'failed',
+        message: messages.timedOut
+      });
+    });
   });
 });

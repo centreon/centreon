@@ -22,9 +22,10 @@ export interface UploadMessages {
   unreachable: string;
 }
 
-// Past this without an answer, the upload fails and frees its slot: 2 MB at
-// 64 kbit/s takes about 4 minutes.
-export const uploadTimeoutMs = 5 * 60 * 1000;
+// Past this long without any progress nor answer, the upload fails and frees
+// its slot. Counted from the last sign of life, not from the start: uploads
+// share the bandwidth, and the server may wait for a folder lock.
+export const uploadIdleTimeoutMs = 2 * 60 * 1000;
 
 export const buildUploadFormData = ({
   comment,
@@ -71,20 +72,47 @@ export const uploadImage = (
 ): Promise<UploadOutcome> =>
   new Promise((resolve) => {
     const request = new XMLHttpRequest();
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    let isSettled = false;
+
+    const settle = (outcome: UploadOutcome): void => {
+      if (isSettled) {
+        return;
+      }
+      isSettled = true;
+      clearTimeout(idleTimer);
+      resolve(outcome);
+    };
+
+    // A silent request is given up, but the server may have stored the file
+    // meanwhile: the message says so.
+    const waitForProgress = (): void => {
+      if (isSettled) {
+        return;
+      }
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        settle({ kind: 'failed', message: messages.timedOut });
+        request.abort();
+      }, uploadIdleTimeoutMs);
+    };
 
     request.open('POST', uploadEndpoint);
     request.setRequestHeader(sameSiteHeader.name, sameSiteHeader.value);
     request.upload.addEventListener('progress', (event) => {
+      waitForProgress();
       if (event.lengthComputable && event.total > 0) {
         onProgress(event.loaded / event.total);
       }
     });
+    request.addEventListener('progress', waitForProgress);
+    request.addEventListener('readystatechange', waitForProgress);
     request.addEventListener('load', () => {
       const { responseText, status } = request;
 
       if (status >= 200 && status < 300) {
         onProgress(1);
-        resolve({ kind: 'uploaded' });
+        settle({ kind: 'uploaded' });
 
         return;
       }
@@ -93,12 +121,12 @@ export const uploadImage = (
 
       // Only a name taken in the folder can be overwritten.
       if (status === 409 && error?.code === imageNameTakenCode) {
-        resolve({ kind: 'conflict', message: error.message });
+        settle({ kind: 'conflict', message: error.message });
 
         return;
       }
 
-      resolve({
+      settle({
         kind: 'failed',
         // A body too large is often refused by the web server, in HTML.
         message:
@@ -108,15 +136,12 @@ export const uploadImage = (
       });
     });
     request.addEventListener('error', () => {
-      resolve({ kind: 'failed', message: messages.unreachable });
-    });
-    request.addEventListener('timeout', () => {
-      resolve({ kind: 'failed', message: messages.timedOut });
+      settle({ kind: 'failed', message: messages.unreachable });
     });
     request.addEventListener('abort', () => {
-      resolve({ kind: 'failed', message: messages.failed });
+      settle({ kind: 'failed', message: messages.failed });
     });
 
-    request.timeout = uploadTimeoutMs;
+    waitForProgress();
     request.send(buildUploadFormData(parameters));
   });

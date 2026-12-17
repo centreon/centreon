@@ -42,6 +42,12 @@ const SynchronizeDialog = (): JSX.Element => {
   }
 
   const close = (): void => setIsOpen(false);
+  // Not while the scan runs: what it skipped would have nowhere to show.
+  const requestClose = (): void => {
+    if (!isMutating) {
+      close();
+    }
+  };
 
   const confirm = async (): Promise<void> => {
     const summary = await synchronize();
@@ -82,7 +88,7 @@ const SynchronizeDialog = (): JSX.Element => {
   }
 
   return (
-    <Modal onClose={close} open={isOpen} size="small">
+    <Modal onClose={requestClose} open={isOpen} size="small">
       <Modal.Header>{t(labelSynchronizeTitle)}</Modal.Header>
       <Modal.Body>
         <Typography>{t(labelSynchronizeDescription)}</Typography>
@@ -90,7 +96,7 @@ const SynchronizeDialog = (): JSX.Element => {
       <Modal.Actions
         disabled={isMutating}
         labels={{ cancel: t(labelCancel), confirm: t(labelSynchronize) }}
-        onCancel={close}
+        onCancel={requestClose}
         onConfirm={confirm}
       />
     </Modal>

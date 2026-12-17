@@ -461,15 +461,4 @@ describe('sendAll', () => {
     await expect(answers).resolves.toEqual(ids.map((id) => `answer ${id}`));
     expect(maxInFlight).toBe(maxConcurrentRequests);
   });
-
-  it('reads a request that throws as one without an answer', async () => {
-    const answers = await sendAll([1, 2], (id) =>
-      id === 1 ? Promise.reject(new Error('aborted')) : Promise.resolve(null)
-    );
-
-    expect(answers).toEqual([
-      { isError: true, message: '', statusCode: 0 },
-      null
-    ]);
-  });
 });

@@ -21950,7 +21950,7 @@ msgid "{{kind}}: {{count}}"
 msgstr ""
 
 #: unknown
-msgid "This image no longer exists: another user or a synchronization may have deleted it"
+msgid "This image is no longer available: it may have been deleted, or you no longer have access to its folder"
 msgstr ""
 
 #: unknown
@@ -21962,7 +21962,7 @@ msgid "The image folders could not be loaded"
 msgstr ""
 
 #: unknown
-msgid "The server took too long to answer: try again later"
+msgid "The server stopped answering: the image may have been uploaded anyway. Reload the listing before trying again"
 msgstr ""
 
 #: unknown
@@ -22023,4 +22023,8 @@ msgstr ""
 
 #: unknown
 msgid "Not writable by the server"
+msgstr ""
+
+#: unknown
+msgid "An unexpected error occurred: reload the page and try again"
 msgstr ""
