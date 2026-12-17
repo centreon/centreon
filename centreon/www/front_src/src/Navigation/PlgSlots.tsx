@@ -8,7 +8,7 @@ interface Props {
 // design of the rail entries in both modes. A guide injects a
 // `.plg-nav-item` button or link: icon first, then a `span` label.
 const injectedEntryClassName = [
-  // Expanded menu: a row, like the top-level entries.
+  // Both modes; in the expanded menu, a row like the top-level entries.
   '[&_.plg-nav-item]:flex [&_.plg-nav-item]:min-h-11 [&_.plg-nav-item]:w-full [&_.plg-nav-item]:cursor-pointer [&_.plg-nav-item]:items-center [&_.plg-nav-item]:gap-2 [&_.plg-nav-item]:rounded-sm [&_.plg-nav-item]:border-0 [&_.plg-nav-item]:bg-transparent [&_.plg-nav-item]:p-2 [&_.plg-nav-item]:text-sm [&_.plg-nav-item]:leading-5 [&_.plg-nav-item]:font-medium [&_.plg-nav-item]:text-white [&_.plg-nav-item]:no-underline [&_.plg-nav-item]:transition-colors [&_.plg-nav-item]:duration-120',
   '[&_.plg-nav-item:hover]:bg-white/12 dark:[&_.plg-nav-item:hover]:bg-white/8',
   '[&_.plg-nav-item:focus-visible]:outline-2 [&_.plg-nav-item:focus-visible]:-outline-offset-2 [&_.plg-nav-item:focus-visible]:outline-white',
@@ -26,13 +26,13 @@ const injectedEntryClassName = [
 const slotClassName = `flex min-h-px w-full flex-col gap-2 empty:-mb-px not-empty:mt-2 ${injectedEntryClassName}`;
 
 // One slot per product-led growth entry: Pendo does not order the embedded
-// guides that share a container, the menu does.
+// guides that share a container, so the order comes from the slots.
 const navigationSlots = ['navigation-1', 'navigation-2', 'navigation-3'];
 
 /**
- * Where Pendo injects its content, at the bottom of the menu: up to three
- * product-led growth entries, in the order of their slots, then the entry
- * that opens the resource center.
+ * Where Pendo injects its content, at the bottom of the menu: one
+ * product-led growth entry per slot (three slots), in the order of their
+ * slots, then the entry that opens the resource center.
  *
  * - Takes no space while empty: without Pendo, the menu is unchanged.
  * - Never remounted by a mode or route change: the injected content stays.

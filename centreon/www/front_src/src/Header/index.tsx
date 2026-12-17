@@ -57,6 +57,7 @@ const Header = (): JSX.Element => {
   const { isFullscreenActivated } = useFullscreen();
 
   return (
+    // data-plg-header: Pendo guides start below this bar. Keep it.
     <header
       className={`z-[1200] max-h-12 min-h-12 items-center border-b border-divider bg-background-paper px-6 py-2 ${isFullscreenActivated ? 'hidden' : 'flex'}`}
       data-plg-header

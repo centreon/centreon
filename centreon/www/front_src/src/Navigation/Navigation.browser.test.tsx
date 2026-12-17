@@ -206,7 +206,8 @@ describe('Navigation', () => {
     const getSlot = (name = 'navigation-1'): HTMLElement =>
       document.querySelector(`[data-plg-slot="${name}"]`) as HTMLElement;
 
-    // The markup Pendo injects: a `.plg-nav-item` button, icon then label.
+    // The markup a guide is expected to inject (see PlgSlots): a
+    // `.plg-nav-item` button, icon then label.
     const injectEntry = (slot: HTMLElement, label: string): HTMLElement => {
       const entry = document.createElement('button');
       entry.className = 'plg-nav-item';
@@ -217,8 +218,10 @@ describe('Navigation', () => {
       return entry;
     };
 
-    it('marks the visible rail of the menu as the landmark that holds the slots', () => {
+    it('marks the visible rail of the menu as the Pendo anchor that holds the slots', () => {
       renderNavigation();
+
+      expect(document.querySelectorAll('[data-plg-menu]')).toHaveLength(1);
 
       const rail = document.querySelector('[data-plg-menu]') as HTMLElement;
 
@@ -352,10 +355,16 @@ describe('Navigation', () => {
       expect(label.getBoundingClientRect().width).toBeGreaterThan(1);
     });
 
-    it('separates the resource center only when both slots are filled', () => {
+    it('separates the resource center only when a product-led growth slot is filled too', () => {
       renderNavigation();
 
       const resourceCenter = getSlot('resource-center');
+      injectEntry(getSlot('navigation-1'), 'Infra Monitoring');
+
+      // An empty resource center slot gets no separator.
+      expect(getComputedStyle(resourceCenter).borderTopWidth).toBe('0px');
+
+      getSlot('navigation-1').replaceChildren();
       injectEntry(resourceCenter, 'Help');
 
       expect(getComputedStyle(resourceCenter).borderTopWidth).toBe('0px');
@@ -371,17 +380,22 @@ describe('Navigation', () => {
       injectEntry(getSlot('navigation-3'), 'Experience Monitoring');
       injectEntry(getSlot('navigation-1'), 'Infra Monitoring');
       injectEntry(getSlot('navigation-2'), 'Log Management');
+      injectEntry(getSlot('resource-center'), 'Help');
 
       const tops = [
         'Infra Monitoring',
         'Log Management',
-        'Experience Monitoring'
+        'Experience Monitoring',
+        'Help'
       ].map(
         (name) =>
           screen.getByRole('button', { name }).getBoundingClientRect().top
       );
 
-      expect(tops).toEqual([...tops].sort((a, b) => a - b));
+      // Strictly increasing: stacked, not side by side, with Help last.
+      tops.slice(1).forEach((top, index) => {
+        expect(top).toBeGreaterThan(tops[index]);
+      });
     });
   });
 });

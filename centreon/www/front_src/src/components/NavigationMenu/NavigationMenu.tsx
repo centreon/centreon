@@ -291,6 +291,7 @@ const NavigationMenu = ({
         }}
       >
         {header}
+        {/* data-plg-menu: Pendo guides place themselves next to this rail. Keep it. */}
         <div
           className={`flex min-h-0 flex-1 flex-col gap-2 overflow-hidden rounded-md bg-background-navigation text-white ${isOpen ? 'pr-2 pb-3 pl-0.5' : 'items-center pb-3'}`}
           data-plg-menu
