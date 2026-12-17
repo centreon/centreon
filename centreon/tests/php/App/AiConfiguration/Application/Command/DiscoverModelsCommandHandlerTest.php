@@ -25,6 +25,7 @@ namespace Tests\App\AiConfiguration\Application\Command;
 
 use App\AiConfiguration\Application\Command\DiscoverModelsCommand;
 use App\AiConfiguration\Application\Command\DiscoverModelsCommandHandler;
+use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
@@ -225,6 +226,21 @@ final class DiscoverModelsCommandHandlerTest extends TestCase
             'The AI provider rejected the request (HTTP 401): invalid token',
             $result->error
         );
+    }
+
+    public function testAnUnavailableVaultTokenPropagates(): void
+    {
+        // a platform failure, not a provider answer: it must be mapped and logged as such
+        $provider = $this->aiProvider();
+        $this->repository->add($provider);
+        $handler = new DiscoverModelsCommandHandler(
+            $this->repository,
+            new FakeLlmClientFactory(exception: ApiTokenUnavailableException::fromVault())
+        );
+
+        $this->expectException(ApiTokenUnavailableException::class);
+
+        $handler($this->command(apiToken: null, id: $provider->id()->value));
     }
 
     public function testTheCommandRunsInTheBusTransaction(): void

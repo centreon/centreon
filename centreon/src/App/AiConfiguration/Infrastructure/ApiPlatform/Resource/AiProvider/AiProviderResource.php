@@ -137,6 +137,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 responses: [
                     403 => new Model\Response('You are not allowed to configure AI providers'),
                     422 => new Model\Response('The endpoint URL is missing or not accepted for this provider type, or the provider rejected the request'),
+                    502 => new Model\Response('The stored API token could not be read from the vault'),
                 ],
             ),
             security: "is_granted('" . AiProviderActionEnum::Update->value . "')",
@@ -157,6 +158,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 responses: [
                     404 => new Model\Response('AI provider configuration not found'),
                     403 => new Model\Response('You are not allowed to test AI provider configurations'),
+                    502 => new Model\Response('The stored API token could not be read from the vault'),
                 ],
             ),
             securityPostValidation: "is_granted('" . AiProviderActionEnum::Update->value . "', object)",
@@ -178,6 +180,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 responses: [
                     403 => new Model\Response('You are not allowed to test AI provider configurations'),
                     422 => new Model\Response('The endpoint URL is missing or not accepted for this provider type'),
+                    502 => new Model\Response('The stored API token could not be read from the vault'),
                 ],
             ),
             security: "is_granted('" . AiProviderActionEnum::Update->value . "')",

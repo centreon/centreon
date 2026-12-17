@@ -26,6 +26,7 @@ namespace App\AiConfiguration\Domain\Model\AiProvider;
 use App\AiConfiguration\Domain\Exception\AiProviderCanNotBeUpdatedException;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\Shared\Domain\Aggregate\AggregateRoot;
+use Webmozart\Assert\Assert;
 
 /**
  * @extends AggregateRoot<AiProviderId>
@@ -206,6 +207,23 @@ final class AiProvider extends AggregateRoot
 
         $this->endpointUrl = $endpointUrl;
         $this->apiToken = $apiToken ?? ($removesApiToken ? null : $this->apiToken);
+    }
+
+    /**
+     * Swap the stored token for another one, the endpoint and the type untouched: moving a token
+     * between the database and the vault is not a new target, so nothing else is checked.
+     *
+     * @throws \InvalidArgumentException when there is no token to replace, or when the current and the new
+     *                                   token are both, or neither, vault references
+     */
+    public function replaceStoredToken(StoredApiToken $apiToken): void
+    {
+        Assert::isInstanceOf($this->apiToken, StoredApiToken::class, 'There is no stored API token to replace.');
+        Assert::true(
+            $this->apiToken->isVaultReference() !== $apiToken->isVaultReference(),
+            'A stored API token is only moved between the database and the vault.',
+        );
+        $this->apiToken = $apiToken;
     }
 
     /**

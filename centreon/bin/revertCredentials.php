@@ -95,38 +95,43 @@ function revertGorgoneApiCredentials(
 }
 
 /**
- * Execute Symfony command to revert web and modules credentials.
+ * Execute Symfony command to revert web and modules credentials, and the ones of the new kernel
+ * (AI providers).
  *
  * @throws ProcessFailedException
+ * @throws Exception when a kernel lists no revert command
  */
 function revertApplicationCredentials(): void
 {
     echo 'Revert of application credentials' . PHP_EOL;
-    $process = Process::fromShellCommandline(
-        'sudo -u apache php ' . _CENTREON_PATH_ . '/bin/console list vault:revert-credentials'
-    );
-    $process->setWorkingDirectory(_CENTREON_PATH_);
-    $process->run();
-
-    if (! $process->isSuccessful()) {
-        echo 'No application revert command available, skipping' . PHP_EOL;
-
-        return;
-    }
-
-    preg_match_all('/\S*vault:revert-credentials:\S*/', $process->getOutput(), $matches);
-    foreach ($matches[0] as $revertCommand) {
+    // The commands of both kernels: the new one has vault commands of its own
+    foreach (['console', 'console.new'] as $console) {
         $process = Process::fromShellCommandline(
-            'sudo -u apache php ' . _CENTREON_PATH_ . '/bin/console ' . $revertCommand
+            'sudo -u apache php ' . _CENTREON_PATH_ . '/bin/' . $console . ' list vault:revert-credentials'
         );
         $process->setWorkingDirectory(_CENTREON_PATH_);
-        $process->mustRun(function ($type, $buffer): void {
-            if ($type === Process::ERR) {
-                echo 'ERROR: ' . $buffer . PHP_EOL;
-            } else {
-                echo $buffer;
-            }
-        });
+        // a listing that fails must not pass for done: the operator would then turn the vault off
+        // with secrets still in it
+        $process->mustRun();
+
+        preg_match_all('/\bvault:revert-credentials:[A-Za-z0-9_.-]+/', $process->getOutput(), $matches);
+        // Each kernel always has a revert command (web credentials, AI providers): none found means the parsing broke
+        if ($matches[0] === []) {
+            throw new Exception('No vault:revert-credentials command found in the output of ' . $console . ' list');
+        }
+        foreach ($matches[0] as $revertCommand) {
+            $process = Process::fromShellCommandline(
+                'sudo -u apache php ' . _CENTREON_PATH_ . '/bin/' . $console . ' ' . $revertCommand
+            );
+            $process->setWorkingDirectory(_CENTREON_PATH_);
+            $process->mustRun(function ($type, $buffer): void {
+                if ($type === Process::ERR) {
+                    echo 'ERROR: ' . $buffer . PHP_EOL;
+                } else {
+                    echo $buffer;
+                }
+            });
+        }
     }
     echo 'Revert of application credentials completed' . PHP_EOL;
 }

@@ -25,6 +25,7 @@ namespace App\AiAssistance\Application\Command;
 
 use App\AiAssistance\Domain\CheckCommandSummary;
 use App\AiConfiguration\Domain\Llm\AiFeatureEnum;
+use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
@@ -70,6 +71,7 @@ final readonly class ExplainResourceCommandHandler
 
     /**
      * @throws LlmConfigurationException when the AI provider configuration does not allow the request
+     * @throws ApiTokenUnavailableException when the token of the provider can not be read from the vault
      * @throws LlmRequestFailedException when the provider fails or times out; an answer that is
      *                                   refused or empty is reported by the result instead
      */
