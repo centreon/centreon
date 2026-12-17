@@ -10,6 +10,7 @@ import { initReactI18next } from 'react-i18next';
 import {
   aiAlertCorrelationEndpoint,
   aiAvailabilityEndpoint,
+  aiGraphExplanationEndpoint,
   aiIncidentSummaryEndpoint,
   aiResourceExplanationEndpoint,
   aiResourceFilterEndpoint
@@ -18,6 +19,7 @@ import {
   correlationResponse,
   getErrorResponse,
   getTimelineListing,
+  graphExplanationResponse,
   incidentSummaryResponse,
   resourceExplanationResponse,
   timelineEndpoint
@@ -30,6 +32,7 @@ interface Availability {
 
 type AiCall =
   | 'correlateAlerts'
+  | 'explainGraph'
   | 'explainResource'
   | 'summarizeIncident'
   | 'translateFilter';
@@ -154,6 +157,12 @@ const initialize = (
     alias: 'summarizeIncident',
     path: `**/api${aiIncidentSummaryEndpoint}`,
     response: incidentSummaryResponse
+  });
+
+  interceptAiCall({
+    alias: 'explainGraph',
+    path: `**/api${aiGraphExplanationEndpoint}`,
+    response: graphExplanationResponse
   });
 
   const store = createStore();

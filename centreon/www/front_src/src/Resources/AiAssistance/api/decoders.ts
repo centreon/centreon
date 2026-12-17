@@ -4,6 +4,7 @@ import {
   AiAvailability,
   AiUnavailableReason,
   CorrelateAlertsResult,
+  ExplainGraphResult,
   ExplainResourceResult,
   SummarizeIncidentResult,
   TranslateResourceFilterIntent,
@@ -78,4 +79,13 @@ export const correlateAlertsDecoder = JsonDecoder.object<CorrelateAlertsResult>(
     truncated: optionalTruncated
   },
   'CorrelateAlertsResult'
+);
+
+export const explainGraphDecoder = JsonDecoder.object<ExplainGraphResult>(
+  {
+    explanation: JsonDecoder.string,
+    model: JsonDecoder.string,
+    truncated: optionalTruncated
+  },
+  'ExplainGraphResult'
 );

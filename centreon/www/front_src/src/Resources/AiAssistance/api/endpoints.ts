@@ -6,6 +6,7 @@ export const aiResourceFilterEndpoint = '/ai/resource-filter';
 export const aiResourceExplanationEndpoint = '/ai/resource-explanation';
 export const aiIncidentSummaryEndpoint = '/ai/incident-summary';
 export const aiAlertCorrelationEndpoint = '/ai/alert-correlation';
+export const aiGraphExplanationEndpoint = '/ai/graph-explanation';
 export const aiAvailabilityEndpoint = '/ai/availability';
 
 // The events of the resource since the start of the window. The resource's
