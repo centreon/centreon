@@ -81,7 +81,7 @@ final class LogActivityEventHandlerTest extends TestCase
 
         self::assertInstanceof(ActivityLog::class, $activityLog);
         self::assertSame(ActionEnum::Add, $activityLog->action);
-        self::assertSame(2, $activityLog->actor->id->value);
+        self::assertSame(2, $activityLog->actor?->id->value);
         self::assertSame(1, $activityLog->target->id->value);
         self::assertSame('NAME', $activityLog->target->name->value);
         self::assertSame(TargetTypeEnum::ServiceCategory, $activityLog->target->type);
@@ -118,7 +118,7 @@ final class LogActivityEventHandlerTest extends TestCase
 
         self::assertInstanceof(ActivityLog::class, $activityLog);
         self::assertSame(ActionEnum::Update, $activityLog->action);
-        self::assertSame(2, $activityLog->actor->id->value);
+        self::assertSame(2, $activityLog->actor?->id->value);
         self::assertSame(1, $activityLog->target->id->value);
         self::assertSame('NAME', $activityLog->target->name->value);
         self::assertSame(TargetTypeEnum::Command, $activityLog->target->type);
@@ -155,7 +155,7 @@ final class LogActivityEventHandlerTest extends TestCase
 
         self::assertInstanceof(ActivityLog::class, $activityLog);
         self::assertSame(ActionEnum::Delete, $activityLog->action);
-        self::assertSame(2, $activityLog->actor->id->value);
+        self::assertSame(2, $activityLog->actor?->id->value);
         self::assertSame(1, $activityLog->target->id->value);
         self::assertSame('NAME', $activityLog->target->name->value);
         self::assertSame(TargetTypeEnum::Command, $activityLog->target->type);
@@ -182,7 +182,7 @@ final class LogActivityEventHandlerTest extends TestCase
 
         self::assertInstanceof(ActivityLog::class, $activityLog);
         self::assertSame(ActionEnum::Enable, $activityLog->action);
-        self::assertSame(2, $activityLog->actor->id->value);
+        self::assertSame(2, $activityLog->actor?->id->value);
         self::assertSame(1, $activityLog->target->id->value);
         self::assertSame('NAME', $activityLog->target->name->value);
         self::assertSame(TargetTypeEnum::Host, $activityLog->target->type);
@@ -209,7 +209,7 @@ final class LogActivityEventHandlerTest extends TestCase
 
         self::assertInstanceof(ActivityLog::class, $activityLog);
         self::assertSame(ActionEnum::MassChange, $activityLog->action);
-        self::assertSame(2, $activityLog->actor->id->value);
+        self::assertSame(2, $activityLog->actor?->id->value);
         self::assertSame(TargetTypeEnum::Host, $activityLog->target->type);
         self::assertEquals($firedAt, $activityLog->performedAt);
     }
@@ -232,7 +232,7 @@ final class LogActivityEventHandlerTest extends TestCase
 
         self::assertInstanceof(ActivityLog::class, $activityLog);
         self::assertSame(ActionEnum::Disable, $activityLog->action);
-        self::assertSame(2, $activityLog->actor->id->value);
+        self::assertSame(2, $activityLog->actor?->id->value);
         self::assertSame(1, $activityLog->target->id->value);
         self::assertSame('NAME', $activityLog->target->name->value);
         self::assertSame(TargetTypeEnum::Host, $activityLog->target->type);
