@@ -66,4 +66,12 @@ final readonly class EndpointUrl
 
         return $packed[0] === "\xFE" && (ord($packed[1]) & 0xC0) === 0x80;
     }
+
+    /**
+     * A trailing slash does not change the target: the clients strip it.
+     */
+    public function equals(self $other): bool
+    {
+        return rtrim($this->value, '/') === rtrim($other->value, '/');
+    }
 }

@@ -60,6 +60,7 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
             endpointUrl: $endpointUrl,
             apiToken: $apiToken,
             defaultModel: $model,
+            fastModel: null,
             logger: $this->logger,
         );
     }

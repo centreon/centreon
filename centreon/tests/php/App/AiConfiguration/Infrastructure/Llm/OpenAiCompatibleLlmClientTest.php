@@ -181,6 +181,7 @@ final class OpenAiCompatibleLlmClientTest extends TestCase
             new EndpointUrl('https://api.openai.com'),
             new ApiToken('a-token'),
             new ModelName('gpt-5.4'),
+            fastModel: null,
             maxTokensField: 'max_completion_tokens',
         );
 
@@ -214,6 +215,7 @@ final class OpenAiCompatibleLlmClientTest extends TestCase
             new EndpointUrl('https://generativelanguage.googleapis.com'),
             new ApiToken('a-token'),
             new ModelName('gemini-2.5-flash'),
+            fastModel: null,
             chatCompletionsPath: '/v1beta/openai/chat/completions',
         );
 
@@ -471,6 +473,7 @@ final class OpenAiCompatibleLlmClientTest extends TestCase
             new EndpointUrl('https://api.mistral.ai'),
             $apiToken !== null ? new ApiToken($apiToken) : null,
             new ModelName('mistral-small-latest'),
+            fastModel: null,
             logger: $logger ?? new NullLogger(),
         );
     }
