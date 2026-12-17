@@ -74,7 +74,7 @@ final class LegacyApiPrefixAliasLoaderTest extends KernelTestCase
 
     public function testOnlyAllowlistedOperationsAppearInTheLegacyAlias(): void
     {
-        // In the test kernel only the core provider is registered (no module), so the aliased
+        // In the test kernel only the core provider is registered, so the aliased
         // operations must all come from the core allowlist.
         $allowlistedOperations = (new CoreLegacyApiAliasOperations())->getOperationNames();
         self::assertNotEmpty($allowlistedOperations);

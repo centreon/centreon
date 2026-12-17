@@ -162,6 +162,9 @@ tags:
   -
     name: ServiceGroup
     description: "Resource 'ServiceGroup' operations."
+  -
+    name: AiAssistance
+    description: "Resource 'AiAssistance' operations."
 security:
   -
     Token: []
@@ -7446,6 +7449,100 @@ paths:
             type: string
           style: simple
           explode: false
+  /api/ai/availability:
+    get:
+      operationId: api_aiavailability_get
+      tags:
+        - AiAssistance
+      responses:
+        '403':
+          description: 'The user has no access to the Resources Status page'
+        '200':
+          description: 'AiAssistance resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/AiAssistance.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiAssistance'
+        '404':
+          description: 'Not found'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Get the AI features availability'
+      description: 'AI features are available when an AI provider is enabled. The frontend hides the AI features when no provider is enabled.'
+      parameters: []
+  /api/ai/resource-explanation:
+    post:
+      operationId: api_airesource-explanation_post
+      tags:
+        - AiAssistance
+      responses:
+        '403':
+          description: 'The user has no access to the Resources Status page'
+        '409':
+          description: 'No AI provider is enabled'
+        '502':
+          description: 'The AI provider could not be reached or rejected the request'
+        '200':
+          description: 'AiAssistance resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ExplainResourceResource.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExplainResourceResource'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '422':
+          description: 'An error occurred'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+      summary: 'Explain the state of a monitored resource'
+      description: 'Produce a plain-text explanation of a resource state (what the check output means, probable causes, suggested next steps) from the facts displayed in the details panel. The explanation is produced by the enabled AI provider: the provided facts are sent to it.'
+      parameters: []
+      requestBody:
+        description: 'The new AiAssistance resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/ExplainResourceResource.ExplainResourceInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExplainResourceResource.ExplainResourceInput'
+        required: true
 components:
   securitySchemes:
     Token:
@@ -17285,3 +17382,125 @@ components:
           type:
             - integer
             - 'null'
+    AiAssistance:
+      type: object
+      properties:
+        is_available:
+          description: 'Whether AI features are available'
+          type: boolean
+        reason:
+          description: "Why AI features are unavailable: 'no_provider' (no AI provider configured). Null when available."
+          type:
+            - string
+            - 'null'
+          enum:
+            - no_provider
+            - null
+    AiAssistance.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            is_available:
+              description: 'Whether AI features are available'
+              type: boolean
+            reason:
+              description: "Why AI features are unavailable: 'no_provider' (no AI provider configured). Null when available."
+              type:
+                - string
+                - 'null'
+              enum:
+                - no_provider
+                - null
+    ExplainResourceResource:
+      type: object
+      properties:
+        explanation:
+          description: 'Plain-text explanation of the resource state'
+          type: string
+        model:
+          description: 'Model that produced the explanation'
+          type: string
+          example: claude-sonnet-4-6
+        truncated:
+          description: 'Whether the explanation was cut at the length limit of the answer: it is then incomplete'
+          type: boolean
+    ExplainResourceResource.ExplainResourceInput:
+      type: object
+      properties:
+        name:
+          minLength: 1
+          maxLength: 255
+          description: 'Name of the resource'
+          type: string
+          example: Ping
+        resource_type:
+          minLength: 1
+          maxLength: 50
+          description: 'Type of the resource'
+          type: string
+          example: service
+        status:
+          minLength: 1
+          maxLength: 50
+          description: 'Current status of the resource'
+          type: string
+          example: CRITICAL
+        information:
+          maxLength: 10000
+          description: 'Latest check output'
+          type:
+            - string
+            - 'null'
+        command_line:
+          maxLength: 10000
+          description: 'Check command line'
+          type:
+            - string
+            - 'null'
+        performance_data:
+          maxLength: 10000
+          description: 'Latest performance data'
+          type:
+            - string
+            - 'null'
+        duration:
+          maxLength: 255
+          description: 'Time spent in the current status'
+          type:
+            - string
+            - 'null'
+          example: '2h 31m'
+        tries:
+          maxLength: 50
+          description: 'Current check attempt, as displayed'
+          type:
+            - string
+            - 'null'
+          example: '3/3 (Hard)'
+        parent_name:
+          maxLength: 255
+          description: 'Name of the parent host, for services'
+          type:
+            - string
+            - 'null'
+          example: db-server-01
+    ExplainResourceResource.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            explanation:
+              description: 'Plain-text explanation of the resource state'
+              type: string
+            model:
+              description: 'Model that produced the explanation'
+              type: string
+              example: claude-sonnet-4-6
+            truncated:
+              description: 'Whether the explanation was cut at the length limit of the answer: it is then incomplete'
+              type: boolean
