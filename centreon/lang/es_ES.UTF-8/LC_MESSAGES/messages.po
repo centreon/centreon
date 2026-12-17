@@ -3124,6 +3124,10 @@ msgid "Close"
 msgstr "cerca"
 
 #: centreon/www/install/front_translate.php
+msgid "Close panel"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Close a ticket"
 msgstr ""
 
@@ -3923,6 +3927,10 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Create a service"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Create a service group"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -11840,6 +11848,10 @@ msgstr "Enviando emails"
 msgid "Main"
 msgstr "Opciones generales"
 
+#: centreon/www/install/front_translate.php
+msgid "Main navigation"
+msgstr ""
+
 #: centreon/www/include/options/accessLists/menusACL/formMenusAccess.php
 msgid "Main Menu"
 msgstr "Menu principal"
@@ -12250,10 +12262,6 @@ msgstr "Mínimo"
 
 #: centreon/www/install/front_translate.php
 msgid "Min value"
-msgstr ""
-
-#: centreon/www/install/front_translate.php
-msgid "Mini Centreon Logo"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -13817,6 +13825,10 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Open"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Open panel"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -16645,6 +16657,10 @@ msgstr "Estado del grupo de servicio"
 #: centreon/www/install/front_translate.php
 msgid "Service groups"
 msgstr "Grupos de servicio"
+
+#: centreon/www/install/front_translate.php
+msgid "Group services to filter, view and report on them together"
+msgstr ""
 
 #: centreon/src/Centreon/Domain/Monitoring/Exception/MonitoringServiceException.php
 msgid "Service id cannot be null"
@@ -20253,6 +20269,10 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Welcome to the Services interface!"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Welcome to the Service groups interface!"
 msgstr ""
 
 #: centreon/www/install/front_translate.php

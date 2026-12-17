@@ -178,12 +178,24 @@ const useLoadData = ({ filtersAtom, filtersAtomKey }): LoadDataState => {
         value: filters?.[filter.fieldName as string]
       }));
 
+  const getSearchQueries = () => {
+    const searchQueryParameter = configuration?.api?.searchQueryParameter;
+    const searchValue = searchQueryParameter
+      ? filters?.[searchQueryParameter]
+      : undefined;
+
+    return searchValue
+      ? [{ name: searchQueryParameter, value: searchValue }]
+      : [];
+  };
+
   const getCustomQueryParameters = (): Array<QueryParameter> => {
     if (!equals(apiFormat, 'JSON-LD')) {
       return [];
     }
 
     const customQueryParameters = [
+      ...getSearchQueries(),
       ...getTextQueries(),
       ...getStatusQueries(),
       ...getSingleConnectedAutocompleteQueries(),
