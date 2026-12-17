@@ -1,6 +1,6 @@
 import type { ComponentColumnProps } from '@centreon/ui';
 
-import type { JSX } from 'react';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Curve } from '../models';
@@ -9,7 +9,7 @@ import { labelAllServices } from '../translatedLabels';
 const Scope = ({
   renderEllipsisTypography,
   row
-}: ComponentColumnProps): JSX.Element | null => {
+}: ComponentColumnProps): ReactElement | null => {
   const { t } = useTranslation();
   const { service } = row as unknown as Curve;
 

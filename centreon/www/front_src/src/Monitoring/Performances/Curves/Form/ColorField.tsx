@@ -3,7 +3,7 @@ import { InputAdornment } from '@mui/material';
 import { type InputPropsWithoutGroup, TextField } from '@centreon/ui';
 
 import { type FormikValues, useFormikContext } from 'formik';
-import type { ChangeEvent, JSX } from 'react';
+import type { ChangeEvent, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { labelPickColor } from '../translatedLabels';
@@ -23,7 +23,7 @@ const Swatch = ({
   disabled,
   label,
   onPick
-}: SwatchProps): JSX.Element => (
+}: SwatchProps): ReactElement => (
   <InputAdornment position="start">
     <label
       className={`relative block size-5 shrink-0 overflow-hidden rounded-sm border border-divider ${disabled ? '' : 'cursor-pointer'}`}
@@ -58,7 +58,7 @@ const ColorField = ({
   label,
   required,
   text
-}: Props): JSX.Element => {
+}: Props): ReactElement => {
   const { t } = useTranslation();
 
   const { values, errors, touched, handleBlur, setFieldValue } =

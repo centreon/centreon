@@ -6,7 +6,7 @@ import {
 } from '@centreon/ui';
 
 import type { TFunction } from 'i18next';
-import { type JSX, useMemo } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { disableWithoutWriteAccess } from '../../../../Configuration/ResourceForm/formInputs';
@@ -30,7 +30,7 @@ import {
 
 const idPrefix = 'graph-template-form';
 
-const DefaultTemplateSwitch = (props: InputPropsWithoutGroup): JSX.Element => (
+const DefaultTemplateSwitch = (props: InputPropsWithoutGroup): ReactElement => (
   <DefaultSwitch
     {...props}
     labelHelper={labelDefaultTemplateHelper}

@@ -3,7 +3,7 @@ import { FormControlLabel, Switch, Typography } from '@mui/material';
 import type { InputPropsWithoutGroup } from '@centreon/ui';
 
 import { type FormikValues, useFormikContext } from 'formik';
-import { type ChangeEvent, type JSX, useRef } from 'react';
+import { type ChangeEvent, type ReactElement, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface Props extends InputPropsWithoutGroup {
@@ -25,7 +25,7 @@ const DefaultSwitch = ({
   labelHelper,
   labelLocked,
   clearedField
-}: Props): JSX.Element => {
+}: Props): ReactElement => {
   const { t } = useTranslation();
 
   const { values, setFieldValue } = useFormikContext<FormikValues>();

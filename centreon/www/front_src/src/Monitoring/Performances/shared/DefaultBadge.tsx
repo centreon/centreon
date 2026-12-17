@@ -1,11 +1,11 @@
 import type { ComponentColumnProps } from '@centreon/ui';
 
-import type { JSX } from 'react';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { labelDefault } from './translatedLabels';
 
-const DefaultBadge = ({ row }: ComponentColumnProps): JSX.Element | null => {
+const DefaultBadge = ({ row }: ComponentColumnProps): ReactElement | null => {
   const { t } = useTranslation();
 
   if (!row.isDefault) {

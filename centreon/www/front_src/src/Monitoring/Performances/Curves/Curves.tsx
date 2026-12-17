@@ -1,6 +1,6 @@
 import { StarOutline as MakeDefaultIcon } from '@mui/icons-material';
 
-import { type JSX, useMemo } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ConfigurationBase from '../../../Configuration/ConfigurationBase';
@@ -33,7 +33,7 @@ import {
   filtersInitialValues
 } from './utils';
 
-const Curves = (): JSX.Element => {
+const Curves = (): ReactElement => {
   const { t } = useTranslation();
 
   const canWrite = useCanWrite('monitoring_performance_curve_write');

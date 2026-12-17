@@ -1,6 +1,6 @@
 import { StarOutline as MakeDefaultIcon } from '@mui/icons-material';
 
-import { type JSX, useMemo } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ConfigurationBase from '../../../Configuration/ConfigurationBase';
@@ -34,7 +34,7 @@ import {
   filtersInitialValues
 } from './utils';
 
-const Templates = (): JSX.Element => {
+const Templates = (): ReactElement => {
   const { t } = useTranslation();
 
   const canWrite = useCanWrite('monitoring_performance_graph_template_write');

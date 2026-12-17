@@ -7,7 +7,7 @@ import { Tooltip } from '@mui/material';
 
 import type { ComponentColumnProps } from '@centreon/ui';
 
-import type { ComponentType, JSX } from 'react';
+import type { ComponentType, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Curve } from '../models';
@@ -28,7 +28,7 @@ const Indicator = ({
 }: {
   Icon: ComponentType<{ className?: string }>;
   label: string;
-}): JSX.Element => (
+}): ReactElement => (
   <Tooltip title={label}>
     <span aria-label={label} className="flex" role="img">
       <Icon className="size-4 text-text-secondary" />
@@ -37,7 +37,7 @@ const Indicator = ({
 );
 
 // A swatch of the line over its area, and what else changes how it is drawn.
-const Style = ({ row }: ComponentColumnProps): JSX.Element => {
+const Style = ({ row }: ComponentColumnProps): ReactElement => {
   const { t } = useTranslation();
   const {
     areaColor,

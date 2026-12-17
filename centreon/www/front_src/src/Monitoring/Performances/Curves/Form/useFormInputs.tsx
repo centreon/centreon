@@ -7,7 +7,7 @@ import {
 
 import type { FormikValues } from 'formik';
 import type { TFunction } from 'i18next';
-import { type JSX, useMemo } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { disableWithoutWriteAccess } from '../../../../Configuration/ResourceForm/formInputs';
@@ -65,12 +65,12 @@ const idPrefix = 'curve-form';
 const legendValuesColumns = 'grid-cols-1 @[600px]:grid-cols-3';
 
 // Falls back on the line colour while empty, as the graphs do.
-const AreaColorField = (props: InputPropsWithoutGroup): JSX.Element => (
+const AreaColorField = (props: InputPropsWithoutGroup): ReactElement => (
   <ColorField {...props} fallbackFieldName="lineColor" />
 );
 
 // The default curve has no legend: the metric name is shown.
-const DefaultCurveSwitch = (props: InputPropsWithoutGroup): JSX.Element => (
+const DefaultCurveSwitch = (props: InputPropsWithoutGroup): ReactElement => (
   <DefaultSwitch
     {...props}
     clearedField="legend"
