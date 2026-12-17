@@ -34,10 +34,12 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Repository\Criteria\AiProviderCriteria;
+use App\AiConfiguration\Infrastructure\Dbal\AiProviderTransformer;
 use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderRepository;
 use App\Shared\Domain\Repository\Pagination;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\MockClock;
 
 final class DbalAiProviderRepositoryTest extends KernelTestCase
 {
@@ -45,10 +47,11 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
 
     protected function setUp(): void
     {
-        /** @var DbalAiProviderRepository $repository */
-        $repository = self::getContainer()->get(DbalAiProviderRepository::class);
+        /** @var Connection $connection */
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
 
-        $this->repository = $repository;
+        // built here: nothing uses the service until a later feature, so the container drops it
+        $this->repository = new DbalAiProviderRepository($connection, new AiProviderTransformer(), new MockClock());
     }
 
     public function testAddAndGetById(): void
