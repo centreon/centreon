@@ -5,7 +5,11 @@ import { useTranslation } from 'react-i18next';
 
 import ConfigurationBase from '../../../Configuration/ConfigurationBase';
 import { type Actions, ResourceType } from '../../../Configuration/models';
-import { useMakeDefault } from './api/useMakeDefault';
+import { performancesNavbar } from '../shared/navbar';
+import { labelCurves, labelMakeDefault } from '../shared/translatedLabels';
+import { useCanWrite } from '../shared/useCanWrite';
+import { useMakeDefault } from '../shared/useMakeDefault';
+import { getCurveEndpoint } from './api/endpoints';
 import {
   filtersAtom,
   isWelcomePageDisplayedAtom,
@@ -16,40 +20,32 @@ import { defaultValues, useFormInputs, useValidationSchema } from './Form';
 import type { Filters } from './models';
 import {
   labelAddCurve,
-  labelCurves,
   labelCurvesDescription,
-  labelMakeDefault,
-  labelTemplates,
-  labelVirtualMetrics,
+  labelDefaultCurveChanged,
   labelWelcomeDescription,
   labelWelcomeToCurves
 } from './translatedLabels';
-import { useCanWrite } from './useCanWrite';
 import { useCurves } from './useCurves';
 import {
   columnsAtomKey,
-  curvesPagePath,
   defaultSelectedColumnIds,
   filtersAtomKey,
   filtersInitialValues
 } from './utils';
 
-const navbar = [
-  { label: labelTemplates, link: '/main.php?p=20404' },
-  { label: labelCurves, link: curvesPagePath },
-  { label: labelVirtualMetrics, link: '/main.php?p=20408' }
-];
-
 const Curves = (): ReactElement => {
   const { t } = useTranslation();
 
-  const canWrite = useCanWrite();
+  const canWrite = useCanWrite('monitoring_performance_curve_write');
 
   const columns = useColumns();
   const { groups, inputs } = useFormInputs({ canEdit: canWrite });
   const validationSchema = useValidationSchema();
   const { api, filtersConfiguration } = useCurves();
-  const makeDefault = useMakeDefault();
+  const makeDefault = useMakeDefault({
+    getEndpoint: getCurveEndpoint,
+    labelChanged: labelDefaultCurveChanged
+  });
 
   const actions: Actions = useMemo(
     () => ({
@@ -97,7 +93,7 @@ const Curves = (): ReactElement => {
           title: t(labelWelcomeToCurves)
         }
       }}
-      navbar={navbar}
+      navbar={performancesNavbar}
       resourceType={ResourceType.GraphCurve}
       selectedColumnIdsAtom={selectedColumnIdsAtom}
     />

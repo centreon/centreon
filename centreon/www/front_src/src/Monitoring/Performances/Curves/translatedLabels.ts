@@ -1,9 +1,6 @@
 // Page
-export const labelCurves = 'Curves';
 export const labelCurvesDescription =
   'How each metric is drawn in every performance graph';
-export const labelTemplates = 'Templates';
-export const labelVirtualMetrics = 'Virtual metrics';
 export const labelWelcomeToCurves = 'Welcome to the Curves page';
 export const labelWelcomeDescription =
   'A curve sets the colour, the filling and the legend of a metric in every performance graph, from Resource Status to dashboards. Metrics no curve matches are drawn with the default curve.';
@@ -15,7 +12,6 @@ export const labelMetricName = 'Metric name';
 export const labelScope = 'Scope';
 export const labelLegend = 'Legend';
 export const labelStyle = 'Style';
-export const labelDefault = 'Default';
 export const labelAllServices = 'All services';
 export const labelRandomColor = 'Random colour';
 export const labelFilled = 'Filled';
@@ -23,7 +19,6 @@ export const labelStacked = 'Stacked';
 export const labelStackedAt = 'Stacked, order {{order}}';
 export const labelInverted = 'Inverted';
 export const labelWildcard = 'Wildcard: matches any characters';
-export const labelMakeDefault = 'Make default';
 export const labelDefaultCurveChanged = 'Default curve changed';
 
 // Form sections

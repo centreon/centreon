@@ -170,6 +170,11 @@ tags:
     description: |-
       A curve of Monitoring > Performances > Curves: how the graphs draw a metric. Readable with the menu access, read-only
       or read-write; writable with the read-write access.
+  -
+    name: GraphTemplate
+    description: |-
+      A template of Monitoring > Performances > Templates: how the graphs of a service scale and bound its values.
+      Readable with the menu access, read-only or read-write; writable with the read-write access.
 security:
   -
     Token: []
@@ -8069,6 +8074,359 @@ paths:
           application/merge-patch+json:
             schema:
               $ref: '#/components/schemas/GraphCurve.PatchGraphCurveInput.jsonMergePatch'
+        required: true
+  /api/configuration/graph_templates:
+    get:
+      operationId: api_configurationgraph_templates_get_collection
+      tags:
+        - GraphTemplate
+      responses:
+        '400':
+          description: 'Invalid filter, sort or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list graph templates'
+        '200':
+          description: 'GraphTemplate collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'GraphTemplate.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/GraphTemplate.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GraphTemplate'
+      summary: 'List graph templates'
+      description: 'List graph templates'
+      parameters:
+        -
+          name: search
+          in: query
+          description: 'Plain text: keeps the templates whose name contains it'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'name[lk]'
+          in: query
+          description: 'Keeps the templates whose name contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: sort
+          in: query
+          description: 'Sort by one or several fields, in order of precedence (e.g. `sort[name]=asc`). Default: name ascending. Asc on `is_default` lists the default template last.'
+          required: false
+          deprecated: false
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              base:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              is_default:
+                type: string
+                enum:
+                  - asc
+                  - desc
+          style: deepObject
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+    post:
+      operationId: api_configurationgraph_templates_post
+      tags:
+        - GraphTemplate
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to create graph templates'
+        '409':
+          description: 'A graph template already has this name'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '201':
+          description: 'GraphTemplate resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/GraphTemplate.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphTemplate'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Create a graph template'
+      description: 'Only the name is required. A template made the default replaces the current default, in the same change.'
+      parameters: []
+      requestBody:
+        description: 'The new GraphTemplate resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/GraphTemplate.CreateGraphTemplateInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GraphTemplate.CreateGraphTemplateInput'
+        required: true
+  /api/configuration/graph_templates/_duplicate:
+    post:
+      operationId: api_configurationgraph_templates_duplicate_post
+      tags:
+        - GraphTemplate
+      responses:
+        '200':
+          description: 'A collection holding one member per copy made and one per template that could not be copied'
+          content:
+            application/ld+json:
+              example:
+                '@context': /centreon/api/contexts/DuplicateGraphTemplate
+                '@id': /centreon/api/.well-known/genid/b69ebebaa3bb3de34dd8
+                '@type': Collection
+                totalItems: 2
+                member:
+                  - { '@id': /centreon/api/.well-known/genid/c2afa2366f6f99491863, '@type': DuplicateGraphTemplateResource, graph_template: /centreon/api/configuration/graph_templates/12, status: 204, message: 'Graph template duplicated successfully' }
+                  - { '@id': /centreon/api/.well-known/genid/3fa305a034165257c384, '@type': DuplicateGraphTemplateResource, status: 404, message: 'Graph template with ID 99 not found', source_id: 99 }
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to duplicate graph templates'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Duplicate graph templates'
+      description: 'Makes `nb_duplicates` copies of each template. A copy keeps every setting of its original, is named after it with the first free "_<n>" suffix, and is never the default.'
+      parameters: []
+      requestBody:
+        description: 'The new DuplicateGraphTemplate resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/DuplicateGraphTemplate.DuplicateGraphTemplatesInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DuplicateGraphTemplate.DuplicateGraphTemplatesInput'
+        required: true
+  '/api/configuration/graph_templates/{id}':
+    get:
+      operationId: api_configurationgraph_templates_id_get
+      tags:
+        - GraphTemplate
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view graph templates'
+        '404':
+          description: 'Graph template not found'
+        '200':
+          description: 'GraphTemplate resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/GraphTemplate.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphTemplate'
+      summary: 'Get a graph template'
+      description: 'Get a graph template'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'GraphTemplate identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    delete:
+      operationId: api_configurationgraph_templates_id_delete
+      tags:
+        - GraphTemplate
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to delete graph templates'
+        '404':
+          description: 'Graph template not found'
+        '409':
+          description: 'The default template cannot be deleted'
+        '204':
+          description: 'GraphTemplate resource deleted'
+      summary: 'Delete a graph template'
+      description: 'The services, meta services and commands using the template fall back to the default one.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'GraphTemplate identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    patch:
+      operationId: api_configurationgraph_templates_id_patch
+      tags:
+        - GraphTemplate
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to update graph templates'
+        '404':
+          description: 'Graph template not found'
+        '409':
+          description: 'A graph template already has this name'
+        '422':
+          description: 'Invalid input, or the default template unset'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '200':
+          description: 'GraphTemplate resource updated'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/GraphTemplate.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphTemplate'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Update a graph template'
+      description: 'Partially updates a template: a key left out is left untouched, a key sent as null clears the value when it can be cleared. Making a template the default replaces the current default, in the same change; the default template cannot be unset by itself. Returns the updated template.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'GraphTemplate identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated GraphTemplate resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/GraphTemplate.PatchGraphTemplateInput.jsonMergePatch'
         required: true
 components:
   securitySchemes:
@@ -18727,3 +19085,228 @@ components:
           type:
             - string
             - 'null'
+    DuplicateGraphTemplate:
+      type: object
+      description: |-
+        The outcome of one copy, or of one requested template that could not be copied. A resource of its own, as for the
+        duplication of graph curves: API Platform builds the IRI of the answered collection from the operation's resource,
+        which must have no item identifier.
+      properties:
+        graph_template:
+          description: 'IRI of the copy, absent when the duplication failed'
+          type:
+            - string
+            - 'null'
+          format: iri-reference
+          example: 'https://example.com/'
+        status:
+          description: '204 for a copy, 404 for an unknown template, 422 when the name of a copy would be too long or would hold "<", ">" or control characters'
+          type: integer
+        message:
+          type: string
+        source_id:
+          description: 'The template that could not be copied, absent for a copy'
+          type:
+            - integer
+            - 'null'
+    DuplicateGraphTemplate.DuplicateGraphTemplatesInput:
+      type: object
+      description: |-
+        The outcome of one copy, or of one requested template that could not be copied. A resource of its own, as for the
+        duplication of graph curves: API Platform builds the IRI of the answered collection from the operation's resource,
+        which must have no item identifier.
+      required:
+        - ids
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+        nb_duplicates:
+          minimum: 1
+          maximum: 100
+          type: integer
+    DuplicateGraphTemplate.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            graph_template:
+              description: 'IRI of the copy, absent when the duplication failed'
+              type:
+                - string
+                - 'null'
+              format: iri-reference
+              example: 'https://example.com/'
+            status:
+              description: '204 for a copy, 404 for an unknown template, 422 when the name of a copy would be too long or would hold "<", ">" or control characters'
+              type: integer
+            message:
+              type: string
+            source_id:
+              description: 'The template that could not be copied, absent for a copy'
+              type:
+                - integer
+                - 'null'
+      description: |-
+        The outcome of one copy, or of one requested template that could not be copied. A resource of its own, as for the
+        duplication of graph curves: API Platform builds the IRI of the answered collection from the operation's resource,
+        which must have no item identifier.
+    GraphTemplate:
+      type: object
+      description: |-
+        A template of Monitoring > Performances > Templates: how the graphs of a service scale and bound its values.
+        Readable with the menu access, read-only or read-write; writable with the read-write access.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        base:
+          description: 'How units are scaled: "k" stands for 1000 or for 1024'
+          type: integer
+          enum:
+            - 1000
+            - 1024
+        minimum_value:
+          description: 'The values below it are not drawn; null for no bound. Stored with 7 significant digits'
+          type:
+            - number
+            - 'null'
+        is_default:
+          description: 'The template of every service, meta service and command without one of its own'
+          type: boolean
+        comment:
+          type:
+            - string
+            - 'null'
+        usage:
+          description: 'How many objects use the template as their own'
+          $ref: '#/components/schemas/GraphTemplateUsageOutput'
+    GraphTemplate.CreateGraphTemplateInput:
+      type: object
+      description: |-
+        A template of Monitoring > Performances > Templates: how the graphs of a service scale and bound its values.
+        Readable with the menu access, read-only or read-write; writable with the read-write access.
+      required:
+        - name
+      properties:
+        name:
+          maxLength: 200
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type: string
+        base:
+          description: 'How units are scaled: "k" stands for 1000 or for 1024'
+          type: integer
+          enum:
+            - 1000
+            - 1024
+        minimum_value:
+          minimum: -1.0E+15
+          maximum: 1.0E+15
+          description: 'The values below it are not drawn; null for no bound'
+          type:
+            - number
+            - 'null'
+        is_default:
+          description: 'The template becomes the default one in place of the current default'
+          type: boolean
+        comment:
+          maxLength: 65535
+          type:
+            - string
+            - 'null'
+    GraphTemplate.PatchGraphTemplateInput.jsonMergePatch:
+      type: object
+      description: |-
+        A template of Monitoring > Performances > Templates: how the graphs of a service scale and bound its values.
+        Readable with the menu access, read-only or read-write; writable with the read-write access.
+      properties:
+        name:
+          maxLength: 200
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type:
+            - string
+            - 'null'
+        base:
+          type:
+            - integer
+            - 'null'
+          enum:
+            - 1000
+            - 1024
+            - null
+        minimum_value:
+          minimum: -1.0E+15
+          maximum: 1.0E+15
+          description: 'Null removes the bound'
+          type:
+            - number
+            - 'null'
+        is_default:
+          description: 'true makes the template the default one in place of the current default; the default template cannot be unset by itself'
+          type:
+            - boolean
+            - 'null'
+        comment:
+          maxLength: 65535
+          type:
+            - string
+            - 'null'
+    GraphTemplate.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            base:
+              description: 'How units are scaled: "k" stands for 1000 or for 1024'
+              type: integer
+              enum:
+                - 1000
+                - 1024
+            minimum_value:
+              description: 'The values below it are not drawn; null for no bound. Stored with 7 significant digits'
+              type:
+                - number
+                - 'null'
+            is_default:
+              description: 'The template of every service, meta service and command without one of its own'
+              type: boolean
+            comment:
+              type:
+                - string
+                - 'null'
+            usage:
+              description: 'How many objects use the template as their own'
+              $ref: '#/components/schemas/GraphTemplateUsageOutput.jsonld'
+      description: |-
+        A template of Monitoring > Performances > Templates: how the graphs of a service scale and bound its values.
+        Readable with the menu access, read-only or read-write; writable with the read-write access.
+    GraphTemplateUsageOutput:
+      type: object
+      properties:
+        services:
+          description: 'Services and service templates'
+          type: integer
+        meta_services:
+          type: integer
+        commands:
+          type: integer
+    GraphTemplateUsageOutput.jsonld:
+      type: object
+      properties:
+        services:
+          description: 'Services and service templates'
+          type: integer
+        meta_services:
+          type: integer
+        commands:
+          type: integer

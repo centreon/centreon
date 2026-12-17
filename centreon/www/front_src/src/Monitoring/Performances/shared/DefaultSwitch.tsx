@@ -6,26 +6,31 @@ import { type FormikValues, useFormikContext } from 'formik';
 import { type ChangeEvent, type ReactElement, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import {
-  labelDefaultCurveHelper,
-  labelDefaultCurveLocked
-} from '../translatedLabels';
+interface Props extends InputPropsWithoutGroup {
+  // What the default is for, then what to do to change it once it is.
+  labelHelper: string;
+  labelLocked: string;
+  // A field the default does without: emptied while the switch is on, and
+  // given back as typed when it is turned off again.
+  clearedField?: string;
+}
 
-// The curve every metric no other curve matches gets. There is always one, so
-// the current default stays so until another curve takes over.
-const DefaultCurveSwitch = ({
+// There is always one default, so the current one stays so until another
+// takes over: `wasDefault` tells the form opened it.
+const DefaultSwitch = ({
   dataTestId,
   fieldName,
   getDisabled,
-  label
-}: InputPropsWithoutGroup): ReactElement => {
+  label,
+  labelHelper,
+  labelLocked,
+  clearedField
+}: Props): ReactElement => {
   const { t } = useTranslation();
 
   const { values, setFieldValue } = useFormikContext<FormikValues>();
 
-  // The legend typed before the switch was turned on, given back when it is
-  // turned off again.
-  const typedLegendRef = useRef('');
+  const typedValueRef = useRef('');
 
   const isLocked = !!values.wasDefault;
   const disabled = isLocked || (getDisabled?.(values) ?? false);
@@ -33,15 +38,18 @@ const DefaultCurveSwitch = ({
   const change = (event: ChangeEvent<HTMLInputElement>): void => {
     setFieldValue(fieldName, event.target.checked);
 
-    // The default curve has no legend: the metric name is shown.
+    if (!clearedField) {
+      return;
+    }
+
     if (event.target.checked) {
-      typedLegendRef.current = (values.legend as string) ?? '';
-      setFieldValue('legend', '');
+      typedValueRef.current = (values[clearedField] as string) ?? '';
+      setFieldValue(clearedField, '');
 
       return;
     }
 
-    setFieldValue('legend', typedLegendRef.current);
+    setFieldValue(clearedField, typedValueRef.current);
   };
 
   return (
@@ -60,7 +68,7 @@ const DefaultCurveSwitch = ({
         <span className="flex flex-col pt-2">
           <span>{t(label)}</span>
           <Typography color="textSecondary" variant="caption">
-            {t(isLocked ? labelDefaultCurveLocked : labelDefaultCurveHelper)}
+            {t(isLocked ? labelLocked : labelHelper)}
           </Typography>
         </span>
       }
@@ -68,4 +76,4 @@ const DefaultCurveSwitch = ({
   );
 };
 
-export default DefaultCurveSwitch;
+export default DefaultSwitch;

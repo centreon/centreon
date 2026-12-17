@@ -10,13 +10,20 @@ import { useSetAtom } from 'jotai';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { selectedRowsAtom } from '../../../../Configuration/ConfigurationBase/Listing/atoms';
-import type { ResourceRow } from '../../../../Configuration/models';
-import { labelDefaultCurveChanged } from '../translatedLabels';
-import { curvesBaseEndpoint, getCurveEndpoint } from './endpoints';
+import { selectedRowsAtom } from '../../../Configuration/ConfigurationBase/Listing/atoms';
+import type { ResourceRow } from '../../../Configuration/models';
+import { performancesBaseEndpoint } from './endpoints';
 
-// Makes a curve the default one; the API takes it off the previous default.
-export const useMakeDefault = (): ((row: ResourceRow) => void) => {
+interface Props {
+  getEndpoint: ({ id }: { id: number | string }) => string;
+  labelChanged: string;
+}
+
+// Makes a row the default one; the API takes it off the previous default.
+export const useMakeDefault = ({
+  getEndpoint,
+  labelChanged
+}: Props): ((row: ResourceRow) => void) => {
   const { t } = useTranslation();
   const { showSuccessMessage } = useSnackbar();
   const queryClient = useQueryClient();
@@ -26,8 +33,8 @@ export const useMakeDefault = (): ((row: ResourceRow) => void) => {
     { is_default: boolean },
     { id: number | string }
   >({
-    baseEndpoint: curvesBaseEndpoint,
-    getEndpoint: ({ id }) => getCurveEndpoint({ id }),
+    baseEndpoint: performancesBaseEndpoint,
+    getEndpoint: ({ id }) => getEndpoint({ id }),
     method: Method.PATCH
   });
 
@@ -37,7 +44,7 @@ export const useMakeDefault = (): ((row: ResourceRow) => void) => {
         _meta: { id: id as number },
         payload: { is_default: true }
       }).then((response) => {
-        // Two curves change: the listing and any detail read are stale.
+        // Two rows change: the listing and any detail read are stale.
         queryClient.invalidateQueries({ queryKey: ['listResources'] });
         queryClient.resetQueries({ queryKey: ['getDetails'] });
 
@@ -45,16 +52,23 @@ export const useMakeDefault = (): ((row: ResourceRow) => void) => {
           return;
         }
 
-        // The default curve cannot be deleted: out of a bulk action.
+        // The default cannot be deleted: out of a bulk action.
         setSelectedRows(
           (rows) =>
             (rows as Array<ResourceRow>).filter(
               (row) => row.id !== id
             ) as typeof rows
         );
-        showSuccessMessage(t(labelDefaultCurveChanged));
+        showSuccessMessage(t(labelChanged));
       });
     },
-    [mutateAsync, queryClient, setSelectedRows, showSuccessMessage, t]
+    [
+      labelChanged,
+      mutateAsync,
+      queryClient,
+      setSelectedRows,
+      showSuccessMessage,
+      t
+    ]
   );
 };

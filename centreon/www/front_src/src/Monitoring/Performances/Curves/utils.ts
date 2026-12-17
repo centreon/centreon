@@ -1,7 +1,5 @@
 import type { Filters } from './models';
 
-export const curvesPagePath = '/monitoring/performances/curves';
-
 export const defaultSelectedColumnIds = [
   'name',
   'metric_name',

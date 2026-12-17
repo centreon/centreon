@@ -21861,3 +21861,159 @@ msgstr ""
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} curves.</strong> How many duplications would you like to make?"
 msgstr ""
+
+#: unknown
+msgid "How the performance graphs scale and bound their values"
+msgstr ""
+
+#: unknown
+msgid "Welcome to the Templates page"
+msgstr ""
+
+#: unknown
+msgid "A graph template sets how a performance graph scales its values and the lowest value it draws. Services with no template of their own use the default one."
+msgstr ""
+
+#: unknown
+msgid "Add a graph template"
+msgstr ""
+
+#: unknown
+msgid "Minimum value"
+msgstr ""
+
+#: unknown
+msgid "Usage"
+msgstr ""
+
+#: unknown
+msgid "Unused"
+msgstr ""
+
+#: unknown
+msgid "{{count}} service"
+msgstr ""
+
+#: unknown
+msgid "{{count}} services"
+msgstr ""
+
+#: unknown
+msgid "{{count}} meta service"
+msgstr ""
+
+#: unknown
+msgid "{{count}} meta services"
+msgstr ""
+
+#: unknown
+msgid "{{count}} command"
+msgstr ""
+
+#: unknown
+msgid "{{count}} commands"
+msgstr ""
+
+#: unknown
+msgid "Default template changed"
+msgstr ""
+
+#: unknown
+msgid "Used by {{usage}}, which will then use the default template."
+msgstr ""
+
+#: unknown
+msgid "1 k = 1000 (most units) or 1024 (bytes)"
+msgstr ""
+
+#: unknown
+msgid "Values below are not drawn"
+msgstr ""
+
+#: unknown
+msgid "Default template"
+msgstr ""
+
+#: unknown
+msgid "Used by every service with no template of its own."
+msgstr ""
+
+#: unknown
+msgid "Make another template the default to change this one."
+msgstr ""
+
+#: unknown
+msgid "View a graph template"
+msgstr ""
+
+#: unknown
+msgid "Modify a graph template"
+msgstr ""
+
+#: unknown
+msgid "Graph template created"
+msgstr ""
+
+#: unknown
+msgid "Graph template updated"
+msgstr ""
+
+#: unknown
+msgid "Delete graph template"
+msgstr ""
+
+#: unknown
+msgid "Delete graph templates"
+msgstr ""
+
+#: unknown
+msgid "Graph template deleted"
+msgstr ""
+
+#: unknown
+msgid "Graph templates deleted"
+msgstr ""
+
+#: unknown
+msgid "Failed to delete the graph templates"
+msgstr ""
+
+#: unknown
+msgid "You are about to delete the <strong>{{ name }}</strong> graph template. This action cannot be undone. Do you want to delete it?"
+msgstr ""
+
+#: unknown
+msgid "You are about to delete <strong>{{ count }} graph templates.</strong> This action cannot be undone. Do you want to delete them?"
+msgstr ""
+
+#: unknown
+msgid "Duplicate graph template"
+msgstr ""
+
+#: unknown
+msgid "Duplicate graph templates"
+msgstr ""
+
+#: unknown
+msgid "Graph template duplicated"
+msgstr ""
+
+#: unknown
+msgid "Graph templates duplicated"
+msgstr ""
+
+#: unknown
+msgid "Failed to duplicate the graph template"
+msgstr ""
+
+#: unknown
+msgid "Failed to duplicate the graph templates"
+msgstr ""
+
+#: unknown
+msgid "You are about to duplicate the <strong>{{ name }}</strong> graph template. How many duplications would you like to make?"
+msgstr ""
+
+#: unknown
+msgid "You are about to duplicate <strong>{{ count }} graph templates.</strong> How many duplications would you like to make?"
+msgstr ""

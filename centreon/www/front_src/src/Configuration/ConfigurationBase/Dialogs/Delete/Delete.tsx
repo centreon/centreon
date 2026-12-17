@@ -10,8 +10,15 @@ import useDelete from './useDelete';
 const DeleteDialog = (): JSX.Element => {
   const { t } = useTranslation();
 
-  const { close, confirm, isMutating, isOpened, headerContent, bodyContent } =
-    useDelete();
+  const {
+    close,
+    confirm,
+    isMutating,
+    isOpened,
+    headerContent,
+    bodyContent,
+    warning
+  } = useDelete();
 
   return (
     <Modal onClose={close} open={isOpened} size="large">
@@ -24,6 +31,7 @@ const DeleteDialog = (): JSX.Element => {
             values={bodyContent.value}
           />
         </Typography>
+        {warning && <Typography className="mt-2">{warning}</Typography>}
       </Modal.Body>
       <Modal.Actions
         disabled={isMutating}

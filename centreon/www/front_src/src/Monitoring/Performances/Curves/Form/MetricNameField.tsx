@@ -10,8 +10,9 @@ import { type FormikValues, useFormikContext } from 'formik';
 import { type ReactElement, type SyntheticEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { performancesBaseEndpoint } from '../../shared/endpoints';
 import { metricNamesDecoder } from '../api/decoders';
-import { curvesBaseEndpoint, getMetricNamesEndpoint } from '../api/endpoints';
+import { getMetricNamesEndpoint } from '../api/endpoints';
 import { labelMetricNameHelper } from '../translatedLabels';
 import { hasForbiddenCharacters, isReadableByTheGraphs } from './metricPattern';
 import { metricNameMaxLength } from './useValidationSchema';
@@ -54,7 +55,7 @@ const MetricNameField = ({
   const error = touched[fieldName] ? (errors[fieldName] as string) : undefined;
 
   const { data, isFetching } = useFetchQuery({
-    baseEndpoint: curvesBaseEndpoint,
+    baseEndpoint: performancesBaseEndpoint,
     decoder: metricNamesDecoder,
     getEndpoint: () => getMetricNamesEndpoint({ search }),
     getQueryKey: () => ['curve-metric-names', search],
