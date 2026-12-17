@@ -202,19 +202,81 @@ describe('Navigation', () => {
     ).toHaveAttribute('data-navigation-id', '200');
   });
 
-  describe('PLG slot', () => {
-    const getSlot = (): HTMLElement =>
-      document.querySelector('[data-plg-slot="navigation"]') as HTMLElement;
+  describe('PLG slots', () => {
+    const getSlot = (name = 'navigation-1'): HTMLElement =>
+      document.querySelector(`[data-plg-slot="${name}"]`) as HTMLElement;
 
-    it('takes no space until content is injected into it', () => {
+    // The markup Pendo injects: a `.plg-nav-item` button, icon then label.
+    const injectEntry = (slot: HTMLElement, label: string): HTMLElement => {
+      const entry = document.createElement('button');
+      entry.className = 'plg-nav-item';
+      entry.setAttribute('aria-label', label);
+      entry.innerHTML = `<svg viewBox="0 0 28 28"></svg><span>${label}</span>`;
+      slot.append(entry);
+
+      return entry;
+    };
+
+    it('marks the visible rail of the menu as the landmark that holds the slots', () => {
       renderNavigation();
 
-      expect(getComputedStyle(getSlot()).display).toBe('none');
+      const rail = document.querySelector('[data-plg-menu]') as HTMLElement;
 
-      getSlot().append(document.createElement('button'));
-
-      expect(getComputedStyle(getSlot()).display).not.toBe('none');
+      expect(rail).toBe(screen.getByTestId('sidebar'));
+      expect(rail.contains(getSlot('resource-center'))).toBe(true);
+      expect(
+        parseFloat(getComputedStyle(rail).borderBottomLeftRadius)
+      ).toBeGreaterThan(0);
     });
+
+    it('takes no space until content is injected', () => {
+      renderNavigation();
+
+      const slots = screen.getByTestId('plg-slots');
+      const entries = screen
+        .getByRole('button', { name: 'Monitoring' })
+        .closest('ul') as HTMLElement;
+
+      expect(slots.getBoundingClientRect().height).toBe(0);
+      // Its own margin cancels the gap of the menu.
+      expect(slots.getBoundingClientRect().top).toBe(
+        entries.getBoundingClientRect().bottom
+      );
+
+      injectEntry(getSlot(), 'Infra Monitoring');
+
+      expect(slots.getBoundingClientRect().height).toBeGreaterThan(0);
+    });
+
+    it.each([
+      'navigation-1',
+      'navigation-2',
+      'navigation-3',
+      'resource-center'
+    ])(
+      'keeps the empty %s slot visible, for Pendo to target it',
+      async (name) => {
+        renderNavigation();
+
+        const isVisible = (): boolean => {
+          const { height, width } = getSlot(name).getBoundingClientRect();
+
+          return (
+            getComputedStyle(getSlot(name)).display !== 'none' &&
+            height > 0 &&
+            width > 0
+          );
+        };
+
+        expect(isVisible()).toBe(true);
+
+        await userEvent.click(
+          screen.getByRole('button', { name: labelExpandMenu })
+        );
+
+        expect(isVisible()).toBe(true);
+      }
+    );
 
     it('keeps the injected content when the mode and the page change', async () => {
       renderNavigation();
@@ -246,6 +308,80 @@ describe('Navigation', () => {
 
       expect(getSlot()).toContainElement(injected);
       expect(injected).toBeVisible();
+    });
+
+    it('tells the injected content whether the menu is open', async () => {
+      renderNavigation();
+
+      expect(getSlot()).toHaveAttribute('data-menu-state', 'closed');
+      expect(getSlot('resource-center')).toHaveAttribute(
+        'data-menu-state',
+        'closed'
+      );
+
+      await userEvent.click(
+        screen.getByRole('button', { name: labelExpandMenu })
+      );
+
+      expect(getSlot()).toHaveAttribute('data-menu-state', 'open');
+      expect(getSlot('resource-center')).toHaveAttribute(
+        'data-menu-state',
+        'open'
+      );
+    });
+
+    it('shows the label of an injected entry only in the expanded menu', async () => {
+      renderNavigation();
+
+      const entry = injectEntry(getSlot(), 'Log Management');
+      const label = entry.querySelector('span') as HTMLElement;
+
+      expect(entry.getBoundingClientRect().width).toBe(44);
+      expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+      expect(
+        screen.getByRole('button', { name: 'Log Management' })
+      ).toBeVisible();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: labelExpandMenu })
+      );
+
+      await waitFor(() => {
+        expect(entry.getBoundingClientRect().width).toBeGreaterThan(44);
+      });
+      expect(label.getBoundingClientRect().width).toBeGreaterThan(1);
+    });
+
+    it('separates the resource center only when both slots are filled', () => {
+      renderNavigation();
+
+      const resourceCenter = getSlot('resource-center');
+      injectEntry(resourceCenter, 'Help');
+
+      expect(getComputedStyle(resourceCenter).borderTopWidth).toBe('0px');
+
+      injectEntry(getSlot('navigation-2'), 'Log Management');
+
+      expect(getComputedStyle(resourceCenter).borderTopWidth).toBe('1px');
+    });
+
+    it('displays the product-led growth entries in the order of their slots', () => {
+      renderNavigation();
+
+      injectEntry(getSlot('navigation-3'), 'Experience Monitoring');
+      injectEntry(getSlot('navigation-1'), 'Infra Monitoring');
+      injectEntry(getSlot('navigation-2'), 'Log Management');
+
+      const tops = [
+        'Infra Monitoring',
+        'Log Management',
+        'Experience Monitoring'
+      ].map(
+        (name) =>
+          screen.getByRole('button', { name }).getBoundingClientRect().top
+      );
+
+      expect(tops).toEqual([...tops].sort((a, b) => a - b));
     });
   });
 });
