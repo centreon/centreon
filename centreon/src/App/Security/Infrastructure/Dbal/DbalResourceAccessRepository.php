@@ -40,6 +40,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceSeverity\ServiceSeverityId;
 use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\AccessScope;
+use App\Security\Domain\Aggregate\ResourceAccessRule;
 use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Repository\AccessGroupRepository;
 use App\Security\Domain\Repository\ResourceAccessRepository;
@@ -643,6 +644,126 @@ final readonly class DbalResourceAccessRepository implements ResourceAccessRepos
     public function findServiceAccessGroupScope(UserId $userId): AccessScope
     {
         return AccessScope::restrictedTo(AccessGroupId::class, $this->accessGroupRepository->findActiveGroupIdsForUser($userId));
+    }
+
+    public function findRulesByServiceGroup(ServiceGroupId $serviceGroupId): Collection
+    {
+        // A rule holds the group through a dataset listing it, or through a dataset granting all service groups:
+        // that one carries the acl_resources.all_servicegroups flag and no relation row.
+        $qb = $this->connection->createQueryBuilder();
+        $serviceGroupIdParameter = $qb->createNamedParameter($serviceGroupId->value, ParameterType::INTEGER);
+        $qb->select('DISTINCT ag.acl_group_id', 'ag.acl_group_name')
+            ->from('acl_res_group_relations', 'argr')
+            ->innerJoin('argr', 'acl_groups', 'ag', 'ag.acl_group_id = argr.acl_group_id AND ag.cloud_specific = 1')
+            ->innerJoin('argr', 'acl_resources', 'res', 'res.acl_res_id = argr.acl_res_id')
+            ->where($qb->expr()->or(
+                "res.all_servicegroups = '1'",
+                "EXISTS (
+                    SELECT 1 FROM acl_resources_sg_relations arsr
+                    WHERE arsr.acl_res_id = argr.acl_res_id AND arsr.sg_id = {$serviceGroupIdParameter}
+                )",
+            ))
+            ->andWhere("ag.acl_group_name IS NOT NULL AND ag.acl_group_name != ''")
+            ->orderBy('ag.acl_group_name')
+            ->addOrderBy('ag.acl_group_id');
+
+        /** @var list<array{acl_group_id: int|string, acl_group_name: string}> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        return new Collection(
+            array_map(
+                static fn (array $row): ResourceAccessRule => new ResourceAccessRule(new AccessGroupId((int) $row['acl_group_id']), $row['acl_group_name']),
+                $rows,
+            ),
+            ResourceAccessRule::class,
+        );
+    }
+
+    public function findResourceAccessRuleScope(UserId $userId): AccessScope
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $userIdParameter = $qb->createNamedParameter($userId->value, ParameterType::INTEGER);
+        $qb->select('ag.acl_group_id')
+            ->from('acl_groups', 'ag')
+            ->where('ag.cloud_specific = 1')
+            ->andWhere($qb->expr()->or(
+                'ag.all_contacts = 1',
+                "ag.all_contact_groups = 1 AND EXISTS (
+                    SELECT 1 FROM contactgroup_contact_relation cgcr_all WHERE cgcr_all.contact_contact_id = {$userIdParameter}
+                )",
+                "EXISTS (
+                    SELECT 1 FROM acl_group_contacts_relations agcr
+                    WHERE agcr.acl_group_id = ag.acl_group_id AND agcr.contact_contact_id = {$userIdParameter}
+                )",
+                "EXISTS (
+                    SELECT 1 FROM acl_group_contactgroups_relations agcgr
+                    INNER JOIN contactgroup_contact_relation cgcr ON cgcr.contactgroup_cg_id = agcgr.cg_cg_id
+                    WHERE agcgr.acl_group_id = ag.acl_group_id AND cgcr.contact_contact_id = {$userIdParameter}
+                )",
+            ));
+
+        /** @var list<int|string> $ids */
+        $ids = $qb->executeQuery()->fetchFirstColumn();
+
+        return AccessScope::restrictedTo(AccessGroupId::class, new Collection(
+            array_map(static fn (int|string $id): AccessGroupId => new AccessGroupId((int) $id), $ids),
+            AccessGroupId::class,
+        ));
+    }
+
+    public function findExistingRuleIds(Collection $ids): Collection
+    {
+        $idValues = array_values(array_map(static fn (AccessGroupId $id): int => $id->value, $ids->toArray()));
+        if ($idValues === []) {
+            return new Collection([], AccessGroupId::class);
+        }
+
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('ag.acl_group_id')
+            ->from('acl_groups', 'ag')
+            ->where('ag.cloud_specific = 1')
+            ->andWhere($qb->expr()->in('ag.acl_group_id', $qb->createNamedParameter($idValues, ArrayParameterType::INTEGER)))
+            ->orderBy('ag.acl_group_id');
+
+        /** @var list<int|string> $existingIds */
+        $existingIds = $qb->executeQuery()->fetchFirstColumn();
+
+        return new Collection(
+            array_map(static fn (int|string $id): AccessGroupId => new AccessGroupId((int) $id), $existingIds),
+            AccessGroupId::class,
+        );
+    }
+
+    public function grantServiceGroupAccess(ServiceGroupId $serviceGroupId, Collection $accessGroupIds): int
+    {
+        $groupIds = array_values(array_map(static fn (AccessGroupId $id): int => $id->value, $accessGroupIds->toArray()));
+        if ($groupIds === []) {
+            return 0;
+        }
+
+        $granted = (int) $this->connection->executeStatement(
+            "INSERT INTO acl_resources_sg_relations (acl_res_id, sg_id)
+                SELECT DISTINCT ar.acl_res_id, :serviceGroupId
+                FROM acl_resources ar
+                INNER JOIN acl_res_group_relations argr ON argr.acl_res_id = ar.acl_res_id
+                WHERE ar.acl_res_activate = '1' AND argr.acl_group_id IN (:groupIds)",
+            ['serviceGroupId' => $serviceGroupId->value, 'groupIds' => $groupIds],
+            ['serviceGroupId' => ParameterType::INTEGER, 'groupIds' => ArrayParameterType::INTEGER],
+        );
+
+        // Another Access Group may share a resource: flagging the resources, not only the given groups, has centAcl
+        // recompute every group that uses them.
+        $qb = $this->connection->createQueryBuilder();
+        $holders = $this->connection->createQueryBuilder()
+            ->select('arsr.acl_res_id')
+            ->from('acl_resources_sg_relations', 'arsr')
+            ->where($qb->expr()->eq('arsr.sg_id', $qb->createNamedParameter($serviceGroupId->value, ParameterType::INTEGER)));
+        $qb->update('acl_resources')
+            ->set('changed', '1')
+            ->where($qb->expr()->in('acl_res_id', $holders->getSQL()))
+            ->executeStatement();
+
+        return $granted;
     }
 
     /**

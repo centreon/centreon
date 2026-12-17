@@ -25,3 +25,7 @@ A migrated spec keeps **every `it()`, with the same name, in the same `describe`
 ## When to Amend
 
 - No Cypress spec remains in `packages/ui`; the record is then history.
+
+## Relates to
+
+- [MIGRATING_FROM_CYPRESS.md — The rules that keep a migration honest](../../../test-setup/MIGRATING_FROM_CYPRESS.md#the-rules-that-keep-a-migration-honest)

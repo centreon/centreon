@@ -86,7 +86,6 @@ class CentreonService extends CentreonObject
     public const ORDER_SVCTPL = 2;
     public const NB_UPDATE_PARAMS = 4;
     public const UNKNOWN_NOTIFICATION_OPTIONS = 'Invalid notifications options';
-    public const INVALID_GEO_COORDS = 'Invalid geo coords';
 
     /** @var string[] */
     public static $aDepends = ['CMD', 'TP', 'TRAP', 'HOST', 'STPL'];
@@ -824,9 +823,7 @@ class CentreonService extends CentreonObject
             case 'flap_detection_options':
                 break;
             case 'geo_coords':
-                if (! CentreonUtils::validateGeoCoords($params[3])) {
-                    throw new CentreonClapiException(self::INVALID_GEO_COORDS);
-                }
+                $params[3] = CentreonUtils::normalizeGeoCoords($params[3]);
                 break;
             case 'template':
                 $params[2] = 'service_template_model_stm_id';

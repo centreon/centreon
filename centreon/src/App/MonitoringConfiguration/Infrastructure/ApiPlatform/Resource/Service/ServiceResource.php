@@ -33,11 +33,14 @@ use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
 use ApiPlatform\OpenApi\Model;
 use App\MonitoringConfiguration\Domain\Security\HostPermissionEnum;
+use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\CreateServiceProcessor;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\DeleteServiceProcessor;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\DeployHostServicesProcessor;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\DuplicateServiceProcessor;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\GetServiceProvider;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\ListServicesChoicesProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\ListServicesProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\PatchServiceProcessor;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\PutServiceProcessor;
@@ -243,6 +246,41 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\PutServ
             security: "is_granted('" . ServicePermissionEnum::CanReadAndWrite->value . "')",
             securityMessage: 'You are not allowed to delete services',
         ),
+        new Post(
+            uriTemplate: '/configuration/services/{id}/_duplicate',
+            requirements: ['id' => '[1-9]\d*'],
+            read: false,
+            deserialize: false,
+            validate: false,
+            input: false,
+            output: false,
+            status: 204,
+            processor: DuplicateServiceProcessor::class,
+            openapi: new Model\Operation(
+                summary: 'Duplicate a service',
+                description: 'Duplicates a single service on its host. The copy takes the source name with the first '
+                    . 'free "_<n>" suffix among the services of that host. Unitary, not a bulk operation.',
+                responses: [
+                    204 => new Model\Response('Service duplicated'),
+                    403 => new Model\Response('You are not allowed to duplicate services, or the license no longer '
+                        . 'allows the service template'),
+                    404 => new Model\Response('Service not found'),
+                    409 => new Model\Response('Every generated name is already used by a service on the host'),
+                    422 => new Model\Response(
+                        'The generated service name would exceed the maximum length',
+                        new \ArrayObject([
+                            'application/json' => ['schema' => [
+                                'type' => 'object',
+                                'properties' => ['code' => ['type' => 'integer'], 'message' => ['type' => 'string']],
+                            ]],
+                        ]),
+                    ),
+                    502 => new Model\Response('The vault could not be reached'),
+                ],
+            ),
+            security: "is_granted('" . ServicePermissionEnum::CanReadAndWrite->value . "')",
+            securityMessage: 'You are not allowed to duplicate services',
+        ),
         new Patch(
             uriTemplate: '/configuration/services/{id}',
             // Positive integers only, as on the item IRI: a non-numeric or zero id is a 404, not a 500.
@@ -278,6 +316,16 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Service\PutServ
             ),
             security: "is_granted('" . ServicePermissionEnum::CanReadAndWrite->value . "')",
             securityMessage: 'You are not allowed to update services',
+        ),
+        // Service group form selector: no stability guarantee.
+        new GetCollection(
+            uriTemplate: '/configuration/service_groups/services',
+            openapi: false,
+            security: 'is_granted("' . ServiceGroupPermissionEnum::CanReadAndWrite->value . '")',
+            securityMessage: 'You are not allowed to access services',
+            itemUriTemplate: '/configuration/services/{id}',
+            output: ServiceChoicesOutput::class,
+            provider: ListServicesChoicesProvider::class,
         ),
     ],
 )]

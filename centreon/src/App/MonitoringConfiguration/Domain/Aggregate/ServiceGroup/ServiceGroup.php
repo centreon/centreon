@@ -23,17 +23,87 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup;
 
+use App\MonitoringConfiguration\Domain\Aggregate\GeoCoordinates;
+use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
 use App\Shared\Domain\Aggregate\AggregateRoot;
+use App\Shared\Domain\Collection;
 
 /**
  * @extends AggregateRoot<ServiceGroupId>
  */
 final class ServiceGroup extends AggregateRoot
 {
+    /**
+     * @param Collection<HostServicePair> $services the regular services on regular hosts
+     * @param Collection<ServiceTemplatePair> $serviceTemplates
+     */
     public function __construct(
         ?ServiceGroupId $id,
         public readonly ServiceGroupName $name,
+        public readonly ?ServiceGroupAlias $alias = null,
+        public readonly ?GeoCoordinates $geoCoordinates = null,
+        public readonly ?ServiceGroupComment $comment = null,
+        public readonly bool $isActivated = true,
+        public readonly Collection $services = new Collection([], HostServicePair::class),
+        public readonly Collection $serviceTemplates = new Collection([], ServiceTemplatePair::class),
     ) {
         parent::__construct($id);
+    }
+
+    /**
+     * A new group, without id until it is stored. A pair given twice is kept once, at its first position.
+     *
+     * @param Collection<HostServicePair> $services
+     * @param Collection<ServiceTemplatePair> $serviceTemplates
+     */
+    public static function create(
+        ServiceGroupName $name,
+        ServiceGroupAlias $alias,
+        ?GeoCoordinates $geoCoordinates = null,
+        ?ServiceGroupComment $comment = null,
+        bool $isActivated = true,
+        Collection $services = new Collection([], HostServicePair::class),
+        Collection $serviceTemplates = new Collection([], ServiceTemplatePair::class),
+    ): self {
+        return new self(
+            id: null,
+            name: $name,
+            alias: $alias,
+            geoCoordinates: $geoCoordinates,
+            comment: $comment,
+            isActivated: $isActivated,
+            services: self::distinctServices($services),
+            serviceTemplates: self::distinctServiceTemplates($serviceTemplates),
+        );
+    }
+
+    /**
+     * @param Collection<HostServicePair> $services
+     *
+     * @return Collection<HostServicePair>
+     */
+    private static function distinctServices(Collection $services): Collection
+    {
+        $distinct = [];
+        foreach ($services as $pair) {
+            $distinct[$pair->hostId->value . '-' . $pair->serviceId->value] ??= $pair;
+        }
+
+        return new Collection(array_values($distinct), HostServicePair::class);
+    }
+
+    /**
+     * @param Collection<ServiceTemplatePair> $serviceTemplates
+     *
+     * @return Collection<ServiceTemplatePair>
+     */
+    private static function distinctServiceTemplates(Collection $serviceTemplates): Collection
+    {
+        $distinct = [];
+        foreach ($serviceTemplates as $pair) {
+            $distinct[$pair->hostTemplateId->value . '-' . $pair->serviceTemplateId->value] ??= $pair;
+        }
+
+        return new Collection(array_values($distinct), ServiceTemplatePair::class);
     }
 }

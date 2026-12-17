@@ -42,7 +42,8 @@ interface HostTemplateRepository
 
     /**
      * Every requested id's name, for bulk display purposes (e.g. a sibling aggregate that only
-     * references a host template by id). An id absent from the result no longer exists.
+     * references a host template by id), exactly as stored. An id absent from the result no longer exists, or is
+     * a host template without a name.
      *
      * @param Collection<HostTemplateId> $ids
      *

@@ -37,6 +37,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceSeverity\ServiceSeverityId;
 use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\AccessScope;
+use App\Security\Domain\Aggregate\ResourceAccessRule;
 use App\Security\Domain\Aggregate\UserId;
 use App\Shared\Domain\Aggregate\AclScopedInterface;
 use App\Shared\Domain\Aggregate\AggregateRoot;
@@ -218,4 +219,40 @@ interface ResourceAccessRepository
      * @return AccessScope<AccessGroupId>
      */
     public function findServiceAccessGroupScope(UserId $userId): AccessScope;
+
+    /**
+     * The resource access rules giving access to a service group: the Cloud Access Groups linked to an ACL resource
+     * that holds the group or grants all service groups, active or not, ordered by name. A rule without a name is left out.
+     *
+     * @return Collection<ResourceAccessRule>
+     */
+    public function findRulesByServiceGroup(ServiceGroupId $serviceGroupId): Collection;
+
+    /**
+     * The resource access rules the user is a member of: those applying to all contacts, those applying to all
+     * contact groups when the user belongs to one, and those listing the user or one of their contact groups,
+     * active or not.
+     *
+     * @return AccessScope<AccessGroupId>
+     */
+    public function findResourceAccessRuleScope(UserId $userId): AccessScope;
+
+    /**
+     * Those of the given ids that are resource access rules, active or not.
+     *
+     * @param Collection<AccessGroupId> $ids
+     *
+     * @return Collection<AccessGroupId>
+     */
+    public function findExistingRuleIds(Collection $ids): Collection;
+
+    /**
+     * Adds the service group to every active ACL resource of the given Access Groups and flags these resources, so
+     * the members of every Access Group using them see it once the `centAcl` cron recomputes them.
+     *
+     * @param Collection<AccessGroupId> $accessGroupIds
+     *
+     * @return int the number of ACL resources the group joined
+     */
+    public function grantServiceGroupAccess(ServiceGroupId $serviceGroupId, Collection $accessGroupIds): int;
 }

@@ -969,12 +969,12 @@ final class UpdateServiceCommandHandlerTest extends KernelTestCase
     }
 
     /**
-     * A change limited to what the log leaves out is written, its side effects run, but it writes no line.
+     * A change limited to the contacts, the relations or the macros is written and logged.
      *
      * @param \Closure(self): UpdateServiceCommand $command
      */
-    #[DataProvider('unloggedChangeProvider')]
-    public function testAnUnloggedChangeWritesNoLine(\Closure $command): void
+    #[DataProvider('relationOrMacroChangeProvider')]
+    public function testARelationMacroOrContactChangeIsLogged(\Closure $command): void
     {
         $this->seedEveryReference();
 
@@ -983,13 +983,13 @@ final class UpdateServiceCommandHandlerTest extends KernelTestCase
         self::assertCount(1, $this->serviceRepository->updatedServices);
         $events = $this->eventBus->getDispatchedEvents(ServiceUpdated::class);
         self::assertCount(1, $events);
-        self::assertFalse($events[0]->loggable);
+        self::assertTrue($events[0]->loggable);
     }
 
     /**
      * @return iterable<string, array{\Closure(self): UpdateServiceCommand}>
      */
-    public static function unloggedChangeProvider(): iterable
+    public static function relationOrMacroChangeProvider(): iterable
     {
         yield 'contacts' => [static fn (self $test): UpdateServiceCommand => $test->command(notifications: $test->notifications(contactIds: [31, 32]))];
 
@@ -1102,8 +1102,8 @@ final class UpdateServiceCommandHandlerTest extends KernelTestCase
     }
 
     /**
-     * A password rewritten under the same key keeps the same reference: it is still a change, written and
-     * notified (not logged: macros are not).
+     * A password rewritten under the same key keeps the same reference: it is still a change, written, notified
+     * and logged, like the SNMP community of a host.
      */
     public function testARewrittenPasswordIsAChange(): void
     {
@@ -1116,7 +1116,7 @@ final class UpdateServiceCommandHandlerTest extends KernelTestCase
         self::assertCount(1, $this->serviceRepository->updatedServices);
         $events = $this->eventBus->getDispatchedEvents(ServiceUpdated::class);
         self::assertCount(1, $events);
-        self::assertFalse($events[0]->loggable);
+        self::assertTrue($events[0]->loggable);
     }
 
     /**

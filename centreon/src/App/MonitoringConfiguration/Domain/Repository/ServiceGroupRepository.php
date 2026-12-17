@@ -23,17 +23,20 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Repository;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceGroupCriteria;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\Collection;
 
 interface ServiceGroupRepository
 {
     /**
-     * Service groups, disabled ones included, ordered by id. Only the service groups
-     * the criteria's access scope allows are listed.
+     * Service groups, disabled ones included, in the criteria's sort order, then by id. Only the service groups
+     * the criteria's access scope allows are listed. Partially hydrated: their services and service templates are
+     * left empty.
      *
      * @return \IteratorAggregate<int, ServiceGroup>&\Countable
      */
@@ -48,4 +51,30 @@ interface ServiceGroupRepository
      * @return Collection<ServiceGroupName> indexed by service group id
      */
     public function findNamesByIds(Collection $ids): Collection;
+
+    /**
+     * Disabled groups included; null when the id is unknown, the group has no name, or the actor's scope does not
+     * allow it. Its services are its rows linking a regular service on a regular host, its service templates the rows
+     * linking a service template on a host template: the other rows of the group are left out.
+     */
+    public function findOne(ServiceGroupId $id, ActingUser $actor): ?ServiceGroup;
+
+    /**
+     * Whether a service group already has this name, compared with the column's collation.
+     */
+    public function isNameUsed(ServiceGroupName $name): bool;
+
+    /**
+     * Persists a new group with its service and service template rows, and gives it its id.
+     */
+    public function add(ServiceGroup $serviceGroup): void;
+
+    /**
+     * The pollers whose configuration holds the group, none while it is disabled: those of the enabled hosts that carry
+     * its enabled services or the enabled services inheriting its enabled service templates, directly or through an
+     * enabled host group they belong to.
+     *
+     * @return Collection<PollerId>
+     */
+    public function findPollerIdsToFlag(ServiceGroupId $id): Collection;
 }

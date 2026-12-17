@@ -46,20 +46,15 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout sources
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
       - name: Authenticate with Xray API
         id: generate-xray-token
-        uses: ./.github/actions/xray-api-auth
+        uses: centreon/github-actions/xray/auth@xray/v1
         with:
           client_id: ${{ secrets.XRAY_CLIENT_ID }}
           client_secret: ${{ secrets.XRAY_CLIENT_SECRET }}
 
       - name: Enrich tests
-        uses: ./.github/actions/xray-enrich-tests
+        uses: centreon/github-actions/xray/enrich-tests@xray/v1
         with:
           source_type: ${{ inputs.source_type }}
           source_value: ${{ inputs.source_value }}

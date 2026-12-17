@@ -40,6 +40,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Host\HostAddress;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
 use App\MonitoringConfiguration\Domain\Aggregate\HostAlias;
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostMacro;
 use App\MonitoringConfiguration\Domain\Aggregate\HostMacroName;
@@ -117,6 +118,12 @@ final class HostActivityLogFactoryTest extends TestCase
             'host_acknowledgement_timeout' => '',
             'command_command_id' => '',
             'command_command_id_arg1' => '',
+            'tpSelect' => '',
+            'host_hgs' => '',
+            'host_hcs' => '',
+            'host_parents' => '',
+            'host_childs' => '',
+            'macroInput' => '',
         ], $activityLog->details);
     }
 
@@ -277,26 +284,77 @@ final class HostActivityLogFactoryTest extends TestCase
             'host_acknowledgement_timeout' => '15',
             'command_command_id' => '10',
             'command_command_id_arg1' => '!-w!80#BR#90',
+            'tpSelect' => '',
+            'host_hgs' => '',
+            'host_hcs' => '',
+            'host_parents' => '',
+            'host_childs' => '',
+            'macroInput' => '',
         ], array_diff_key($details, array_flip(['host_name', 'host_address', 'host_activate'])));
     }
 
-    public function testItDoesNotLogTheMacrosNorTheRelationsOfTheHost(): void
+    public function testItLogsTheRelationsUnderTheKeysOfTheLegacyHostForm(): void
     {
         $host = $this->host(
             null,
-            checkOptions: new CheckOptions(null, macros: [
-                new HostMacro(new HostMacroName('TOKEN'), 'plain-secret', isPassword: true),
-            ]),
-            templateIds: new Collection([new HostTemplateId(3)], HostTemplateId::class),
-            hostGroupIds: new Collection([new HostGroupId(4)], HostGroupId::class),
+            templateIds: new Collection([new HostTemplateId(9), new HostTemplateId(3)], HostTemplateId::class),
+            hostGroupIds: new Collection([new HostGroupId(4), new HostGroupId(2)], HostGroupId::class),
+            categoryIds: new Collection([new HostCategoryId(8), new HostCategoryId(6)], HostCategoryId::class),
+            parentHostIds: new Collection([new HostId(21), new HostId(20)], HostId::class),
+            childHostIds: new Collection([new HostId(31), new HostId(30)], HostId::class),
         );
 
         $details = $this->create(ActionEnum::Add, $host)->details;
 
-        self::assertNotContains('plain-secret', $details);
-        self::assertArrayNotHasKey('host_hgs', $details);
-        self::assertArrayNotHasKey('host_templates', $details);
-        self::assertArrayNotHasKey('host_macros', $details);
+        // The templates keep their order, which sets their precedence; the other relations are sets.
+        self::assertSame('9,3', $details['tpSelect']);
+        self::assertSame('2,4', $details['host_hgs']);
+        self::assertSame('6,8', $details['host_hcs']);
+        self::assertSame('20,21', $details['host_parents']);
+        self::assertSame('30,31', $details['host_childs']);
+    }
+
+    /**
+     * The names under the key of the legacy host form, each value under its own key so that the Logs page shows
+     * its before/after.
+     */
+    public function testItLogsTheMacroNamesTogetherAndEachValueUnderItsOwnKey(): void
+    {
+        $host = $this->host(
+            null,
+            checkOptions: new CheckOptions(null, macros: [
+                new HostMacro(new HostMacroName('PORT'), '22', isPassword: false),
+                new HostMacro(new HostMacroName('TOKEN'), 'plain-secret', isPassword: true),
+                new HostMacro(new HostMacroName('OS'), 'linux', isPassword: false),
+                new HostMacro(new HostMacroName('APIKEY'), 'other-secret', isPassword: true),
+            ]),
+        );
+
+        $details = $this->create(ActionEnum::Add, $host)->details;
+
+        // A placeholder stands in for each password, so nothing is left to mask.
+        self::assertSame(
+            ['macroInput' => 'APIKEY,OS,PORT,TOKEN', 'macro_APIKEY' => '******', 'macro_OS' => 'linux', 'macro_PORT' => '22', 'macro_TOKEN' => '******'],
+            array_filter($details, static fn (string $key): bool => str_starts_with($key, 'macro'), ARRAY_FILTER_USE_KEY),
+        );
+    }
+
+    /**
+     * A vaulted password is replaced like any other: neither its `secret::` reference nor a hash of it is logged.
+     */
+    public function testItLogsNothingOfTheVaultReferenceOfAPassword(): void
+    {
+        $reference = 'secret::vault::monitoring/hosts/host-uuid::_HOSTTOKEN';
+        $host = $this->host(
+            null,
+            checkOptions: new CheckOptions(null, macros: [
+                new HostMacro(new HostMacroName('TOKEN'), $reference, isPassword: true),
+            ]),
+        );
+
+        $details = $this->create(ActionEnum::Add, $host)->details;
+
+        self::assertSame('******', $details['macro_TOKEN']);
     }
 
     /**
@@ -362,6 +420,9 @@ final class HostActivityLogFactoryTest extends TestCase
     /**
      * @param ?Collection<HostTemplateId> $templateIds
      * @param ?Collection<HostGroupId> $hostGroupIds
+     * @param ?Collection<HostCategoryId> $categoryIds
+     * @param ?Collection<HostId> $parentHostIds
+     * @param ?Collection<HostId> $childHostIds
      */
     private function host(
         ?Notifications $notifications,
@@ -376,6 +437,9 @@ final class HostActivityLogFactoryTest extends TestCase
         CheckOptions $checkOptions = new CheckOptions(null),
         ?Collection $templateIds = null,
         ?Collection $hostGroupIds = null,
+        ?Collection $categoryIds = null,
+        ?Collection $parentHostIds = null,
+        ?Collection $childHostIds = null,
     ): Host {
         $host = new Host(
             id: null,
@@ -386,6 +450,9 @@ final class HostActivityLogFactoryTest extends TestCase
             pollerId: new PollerId(1),
             templateIds: $templateIds ?? new Collection([], HostTemplateId::class),
             hostGroupIds: $hostGroupIds ?? new Collection([], HostGroupId::class),
+            categoryIds: $categoryIds ?? new Collection([], HostCategoryId::class),
+            parentHostIds: $parentHostIds ?? new Collection([], HostId::class),
+            childHostIds: $childHostIds ?? new Collection([], HostId::class),
             snmpVersion: $snmpVersion,
             snmpCommunity: $snmpCommunity,
             timezoneId: $timezoneId,
