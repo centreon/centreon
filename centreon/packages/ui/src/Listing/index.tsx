@@ -137,6 +137,9 @@ export interface Props<TRow> {
   viewerModeConfiguration?: ViewerModeConfiguration;
   widthToMoveTablePagination?: number;
   isActionBarVisible?: boolean;
+  // never squeeze the actions: the pagination wraps below them when they are
+  // too wide to share the row
+  wrapPaginationBelowActions?: boolean;
   labelNoResultFound?: string | JSX.Element;
 }
 
@@ -199,7 +202,8 @@ const Listing = <
   labelNoResultFound = defaultLabelNoResultFound,
   approximateTotalRows = false,
   onApproximateCountClick,
-  isApproximateCountLoading = false
+  isApproximateCountLoading = false,
+  wrapPaginationBelowActions = false
 }: Props<TRow>): JSX.Element => {
   const currentVisibleColumns = getVisibleColumns({
     columnConfiguration,
@@ -561,6 +565,7 @@ const Listing = <
               totalRows={totalRows}
               viewerModeConfiguration={viewerModeConfiguration}
               widthToMoveTablePagination={widthToMoveTablePagination}
+              wrapPaginationBelowActions={wrapPaginationBelowActions}
             />
           </div>
         )}
