@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Dbal;
 
+use App\ActivityLogging\Domain\Security\ActivityLogPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\AgentConfigurationPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\CommandPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ConnectorPermissionEnum;
@@ -102,6 +103,8 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_MONITORING_PERFORMANCES_CURVES_RW' => GraphCurvePermissionEnum::CanReadAndWrite->value,
         'ROLE_MONITORING_PERFORMANCES_TEMPLATES_R' => GraphTemplatePermissionEnum::CanRead->value,
         'ROLE_MONITORING_PERFORMANCES_TEMPLATES_RW' => GraphTemplatePermissionEnum::CanReadAndWrite->value,
+        'ROLE_ADMINISTRATION_LOGS_R' => ActivityLogPermissionEnum::CanRead->value,
+        'ROLE_ADMINISTRATION_LOGS_RW' => ActivityLogPermissionEnum::CanRead->value,
     ];
 
     /**

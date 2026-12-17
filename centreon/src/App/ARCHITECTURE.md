@@ -48,13 +48,16 @@ Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastr
 - [Permissions](../../doc/php/guide/permissions.md): implementing and checking permissions, from Domain to Infrastructure.
 - [Logging](../../doc/php/guide/logging.md): which logger, channel and level; secrets.
 - [Logging pipeline](../../doc/php/guide/logging-pipeline.md): bus middleware, processors, masking.
+- [Testing](../../doc/php/guide/testing.md): framework, placement, doubles, which test proves what.
 
 ## Tests
 
-| Suite       | Path                                        | Command                                       |
-| ----------- | ------------------------------------------- | --------------------------------------------- |
-| Unit        | `tests/php/App/` except `*/Infrastructure/` | `composer test:new`                           |
-| Integration | `tests/php/App/*/Infrastructure/`           | `composer test:new:integration` (needs MySQL) |
+| Suite       | Path                                        | Command                                      |
+| ----------- | ------------------------------------------- | -------------------------------------------- |
+| Unit        | `tests/php/App/` except `*/Infrastructure/` | `composer test:new`                          |
+| Integration | `tests/php/App/*/Infrastructure/`           | `composer test:new:integration` (needs a DB) |
+
+Run: [`tests/php/README.md`](../../tests/php/README.md). Write: [testing guide](../../doc/php/guide/testing.md).
 
 ## Checks
 
