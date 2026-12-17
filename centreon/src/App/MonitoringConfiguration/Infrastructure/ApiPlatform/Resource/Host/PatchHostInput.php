@@ -193,8 +193,11 @@ final readonly class PatchHostInput
         #[IdList]
         public array $childHostIdsToRemove = [],
 
-        #[ApiProperty(description: 'Creates, once the host is saved, the services of the templates it has. Not stored.')]
+        #[ApiProperty(description: 'Creates, once the host is saved, the services of the templates it has. Not stored. Not available on a Cloud platform, where they are created whenever the templates are sent.')]
         #[NotNullWhenProvided]
+        #[WhenPlatform(forCloud: true, constraints: [
+            new Assert\IsNull(message: 'This field is not available on a Cloud platform.'),
+        ])]
         public ?bool $createServicesLinkedToTemplates = null,
 
         #[NotNullWhenProvided]

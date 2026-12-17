@@ -24,10 +24,12 @@ declare(strict_types=1);
 namespace Tests\App\Security\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
+use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\ResourceAccessRule;
 use App\Security\Domain\Aggregate\UserId;
 use App\Security\Infrastructure\Dbal\DbalAccessGroupRepository;
 use App\Security\Infrastructure\Dbal\DbalResourceAccessRepository;
+use App\Shared\Domain\Collection;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
@@ -152,6 +154,26 @@ final class DbalResourceAccessRepositoryRulesTest extends KernelTestCase
             [$allContactGroupsRuleId],
             $this->repository->findResourceAccessRuleScope(new UserId($userId))->allowedIdValues(),
         );
+    }
+
+    public function testTheExistingRuleIdsAreTheCloudAccessGroupsAmongThemActiveOrNot(): void
+    {
+        $activeRuleId = $this->insertRule("active-{$this->tag}");
+        $inactiveRuleId = $this->insertRule("inactive-{$this->tag}", activated: false);
+        $onPremiseGroupId = $this->insertRule("on-premise-{$this->tag}", cloudSpecific: false);
+        $unknownId = $activeRuleId + $inactiveRuleId + $onPremiseGroupId;
+
+        $ids = $this->repository->findExistingRuleIds(new Collection(
+            array_map(static fn (int $id): AccessGroupId => new AccessGroupId($id), [$inactiveRuleId, $onPremiseGroupId, $unknownId, $activeRuleId]),
+            AccessGroupId::class,
+        ));
+
+        self::assertSame([$activeRuleId, $inactiveRuleId], array_map(static fn (AccessGroupId $id): int => $id->value, $ids->toArray()));
+    }
+
+    public function testNoIdHasNoExistingRule(): void
+    {
+        self::assertCount(0, $this->repository->findExistingRuleIds(new Collection([], AccessGroupId::class)));
     }
 
     /**

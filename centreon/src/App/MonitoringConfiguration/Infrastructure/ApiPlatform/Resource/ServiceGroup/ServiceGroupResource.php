@@ -27,9 +27,11 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model;
 use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\CreateServiceGroupProcessor;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\GetServiceGroupProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\ListServiceGroupsChoicesProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\ListServiceGroupsProvider;
@@ -125,6 +127,25 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\Li
                 is_granted("' . ServiceGroupPermissionEnum::CanRead->value . '") or
                 is_granted("' . ServiceGroupPermissionEnum::CanReadAndWrite->value . '")',
             securityMessage: 'You are not allowed to view service groups',
+        ),
+        new Post(
+            uriTemplate: '/configuration/service_groups',
+            itemUriTemplate: '/configuration/service_groups/{id}',
+            input: CreateServiceGroupInput::class,
+            processor: CreateServiceGroupProcessor::class,
+            openapi: new Model\Operation(
+                summary: 'Create a service group',
+                description: 'Answers with the detail of the created group. On a Cloud platform, the group is given to '
+                    . 'the resource access rules through their datasets.',
+                responses: [
+                    401 => new Model\Response('Authentication required'),
+                    403 => new Model\Response('You are not allowed to create service groups'),
+                    409 => new Model\Response('A service group took this name while the request was processed'),
+                    422 => new Model\Response('Invalid value, a name already used, or a reference that does not exist or cannot be used'),
+                ],
+            ),
+            security: 'is_granted("' . ServiceGroupPermissionEnum::CanReadAndWrite->value . '")',
+            securityMessage: 'You are not allowed to create service groups',
         ),
     ],
 )]
