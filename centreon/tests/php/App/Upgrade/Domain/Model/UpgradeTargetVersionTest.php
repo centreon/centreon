@@ -43,6 +43,16 @@ final class UpgradeTargetVersionTest extends TestCase
         yield 'the legacy version while Update-next.php is pending' => ['26.11.0', '26.09.1', true, '26.09.1'];
     }
 
+    public function testTheLegacyScriptsReachTheirLastPendingVersion(): void
+    {
+        self::assertSame('26.10.0', UpgradeTargetVersion::reachedByLegacyScripts('24.10.0', ['26.04.0', '26.10.0']));
+    }
+
+    public function testTheLegacyScriptsKeepTheCurrentVersionWithNothingPending(): void
+    {
+        self::assertSame('24.10.0', UpgradeTargetVersion::reachedByLegacyScripts('24.10.0', []));
+    }
+
     #[DataProvider('provideVersions')]
     public function testResolvesTheVersionReachedByTheUpgrade(string $platformVersion, string $legacyVersion, bool $nextUpdatePending, string $expected): void
     {
