@@ -78,9 +78,13 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
     public function findFiltersByRule(AccessGroupId $ruleId): Collection
     {
         $qb = $this->filtersQuery();
+        // Locked until the command's transaction ends: a filter's resource_ids is rewritten from what was read, and a
+        // concurrent write must wait to read the stored value instead of overwriting it. The rule's foreign key index
+        // keeps the lock to its own filters.
         $qb->where($qb->expr()->eq('df.acl_group_id', $qb->createNamedParameter($ruleId->value, ParameterType::INTEGER)))
             ->orderBy('df.acl_resource_id', 'DESC')
-            ->addOrderBy('df.id');
+            ->addOrderBy('df.id')
+            ->forUpdate();
 
         return $this->filters($qb);
     }
@@ -127,6 +131,8 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
             'all_hosts' => '0',
             'all_hostgroups' => '0',
             'all_servicegroups' => '0',
+            // Not left to the column default, '1' (every image folder) on a fresh install.
+            'all_image_folders' => '0',
             'acl_res_activate' => '1',
             'changed' => 1,
             'cloud_specific' => 1,

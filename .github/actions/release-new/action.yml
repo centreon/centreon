@@ -305,8 +305,9 @@ runs:
         read -r -a NEW_STABLE_TAG_LIST <<< "$NEW_STABLE_TAGS"
         for TAG in "${NEW_STABLE_TAG_LIST[@]}"; do
           if [ -n "$TAG" ]; then
-            echo "Creating GITHUB release with title $TAG for tag $TAG targeting branch $RELEASE_BRANCH."
-            gh release create "$TAG" --target "$RELEASE_BRANCH" --title "$TAG" --verify-tag
+            echo "Creating GITHUB release with title $TAG for existing tag $TAG."
+            # No --target: the tag exists (--verify-tag), and the job token is refused when a target is sent
+            gh release create "$TAG" --title "$TAG" --verify-tag
           else
             echo "::error::Release tag $TAG was empty, could not create github release for $TAG, exiting."
             exit 1
@@ -315,7 +316,6 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
-        RELEASE_BRANCH: ${{ inputs.release_branch }}
 
     - name: Clean release / hotfix branch
       run: |

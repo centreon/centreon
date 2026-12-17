@@ -296,6 +296,31 @@ final class ServiceGroupRulesLinkerTest extends TestCase
         self::assertCount(1, $this->datasets->datasets);
     }
 
+    public function testANewGroupJoinsItsRulesWithoutReadingTheOtherRulesFilters(): void
+    {
+        $datasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_1');
+        $filterId = $this->datasets->seedFilter($datasetId, 'servicegroup', '3');
+
+        (new ServiceGroupRulesLinker($this->datasets, isCloudPlatform: true))->linkNewGroup(
+            new ServiceGroupId(self::GROUP_ID),
+            new Collection([new AccessGroupId(self::RULE_ID), new AccessGroupId(self::RULE_ID)], AccessGroupId::class),
+        );
+
+        self::assertSame(0, $this->datasets->serviceGroupFilterReads);
+        self::assertSame([[$datasetId, self::GROUP_ID]], $this->datasets->serviceGroupLinks);
+        self::assertSame('3,' . self::GROUP_ID, $this->datasets->filters[$filterId]['resourceIds']);
+    }
+
+    public function testOnPremiseANewGroupJoinsNothing(): void
+    {
+        (new ServiceGroupRulesLinker($this->datasets, isCloudPlatform: false))->linkNewGroup(
+            new ServiceGroupId(self::GROUP_ID),
+            new Collection([new AccessGroupId(self::RULE_ID)], AccessGroupId::class),
+        );
+
+        self::assertSame([[], [], []], [$this->datasets->datasets, $this->datasets->filters, $this->datasets->serviceGroupLinks]);
+    }
+
     /**
      * @param list<int> $ruleIds
      */
