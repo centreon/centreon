@@ -12,12 +12,19 @@ import {
   getAdditionalConnectorEndpoint
 } from '../api';
 import { pollersEndpoint } from '../api/endpoints';
+import { columnsAtomKey, filtersAtomKey } from '../utils';
 
 const initialize = (): void => {
   i18next.use(initReactI18next).init({
     lng: 'en',
     resources: {}
   });
+
+  // The dialog state lives in the URL and the filters in localStorage, which
+  // both outlive a test: reset them, so that no test leaks into the next.
+  window.history.pushState({}, '', window.location.pathname);
+  localStorage.removeItem(filtersAtomKey);
+  localStorage.removeItem(columnsAtomKey);
 
   // A fresh store per test, so that no state leaks from one test to the next.
   const store = createStore();
