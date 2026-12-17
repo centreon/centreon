@@ -1,3 +1,15 @@
+export const labelAskAi = 'Ask AI';
+export const labelAskAiPlaceholder =
+  'Describe a filter or ask a question, e.g. why is everything failing?';
+export const labelAskAiApply = 'Apply';
+export const labelAskAiDisclaimer =
+  'AI-generated and may be incorrect. A question may also change the filter.';
+export const labelAiCouldNotTranslate =
+  'AI could not translate this description into a filter';
+export const labelAskAiUnsupported =
+  'Ask AI only helps filter or explain monitored resources';
+export const labelNoResourcesToExplain = 'No resources to explain';
+
 export const labelExplain = 'Explain';
 export const labelAiExplanationOf = 'AI explanation — {{name}}';
 export const labelAiExplanationDisclaimer =

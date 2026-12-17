@@ -10,7 +10,8 @@ import { initReactI18next } from 'react-i18next';
 import {
   aiAlertCorrelationEndpoint,
   aiAvailabilityEndpoint,
-  aiResourceExplanationEndpoint
+  aiResourceExplanationEndpoint,
+  aiResourceFilterEndpoint
 } from '../api/endpoints';
 import {
   correlationResponse,
@@ -23,7 +24,7 @@ interface Availability {
   reason?: string | null;
 }
 
-type AiCall = 'correlateAlerts' | 'explainResource';
+type AiCall = 'correlateAlerts' | 'explainResource' | 'translateFilter';
 
 interface Props {
   availability?: Availability;
@@ -33,6 +34,8 @@ interface Props {
   availabilityDelay?: number;
   // The AI calls that fail, with the status they answer.
   failures?: Partial<Record<AiCall, number>>;
+  // What the resource filter translation answers.
+  filterTranslation?: object;
   // What the AI calls answer, when not the default response.
   responses?: Partial<Record<AiCall, object>>;
 }
@@ -44,6 +47,7 @@ const initialize = (
     availabilityDelay = 0,
     availabilityStatus = 200,
     failures = {},
+    filterTranslation,
     responses = {}
   }: Props = {}
 ): ReturnType<typeof createStore> => {
@@ -85,6 +89,14 @@ const initialize = (
         : getErrorResponse(availabilityStatus),
     statusCode: availabilityStatus
   });
+
+  if (filterTranslation || failures.translateFilter) {
+    interceptAiCall({
+      alias: 'translateFilter',
+      path: `**/api${aiResourceFilterEndpoint}`,
+      response: filterTranslation
+    });
+  }
 
   interceptAiCall({
     alias: 'correlateAlerts',

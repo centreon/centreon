@@ -5,6 +5,22 @@ export interface AiAvailability {
   reason?: AiUnavailableReason | null;
 }
 
+export type TranslateResourceFilterIntent =
+  | 'filter'
+  | 'explain'
+  | 'unsupported';
+
+export type TranslateResourceFilterScope = 'current' | 'query';
+
+export interface TranslateResourceFilterResult {
+  intent: TranslateResourceFilterIntent;
+  query: string;
+  // what the model says an explanation covers: the listing displayed or the
+  // resources of the query. null (or absent) when it said nothing, which
+  // changes nothing: AskAiFilter routes on the query, not on the scope
+  scope?: TranslateResourceFilterScope | null;
+}
+
 export interface ExplainResourceResult {
   explanation: string;
   model: string;

@@ -1,7 +1,8 @@
 import {
   aiAlertCorrelationEndpoint,
   aiAvailabilityEndpoint,
-  aiResourceExplanationEndpoint
+  aiResourceExplanationEndpoint,
+  aiResourceFilterEndpoint
 } from './endpoints';
 
 describe('AI assistance endpoints', () => {
@@ -9,7 +10,8 @@ describe('AI assistance endpoints', () => {
     const urls = [
       aiAlertCorrelationEndpoint,
       aiAvailabilityEndpoint,
-      aiResourceExplanationEndpoint
+      aiResourceExplanationEndpoint,
+      aiResourceFilterEndpoint
     ];
 
     expect(urls.every((url) => url.startsWith('/ai/'))).toBe(true);
