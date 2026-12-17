@@ -23,22 +23,23 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Aggregate\Media;
 
+use App\Shared\Domain\Collection;
 use Webmozart\Assert\Assert;
 
-/**
- * What a synchronization of the media root with the database changed.
- */
 final readonly class MediaSynchronizationSummary
 {
+    public int $filesSkipped;
+
     /**
-     * @param int $filesSkipped files left out because their name, format or content is not a valid image
+     * @param Collection<MediaSkippedFile> $skippedFiles
      */
     public function __construct(
         public int $foldersAdded,
         public int $imagesAdded,
         public int $imagesRemoved,
-        public int $filesSkipped,
+        public Collection $skippedFiles = new Collection([], MediaSkippedFile::class),
     ) {
-        Assert::allGreaterThanEq([$foldersAdded, $imagesAdded, $imagesRemoved, $filesSkipped], 0);
+        Assert::allGreaterThanEq([$foldersAdded, $imagesAdded, $imagesRemoved], 0);
+        $this->filesSkipped = count($skippedFiles);
     }
 }

@@ -54,7 +54,8 @@ final readonly class MediaDirectory
     }
 
     /**
-     * A folder holding media shipped with Centreon: never listed nor changed by the image management.
+     * A folder holding media shipped with Centreon: no user lists, renames or deletes it; only a synchronization
+     * registers its files.
      */
     public function isSystem(): bool
     {

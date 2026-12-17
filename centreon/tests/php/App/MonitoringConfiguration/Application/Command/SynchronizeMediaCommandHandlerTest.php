@@ -30,6 +30,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaSkippedFile;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaSynchronizationSummary;
 use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\MediaRootUnavailableException;
@@ -70,7 +71,7 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
 
         $summary = ($this->handler)(new SynchronizeMediaCommand());
 
-        self::assertEquals(new MediaSynchronizationSummary(0, 0, 0, 0), $summary);
+        self::assertEquals(new MediaSynchronizationSummary(0, 0, 0), $summary);
         self::assertCount(1, $this->mediaRepository->all());
         self::assertSame([], $this->mediaRepository->deleted);
     }
@@ -84,7 +85,7 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
 
         $summary = ($this->handler)(new SynchronizeMediaCommand());
 
-        self::assertEquals(new MediaSynchronizationSummary(foldersAdded: 2, imagesAdded: 2, imagesRemoved: 0, filesSkipped: 0), $summary);
+        self::assertEquals(new MediaSynchronizationSummary(foldersAdded: 2, imagesAdded: 2, imagesRemoved: 0), $summary);
         self::assertSame(['empty', 'icons', 'logos'], $this->folderNames());
         self::assertSame(['icons/ping.svg', 'logos/new.png'], $this->imagePaths());
         $icons = $this->folderRepository->findOneByName(new MediaDirectory('icons'));
@@ -121,7 +122,8 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
 
         $summary = ($this->handler)(new SynchronizeMediaCommand());
 
-        self::assertEquals(new MediaSynchronizationSummary(0, 0, 0, 2), $summary);
+        self::assertSame(2, $summary->filesSkipped);
+        self::assertSame(['my logos/a.png: unsupported_folder_name', 'my logos/b.png: unsupported_folder_name'], self::skipped($summary));
         self::assertSame([], $this->folderNames());
     }
 
@@ -136,6 +138,10 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
 
         self::assertSame(1, $summary->imagesAdded);
         self::assertSame(3, $summary->filesSkipped);
+        self::assertSame(
+            ['logos/my logo.png: unsupported_file_name', 'logos/notes.txt: unsupported_file_name', 'logos/shell.php.png: unsupported_file_name'],
+            self::skipped($summary),
+        );
         self::assertSame(['logos/ok.png'], $this->imagePaths());
     }
 
@@ -147,7 +153,7 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
         $summary = ($this->handler)(new SynchronizeMediaCommand());
 
         self::assertSame(0, $summary->imagesAdded);
-        self::assertSame(1, $summary->filesSkipped);
+        self::assertSame(['logos/fake.png: invalid_content'], self::skipped($summary));
         self::assertSame('<?php echo 1;', $this->storage->files['logos/fake.png']);
         self::assertSame([], $this->imagePaths());
     }
@@ -281,7 +287,8 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
 
         $summary = ($this->handler)(new SynchronizeMediaCommand());
 
-        self::assertEquals(new MediaSynchronizationSummary(0, 1, 0, 1), $summary);
+        self::assertSame([0, 1, 0, 1], [$summary->foldersAdded, $summary->imagesAdded, $summary->imagesRemoved, $summary->filesSkipped]);
+        self::assertSame(['logos/locked.png: unreadable'], self::skipped($summary));
         self::assertSame(['logos/fine.png'], $this->imagePaths());
     }
 
@@ -295,7 +302,7 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
 
         $summary = ($this->handler)(new SynchronizeMediaCommand());
 
-        self::assertSame(1, $summary->filesSkipped);
+        self::assertSame(['logos/huge.png: too_large'], self::skipped($summary));
         self::assertSame([], $this->imagePaths());
     }
 
@@ -308,7 +315,7 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
 
         $summary = ($this->handler)(new SynchronizeMediaCommand());
 
-        self::assertSame(1, $summary->filesSkipped);
+        self::assertSame(['logos/chart.svg: unwritable'], self::skipped($summary));
         self::assertSame([], $this->imagePaths());
     }
 
@@ -336,7 +343,7 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
 
         $summary = ($this->handler)(new SynchronizeMediaCommand());
 
-        self::assertEquals(new MediaSynchronizationSummary(0, 0, 0, 0), $summary);
+        self::assertEquals(new MediaSynchronizationSummary(0, 0, 0), $summary);
     }
 
     public function testAFolderIsMatchedByItsDirectoryWhenItsNameDiffers(): void
@@ -346,7 +353,7 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
 
         $summary = ($this->handler)(new SynchronizeMediaCommand());
 
-        self::assertEquals(new MediaSynchronizationSummary(0, 1, 0, 0), $summary);
+        self::assertEquals(new MediaSynchronizationSummary(0, 1, 0), $summary);
         self::assertSame(['brand_dir/logo.png'], $this->imagePaths());
     }
 
@@ -412,6 +419,17 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
         ($this->handler)(new SynchronizeMediaCommand());
 
         self::assertSame(1, $this->mediaRepository->danglingLinksCleanups);
+    }
+
+    /**
+     * @return list<string> "directory/file: reason" of each file skipped, in the order found
+     */
+    private static function skipped(MediaSynchronizationSummary $summary): array
+    {
+        return array_values(array_map(
+            static fn (MediaSkippedFile $file): string => "{$file->directory}/{$file->filename}: {$file->reason->value}",
+            $summary->skippedFiles->toArray(),
+        ));
     }
 
     /**

@@ -153,7 +153,7 @@ trait MediaQueryTrait
      */
     private static function excludeSystemFolders(QueryBuilder $qb, string $alias): void
     {
-        // Binary comparison: the names match exactly, as AccessScope's system folders do.
+        // binary comparison: as MediaDirectory::isSystem(), the names match exactly
         $qb->andWhere("CAST({$alias}.dir_name AS BINARY) NOT IN (:systemFolderNames)")
             ->andWhere('CAST(' . self::directoryColumn($alias) . ' AS BINARY) NOT IN (:systemFolderNames)')
             ->setParameter('systemFolderNames', MediaDirectory::SYSTEM_NAMES, ArrayParameterType::STRING);

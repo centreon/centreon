@@ -39,10 +39,15 @@ interface MediaFolderRepository
     public function findAll(MediaFolderCriteria $criteria): \IteratorAggregate&\Countable;
 
     /**
-     * The folder, when the actor may manage it: one of their image folders, never a system folder. Read as last
-     * committed and locked until the transaction ends.
+     * The folder, when the actor may manage it: one of their image folders, never a system folder. A plain read,
+     * which never waits for a lock.
      */
     public function findOneInUserFolders(MediaDirectoryId $id, ActingUser $actor): ?MediaFolder;
+
+    /**
+     * As {@see findOneInUserFolders()}, read as last committed and locked until the transaction ends: for a write.
+     */
+    public function findOneInUserFoldersForUpdate(MediaDirectoryId $id, ActingUser $actor): ?MediaFolder;
 
     /**
      * The folder of that name, system folders included, whoever asks. Names are compared as the database

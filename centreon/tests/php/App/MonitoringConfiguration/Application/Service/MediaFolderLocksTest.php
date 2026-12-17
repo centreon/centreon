@@ -67,6 +67,7 @@ final class MediaFolderLocksTest extends TestCase
 
         self::assertSame(40, $media?->id()->value);
         self::assertSame(['read:folder-of:40', 'db:lock-folder:3', 'db:lock-folder:7', 'read:media:40'], $this->journal->entries);
+        self::assertSame([40], $this->media->lockingReads, 'The image is read for an update.');
     }
 
     public function testAnUnknownImageLocksNothing(): void

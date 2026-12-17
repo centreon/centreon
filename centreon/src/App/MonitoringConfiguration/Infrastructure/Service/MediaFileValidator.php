@@ -36,9 +36,7 @@ use enshrined\svgSanitize\Sanitizer;
 final readonly class MediaFileValidator implements MediaFileValidatorInterface
 {
     /**
-     * GD decodes into a truecolor image of about 4 bytes per pixel: 16 million pixels take some 64 MB, which fits
-     * the 256 MB memory limit of the web server with room for the request itself. No icon or picture of the
-     * platform needs more.
+     * GD decodes about 4 bytes per pixel: 16 million pixels take some 64 MB, within a PHP memory_limit of 256 MB.
      */
     public const MAX_PIXELS = 16_000_000;
 

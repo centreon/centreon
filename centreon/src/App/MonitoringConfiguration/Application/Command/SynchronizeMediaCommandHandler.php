@@ -28,6 +28,8 @@ use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryStateEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaFileInfo;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaSkippedFile;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaSkipReasonEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaSynchronizationSummary;
 use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\InvalidMediaFileException;
@@ -40,22 +42,13 @@ use App\MonitoringConfiguration\Domain\Repository\MediaRepository;
 use App\MonitoringConfiguration\Domain\Service\MediaFileStorageInterface;
 use App\MonitoringConfiguration\Domain\Service\MediaFileValidatorInterface;
 use App\Shared\Application\Command\AsCommandHandler;
+use App\Shared\Domain\Collection;
 use Webmozart\Assert\Assert;
 
 /**
- * Never empties the catalogue by mistake: a media root that cannot be read, or that holds no folder at all (an
- * unmounted disk), stops the synchronization before anything is removed, and an image is forgotten only when its
- * own file is checked missing, a symbolic link counting as present.
- *
- * A file found on disk is registered only when an upload would have accepted it: a safe name, a size within the
- * limit and a valid image content. Any other file, or one that cannot be read, is left on disk, unregistered, and
- * counted as skipped. An SVG image is sanitized in place before it is registered, except in a system folder: its
- * files belong to the packages of Centreon and its modules, which would see them altered, and the web server serves
- * them as they are whether they are registered or not; they are registered without being rewritten. The sanitizer
- * also reformats a clean image, so "already clean" cannot be told from its output.
- *
- * Adding a folder and its images in one command changes two aggregates (ADR-0014): an image cannot be registered
- * before its folder exists, and the summary must tell what one run did.
+ * An unreadable or empty media root stops the run before anything is removed. A file is registered only when an
+ * upload would accept it, an SVG of a user folder sanitized in place first; any other is left on disk and reported
+ * with its reason. Adds folders and images in one command (php ADR-0014): an image needs its folder first.
  */
 #[AsCommandHandler]
 final readonly class SynchronizeMediaCommandHandler
@@ -101,12 +94,14 @@ final readonly class SynchronizeMediaCommandHandler
         }
         $foldersAdded = 0;
         $imagesAdded = 0;
-        $filesSkipped = 0;
+        $skipped = new Collection([], MediaSkippedFile::class);
         foreach ($found as $directoryName => $filenames) {
             // a directory named with digits only comes back as an integer key
             $directoryName = (string) $directoryName;
             if (preg_match(MediaDirectory::PATTERN, $directoryName) !== 1 || mb_strlen($directoryName) > MediaDirectory::MAX_LENGTH) {
-                $filesSkipped += count($filenames);
+                foreach ($filenames as $filename) {
+                    $skipped->add(new MediaSkippedFile($directoryName, $filename, MediaSkipReasonEnum::UnsupportedFolderName));
+                }
 
                 continue;
             }
@@ -123,37 +118,40 @@ final readonly class SynchronizeMediaCommandHandler
                     continue;
                 }
 
-                if ($this->register($folders[$directoryName], $filename)) {
-                    $imagesAdded++;
+                $reason = $this->register($folders[$directoryName], $filename);
+                if ($reason instanceof MediaSkipReasonEnum) {
+                    $skipped->add(new MediaSkippedFile($directoryName, $filename, $reason));
                 } else {
-                    $filesSkipped++;
+                    $imagesAdded++;
                 }
             }
         }
 
         $this->mediaRepository->deleteDanglingFolderLinks();
 
-        return new MediaSynchronizationSummary($foldersAdded, $imagesAdded, $imagesRemoved, $filesSkipped);
+        return new MediaSynchronizationSummary($foldersAdded, $imagesAdded, $imagesRemoved, $skipped);
     }
 
     /**
-     * Gone only when its directory is gone, or when its directory can be read and its file is missing. A directory
-     * that cannot be read, or a link that may stand for a disk not mounted yet, tells nothing of its files, and a
-     * name legacy stored with a path cannot be checked.
+     * Gone when its directory is missing, or readable without its file. An unreadable or linked directory, or a
+     * name legacy stored with a path, tells nothing.
      */
     private function isGone(Media $media, MediaDirectoryStateEnum $directoryState): bool
     {
         return match ($directoryState) {
             MediaDirectoryStateEnum::Missing => true,
-            MediaDirectoryStateEnum::Unreadable, MediaDirectoryStateEnum::Link => false,
+            MediaDirectoryStateEnum::Unreadable, MediaDirectoryStateEnum::Link, MediaDirectoryStateEnum::BrokenLink => false,
             MediaDirectoryStateEnum::Readable => $media->name->isPlainFileName() && ! $this->storage->exists($media->directory, $media->name),
         };
     }
 
-    private function register(MediaFolder $folder, string $filename): bool
+    /**
+     * @return MediaSkipReasonEnum|null why the file is left out, null once registered
+     */
+    private function register(MediaFolder $folder, string $filename): ?MediaSkipReasonEnum
     {
         if (! MediaName::isSafe($filename)) {
-            return false;
+            return MediaSkipReasonEnum::UnsupportedFileName;
         }
 
         $name = new MediaName($filename);
@@ -161,22 +159,37 @@ final readonly class SynchronizeMediaCommandHandler
         Assert::notNull($extension);
 
         $fileInfo = $this->storage->findFileInfo($folder->directory, $name);
-        if (! $fileInfo instanceof MediaFileInfo || $fileInfo->size > Media::MAX_FILE_SIZE) {
-            return false;
+        if (! $fileInfo instanceof MediaFileInfo) {
+            return MediaSkipReasonEnum::Unreadable;
+        }
+
+        if ($fileInfo->size > Media::MAX_FILE_SIZE) {
+            return MediaSkipReasonEnum::TooLarge;
         }
 
         try {
             $content = $this->storage->read($folder->directory, $name);
+        } catch (MediaStorageFailedException) {
+            return MediaSkipReasonEnum::Unreadable;
+        }
+
+        try {
             $validContent = $this->validator->validateContent($content, $extension);
-            if ($validContent !== $content && ! $folder->isSystem()) {
+        } catch (InvalidMediaFileException) {
+            return MediaSkipReasonEnum::InvalidContent;
+        }
+
+        // a system folder's files belong to the packages, served as they are: registered, never rewritten
+        if ($validContent !== $content && ! $folder->isSystem()) {
+            try {
                 $this->storage->write($folder->directory, $name, $validContent);
+            } catch (MediaStorageFailedException) {
+                return MediaSkipReasonEnum::Unwritable;
             }
-        } catch (InvalidMediaFileException|MediaStorageFailedException) {
-            return false;
         }
 
         $this->mediaRepository->add(new Media(null, $name, $folder->directory, $folder->id(), null, $folder->name));
 
-        return true;
+        return null;
     }
 }

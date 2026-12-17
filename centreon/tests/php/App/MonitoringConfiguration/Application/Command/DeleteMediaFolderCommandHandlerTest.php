@@ -140,6 +140,7 @@ final class DeleteMediaFolderCommandHandlerTest extends TestCase
         ($this->handler)(new DeleteMediaFolderCommand(new MediaDirectoryId(3), TestActingUsers::unrestricted()));
 
         self::assertSame(['db:lock-folder:3', 'read:folder:3'], array_slice($this->journal->entries, 0, 2));
+        self::assertSame([3], $this->folderRepository->lockingReads, 'The folder is read for an update.');
         self::assertSame(['db:delete-folder:3', 'disk:deleteDirectory:logos'], array_slice($this->journal->entries, -2));
     }
 

@@ -121,14 +121,63 @@ $moveImagesMenu = function () use ($pearDB, &$errorMessage, $version): void {
         ->from('topology')
         ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
         ->getQuery();
+    $urlOfTargetPage = $pearDB->fetchOne($findUrlOfPage, QueryParameters::create([QueryParameter::int('page', 511)]));
+    $formerPageExists = $pearDB->fetchOne($findUrlOfPage, QueryParameters::create([QueryParameter::int('page', 50102)])) !== false;
 
     // Two rows sharing a page would break the menu and its access rights: stop rather than guess.
-    $urlOfTargetPage = $pearDB->fetchOne($findUrlOfPage, QueryParameters::create([QueryParameter::int('page', 511)]));
     if ($urlOfTargetPage !== false && $urlOfTargetPage !== '/administration/images') {
         throw new RuntimeException('The menu page 511 is already used by another menu: the Images menu cannot be moved');
     }
 
-    $movedCount = $pearDB->update(
+    if ($urlOfTargetPage !== false && $formerPageExists) {
+        throw new RuntimeException(
+            'Both the former Images menu (page 50102) and Administration > Images (page 511) exist: delete one of them, then upgrade again'
+        );
+    }
+
+    if ($urlOfTargetPage !== false) {
+        LoggerUpgrade::create()->info($version, 'The Images menu is already in Administration > Images');
+
+        return;
+    }
+
+    if (! $formerPageExists) {
+        $pearDB->insert(
+            $pearDB->createQueryBuilder()
+                ->insert('topology')
+                ->values([
+                    'topology_name' => ':name',
+                    'topology_parent' => ':parent',
+                    'topology_page' => ':page',
+                    'topology_order' => ':order',
+                    'topology_group' => ':group',
+                    'topology_url' => ':url',
+                    'topology_show' => ':show',
+                    'readonly' => ':readonly',
+                    'is_react' => ':isReact',
+                ])
+                ->getQuery(),
+            QueryParameters::create([
+                QueryParameter::string('name', 'Images'),
+                QueryParameter::int('parent', 5),
+                QueryParameter::int('page', 511),
+                QueryParameter::int('order', 10),
+                QueryParameter::int('group', 1),
+                QueryParameter::string('url', '/administration/images'),
+                QueryParameter::string('show', '1'),
+                QueryParameter::string('readonly', '1'),
+                QueryParameter::string('isReact', '1'),
+            ])
+        );
+        LoggerUpgrade::create()->warning(
+            $version,
+            'The Images menu (page 50102) is missing: Administration > Images (page 511) was created, grant it in the menu access rules'
+        );
+
+        return;
+    }
+
+    $pearDB->update(
         $pearDB->createQueryBuilder()
             ->update('topology')
             ->set('topology_parent', ':parent')
@@ -150,14 +199,46 @@ $moveImagesMenu = function () use ($pearDB, &$errorMessage, $version): void {
             QueryParameter::int('oldPage', 50102),
         ])
     );
+    LoggerUpgrade::create()->info($version, 'Moved the Images menu to Administration > Images (page 511)');
+};
 
-    if ($movedCount > 0) {
-        LoggerUpgrade::create()->info($version, 'Moved the Images menu to Administration > Images (page 511)');
-    } elseif ($urlOfTargetPage !== false) {
-        LoggerUpgrade::create()->info($version, 'The Images menu is already in Administration > Images');
-    } else {
-        LoggerUpgrade::create()->warning($version, 'The Images menu (page 50102) is missing: it was not moved');
+/**
+ * Warns about the legacy image folders whose directory no folder may have now: Administration > Images and the
+ * synchronization leave them out. Changes nothing.
+ */
+$reportUnsupportedImageFolders = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to look for the image folders of unsupported names';
+    LoggerUpgrade::create()->info($version, 'Looking for the image folders of unsupported names');
+
+    $directory = "COALESCE(NULLIF(dir_alias, ''), dir_name)";
+    /** @var list<int|string> $folderIds */
+    $folderIds = $pearDB->fetchFirstColumn(
+        $pearDB->createQueryBuilder()
+            ->select('dir_id')
+            ->from('view_img_dir')
+            // the SQL counterpart of MediaDirectory::PATTERN
+            ->where("{$directory} IS NULL OR {$directory} NOT REGEXP :pattern")
+            ->orderBy('dir_id')
+            ->getQuery(),
+        QueryParameters::create([QueryParameter::string('pattern', '^[a-zA-Z0-9_-]+\\z')])
+    );
+
+    if ($folderIds === []) {
+        LoggerUpgrade::create()->info($version, 'Every image folder has a supported name');
+
+        return;
     }
+
+    LoggerUpgrade::create()->warning(
+        $version,
+        sprintf(
+            '%d image folders are hidden from Administration > Images and the synchronization: their directory name '
+            . 'holds other characters than letters, digits, "_" and "-"; rename them on disk and in the database '
+            . 'to show them (dir_id: [%s])',
+            count($folderIds),
+            implode(', ', $folderIds)
+        )
+    );
 };
 
 /**
@@ -308,6 +389,7 @@ try {
     $normalizeGeoCoords('servicegroup', 'sg_id');
     $normalizeGeoCoords('meta_service', 'meta_id');
     $moveImagesMenu();
+    $reportUnsupportedImageFolders();
     $makeRoomForImagesMenu();
     $removeEmptyMediaMenuGroup();
     $redirectImagesDefaultPage();

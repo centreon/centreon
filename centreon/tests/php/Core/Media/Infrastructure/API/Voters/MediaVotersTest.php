@@ -66,6 +66,16 @@ final class MediaVotersTest extends TestCase
         self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($attribute, 'ROLE_ADMINISTRATION_PARAMETERS_IMAGES_RW'));
     }
 
+    #[DataProvider('provideWrites')]
+    public function testTheDeprecatedConstantOfTheFormerMenuLocationNamesTheNewRole(string $attribute): void
+    {
+        // read by name: the constant is deprecated
+        $role = constant(Contact::class . '::ROLE_ADMINISTRATION_PARAMETERS_IMAGES_RW');
+        self::assertIsString($role);
+
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $this->vote($attribute, $role));
+    }
+
     public function testItAbstainsOnOtherAttributes(): void
     {
         self::assertSame(VoterInterface::ACCESS_ABSTAIN, $this->vote('view_media', Contact::ROLE_ADMINISTRATION_IMAGES_RW));

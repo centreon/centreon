@@ -71,6 +71,18 @@ final class CreateMediaFolderCommandHandlerTest extends TestCase
         self::assertSame(['db:add-folder:logos', 'disk:createDirectory:logos'], $this->journal->entries);
     }
 
+    public function testItLocksEveryFolderBeforeCheckingTheName(): void
+    {
+        $this->journal->withLocksAndReads = true;
+
+        ($this->handler)(new CreateMediaFolderCommand(new MediaDirectory('logos'), null));
+
+        self::assertSame(
+            ['db:lock-all-folders', 'read:folder-name-taken:logos', 'db:add-folder:logos', 'disk:createDirectory:logos'],
+            $this->journal->entries,
+        );
+    }
+
     /**
      * @return iterable<string, array{string}>
      */

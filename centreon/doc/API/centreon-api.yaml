@@ -167,7 +167,7 @@ tags:
     description: |-
       The image folders of the Administration > Images page. Listing them comes with the images menu; creating,
       renaming and deleting them also needs access to all image folders. The system folders (centreon-map,
-      dashboards, ppm) are never listed nor changed.
+      dashboards, ppm) are never listed, renamed nor deleted.
 security:
   -
     Token: []
@@ -7513,7 +7513,7 @@ paths:
         '403':
           description: 'You are not allowed to upload images, or to create folders, or the X-Requested-With header is missing'
         '409':
-          description: 'Code 40901: the folder already holds an image of that name; send it again with "overwrite" to replace it. Code 40902: "folder_name" names a folder that cannot be used, such as a legacy folder whose directory has a name no folder may have now'
+          description: 'Code 40901: the folder already holds an image of that name; send it again with "overwrite" to replace it. Code 40902: "folder_name" names a folder that cannot be used, such as a legacy folder whose directory has a name no folder may have now. Code 40906: the directory of the folder is a link to a place that is missing'
         '415':
           description: 'The body is not sent as multipart/form-data'
         '422':
@@ -7666,7 +7666,7 @@ paths:
                 $ref: '#/components/schemas/ConstraintViolation'
           links: {}
       summary: 'Synchronize the images with the disk'
-      description: 'Registers the folders and the images found on disk, system folders included, and forgets the images whose file is gone. A file is registered only when an upload would accept it; any other one is left on disk and counted as skipped.'
+      description: 'Registers the folders and the images found on disk, system folders included, and forgets the images whose file is gone. A file is registered only when an upload would accept it; any other one is left on disk and reported as skipped, with its reason.'
       parameters:
         -
           name: X-Requested-With
@@ -7760,7 +7760,7 @@ paths:
         '404':
           description: 'Image not found'
         '409':
-          description: 'Code 40901: the target folder already holds an image of that name. Code 40903: the image is stored under a name holding a path, it can only be commented or deleted. Code 40905: the file of the image is missing from disk. Code 40909: another request moved the image meanwhile, reload and try again'
+          description: 'Code 40901: the target folder already holds an image of that name. Code 40903: the image is stored under a name holding a path, it can only be commented or deleted. Code 40905: the file of the image is missing from disk. Code 40906: the directory of the target folder is a link to a place that is missing. Code 40909: another request moved the image meanwhile, reload and try again'
         '415':
           description: 'The body is not sent as application/merge-patch+json'
         '422':
@@ -17952,8 +17952,18 @@ components:
         images_removed:
           type: integer
         files_skipped:
-          description: 'files left unregistered because their name, format or content is not a valid image'
+          description: 'files left unregistered on disk, all counted'
           type: integer
+        skipped_by_reason:
+          description: 'the files skipped for each reason, every reason included'
+          type: object
+          additionalProperties:
+            type: integer
+        skipped:
+          description: 'the first 100 files skipped, by folder then file name'
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaSkippedFileOutput_noid'
     Media.MediaSynchronizationOutput.jsonld:
       allOf:
         -
@@ -17968,8 +17978,18 @@ components:
             images_removed:
               type: integer
             files_skipped:
-              description: 'files left unregistered because their name, format or content is not a valid image'
+              description: 'files left unregistered on disk, all counted'
               type: integer
+            skipped_by_reason:
+              description: 'the files skipped for each reason, every reason included'
+              type: object
+              additionalProperties:
+                type: integer
+            skipped:
+              description: 'the first 100 files skipped, by folder then file name'
+              type: array
+              items:
+                $ref: '#/components/schemas/MediaSkippedFileOutput.jsonld_noid'
     Media.PatchMediaInput.jsonMergePatch:
       type: object
       properties:
@@ -17999,7 +18019,7 @@ components:
       description: |-
         The image folders of the Administration > Images page. Listing them comes with the images menu; creating,
         renaming and deleting them also needs access to all image folders. The system folders (centreon-map,
-        dashboards, ppm) are never listed nor changed.
+        dashboards, ppm) are never listed, renamed nor deleted.
       properties:
         id:
           type: integer
@@ -18022,7 +18042,7 @@ components:
       description: |-
         The image folders of the Administration > Images page. Listing them comes with the images menu; creating,
         renaming and deleting them also needs access to all image folders. The system folders (centreon-map,
-        dashboards, ppm) are never listed nor changed.
+        dashboards, ppm) are never listed, renamed nor deleted.
       required:
         - name
       properties:
@@ -18044,7 +18064,7 @@ components:
       description: |-
         The image folders of the Administration > Images page. Listing them comes with the images menu; creating,
         renaming and deleting them also needs access to all image folders. The system folders (centreon-map,
-        dashboards, ppm) are never listed nor changed.
+        dashboards, ppm) are never listed, renamed nor deleted.
       properties:
         name:
           maxLength: 255
@@ -18088,7 +18108,7 @@ components:
       description: |-
         The image folders of the Administration > Images page. Listing them comes with the images menu; creating,
         renaming and deleting them also needs access to all image folders. The system folders (centreon-map,
-        dashboards, ppm) are never listed nor changed.
+        dashboards, ppm) are never listed, renamed nor deleted.
     MediaImageFolderOutput.jsonld_noid:
       type: object
       properties:
@@ -18149,3 +18169,25 @@ components:
           type: integer
         dashboard_thumbnail:
           type: integer
+    MediaSkippedFileOutput.jsonld_noid:
+      type: object
+      properties:
+        folder:
+          description: 'the directory the file was found in'
+          type: string
+        file:
+          type: string
+        reason:
+          description: 'unsupported_folder_name, unsupported_file_name, too_large, unreadable, invalid_content or unwritable'
+          type: string
+    MediaSkippedFileOutput_noid:
+      type: object
+      properties:
+        folder:
+          description: 'the directory the file was found in'
+          type: string
+        file:
+          type: string
+        reason:
+          description: 'unsupported_folder_name, unsupported_file_name, too_large, unreadable, invalid_content or unwritable'
+          type: string

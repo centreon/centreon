@@ -32,9 +32,7 @@ use App\MonitoringConfiguration\Domain\Service\MediaFileStorageInterface;
 use App\Shared\Application\Command\AsCommandHandler;
 
 /**
- * The directory is created last, so that a failure to create it rolls the database back. A failure of the commit
- * itself, after this handler returns, is not covered: the directory stays without its folder, and a synchronization
- * registers it.
+ * The directory is created last; should the commit then fail, a synchronization registers it.
  */
 #[AsCommandHandler]
 final readonly class CreateMediaFolderCommandHandler
@@ -56,6 +54,8 @@ final readonly class CreateMediaFolderCommandHandler
             throw new ReservedMediaFolderNameException($command->name);
         }
 
+        // a concurrent creation of the same name commits first, and is seen by the check below
+        $this->folderRepository->lockAll();
         if ($this->folderRepository->existsByName($command->name)) {
             throw new MediaFolderAlreadyExistsException($command->name);
         }

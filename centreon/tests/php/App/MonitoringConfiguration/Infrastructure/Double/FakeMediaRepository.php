@@ -59,6 +59,9 @@ final class FakeMediaRepository implements MediaRepository
 
     public int $danglingLinksCleanups = 0;
 
+    /** @var list<int> ids passed to {@see findOneInUserFoldersForUpdate()} */
+    public array $lockingReads = [];
+
     public ?OperationJournal $journal = null;
 
     /** @var (\Closure(self): void)|null what another write does right after {@see findFolderIdOf()}, before the locks */
@@ -151,16 +154,16 @@ final class FakeMediaRepository implements MediaRepository
     public function findOneInUserFolders(MediaId $id, ActingUser $actor): ?Media
     {
         $this->journal?->recordRead("media:{$id->value}");
-        $media = $this->stored[$id->value] ?? null;
-        if (! $media instanceof Media || $media->directory->isSystem() || $media->folderName->isSystem()) {
-            return null;
-        }
 
-        if (! $actor->hasUnrestrictedResourceAccess() && isset($this->outOfRestrictedScope[$id->value])) {
-            return null;
-        }
+        return $this->findInScope($id, $actor);
+    }
 
-        return $media;
+    public function findOneInUserFoldersForUpdate(MediaId $id, ActingUser $actor): ?Media
+    {
+        $this->journal?->recordRead("media:{$id->value}");
+        $this->lockingReads[] = $id->value;
+
+        return $this->findInScope($id, $actor);
     }
 
     public function findOneByName(MediaDirectoryId $folderId, MediaName $name): ?Media
@@ -219,6 +222,20 @@ final class FakeMediaRepository implements MediaRepository
         $this->danglingLinksCleanups++;
 
         return 0;
+    }
+
+    private function findInScope(MediaId $id, ActingUser $actor): ?Media
+    {
+        $media = $this->stored[$id->value] ?? null;
+        if (! $media instanceof Media || $media->directory->isSystem() || $media->folderName->isSystem()) {
+            return null;
+        }
+
+        if (! $actor->hasUnrestrictedResourceAccess() && isset($this->outOfRestrictedScope[$id->value])) {
+            return null;
+        }
+
+        return $media;
     }
 
     private function failIfAsked(): void

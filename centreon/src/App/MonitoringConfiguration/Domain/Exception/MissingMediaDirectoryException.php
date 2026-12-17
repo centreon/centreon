@@ -28,8 +28,8 @@ use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryStateEnum;
 use App\Shared\Domain\Exception\AggregateConflictException;
 
 /**
- * The directory of the folder cannot be renamed with it: it is gone from disk, cannot be read, or is a link to
- * another place. The message tells which, and what helps.
+ * The directory of the folder cannot be changed as asked: it is gone from disk, cannot be read, or is a link. The
+ * message tells which, and what helps.
  */
 final class MissingMediaDirectoryException extends AggregateConflictException
 {
@@ -40,6 +40,7 @@ final class MissingMediaDirectoryException extends AggregateConflictException
             match ($state) {
                 MediaDirectoryStateEnum::Missing => 'The directory of this folder is missing from disk: restore it, or synchronize the images to forget the images it held.',
                 MediaDirectoryStateEnum::Link => 'The directory of this folder is a link to another place: it cannot be renamed from here.',
+                MediaDirectoryStateEnum::BrokenLink => 'The directory of this folder is a link to a place that is missing, such as a disk not mounted: restore that place, or remove the link.',
                 default => 'The directory of this folder cannot be read: its permissions on the server keep it from being renamed.',
             },
             MediaConflictEnum::DirectoryMissing->value,

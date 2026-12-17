@@ -201,6 +201,7 @@ final class UpdateMediaFolderCommandHandlerTest extends TestCase
         ($this->handler)(new UpdateMediaFolderCommand(new MediaDirectoryId(3), new NoValue(), 'Brand', TestActingUsers::unrestricted()));
 
         self::assertSame(['db:lock-folder:3', 'read:folder:3'], array_slice($this->journal->entries, 0, 2));
+        self::assertSame([3], $this->folderRepository->lockingReads, 'The folder is read for an update.');
     }
 
     public function testRenamingAFolderWhoseDirectoryIsMissingIsAConflictWithoutAnyWrite(): void

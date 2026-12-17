@@ -32,10 +32,9 @@ use App\MonitoringConfiguration\Domain\Repository\MediaRepository;
 use App\Security\Domain\Aggregate\ActingUser;
 
 /**
- * Locks the folders an image write touches, then reads the image. The writes on images and folders all lock
- * folders first, in ascending id order, so that two of them never wait for each other, and none reads what another
- * is about to change. The image's folder is found before the locks: an image another write moved meanwhile is
- * refused, rather than locking its new folder out of order.
+ * Locks the folders an image write touches, in ascending id order as every image and folder write does, then reads
+ * the image. Its folder is found before the locks: an image moved meanwhile is refused, rather than locking its new
+ * folder out of order.
  */
 final readonly class MediaFolderLocks
 {
@@ -66,7 +65,7 @@ final readonly class MediaFolderLocks
             $this->folderRepository->lock(new MediaDirectoryId($lockedId));
         }
 
-        $media = $this->mediaRepository->findOneInUserFolders($id, $actor);
+        $media = $this->mediaRepository->findOneInUserFoldersForUpdate($id, $actor);
         if ($media instanceof Media && ! $media->isIn($folderId)) {
             throw new MediaMovedMeanwhileException($id);
         }

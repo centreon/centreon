@@ -26,11 +26,13 @@ namespace App\MonitoringConfiguration\Application\Command;
 use App\MonitoringConfiguration\Application\Service\MediaFolderLocks;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryStateEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\MediaAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaMovedMeanwhileException;
 use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\MissingMediaDirectoryException;
 use App\MonitoringConfiguration\Domain\Exception\MissingMediaFileException;
 use App\MonitoringConfiguration\Domain\Exception\UnmovableMediaException;
 use App\MonitoringConfiguration\Domain\Repository\MediaFolderRepository;
@@ -40,10 +42,8 @@ use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\NoValue;
 
 /**
- * The folders the image moves between are locked before anything is read. The file is moved last: a failure
- * before leaves the disk untouched, and a failure of the move rolls the database back. A failure of the commit
- * itself, after this handler returns, is not covered: the file is moved, its row is not, and the image shows as
- * missing until it is moved back or synchronized.
+ * The file is moved last; should the commit then fail, a synchronization forgets the image and registers the moved
+ * file as a new one.
  */
 #[AsCommandHandler]
 final readonly class UpdateMediaCommandHandler
@@ -62,6 +62,7 @@ final readonly class UpdateMediaCommandHandler
      * @throws MediaAlreadyExistsException
      * @throws UnmovableMediaException
      * @throws MissingMediaFileException
+     * @throws MissingMediaDirectoryException
      * @throws MediaMovedMeanwhileException
      */
     public function __invoke(UpdateMediaCommand $command): void
@@ -76,7 +77,7 @@ final readonly class UpdateMediaCommandHandler
         $fromName = $media->name;
 
         if ($command->folderId instanceof MediaDirectoryId && ! $media->isIn($command->folderId)) {
-            $folder = $this->folderRepository->findOneInUserFolders($command->folderId, $command->actor);
+            $folder = $this->folderRepository->findOneInUserFoldersForUpdate($command->folderId, $command->actor);
             if (! $folder instanceof MediaFolder) {
                 throw new MediaFolderNotFoundException($command->folderId, 'folderId');
             }
@@ -96,6 +97,13 @@ final readonly class UpdateMediaCommandHandler
 
             if (! $this->storage->exists($fromDirectory, $fromName)) {
                 throw new MissingMediaFileException($command->id);
+            }
+
+            if (! $media->directory->equals($fromDirectory)) {
+                $state = $this->storage->inspectDirectory($media->directory);
+                if ($state === MediaDirectoryStateEnum::BrokenLink) {
+                    throw new MissingMediaDirectoryException($media->directoryId, $state);
+                }
             }
 
             $this->assertNameIsFree($media);

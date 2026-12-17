@@ -38,9 +38,8 @@ use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\NoValue;
 
 /**
- * The directory is renamed last, so that a failure to rename it rolls the database back. A failure of the commit
- * itself, after this handler returns, is not covered: the folder keeps its former name while its directory has
- * the new one, until it is renamed again.
+ * The directory is renamed last; should the commit then fail, a synchronization forgets the folder's images and
+ * registers the renamed directory as a new folder.
  */
 #[AsCommandHandler]
 final readonly class UpdateMediaFolderCommandHandler
@@ -63,7 +62,7 @@ final readonly class UpdateMediaFolderCommandHandler
     {
         // an upload, a move or a deletion in the folder waits for its rename, and the other way round
         $this->folderRepository->lock($command->id);
-        $folder = $this->folderRepository->findOneInUserFolders($command->id, $command->actor);
+        $folder = $this->folderRepository->findOneInUserFoldersForUpdate($command->id, $command->actor);
         if (! $folder instanceof MediaFolder) {
             throw new MediaFolderNotFoundException($command->id);
         }

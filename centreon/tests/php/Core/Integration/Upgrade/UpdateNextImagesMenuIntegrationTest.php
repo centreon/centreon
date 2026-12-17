@@ -154,6 +154,71 @@ final class UpdateNextImagesMenuIntegrationTest extends TestCase
         self::assertSame(50102, $this->defaultPageOf($contactId));
     }
 
+    public function testItStopsWhenBothTheFormerAndTheNewImagesMenusExist(): void
+    {
+        $this->connection->insert('topology', [
+            'topology_name' => 'Images',
+            'topology_parent' => 5,
+            'topology_page' => 511,
+            'topology_group' => 1,
+            'topology_order' => 10,
+            'topology_url' => '/administration/images',
+            'is_react' => '1',
+        ]);
+
+        try {
+            $this->runUpgrade();
+            self::fail('The upgrade must stop rather than create a second page 511.');
+        } catch (\RuntimeException $exception) {
+            self::assertStringContainsString('Unable to move the Images menu to Administration > Images', $exception->getMessage());
+            self::assertStringContainsString('page 50102', (string) $exception->getPrevious()?->getMessage());
+        }
+
+        self::assertSame(1, $this->countMenusOfPage(511));
+        self::assertSame(50102, $this->imagesMenu()['topology_page']);
+    }
+
+    public function testAMissingFormerMenuStillEndsWithAnImagesMenu(): void
+    {
+        $this->connection->delete('topology', ['topology_id' => self::IMAGES_TOPOLOGY_ID]);
+
+        $this->runUpgrade();
+
+        self::assertSame(1, $this->countMenusOfPage(511));
+        self::assertSame(
+            ['topology_parent' => 5, 'topology_group' => 1, 'topology_order' => 10, 'topology_url' => '/administration/images', 'topology_show' => '1', 'is_react' => '1'],
+            $this->connection->fetchAssociative(
+                'SELECT topology_parent, topology_group, topology_order, topology_url, topology_show, is_react FROM topology WHERE topology_page = 511',
+            ),
+        );
+        self::assertContains(
+            'The Images menu (page 50102) is missing: Administration > Images (page 511) was created, grant it in the menu access rules',
+            $this->logs,
+        );
+
+        $this->logs = [];
+        $this->runUpgrade();
+
+        self::assertSame(1, $this->countMenusOfPage(511));
+        self::assertContains('The Images menu is already in Administration > Images', $this->logs);
+    }
+
+    public function testItWarnsAboutTheImageFoldersOfUnsupportedNames(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => 'cisco.v2', 'dir_alias' => 'cisco.v2']);
+        $unsupportedId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('view_img_dir', ['dir_name' => 'my icons', 'dir_alias' => 'my_icons']);
+        $renamedId = (int) $this->connection->lastInsertId();
+
+        $this->runUpgrade();
+
+        $warnings = array_values(array_filter($this->logs, static fn (string $log): bool => str_contains($log, 'image folders are hidden')));
+        self::assertCount(1, $warnings);
+        self::assertMatchesRegularExpression('/dir_id: \[(.*, )?' . $unsupportedId . '(, .*)?\]/', $warnings[0]);
+        self::assertDoesNotMatchRegularExpression('/[\[ ]' . $renamedId . '[,\]]/', $warnings[0], 'A folder whose directory is supported is shown under its directory name.');
+        self::assertSame('cisco.v2', $this->connection->fetchOne('SELECT dir_alias FROM view_img_dir WHERE dir_id = ?', [$unsupportedId]));
+    }
+
     public function testItKeepsTheOrdersAnAdministratorChanged(): void
     {
         $this->connection->update('topology', ['topology_order' => 30], ['topology_page' => 509]);
@@ -266,6 +331,14 @@ final class UpdateNextImagesMenuIntegrationTest extends TestCase
         Assert::integerish($order);
 
         return (int) $order;
+    }
+
+    private function countMenusOfPage(int $page): int
+    {
+        $count = $this->connection->fetchOne('SELECT COUNT(*) FROM topology WHERE topology_page = ?', [$page]);
+        Assert::integerish($count);
+
+        return (int) $count;
     }
 
     private function mediaHeaderExists(): bool

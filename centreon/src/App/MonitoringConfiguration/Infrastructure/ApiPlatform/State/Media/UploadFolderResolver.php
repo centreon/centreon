@@ -35,10 +35,9 @@ use App\Shared\Application\Command\CommandBus;
 use Webmozart\Assert\Assert;
 
 /**
- * The folder an upload names, created when missing, in its own transaction so that the other uploads of the batch
- * find it. Files uploaded in parallel to the same new folder race to create it: the losers wait for the winner's
- * folder to show, a few times, a tenth of a second apart. When an upload fails after its new folder was created,
- * the folder stays, empty.
+ * The folder an upload names, created when missing in its own transaction, so that the other uploads of the batch
+ * find it. A parallel upload that loses the race to create it waits for the winner's folder to show; a folder
+ * created for an upload that then fails stays, empty.
  */
 final readonly class UploadFolderResolver
 {

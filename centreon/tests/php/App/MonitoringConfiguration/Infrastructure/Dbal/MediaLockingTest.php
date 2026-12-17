@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 
+use App\MonitoringConfiguration\Application\Command\CreateMediaFolderCommand;
+use App\MonitoringConfiguration\Application\Command\CreateMediaFolderCommandHandler;
 use App\MonitoringConfiguration\Application\Command\DeleteMediaFolderCommand;
 use App\MonitoringConfiguration\Application\Command\DeleteMediaFolderCommandHandler;
 use App\MonitoringConfiguration\Application\Command\UpdateMediaCommand;
@@ -180,22 +182,85 @@ final class MediaLockingTest extends KernelTestCase
         $this->mediaHandlers($this->otherSession)['update'](new UpdateMediaCommand(new MediaId($imageId), new NoValue(), new MediaDirectoryId($targetId), new NoValue(), TestActingUsers::unrestricted()));
     }
 
+    public function testAFolderCreationHoldsBackASecondCreationOfTheSameName(): void
+    {
+        $this->locker->beginTransaction();
+        $this->mediaHandlers($this->locker)['createFolder'](new CreateMediaFolderCommand(new MediaDirectory("{$this->tag}-new"), null));
+
+        $this->expectException(LockWaitTimeoutException::class);
+        $this->mediaHandlers($this->otherSession)['createFolder'](new CreateMediaFolderCommand(new MediaDirectory("{$this->tag}-new"), null));
+    }
+
+    public function testReadingAFolderDoesNotWaitForItsLock(): void
+    {
+        $folderId = $this->committedFolder();
+        $this->locker->beginTransaction();
+        $this->folders->lockAll();
+
+        $folder = $this->repositories($this->otherSession)['folders']->findOneInUserFolders(new MediaDirectoryId($folderId), TestActingUsers::unrestricted());
+
+        self::assertSame($this->tag, $folder?->name->value);
+    }
+
+    public function testReadingAFolderForAnUpdateWaitsForItsLock(): void
+    {
+        $folderId = $this->committedFolder();
+        $this->locker->beginTransaction();
+        $this->folders->lockAll();
+
+        $this->expectException(LockWaitTimeoutException::class);
+        $this->repositories($this->otherSession)['folders']->findOneInUserFoldersForUpdate(new MediaDirectoryId($folderId), TestActingUsers::unrestricted());
+    }
+
+    public function testReadingAnImageDoesNotWaitForTheLockOfItsFolder(): void
+    {
+        $imageId = $this->committedImage($this->committedFolder('source'), 'source', 'logo.png');
+        $this->locker->beginTransaction();
+        $this->folders->lockAll();
+
+        $media = $this->repositories($this->otherSession)['media']->findOneInUserFolders(new MediaId($imageId), TestActingUsers::unrestricted());
+
+        self::assertSame('logo.png', $media?->name->value);
+    }
+
+    public function testReadingAnImageForAnUpdateWaitsForTheLockOfItsFolder(): void
+    {
+        $imageId = $this->committedImage($this->committedFolder('source'), 'source', 'logo.png');
+        $this->locker->beginTransaction();
+        $this->folders->lockAll();
+
+        $this->expectException(LockWaitTimeoutException::class);
+        $this->repositories($this->otherSession)['media']->findOneInUserFoldersForUpdate(new MediaId($imageId), TestActingUsers::unrestricted());
+    }
+
+    /**
+     * @return array{folders: DbalMediaFolderRepository, media: DbalMediaRepository}
+     */
+    private function repositories(Connection $session): array
+    {
+        $scopes = new AccessScopeResolver(new DbalResourceAccessRepository($session, $session, new DbalAccessGroupRepository($session)));
+
+        return [
+            'folders' => new DbalMediaFolderRepository($session, new MediaFolderTransformer(), $scopes),
+            'media' => new DbalMediaRepository($session, new MediaTransformer(), $scopes),
+        ];
+    }
+
     /**
      * The handlers writing through the given session, on the temporary media root.
      *
-     * @return array{update: UpdateMediaCommandHandler, updateFolder: UpdateMediaFolderCommandHandler, deleteFolder: DeleteMediaFolderCommandHandler}
+     * @return array{update: UpdateMediaCommandHandler, updateFolder: UpdateMediaFolderCommandHandler, deleteFolder: DeleteMediaFolderCommandHandler, createFolder: CreateMediaFolderCommandHandler}
      */
     private function mediaHandlers(Connection $session): array
     {
-        $scopes = new AccessScopeResolver(new DbalResourceAccessRepository($session, $session, new DbalAccessGroupRepository($session)));
-        $folders = new DbalMediaFolderRepository($session, new MediaFolderTransformer(), $scopes);
-        $media = new DbalMediaRepository($session, new MediaTransformer(), $scopes);
+        ['folders' => $folders, 'media' => $media] = $this->repositories($session);
         $storage = new MediaFileStorage((string) $this->mediaRoot);
 
         return [
             'update' => new UpdateMediaCommandHandler($media, $folders, $storage, new MediaFolderLocks($media, $folders)),
             'updateFolder' => new UpdateMediaFolderCommandHandler($folders, $storage),
             'deleteFolder' => new DeleteMediaFolderCommandHandler($folders, $storage),
+            'createFolder' => new CreateMediaFolderCommandHandler($folders, $storage),
         ];
     }
 

@@ -242,14 +242,57 @@ final class MediaFileStorageTest extends TestCase
         }
     }
 
-    public function testADirectoryThatIsASymbolicLinkIsALinkEvenDangling(): void
+    public function testADirectoryThatIsASymbolicLinkIsALinkOrABrokenLink(): void
+    {
+        mkdir($this->mediaPath('elsewhere'));
+        $this->writeMediaFile('', 'a_file', 'x');
+        symlink($this->mediaPath('elsewhere'), $this->mediaPath('linked'));
+        symlink($this->mediaPath('unmounted'), $this->mediaPath('dangling'));
+        symlink($this->mediaPath('a_file'), $this->mediaPath('to_a_file'));
+
+        self::assertSame(MediaDirectoryStateEnum::Link, $this->storage->inspectDirectory(new MediaDirectory('linked')));
+        self::assertSame(MediaDirectoryStateEnum::BrokenLink, $this->storage->inspectDirectory(new MediaDirectory('dangling')));
+        self::assertSame(MediaDirectoryStateEnum::BrokenLink, $this->storage->inspectDirectory(new MediaDirectory('to_a_file')));
+    }
+
+    public function testAFileIsWrittenAndMovedThroughADirectoryLink(): void
     {
         mkdir($this->mediaPath('elsewhere'));
         symlink($this->mediaPath('elsewhere'), $this->mediaPath('linked'));
+        $this->writeMediaFile('logos', 'moved.png', 'moved');
+
+        $this->storage->write(new MediaDirectory('linked'), new MediaName('logo.png'), 'content');
+        $this->storage->move(new MediaDirectory('logos'), new MediaName('moved.png'), new MediaDirectory('linked'), new MediaName('moved.png'));
+
+        self::assertSame('content', file_get_contents($this->mediaPath('elsewhere', 'logo.png')));
+        self::assertSame('moved', file_get_contents($this->mediaPath('elsewhere', 'moved.png')));
+        self::assertTrue(is_link($this->mediaPath('linked')), 'The link is left in place.');
+    }
+
+    public function testNothingIsWrittenThroughABrokenLink(): void
+    {
         symlink($this->mediaPath('unmounted'), $this->mediaPath('dangling'));
 
-        self::assertSame(MediaDirectoryStateEnum::Link, $this->storage->inspectDirectory(new MediaDirectory('linked')));
-        self::assertSame(MediaDirectoryStateEnum::Link, $this->storage->inspectDirectory(new MediaDirectory('dangling')));
+        try {
+            $this->storage->write(new MediaDirectory('dangling'), new MediaName('logo.png'), 'content');
+            self::fail('A write through a broken link must not pass for done.');
+        } catch (MediaStorageFailedException) {
+            self::assertFileDoesNotExist($this->mediaPath('unmounted'));
+        }
+    }
+
+    public function testNothingIsMovedThroughABrokenLink(): void
+    {
+        symlink($this->mediaPath('unmounted'), $this->mediaPath('dangling'));
+        $this->writeMediaFile('logos', 'moved.png', 'moved');
+
+        try {
+            $this->storage->move(new MediaDirectory('logos'), new MediaName('moved.png'), new MediaDirectory('dangling'), new MediaName('moved.png'));
+            self::fail('A move through a broken link must not pass for done.');
+        } catch (MediaStorageFailedException) {
+            self::assertFileExists($this->mediaPath('logos', 'moved.png'));
+            self::assertFileDoesNotExist($this->mediaPath('unmounted'));
+        }
     }
 
     public function testDeleteDirectoryRemovesItWithItsFiles(): void

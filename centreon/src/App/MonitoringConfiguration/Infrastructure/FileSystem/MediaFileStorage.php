@@ -86,9 +86,8 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
     {
         $path = $this->directoryPath($directory);
         clearstatcache(true, $path);
-        // a link, even dangling, may stand for a disk not mounted yet: nothing can be told of the files behind it
         if (is_link($path)) {
-            return MediaDirectoryStateEnum::Link;
+            return is_dir($path) ? MediaDirectoryStateEnum::Link : MediaDirectoryStateEnum::BrokenLink;
         }
 
         if (! file_exists($path)) {

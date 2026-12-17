@@ -37,6 +37,7 @@ use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaMovedMeanwhileException;
 use App\MonitoringConfiguration\Domain\Exception\MediaNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
+use App\MonitoringConfiguration\Domain\Exception\MissingMediaDirectoryException;
 use App\MonitoringConfiguration\Domain\Exception\MissingMediaFileException;
 use App\MonitoringConfiguration\Domain\Exception\UnmovableMediaException;
 use App\Security\Domain\Aggregate\ActingUser;
@@ -331,6 +332,40 @@ final class UpdateMediaCommandHandlerTest extends TestCase
         } finally {
             self::assertSame([], $this->journal->entries);
         }
+    }
+
+    public function testMovingToAFolderWhoseDirectoryIsABrokenLinkIsAConflictWithoutAnyWrite(): void
+    {
+        $this->storage->danglingDirectoryLinks['icons'] = true;
+
+        try {
+            ($this->handler)($this->command(folderId: self::ICONS));
+            self::fail('A conflict was expected.');
+        } catch (MissingMediaDirectoryException $exception) {
+            self::assertSame(['id' => self::ICONS], $exception->criteria);
+        }
+
+        self::assertSame([], $this->journal->entries);
+        self::assertSame(['logos/logo.png' => 'bytes'], $this->storage->files);
+    }
+
+    public function testMovingToAFolderWhoseDirectoryIsALinkMovesTheFileThroughIt(): void
+    {
+        $this->storage->linkedDirectories['icons'] = true;
+
+        ($this->handler)($this->command(folderId: self::ICONS));
+
+        self::assertSame(['db:update:40', 'disk:move:logos/logo.png>icons/logo.png'], $this->journal->entries);
+    }
+
+    public function testRenamingInAFolderWhoseDirectoryIsABrokenLinkIsAMissingFile(): void
+    {
+        $this->storage->danglingDirectoryLinks['logos'] = true;
+        unset($this->storage->files['logos/logo.png']);
+
+        $this->expectException(MissingMediaFileException::class);
+
+        ($this->handler)($this->command(baseName: 'brand'));
     }
 
     public function testAnImageStoredUnderAPathCannotBeRenamedNorMovedButCanBeCommented(): void

@@ -26,9 +26,12 @@ namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Media;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\MonitoringConfiguration\Application\Command\SynchronizeMediaCommand;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaSkipReasonEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaSynchronizationSummary;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Media\MediaSkippedFileOutput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Media\MediaSynchronizationOutput;
 use App\Shared\Application\Command\CommandBus;
+use Psr\Log\LoggerInterface;
 use Webmozart\Assert\Assert;
 
 /**
@@ -38,6 +41,7 @@ final readonly class SynchronizeMediaProcessor implements ProcessorInterface
 {
     public function __construct(
         private CommandBus $commandBus,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -46,11 +50,27 @@ final readonly class SynchronizeMediaProcessor implements ProcessorInterface
         $summary = $this->commandBus->execute(new SynchronizeMediaCommand());
         Assert::isInstanceOf($summary, MediaSynchronizationSummary::class);
 
+        $skippedByReason = array_fill_keys(array_map(static fn (MediaSkipReasonEnum $reason): string => $reason->value, MediaSkipReasonEnum::cases()), 0);
+        $skipped = [];
+        foreach ($summary->skippedFiles as $file) {
+            $this->logger->warning('Image file left out of the synchronization', [
+                'directory' => $file->directory,
+                'file' => $file->filename,
+                'reason' => $file->reason->value,
+            ]);
+            $skippedByReason[$file->reason->value]++;
+            if (count($skipped) < MediaSynchronizationOutput::MAX_SKIPPED_LISTED) {
+                $skipped[] = new MediaSkippedFileOutput($file->directory, $file->filename, $file->reason->value);
+            }
+        }
+
         return new MediaSynchronizationOutput(
             foldersAdded: $summary->foldersAdded,
             imagesAdded: $summary->imagesAdded,
             imagesRemoved: $summary->imagesRemoved,
             filesSkipped: $summary->filesSkipped,
+            skippedByReason: $skippedByReason,
+            skipped: $skipped,
         );
     }
 }

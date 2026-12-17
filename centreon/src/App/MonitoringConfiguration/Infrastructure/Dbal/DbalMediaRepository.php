@@ -157,22 +157,12 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
 
     public function findOneInUserFolders(MediaId $id, ActingUser $actor): ?Media
     {
-        $scope = $this->accessScopes->imageFolders($actor);
-        $qb = $this->selectMedia();
-        $qb->andWhere($qb->expr()->eq('img.img_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
-        self::excludeSystemFolders($qb, 'dir');
-        // a locking read sees the last committed rows, whatever the transaction read before
-        $qb->forUpdate();
+        return $this->findOneInScope($id, $actor, forUpdate: false);
+    }
 
-        /** @var RowTypeAlias|false $row */
-        $row = $qb->executeQuery()->fetchAssociative();
-        if ($row === false) {
-            return null;
-        }
-
-        $media = $this->transformer->transform($row);
-
-        return $scope->allows($media->directoryId) ? $media : null;
+    public function findOneInUserFoldersForUpdate(MediaId $id, ActingUser $actor): ?Media
+    {
+        return $this->findOneInScope($id, $actor, forUpdate: true);
     }
 
     public function findFolderIdOf(MediaId $id): ?MediaDirectoryId
@@ -247,8 +237,8 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
         $qb = $this->connection->createQueryBuilder();
         $path = $qb->createNamedParameter($media->name->value);
         $qb->update(self::TABLE_NAME)
-            // A name legacy let differ from the file ("Company logo") is kept until the file is renamed. Set first,
-            // so that it compares the file name as it was, whichever way the database orders the assignments.
+            // a name legacy let differ from the file ("Company logo") is kept unless the file is renamed; set before
+            // img_path, as MySQL assigns from left to right, so that it compares the former file name
             ->set('img_name', 'CASE WHEN CAST(img_path AS BINARY) = CAST(' . $path . ' AS BINARY) THEN img_name ELSE ' . $qb->createNamedParameter($media->name->baseName()) . ' END')
             ->set('img_path', $path)
             ->set('img_comment', $qb->createNamedParameter($media->comment))
@@ -289,6 +279,32 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
             ->setParameter('ids', array_map(intval(...), $ids), ArrayParameterType::INTEGER);
 
         return (int) $delete->executeStatement();
+    }
+
+    private function findOneInScope(MediaId $id, ActingUser $actor, bool $forUpdate): ?Media
+    {
+        $scope = $this->accessScopes->imageFolders($actor);
+        if ($scope->allowsNothing()) {
+            return null;
+        }
+
+        $qb = $this->selectMedia();
+        $qb->andWhere($qb->expr()->eq('img.img_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
+        if (! $scope->isUnrestricted()) {
+            $qb->andWhere($qb->expr()->in('dir.dir_id', $qb->createNamedParameter($scope->allowedIdValues(), ArrayParameterType::INTEGER)));
+        }
+        self::excludeSystemFolders($qb, 'dir');
+        // an image legacy linked to several folders: its oldest link the actor may reach
+        $qb->orderBy('rel.vidr_id')->setMaxResults(1);
+        if ($forUpdate) {
+            // a locking read sees the last committed rows, whatever the transaction read before
+            $qb->forUpdate();
+        }
+
+        /** @var RowTypeAlias|false $row */
+        $row = $qb->executeQuery()->fetchAssociative();
+
+        return $row === false ? null : $this->transformer->transform($row);
     }
 
     /**

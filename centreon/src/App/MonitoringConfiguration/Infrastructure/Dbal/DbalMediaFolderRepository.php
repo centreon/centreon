@@ -119,20 +119,12 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
 
     public function findOneInUserFolders(MediaDirectoryId $id, ActingUser $actor): ?MediaFolder
     {
-        if (! $this->accessScopes->imageFolders($actor)->allows($id)) {
-            return null;
-        }
+        return $this->findOneInScope($id, $actor, forUpdate: false);
+    }
 
-        $qb = $this->selectFolders();
-        $qb->andWhere($qb->expr()->eq('dir.dir_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
-        self::excludeSystemFolders($qb, 'dir');
-        // a locking read sees the last committed row, whatever the transaction read before
-        $qb->forUpdate();
-
-        /** @var RowTypeAlias|false $row */
-        $row = $qb->executeQuery()->fetchAssociative();
-
-        return $row === false ? null : $this->transformer->transform($row);
+    public function findOneInUserFoldersForUpdate(MediaDirectoryId $id, ActingUser $actor): ?MediaFolder
+    {
+        return $this->findOneInScope($id, $actor, forUpdate: true);
     }
 
     public function findOneByName(MediaDirectory $name): ?MediaFolder
@@ -297,6 +289,26 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
 
         // the image folder access rules on it go with it (ON DELETE CASCADE)
         $this->connection->delete(DbalMediaRepository::DIR_TABLE_NAME, ['dir_id' => $id->value]);
+    }
+
+    private function findOneInScope(MediaDirectoryId $id, ActingUser $actor, bool $forUpdate): ?MediaFolder
+    {
+        if (! $this->accessScopes->imageFolders($actor)->allows($id)) {
+            return null;
+        }
+
+        $qb = $this->selectFolders();
+        $qb->andWhere($qb->expr()->eq('dir.dir_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
+        self::excludeSystemFolders($qb, 'dir');
+        if ($forUpdate) {
+            // a locking read sees the last committed row, whatever the transaction read before
+            $qb->forUpdate();
+        }
+
+        /** @var RowTypeAlias|false $row */
+        $row = $qb->executeQuery()->fetchAssociative();
+
+        return $row === false ? null : $this->transformer->transform($row);
     }
 
     /**

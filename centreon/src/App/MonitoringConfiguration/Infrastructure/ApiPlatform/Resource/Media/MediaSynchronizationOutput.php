@@ -23,16 +23,25 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Media;
 
+use ApiPlatform\Metadata\ApiProperty;
+
 final readonly class MediaSynchronizationOutput
 {
+    public const MAX_SKIPPED_LISTED = 100;
+
     /**
-     * @param int $filesSkipped files left unregistered because their name, format or content is not a valid image
+     * @param int $filesSkipped files left unregistered on disk, all counted
+     * @param array<string, int> $skippedByReason the files skipped for each reason, every reason included
+     * @param list<MediaSkippedFileOutput> $skipped the first 100 files skipped, by folder then file name
      */
     public function __construct(
         public int $foldersAdded,
         public int $imagesAdded,
         public int $imagesRemoved,
         public int $filesSkipped,
+        public array $skippedByReason,
+        #[ApiProperty(genId: false)]
+        public array $skipped,
     ) {
     }
 }

@@ -23,11 +23,20 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Media;
 
+use ApiPlatform\Metadata\Post;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaSkippedFile;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaSkipReasonEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaSynchronizationSummary;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Media\MediaSynchronizationOutput;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Media\SynchronizeMediaProcessor;
+use App\Shared\Domain\Collection;
 use App\Shared\Infrastructure\ApiPlatform\SameOriginRequestListener;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\ImagesApiTestTrait;
 use Tests\App\MonitoringConfiguration\Infrastructure\ImageFixtures;
 use Tests\App\Shared\ApiTestCase;
+use Tests\App\Shared\Double\CommandBusSpy;
+use Tests\App\Shared\Infrastructure\Messenger\Double\LoggerSpy;
 
 /**
  * The HTTP wiring of synchronizing the database with the media root: who may run it, and what it changes on a
@@ -80,9 +89,24 @@ final class SynchronizeMediaProcessorTest extends ApiTestCase
         $response = $this->request('POST', self::URI, self::SAME_ORIGIN);
 
         self::assertResponseIsSuccessful();
+        $body = $response->toArray();
         self::assertSame(
-            ['folders_added' => 2, 'images_added' => 3, 'images_removed' => 1, 'files_skipped' => 3],
-            array_intersect_key($response->toArray(), array_flip(['folders_added', 'images_added', 'images_removed', 'files_skipped'])),
+            [
+                'folders_added' => 2,
+                'images_added' => 3,
+                'images_removed' => 1,
+                'files_skipped' => 3,
+                'skipped_by_reason' => ['unsupported_folder_name' => 1, 'unsupported_file_name' => 1, 'too_large' => 0, 'unreadable' => 0, 'invalid_content' => 1, 'unwritable' => 0],
+            ],
+            array_intersect_key($body, array_flip(['folders_added', 'images_added', 'images_removed', 'files_skipped', 'skipped_by_reason'])),
+        );
+        self::assertSame(
+            [
+                ['folder' => 'bad name', 'file' => 'logo.png', 'reason' => 'unsupported_folder_name'],
+                ['folder' => 'logos', 'file' => 'notes.txt', 'reason' => 'unsupported_file_name'],
+                ['folder' => 'logos', 'file' => 'shell.png', 'reason' => 'invalid_content'],
+            ],
+            self::skipped($body),
         );
         self::assertSame(
             ['dashboards/thumbnail.png', 'fresh/chart.svg', 'logos/kept.png', 'logos/new.png'],
@@ -169,6 +193,7 @@ final class SynchronizeMediaProcessorTest extends ApiTestCase
         $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
 
         self::assertSame(1, $body['files_skipped']);
+        self::assertSame([['folder' => 'logos', 'file' => 'huge.png', 'reason' => 'too_large']], self::skipped($body));
         self::assertSame(0, $this->countImagesNamed('huge.png'));
     }
 
@@ -190,7 +215,46 @@ final class SynchronizeMediaProcessorTest extends ApiTestCase
         }
 
         self::assertSame(1, $body['files_skipped']);
+        self::assertSame([['folder' => 'logos', 'file' => 'locked.png', 'reason' => 'unreadable']], self::skipped($body));
         self::assertSame(0, $this->countImagesNamed('locked.png'));
+    }
+
+    public function testTheSkippedFilesListedAreCappedButAllCounted(): void
+    {
+        $this->insertFolder('logos');
+        for ($index = 0; $index <= MediaSynchronizationOutput::MAX_SKIPPED_LISTED; $index++) {
+            $this->writeMediaFile('logos', sprintf('notes-%03d.txt', $index), 'text');
+        }
+        $this->login();
+
+        $body = $this->request('POST', self::URI, self::SAME_ORIGIN)->toArray();
+
+        self::assertSame(MediaSynchronizationOutput::MAX_SKIPPED_LISTED + 1, $body['files_skipped']);
+        self::assertIsArray($body['skipped_by_reason']);
+        self::assertSame(MediaSynchronizationOutput::MAX_SKIPPED_LISTED + 1, $body['skipped_by_reason']['unsupported_file_name']);
+        $skipped = self::skipped($body);
+        self::assertCount(MediaSynchronizationOutput::MAX_SKIPPED_LISTED, $skipped);
+        self::assertSame(['folder' => 'logos', 'file' => 'notes-000.txt', 'reason' => 'unsupported_file_name'], $skipped[0]);
+    }
+
+    public function testEachSkippedFileIsLogged(): void
+    {
+        $bus = new CommandBusSpy();
+        $bus->result = new MediaSynchronizationSummary(0, 0, 0, new Collection([
+            new MediaSkippedFile('logos', 'notes.txt', MediaSkipReasonEnum::UnsupportedFileName),
+            new MediaSkippedFile('logos', 'shell.png', MediaSkipReasonEnum::InvalidContent),
+        ], MediaSkippedFile::class));
+        $logger = new LoggerSpy();
+
+        (new SynchronizeMediaProcessor($bus, $logger))->process(null, new Post());
+
+        self::assertSame(
+            [
+                ['message' => 'Image file left out of the synchronization', 'context' => ['directory' => 'logos', 'file' => 'notes.txt', 'reason' => 'unsupported_file_name']],
+                ['message' => 'Image file left out of the synchronization', 'context' => ['directory' => 'logos', 'file' => 'shell.png', 'reason' => 'invalid_content']],
+            ],
+            $logger->warningMessages,
+        );
     }
 
     public function testAnSvgOfASystemFolderIsRegisteredWithoutBeingRewritten(): void
@@ -331,5 +395,21 @@ final class SynchronizeMediaProcessorTest extends ApiTestCase
         self::assertResponseStatusCodeSame(403);
         self::assertSame('You are not allowed to synchronize images', $this->errorMessage($response));
         self::assertSame(0, $this->countImagesNamed('logo.png'));
+    }
+
+    /**
+     * @param array<mixed> $body
+     *
+     * @return list<array<mixed>> the skipped files listed, without their JSON-LD type
+     */
+    private static function skipped(array $body): array
+    {
+        self::assertIsList($body['skipped']);
+
+        return array_map(static function (mixed $file): array {
+            self::assertIsArray($file);
+
+            return array_diff_key($file, ['@type' => true]);
+        }, $body['skipped']);
     }
 }

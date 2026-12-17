@@ -44,8 +44,7 @@ interface MediaFileStorageInterface
     public function findFileInfo(MediaDirectory $directory, MediaName $name): ?MediaFileInfo;
 
     /**
-     * Whether the directory of a folder is there, whether its files can be listed and reached, and whether it is a
-     * symbolic link, dangling or not, checked first: it may stand for a disk not mounted yet.
+     * Whether the directory of a folder is there and readable, or a symbolic link, leading to a directory or not.
      */
     public function inspectDirectory(MediaDirectory $directory): MediaDirectoryStateEnum;
 
@@ -69,8 +68,6 @@ interface MediaFileStorageInterface
     public function write(MediaDirectory $directory, MediaName $name, string $content): void;
 
     /**
-     * Moves or renames the file.
-     *
      * @throws MediaStorageFailedException when the source is missing, the target exists or the move fails
      */
     public function move(MediaDirectory $sourceDirectory, MediaName $sourceName, MediaDirectory $targetDirectory, MediaName $targetName): void;
@@ -91,8 +88,6 @@ interface MediaFileStorageInterface
     public function createDirectory(MediaDirectory $directory): void;
 
     /**
-     * Renames the directory of a folder.
-     *
      * @throws MediaDirectoryOnDiskException when a directory of the new name exists
      * @throws MediaStorageFailedException when the directory is missing or the rename fails
      */

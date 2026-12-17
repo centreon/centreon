@@ -36,6 +36,7 @@ use App\MonitoringConfiguration\Domain\Exception\InvalidMediaFileException;
 use App\MonitoringConfiguration\Domain\Exception\MediaAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\MediaStorageFailedException;
+use App\MonitoringConfiguration\Domain\Exception\MissingMediaDirectoryException;
 use App\Security\Domain\Aggregate\ActingUser;
 use PHPUnit\Framework\TestCase;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaFileStorage;
@@ -277,8 +278,45 @@ final class UploadMediaCommandHandlerTest extends TestCase
 
         ($this->handler)($this->command('logo.png'));
 
-        self::assertSame(['db:lock-folder:' . self::FOLDER_ID, 'read:folder:' . self::FOLDER_ID, 'read:media-named:' . self::FOLDER_ID . '/logo.png'], array_slice($this->journal->entries, 0, 3));
+        self::assertSame(['db:lock-folder:' . self::FOLDER_ID, 'read:folder:' . self::FOLDER_ID, 'read:inspect:logos', 'read:media-named:' . self::FOLDER_ID . '/logo.png'], array_slice($this->journal->entries, 0, 4));
+        self::assertSame([self::FOLDER_ID], $this->folderRepository->lockingReads, 'The folder is read for an update.');
         self::assertSame(['db:add:logos/logo.png', 'disk:write:logos/logo.png'], array_slice($this->journal->entries, -2));
+    }
+
+    public function testAFolderWhoseDirectoryIsABrokenLinkIsAConflictWithoutAnyWrite(): void
+    {
+        unset($this->storage->directories['logos']);
+        $this->storage->danglingDirectoryLinks['logos'] = true;
+
+        try {
+            ($this->handler)($this->command('logo.png'));
+            self::fail('A conflict was expected.');
+        } catch (MissingMediaDirectoryException $exception) {
+            self::assertSame(['id' => self::FOLDER_ID], $exception->criteria);
+            self::assertStringContainsString('link to a place that is missing', $exception->getMessage());
+        }
+
+        self::assertSame([], $this->journal->entries);
+        self::assertSame([], $this->validator->uploadedFiles);
+    }
+
+    public function testAFolderWhoseDirectoryIsALinkIsWrittenThroughIt(): void
+    {
+        $this->storage->linkedDirectories['logos'] = true;
+
+        ($this->handler)($this->command('logo.png'));
+
+        self::assertSame(['db:add:logos/logo.png', 'disk:write:logos/logo.png'], $this->journal->entries);
+    }
+
+    public function testAFolderWhoseDirectoryIsMissingGetsItBackWithTheFile(): void
+    {
+        unset($this->storage->directories['logos']);
+
+        ($this->handler)($this->command('logo.png'));
+
+        self::assertSame(['logos/logo.png' => 'PNG bytes'], $this->storage->files);
+        self::assertArrayHasKey('logos', $this->storage->directories);
     }
 
     public function testALegacyFolderWhoseDirectoryDiffersFromItsNameIsWrittenToItsDirectory(): void

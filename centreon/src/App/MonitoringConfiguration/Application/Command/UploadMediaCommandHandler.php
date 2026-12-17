@@ -24,10 +24,12 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Application\Command;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryStateEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\MediaFolder\MediaFolder;
 use App\MonitoringConfiguration\Domain\Exception\InvalidMediaFileException;
 use App\MonitoringConfiguration\Domain\Exception\MediaAlreadyExistsException;
 use App\MonitoringConfiguration\Domain\Exception\MediaFolderNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\MissingMediaDirectoryException;
 use App\MonitoringConfiguration\Domain\Repository\MediaFolderRepository;
 use App\MonitoringConfiguration\Domain\Repository\MediaRepository;
 use App\MonitoringConfiguration\Domain\Service\MediaFileStorageInterface;
@@ -36,10 +38,7 @@ use App\Shared\Application\Command\AsCommandHandler;
 use Webmozart\Assert\Assert;
 
 /**
- * The file is written last: a failure before it leaves the disk untouched, and a failure of the write itself
- * rolls the database back, so the database and the media root stay consistent. The command bus commits after
- * this handler returns: should the commit itself fail, the file stays on disk unregistered, until a
- * synchronization registers it.
+ * The file is written last; should the commit then fail, a synchronization registers it.
  */
 #[AsCommandHandler]
 final readonly class UploadMediaCommandHandler
@@ -56,14 +55,21 @@ final readonly class UploadMediaCommandHandler
      * @throws MediaFolderNotFoundException
      * @throws MediaAlreadyExistsException
      * @throws InvalidMediaFileException
+     * @throws MissingMediaDirectoryException
      */
     public function __invoke(UploadMediaCommand $command): Media
     {
         // Two uploads whose names end up alike would both find the name free: the second waits for the first here.
         $this->folderRepository->lock($command->folderId);
-        $folder = $this->folderRepository->findOneInUserFolders($command->folderId, $command->actor);
+        $folder = $this->folderRepository->findOneInUserFoldersForUpdate($command->folderId, $command->actor);
         if (! $folder instanceof MediaFolder) {
             throw new MediaFolderNotFoundException($command->folderId, 'folderId');
+        }
+
+        // nothing can be written through a link to nothing, nor a directory created in its place
+        $state = $this->storage->inspectDirectory($folder->directory);
+        if ($state === MediaDirectoryStateEnum::BrokenLink) {
+            throw new MissingMediaDirectoryException($folder->id(), $state);
         }
 
         $extension = $command->name->extension();

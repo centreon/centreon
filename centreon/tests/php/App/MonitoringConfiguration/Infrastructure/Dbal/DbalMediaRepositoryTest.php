@@ -289,6 +289,21 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         self::assertNull($this->repository->findOneInUserFolders(new MediaId($otherId), $actor), 'An id out of the actor folders must not be reachable.');
     }
 
+    public function testAnImageLinkedToTwoFoldersIsFoundThroughTheOneGrantedWhateverTheLinkOrder(): void
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => "granted-{$this->tag}"]);
+        $grantedDirId = (int) $this->connection->lastInsertId();
+        $imgId = $this->insertMedia("shared-{$this->tag}.png", $this->defaultDirId);
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $grantedDirId, 'img_img_id' => $imgId]);
+        $actorId = $this->createActor();
+        $this->linkContactToAclResourceForImageFolders($actorId, restrictToImageFolderIds: [$grantedDirId], allImageFolders: false);
+        $actor = TestActingUsers::restricted($actorId);
+
+        self::assertSame($grantedDirId, $this->repository->findOneInUserFolders(new MediaId($imgId), $actor)?->directoryId->value);
+        self::assertSame($grantedDirId, $this->repository->findOneInUserFoldersForUpdate(new MediaId($imgId), $actor)?->directoryId->value);
+        self::assertSame($this->defaultDirId, $this->repository->findOneInUserFolders(new MediaId($imgId), TestActingUsers::unrestricted())?->directoryId->value, 'The oldest link decides when both are reachable.');
+    }
+
     public function testFindOneInUserFoldersHidesAMediaOfASystemFolderEvenFromAnUnrestrictedActor(): void
     {
         $systemDirId = $this->systemFolderId('ppm');

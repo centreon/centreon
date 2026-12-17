@@ -42,7 +42,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\MediaFolder\Pat
 /**
  * The image folders of the Administration > Images page. Listing them comes with the images menu; creating,
  * renaming and deleting them also needs access to all image folders. The system folders (centreon-map,
- * dashboards, ppm) are never listed nor changed.
+ * dashboards, ppm) are never listed, renamed nor deleted.
  */
 #[ApiResource(
     shortName: 'MediaFolder',

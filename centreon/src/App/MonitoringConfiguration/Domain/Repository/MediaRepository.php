@@ -58,9 +58,15 @@ interface MediaRepository
 
     /**
      * The media, when it is in a folder the actor may manage: one of their image folders, never a system folder.
-     * Read as last committed and locked until the transaction ends, so that a write reads it once its folder is locked.
+     * A plain read, which never waits for a lock.
      */
     public function findOneInUserFolders(MediaId $id, ActingUser $actor): ?Media;
+
+    /**
+     * As {@see findOneInUserFolders()}, read as last committed and locked until the transaction ends: for a write,
+     * once its folder is locked.
+     */
+    public function findOneInUserFoldersForUpdate(MediaId $id, ActingUser $actor): ?Media;
 
     /**
      * The media of that file name in the folder, whoever asks. File names are compared as the file system

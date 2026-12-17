@@ -53,6 +53,9 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
     /** @var list<int> ids passed to {@see lock()} */
     public array $locked = [];
 
+    /** @var list<int> ids passed to {@see findOneInUserFoldersForUpdate()} */
+    public array $lockingReads = [];
+
     /** How many times {@see lockAll()} was called. */
     public int $lockedAll = 0;
 
@@ -112,16 +115,16 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
     public function findOneInUserFolders(MediaDirectoryId $id, ActingUser $actor): ?MediaFolder
     {
         $this->journal?->recordRead("folder:{$id->value}");
-        $folder = $this->stored[$id->value] ?? null;
-        if (! $folder instanceof MediaFolder || $folder->isSystem()) {
-            return null;
-        }
 
-        if (! $actor->hasUnrestrictedResourceAccess() && isset($this->outOfRestrictedScope[$id->value])) {
-            return null;
-        }
+        return $this->findInScope($id, $actor);
+    }
 
-        return $folder;
+    public function findOneInUserFoldersForUpdate(MediaDirectoryId $id, ActingUser $actor): ?MediaFolder
+    {
+        $this->journal?->recordRead("folder:{$id->value}");
+        $this->lockingReads[] = $id->value;
+
+        return $this->findInScope($id, $actor);
     }
 
     /**
@@ -231,6 +234,20 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
         $this->media?->deleteInFolder($id);
         $this->deleted[] = $id->value;
         $this->journal?->record("db:delete-folder:{$id->value}");
+    }
+
+    private function findInScope(MediaDirectoryId $id, ActingUser $actor): ?MediaFolder
+    {
+        $folder = $this->stored[$id->value] ?? null;
+        if (! $folder instanceof MediaFolder || $folder->isSystem()) {
+            return null;
+        }
+
+        if (! $actor->hasUnrestrictedResourceAccess() && isset($this->outOfRestrictedScope[$id->value])) {
+            return null;
+        }
+
+        return $folder;
     }
 
     private function failIfAsked(): void

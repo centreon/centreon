@@ -92,8 +92,8 @@ final class MediaCriteria implements PaginableCriteria, SortableCriteria
     }
 
     /**
-     * Leaves out the system folders, which the image folder access always lets a user read but which the
-     * image management neither lists nor changes.
+     * Leaves out the system folders, which the image folder access always lets a user read but the image
+     * management does not list.
      */
     public function inUserFoldersOnly(): self
     {

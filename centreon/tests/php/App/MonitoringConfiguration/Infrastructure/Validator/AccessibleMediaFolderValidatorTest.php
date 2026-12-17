@@ -65,6 +65,7 @@ final class AccessibleMediaFolderValidatorTest extends ConstraintValidatorTestCa
         $this->validator->validate(1, new AccessibleMediaFolder());
 
         $this->assertNoViolation();
+        self::assertSame([], $this->folders->lockingReads, 'A validation never waits for the lock of a write.');
     }
 
     public function testAnUnknownFolderRaisesAViolation(): void

@@ -31,12 +31,8 @@ use App\MonitoringConfiguration\Domain\Service\MediaFileStorageInterface;
 use App\Shared\Application\Command\AsCommandHandler;
 
 /**
- * The directory is deleted last, so that a failure to delete it rolls the database back. The command bus commits
- * after this handler returns: should the commit itself fail, the folder stays registered without its directory,
- * which the next synchronization reconciles by forgetting its images.
- *
- * Deleting a folder deletes its images, a second aggregate (ADR-0014): they cannot outlive their directory, and
- * deleting them through events would leave rows pointing to removed files between the two transactions.
+ * The directory is deleted last; should the commit then fail, a synchronization forgets its images. Deletes the
+ * images too (php ADR-0014): they cannot outlive their directory.
  */
 #[AsCommandHandler]
 final readonly class DeleteMediaFolderCommandHandler
@@ -55,7 +51,7 @@ final readonly class DeleteMediaFolderCommandHandler
     {
         // an upload or a move into the folder waits for the deletion, rather than landing in a removed directory
         $this->folderRepository->lock($command->id);
-        $folder = $this->folderRepository->findOneInUserFolders($command->id, $command->actor);
+        $folder = $this->folderRepository->findOneInUserFoldersForUpdate($command->id, $command->actor);
         if (! $folder instanceof MediaFolder) {
             throw new MediaFolderNotFoundException($command->id);
         }

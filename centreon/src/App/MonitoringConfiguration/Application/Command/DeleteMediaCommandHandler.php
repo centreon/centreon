@@ -32,9 +32,7 @@ use App\MonitoringConfiguration\Domain\Service\MediaFileStorageInterface;
 use App\Shared\Application\Command\AsCommandHandler;
 
 /**
- * The file is deleted last, so that a failure to delete it rolls the database back. A failure of the commit itself,
- * after this handler returns, is not covered: the image stays registered without its file, and a synchronization
- * forgets it.
+ * The file is deleted last; should the commit then fail, a synchronization forgets the image.
  */
 #[AsCommandHandler]
 final readonly class DeleteMediaCommandHandler

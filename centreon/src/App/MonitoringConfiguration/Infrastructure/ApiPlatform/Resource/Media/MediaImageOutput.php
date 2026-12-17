@@ -25,9 +25,6 @@ namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Media;
 
 use ApiPlatform\Metadata\ApiProperty;
 
-/**
- * An image as the image management shows it.
- */
 final readonly class MediaImageOutput
 {
     /**

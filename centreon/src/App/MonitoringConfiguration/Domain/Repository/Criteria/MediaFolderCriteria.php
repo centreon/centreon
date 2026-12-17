@@ -39,9 +39,6 @@ final class MediaFolderCriteria implements PaginableCriteria
 
     private bool $userFoldersOnly = false;
 
-    /**
-     * Matches the folders whose name contains the value.
-     */
     public function withSearch(string $search): self
     {
         Assert::stringNotEmpty($search);
