@@ -94,9 +94,11 @@ When('the admin saves the configuration', () => {
 });
 
 Then('the service is successfully created', () => {
-  cy.getIframeBody()
-    .contains('a', services.serviceByHost.name)
-    .should('be.visible');
+  // Saving reloads the iframe on the listing: re-query it until the service shows.
+  cy.waitForElementInIframe(
+    '#main-content',
+    `a:contains("${services.serviceByHost.name}")`
+  );
 });
 
 When(
@@ -125,9 +127,10 @@ When(
 );
 
 Then('the service by host group is successfully created', () => {
-  cy.getIframeBody()
-    .contains('a', services.serviceByHostGroup.name)
-    .should('be.visible');
+  cy.waitForElementInIframe(
+    '#main-content',
+    `a:contains("${services.serviceByHostGroup.name}")`
+  );
 });
 
 after(() => {
