@@ -219,6 +219,27 @@ describe('Widget more actions', () => {
     );
   });
 
+  [
+    'https://example.com/',
+    'mailto:admin@example.com',
+    '//example.com/',
+    '/\\example.com/'
+  ].forEach((link) => {
+    it(`does not offer a link outside the app: ${link}`, async () => {
+      const open = rs.spyOn(window, 'open').mockImplementation(() => null);
+      initialize({ link });
+
+      await openMenu();
+
+      expect(
+        screen.queryByRole('menuitem', {
+          name: labelSeeMoreOnResourcesStatus
+        })
+      ).not.toBeInTheDocument();
+      expect(open).not.toHaveBeenCalled();
+    });
+  });
+
   it('does not offer Resources Status when the widget has no link', async () => {
     initialize({});
 

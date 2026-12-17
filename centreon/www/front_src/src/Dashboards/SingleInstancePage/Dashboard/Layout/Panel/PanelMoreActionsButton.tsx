@@ -68,8 +68,14 @@ const PanelMoreActionsButton = ({
 
   const page = t(pageType || labelResourcesStatus);
 
+  // Only links inside the app: a path from its root, not "//host" nor a
+  // URL with a scheme.
+  const isAppLink = /^\/(?![/\\])/.test(linkToResourceStatus ?? '');
+
   // With the base path of the app, as a router link would have it.
-  const resourceStatusHref = useHref(linkToResourceStatus ?? '');
+  const resourceStatusHref = useHref(
+    isAppLink ? (linkToResourceStatus as string) : ''
+  );
 
   const openResourceStatus = (): void => {
     changeViewMode?.();
@@ -77,7 +83,7 @@ const PanelMoreActionsButton = ({
     closeMoreActions();
   };
 
-  const resourceStatusAction = linkToResourceStatus
+  const resourceStatusAction = isAppLink
     ? {
         Icon: DvrIcon,
         label: t(labelSeeMore, { page }),
