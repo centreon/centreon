@@ -60,5 +60,5 @@ A deadlock or lock wait timeout (`Doctrine\DBAL\Exception\RetryableException`) r
 
 ## Relates to
 
-- [logging.md — 2. Middleware chain on command.bus](../guide/logging.md#2-middleware-chain-on-commandbus)
+- [logging-pipeline.md — Bus middleware](../guide/logging-pipeline.md#bus-middleware)
 - [vault.md — Vault writes in command handlers](../guide/vault.md)

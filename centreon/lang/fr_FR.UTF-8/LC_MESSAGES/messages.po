@@ -1499,6 +1499,10 @@ msgstr "Appliquer la période"
 msgid "Apply resource access rules to the host group"
 msgstr "Appliquer des règle d'accès aux ressources au groupe d'hôtes"
 
+#: centreon/www/install/smarty_translate.php
+msgid "Applying database migrations"
+msgstr "Application des migrations de base de données"
+
 #: centreon/www/include/configuration/configNagios/formNagios.php
 msgid "Archives"
 msgstr "Archives"
@@ -3628,6 +3632,10 @@ msgstr "Créer une règle de notification"
 #: centreon/www/install/front_translate.php
 msgid "Create a service"
 msgstr "Créer un service"
+
+#: centreon/www/install/front_translate.php
+msgid "Create a service group"
+msgstr "Créer un groupe de services"
 
 #: centreon/www/install/front_translate.php
 msgid "Create a ticket"
@@ -15201,6 +15209,10 @@ msgstr "État du groupe de services"
 msgid "Service groups"
 msgstr "Groupes de services"
 
+#: centreon/www/install/front_translate.php
+msgid "Group services to filter, view and report on them together"
+msgstr "Regroupez des services pour les filtrer, les consulter et en faire le reporting ensemble"
+
 #: centreon/src/Centreon/Domain/Monitoring/Exception/MonitoringServiceException.php
 msgid "Service id cannot be null"
 msgstr "L'id du service ne peut pas être nul"
@@ -18757,6 +18769,10 @@ msgstr "Bienvenue dans l'interface des hôtes !"
 #: centreon/www/install/front_translate.php
 msgid "Welcome to the Services interface!"
 msgstr "Bienvenue dans l'interface des services !"
+
+#: centreon/www/install/front_translate.php
+msgid "Welcome to the Service groups interface!"
+msgstr "Bienvenue dans l'interface des groupes de services !"
 
 #: centreon/www/install/front_translate.php
 msgid "Welcome to the additional configurations page"
@@ -24774,8 +24790,8 @@ msgid "Welcome to AI provider configurations"
 msgstr "Bienvenue dans les configurations de fournisseurs d'IA"
 
 #: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
-msgid "Configure the AI providers used by AI features. Requests made by AI features send monitoring data (such as host names and check outputs) to the configured provider."
-msgstr "Configurez les fournisseurs d'IA utilisés par les fonctionnalités d'IA. Les requêtes effectuées par les fonctionnalités d'IA envoient des données de supervision (telles que les noms d'hôtes et les résultats des contrôles) au fournisseur configuré."
+msgid "Configure the AI providers used by AI features. Requests made by AI features send monitoring data to the configured provider: host and service names, statuses, check outputs, performance data, the plugin and options of the check command (other values removed), and timeline events with their comments."
+msgstr "Configurez les fournisseurs d'IA utilisés par les fonctionnalités d'IA. Les requêtes effectuées par les fonctionnalités d'IA envoient des données de supervision au fournisseur configuré : noms des hôtes et des services, statuts, résultats des contrôles, données de performance, plugin et options de la commande de contrôle (autres valeurs supprimées), et événements de la chronologie avec leurs commentaires."
 
 #: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
 msgid "Endpoint URL"
