@@ -79,6 +79,25 @@ final class ExplainResourceCommandHandlerTest extends TestCase
         self::assertSame(LlmModelTierEnum::Default, $client->lastRequest?->tier);
     }
 
+    public function testSecretValuesOfTheCheckCommandNeverReachTheModel(): void
+    {
+        $client = new FakeLlmClient();
+        $handler = new ExplainResourceCommandHandler(new FakeLlmClientFactory($client));
+
+        $handler($this->command(
+            "/usr/lib/centreon/plugins/centreon_plugin.pl --plugin=os::linux::snmp::plugin --snmp-community='s3cr3t' "
+            . '--mode=memory --password hunter2 positionalsecret'
+        ));
+
+        $sent = $client->lastRequest?->messages[0]->content ?? '';
+        self::assertStringContainsString('--plugin=os::linux::snmp::plugin', $sent);
+        self::assertStringContainsString('--mode=memory', $sent);
+        self::assertStringContainsString('other values removed', $sent);
+        foreach (['s3cr3t', 'hunter2', 'positionalsecret', '/usr/lib/centreon'] as $secret) {
+            self::assertStringNotContainsString($secret, $sent);
+        }
+    }
+
     public function testProviderFailurePropagates(): void
     {
         $client = new FakeLlmClient(
@@ -91,14 +110,15 @@ final class ExplainResourceCommandHandlerTest extends TestCase
         $handler($this->command());
     }
 
-    private function command(): ExplainResourceCommand
-    {
+    private function command(
+        string $commandLine = '/usr/lib/centreon/plugins/check_icmp -H 10.0.0.1 -w 200,20% -c 500,60%',
+    ): ExplainResourceCommand {
         return new ExplainResourceCommand(
             name: 'Ping',
             resourceType: 'service',
             status: 'CRITICAL',
             information: 'CRITICAL - Packet loss = 100%',
-            commandLine: '/usr/lib/centreon/plugins/check_icmp -H 10.0.0.1 -w 200,20% -c 500,60%',
+            commandLine: $commandLine,
             performanceData: 'rta=0.000ms;200;500;0; pl=100%;20;60;0;100',
             duration: '2h 31m',
             tries: '3/3 (Hard)',

@@ -156,10 +156,11 @@ final class PatchHostCommandFactoryTest extends TestCase
         self::assertSame(ListChangeModeEnum::Replace, $command->contactGroupIds->mode);
     }
 
-    public function testTheServicesOfTheTemplatesAreOnlyCreatedWhenAsked(): void
+    public function testTheServicesFlagIsPassedOnOnlyWhenSent(): void
     {
         self::assertTrue($this->create(new PatchHostInput(createServicesLinkedToTemplates: true), '{"create_services_linked_to_templates": true}')->deployServicesFromTemplates);
-        self::assertFalse($this->create(new PatchHostInput(), '{}')->deployServicesFromTemplates);
+        self::assertFalse($this->create(new PatchHostInput(createServicesLinkedToTemplates: false), '{"create_services_linked_to_templates": false}')->deployServicesFromTemplates);
+        self::assertInstanceOf(NoValue::class, $this->create(new PatchHostInput(), '{}')->deployServicesFromTemplates);
     }
 
     public function testTheOptionsCanBeAddedToAndRemovedFrom(): void

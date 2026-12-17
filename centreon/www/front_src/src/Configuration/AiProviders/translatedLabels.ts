@@ -4,7 +4,7 @@ export const labelAiProvidersDescription =
 export const labelAddAiProvider = 'Add provider configuration';
 export const labelWelcomePageTitle = 'Welcome to AI provider configurations';
 export const labelWelcomePageDescription =
-  'Configure the AI providers used by AI features. Requests made by AI features send monitoring data (such as host names and check outputs) to the configured provider.';
+  'Configure the AI providers used by AI features. Requests made by AI features send monitoring data to the configured provider: host and service names, statuses, check outputs, performance data, the plugin and options of the check command (other values removed), and timeline events with their comments.';
 
 export const labelName = 'Name';
 export const labelType = 'Type';

@@ -131,8 +131,6 @@ final class AiProviderReadOnlyUserTest extends AiProviderApiTestCase
         ];
 
         yield 'discover models' => ['/discover-models', ['type' => 'anthropic', 'api_token' => 'a-token']];
-
-        yield 'model prices' => ['/model-prices', ['default_model' => 'gpt-4o']];
     }
 
     /**

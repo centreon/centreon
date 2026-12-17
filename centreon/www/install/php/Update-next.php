@@ -266,10 +266,10 @@ $addAiProvidersTopology = function () use ($pearDB, &$errorMessage, $version): v
         <<<'SQL'
             INSERT INTO `topology`
                 (`topology_name`, `topology_url`, `readonly`, `is_react`, `topology_parent`,
-                 `topology_page`, `topology_order`, `topology_group`, `topology_feature_flag`)
+                 `topology_page`, `topology_order`, `topology_group`)
             VALUES
                 ('AI Providers', '/administration/parameters/ai-providers', '1', '1', 501,
-                 50116, 110, 1, 'ai_providers')
+                 50116, 110, 1)
             SQL
     );
 
