@@ -501,6 +501,8 @@ overrides:
       - perl(Net::SNMP)
       - perl(JSON)
       - perl(Libssh::Session)
+      - perl(File::Find) # centreon-backup.pl
+      - perl(User::pwent) # centreon-backup.pl
       - rrdtool
       - rrdtool-perl
       - net-snmp
