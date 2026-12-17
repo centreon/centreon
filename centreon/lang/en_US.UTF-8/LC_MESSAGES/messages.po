@@ -9240,6 +9240,10 @@ msgid "Installation finished"
 msgstr "Installation finished"
 
 #: centreon/www/install/front_translate.php
+msgid "Installation successful"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Installed"
 msgstr "Installed"
 
@@ -17832,6 +17836,10 @@ msgstr "Undetermined"
 msgid "Undo"
 msgstr "Undo"
 
+#: centreon/www/install/front_translate.php
+msgid "Unexpected response from the server"
+msgstr ""
+
 #: centreon/www/install/dashboard_widgets.php
 #: centreon/www/install/front_translate.php
 msgid "Unhandled"
@@ -18004,6 +18012,10 @@ msgstr "Update filter"
 #: centreon/www/install/front_translate.php
 msgid "Update mode"
 msgstr "Update mode"
+
+#: centreon/www/install/front_translate.php
+msgid "Update successful"
+msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Updated"
@@ -20148,6 +20160,10 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "{{count}} sec"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{id}}: {{message}}"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
