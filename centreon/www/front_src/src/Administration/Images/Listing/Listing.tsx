@@ -17,7 +17,6 @@ import {
 } from '../atoms';
 import type {
   Folder,
-  FolderRow,
   Image,
   ListingRow,
   SortField,
@@ -41,12 +40,7 @@ interface Props {
 
 const actionsColumnId = 'actions';
 
-const groupRows = {
-  Component: ({ row }: { row: ListingRow }): ReactElement => (
-    <FolderHeader row={row as FolderRow} />
-  ),
-  isGroupRow: isFolderRow
-};
+const groupRows = { Component: FolderHeader, isGroupRow: isFolderRow };
 
 // The images, paginated, sorted and filtered by the API, grouped under their
 // folder when sorted by folder; selectable, their columns chosen by the user.

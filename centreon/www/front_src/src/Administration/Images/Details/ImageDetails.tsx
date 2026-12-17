@@ -11,7 +11,7 @@ import {
 import { Button } from '@centreon/ui/components';
 
 import { useSetAtom } from 'jotai';
-import { type ReactElement, type ReactNode, useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { deleteImagesDialogAtom } from '../atoms';
@@ -57,6 +57,7 @@ import {
 } from '../translatedLabels';
 import { formatSize, getDisplayUrl } from '../utils';
 import EditImageForm from './EditImageForm';
+import Fact from './Fact';
 
 // The kinds of objects the API counts; another kind shows as named.
 const usageLabels: Record<string, string> = {
@@ -71,19 +72,6 @@ const usageLabels: Record<string, string> = {
   service_icon: labelUsageServiceIcon,
   service_severity_icon: labelUsageServiceSeverityIcon
 };
-
-const Fact = ({
-  children,
-  label
-}: {
-  children: ReactNode;
-  label: string;
-}): ReactElement => (
-  <div className="grid grid-cols-[--spacing(32)_1fr] items-baseline gap-3">
-    <dt className="text-sm text-text-secondary">{label}</dt>
-    <dd className="m-0 min-w-0 break-words text-text-primary">{children}</dd>
-  </div>
-);
 
 interface Props {
   imageId: number;

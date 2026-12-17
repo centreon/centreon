@@ -15,7 +15,7 @@ import {
 import { useMoveImages } from '../hooks/useImageBatches';
 import { imageDragType } from '../hooks/useImageDrag';
 import { usePermissions } from '../hooks/usePermissions';
-import type { FolderRow } from '../models';
+import type { FolderRow, ListingRow } from '../models';
 import {
   labelDeleteFolder,
   labelEmptyFolder,
@@ -25,8 +25,9 @@ import {
   labelRenameFolder
 } from '../translatedLabels';
 
+// Typed as any listing row: the listing draws it for the folder rows only.
 interface Props {
-  row: FolderRow;
+  row: ListingRow;
 }
 
 // The header of the images of a folder: its name, comment and count, the
@@ -34,7 +35,7 @@ interface Props {
 // another folder and dropped on it moves there, keeping its id.
 const FolderHeader = ({ row }: Props): ReactElement => {
   const { t } = useTranslation();
-  const { folder } = row;
+  const { folder } = row as FolderRow;
   const { canWrite, isFolderAdmin } = usePermissions();
   const draggedImage = useAtomValue(draggedImageAtom);
   const setDraggedImage = useSetAtom(draggedImageAtom);

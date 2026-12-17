@@ -1,10 +1,9 @@
 import { Form, useSnackbar } from '@centreon/ui';
-import { Button } from '@centreon/ui/components';
 
-import { type FormikHelpers, useFormikContext } from 'formik';
-import { useAtomValue, useStore } from 'jotai';
+import type { FormikHelpers } from 'formik';
+import { useAtomValue } from 'jotai';
 import { equals } from 'ramda';
-import { type ReactElement, useEffect, useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { imageNameTakenCode, isNameTaken } from '../api/errors';
@@ -12,40 +11,10 @@ import { isImageFormDirtyAtom } from '../atoms';
 import { useFolders } from '../hooks/useFolders';
 import { useUpdateImage } from '../hooks/useUpdateImage';
 import type { ImageDetails, ImageFormValues } from '../models';
-import {
-  labelImageUpdated,
-  labelNameTaken,
-  labelSave
-} from '../translatedLabels';
+import { labelImageUpdated, labelNameTaken } from '../translatedLabels';
 import { toUpdateImagePayload } from '../utils';
+import EditImageButtons from './EditImageButtons';
 import { useImageFormInputs, useImageValidationSchema } from './useImageForm';
-
-const Buttons = (): ReactElement => {
-  const { t } = useTranslation();
-  const store = useStore();
-  const { dirty, isSubmitting, isValid, submitForm } = useFormikContext();
-
-  // Mirrors Formik's dirty flag into the store, which the form does not
-  // otherwise reach: the panel also closes from outside the form (Escape,
-  // close button) and must know whether to confirm.
-  useEffect(() => {
-    store.set(isImageFormDirtyAtom, dirty);
-
-    return () => store.set(isImageFormDirtyAtom, false);
-  }, [dirty, store]);
-
-  return (
-    <div className="flex justify-end pt-2">
-      <Button
-        disabled={!dirty || !isValid || isSubmitting}
-        onClick={submitForm}
-        size="small"
-      >
-        {t(labelSave)}
-      </Button>
-    </div>
-  );
-};
 
 interface Props {
   image: ImageDetails;
@@ -119,7 +88,7 @@ const EditImageForm = ({ image }: Props): ReactElement => {
 
   return (
     <Form<ImageFormValues>
-      Buttons={Buttons}
+      Buttons={EditImageButtons}
       groups={groups}
       initialValues={initialValues}
       inputs={inputs}

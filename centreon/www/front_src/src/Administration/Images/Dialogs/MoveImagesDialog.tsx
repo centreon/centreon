@@ -2,7 +2,7 @@ import { Form } from '@centreon/ui';
 import { Modal } from '@centreon/ui/components';
 
 import type { FormikHelpers } from 'formik';
-import { useAtom, useSetAtom } from 'jotai';
+import { useAtom } from 'jotai';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,12 +10,11 @@ import { moveImagesDialogAtom, selectedImagesAtom } from '../atoms';
 import { useFolders } from '../hooks/useFolders';
 import { useMoveImages } from '../hooks/useImageBatches';
 import {
-  labelMove,
   labelMoveDescription,
   labelMoveImagesTitle,
   labelMoveImageTitle
 } from '../translatedLabels';
-import FormFooter from './FormFooter';
+import MoveImagesButtons from './MoveImagesButtons';
 import {
   type MoveFormValues,
   useMoveFormInputs,
@@ -23,17 +22,6 @@ import {
 } from './useMoveForm';
 
 const initialValues: MoveFormValues = { folder: null };
-
-const Buttons = (): ReactElement => {
-  const setDialog = useSetAtom(moveImagesDialogAtom);
-
-  return (
-    <FormFooter
-      onCancel={() => setDialog((dialog) => ({ ...dialog, isOpen: false }))}
-      submitLabel={labelMove}
-    />
-  );
-};
 
 // The keyboard's way to what dragging an image onto a folder does.
 const MoveImagesDialog = (): ReactElement => {
@@ -81,7 +69,7 @@ const MoveImagesDialog = (): ReactElement => {
           {t(labelMoveDescription)}
         </p>
         <Form<MoveFormValues>
-          Buttons={Buttons}
+          Buttons={MoveImagesButtons}
           groups={groups}
           initialValues={initialValues}
           inputs={inputs}

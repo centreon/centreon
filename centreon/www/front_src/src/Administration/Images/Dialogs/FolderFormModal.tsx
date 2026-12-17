@@ -2,7 +2,7 @@ import { Form, useSnackbar } from '@centreon/ui';
 import { Modal } from '@centreon/ui/components';
 
 import type { FormikHelpers } from 'formik';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { useAtom } from 'jotai';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -11,31 +11,17 @@ import { useFolderFormErrors } from '../hooks/useFolderFormErrors';
 import { useFolderMutations } from '../hooks/useFolderMutations';
 import type { FolderFormValues } from '../models';
 import {
-  labelCreate,
   labelEditFolderTitle,
   labelFolderCreated,
   labelFolderUpdated,
-  labelNewFolderTitle,
-  labelSave
+  labelNewFolderTitle
 } from '../translatedLabels';
 import { toFolderPayload } from '../utils';
-import FormFooter from './FormFooter';
+import FolderFormButtons from './FolderFormButtons';
 import {
   useFolderFormInputs,
   useFolderValidationSchema
 } from './useFolderForm';
-
-const Buttons = (): ReactElement => {
-  const { folder } = useAtomValue(folderFormAtom);
-  const setFolderForm = useSetAtom(folderFormAtom);
-
-  return (
-    <FormFooter
-      onCancel={() => setFolderForm((form) => ({ ...form, isOpen: false }))}
-      submitLabel={folder === null ? labelCreate : labelSave}
-    />
-  );
-};
 
 // Creates a folder, or renames and comments one: an empty directory on the
 // server, which the images are then uploaded or moved to.
@@ -84,7 +70,7 @@ const FolderFormModal = (): ReactElement => {
       </Modal.Header>
       <Modal.Body>
         <Form<FolderFormValues>
-          Buttons={Buttons}
+          Buttons={FolderFormButtons}
           groups={groups}
           initialValues={{
             comment: folder?.comment ?? '',
