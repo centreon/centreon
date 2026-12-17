@@ -2,14 +2,14 @@ import { Tooltip } from '@mui/material';
 
 import type { ComponentColumnProps } from '@centreon/ui';
 
-import { Fragment, type JSX } from 'react';
+import { Fragment, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Curve } from '../models';
 import { labelWildcard } from '../translatedLabels';
 
 // Monospace, as the engine matches it, with each `*` wildcard set apart.
-const MetricName = ({ isHovered, row }: ComponentColumnProps): JSX.Element => {
+const MetricName = ({ isHovered, row }: ComponentColumnProps): ReactElement => {
   const { t } = useTranslation();
   const { metricName } = row as unknown as Curve;
 

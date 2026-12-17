@@ -3,7 +3,7 @@ import { FormControlLabel, Switch, Typography } from '@mui/material';
 import type { InputPropsWithoutGroup } from '@centreon/ui';
 
 import { type FormikValues, useFormikContext } from 'formik';
-import { type ChangeEvent, type JSX, useRef } from 'react';
+import { type ChangeEvent, type ReactElement, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -18,7 +18,7 @@ const DefaultCurveSwitch = ({
   fieldName,
   getDisabled,
   label
-}: InputPropsWithoutGroup): JSX.Element => {
+}: InputPropsWithoutGroup): ReactElement => {
   const { t } = useTranslation();
 
   const { values, setFieldValue } = useFormikContext<FormikValues>();

@@ -2,11 +2,11 @@ import { Typography } from '@mui/material';
 
 import type { InputPropsWithoutGroup } from '@centreon/ui';
 
-import type { JSX } from 'react';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // A line of help between fields, its text the input's label.
-const Hint = ({ label }: InputPropsWithoutGroup): JSX.Element => {
+const Hint = ({ label }: InputPropsWithoutGroup): ReactElement => {
   const { t } = useTranslation();
 
   return (

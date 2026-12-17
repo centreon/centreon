@@ -7,7 +7,7 @@ import {
 } from '@centreon/ui';
 
 import { type FormikValues, useFormikContext } from 'formik';
-import { type JSX, type SyntheticEvent, useState } from 'react';
+import { type ReactElement, type SyntheticEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { metricNamesDecoder } from '../api/decoders';
@@ -40,7 +40,7 @@ const MetricNameField = ({
   getDisabled,
   label,
   required
-}: InputPropsWithoutGroup): JSX.Element => {
+}: InputPropsWithoutGroup): ReactElement => {
   const { t } = useTranslation();
 
   const { values, errors, touched, setFieldTouched, setFieldValue } =

@@ -3,7 +3,7 @@ import { Typography } from '@mui/material';
 import type { InputPropsWithoutGroup } from '@centreon/ui';
 
 import { type FormikValues, useFormikContext } from 'formik';
-import { type JSX, useId } from 'react';
+import { type ReactElement, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { labelPreview } from '../translatedLabels';
@@ -32,7 +32,7 @@ const toPath = (points: Array<[number, number]>): string =>
 
 // The curve as a graph draws it, from what the form holds: colours, filling
 // and its transparency, and the side of the axis.
-const StylePreview = ({ label }: InputPropsWithoutGroup): JSX.Element => {
+const StylePreview = ({ label }: InputPropsWithoutGroup): ReactElement => {
   const { t } = useTranslation();
   // Usable in `url(#…)`, which a colon would break.
   const gradientId = `curve-preview-${useId().replace(/[^\w-]/g, '')}`;

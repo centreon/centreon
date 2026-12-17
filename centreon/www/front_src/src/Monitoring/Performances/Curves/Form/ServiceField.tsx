@@ -6,7 +6,7 @@ import {
 } from '@centreon/ui';
 
 import { type FormikValues, useFormikContext } from 'formik';
-import type { JSX } from 'react';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { serviceOptionsDecoder } from '../api/decoders';
@@ -44,7 +44,7 @@ const ServiceField = ({
   getDisabled,
   label,
   required
-}: InputPropsWithoutGroup): JSX.Element => {
+}: InputPropsWithoutGroup): ReactElement => {
   const { t } = useTranslation();
 
   const { values, errors, touched, setFieldTouched, setFieldValue } =
