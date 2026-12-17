@@ -42,6 +42,9 @@ final class FakeDatasetRepository implements DatasetRepository
     /** @var list<array{int, int}> (dataset id, service group id) pairs, in insertion order */
     public array $serviceGroupLinks = [];
 
+    /** How many times findServiceGroupFilters() was called */
+    public int $serviceGroupFilterReads = 0;
+
     public function seedDataset(int $ruleId, ?string $name): int
     {
         $datasetId = $this->datasets === [] ? 100 : max(array_keys($this->datasets)) + 1;
@@ -85,6 +88,7 @@ final class FakeDatasetRepository implements DatasetRepository
 
     public function findServiceGroupFilters(): Collection
     {
+        ++$this->serviceGroupFilterReads;
         $filters = array_filter($this->filters, static fn (array $filter): bool => $filter['type'] === DatasetFilter::SERVICE_GROUP_TYPE);
         ksort($filters);
 
