@@ -1,5 +1,29 @@
+import { isEmpty, isNil } from 'ramda';
+
+import { getUrlFromEntry } from '../../Navigation/getUrlFromEntry';
 import type { Page } from '../../Navigation/models';
-import { searchUrlFromEntry } from '../../Navigation/Sidebar/helpers/getUrlFromEntry';
+
+const firstOf = (pages?: Array<Page>): Page | undefined =>
+  isNil(pages) || isEmpty(pages) ? undefined : pages[0];
+
+/** The URL of a menu entry, or of the first page under it: what opening the entry from the menu leads to. */
+const searchUrlFromEntry = (page: Page): string | null | undefined => {
+  const child = firstOf(page.children);
+  if (child) {
+    const grandchild = firstOf(child.groups);
+
+    return searchUrlFromEntry(grandchild ?? child);
+  }
+
+  const group = firstOf(page.groups);
+  if (group) {
+    const grandchild = firstOf(group.children);
+
+    return searchUrlFromEntry(grandchild ?? group);
+  }
+
+  return getUrlFromEntry(page);
+};
 
 /** The menu entry of a legacy page number, searched depth-first through children and groups. */
 const findPage = (
