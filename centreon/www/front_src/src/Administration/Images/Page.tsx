@@ -5,7 +5,7 @@ import { DataTable, PageHeader, PageLayout } from '@centreon/ui/components';
 
 import { useAtomValue, useSetAtom, useStore } from 'jotai';
 import { equals, isNil } from 'ramda';
-import { useEffect } from 'react';
+import { type ReactElement, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { filtersAtom, limitAtom, pageAtom, requestPanelAtom } from './atoms';
@@ -32,7 +32,7 @@ import {
 } from './translatedLabels';
 import { defaultFilters } from './utils';
 
-const Page = (): JSX.Element => {
+const Page = (): ReactElement => {
   const { t } = useTranslation();
   const { canWrite } = usePermissions();
   const filters = useAtomValue(filtersAtom);
@@ -94,7 +94,7 @@ const Page = (): JSX.Element => {
     !haveFoldersFailed &&
     folders.length === 0;
 
-  const renderBody = (): JSX.Element => {
+  const renderBody = (): ReactElement => {
     if ((isNil(data) && isLoading) || (hasNoImage && areFoldersLoading)) {
       return <LoadingSkeleton />;
     }

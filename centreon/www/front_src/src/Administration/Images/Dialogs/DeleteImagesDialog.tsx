@@ -3,6 +3,7 @@ import { Typography } from '@mui/material';
 import { Modal } from '@centreon/ui/components';
 
 import { useAtom } from 'jotai';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -24,7 +25,7 @@ import {
 
 // The objects showing the images lose their icon: the dialog counts them.
 // Once done, the images deleted leave the selection and the panel.
-const DeleteImagesDialog = (): JSX.Element => {
+const DeleteImagesDialog = (): ReactElement => {
   const { t } = useTranslation();
   const [{ images, isOpen }, setDialog] = useAtom(deleteImagesDialogAtom);
   const [selected, setSelected] = useAtom(selectedImagesAtom);

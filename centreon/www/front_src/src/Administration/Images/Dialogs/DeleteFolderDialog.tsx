@@ -5,7 +5,7 @@ import { Modal } from '@centreon/ui/components';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useAtom } from 'jotai';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -32,7 +32,7 @@ import {
 
 // The confirmation of the deletion of a folder with its images, telling how
 // many images go and how many objects show them.
-const DeleteFolderDialog = (): JSX.Element => {
+const DeleteFolderDialog = (): ReactElement => {
   const { t } = useTranslation();
   const { showSuccessMessage } = useSnackbar();
   const [{ folder, isOpen }, setDialog] = useAtom(deleteFolderDialogAtom);

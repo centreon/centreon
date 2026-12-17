@@ -27,6 +27,7 @@ import {
   uniqBy
 } from 'ramda';
 import {
+  type ReactElement,
   type RefObject,
   useCallback,
   useEffect,
@@ -106,7 +107,7 @@ export interface Props<TRow> {
   // rows that follow: neither selectable nor clickable, and not counted by
   // the selection of all rows.
   groupRows?: {
-    Component: (props: { row: TRow }) => JSX.Element;
+    Component: (props: { row: TRow }) => ReactElement;
     isGroupRow: (row: TRow) => boolean;
   };
   headerMemoProps?: Array<unknown>;

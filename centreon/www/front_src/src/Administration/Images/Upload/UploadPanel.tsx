@@ -3,7 +3,7 @@ import { Button } from '@centreon/ui/components';
 
 import { type FormikHelpers, useFormikContext } from 'formik';
 import { useAtomValue } from 'jotai';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { createdFolderDecoder } from '../api/decoders';
@@ -40,7 +40,7 @@ import { useUploads } from './useUploads';
 
 // Under the destination and the comment: the files, their progress, the
 // choices their conflicts ask for, what the batch did, and the upload.
-const UploadFooter = (): JSX.Element => {
+const UploadFooter = (): ReactElement => {
   const { t } = useTranslation();
   const state = useAtomValue(uploadAtom);
   const { addFiles, clearFinished, removeFile, resolve, resolveAll } =
@@ -122,7 +122,7 @@ interface UploadFormProps {
 // Where the files go and the comment they get. Its first values are set once:
 // the folders changing, as when the first one is created, do not start the
 // form over and lose what was picked and typed.
-const UploadForm = ({ folders }: UploadFormProps): JSX.Element => {
+const UploadForm = ({ folders }: UploadFormProps): ReactElement => {
   const { isFolderAdmin } = usePermissions();
   const filters = useAtomValue(filtersAtom);
   const { createFolder } = useFolderMutations();
@@ -205,7 +205,7 @@ const UploadForm = ({ folders }: UploadFormProps): JSX.Element => {
 };
 
 // Stays open once done, to show what happened to each file.
-const UploadPanel = (): JSX.Element => {
+const UploadPanel = (): ReactElement => {
   const { folders, isLoading } = useFolders();
 
   return (

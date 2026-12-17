@@ -3,6 +3,7 @@ import { Modal } from '@centreon/ui/components';
 
 import type { FormikHelpers } from 'formik';
 import { useAtom, useSetAtom } from 'jotai';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { moveImagesDialogAtom, selectedImagesAtom } from '../atoms';
@@ -23,7 +24,7 @@ import {
 
 const initialValues: MoveFormValues = { folder: null };
 
-const Buttons = (): JSX.Element => {
+const Buttons = (): ReactElement => {
   const setDialog = useSetAtom(moveImagesDialogAtom);
 
   return (
@@ -35,7 +36,7 @@ const Buttons = (): JSX.Element => {
 };
 
 // The keyboard's way to what dragging an image onto a folder does.
-const MoveImagesDialog = (): JSX.Element => {
+const MoveImagesDialog = (): ReactElement => {
   const { t } = useTranslation();
   const [{ images, isOpen }, setDialog] = useAtom(moveImagesDialogAtom);
   const [selected, setSelected] = useAtom(selectedImagesAtom);

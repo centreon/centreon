@@ -4,7 +4,7 @@ import { useSnackbar } from '@centreon/ui';
 import { Button, Modal } from '@centreon/ui/components';
 
 import { useAtom } from 'jotai';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isSynchronizeDialogOpenAtom } from '../atoms';
@@ -24,7 +24,7 @@ import SynchronizationResult from './SynchronizationResult';
 // Brings the database in line with the image folders on the server, once
 // confirmed, then tells what changed. Files skipped stay on the server
 // unlisted: the snackbar warns, and the dialog stays open to tell why.
-const SynchronizeDialog = (): JSX.Element => {
+const SynchronizeDialog = (): ReactElement => {
   const { t } = useTranslation();
   const { showSuccessMessage, showWarningMessage } = useSnackbar();
   const [isOpen, setIsOpen] = useAtom(isSynchronizeDialogOpenAtom);

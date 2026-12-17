@@ -1,7 +1,7 @@
 import { SearchField, useDebounce } from '@centreon/ui';
 
 import { useAtom, useSetAtom } from 'jotai';
-import { type ChangeEvent, useState } from 'react';
+import { type ChangeEvent, type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { filtersAtom, pageAtom } from '../atoms';
@@ -12,7 +12,7 @@ const debounceMs = 500;
 
 // The search through the names of the images and of their folders, applied
 // once typing pauses, back to the first page.
-const SearchFilter = (): JSX.Element => {
+const SearchFilter = (): ReactElement => {
   const { t } = useTranslation();
   const [filters, setFilters] = useAtom(filtersAtom);
   const setPage = useSetAtom(pageAtom);

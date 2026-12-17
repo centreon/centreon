@@ -11,7 +11,7 @@ import {
 import { Button } from '@centreon/ui/components';
 
 import { useSetAtom } from 'jotai';
-import { type ReactNode, useState } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { deleteImagesDialogAtom } from '../atoms';
@@ -78,7 +78,7 @@ const Fact = ({
 }: {
   children: ReactNode;
   label: string;
-}): JSX.Element => (
+}): ReactElement => (
   <div className="grid grid-cols-[--spacing(32)_1fr] items-baseline gap-3">
     <dt className="text-sm text-text-secondary">{label}</dt>
     <dd className="m-0 min-w-0 break-words text-text-primary">{children}</dd>
@@ -89,7 +89,7 @@ interface Props {
   imageId: number;
 }
 
-const ImageDetails = ({ imageId }: Props): JSX.Element => {
+const ImageDetails = ({ imageId }: Props): ReactElement => {
   const { t } = useTranslation();
   const locale = toIntlLocale(useLocale());
   const { canWrite } = usePermissions();

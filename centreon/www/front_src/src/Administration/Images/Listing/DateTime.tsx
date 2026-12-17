@@ -3,6 +3,7 @@ import { Tooltip } from '@centreon/ui/components';
 import { userAtom } from '@centreon/ui-context';
 
 import { useAtomValue } from 'jotai';
+import type { ReactElement } from 'react';
 
 import { nowAtom } from '../atoms';
 import { toIntlLocale, toRelativeTime } from '../dates';
@@ -14,7 +15,7 @@ interface Props {
 
 // How long ago a date is; hovering it, or focusing it from the keyboard,
 // tells exactly when, in the user's time zone.
-const DateTime = ({ date }: Props): JSX.Element => {
+const DateTime = ({ date }: Props): ReactElement => {
   const now = useAtomValue(nowAtom);
   const { timezone } = useAtomValue(userAtom);
   const locale = toIntlLocale(useLocale());

@@ -5,6 +5,7 @@ import { LinearProgress } from '@mui/material';
 import { IconButton, useLocale } from '@centreon/ui';
 import { Button } from '@centreon/ui/components';
 
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import Checkerboard from '../Checkerboard';
@@ -48,14 +49,14 @@ interface Props {
 
 // A file of the upload: its thumbnail, name and size, then where it is, from
 // picked to sent, with the choice to make when its name is taken.
-const UploadItemRow = ({ item, onRemove, onResolve }: Props): JSX.Element => {
+const UploadItemRow = ({ item, onRemove, onResolve }: Props): ReactElement => {
   const { t } = useTranslation();
   const locale = toIntlLocale(useLocale());
   const { file, previewUrl, status } = item;
   // The API's text: React escapes it already.
   const interpolation = { escapeValue: false };
 
-  const renderStatus = (): JSX.Element => {
+  const renderStatus = (): ReactElement => {
     switch (status.kind) {
       case 'refused':
         return (

@@ -9,7 +9,7 @@ import { ListingVariant } from '@centreon/ui-context';
 
 import type { Meta, StoryObj } from '@storybook/react';
 import { equals, prop } from 'ramda';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { makeStyles } from 'tss-react/mui';
 
 import type { ListingProps } from '..';
@@ -425,7 +425,7 @@ const groupedListing = [
   ...listing.filter(({ id }) => id % 2 === 1)
 ];
 
-const GroupHeader = ({ row }): JSX.Element => (
+const GroupHeader = ({ row }): ReactElement => (
   <strong className="px-2">{row.name}</strong>
 );
 

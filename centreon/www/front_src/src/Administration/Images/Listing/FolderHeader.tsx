@@ -4,7 +4,7 @@ import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import { Menu } from '@centreon/ui/components';
 
 import { useAtomValue, useSetAtom } from 'jotai';
-import { type DragEvent, useState } from 'react';
+import { type DragEvent, type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -32,7 +32,7 @@ interface Props {
 // The header of the images of a folder: its name, comment and count, the
 // actions on it for the users who manage the folders. An image dragged from
 // another folder and dropped on it moves there, keeping its id.
-const FolderHeader = ({ row }: Props): JSX.Element => {
+const FolderHeader = ({ row }: Props): ReactElement => {
   const { t } = useTranslation();
   const { folder } = row;
   const { canWrite, isFolderAdmin } = usePermissions();

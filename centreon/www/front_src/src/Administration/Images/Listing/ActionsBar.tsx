@@ -8,7 +8,7 @@ import { Badge } from '@mui/material';
 import { Button } from '@centreon/ui/components';
 
 import { useAtomValue, useSetAtom } from 'jotai';
-import { useId } from 'react';
+import { type ReactElement, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -42,7 +42,7 @@ interface Props {
   images: Array<Image>;
 }
 
-const ActionsBar = ({ images }: Props): JSX.Element => {
+const ActionsBar = ({ images }: Props): ReactElement => {
   const { t } = useTranslation();
   const { canWrite, isFolderAdmin } = usePermissions();
   const { folders } = useFolders();

@@ -3,6 +3,7 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import { IconButton } from '@centreon/ui';
 
 import { useQueryClient } from '@tanstack/react-query';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { labelRefresh } from '../translatedLabels';
@@ -14,7 +15,7 @@ interface Props {
 
 // Never disabled: disabling it during each load would take the keyboard focus
 // away from it; a click during a load restarts it.
-const RefreshButton = ({ queryKeys }: Props): JSX.Element => {
+const RefreshButton = ({ queryKeys }: Props): ReactElement => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 

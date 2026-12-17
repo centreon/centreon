@@ -1,5 +1,6 @@
 import { Typography } from '@mui/material';
 
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { SynchronizationSummary } from '../models';
@@ -36,7 +37,7 @@ interface Props {
 
 // Why a synchronization skipped files, and the first of them; the snackbar
 // tells the counts.
-const SynchronizationResult = ({ summary }: Props): JSX.Element => {
+const SynchronizationResult = ({ summary }: Props): ReactElement => {
   const { t } = useTranslation();
   // Folder and file names are shown as found on disk: React escapes them.
   const interpolation = { escapeValue: false };

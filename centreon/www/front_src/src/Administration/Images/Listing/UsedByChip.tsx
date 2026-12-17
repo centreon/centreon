@@ -1,5 +1,6 @@
 import type { ComponentColumnProps } from '@centreon/ui';
 
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Image } from '../models';
@@ -11,7 +12,7 @@ import {
 
 // How many objects show the image: a tinted chip when some do, an outlined
 // one otherwise, as deleting the image matters only in the first case.
-const UsedByChip = ({ row }: ComponentColumnProps): JSX.Element => {
+const UsedByChip = ({ row }: ComponentColumnProps): ReactElement => {
   const { t } = useTranslation();
   const { usedBy } = row as unknown as Image;
 

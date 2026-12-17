@@ -4,7 +4,7 @@ import { Button } from '@centreon/ui/components';
 import { type FormikHelpers, useFormikContext } from 'formik';
 import { useAtomValue, useStore } from 'jotai';
 import { equals } from 'ramda';
-import { useEffect, useState } from 'react';
+import { type ReactElement, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { imageNameTakenCode, isNameTaken } from '../api/errors';
@@ -20,7 +20,7 @@ import {
 import { toUpdateImagePayload } from '../utils';
 import { useImageFormInputs, useImageValidationSchema } from './useImageForm';
 
-const Buttons = (): JSX.Element => {
+const Buttons = (): ReactElement => {
   const { t } = useTranslation();
   const store = useStore();
   const { dirty, isSubmitting, isValid, submitForm } = useFormikContext();
@@ -53,7 +53,7 @@ interface Props {
 
 // Renames, moves or comments the image. Each keeps its id, so the objects
 // that show it keep their icon.
-const EditImageForm = ({ image }: Props): JSX.Element => {
+const EditImageForm = ({ image }: Props): ReactElement => {
   const { t } = useTranslation();
   const { showErrorMessage, showSuccessMessage } = useSnackbar();
   const { folders } = useFolders();

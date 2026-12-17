@@ -2,6 +2,7 @@ import { Listing as ListingComponent, useSnackbar } from '@centreon/ui';
 
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { includes, isEmpty, without } from 'ramda';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -41,7 +42,7 @@ interface Props {
 const actionsColumnId = 'actions';
 
 const groupRows = {
-  Component: ({ row }: { row: ListingRow }): JSX.Element => (
+  Component: ({ row }: { row: ListingRow }): ReactElement => (
     <FolderHeader row={row as FolderRow} />
   ),
   isGroupRow: isFolderRow
@@ -50,7 +51,12 @@ const groupRows = {
 // The images, paginated, sorted and filtered by the API, grouped under their
 // folder when sorted by folder; selectable, their columns chosen by the user.
 // A click on an image opens it in the panel.
-const Listing = ({ folders, images, isLoading, total }: Props): JSX.Element => {
+const Listing = ({
+  folders,
+  images,
+  isLoading,
+  total
+}: Props): ReactElement => {
   const { t } = useTranslation();
   const { showWarningMessage } = useSnackbar();
   const columns = useColumns();

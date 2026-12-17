@@ -2,7 +2,7 @@ import { MemoizedPanel } from '@centreon/ui';
 import { Modal } from '@centreon/ui/components';
 
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { useCallback, useEffect, useRef } from 'react';
+import { type ReactElement, useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -28,7 +28,7 @@ import UploadPanel from '../Upload/UploadPanel';
 // The design system's detail panel, as Resource Status opens it: on the
 // right, over the listing, resizable up to 85 % of the window, its width
 // remembered. Escape closes it, as the close button does.
-const ImagesPanel = (): JSX.Element | null => {
+const ImagesPanel = (): ReactElement | null => {
   const { t } = useTranslation();
   const panel = useAtomValue(panelAtom);
   const [width, setWidth] = useAtom(panelWidthAtom);

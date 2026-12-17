@@ -1,6 +1,6 @@
 import BrokenImageOutlinedIcon from '@mui/icons-material/BrokenImageOutlined';
 
-import { type ImgHTMLAttributes, useState } from 'react';
+import { type ImgHTMLAttributes, type ReactElement, useState } from 'react';
 
 type Props = ImgHTMLAttributes<HTMLImageElement> & {
   iconSize: 'small' | 'large';
@@ -15,7 +15,7 @@ const Picture = ({
   onError,
   src,
   ...props
-}: Props): JSX.Element => {
+}: Props): ReactElement => {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   if (failedSrc === src) {

@@ -1,6 +1,7 @@
 import { Button } from '@centreon/ui/components';
 
 import { useQueryClient } from '@tanstack/react-query';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { labelRetry } from '../translatedLabels';
@@ -15,7 +16,7 @@ interface Props {
 
 // In place of a listing whose first load failed: nothing to show, and a way
 // to try again without reloading the page.
-const LoadFailure = ({ isFetching, label, queryKeys }: Props): JSX.Element => {
+const LoadFailure = ({ isFetching, label, queryKeys }: Props): ReactElement => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 

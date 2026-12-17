@@ -1,6 +1,7 @@
 import { type SelectEntry, SingleAutocompleteField } from '@centreon/ui';
 
 import { useAtom, useSetAtom } from 'jotai';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { filtersAtom, pageAtom } from '../atoms';
@@ -13,7 +14,7 @@ interface Props {
   folders: Array<Folder>;
 }
 
-const FolderFilter = ({ folders }: Props): JSX.Element => {
+const FolderFilter = ({ folders }: Props): ReactElement => {
   const { t } = useTranslation();
   const [filters, setFilters] = useAtom(filtersAtom);
   const setPage = useSetAtom(pageAtom);

@@ -2,7 +2,13 @@ import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
 
 import { Button } from '@centreon/ui/components';
 
-import { type ChangeEvent, type DragEvent, useRef, useState } from 'react';
+import {
+  type ChangeEvent,
+  type DragEvent,
+  type ReactElement,
+  useRef,
+  useState
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -22,7 +28,7 @@ const hasFiles = (event: DragEvent): boolean =>
 // Where images are dropped, or picked from a file browser, several at once.
 // Every file is taken: those that cannot be sent say why in the list, one by
 // one, rather than refusing the whole drop.
-const DropZone = ({ onFiles }: Props): JSX.Element => {
+const DropZone = ({ onFiles }: Props): ReactElement => {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);

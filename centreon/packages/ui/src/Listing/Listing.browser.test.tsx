@@ -6,7 +6,7 @@ import { rs } from '@rstest/core';
 import { render } from '@test-setup/render';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 
 import Listing from '.';
 import {
@@ -489,7 +489,7 @@ describe('Listing', () => {
       { id: 'b1', name: 'B1' }
     ];
 
-    const GroupHeader = ({ row }: { row: GroupedRow }): JSX.Element => (
+    const GroupHeader = ({ row }: { row: GroupedRow }): ReactElement => (
       <strong>Header of {row.name}</strong>
     );
 

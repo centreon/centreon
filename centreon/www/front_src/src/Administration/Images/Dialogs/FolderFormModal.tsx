@@ -3,6 +3,7 @@ import { Modal } from '@centreon/ui/components';
 
 import type { FormikHelpers } from 'formik';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { folderFormAtom } from '../atoms';
@@ -24,7 +25,7 @@ import {
   useFolderValidationSchema
 } from './useFolderForm';
 
-const Buttons = (): JSX.Element => {
+const Buttons = (): ReactElement => {
   const { folder } = useAtomValue(folderFormAtom);
   const setFolderForm = useSetAtom(folderFormAtom);
 
@@ -38,7 +39,7 @@ const Buttons = (): JSX.Element => {
 
 // Creates a folder, or renames and comments one: an empty directory on the
 // server, which the images are then uploaded or moved to.
-const FolderFormModal = (): JSX.Element => {
+const FolderFormModal = (): ReactElement => {
   const { t } = useTranslation();
   const { showSuccessMessage } = useSnackbar();
   const [{ folder, isOpen }, setFolderForm] = useAtom(folderFormAtom);

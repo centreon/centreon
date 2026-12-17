@@ -4,6 +4,7 @@ import DriveFileMoveOutlinedIcon from '@mui/icons-material/DriveFileMoveOutlined
 import { type ComponentColumnProps, IconButton } from '@centreon/ui';
 
 import { useSetAtom } from 'jotai';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { deleteImagesDialogAtom, moveImagesDialogAtom } from '../atoms';
@@ -12,7 +13,7 @@ import type { Image } from '../models';
 import { labelDeleteImage, labelMoveImage } from '../translatedLabels';
 
 // Move, the keyboard's way to what dragging does, and delete.
-const RowActions = ({ row }: ComponentColumnProps): JSX.Element | null => {
+const RowActions = ({ row }: ComponentColumnProps): ReactElement | null => {
   const { t } = useTranslation();
   const { canWrite } = usePermissions();
   const openMoveDialog = useSetAtom(moveImagesDialogAtom);
