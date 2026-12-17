@@ -141,21 +141,35 @@ describe('Dashboards library height', () => {
     });
   });
 
-  [ViewMode.Cards, ViewMode.List].forEach((viewMode) => {
-    it(`scrolls the ${viewMode} view inside its area when it overflows`, async () => {
-      initialize({ height: 900, viewMode, width: 1440 });
+  [
+    { height: 900, width: 1440 },
+    { height: 768, width: 1366 }
+  ].forEach(({ height, width }) => {
+    [ViewMode.Cards, ViewMode.List].forEach((viewMode) => {
+      it(`scrolls the ${viewMode} view inside its area down to the last dashboard at ${width}x${height}`, async () => {
+        initialize({ height, viewMode, width });
 
-      expect(await screen.findByText('Dashboard 30')).toBeInTheDocument();
+        expect(await screen.findByText('Dashboard 30')).toBeInTheDocument();
 
-      await waitFor(() => {
-        const scrollArea = getScrollingAncestor(
-          screen.getByText('Dashboard 30')
-        );
+        let scrollArea: HTMLElement | null = null;
 
-        expect(scrollArea).not.toBeNull();
-        expect(document.querySelector('#page-body')?.contains(scrollArea)).toBe(
-          true
-        );
+        await waitFor(() => {
+          scrollArea = getScrollingAncestor(screen.getByText('Dashboard 30'));
+
+          expect(scrollArea).not.toBeNull();
+          expect(
+            document.querySelector('#page-body')?.contains(scrollArea)
+          ).toBe(true);
+        });
+
+        const area = scrollArea as unknown as HTMLElement;
+        area.scrollTop = area.scrollHeight;
+
+        await waitFor(() => {
+          expect(
+            screen.getByText('Dashboard 30').getBoundingClientRect().bottom
+          ).toBeLessThanOrEqual(area.getBoundingClientRect().bottom);
+        });
       });
     });
   });
