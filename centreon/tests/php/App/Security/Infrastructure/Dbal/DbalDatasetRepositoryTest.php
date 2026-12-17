@@ -179,13 +179,14 @@ final class DbalDatasetRepositoryTest extends KernelTestCase
                 'all_hosts' => '0',
                 'all_hostgroups' => '0',
                 'all_servicegroups' => '0',
+                'all_image_folders' => 0,
                 'acl_res_activate' => '1',
                 'changed' => 1,
                 'cloud_specific' => 1,
             ],
             $this->fetchRow(
-                'SELECT acl_res_name, all_hosts, all_hostgroups, all_servicegroups, acl_res_activate,'
-                . ' CAST(changed AS SIGNED) AS changed, CAST(cloud_specific AS SIGNED) AS cloud_specific'
+                'SELECT acl_res_name, all_hosts, all_hostgroups, all_servicegroups, CAST(all_image_folders AS SIGNED) AS all_image_folders,'
+                . ' acl_res_activate, CAST(changed AS SIGNED) AS changed, CAST(cloud_specific AS SIGNED) AS cloud_specific'
                 . ' FROM acl_resources WHERE acl_res_id = ?',
                 $datasetId,
             ),

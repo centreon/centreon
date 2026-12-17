@@ -25,7 +25,7 @@ export default () => {
       await initializeListing({ hasWriteAccess: false });
       await openRow('Traffic in', 2);
 
-      const name = within(await getPanel()).getByLabelText(labelName, {
+      const name = await within(await getPanel()).findByLabelText(labelName, {
         selector: 'input'
       });
 
