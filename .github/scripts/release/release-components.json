@@ -1,5 +1,6 @@
 {
   "schema_version": 1,
+  "testing_tag_builds": false,
   "components": {
     "centreon": {
       "workflow": "web.yml",
@@ -7,7 +8,7 @@
       "paths": [
         "centreon",
         ".version.centreon-web",
-        "packaging/centreon-web"
+        ".version"
       ]
     },
     "centreon-awie": {
@@ -16,7 +17,7 @@
       "paths": [
         "centreon-awie",
         ".version.centreon-awie",
-        "packaging/centreon-awie"
+        ".version"
       ]
     },
     "centreon-dsm": {
@@ -25,7 +26,7 @@
       "paths": [
         "centreon-dsm",
         ".version.centreon-dsm",
-        "packaging/centreon-dsm"
+        ".version"
       ]
     },
     "centreon-ha": {
@@ -34,7 +35,10 @@
       "paths": [
         "centreon-ha",
         ".version.centreon-ha",
-        "packaging/centreon-ha"
+        ".version"
+      ],
+      "scopes": [
+        "onprem"
       ]
     },
     "centreon-open-tickets": {
@@ -43,7 +47,7 @@
       "paths": [
         "centreon-open-tickets",
         ".version.centreon-open-tickets",
-        "packaging/centreon-open-tickets"
+        ".version"
       ]
     }
   },
