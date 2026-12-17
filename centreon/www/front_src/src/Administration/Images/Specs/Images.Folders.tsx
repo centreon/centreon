@@ -419,7 +419,7 @@ export default () => {
       });
     });
 
-    it('tells why files were skipped, and lists the first of them', async () => {
+    it('tells why files were skipped, and lists those the API names', async () => {
       await initializeListing();
 
       await userEvent.click(
@@ -452,7 +452,7 @@ export default () => {
         'Folder name not supported: 1'
       ]);
 
-      // The first five files, then those the API listed or not.
+      // Every file the API listed, then the count of those it did not.
       const files = within(
         within(dialog).getByRole('list', { name: labelSkippedFiles })
       )
@@ -463,9 +463,10 @@ export default () => {
         'logos/notes.txt: File name not supported',
         'logos/shell.png: Content not a valid image',
         'logos/shell2.png: Content not a valid image',
-        'logos/shell3.png: Content not a valid image'
+        'logos/shell3.png: Content not a valid image',
+        'logos/shell4.png: Content not a valid image'
       ]);
-      expect(within(dialog).getByText('And 2 more')).toBeVisible();
+      expect(within(dialog).getByText('And 1 more')).toBeVisible();
 
       await userEvent.click(
         within(dialog).getByRole('button', { name: labelClose })

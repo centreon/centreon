@@ -29,14 +29,12 @@ const skipReasonLabels: Record<string, string> = {
   unwritable: labelSkipReasonUnwritable
 };
 
-const maxFilesShown = 5;
-
 interface Props {
   summary: SynchronizationSummary;
 }
 
-// Why a synchronization skipped files, and the first of them; the snackbar
-// tells the counts.
+// Why a synchronization skipped files, and every file the API lists of them,
+// scrolling past a few; the snackbar tells the counts.
 const SynchronizationResult = ({ summary }: Props): ReactElement => {
   const { t } = useTranslation();
   // Folder and file names are shown as found on disk: React escapes them.
@@ -45,7 +43,8 @@ const SynchronizationResult = ({ summary }: Props): ReactElement => {
   const toReason = (reason: string): string =>
     skipReasonLabels[reason] ? t(skipReasonLabels[reason]) : reason;
 
-  const files = summary.skipped.slice(0, maxFilesShown);
+  const files = summary.skipped;
+  // The API lists the first files only.
   const moreCount = summary.filesSkipped - files.length;
 
   return (
@@ -71,7 +70,10 @@ const SynchronizationResult = ({ summary }: Props): ReactElement => {
           <Typography className="font-medium">
             {t(labelSkippedFiles)}
           </Typography>
-          <ul aria-label={t(labelSkippedFiles)} className="m-0 pl-5">
+          <ul
+            aria-label={t(labelSkippedFiles)}
+            className="m-0 max-h-48 overflow-y-auto pl-5"
+          >
             {files.map(({ file, folder, reason }) => (
               <li className="break-all" key={`${folder}/${file}`}>
                 {t(labelSkippedFileEntry, {
