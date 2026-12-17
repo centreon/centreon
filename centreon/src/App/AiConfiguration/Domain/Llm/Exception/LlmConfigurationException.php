@@ -28,14 +28,19 @@ use App\Shared\Domain\Exception\ExpectedFailureInterface;
 
 /**
  * The AI provider configuration does not allow the LLM request (no enabled
- * provider, no API token for a type that needs one, a stored endpoint that the
- * rules of its type now refuse).
+ * provider, spend limit reached, no API token for a type that needs one, a
+ * stored endpoint that the rules of its type now refuse).
  */
 final class LlmConfigurationException extends LlmException implements ExpectedFailureInterface
 {
     public static function noActivatedProvider(): self
     {
         return new self('No AI provider is enabled.');
+    }
+
+    public static function budgetExceeded(): self
+    {
+        return new self('The AI provider spend limit has been reached for the current period.');
     }
 
     /**

@@ -20,6 +20,7 @@ import {
   aiProvidersEndpoint,
   discoverModelsEndpoint,
   getAiProviderEndpoint,
+  modelPricesEndpoint,
   testConnectionEndpoint
 } from '../api';
 import {
@@ -31,15 +32,24 @@ import {
   labelAwsRegion,
   labelBedrock,
   labelConnectionSucceededWithModel,
+  labelCurrency,
+  labelCurrencyChangeResetsUsage,
+  labelCurrencyRequired,
+  labelDailyLimit,
   labelDefaultModel,
+  labelDefaultModelInputPrice,
+  labelDefaultModelOutputPrice,
   labelEnabled,
   labelEndpointUrl,
   labelFastModel,
   labelFetchModels,
+  labelFetchPrices,
   labelGoogle,
   labelMistral,
   labelNameAlreadyExists,
   labelOpenAiCompatible,
+  labelPricesFilled,
+  labelPricingRequiredForLimit,
   labelTestConnection,
   labelUnreadableAnswer
 } from '../translatedLabels';
@@ -61,7 +71,8 @@ import {
 import {
   discoveredModelsResponse,
   getAiProviderResponse,
-  getProvidersCountResponse
+  getProvidersCountResponse,
+  priceListUnavailableMessage
 } from './utils';
 
 interface Payload {
@@ -73,6 +84,38 @@ const expectValue = (label: string, value: string): Promise<void> =>
 
 const getEnabledSwitch = async (): Promise<HTMLElement> =>
   within(await getPanel()).findByRole('checkbox', { name: labelEnabled });
+
+// a provider with prices, metered in USD
+const pricedProvider = {
+  ...getAiProviderResponse(),
+  currency: 'USD',
+  price_default_input: 3,
+  price_default_output: 15
+};
+
+// Holds the price lookup answer until the test releases it.
+const interceptSlowPrices = (): (() => void) => {
+  let release = (): void => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  interceptRequest(
+    Method.POST,
+    `**${modelPricesEndpoint}`,
+    async () => {
+      await released;
+
+      return HttpResponse.json({
+        default_model_input: 3,
+        default_model_output: 15
+      });
+    },
+    'slowPrices'
+  );
+
+  return release;
+};
 
 const isFollowing = (first: Element, second: Element): boolean =>
   (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !==
@@ -111,6 +154,34 @@ export default (): void => {
       expect(body.is_activated).toBe(false);
     });
 
+    it('sends the currency, prices and limit when they are filled', async () => {
+      await openCreationForm();
+
+      await selectType(labelAnthropic);
+      await replaceValue(await getName(), 'Anthropic priced');
+      await userEvent.type(await getApiToken(), 'a-very-secret-token');
+
+      await userEvent.type(await getField(labelDefaultModelInputPrice), '0.01');
+      await userEvent.type(await getField(labelDefaultModelOutputPrice), '15');
+      await userEvent.type(await getField(labelDailyLimit), '10');
+
+      // Escape closes the currency dropdown so it does not cover the Save button
+      await userEvent.type(await getField(labelCurrency), 'USD{Escape}');
+      await expectValue(labelCurrency, 'USD');
+
+      await save();
+
+      const { request } = await waitForRequest('@createAiProvider');
+      const body = request.body as Payload;
+
+      expect(body.currency).toBe('USD');
+      // decimal prices are kept
+      expect(body.price_default_input).toBe(0.01);
+      expect(body.price_default_output).toBe(15);
+      expect(body.limit_daily).toBe(10);
+      expect(body.limit_monthly).toBe(null);
+    });
+
     it('enables the test-connection button only once a token can be tested', async () => {
       await openCreationForm();
       await selectType(labelAnthropic);
@@ -125,6 +196,33 @@ export default (): void => {
       await waitFor(() =>
         expect(
           screen.getByRole('button', { name: labelTestConnection })
+        ).toBeEnabled()
+      );
+    });
+
+    it('offers the LiteLLM price prefill only for a USD or empty currency', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+
+      // a model is prefilled and the currency is empty: prefill is available
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: labelFetchPrices })
+        ).toBeEnabled()
+      );
+
+      // a non-USD currency would mix units: prefill is disabled
+      await userEvent.type(await getField(labelCurrency), 'EUR');
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: labelFetchPrices })
+        ).toBeDisabled()
+      );
+
+      await replaceValue(await getField(labelCurrency), 'USD');
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: labelFetchPrices })
         ).toBeEnabled()
       );
     });
@@ -397,6 +495,65 @@ export default (): void => {
       );
     });
 
+    it('requires a currency once a price is set', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+
+      await userEvent.type(await getField(labelDefaultModelInputPrice), '3');
+      await userEvent.click(await getField(labelCurrency));
+      await userEvent.tab();
+
+      expect(await screen.findByText(labelCurrencyRequired)).toBeVisible();
+    });
+
+    it('requires the default model prices to set a spend limit', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+
+      await userEvent.type(await getField(labelDailyLimit), '10');
+      await userEvent.tab();
+
+      expect(
+        await screen.findByText(labelPricingRequiredForLimit)
+      ).toBeVisible();
+
+      await userEvent.type(await getField(labelDefaultModelInputPrice), '3');
+      await userEvent.type(await getField(labelDefaultModelOutputPrice), '15');
+
+      await waitFor(() =>
+        expect(screen.queryByText(labelPricingRequiredForLimit)).toBeNull()
+      );
+    });
+
+    it('warns about the usage totals only when the currency of an existing provider changes', async () => {
+      await openProvider({ aiProvider: pricedProvider });
+
+      await expectValue(labelCurrency, 'USD');
+      expect(screen.queryByText(labelCurrencyChangeResetsUsage)).toBeNull();
+
+      await replaceValue(await getField(labelCurrency), 'EUR');
+
+      expect(
+        await screen.findByText(labelCurrencyChangeResetsUsage)
+      ).toBeVisible();
+
+      await replaceValue(await getField(labelCurrency), 'USD');
+
+      await waitFor(() =>
+        expect(screen.queryByText(labelCurrencyChangeResetsUsage)).toBeNull()
+      );
+    });
+
+    it('does not warn about the usage totals when a currency is set on a new provider', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+
+      await userEvent.type(await getField(labelCurrency), 'EUR');
+      await expectValue(labelCurrency, 'EUR');
+
+      expect(screen.queryByText(labelCurrencyChangeResetsUsage)).toBeNull();
+    });
+
     it('hides the connection test result once the tested inputs change', async () => {
       await openCreationForm();
       await selectType(labelAnthropic);
@@ -422,6 +579,25 @@ export default (): void => {
       await replaceValue(await getField(labelDefaultModel), 'other');
 
       await waitFor(() => expect(screen.queryByText(success)).toBeNull());
+    });
+
+    it('shows why the prices could not be fetched', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: labelFetchPrices })
+        ).toBeEnabled()
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: labelFetchPrices })
+      );
+      await waitForRequest('@fetchPrices');
+
+      expect(
+        await screen.findByText(priceListUnavailableMessage)
+      ).toBeVisible();
     });
 
     it('forgets the discovered models once the form is closed', async () => {
@@ -894,6 +1070,93 @@ export default (): void => {
 
       expect(body).not.toHaveProperty('api_token');
       expect(body).not.toHaveProperty('remove_api_token');
+    });
+
+    it('prefills the prices found for the models', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+
+      const release = interceptSlowPrices();
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: labelFetchPrices })
+        ).toBeEnabled()
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: labelFetchPrices })
+      );
+      release();
+      await waitForRequest('@slowPrices');
+
+      expect(await screen.findByText(labelPricesFilled)).toBeVisible();
+      // number inputs hold numbers
+      await waitFor(async () =>
+        expect(await getField(labelDefaultModelInputPrice)).toHaveValue(3)
+      );
+      expect(await getField(labelDefaultModelOutputPrice)).toHaveValue(15);
+      await expectValue(labelCurrency, 'USD');
+    });
+
+    it('does not apply the prices found for a model changed meanwhile', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+
+      const release = interceptSlowPrices();
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: labelFetchPrices })
+        ).toBeEnabled()
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: labelFetchPrices })
+      );
+      await waitFor(() =>
+        expect(getRequestCalls('@slowPrices')).toHaveLength(1)
+      );
+
+      await replaceValue(await getField(labelDefaultModel), 'other');
+
+      release();
+      await waitForRequest('@slowPrices');
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
+
+      expect(screen.queryByText(labelPricesFilled)).toBeNull();
+      expect(await getField(labelDefaultModelInputPrice)).toHaveValue(null);
+      expect(await getField(labelCurrency)).toHaveValue('');
+    });
+
+    it('sets the currency to USD when it was cleared while the prices were fetched', async () => {
+      await openCreationForm();
+      await selectType(labelAnthropic);
+      await userEvent.type(await getField(labelCurrency), 'USD{Escape}');
+      await expectValue(labelCurrency, 'USD');
+
+      const release = interceptSlowPrices();
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: labelFetchPrices })
+        ).toBeEnabled()
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: labelFetchPrices })
+      );
+      await waitFor(() =>
+        expect(getRequestCalls('@slowPrices')).toHaveLength(1)
+      );
+
+      await userEvent.clear(await getField(labelCurrency));
+      await expectValue(labelCurrency, '');
+
+      release();
+      await waitForRequest('@slowPrices');
+
+      expect(await screen.findByText(labelPricesFilled)).toBeVisible();
+      await expectValue(labelCurrency, 'USD');
     });
 
     it('shows an error next to the button when the connection test answer cannot be read', async () => {

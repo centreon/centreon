@@ -19,6 +19,7 @@ import {
   aiProvidersEndpoint,
   discoverModelsEndpoint,
   getAiProviderEndpoint,
+  modelPricesEndpoint,
   testConnectionEndpoint
 } from '../api';
 import {
@@ -26,7 +27,8 @@ import {
   discoveredModelsResponse,
   getAiProviderResponse,
   getListingResponse,
-  getProvidersCountResponse
+  getProvidersCountResponse,
+  priceListUnavailableResponse
 } from './utils';
 
 interface Props {
@@ -85,6 +87,14 @@ const initialize = ({
     method: Method.POST,
     path: `**/api${testConnectionEndpoint}`,
     response: connectionTestResponse
+  });
+
+  interceptAPIRequest({
+    alias: 'fetchPrices',
+    method: Method.POST,
+    path: `**/api${modelPricesEndpoint}`,
+    response: priceListUnavailableResponse,
+    statusCode: 502
   });
 
   interceptAPIRequest({

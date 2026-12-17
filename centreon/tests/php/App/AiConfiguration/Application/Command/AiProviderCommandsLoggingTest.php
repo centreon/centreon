@@ -33,9 +33,14 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\Billing;
+use App\AiConfiguration\Domain\Model\AiProvider\Currency;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Model\AiProvider\SpendLimit;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\TierPricing;
 use App\Shared\Infrastructure\Logging\Attribute\SensitivityScanner;
 use App\Shared\Infrastructure\Logging\LogPayloadNormalizer;
 use App\Shared\Infrastructure\Logging\PayloadSanitizer;
@@ -67,6 +72,11 @@ final class AiProviderCommandsLoggingTest extends TestCase
             description: null,
             isActivated: true,
             creatorId: 1,
+            billing: new Billing(
+                currency: new Currency('USD'),
+                pricing: new Pricing(new TierPricing(3.0, 15.0)),
+                limit: new SpendLimit(daily: 10.0),
+            ),
         )];
 
         yield 'update' => [new UpdateAiProviderCommand(
@@ -79,6 +89,7 @@ final class AiProviderCommandsLoggingTest extends TestCase
             description: null,
             isActivated: true,
             updatedBy: 1,
+            billing: new Billing(),
             removeApiToken: false,
             sentFields: UpdatableAiProviderFieldEnum::cases(),
         )];

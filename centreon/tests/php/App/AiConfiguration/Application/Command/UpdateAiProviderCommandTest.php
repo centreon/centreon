@@ -31,8 +31,13 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\Billing;
+use App\AiConfiguration\Domain\Model\AiProvider\Currency;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Model\AiProvider\SpendLimit;
+use App\AiConfiguration\Domain\Model\AiProvider\TierPricing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -58,6 +63,7 @@ final class UpdateAiProviderCommandTest extends TestCase
         self::assertSame($stored->fastModel(), $merged->fastModel);
         self::assertSame($stored->description(), $merged->description);
         self::assertSame($stored->isActivated(), $merged->isActivated);
+        self::assertSame($stored->billing(), $merged->billing);
     }
 
     #[DataProvider('fields')]
@@ -75,6 +81,7 @@ final class UpdateAiProviderCommandTest extends TestCase
             'FastModel' => [$sentValues->fastModel, $stored->fastModel()],
             'Description' => [$sentValues->description, $stored->description()],
             'IsActivated' => [$sentValues->isActivated, $stored->isActivated()],
+            'Billing' => [$sentValues->billing, $stored->billing()],
         ];
         $actual = [
             'Name' => $merged->name,
@@ -83,6 +90,7 @@ final class UpdateAiProviderCommandTest extends TestCase
             'FastModel' => $merged->fastModel,
             'Description' => $merged->description,
             'IsActivated' => $merged->isActivated,
+            'Billing' => $merged->billing,
         ];
         self::assertArrayHasKey($sent->name, $expected);
         foreach ($expected as $name => [$sentValue, $storedValue]) {
@@ -153,6 +161,11 @@ final class UpdateAiProviderCommandTest extends TestCase
             description: new AiProviderDescription('sent description'),
             isActivated: true,
             updatedBy: 7,
+            billing: new Billing(
+                new Currency('EUR'),
+                new Pricing(new TierPricing(1.0, 2.0), new TierPricing(0.5, 1.0)),
+                new SpendLimit(10.0, 100.0),
+            ),
             removeApiToken: true,
             sentFields: $sentFields,
         );
@@ -170,6 +183,7 @@ final class UpdateAiProviderCommandTest extends TestCase
             fastModel: null,
             description: null,
             isActivated: false,
+            billing: new Billing(),
         );
     }
 }

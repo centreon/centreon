@@ -44,6 +44,13 @@ final readonly class AiProviderResourceTransformer implements TransformerInterfa
             description: $from->description()?->value,
             isActivated: $from->isActivated(),
             apiToken: null, // the token is write-only and never exposed
+            currency: $from->billing()->currency?->value,
+            priceDefaultInput: $from->billing()->pricing?->default->inputPricePerMillion,
+            priceDefaultOutput: $from->billing()->pricing?->default->outputPricePerMillion,
+            priceFastInput: $from->billing()->pricing?->fast?->inputPricePerMillion,
+            priceFastOutput: $from->billing()->pricing?->fast?->outputPricePerMillion,
+            limitDaily: $from->billing()->limit?->daily,
+            limitMonthly: $from->billing()->limit?->monthly,
             hasApiToken: $from->apiToken() !== null,
         );
     }

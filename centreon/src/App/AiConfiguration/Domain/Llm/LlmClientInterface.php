@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Domain\Llm;
 
+use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 
 /**
@@ -35,6 +36,7 @@ interface LlmClientInterface
      * Send a request and wait for the full completion. A refused or empty
      * answer is returned, not thrown: the caller checks LlmResponse::failureFor().
      *
+     * @throws LlmConfigurationException when the spend limit of the provider is reached
      * @throws LlmRequestFailedException when the provider can not be reached or rejects the request
      */
     public function complete(LlmRequest $request): LlmResponse;

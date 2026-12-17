@@ -45,7 +45,7 @@ interface LlmClientFactoryInterface
 
     /**
      * Build a client for a configuration-time check (connection test, model
-     * discovery), usable before the provider is saved.
+     * discovery): unmetered and uncapped, and usable before the provider is saved.
      *
      * @throws ApiTokenUnavailableException when the API token can not be read from the vault
      * @throws LlmConfigurationException when a type that needs a token is given none

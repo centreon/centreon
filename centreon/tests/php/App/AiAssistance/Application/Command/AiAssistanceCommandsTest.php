@@ -47,8 +47,8 @@ final class AiAssistanceCommandsTest extends TestCase
     #[DataProvider('provideCommands')]
     public function testTheCommandRunsInTheBusTransaction(string $commandClass): void
     {
-        // a refused or empty answer comes back in the result, for the bus to
-        // throw after the handler returns, not as an exception from inside it
+        // a refused or empty answer comes back in the result, not as an exception
+        // that would roll back the usage row
         self::assertFalse(new \ReflectionClass($commandClass)->implementsInterface(NonTransactionalCommand::class));
     }
 

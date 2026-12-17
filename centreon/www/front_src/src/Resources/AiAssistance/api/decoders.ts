@@ -15,7 +15,7 @@ export const aiAvailabilityDecoder = JsonDecoder.object<AiAvailability>(
     reason: JsonDecoder.optional(
       JsonDecoder.nullable(
         JsonDecoder.enumeration<AiUnavailableReason>(
-          { no_provider: 'no_provider' },
+          { budget_exhausted: 'budget_exhausted', no_provider: 'no_provider' },
           'AiUnavailableReason'
         )
       )

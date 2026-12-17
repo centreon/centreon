@@ -36,6 +36,7 @@ use App\AiConfiguration\Domain\Security\AiProviderActionEnum;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\CreateAiProviderProcessor;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\DeleteAiProviderProcessor;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\DiscoverModelsProcessor;
+use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\FetchModelPricesProcessor;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\FindAiProviderProvider;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\ListAiProvidersProvider;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\TestAiProviderProcessor;
@@ -61,7 +62,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 responses: [
                     409 => new Model\Response('An AI provider configuration with this name already exists, or another provider was enabled at the same time'),
                     403 => new Model\Response('You are not allowed to create AI provider configurations'),
-                    422 => new Model\Response('The endpoint URL is missing or not accepted for this provider type'),
+                    422 => new Model\Response('The endpoint URL is missing or not accepted for this provider type, or the billing fields do not go together'),
                 ],
             ),
             securityPostValidation: "is_granted('" . AiProviderActionEnum::Create->value . "', object)",
@@ -144,6 +145,26 @@ use Symfony\Component\Validator\Constraints as Assert;
             securityMessage: 'You are not allowed to configure AI providers',
         ),
         new Post(
+            uriTemplate: '/administration/ai-providers/model-prices',
+            processor: FetchModelPricesProcessor::class,
+            input: ModelPricesInput::class,
+            output: ModelPricesOutput::class,
+            status: 200,
+            openapi: new Model\Operation(
+                summary: 'Look up published model prices to prefill the form',
+                description: 'Fetch the per-1M-token prices of the given models from the LiteLLM community '
+                    . 'price catalog (downloaded from github.com through the platform proxy). Prices are in '
+                    . 'USD; a model that is not found returns null prices. This is a convenience to prefill '
+                    . 'the form: the values stay editable.',
+                responses: [
+                    403 => new Model\Response('You are not allowed to configure AI providers'),
+                    502 => new Model\Response('The price catalog could not be fetched'),
+                ],
+            ),
+            security: "is_granted('" . AiProviderActionEnum::Update->value . "')",
+            securityMessage: 'You are not allowed to configure AI providers',
+        ),
+        new Post(
             uriTemplate: '/administration/ai-providers/{id}/test',
             requirements: ['id' => '[1-9]\d*'],
             processor: TestAiProviderProcessor::class,
@@ -158,6 +179,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 responses: [
                     404 => new Model\Response('AI provider configuration not found'),
                     403 => new Model\Response('You are not allowed to test AI provider configurations'),
+                    409 => new Model\Response('The spend limit of the provider is reached'),
                     502 => new Model\Response('The stored API token could not be read from the vault'),
                 ],
             ),
@@ -176,7 +198,8 @@ use Symfony\Component\Validator\Constraints as Assert;
                     . 'form (endpoint, token and model), without saving it. The typed token is used; when '
                     . 'omitted while editing, the stored token of the given provider is used, provided the '
                     . 'type and endpoint match the stored ones. The outcome '
-                    . 'is reported in the response body. The provider still bills this minimal request.',
+                    . 'is reported in the response body. The provider still bills this minimal request, '
+                    . 'but it is not metered against the configured spend limit.',
                 responses: [
                     403 => new Model\Response('You are not allowed to test AI provider configurations'),
                     422 => new Model\Response('The endpoint URL is missing or not accepted for this provider type'),
@@ -318,6 +341,38 @@ final class AiProviderResource
         #[Assert\Regex(pattern: '/^secret::/', message: 'The API token cannot be a vault reference.', match: false)]
         #[Sensitive]
         public ?string $apiToken = null,
+
+        #[ApiProperty(
+            description: 'ISO 4217 currency of the prices and spend limits. Required when any price '
+                . 'or limit is set.',
+            openapiContext: ['example' => 'USD'],
+        )]
+        #[Assert\Length(min: 3, max: 3)]
+        public ?string $currency = null,
+
+        #[ApiProperty(description: 'Price per 1M input tokens for the default model tier')]
+        #[Assert\PositiveOrZero]
+        public ?float $priceDefaultInput = null,
+
+        #[ApiProperty(description: 'Price per 1M output tokens for the default model tier')]
+        #[Assert\PositiveOrZero]
+        public ?float $priceDefaultOutput = null,
+
+        #[ApiProperty(description: 'Price per 1M input tokens for the fast model tier')]
+        #[Assert\PositiveOrZero]
+        public ?float $priceFastInput = null,
+
+        #[ApiProperty(description: 'Price per 1M output tokens for the fast model tier')]
+        #[Assert\PositiveOrZero]
+        public ?float $priceFastOutput = null,
+
+        #[ApiProperty(description: 'Daily spend limit in the configured currency. Requires prices to be set.')]
+        #[Assert\Positive]
+        public ?float $limitDaily = null,
+
+        #[ApiProperty(description: 'Monthly spend limit in the configured currency. Requires prices to be set.')]
+        #[Assert\Positive]
+        public ?float $limitMonthly = null,
 
         #[ApiProperty(
             description: 'Whether an API token is stored. Only an OpenAI-compatible server that needs none '

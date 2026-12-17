@@ -55,8 +55,8 @@ final readonly class TestAiProviderCommandHandler
         try {
             $response = $client->complete(LlmRequest::connectionTest($command->model));
         } catch (LlmRequestFailedException $exception) {
-            // an expected provider error is the test result; a platform
-            // failure (vault) propagates
+            // an expected provider error is the test result; a spend limit
+            // reached or a platform failure (vault) propagates
             return new TestAiProviderResult(success: false, message: $exception->getMessage());
         }
 

@@ -3,7 +3,12 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import AnalyzeResources from '../AnalyzeResources/AnalyzeResources';
-import { labelAnswerTruncated, labelExplain } from '../translatedLabels';
+import {
+  labelAiBudgetExhausted,
+  labelAnswerTruncated,
+  labelExplain
+} from '../translatedLabels';
+import { expectTooltip } from './helpers';
 import initialize from './initialize';
 import {
   aiErrorMessage,
@@ -55,6 +60,20 @@ export default (): void => {
       expect(
         await screen.findByText('on db-server-01', { exact: false })
       ).toBeVisible();
+    });
+
+    it('is visible but disabled when the AI budget is exhausted', async () => {
+      initialize(<AnalyzeResources resources={[selectedResources[0]]} />, {
+        availability: { is_available: false, reason: 'budget_exhausted' }
+      });
+
+      await waitForRequest('@getAiAvailability');
+
+      const button = await screen.findByRole('button', { name: labelExplain });
+
+      expect(button).toBeVisible();
+      expect(button).toBeDisabled();
+      await expectTooltip(button, labelAiBudgetExhausted);
     });
 
     it('closes the dialog and shows the error once when the explanation fails', async () => {
