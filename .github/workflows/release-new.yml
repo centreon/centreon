@@ -1,6 +1,6 @@
 ---
 name: release-new
-run-name: '${{ inputs.release_scope }} ${{ inputs.release_type }} of branch ${{ inputs.release_branch }} (release number ${{ inputs.release_number }})'
+run-name: "${{ inputs.dry_run && 'dry run of ' || '' }}${{ inputs.release_scope }} ${{ inputs.release_type }} of branch ${{ inputs.release_branch }} (release number ${{ inputs.release_number }})"
 
 on:
   workflow_dispatch:
@@ -29,6 +29,10 @@ on:
         options:
           - cloud
           - onprem
+      dry_run:
+        description: 'Dry run: run every check and list the writes without doing them. Untick to release.'
+        type: boolean
+        default: true
       skip_bundle_check:
         description: 'Skip the testing bundle check (only when the bundle was checked by hand)'
         type: boolean
@@ -236,6 +240,7 @@ jobs:
           centreon_technique_pat: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
           major_version: ${{ steps.build_release_bundle_tag.outputs.major_version }}
           expected_head_sha: ${{ needs.check-testing-bundle.outputs.head_sha }}
+          dry_run: ${{ inputs.dry_run }}
 
   # Publishes this release's source tarballs to download.centreon.com.
   #
@@ -249,7 +254,8 @@ jobs:
     if: |
       !cancelled() &&
       github.repository == 'centreon/centreon' &&
-      needs.release.outputs.new_release_bundle_tag != ''
+      needs.release.outputs.new_release_bundle_tag != '' &&
+      inputs.dry_run == false
     # a called workflow can only narrow the caller's token, never widen it
     permissions:
       contents: read
