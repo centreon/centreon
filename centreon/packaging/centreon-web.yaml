@@ -499,6 +499,8 @@ overrides:
       - perl-HTML-Parser
       - perl(File::Which)
       - perl(Net::SNMP)
+      - perl(JSON)
+      - perl(Libssh::Session)
       - rrdtool
       - rrdtool-perl
       - net-snmp
@@ -561,6 +563,11 @@ overrides:
       - "centreon-perl-libs (>= ${MAJOR_VERSION}~)"
       - "centreon-perl-libs (<< ${NEXT_MAJOR_VERSION}~)"
       - libfile-which-perl
+      - libnet-snmp-perl
+      - libdbd-mysql-perl
+      - libjson-perl
+      - libssh-session-perl
+      - librrds-perl
       - lsb-release
       - "mariadb-client | mysql-client"
       - cron
