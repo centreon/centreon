@@ -62,7 +62,6 @@ final class DbalMetricNameRepositoryTest extends KernelTestCase
         $criteria = (new MetricNameCriteria())->withSearch($this->tag);
 
         self::assertSame([mb_strtoupper($this->tag) . '_C', "{$this->tag}_a", "{$this->tag}_b"], $this->names($criteria));
-        self::assertSame(3, $this->repository->countAll($criteria));
     }
 
     public function testTheSearchIgnoresTheCaseAndMatchesItsWildcardsLiterally(): void
@@ -81,16 +80,16 @@ final class DbalMetricNameRepositoryTest extends KernelTestCase
         self::assertSame(["{$this->tag}_ok"], $this->names((new MetricNameCriteria())->withSearch($this->tag)));
     }
 
-    public function testItPaginatesAndCountsAcrossPages(): void
+    public function testAPageEndsWithTheFirstNameOfTheNextOneWhenThereIsOne(): void
     {
         foreach (['a', 'b', 'c'] as $suffix) {
             $this->insertMetric(1, "{$this->tag}_{$suffix}");
         }
 
-        $criteria = (new MetricNameCriteria())->withSearch($this->tag)->withPagination(new Pagination(2, 1));
+        $criteria = (new MetricNameCriteria())->withSearch($this->tag);
 
-        self::assertSame(["{$this->tag}_b"], $this->names($criteria));
-        self::assertSame(3, $this->repository->countAll($criteria));
+        self::assertSame(["{$this->tag}_b", "{$this->tag}_c"], $this->names($criteria->withPagination(new Pagination(2, 1))));
+        self::assertSame(["{$this->tag}_c"], $this->names($criteria->withPagination(new Pagination(3, 1))));
     }
 
     /**

@@ -105,12 +105,6 @@ final class GraphCurveTextsTest extends TestCase
         GraphCurveName::copyName(new GraphCurveName('cpu'), 0);
     }
 
-    public function testAMetricNameTellsWhetherItHasAWildcard(): void
-    {
-        self::assertTrue((new GraphCurveMetricName('traffic_*'))->hasWildcard());
-        self::assertFalse((new GraphCurveMetricName('traffic_in'))->hasWildcard());
-    }
-
     /**
      * @return iterable<string, array{string, bool}>
      */
@@ -135,6 +129,52 @@ final class GraphCurveTextsTest extends TestCase
     public function testItTellsWhetherTheGraphsCanReadAMetricName(string $value, bool $isReadable): void
     {
         self::assertSame($isReadable, GraphCurveMetricName::isReadableByTheGraphs($value));
+    }
+
+    public function testCheckingAPatternLeavesTheErrorHandlerAsItWas(): void
+    {
+        $handler = static fn (): bool => false;
+        set_error_handler($handler);
+        try {
+            self::assertFalse(GraphCurveMetricName::isReadableByTheGraphs('disk[1'));
+            self::assertSame($handler, set_error_handler(null));
+            restore_error_handler();
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string, bool}>
+     */
+    public static function metricMatches(): iterable
+    {
+        yield 'the same name, in another case' => ['Traffic_In', 'traffic_in', true];
+
+        yield 'a whole name only' => ['traffic', 'traffic_in', false];
+
+        yield 'a wildcard' => ['disk_*_used', 'disk_var_log_used', true];
+
+        yield 'a slash' => ['/var', '/var', true];
+
+        yield 'a regular expression' => ['traffic_(in|out)', 'traffic_out', true];
+    }
+
+    #[DataProvider('metricMatches')]
+    public function testTheGraphPatternMatchesTheMetricsTheGraphsStyle(string $value, string $metric, bool $isMatched): void
+    {
+        self::assertSame($isMatched, preg_match(GraphCurveMetricName::graphPattern($value), $metric) === 1);
+    }
+
+    public function testTheGraphPatternIsBuiltAsTheGraphsBuildIt(): void
+    {
+        $graphs = (string) file_get_contents(\dirname(__DIR__, 7) . '/www/class/centreonGraphNg.class.php');
+
+        // the two lines graphPattern() mirrors: if they change, graphPattern() must follow
+        self::assertStringContainsString(<<<'PHP'
+            $metricPattern = '/^' . str_replace('/', '\/', $dsVal['ds_name']) . '$/i';
+                        $metricPattern = str_replace('*', '.*', $metricPattern);
+            PHP, $graphs);
     }
 
     public function testACommentKeepsLineBreaksAndMarkup(): void

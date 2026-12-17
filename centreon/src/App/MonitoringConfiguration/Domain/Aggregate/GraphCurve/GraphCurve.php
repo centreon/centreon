@@ -40,13 +40,8 @@ final class GraphCurve extends AggregateRoot
     public readonly ?GraphCurveLegend $legend;
 
     /**
-     * A filled area without a colour of its own takes the manual line colour, as legacy stores it. A random line
-     * leaves it empty: the graphs then fill it with the colour they picked.
-     */
-    public readonly ?HexColor $areaColor;
-
-    /**
      * @param ?HostServicePair $service the service the curve is restricted to, null for a global curve
+     * @param ?HexColor $areaColor the area's own colour, null to fill it with the line colour
      */
     public function __construct(
         ?GraphCurveId $id,
@@ -56,7 +51,7 @@ final class GraphCurve extends AggregateRoot
         ?GraphCurveLegend $legend = null,
         public readonly CurveLineColor $lineColor = new CurveLineColor(CurveColorModeEnum::Random, null),
         public readonly bool $isFilled = false,
-        ?HexColor $areaColor = null,
+        public readonly ?HexColor $areaColor = null,
         public readonly Transparency $transparency = new Transparency(Transparency::DEFAULT),
         public readonly bool $isInverted = false,
         public readonly bool $isStacked = false,
@@ -69,9 +64,6 @@ final class GraphCurve extends AggregateRoot
         parent::__construct($id);
 
         $this->legend = $isDefault ? null : $legend;
-        $this->areaColor = $isFilled && ! $areaColor instanceof HexColor && $lineColor->isManual()
-            ? $lineColor->color
-            : $areaColor;
     }
 
     public function isGlobal(): bool
@@ -80,26 +72,17 @@ final class GraphCurve extends AggregateRoot
     }
 
     /**
-     * Whether both curves apply to the same metrics' scope: both global, or both restricted to the same service.
+     * The colour the graphs fill the area with: its own, else the manual line colour, as legacy stores it. A random
+     * line leaves it empty: the graphs then fill it with the colour they picked.
      */
-    public function hasSameScopeAs(self $other): bool
+    public function drawnAreaColor(): ?HexColor
     {
-        return self::sameService($this->service, $other->service);
-    }
-
-    public static function sameService(?HostServicePair $left, ?HostServicePair $right): bool
-    {
-        if (! $left instanceof HostServicePair || ! $right instanceof HostServicePair) {
-            return $left === $right;
-        }
-
-        return $left->hostId->value === $right->hostId->value
-            && $left->serviceId->value === $right->serviceId->value;
+        return $this->areaColor ?? ($this->lineColor->isManual() ? $this->lineColor->color : null);
     }
 
     /**
      * A copy of this curve with the provided properties replaced: NoValue keeps the current one, null clears an
-     * optional one. The default flag is changed through {@see makeDefault()} and {@see withdrawDefault()} only.
+     * optional one. The default flag is kept: the repository changes it, as it involves the previous default.
      */
     public function with(
         NoValue|GraphCurveName $name = new NoValue(),
@@ -138,22 +121,6 @@ final class GraphCurve extends AggregateRoot
     }
 
     /**
-     * This curve as the default one, which clears its legend. The previous default must withdraw in the same change.
-     */
-    public function makeDefault(): self
-    {
-        return $this->withDefaultFlag(true);
-    }
-
-    /**
-     * This curve once another one became the default.
-     */
-    public function withdrawDefault(): self
-    {
-        return $this->withDefaultFlag(false);
-    }
-
-    /**
      * A copy of this curve under another name, never the default, with no id until it is stored.
      */
     public function duplicate(GraphCurveName $name): self
@@ -174,28 +141,6 @@ final class GraphCurve extends AggregateRoot
             legendValues: $this->legendValues,
             roundMinMax: $this->roundMinMax,
             isDefault: false,
-            comment: $this->comment,
-        );
-    }
-
-    private function withDefaultFlag(bool $isDefault): self
-    {
-        return new self(
-            id: $this->id(),
-            name: $this->name,
-            metricName: $this->metricName,
-            service: $this->service,
-            legend: $this->legend,
-            lineColor: $this->lineColor,
-            isFilled: $this->isFilled,
-            areaColor: $this->areaColor,
-            transparency: $this->transparency,
-            isInverted: $this->isInverted,
-            isStacked: $this->isStacked,
-            order: $this->order,
-            legendValues: $this->legendValues,
-            roundMinMax: $this->roundMinMax,
-            isDefault: $isDefault,
             comment: $this->comment,
         );
     }

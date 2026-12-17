@@ -3,7 +3,7 @@ import { FormControlLabel, Switch, Typography } from '@mui/material';
 import type { InputPropsWithoutGroup } from '@centreon/ui';
 
 import { type FormikValues, useFormikContext } from 'formik';
-import type { ChangeEvent, JSX } from 'react';
+import { type ChangeEvent, type JSX, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -23,6 +23,10 @@ const DefaultCurveSwitch = ({
 
   const { values, setFieldValue } = useFormikContext<FormikValues>();
 
+  // The legend typed before the switch was turned on, given back when it is
+  // turned off again.
+  const typedLegend = useRef('');
+
   const isLocked = !!values.wasDefault;
   const disabled = isLocked || (getDisabled?.(values) ?? false);
 
@@ -31,8 +35,13 @@ const DefaultCurveSwitch = ({
 
     // The default curve has no legend: the metric name is shown.
     if (event.target.checked) {
+      typedLegend.current = (values.legend as string) ?? '';
       setFieldValue('legend', '');
+
+      return;
     }
+
+    setFieldValue('legend', typedLegend.current);
   };
 
   return (

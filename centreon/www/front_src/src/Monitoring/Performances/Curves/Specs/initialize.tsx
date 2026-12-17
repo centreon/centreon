@@ -54,6 +54,8 @@ interface Props {
   listFails?: boolean;
   // The edit refused with this status and `refusedMessage`.
   patchFailsWith?: 409 | 500;
+  // What a refused create or edit answers, `refusedMessage` by default.
+  refusal?: string;
 }
 
 export const refusedMessage = 'A curve named Traffic in already exists here';
@@ -67,7 +69,8 @@ const initialize = ({
   isAdmin = false,
   isEmpty = false,
   listFails = false,
-  patchFailsWith
+  patchFailsWith,
+  refusal = refusedMessage
 }: Props = {}): RenderResult => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
@@ -112,7 +115,7 @@ const initialize = ({
       () =>
         patchFailsWith
           ? HttpResponse.json(
-              { code: patchFailsWith, message: refusedMessage },
+              { code: patchFailsWith, message: refusal },
               { status: patchFailsWith }
             )
           : HttpResponse.json(curve),
@@ -140,7 +143,7 @@ const initialize = ({
     method: Method.POST,
     path: `**${curvesEndpoint}`,
     response: createFailsWith
-      ? { code: createFailsWith, message: refusedMessage }
+      ? { code: createFailsWith, message: refusal }
       : { ...curves[1], id: 4 },
     statusCode: createFailsWith ?? 201
   });

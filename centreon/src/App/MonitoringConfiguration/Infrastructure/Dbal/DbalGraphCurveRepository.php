@@ -190,17 +190,24 @@ final readonly class DbalGraphCurveRepository extends DbalRepository implements 
 
     public function makeDefault(GraphCurveId $id): void
     {
-        // Locked first, so that the current default is not withdrawn for a curve deleted in the meantime.
+        // The new default and the current ones are locked together, in the order of their ids: two concurrent
+        // changes of the default wait for one another instead of each locking a row the other needs. The current
+        // default is not withdrawn for a curve deleted in the meantime.
         $lock = $this->connection->createQueryBuilder();
         $lock->select('gct.compo_id')
             ->from(self::TABLE_NAME, 'gct')
-            ->where($lock->expr()->eq('gct.compo_id', $lock->createNamedParameter($id->value, ParameterType::INTEGER)))
+            ->where($lock->expr()->or(
+                $lock->expr()->eq('gct.compo_id', $lock->createNamedParameter($id->value, ParameterType::INTEGER)),
+                $lock->expr()->eq('gct.default_tpl1', $lock->createNamedParameter('1')),
+            ))
+            ->orderBy('gct.compo_id', 'ASC')
             ->forUpdate();
-        if ($lock->executeQuery()->fetchOne() === false) {
+        /** @var list<int|string> $lockedIds */
+        $lockedIds = $lock->executeQuery()->fetchFirstColumn();
+        if (! in_array($id->value, array_map(intval(...), $lockedIds), true)) {
             throw new GraphCurveNotFoundException(['id' => $id->value], 'Graph curve not found');
         }
 
-        // A single UPDATE, which waits for a concurrent change of the default, then withdraws the default it made.
         $qb = $this->connection->createQueryBuilder();
         $isNewDefault = $qb->expr()->eq('compo_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER));
         $qb->update(self::TABLE_NAME)
@@ -263,7 +270,16 @@ final readonly class DbalGraphCurveRepository extends DbalRepository implements 
 
     public function update(GraphCurve $curve): void
     {
-        $columns = $this->exposedColumns($curve);
+        $qb = $this->selectCurves();
+        $qb->where($qb->expr()->eq('gct.compo_id', $qb->createNamedParameter($curve->id()->value, ParameterType::INTEGER)))
+            ->forUpdate();
+        /** @var RowTypeAlias|false $row */
+        $row = $qb->executeQuery()->fetchAssociative();
+        if ($row === false) {
+            throw new GraphCurveNotFoundException(['id' => $curve->id()->value], 'Graph curve not found');
+        }
+
+        $columns = $this->changedColumns($this->exposedColumns($this->transformer->transform($row)), $this->exposedColumns($curve));
         unset($columns['default_tpl1']);
 
         $qb = $this->connection->createQueryBuilder();
@@ -337,7 +353,7 @@ final readonly class DbalGraphCurveRepository extends DbalRepository implements 
             'ds_color_line_mode' => $curve->lineColor->mode === CurveColorModeEnum::Random ? self::COLOR_MODE_RANDOM : self::COLOR_MODE_MANUAL,
             'ds_color_line' => $curve->lineColor->color?->value,
             'ds_filled' => $this->flag($curve->isFilled),
-            'ds_color_area' => $curve->areaColor?->value,
+            'ds_color_area' => $curve->drawnAreaColor()?->value,
             'ds_transparency' => (string) $curve->transparency->value,
             'ds_invert' => $this->flag($curve->isInverted),
             'ds_stack' => $this->flag($curve->isStacked),
@@ -349,6 +365,25 @@ final readonly class DbalGraphCurveRepository extends DbalRepository implements 
             'default_tpl1' => $this->flag($curve->isDefault),
             'comment' => $curve->comment?->value,
         ];
+    }
+
+    /**
+     * The columns whose setting changed. A value legacy stored in a form the API cannot express, such as "#FF000080"
+     * or "50%", is thus kept as long as the setting it reads as is left as it is. The legend is always written: the
+     * default curve keeps none.
+     *
+     * @param array<string, int|string|null> $stored the columns of the curve as read
+     * @param array<string, int|string|null> $updated the columns of the curve to store
+     *
+     * @return array<string, int|string|null>
+     */
+    private function changedColumns(array $stored, array $updated): array
+    {
+        return array_filter(
+            $updated,
+            static fn (int|string|null $value, string $column): bool => $column === 'ds_legend' || $value !== $stored[$column],
+            ARRAY_FILTER_USE_BOTH,
+        );
     }
 
     /**

@@ -73,45 +73,29 @@ final class GraphCurveTest extends TestCase
         self::assertNull($curve->legend);
     }
 
-    public function testAFilledAreaWithoutColourTakesTheLineColour(): void
+    public function testAnAreaWithoutColourOfItsOwnIsDrawnWithTheManualLineColour(): void
     {
         $curve = $this->curve(lineColor: CurveLineColor::manual(new HexColor('#FF0000')), isFilled: true);
 
-        self::assertSame('#FF0000', $curve->areaColor?->value);
+        self::assertNull($curve->areaColor, 'the area keeps no colour of its own');
+        self::assertSame('#FF0000', $curve->drawnAreaColor()?->value);
+        self::assertSame('#00FF00', $curve->with(lineColor: CurveLineColor::manual(new HexColor('#00FF00')))->drawnAreaColor()?->value, 'it follows the line');
     }
 
-    public function testAFilledAreaOfARandomLineKeepsNoColour(): void
+    public function testAnAreaOfARandomLineIsDrawnWithTheColourTheGraphsPick(): void
     {
         $curve = $this->curve(lineColor: CurveLineColor::random(new HexColor('#FF0000')), isFilled: true);
 
-        self::assertNull($curve->areaColor, 'the graphs fill it with the colour they pick');
+        self::assertNull($curve->drawnAreaColor());
     }
 
-    public function testAFilledAreaKeepsItsOwnColour(): void
+    public function testAnAreaKeepsItsOwnColour(): void
     {
         $curve = $this->curve(lineColor: CurveLineColor::manual(new HexColor('#FF0000')), isFilled: true, areaColor: new HexColor('#00FF00'));
 
         self::assertSame('#00FF00', $curve->areaColor?->value);
-    }
-
-    public function testAnUnfilledAreaKeepsNoColourOfItsOwn(): void
-    {
-        $curve = $this->curve(lineColor: CurveLineColor::manual(new HexColor('#FF0000')));
-
-        self::assertNull($curve->areaColor);
-    }
-
-    public function testItComparesScopes(): void
-    {
-        $global = $this->curve();
-        $onPing = $this->curve(service: $this->pair(1, 2));
-
-        self::assertTrue($global->hasSameScopeAs($this->curve()));
-        self::assertFalse($global->hasSameScopeAs($onPing));
-        self::assertFalse($onPing->hasSameScopeAs($global));
-        self::assertTrue($onPing->hasSameScopeAs($this->curve(service: $this->pair(1, 2))));
-        self::assertFalse($onPing->hasSameScopeAs($this->curve(service: $this->pair(1, 3))));
-        self::assertFalse($onPing->hasSameScopeAs($this->curve(service: $this->pair(4, 2))));
+        self::assertSame('#00FF00', $curve->drawnAreaColor()?->value);
+        self::assertSame('#00FF00', $curve->with(lineColor: CurveLineColor::random())->drawnAreaColor()?->value);
     }
 
     public function testWithReplacesOnlyWhatIsProvided(): void
@@ -143,18 +127,6 @@ final class GraphCurveTest extends TestCase
 
         self::assertTrue($changed->isDefault);
         self::assertNull($changed->legend);
-    }
-
-    public function testMakingACurveTheDefaultClearsItsLegend(): void
-    {
-        $curve = $this->curve(legend: new GraphCurveLegend('Inbound'));
-
-        $default = $curve->makeDefault();
-
-        self::assertTrue($default->isDefault);
-        self::assertNull($default->legend);
-        self::assertSame(12, $default->id()->value);
-        self::assertFalse($default->withdrawDefault()->isDefault);
     }
 
     public function testACopyKeepsEverySettingButTheNameIdAndDefaultFlag(): void

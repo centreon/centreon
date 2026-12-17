@@ -6,8 +6,10 @@ import {
   labelForbiddenCharacters,
   labelInteger,
   labelInvalidColor,
+  labelMaxBytes,
   labelMaxLength,
-  labelRequired
+  labelRequired,
+  labelUnreadableMetricName
 } from '../translatedLabels';
 import { defaultValues } from './defaultValues';
 import { getValidationSchema } from './useValidationSchema';
@@ -60,10 +62,60 @@ describe('curve validation', () => {
     expect(errorsFor({ comment: '<free text>' })).toEqual([]);
   });
 
+  it('refuses the control characters the API refuses, but in the comment', () => {
+    expect(errorsFor({ legend: 'a\tb', name: 'Ping\u007f' })).toEqual([
+      labelForbiddenCharacters,
+      labelForbiddenCharacters
+    ]);
+    expect(errorsFor({ comment: 'first\nsecond' })).toEqual([]);
+  });
+
+  it('bounds the comment in bytes, as the API stores it', () => {
+    expect(errorsFor({ comment: 'é'.repeat(32767) + 'a' })).toEqual([]);
+    expect(errorsFor({ comment: 'é'.repeat(32768) })).toEqual([labelMaxBytes]);
+  });
+
+  it('refuses a metric name the graphs cannot read as a regular expression', () => {
+    expect(errorsFor({ metricName: 'disk[1' })).toEqual([
+      labelUnreadableMetricName
+    ]);
+    expect(errorsFor({ metricName: 'disk\\[1\\]' })).toEqual([]);
+    expect(errorsFor({ metricName: 'traffic_*' })).toEqual([]);
+  });
+
+  it('applies the rules of a field only while it is shown', () => {
+    const hidden = {
+      areaColor: 'blue',
+      colorMode: 'random',
+      lineColor: 'blue',
+      order: 0,
+      transparency: 0
+    };
+
+    expect(errorsFor(hidden)).toEqual([]);
+    expect(
+      errorsFor({
+        ...hidden,
+        colorMode: 'manual',
+        isFilled: true,
+        isStacked: true
+      })
+    ).toEqual([
+      labelInvalidColor,
+      labelInvalidColor,
+      labelBetween,
+      labelBetween
+    ]);
+    // The legend of the default curve is disabled, and saved empty.
+    expect(errorsFor({ isDefault: true, legend: 'a>b' })).toEqual([]);
+  });
+
   it('takes hexadecimal colours only, the line one required unless random', () => {
     expect(errorsFor({ lineColor: 'blue' })).toEqual([labelInvalidColor]);
-    expect(errorsFor({ areaColor: '#ABCDEG' })).toEqual([labelInvalidColor]);
-    expect(errorsFor({ areaColor: '#abcdef' })).toEqual([]);
+    expect(errorsFor({ areaColor: '#ABCDEG', isFilled: true })).toEqual([
+      labelInvalidColor
+    ]);
+    expect(errorsFor({ areaColor: '#abcdef', isFilled: true })).toEqual([]);
     expect(errorsFor({ lineColor: '' })).toEqual([labelRequired]);
     expect(errorsFor({ colorMode: 'random', lineColor: '' })).toEqual([]);
   });
@@ -86,8 +138,8 @@ describe('curve validation', () => {
     ]);
     // Not asked for a curve that is not filled.
     expect(errorsFor({ transparency: '' })).toEqual([]);
-    expect(errorsFor({ order: 0 })).toEqual([labelBetween]);
-    expect(errorsFor({ order: 1.5 })).toEqual([labelInteger]);
-    expect(errorsFor({ order: '' })).toEqual([]);
+    expect(errorsFor({ isStacked: true, order: 0 })).toEqual([labelBetween]);
+    expect(errorsFor({ isStacked: true, order: 1.5 })).toEqual([labelInteger]);
+    expect(errorsFor({ isStacked: true, order: '' })).toEqual([]);
   });
 });

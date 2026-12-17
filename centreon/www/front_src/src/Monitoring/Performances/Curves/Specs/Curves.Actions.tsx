@@ -1,5 +1,5 @@
 import { getRequestCalls, waitForRequest } from '@test-setup/api';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { listingDataTestIds } from '../../../../Configuration/ConfigurationBase/Listing/dataTestIds';
@@ -75,6 +75,21 @@ export default () => {
 
       expect(request.body).toEqual({ is_default: true });
       expect(await screen.findByText(labelDefaultCurveChanged)).toBeVisible();
+    });
+
+    it('takes the new default out of the selection, as it cannot be deleted', async () => {
+      await initializeListing();
+
+      await userEvent.click(screen.getByLabelText('Select row 2'));
+      await userEvent.click(screen.getByLabelText('Select row 3'));
+      await userEvent.click(screen.getByTestId('make-default_3'));
+
+      await waitForRequest('@patchCurve3');
+
+      await waitFor(() =>
+        expect(screen.getByLabelText('Select row 3')).not.toBeChecked()
+      );
+      expect(screen.getByLabelText('Select row 2')).toBeChecked();
     });
 
     it('leaves the default curve out of a selection', async () => {

@@ -2,11 +2,11 @@
 // TODO: re-enable type-check after fixing this file
 import { capitalize } from '@mui/material';
 
-import { ResponseError, truncate, useBulkResponse } from '@centreon/ui';
+import { ResponseError, truncate, useSnackbar } from '@centreon/ui';
 
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import pluralize from 'pluralize';
-import { equals, isEmpty, isNil, pluck } from 'ramda';
+import { equals, isEmpty, pluck } from 'ramda';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -23,9 +23,11 @@ import {
   labelFailedToDuplicateResources,
   labelFailedToDuplicateSomeResources,
   labelResourceDuplicated,
+  labelResourcesNotDuplicated,
   labelSingleDuplicateResourceConfirmation,
   labelSingleDuplicateResourcesConfirmation
 } from '../../translatedLabels';
+import { getDuplicateFeedback } from './duplicateFeedback';
 
 interface UseDuplicateState {
   confirm: () => void;
@@ -39,18 +41,10 @@ interface UseDuplicateState {
   isSingleDuplicate?: boolean;
 }
 
-// The new API answers a `member` per copy, or per resource not copied, named
-// by its `source_id`: read as the `results` of the legacy one.
-const toBulkResults = ({ member, results }) =>
-  results ??
-  member?.map(({ source_id, status }) => ({
-    href: isNil(source_id) ? undefined : String(source_id),
-    status
-  }));
-
 const useDuplicate = (): UseDuplicateState => {
   const { t } = useTranslation();
-  const handleBulkResponse = useBulkResponse();
+  const { showErrorMessage, showSuccessMessage, showWarningMessage } =
+    useSnackbar();
 
   const [duplicatesCount, setDuplicatesCount] = useState(1);
   const [resourcesToDuplicate, setResourcesToDuplicate] = useAtom(
@@ -98,13 +92,24 @@ const useDuplicate = (): UseDuplicateState => {
       return;
     }
 
-    handleBulkResponse({
-      data: toBulkResults(response),
+    const { message, severity } = getDuplicateFeedback({
       items: resourcesToDuplicate,
-      labelFailed: t(labelFailedToDuplicateResources(labelResourceType)),
-      labelSuccess: t(labelResourceDuplicated(capitalize(labelResourceType))),
-      labelWarning: t(labelFailedToDuplicateSomeResources)
+      labels: {
+        failedAll: t(labelFailedToDuplicateResources(labelResourceType)),
+        failedSome: t(labelFailedToDuplicateSomeResources),
+        notCopied: (notCopiedCount) =>
+          t(labelResourcesNotDuplicated, { count: notCopiedCount }),
+        success: t(labelResourceDuplicated(capitalize(labelResourceType)))
+      },
+      response
     });
+
+    const show = {
+      error: showErrorMessage,
+      success: showSuccessMessage,
+      warning: showWarningMessage
+    }[severity];
+    show(message);
 
     resetSelections();
   };

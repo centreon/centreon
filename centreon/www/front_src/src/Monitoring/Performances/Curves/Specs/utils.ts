@@ -77,10 +77,14 @@ export const curvesResponse = toCollection(curves);
 
 export const emptyCurvesResponse = toCollection([]);
 
+// The storage holds names a curve cannot be saved with: never suggested.
+export const unusableMetricNames = ['disk[1', 'temp<sensor>'];
+
 export const metricNamesResponse = toCollection([
   { name: 'rta' },
   { name: 'pl' },
-  { name: 'traffic_in' }
+  { name: 'traffic_in' },
+  ...unusableMetricNames.map((name) => ({ name }))
 ]);
 
 // As the services selector answers: named after their host.

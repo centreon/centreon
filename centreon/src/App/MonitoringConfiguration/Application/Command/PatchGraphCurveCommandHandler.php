@@ -54,7 +54,7 @@ final readonly class PatchGraphCurveCommandHandler
         $curve = $this->repository->getById($command->id);
 
         $service = NoValue::resolve($command->service, $curve->service);
-        $isServiceChanged = ! GraphCurve::sameService($service, $curve->service);
+        $isServiceChanged = ! HostServicePair::same($service, $curve->service);
         if ($isServiceChanged && $service instanceof HostServicePair) {
             $this->serviceChecker->assertAccessible($service, $command->actor);
         }
@@ -102,11 +102,12 @@ final readonly class PatchGraphCurveCommandHandler
             throw GraphCurveAlreadyExistsException::withMetricName($updated->metricName->value);
         }
 
-        $this->repository->update($updated);
-
+        // The default changes first: it locks the curves it involves in a set order, before update() locks this one.
         if ($isDefault && ! $curve->isDefault) {
             $this->repository->makeDefault($curve->id());
         }
+
+        $this->repository->update($updated);
 
         // Read back: the default flag, and with it the legend, may have changed since the curve was read.
         return $this->repository->getById($curve->id());

@@ -29,7 +29,6 @@ use App\MonitoringConfiguration\Domain\Repository\Criteria\MetricNameCriteria;
 use App\MonitoringConfiguration\Domain\Repository\MetricNameRepository;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
-use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\Connection;
@@ -44,8 +43,6 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class DbalMetricNameRepository extends DbalRepository implements MetricNameRepository
 {
-    use DbalCriteriaApplierTrait;
-
     /**
      * @param TransformerInterface<RowTypeAlias, MetricName> $transformer
      */
@@ -65,7 +62,8 @@ final readonly class DbalMetricNameRepository extends DbalRepository implements 
             ->orderBy('m.metric_name');
 
         if (($pagination = $criteria->getPagination()) instanceof Pagination) {
-            $this->applyPagination($qb, $pagination);
+            // one more than the page: tells whether another page follows
+            $qb->setFirstResult($pagination->getOffset())->setMaxResults($pagination->itemsPerPage + 1);
         }
 
         /** @var list<RowTypeAlias> $rows */
@@ -75,11 +73,6 @@ final readonly class DbalMetricNameRepository extends DbalRepository implements 
             array_map(fn (array $row): MetricName => $this->transformer->transform($row), $rows),
             MetricName::class,
         );
-    }
-
-    public function countAll(MetricNameCriteria $criteria): int
-    {
-        return $this->countMatching($this->matching($criteria), 'COUNT(DISTINCT m.metric_name)');
     }
 
     private function matching(MetricNameCriteria $criteria): QueryBuilder

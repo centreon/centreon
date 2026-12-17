@@ -38,7 +38,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Suggestions for the metric name of a curve, which stays free text. Query parameters: `search` (plain text, keeps
- * the names that contain it), `page`, `itemsPerPage`.
+ * the names that contain it), `page`, `itemsPerPage`. The names are not counted, which would scan the metrics a
+ * second time: `totalItems` only covers the pages up to this one, plus one name when another page follows, so that
+ * the next page is still linked.
  *
  * @implements ProviderInterface<GraphCurveMetricNameOutput>
  */
@@ -73,16 +75,18 @@ final readonly class ListGraphCurveMetricNamesProvider implements ProviderInterf
             $criteria = $criteria->withSearch($search);
         }
 
-        $outputs = array_map($this->transformer->transform(...), $this->repository->findAll($criteria)->toArray());
+        $outputs = array_values(array_map($this->transformer->transform(...), $this->repository->findAll($criteria)->toArray()));
         if (! $pagination instanceof Pagination) {
             return $outputs;
         }
 
+        $knownItems = $pagination->getOffset() + count($outputs);
+
         return new TraversablePaginator(
-            new \ArrayIterator($outputs),
+            new \ArrayIterator(array_slice($outputs, 0, $pagination->itemsPerPage)),
             $pagination->page,
             $pagination->itemsPerPage,
-            $this->repository->countAll($criteria),
+            $knownItems,
         );
     }
 }

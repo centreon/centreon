@@ -13,9 +13,18 @@ import { useTranslation } from 'react-i18next';
 import { metricNamesDecoder } from '../api/decoders';
 import { curvesBaseEndpoint, getMetricNamesEndpoint } from '../api/endpoints';
 import { labelMetricNameHelper } from '../translatedLabels';
+import { hasForbiddenCharacters, isReadableByTheGraphs } from './metricPattern';
+import { metricNameMaxLength } from './useValidationSchema';
 
 const getOptionLabel = (option: SelectEntry | string): string =>
   typeof option === 'string' ? option : option.name;
+
+// Only the names a curve can be saved with: the storage holds any.
+const canStyle = (name: string): boolean =>
+  name.trim() === name &&
+  name.length <= metricNameMaxLength &&
+  !hasForbiddenCharacters(name) &&
+  isReadableByTheGraphs(name);
 
 // The value is the text typed, not an option.
 const isOptionEqualToValue = (
@@ -57,7 +66,9 @@ const MetricNameField = ({
     wait: 300
   });
 
-  const options = (data?.result ?? []).map((name) => ({ id: name, name }));
+  const options = (data?.result ?? [])
+    .filter(canStyle)
+    .map((name) => ({ id: name, name }));
 
   const changeText = (
     _: SyntheticEvent,

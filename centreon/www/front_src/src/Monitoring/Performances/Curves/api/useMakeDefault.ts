@@ -6,9 +6,11 @@ import {
 } from '@centreon/ui';
 
 import { useQueryClient } from '@tanstack/react-query';
+import { useSetAtom } from 'jotai';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { selectedRowsAtom } from '../../../../Configuration/ConfigurationBase/Listing/atoms';
 import type { ResourceRow } from '../../../../Configuration/models';
 import { labelDefaultCurveChanged } from '../translatedLabels';
 import { curvesBaseEndpoint, getCurveEndpoint } from './endpoints';
@@ -18,6 +20,7 @@ export const useMakeDefault = (): ((row: ResourceRow) => void) => {
   const { t } = useTranslation();
   const { showSuccessMessage } = useSnackbar();
   const queryClient = useQueryClient();
+  const setSelectedRows = useSetAtom(selectedRowsAtom);
 
   const { mutateAsync } = useMutationQuery<
     { is_default: boolean },
@@ -42,9 +45,16 @@ export const useMakeDefault = (): ((row: ResourceRow) => void) => {
           return;
         }
 
+        // The default curve cannot be deleted: out of a bulk action.
+        setSelectedRows(
+          (rows) =>
+            (rows as Array<ResourceRow>).filter(
+              (row) => row.id !== id
+            ) as typeof rows
+        );
         showSuccessMessage(t(labelDefaultCurveChanged));
       });
     },
-    [mutateAsync, queryClient, showSuccessMessage, t]
+    [mutateAsync, queryClient, setSelectedRows, showSuccessMessage, t]
   );
 };

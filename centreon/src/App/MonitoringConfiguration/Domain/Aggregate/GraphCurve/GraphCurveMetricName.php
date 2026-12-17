@@ -45,18 +45,25 @@ final readonly class GraphCurveMetricName
     }
 
     /**
+     * The regular expression the graphs match metric names against (centreonGraphNg::getCurveDsConfig()).
+     */
+    public static function graphPattern(string $value): string
+    {
+        return str_replace(self::WILDCARD, '.*', '/^' . str_replace('/', '\\/', $value) . '$/i');
+    }
+
+    /**
      * Whether the graphs can compile the pattern they build from this name. Legacy never checked it, so stored names
      * may fail; only a name being written must pass.
      */
     public static function isReadableByTheGraphs(string $value): bool
     {
-        $pattern = str_replace(self::WILDCARD, '.*', '/^' . str_replace('/', '\\/', $value) . '$/i');
-
-        return @preg_match($pattern, '') !== false;
-    }
-
-    public function hasWildcard(): bool
-    {
-        return str_contains($this->value, self::WILDCARD);
+        // preg_match() warns about a pattern it cannot compile: that warning is the expected answer here.
+        set_error_handler(static fn (): bool => true);
+        try {
+            return preg_match(self::graphPattern($value), '') !== false;
+        } finally {
+            restore_error_handler();
+        }
     }
 }

@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\GraphCurve;
 
+use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\GraphCurveComment;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\GraphCurveApiTestTrait;
 use Tests\App\Shared\ApiTestCase;
@@ -155,6 +156,11 @@ final class PatchGraphCurveProcessorTest extends ApiTestCase
         yield 'a service of the wrong shape' => [['service' => ['host_id' => 'web']], ['service.host_id' => 'This value should be of type int|null.']];
 
         yield 'legend values of the wrong shape' => [['legend_values' => ['minimum' => 'yes']], ['legend_values.minimum' => 'This value should be of type bool|null.']];
+
+        yield 'a comment over the byte limit in fewer characters' => [
+            ['comment' => str_repeat('é', intdiv(GraphCurveComment::MAX_LENGTH, 2) + 1)],
+            ['comment' => 'This value is too long. It should have 65535 bytes or less.'],
+        ];
     }
 
     /**
@@ -200,6 +206,51 @@ final class PatchGraphCurveProcessorTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(200);
         self::assertSame('#FF0000', $body['line_color']);
+    }
+
+    public function testTheAreaFollowsTheLineColourItHasNoneOfItsOwn(): void
+    {
+        $id = $this->insertCurve("{$this->tag} rta", ['ds_color_line_mode' => '0', 'ds_color_line' => '#FF0000', 'ds_filled' => '1', 'ds_color_area' => '#FF0000']);
+        $this->login();
+
+        $body = $this->request('PATCH', self::URI . $id, ['headers' => self::PATCH_HEADERS, 'json' => ['line_color' => '#00FF00']])->toArray();
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertArrayNotHasKey('area_color', $body);
+        self::assertSame('#00FF00', $this->storedCurve($id)['ds_color_area']);
+
+        $this->request('PATCH', self::URI . $id, ['headers' => self::PATCH_HEADERS, 'json' => ['color_mode' => 'random']]);
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertNull($this->storedCurve($id)['ds_color_area'], 'the graphs fill it with the colour they pick');
+    }
+
+    public function testEditingTheCommentKeepsTheValuesLegacyStoredInAFormTheApiCannotExpress(): void
+    {
+        $legacy = ['ds_color_line_mode' => '0', 'ds_color_line' => '#FF000080', 'ds_filled' => '1', 'ds_color_area' => '#00FF0080', 'ds_transparency' => '50%'];
+        $id = $this->insertCurve("{$this->tag} rta", $legacy);
+        $this->login();
+
+        $this->request('PATCH', self::URI . $id, ['headers' => self::PATCH_HEADERS, 'json' => ['comment' => 'edited']]);
+
+        self::assertResponseStatusCodeSame(200);
+        $stored = $this->storedCurve($id);
+        self::assertEquals($legacy, array_intersect_key($stored, $legacy));
+        self::assertSame('edited', $stored['comment']);
+    }
+
+    public function testEditingACurveThatBecameTheDefaultMeanwhileKeepsIt(): void
+    {
+        $id = $this->insertCurve("{$this->tag} rta");
+        $this->login();
+        $this->request('PATCH', self::URI . $id, ['headers' => self::PATCH_HEADERS, 'json' => ['is_default' => true]]);
+
+        // a form opened before, which leaves the flag out as it did not change it
+        $body = $this->request('PATCH', self::URI . $id, ['headers' => self::PATCH_HEADERS, 'json' => ['comment' => 'edited']])->toArray();
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertTrue($body['is_default']);
+        self::assertSame('edited', $body['comment']);
     }
 
     public function testTheDefaultCurveCannotBeUnsetByItself(): void

@@ -26,6 +26,7 @@ namespace App\MonitoringConfiguration\Application\Command;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\GraphCurve;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\GraphCurveId;
 use App\MonitoringConfiguration\Domain\Aggregate\GraphCurve\GraphCurveName;
+use App\MonitoringConfiguration\Domain\Exception\GraphCurveNotFoundException;
 use App\MonitoringConfiguration\Domain\Repository\GraphCurveRepository;
 use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\Collection;
@@ -72,10 +73,15 @@ final readonly class DuplicateGraphCurvesCommandHandler
                 continue;
             }
 
-            foreach ($names as $name) {
-                $copy = $original->duplicate($name);
-                $this->repository->addCopy($copy, $original->id());
-                $copies[] = $copy;
+            try {
+                foreach ($names as $name) {
+                    $copy = $original->duplicate($name);
+                    $this->repository->addCopy($copy, $original->id());
+                    $copies[] = $copy;
+                }
+            } catch (GraphCurveNotFoundException) {
+                // deleted since it was read: the first copy reads it, and then holds it until the end
+                $missingIds[] = $id;
             }
         }
 

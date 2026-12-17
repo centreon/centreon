@@ -45,12 +45,4 @@ final readonly class Transparency
     {
         return new self(self::DEFAULT);
     }
-
-    /**
-     * The opacity of the area, from 0 (invisible) to 1 (opaque).
-     */
-    public function opacity(): float
-    {
-        return 1 - $this->value / 100;
-    }
 }

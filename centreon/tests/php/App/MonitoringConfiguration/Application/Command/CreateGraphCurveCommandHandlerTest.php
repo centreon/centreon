@@ -94,7 +94,8 @@ final class CreateGraphCurveCommandHandlerTest extends TestCase
         self::assertSame(20, $curve->service?->serviceId->value);
         self::assertSame('Round trip', $curve->legend?->value);
         self::assertSame('#FF0000', $curve->lineColor->color?->value);
-        self::assertSame('#FF0000', $curve->areaColor?->value, 'a filled area without colour takes the line colour');
+        self::assertNull($curve->areaColor, 'a filled area without colour keeps none of its own');
+        self::assertSame('#FF0000', $curve->drawnAreaColor()?->value, 'the graphs fill it with the line colour');
         self::assertSame(30, $curve->transparency->value);
         self::assertSame(2, $curve->order?->value);
         self::assertTrue($curve->legendValues->minimum);
@@ -122,7 +123,7 @@ final class CreateGraphCurveCommandHandlerTest extends TestCase
         ));
 
         self::assertSame('#FF0000', $curve->lineColor->color?->value, 'the manual colour is kept for a switch back');
-        self::assertNull($curve->areaColor);
+        self::assertNull($curve->drawnAreaColor());
     }
 
     public function testAServiceTheActorCannotSeeIsRejected(): void

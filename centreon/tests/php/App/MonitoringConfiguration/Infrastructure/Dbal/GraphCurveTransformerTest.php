@@ -138,6 +138,12 @@ final class GraphCurveTransformerTest extends TestCase
 
         yield 'short form' => ['#abc', '#aabbcc'];
 
+        yield 'short form with alpha' => ['#abcd', '#aabbcc'];
+
+        yield 'with alpha' => ['#1E90FF80', '#1E90FF'];
+
+        yield 'too many digits' => ['#1E90FF801', null];
+
         yield 'without hash' => ['1E90FF', null];
 
         yield 'named' => ['blue', null];
@@ -153,6 +159,21 @@ final class GraphCurveTransformerTest extends TestCase
         $curve = (new GraphCurveTransformer())->transform($this->row(['ds_color_area' => $stored]));
 
         self::assertSame($expected, $curve->areaColor?->value);
+    }
+
+    public function testAnAreaOfTheManualLineColourHasNoColourOfItsOwn(): void
+    {
+        $curve = (new GraphCurveTransformer())->transform($this->row(['ds_color_line_mode' => '0', 'ds_color_line' => '#ff0000', 'ds_color_area' => '#FF0000', 'ds_filled' => '1']));
+
+        self::assertNull($curve->areaColor);
+        self::assertSame('#ff0000', $curve->drawnAreaColor()?->value);
+    }
+
+    public function testAnAreaOfTheColourARandomLineKeptIsItsOwn(): void
+    {
+        $curve = (new GraphCurveTransformer())->transform($this->row(['ds_color_line_mode' => '1', 'ds_color_line' => '#FF0000', 'ds_color_area' => '#FF0000']));
+
+        self::assertSame('#FF0000', $curve->areaColor?->value, 'the graphs fill it with that colour, not the one they pick');
     }
 
     public function testAManualLineWithoutReadableColourReadsAsRandom(): void
@@ -179,6 +200,10 @@ final class GraphCurveTransformerTest extends TestCase
         yield 'percentage' => ['10', 10];
 
         yield 'bounds' => ['100', 100];
+
+        yield 'with a percent sign' => ['50%', 50];
+
+        yield 'with a spaced percent sign' => [' 50 % ', 50];
 
         yield 'above 100' => ['150', 80];
 

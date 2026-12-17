@@ -6,6 +6,7 @@ import { panelDataTestIds } from '../../../../Configuration/ConfigurationBase/Pa
 import {
   labelAddCurve,
   labelAreaColor,
+  labelComment,
   labelDefaultCurve,
   labelDefaultCurveLocked,
   labelFillArea,
@@ -23,7 +24,8 @@ import {
   labelRequired,
   labelService,
   labelStackCurve,
-  labelTransparency
+  labelTransparency,
+  labelUnreadableMetricName
 } from '../translatedLabels';
 import {
   getPanel,
@@ -33,13 +35,13 @@ import {
   openRow,
   refusedMessage
 } from './initialize';
+import { unusableMetricNames } from './utils';
 
 // What a curve named and aimed at a metric, nothing else changed, sends.
 const defaultPayload = {
   area_color: null,
   color_mode: 'manual',
   comment: null,
-  is_default: false,
   is_filled: false,
   is_inverted: false,
   is_stacked: false,
@@ -114,7 +116,13 @@ export default () => {
         ).toBe(true)
       );
 
-      await userEvent.click(await screen.findByRole('option', { name: 'rta' }));
+      const rta = await screen.findByRole('option', { name: 'rta' });
+
+      unusableMetricNames.forEach((name) => {
+        expect(screen.queryByRole('option', { name })).not.toBeInTheDocument();
+      });
+
+      await userEvent.click(rta);
 
       await waitFor(() => expect(metricName).toHaveValue('rta'));
     });
@@ -139,6 +147,13 @@ export default () => {
 
       expect(request.url.pathname).toContain(
         '/api/configuration/graph_curves/services'
+      );
+      await waitFor(() =>
+        expect(
+          getRequestCalls('@getServices').some(
+            ({ request: call }) => call.url.searchParams.get('search') === 'web'
+          )
+        ).toBe(true)
       );
 
       await userEvent.click(
@@ -240,6 +255,68 @@ export default () => {
       const { request } = await waitForRequest('@createCurve');
 
       expect(request.body).toMatchObject({ is_default: true, legend: null });
+    });
+
+    it('gives the legend back when the default switch is turned off again', async () => {
+      await initializeListing();
+      await openCreationForm();
+      await fillIdentity();
+
+      const legend = await getField(labelLegendName);
+
+      await userEvent.type(legend, 'CPU usage');
+      await userEvent.click(await getField(labelDefaultCurve));
+      await waitFor(() => expect(legend).toHaveValue(''));
+      await userEvent.click(await getField(labelDefaultCurve));
+
+      await waitFor(() => expect(legend).toHaveValue('CPU usage'));
+      expect(legend).toBeEnabled();
+
+      await save();
+
+      const { request } = await waitForRequest('@createCurve');
+
+      expect(request.body).toEqual({ ...defaultPayload, legend: 'CPU usage' });
+    });
+
+    it('saves despite an invalid value in a field the form hides', async () => {
+      await initializeListing();
+      await openCreationForm();
+      await fillIdentity();
+
+      await userEvent.click(await getField(labelFillArea));
+      const transparency = await getField(labelTransparency);
+
+      await userEvent.clear(transparency);
+      await userEvent.type(transparency, '0');
+      await userEvent.tab();
+
+      expect(await screen.findByText('Between 1 and 100')).toBeVisible();
+      expect(await getSaveButton()).toBeDisabled();
+
+      await userEvent.click(await getField(labelFillArea));
+      await save();
+
+      const { request } = await waitForRequest('@createCurve');
+
+      // Left out: the API would refuse it.
+      expect(request.body).not.toHaveProperty('transparency');
+      expect(request.body).toMatchObject({ is_filled: false });
+    });
+
+    it('keeps the form open on a metric name the API could not read', async () => {
+      const refusal =
+        '[metric_name] The graphs read this value as a regular expression: escape its special characters with "\\".';
+
+      await initializeListing({ createFailsWith: 422, refusal });
+      await openCreationForm();
+      await fillIdentity();
+      await save();
+
+      await waitForRequest('@createCurve');
+
+      expect(await screen.findByText(refusal)).toBeVisible();
+      expect(await getField(labelMetricName)).toHaveValue('cpu*');
     });
 
     it('keeps the form open on what the API refused', async () => {
@@ -354,6 +431,32 @@ export default () => {
       );
       expect(await getSaveButton()).toBeDisabled();
     });
+
+    it('refuses a metric name the graphs cannot read', async () => {
+      await initializeListing();
+      await openCreationForm();
+
+      await userEvent.type(await getField(labelName), 'Disk');
+      await userEvent.click(await getField(labelMetricName));
+      await userEvent.paste('disk[1');
+      await userEvent.tab();
+
+      expect(await screen.findByText(labelUnreadableMetricName)).toBeVisible();
+      expect(await getSaveButton()).toBeDisabled();
+    });
+
+    it('bounds the comment in bytes, as the API stores it', async () => {
+      await initializeListing();
+      await openCreationForm();
+      await fillIdentity();
+
+      await userEvent.click(await getField(labelComment));
+      await userEvent.paste('é'.repeat(32768));
+      await userEvent.tab();
+
+      expect(await screen.findByText('At most 65535 bytes')).toBeVisible();
+      expect(await getSaveButton()).toBeDisabled();
+    });
   });
 
   describe('Edition: ', () => {
@@ -389,7 +492,6 @@ export default () => {
         area_color: '#A5D6A7',
         color_mode: 'manual',
         comment: 'Inbound traffic of the WAN link',
-        is_default: false,
         is_filled: true,
         is_inverted: false,
         is_stacked: true,
@@ -440,7 +542,7 @@ export default () => {
       expect(screen.getByTestId(panelDataTestIds.duplicate)).toBeVisible();
     });
 
-    it('saves the default curve as the default, without a legend', async () => {
+    it('saves the default curve without a legend, leaving its flag as stored', async () => {
       await initializeListing();
       await openRow('Fallback', 1);
 
@@ -459,11 +561,12 @@ export default () => {
       const { request } = await waitForRequest('@patchCurve1');
 
       expect(request.body).toMatchObject({
-        is_default: true,
         is_filled: true,
         legend: null,
         transparency: 50
       });
+      // Left out: another curve may have become the default since.
+      expect(request.body).not.toHaveProperty('is_default');
       expect(await screen.findByText('Curve updated')).toBeVisible();
     });
 
