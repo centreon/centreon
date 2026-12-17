@@ -32,7 +32,6 @@ use Core\Resources\Application\Repository\ReadResourceRepositoryInterface;
 use Core\Resources\Application\UseCase\FindResourcesByParent\FindResourcesByParent;
 use Core\Resources\Application\UseCase\FindResourcesByParent\FindResourcesByParentResponse;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -65,9 +64,10 @@ final class FindResourcesByParentTest extends TestCase
     }
 
     /**
+     * @dataProvider provideSorts
+     *
      * @param array<string, string> $expectedChildrenSort
      */
-    #[DataProvider('provideSorts')]
     public function testServicesArePagedByHostNameThenByRequestedSort(
         string $providedSort,
         array $expectedChildrenSort,
