@@ -72,7 +72,7 @@ const EditImageForm = ({ image }: Props): ReactElement => {
       // A name taken is told on the field; another conflict, such as an image
       // whose stored name holds a path, in the API's words. Any other
       // refusal is reported by the request itself.
-      if (isNameTaken(error, imageNameTakenCode)) {
+      if (isNameTaken({ code: imageNameTakenCode, error })) {
         setFieldError('name', t(labelNameTaken));
       } else if (error.statusCode === 409) {
         showErrorMessage(error.message);

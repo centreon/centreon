@@ -75,16 +75,14 @@ describe('uploadImage', () => {
     unreachable: 'Unreachable'
   };
   const upload = () =>
-    uploadImage(
-      {
-        comment: '',
-        file,
-        folderId: 3,
-        onProgress: () => undefined,
-        overwrite: false
-      },
-      messages
-    );
+    uploadImage({
+      comment: '',
+      file,
+      folderId: 3,
+      messages,
+      onProgress: () => undefined,
+      overwrite: false
+    });
 
   afterEach(() => {
     window.XMLHttpRequest = nativeRequest;

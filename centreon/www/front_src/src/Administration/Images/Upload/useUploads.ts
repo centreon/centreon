@@ -94,17 +94,15 @@ export const useUploads = (): UploadsState => {
         }
 
         update((current) => markUploading(current, item.id));
-        uploadImage(
-          {
-            comment: target.comment,
-            file: item.file,
-            folderId: target.folderId,
-            onProgress: (progress) =>
-              update((current) => setProgress(current, item.id, progress)),
-            overwrite: status.kind === 'queued' && status.overwrite
-          },
-          messages
-        )
+        uploadImage({
+          comment: target.comment,
+          file: item.file,
+          folderId: target.folderId,
+          messages,
+          onProgress: (progress) =>
+            update((current) => setProgress(current, item.id, progress)),
+          overwrite: status.kind === 'queued' && status.overwrite
+        })
           // A throw is a bug, logged: the file fails and frees its slot.
           .catch((error: unknown): UploadOutcome => {
             // biome-ignore lint/suspicious/noConsole: a bug, kept for investigation

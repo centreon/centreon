@@ -18,10 +18,16 @@ interface FolderPage {
 }
 
 // One page of folders, asked for once the previous one says there is more.
-const useFolderPage = (
-  page: number,
-  previous: FolderPage | null
-): FolderPage => {
+interface FolderPageParameters {
+  page: number;
+  // The page before, null for the first one.
+  previous: FolderPage | null;
+}
+
+const useFolderPage = ({
+  page,
+  previous
+}: FolderPageParameters): FolderPage => {
   const isNeeded =
     previous === null ||
     (previous.data !== undefined &&
@@ -63,16 +69,16 @@ interface FoldersState {
 // by page, each page once the previous one has come, 1,000 folders at most:
 // a fixed number of queries, as hooks cannot be called in a loop.
 export const useFolders = (): FoldersState => {
-  const page1 = useFolderPage(1, null);
-  const page2 = useFolderPage(2, page1);
-  const page3 = useFolderPage(3, page2);
-  const page4 = useFolderPage(4, page3);
-  const page5 = useFolderPage(5, page4);
-  const page6 = useFolderPage(6, page5);
-  const page7 = useFolderPage(7, page6);
-  const page8 = useFolderPage(8, page7);
-  const page9 = useFolderPage(9, page8);
-  const page10 = useFolderPage(10, page9);
+  const page1 = useFolderPage({ page: 1, previous: null });
+  const page2 = useFolderPage({ page: 2, previous: page1 });
+  const page3 = useFolderPage({ page: 3, previous: page2 });
+  const page4 = useFolderPage({ page: 4, previous: page3 });
+  const page5 = useFolderPage({ page: 5, previous: page4 });
+  const page6 = useFolderPage({ page: 6, previous: page5 });
+  const page7 = useFolderPage({ page: 7, previous: page6 });
+  const page8 = useFolderPage({ page: 8, previous: page7 });
+  const page9 = useFolderPage({ page: 9, previous: page8 });
+  const page10 = useFolderPage({ page: 10, previous: page9 });
   const pages = [
     page1,
     page2,

@@ -1,7 +1,6 @@
 import type { UploadOutcome } from '../models';
-import { apiErrorDecoder } from './decoders';
 import { sameSiteHeader, uploadEndpoint } from './endpoints';
-import { imageNameTakenCode } from './errors';
+import { getErrorMessage, imageNameTakenCode, isNameTaken } from './errors';
 
 interface UploadParameters {
   comment: string;
@@ -48,28 +47,29 @@ export const buildUploadFormData = ({
   return formData;
 };
 
-// The refusal in the body, if it reads as one: a web server in front may
-// answer in HTML.
-const readError = (
-  responseText: string
-): { code?: number; message: string } | null => {
+// The body of an answer, if it is JSON: a web server in front may answer in
+// HTML.
+const parseBody = (responseText: string): unknown => {
   try {
-    const decoded = apiErrorDecoder.decode(JSON.parse(responseText));
-
-    return decoded.isOk() ? decoded.value : null;
+    return JSON.parse(responseText);
   } catch {
     return null;
   }
 };
 
+interface UploadImageParameters extends UploadParameters {
+  messages: UploadMessages;
+}
+
 // Sends one file through XMLHttpRequest, as `fetch` does not report how far
 // an upload has gone. Like the requests of `customFetch`, it goes to the
 // same origin with the session cookie. Its content type is left to the
 // browser, which sets the multipart boundary.
-export const uploadImage = (
-  { onProgress, ...parameters }: UploadParameters,
-  messages: UploadMessages
-): Promise<UploadOutcome> =>
+export const uploadImage = ({
+  messages,
+  onProgress,
+  ...parameters
+}: UploadImageParameters): Promise<UploadOutcome> =>
   new Promise((resolve) => {
     const request = new XMLHttpRequest();
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -117,11 +117,15 @@ export const uploadImage = (
         return;
       }
 
-      const error = readError(responseText);
+      const refusal = {
+        additionalInformation: parseBody(responseText),
+        statusCode: status
+      };
+      const apiMessage = getErrorMessage(refusal);
 
       // Only a name taken in the folder can be overwritten.
-      if (status === 409 && error?.code === imageNameTakenCode) {
-        settle({ kind: 'conflict', message: error.message });
+      if (isNameTaken({ code: imageNameTakenCode, error: refusal })) {
+        settle({ kind: 'conflict', message: apiMessage ?? messages.failed });
 
         return;
       }
@@ -130,9 +134,7 @@ export const uploadImage = (
         kind: 'failed',
         // A body too large is often refused by the web server, in HTML.
         message:
-          status === 413
-            ? messages.tooLarge
-            : (error?.message ?? messages.failed)
+          status === 413 ? messages.tooLarge : (apiMessage ?? messages.failed)
       });
     });
     request.addEventListener('error', () => {

@@ -18,7 +18,7 @@ export const useFolderFormErrors = (): ((
   const { showErrorMessage } = useSnackbar();
 
   return (error, setNameError) => {
-    if (isNameTaken(error, folderNameTakenCode)) {
+    if (isNameTaken({ code: folderNameTakenCode, error })) {
       setNameError(t(labelFolderExists));
 
       return;
