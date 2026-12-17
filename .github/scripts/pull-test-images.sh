@@ -3,7 +3,7 @@
 # so a registry error fails this retryable step instead of the tests.
 #
 # Usage: pull-test-images.sh <compose-file> [cypress-step-definitions-dir]
-# Env: the image variables of the start step (MYSQL_IMAGE, WEB_IMAGE, OPENID_IMAGE, SAML_IMAGE),
+# Env: the image variables of the start step (MYSQL_IMAGE, WEB_IMAGE, OPENID_IMAGE, SAML_IMAGE, LDAP_IMAGE),
 # and GHCR_TOKEN (optional) to log in to ghcr.io.
 # With a step definitions dir, the profiles and the web image are read from the
 # cy.startContainers() options (profiles, moduleName), as e2e-config commands.ts
