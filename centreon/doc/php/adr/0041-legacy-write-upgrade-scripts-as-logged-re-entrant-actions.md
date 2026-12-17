@@ -8,7 +8,7 @@
 
 Each release ships its database and data migration as `www/install/php/Update-<version>.php`, and optionally `Update-<version>.post.php`. Both upgrade runners, the update API (`UpdateCommandHandler`) and the web wizard (`www/install/step_upgrade/process/process_step4.php`), log the script as one step in `prod.upgrade.log`: its start, its completion or its failure.
 
-What happens inside the script is visible only if the script says it. Scripts differ: some log nothing, some swallow an error and return, some run their DML outside a transaction, some reach the database through `CentreonDB` methods. Support then cannot tell which action failed, or whether a rerun is safe. `Update-next.php.tpl` and [logging.md](../guide/logging.md#13-writing-upgrade-scripts-update-php) describe the expected shape, but nothing makes it a rule.
+What happens inside the script is visible only if the script says it. Scripts differ: some log nothing, some swallow an error and return, some run their DML outside a transaction, some reach the database through `CentreonDB` methods. Support then cannot tell which action failed, or whether a rerun is safe. `Update-next.php.tpl` and [logging.md](../guide/logging.md#upgrade-scripts) describe the expected shape, but nothing makes it a rule.
 
 [PR 12170](https://github.com/centreon/centreon/pull/12170) adds a doctrine/migrations engine for new schema and data changes. The `Update-<version>.php` scripts still run: this record governs them until the runners stop executing them.
 
@@ -46,4 +46,4 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 
 ## Relates to
 
-- [logging.md — 13. Writing upgrade scripts](../guide/logging.md#13-writing-upgrade-scripts-update-php)
+- [logging.md — Upgrade scripts](../guide/logging.md#upgrade-scripts)
