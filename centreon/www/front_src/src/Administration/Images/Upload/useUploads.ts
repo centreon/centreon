@@ -103,13 +103,14 @@ export const useUploads = (): UploadsState => {
             update((current) => setProgress(current, item.id, progress)),
           overwrite: status.kind === 'queued' && status.overwrite
         })
-          // A throw is a bug, logged: the file fails and frees its slot.
-          .catch((error: unknown): UploadOutcome => {
-            // biome-ignore lint/suspicious/noConsole: a bug, kept for investigation
-            console.error(error);
-
-            return { kind: 'failed', message: t(labelUnexpectedError) };
-          })
+          // A throw is a bug: the file fails, says so in its row, and frees
+          // its slot.
+          .catch(
+            (): UploadOutcome => ({
+              kind: 'failed',
+              message: t(labelUnexpectedError)
+            })
+          )
           .then((outcome) => {
             update((current) => applyOutcome(current, item.id, outcome));
             pump();

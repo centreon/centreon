@@ -141,17 +141,12 @@ export const useBatchRequests = ({
     try {
       const responses = await sendAll(ids, (id) =>
         // The requests answer their failures rather than throw: a throw is a
-        // bug, logged, and not told as the server's.
-        mutateAsync({ _meta: { id }, payload }).catch((error: unknown) => {
-          // biome-ignore lint/suspicious/noConsole: a bug, kept for investigation
-          console.error(error);
-
-          return {
-            isError: true,
-            message: t(labelUnexpectedError),
-            statusCode: -1
-          };
-        })
+        // bug, reported as an unexpected error, not as the server's.
+        mutateAsync({ _meta: { id }, payload }).catch(() => ({
+          isError: true,
+          message: t(labelUnexpectedError),
+          statusCode: -1
+        }))
       );
       onSettled();
 
