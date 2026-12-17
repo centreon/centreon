@@ -113,6 +113,32 @@ describe('uploadImage', () => {
     });
   });
 
+  it('rejects when the request cannot be sent, leaving no timer behind', async () => {
+    jest.useFakeTimers();
+
+    class FailingRequest {
+      public upload = { addEventListener: (): void => undefined };
+
+      public addEventListener = (): void => undefined;
+
+      public open = (): void => undefined;
+
+      public send = (): void => {
+        throw new Error('A bug');
+      };
+
+      public setRequestHeader = (): void => undefined;
+    }
+    window.XMLHttpRequest = FailingRequest as unknown as typeof XMLHttpRequest;
+
+    try {
+      await expect(upload()).rejects.toThrow('A bug');
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   describe('without any sign of life', () => {
     // A request that never answers, telling how far its body has gone when
     // the test says so.

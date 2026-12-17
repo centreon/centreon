@@ -258,7 +258,7 @@ export default () => {
         ).toBeVisible();
         await summary('Uploaded: 3, replaced: 0, skipped: 0, failed: 1');
         expect(getRequestCalls('@uploadImage')).toHaveLength(3);
-        expect(log).toHaveBeenCalled();
+        expect(log).toHaveBeenCalledWith(new Error('A bug'));
       } finally {
         send.mockRestore();
         log.mockRestore();

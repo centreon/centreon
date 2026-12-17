@@ -17,18 +17,17 @@ const ImageName = ({ row }: ComponentColumnProps): JSX.Element => {
   const image = row as unknown as Image;
   const drag = useImageDrag(image);
   const fileName = image.path;
+  const hint = drag.draggable
+    ? t(labelDragToFolder, {
+        interpolation: { escapeValue: false },
+        name: fileName
+      })
+    : fileName;
 
   return (
     <span
       className={`block min-w-0 truncate ${drag.draggable ? 'cursor-grab' : 'cursor-pointer'}`}
-      title={
-        drag.draggable
-          ? t(labelDragToFolder, {
-              interpolation: { escapeValue: false },
-              name: fileName
-            })
-          : fileName
-      }
+      title={hint}
       {...drag}
     >
       <button
@@ -38,6 +37,9 @@ const ImageName = ({ row }: ComponentColumnProps): JSX.Element => {
           event.stopPropagation();
           requestPanel({ imageId: image.id, mode: 'details' });
         }}
+        // The hint for assistive technologies: the pointer shows the
+        // wrapper's.
+        title={hint}
         type="button"
       >
         {fileName}

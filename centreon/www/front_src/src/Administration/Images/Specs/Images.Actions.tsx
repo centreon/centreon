@@ -1,3 +1,4 @@
+import { rs } from '@rstest/core';
 import { getRequestCalls, waitForRequest } from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -14,7 +15,8 @@ import {
   labelMove,
   labelMoveImage,
   labelServerUnreachable,
-  labelTargetFolder
+  labelTargetFolder,
+  labelUnexpectedError
 } from '../translatedLabels';
 import initialize, {
   brokenLinkMessage,
@@ -212,6 +214,52 @@ export default () => {
 
       releaseDeletes([10]);
       expect(await screen.findByText(labelImagesDeleted)).toBeVisible();
+    });
+
+    it('tells of a request that throws as an unexpected error, logs it, and still refreshes', async () => {
+      const bug = new Error('A bug');
+      const nativeFetch = window.fetch.bind(window);
+      const fetch = rs
+        .spyOn(window, 'fetch')
+        .mockImplementation((input, init) => {
+          if (
+            init?.method === 'DELETE' &&
+            String(input).endsWith('/administration/images/11')
+          ) {
+            throw bug;
+          }
+
+          return nativeFetch(input, init);
+        });
+      const log = rs
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        await initializeListing();
+        await userEvent.click(
+          within(row('logo-dark.svg')).getByRole('button', {
+            name: labelDeleteImage
+          })
+        );
+        const listingRequests = getRequestCalls('@getImages').length;
+        await userEvent.click(
+          within(await screen.findByRole('dialog')).getByRole('button', {
+            name: labelDelete
+          })
+        );
+
+        expect(await screen.findByText(labelUnexpectedError)).toBeVisible();
+        expect(log).toHaveBeenCalledWith(bug);
+        await waitFor(() => {
+          expect(getRequestCalls('@getImages').length).toBeGreaterThan(
+            listingRequests
+          );
+        });
+      } finally {
+        fetch.mockRestore();
+        log.mockRestore();
+      }
     });
 
     it('deletes one image from its row, naming it', async () => {

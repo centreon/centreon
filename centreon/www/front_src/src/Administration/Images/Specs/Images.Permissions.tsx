@@ -71,10 +71,20 @@ export default () => {
     it('does not let a read-only user drag an image', async () => {
       await initializeListing({ canWrite: false });
 
-      expect(screen.getByText('logo.png')).not.toHaveAttribute('draggable');
+      expect(
+        screen.getByText('logo.png').closest('[draggable="true"]')
+      ).toBeNull();
       expect(row('logo.png').querySelector('img')).not.toHaveAttribute(
         'draggable'
       );
+    });
+
+    it('lets a user who may write drag an image by its name', async () => {
+      await initializeListing({ canWrite: true });
+
+      expect(
+        screen.getByText('logo.png').closest('[draggable="true"]')
+      ).not.toBeNull();
     });
 
     it('does not offer to upload a first image to a read-only user', async () => {

@@ -142,6 +142,7 @@ export const uploadImage = (
       settle({ kind: 'failed', message: messages.failed });
     });
 
-    waitForProgress();
+    // Armed once sent: a send that throws leaves no timer behind.
     request.send(buildUploadFormData(parameters));
+    waitForProgress();
   });
