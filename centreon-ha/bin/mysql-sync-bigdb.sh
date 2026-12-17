@@ -187,6 +187,7 @@ fi
 #############
 
 restore_master_writable() {
+    # On MySQL, read_only=OFF also turns super_read_only off.
     if "$SQL_CLIENT" -B -N --connect-timeout=10 -u "$DBROOTUSER" -h "$master_hostname" -p"$DBROOTPASSWORD" -e 'SET GLOBAL read_only = OFF' ; then
         echo "The master '$master_hostname' is writable again." >&2
     elif "$MYSQLADMIN" --connect-timeout=10 -u "$DBROOTUSER" -h "$master_hostname" -p"$DBROOTPASSWORD" ping > /dev/null 2>&1 ; then
@@ -235,8 +236,7 @@ if [ "$SQL_IS_MARIADB" -eq 1 ] ; then
 else
     # mysql -B prints the newlines of gtid_executed as a literal \n: strip them.
     # super_read_only also blocks the CONNECTION_ADMIN sessions that read_only
-    # lets write, so that the copy matches the GTID set. Setting read_only=OFF
-    # clears it.
+    # lets write, so that the copy matches the GTID set.
     gtid_current_pos=$("$SQL_CLIENT" -B -N -u "$DBROOTUSER" -h "$master_hostname" -p"$DBROOTPASSWORD" -e "SET GLOBAL super_read_only = ON; SELECT REPLACE(@@gtid_executed, '\n', '')")
 fi
 if [ "$SQL_IS_MARIADB" -eq 1 ] ; then
