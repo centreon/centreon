@@ -59,6 +59,14 @@ final class LlmResponseTest extends TestCase
         self::assertStringContainsString('whole budget of 1024 tokens', (string) $failure?->getMessage());
     }
 
+    public function testAConnectionTestAcceptsARefusalOrAnEmptyAnswer(): void
+    {
+        $test = LlmRequest::connectionTest(null);
+
+        self::assertNull(new LlmResponse('', 'a-model', new LlmUsage(7, 2), refusal: 'declined')->failureFor($test));
+        self::assertNull(new LlmResponse('', 'a-model', new LlmUsage(7, 16), truncated: true)->failureFor($test));
+    }
+
     private function request(): LlmRequest
     {
         return new LlmRequest(

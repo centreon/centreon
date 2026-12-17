@@ -35,8 +35,11 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Security\AiProviderActionEnum;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\CreateAiProviderProcessor;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\DeleteAiProviderProcessor;
+use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\DiscoverModelsProcessor;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\FindAiProviderProvider;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\ListAiProvidersProvider;
+use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\TestAiProviderProcessor;
+use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\TestConnectionProcessor;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\UpdateAiProviderProcessor;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -117,6 +120,68 @@ use Symfony\Component\Validator\Constraints as Assert;
                     ),
                 ],
             ),
+        ),
+        new Post(
+            uriTemplate: '/administration/ai-providers/discover-models',
+            processor: DiscoverModelsProcessor::class,
+            input: DiscoverModelsInput::class,
+            output: DiscoverModelsOutput::class,
+            status: 200,
+            openapi: new Model\Operation(
+                summary: 'List the models a provider exposes, before saving it',
+                description: 'Query the provider for the models it exposes, using the configuration entered '
+                    . 'in the form (type, endpoint and token), without saving it. The typed token is used; '
+                    . 'when omitted while editing, the stored token of the given provider is used, provided '
+                    . 'the type and endpoint match the stored ones. Same '
+                    . 'trust level as the test-connection endpoint.',
+                responses: [
+                    403 => new Model\Response('You are not allowed to configure AI providers'),
+                    422 => new Model\Response('The endpoint URL is missing or not accepted for this provider type, or the provider rejected the request'),
+                ],
+            ),
+            security: "is_granted('" . AiProviderActionEnum::Update->value . "')",
+            securityMessage: 'You are not allowed to configure AI providers',
+        ),
+        new Post(
+            uriTemplate: '/administration/ai-providers/{id}/test',
+            requirements: ['id' => '[1-9]\d*'],
+            processor: TestAiProviderProcessor::class,
+            input: TestAiProviderInput::class,
+            output: TestAiProviderOutput::class,
+            status: 200,
+            openapi: new Model\Operation(
+                summary: 'Test an AI provider configuration',
+                description: 'Send a minimal completion request to the provider to verify the endpoint, '
+                    . 'the API token and the model. The outcome of the test is reported in the response '
+                    . 'body: a failing provider does not make the request itself fail.',
+                responses: [
+                    404 => new Model\Response('AI provider configuration not found'),
+                    403 => new Model\Response('You are not allowed to test AI provider configurations'),
+                ],
+            ),
+            securityPostValidation: "is_granted('" . AiProviderActionEnum::Update->value . "', object)",
+            securityPostValidationMessage: 'You are not allowed to test AI provider configurations',
+        ),
+        new Post(
+            uriTemplate: '/administration/ai-providers/test-connection',
+            processor: TestConnectionProcessor::class,
+            input: TestConnectionInput::class,
+            output: TestAiProviderOutput::class,
+            status: 200,
+            openapi: new Model\Operation(
+                summary: 'Test an AI provider configuration before saving it',
+                description: 'Send a minimal completion request to verify the configuration entered in the '
+                    . 'form (endpoint, token and model), without saving it. The typed token is used; when '
+                    . 'omitted while editing, the stored token of the given provider is used, provided the '
+                    . 'type and endpoint match the stored ones. The outcome '
+                    . 'is reported in the response body. The provider still bills this minimal request.',
+                responses: [
+                    403 => new Model\Response('You are not allowed to test AI provider configurations'),
+                    422 => new Model\Response('The endpoint URL is missing or not accepted for this provider type'),
+                ],
+            ),
+            security: "is_granted('" . AiProviderActionEnum::Update->value . "')",
+            securityMessage: 'You are not allowed to test AI provider configurations',
         ),
         new Get(
             uriTemplate: '/administration/ai-providers/{id}',

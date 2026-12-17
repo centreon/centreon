@@ -38,4 +38,13 @@ interface LlmClientInterface
      * @throws LlmRequestFailedException when the provider can not be reached or rejects the request
      */
     public function complete(LlmRequest $request): LlmResponse;
+
+    /**
+     * List the model identifiers the provider exposes.
+     *
+     * @throws LlmRequestFailedException when the provider can not be reached or rejects the request
+     *
+     * @return list<string>
+     */
+    public function listModels(): array;
 }

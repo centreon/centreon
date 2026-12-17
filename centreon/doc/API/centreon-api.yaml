@@ -7703,6 +7703,120 @@ paths:
             schema:
               $ref: '#/components/schemas/AiProvider.CreateAiProviderInput'
         required: true
+  /api/administration/ai-providers/discover-models:
+    post:
+      operationId: api_administrationai-providersdiscover-models_post
+      tags:
+        - AiProvider
+      responses:
+        '403':
+          description: 'You are not allowed to configure AI providers'
+        '422':
+          description: 'The endpoint URL is missing or not accepted for this provider type, or the provider rejected the request'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '200':
+          description: 'AiProvider resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/AiProvider.DiscoverModelsOutput.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiProvider.DiscoverModelsOutput'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'List the models a provider exposes, before saving it'
+      description: 'Query the provider for the models it exposes, using the configuration entered in the form (type, endpoint and token), without saving it. The typed token is used; when omitted while editing, the stored token of the given provider is used, provided the type and endpoint match the stored ones. Same trust level as the test-connection endpoint.'
+      parameters: []
+      requestBody:
+        description: 'The new AiProvider resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/AiProvider.DiscoverModelsInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiProvider.DiscoverModelsInput'
+        required: true
+  /api/administration/ai-providers/test-connection:
+    post:
+      operationId: api_administrationai-providerstest-connection_post
+      tags:
+        - AiProvider
+      responses:
+        '403':
+          description: 'You are not allowed to test AI provider configurations'
+        '422':
+          description: 'The endpoint URL is missing or not accepted for this provider type'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '200':
+          description: 'AiProvider resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/AiProvider.TestAiProviderOutput.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiProvider.TestAiProviderOutput'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Test an AI provider configuration before saving it'
+      description: 'Send a minimal completion request to verify the configuration entered in the form (endpoint, token and model), without saving it. The typed token is used; when omitted while editing, the stored token of the given provider is used, provided the type and endpoint match the stored ones. The outcome is reported in the response body. The provider still bills this minimal request.'
+      parameters: []
+      requestBody:
+        description: 'The new AiProvider resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/AiProvider.TestConnectionInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiProvider.TestConnectionInput'
+        required: true
   '/api/administration/ai-providers/{id}':
     get:
       operationId: api_administrationai-providers_id_get
@@ -7825,6 +7939,75 @@ paths:
           application/merge-patch+json:
             schema:
               $ref: '#/components/schemas/AiProvider.jsonMergePatch'
+        required: true
+  '/api/administration/ai-providers/{id}/test':
+    post:
+      operationId: api_administrationai-providers_idtest_post
+      tags:
+        - AiProvider
+      responses:
+        '404':
+          description: 'AI provider configuration not found'
+        '403':
+          description: 'You are not allowed to test AI provider configurations'
+        '200':
+          description: 'AiProvider resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/AiProvider.TestAiProviderOutput.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiProvider.TestAiProviderOutput'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '422':
+          description: 'An error occurred'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+      summary: 'Test an AI provider configuration'
+      description: 'Send a minimal completion request to the provider to verify the endpoint, the API token and the model. The outcome of the test is reported in the response body: a failing provider does not make the request itself fail.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'AiProvider identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The new AiProvider resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/AiProvider.TestAiProviderInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiProvider.TestAiProviderInput'
         required: true
 components:
   securitySchemes:
@@ -17921,6 +18104,155 @@ components:
         is_activated:
           description: 'Whether this provider is enabled on creation. At most one provider is enabled at a time: enabling this one disables the currently enabled one. The first created configuration is always enabled.'
           type: boolean
+    AiProvider.DiscoverModelsInput:
+      type: object
+      properties:
+        type:
+          enum:
+            - anthropic
+            - openai
+            - mistral
+            - google
+            - bedrock
+            - openai_compatible
+          description: 'Type of the AI provider'
+          type: string
+          example: anthropic
+        api_token:
+          minLength: 1
+          maxLength: 4096
+          pattern: '^(((?!^secret::).)*)$'
+          description: 'API token to use; omit while editing to use the stored token'
+          type:
+            - string
+            - 'null'
+        endpoint_url:
+          minLength: 1
+          maxLength: 2048
+          description: 'Endpoint URL; only used for OpenAI-compatible and Bedrock providers'
+          type:
+            - string
+            - 'null'
+        provider_id:
+          description: 'Id of the provider being edited, to reuse its stored token'
+          type:
+            - integer
+            - 'null'
+    AiProvider.DiscoverModelsOutput:
+      type: object
+      properties:
+        models:
+          description: 'Model identifiers the provider exposes'
+          type: array
+          items:
+            type: string
+          example:
+            - claude-haiku-5-5
+            - claude-sonnet-5-5
+    AiProvider.DiscoverModelsOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            models:
+              description: 'Model identifiers the provider exposes'
+              type: array
+              items:
+                type: string
+              example:
+                - claude-haiku-5-5
+                - claude-sonnet-5-5
+    AiProvider.TestAiProviderInput:
+      type: object
+      properties:
+        model:
+          minLength: 1
+          maxLength: 255
+          description: 'Model to use for the test. Defaults to the default model of the configuration.'
+          type:
+            - string
+            - 'null'
+          example: claude-sonnet-5-5
+    AiProvider.TestAiProviderOutput:
+      type: object
+      properties:
+        success:
+          description: 'Whether the test request succeeded'
+          type: boolean
+        message:
+          description: 'Error message when the test failed'
+          type:
+            - string
+            - 'null'
+        model:
+          description: 'Model that answered the test request'
+          type:
+            - string
+            - 'null'
+          example: claude-sonnet-5-5
+    AiProvider.TestAiProviderOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            success:
+              description: 'Whether the test request succeeded'
+              type: boolean
+            message:
+              description: 'Error message when the test failed'
+              type:
+                - string
+                - 'null'
+            model:
+              description: 'Model that answered the test request'
+              type:
+                - string
+                - 'null'
+              example: claude-sonnet-5-5
+    AiProvider.TestConnectionInput:
+      type: object
+      properties:
+        type:
+          enum:
+            - anthropic
+            - openai
+            - mistral
+            - google
+            - bedrock
+            - openai_compatible
+          description: 'Type of the AI provider'
+          type: string
+          example: anthropic
+        default_model:
+          minLength: 1
+          maxLength: 255
+          description: 'Model to use for the test'
+          type: string
+          example: claude-sonnet-5-5
+        api_token:
+          minLength: 1
+          maxLength: 4096
+          pattern: '^(((?!^secret::).)*)$'
+          description: 'API token to test; omit while editing to test the stored token'
+          type:
+            - string
+            - 'null'
+        endpoint_url:
+          minLength: 1
+          maxLength: 2048
+          description: 'Endpoint URL; only used for OpenAI-compatible and Bedrock providers'
+          type:
+            - string
+            - 'null'
+        provider_id:
+          description: 'Id of the provider being edited, to reuse its stored token'
+          type:
+            - integer
+            - 'null'
     AiProvider.jsonMergePatch:
       type: object
       properties:

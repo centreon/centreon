@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Double;
 
+use App\AiConfiguration\Domain\Llm\ConnectionSpec;
 use App\AiConfiguration\Domain\Llm\Exception\LlmException;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
@@ -30,6 +31,8 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
 
 final class FakeLlmClientFactory implements LlmClientFactoryInterface
 {
+    public ?ConnectionSpec $lastConnectionSpec = null;
+
     public int $activatedProviderCalls = 0;
 
     public function __construct(
@@ -47,6 +50,13 @@ final class FakeLlmClientFactory implements LlmClientFactoryInterface
 
     public function forProvider(AiProvider $aiProvider): LlmClientInterface
     {
+        return $this->getClientOrThrow();
+    }
+
+    public function forConnectionTest(ConnectionSpec $spec): LlmClientInterface
+    {
+        $this->lastConnectionSpec = $spec;
+
         return $this->getClientOrThrow();
     }
 
