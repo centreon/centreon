@@ -60,8 +60,9 @@ final readonly class UpdateMediaFolderCommandHandler
      */
     public function __invoke(UpdateMediaFolderCommand $command): void
     {
-        // an upload, a move or a deletion in the folder waits for its rename, and the other way round
-        $this->folderRepository->lock($command->id);
+        // an upload, a move or a deletion in the folder waits for its rename, and the other way round; a rename also
+        // waits for any creation or rename, so that the name check below sees a name another one just took
+        $command->name instanceof MediaDirectory ? $this->folderRepository->lockAll() : $this->folderRepository->lock($command->id);
         $folder = $this->folderRepository->findOneInUserFoldersForUpdate($command->id, $command->actor);
         if (! $folder instanceof MediaFolder) {
             throw new MediaFolderNotFoundException($command->id);

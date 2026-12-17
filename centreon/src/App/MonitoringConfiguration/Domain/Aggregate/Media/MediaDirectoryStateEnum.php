@@ -35,14 +35,14 @@ enum MediaDirectoryStateEnum: string
     case Unreadable = 'unreadable';
 
     /**
-     * A symbolic link to a directory: files are written through it, but the image management neither renames nor
-     * deletes it, and the files of a linked folder are judged present.
+     * A symbolic link to a directory: files are written through it, it is never renamed, deleting its folder removes
+     * the link but never what it points to, and the synchronization keeps its images.
      */
     case Link = 'link';
 
     /**
-     * A symbolic link to nothing, such as a disk not mounted yet: nothing can be told of its files, and nothing can
-     * be written through it.
+     * A symbolic link that leads to no reachable directory (a disk not mounted, a missing target, a file, no
+     * permission): nothing can be told of its files, and nothing can be written through it.
      */
     case BrokenLink = 'broken_link';
 

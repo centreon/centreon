@@ -118,9 +118,9 @@ final readonly class SynchronizeMediaCommandHandler
                     continue;
                 }
 
-                $reason = $this->register($folders[$directoryName], $filename);
-                if ($reason instanceof MediaSkipReasonEnum) {
-                    $skipped->add(new MediaSkippedFile($directoryName, $filename, $reason));
+                $skippedFile = $this->register($folders[$directoryName], $filename);
+                if ($skippedFile instanceof MediaSkippedFile) {
+                    $skipped->add($skippedFile);
                 } else {
                     $imagesAdded++;
                 }
@@ -146,12 +146,13 @@ final readonly class SynchronizeMediaCommandHandler
     }
 
     /**
-     * @return MediaSkipReasonEnum|null why the file is left out, null once registered
+     * @return MediaSkippedFile|null why the file is left out, null once registered
      */
-    private function register(MediaFolder $folder, string $filename): ?MediaSkipReasonEnum
+    private function register(MediaFolder $folder, string $filename): ?MediaSkippedFile
     {
+        $skip = static fn (MediaSkipReasonEnum $reason, ?\Throwable $failure = null): MediaSkippedFile => new MediaSkippedFile($folder->directory->value, $filename, $reason, $failure?->getMessage());
         if (! MediaName::isSafe($filename)) {
-            return MediaSkipReasonEnum::UnsupportedFileName;
+            return $skip(MediaSkipReasonEnum::UnsupportedFileName);
         }
 
         $name = new MediaName($filename);
@@ -160,31 +161,31 @@ final readonly class SynchronizeMediaCommandHandler
 
         $fileInfo = $this->storage->findFileInfo($folder->directory, $name);
         if (! $fileInfo instanceof MediaFileInfo) {
-            return MediaSkipReasonEnum::Unreadable;
+            return $skip(MediaSkipReasonEnum::Unreadable);
         }
 
         if ($fileInfo->size > Media::MAX_FILE_SIZE) {
-            return MediaSkipReasonEnum::TooLarge;
+            return $skip(MediaSkipReasonEnum::TooLarge);
         }
 
         try {
             $content = $this->storage->read($folder->directory, $name);
-        } catch (MediaStorageFailedException) {
-            return MediaSkipReasonEnum::Unreadable;
+        } catch (MediaStorageFailedException $exception) {
+            return $skip(MediaSkipReasonEnum::Unreadable, $exception);
         }
 
         try {
             $validContent = $this->validator->validateContent($content, $extension);
-        } catch (InvalidMediaFileException) {
-            return MediaSkipReasonEnum::InvalidContent;
+        } catch (InvalidMediaFileException $exception) {
+            return $skip(MediaSkipReasonEnum::InvalidContent, $exception);
         }
 
         // a system folder's files belong to the packages, served as they are: registered, never rewritten
         if ($validContent !== $content && ! $folder->isSystem()) {
             try {
                 $this->storage->write($folder->directory, $name, $validContent);
-            } catch (MediaStorageFailedException) {
-                return MediaSkipReasonEnum::Unwritable;
+            } catch (MediaStorageFailedException $exception) {
+                return $skip(MediaSkipReasonEnum::Unwritable, $exception);
             }
         }
 

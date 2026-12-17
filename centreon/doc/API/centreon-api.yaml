@@ -7513,7 +7513,7 @@ paths:
         '403':
           description: 'You are not allowed to upload images, or to create folders, or the X-Requested-With header is missing'
         '409':
-          description: 'Code 40901: the folder already holds an image of that name; send it again with "overwrite" to replace it. Code 40902: "folder_name" names a folder that cannot be used, such as a legacy folder whose directory has a name no folder may have now. Code 40906: the directory of the folder is a link to a place that is missing'
+          description: 'Code 40901: the folder already holds an image of that name; send it again with "overwrite" to replace it. Code 40902: "folder_name" names a folder that cannot be used, such as a legacy folder whose directory has a name no folder may have now. Code 40906: the directory of the folder is a link that leads to no reachable directory'
         '415':
           description: 'The body is not sent as multipart/form-data'
         '422':
@@ -7760,7 +7760,7 @@ paths:
         '404':
           description: 'Image not found'
         '409':
-          description: 'Code 40901: the target folder already holds an image of that name. Code 40903: the image is stored under a name holding a path, it can only be commented or deleted. Code 40905: the file of the image is missing from disk. Code 40906: the directory of the target folder is a link to a place that is missing. Code 40909: another request moved the image meanwhile, reload and try again'
+          description: 'Code 40901: the target folder already holds an image of that name. Code 40903: the image is stored under a name holding a path, it can only be commented or deleted. Code 40905: the file of the image is missing from disk. Code 40906: the directory of the target folder is a link that leads to no reachable directory. Code 40909: another request moved the image meanwhile, reload and try again'
         '415':
           description: 'The body is not sent as application/merge-patch+json'
         '422':

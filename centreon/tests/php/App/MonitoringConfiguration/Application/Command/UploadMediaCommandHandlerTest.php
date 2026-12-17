@@ -293,7 +293,7 @@ final class UploadMediaCommandHandlerTest extends TestCase
             self::fail('A conflict was expected.');
         } catch (MissingMediaDirectoryException $exception) {
             self::assertSame(['id' => self::FOLDER_ID], $exception->criteria);
-            self::assertStringContainsString('link to a place that is missing', $exception->getMessage());
+            self::assertStringContainsString('link that leads to no reachable directory', $exception->getMessage());
         }
 
         self::assertSame([], $this->journal->entries);

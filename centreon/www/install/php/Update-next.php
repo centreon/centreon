@@ -142,6 +142,15 @@ $moveImagesMenu = function () use ($pearDB, &$errorMessage, $version): void {
     }
 
     if (! $formerPageExists) {
+        // a remote server hides the menu, as disablemenus.sql does
+        $isRemote = $pearDB->fetchOne(
+            $pearDB->createQueryBuilder()
+                ->select('value')
+                ->from('informations')
+                ->where($pearDB->createExpressionBuilder()->equal('`key`', ':key'))
+                ->getQuery(),
+            QueryParameters::create([QueryParameter::string('key', 'isRemote')])
+        ) === 'yes';
         $pearDB->insert(
             $pearDB->createQueryBuilder()
                 ->insert('topology')
@@ -164,7 +173,7 @@ $moveImagesMenu = function () use ($pearDB, &$errorMessage, $version): void {
                 QueryParameter::int('order', 10),
                 QueryParameter::int('group', 1),
                 QueryParameter::string('url', '/administration/images'),
-                QueryParameter::string('show', '1'),
+                QueryParameter::string('show', $isRemote ? '0' : '1'),
                 QueryParameter::string('readonly', '1'),
                 QueryParameter::string('isReact', '1'),
             ])
@@ -211,17 +220,25 @@ $reportUnsupportedImageFolders = function () use ($pearDB, &$errorMessage, $vers
     LoggerUpgrade::create()->info($version, 'Looking for the image folders of unsupported names');
 
     $directory = "COALESCE(NULLIF(dir_alias, ''), dir_name)";
-    /** @var list<int|string> $folderIds */
-    $folderIds = $pearDB->fetchFirstColumn(
-        $pearDB->createQueryBuilder()
-            ->select('dir_id')
-            ->from('view_img_dir')
-            // the SQL counterpart of MediaDirectory::PATTERN
-            ->where("{$directory} IS NULL OR {$directory} NOT REGEXP :pattern")
-            ->orderBy('dir_id')
-            ->getQuery(),
-        QueryParameters::create([QueryParameter::string('pattern', '^[a-zA-Z0-9_-]+\\z')])
-    );
+
+    try {
+        /** @var list<int|string> $folderIds */
+        $folderIds = $pearDB->fetchFirstColumn(
+            $pearDB->createQueryBuilder()
+                ->select('dir_id')
+                ->from('view_img_dir')
+                // the SQL counterpart of MediaDirectory::PATTERN
+                ->where("{$directory} IS NULL OR {$directory} NOT REGEXP :pattern")
+                ->orderBy('dir_id')
+                ->getQuery(),
+            QueryParameters::create([QueryParameter::string('pattern', '^[a-zA-Z0-9_-]+\\z')])
+        );
+    } catch (ConnectionException $exception) {
+        // a check that changes nothing never stops the upgrade
+        LoggerUpgrade::create()->warning($version, 'Unable to look for the image folders of unsupported names: skipped', $exception);
+
+        return;
+    }
 
     if ($folderIds === []) {
         LoggerUpgrade::create()->info($version, 'Every image folder has a supported name');

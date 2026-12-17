@@ -51,17 +51,27 @@ final readonly class SynchronizeMediaProcessor implements ProcessorInterface
         Assert::isInstanceOf($summary, MediaSynchronizationSummary::class);
 
         $skippedByReason = array_fill_keys(array_map(static fn (MediaSkipReasonEnum $reason): string => $reason->value, MediaSkipReasonEnum::cases()), 0);
+        /** @var array<string, list<string>> $loggedByReason */
+        $loggedByReason = [];
         $skipped = [];
         foreach ($summary->skippedFiles as $file) {
-            $this->logger->warning('Image file left out of the synchronization', [
-                'directory' => $file->directory,
-                'file' => $file->filename,
-                'reason' => $file->reason->value,
-            ]);
-            $skippedByReason[$file->reason->value]++;
-            if (count($skipped) < MediaSynchronizationOutput::MAX_SKIPPED_LISTED) {
-                $skipped[] = new MediaSkippedFileOutput($file->directory, $file->filename, $file->reason->value);
+            $reason = $file->reason->value;
+            $skippedByReason[$reason]++;
+            if (count($loggedByReason[$reason] ?? []) < MediaSynchronizationOutput::MAX_SKIPPED_LISTED) {
+                $loggedByReason[$reason][] = "{$file->directory}/{$file->filename}" . ($file->detail === null ? '' : ": {$file->detail}");
             }
+            if (count($skipped) < MediaSynchronizationOutput::MAX_SKIPPED_LISTED) {
+                $skipped[] = new MediaSkippedFileOutput($file->directory, $file->filename, $reason);
+            }
+        }
+
+        // one line per reason, its files capped as in the answer
+        foreach ($loggedByReason as $reason => $files) {
+            $this->logger->warning('Image files left out of the synchronization', [
+                'reason' => $reason,
+                'count' => $skippedByReason[$reason],
+                'files' => $files,
+            ]);
         }
 
         return new MediaSynchronizationOutput(

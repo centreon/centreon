@@ -36,6 +36,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
+use App\MonitoringConfiguration\Domain\Exception\MediaFolderAlreadyExistsException;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalMediaFolderRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalMediaRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\MediaFolderTransformer;
@@ -189,6 +190,35 @@ final class MediaLockingTest extends KernelTestCase
 
         $this->expectException(LockWaitTimeoutException::class);
         $this->mediaHandlers($this->otherSession)['createFolder'](new CreateMediaFolderCommand(new MediaDirectory("{$this->tag}-new"), null));
+    }
+
+    public function testACreationSeesAFolderCommittedAfterItsTransactionFirstRead(): void
+    {
+        $this->otherSession->beginTransaction();
+
+        try {
+            // a plain read: the snapshot the rest of the transaction would read from
+            $this->otherSession->fetchOne('SELECT COUNT(*) FROM view_img_dir');
+            $this->locker->beginTransaction();
+            $this->mediaHandlers($this->locker)['createFolder'](new CreateMediaFolderCommand(new MediaDirectory("{$this->tag}-new"), null));
+            $this->locker->commit();
+
+            $this->expectException(MediaFolderAlreadyExistsException::class);
+            $this->mediaHandlers($this->otherSession)['createFolder'](new CreateMediaFolderCommand(new MediaDirectory("{$this->tag}-new"), null));
+        } finally {
+            $this->otherSession->rollBack();
+        }
+    }
+
+    public function testAFolderRenameHoldsBackTheRenameOfAnotherFolderToTheSameName(): void
+    {
+        $firstId = $this->committedFolder('first');
+        $secondId = $this->committedFolder('second');
+        $this->locker->beginTransaction();
+        $this->mediaHandlers($this->locker)['updateFolder'](new UpdateMediaFolderCommand(new MediaDirectoryId($firstId), new MediaDirectory("{$this->tag}-same"), new NoValue(), TestActingUsers::unrestricted()));
+
+        $this->expectException(LockWaitTimeoutException::class);
+        $this->mediaHandlers($this->otherSession)['updateFolder'](new UpdateMediaFolderCommand(new MediaDirectoryId($secondId), new MediaDirectory("{$this->tag}-same"), new NoValue(), TestActingUsers::unrestricted()));
     }
 
     public function testReadingAFolderDoesNotWaitForItsLock(): void

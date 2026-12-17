@@ -316,6 +316,7 @@ final class SynchronizeMediaCommandHandlerTest extends TestCase
         $summary = ($this->handler)(new SynchronizeMediaCommand());
 
         self::assertSame(['logos/chart.svg: unwritable'], self::skipped($summary));
+        self::assertSame('read-only', $summary->skippedFiles->toArray()[0]->detail, 'The failure behind the skip is kept.');
         self::assertSame([], $this->imagePaths());
     }
 

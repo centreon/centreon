@@ -405,6 +405,22 @@ final class UploadMediaProcessorTest extends ApiTestCase
         self::assertSame(['brand_dir', 'brand_dir/logo.png'], $this->mediaRootEntries());
     }
 
+    public function testAFolderWhoseDirectoryIsABrokenLinkIsAConflictWritingNothing(): void
+    {
+        $folderId = $this->insertFolder('mounted', withDirectory: false);
+        // a disk not mounted yet
+        symlink($this->mediaPath('unmounted'), $this->mediaPath('mounted'));
+        $this->login();
+
+        $response = $this->request('POST', self::URI, self::multipart(['folder_id' => (string) $folderId], ['file' => $this->uploadedFile('logo.png', ImageFixtures::png())]));
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(40906, $this->errorCode($response));
+        self::assertSame('The directory of this folder is a link that leads to no reachable directory, such as a disk not mounted: restore what it points to, or remove the link.', $this->errorMessage($response));
+        self::assertSame(0, $this->countImagesNamed('logo.png'));
+        self::assertFileDoesNotExist($this->mediaPath('unmounted'));
+    }
+
     public function testAFailedWriteRegistersNothingAndLeavesNoTemporaryFile(): void
     {
         $folderId = $this->insertFolder('logos');

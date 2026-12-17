@@ -204,6 +204,32 @@ final class UpdateMediaFolderCommandHandlerTest extends TestCase
         self::assertSame([3], $this->folderRepository->lockingReads, 'The folder is read for an update.');
     }
 
+    public function testARenameLocksEveryFolderBeforeCheckingTheName(): void
+    {
+        $this->journal->withLocksAndReads = true;
+
+        ($this->handler)($this->command(name: 'brands'));
+
+        self::assertSame(['db:lock-all-folders', 'read:folder:3', 'read:folder-named:brands', 'read:folder-name-taken:brands'], array_slice($this->journal->entries, 0, 4));
+        self::assertSame([], $this->folderRepository->locked, 'Every folder is locked at once, not this one first.');
+    }
+
+    public function testRenamingAFolderWhoseDirectoryIsABrokenLinkIsRefusedWithAMessageSayingSo(): void
+    {
+        $this->storage->danglingDirectoryLinks['logos'] = true;
+
+        try {
+            ($this->handler)($this->command(name: 'brands'));
+            self::fail('A directory behind a broken link must not be renamed.');
+        } catch (MissingMediaDirectoryException $exception) {
+            self::assertSame('The directory of this folder is a link that leads to no reachable directory, such as a disk not mounted: restore what it points to, or remove the link.', $exception->getMessage());
+            self::assertSame(40906, $exception->getCode());
+        }
+
+        self::assertSame([], $this->folderRepository->updated);
+        self::assertSame([], $this->storage->calls);
+    }
+
     public function testRenamingAFolderWhoseDirectoryIsMissingIsAConflictWithoutAnyWrite(): void
     {
         $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(3), new MediaDirectory('logos')));

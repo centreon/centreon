@@ -28,10 +28,14 @@ namespace App\MonitoringConfiguration\Domain\Aggregate\Media;
  */
 final readonly class MediaSkippedFile
 {
+    /**
+     * @param ?string $detail the message of the failure behind the reason, which names no server path
+     */
     public function __construct(
         public string $directory,
         public string $filename,
         public MediaSkipReasonEnum $reason,
+        public ?string $detail = null,
     ) {
     }
 }

@@ -40,7 +40,7 @@ final class MissingMediaDirectoryException extends AggregateConflictException
             match ($state) {
                 MediaDirectoryStateEnum::Missing => 'The directory of this folder is missing from disk: restore it, or synchronize the images to forget the images it held.',
                 MediaDirectoryStateEnum::Link => 'The directory of this folder is a link to another place: it cannot be renamed from here.',
-                MediaDirectoryStateEnum::BrokenLink => 'The directory of this folder is a link to a place that is missing, such as a disk not mounted: restore that place, or remove the link.',
+                MediaDirectoryStateEnum::BrokenLink => 'The directory of this folder is a link that leads to no reachable directory, such as a disk not mounted: restore what it points to, or remove the link.',
                 default => 'The directory of this folder cannot be read: its permissions on the server keep it from being renamed.',
             },
             MediaConflictEnum::DirectoryMissing->value,

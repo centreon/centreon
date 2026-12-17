@@ -33,8 +33,8 @@ use App\Security\Domain\Aggregate\ActingUser;
 
 /**
  * Locks the folders an image write touches, in ascending id order as every image and folder write does, then reads
- * the image. Its folder is found before the locks: an image moved meanwhile is refused, rather than locking its new
- * folder out of order.
+ * the image. Its folders, every one legacy linked it to, are found before the locks: an image moved meanwhile is
+ * refused, rather than locking its new folder out of order.
  */
 final readonly class MediaFolderLocks
 {
@@ -54,19 +54,19 @@ final readonly class MediaFolderLocks
      */
     public function lockAndFindMedia(MediaId $id, ActingUser $actor, array $otherFolders = []): ?Media
     {
-        $folderId = $this->mediaRepository->findFolderIdOf($id);
-        if (! $folderId instanceof MediaDirectoryId) {
+        $folderIds = array_map(static fn (MediaDirectoryId $folder): int => $folder->value, $this->mediaRepository->findFolderIdsOf($id)->toArray());
+        if ($folderIds === []) {
             return null;
         }
 
-        $ids = array_unique(array_map(static fn (MediaDirectoryId $folder): int => $folder->value, [$folderId, ...$otherFolders]));
+        $ids = array_unique([...$folderIds, ...array_map(static fn (MediaDirectoryId $folder): int => $folder->value, $otherFolders)]);
         sort($ids);
         foreach ($ids as $lockedId) {
             $this->folderRepository->lock(new MediaDirectoryId($lockedId));
         }
 
         $media = $this->mediaRepository->findOneInUserFoldersForUpdate($id, $actor);
-        if ($media instanceof Media && ! $media->isIn($folderId)) {
+        if ($media instanceof Media && ! in_array($media->directoryId->value, $folderIds, true)) {
             throw new MediaMovedMeanwhileException($id);
         }
 

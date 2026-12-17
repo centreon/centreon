@@ -227,7 +227,9 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
                 $qb->expr()->eq('dir.dir_name', $qb->createNamedParameter($name->value)),
                 $qb->expr()->eq('dir.dir_alias', $qb->createNamedParameter($name->value)),
             ))
-            ->setMaxResults(1);
+            ->setMaxResults(1)
+            // sees a folder committed after the transaction first read, which a plain read would miss
+            ->forUpdate();
 
         return $qb->executeQuery()->fetchOne() !== false;
     }

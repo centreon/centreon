@@ -59,6 +59,9 @@ final class FakeMediaRepository implements MediaRepository
 
     public int $danglingLinksCleanups = 0;
 
+    /** @var array<int, list<int>> by media id, the other folders legacy linked it to */
+    public array $extraLinks = [];
+
     /** @var list<int> ids passed to {@see findOneInUserFoldersForUpdate()} */
     public array $lockingReads = [];
 
@@ -103,16 +106,17 @@ final class FakeMediaRepository implements MediaRepository
         return array_values($this->stored);
     }
 
-    public function findFolderIdOf(MediaId $id): ?MediaDirectoryId
+    public function findFolderIdsOf(MediaId $id): Collection
     {
         $this->journal?->recordRead("folder-of:{$id->value}");
         $row = $this->rows[$id->value] ?? null;
-        $folderId = $row === null ? null : new MediaDirectoryId($row[0]);
+        $folderIds = $row === null ? [] : [new MediaDirectoryId($row[0]), ...array_map(static fn (int $folderId): MediaDirectoryId => new MediaDirectoryId($folderId), $this->extraLinks[$id->value] ?? [])];
+        usort($folderIds, static fn (MediaDirectoryId $first, MediaDirectoryId $second): int => $first->value <=> $second->value);
         if ($this->afterFolderLookup instanceof \Closure) {
             ($this->afterFolderLookup)($this);
         }
 
-        return $folderId;
+        return new Collection($folderIds, MediaDirectoryId::class);
     }
 
     /**

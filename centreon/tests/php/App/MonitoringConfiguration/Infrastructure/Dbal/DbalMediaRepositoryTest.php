@@ -350,7 +350,7 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         self::assertSame(0, $usages[$unusedId]->total());
     }
 
-    public function testFindFolderIdOfGivesTheFolderOfTheEarliestLinkAndIgnoresALinkWithoutFolder(): void
+    public function testFindFolderIdsOfGivesEveryFolderOfTheImageAndIgnoresALinkWithoutFolder(): void
     {
         $this->connection->insert('view_img_dir', ['dir_name' => "second-{$this->tag}"]);
         $secondDirId = (int) $this->connection->lastInsertId();
@@ -361,9 +361,14 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         $orphanId = (int) $this->connection->lastInsertId();
         $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => null, 'img_img_id' => $orphanId]);
 
-        self::assertSame($this->defaultDirId, $this->repository->findFolderIdOf(new MediaId($imgId))?->value);
-        self::assertNull($this->repository->findFolderIdOf(new MediaId($orphanId)));
-        self::assertNull($this->repository->findFolderIdOf(new MediaId(2_100_000_000)));
+        $folderIds = static fn (Collection $ids): array => array_values(array_map(static function (object $id): int {
+            self::assertInstanceOf(MediaDirectoryId::class, $id);
+
+            return $id->value;
+        }, $ids->toArray()));
+        self::assertSame([$this->defaultDirId, $secondDirId], $folderIds($this->repository->findFolderIdsOf(new MediaId($imgId))));
+        self::assertSame([], $folderIds($this->repository->findFolderIdsOf(new MediaId($orphanId))));
+        self::assertSame([], $folderIds($this->repository->findFolderIdsOf(new MediaId(2_100_000_000))));
     }
 
     public function testRenamingOnlyTheCaseOfTheFileReplacesTheLegacyName(): void

@@ -52,9 +52,12 @@ interface MediaRepository
     public function findByIds(Collection $ids): Collection;
 
     /**
-     * The folder the media is in, whoever asks: what a write locks before it reads the media.
+     * Every folder the media is linked to, whoever asks, in ascending id order: what a write locks before it reads
+     * the media. Empty for an unknown media.
+     *
+     * @return Collection<MediaDirectoryId>
      */
-    public function findFolderIdOf(MediaId $id): ?MediaDirectoryId;
+    public function findFolderIdsOf(MediaId $id): Collection;
 
     /**
      * The media, when it is in a folder the actor may manage: one of their image folders, never a system folder.

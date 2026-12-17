@@ -180,6 +180,7 @@ final class UpdateNextImagesMenuIntegrationTest extends TestCase
 
     public function testAMissingFormerMenuStillEndsWithAnImagesMenu(): void
     {
+        $this->setRemote(false);
         $this->connection->delete('topology', ['topology_id' => self::IMAGES_TOPOLOGY_ID]);
 
         $this->runUpgrade();
@@ -201,6 +202,16 @@ final class UpdateNextImagesMenuIntegrationTest extends TestCase
 
         self::assertSame(1, $this->countMenusOfPage(511));
         self::assertContains('The Images menu is already in Administration > Images', $this->logs);
+    }
+
+    public function testTheImagesMenuCreatedOnARemoteServerIsHidden(): void
+    {
+        $this->setRemote(true);
+        $this->connection->delete('topology', ['topology_id' => self::IMAGES_TOPOLOGY_ID]);
+
+        $this->runUpgrade();
+
+        self::assertSame('0', $this->connection->fetchOne('SELECT topology_show FROM topology WHERE topology_page = 511'));
     }
 
     public function testItWarnsAboutTheImageFoldersOfUnsupportedNames(): void
@@ -331,6 +342,12 @@ final class UpdateNextImagesMenuIntegrationTest extends TestCase
         Assert::integerish($order);
 
         return (int) $order;
+    }
+
+    private function setRemote(bool $isRemote): void
+    {
+        $this->connection->delete('informations', ['`key`' => 'isRemote']);
+        $this->connection->insert('informations', ['`key`' => 'isRemote', 'value' => $isRemote ? 'yes' : 'no']);
     }
 
     private function countMenusOfPage(int $page): int

@@ -70,6 +70,16 @@ final class MediaFolderLocksTest extends TestCase
         self::assertSame([40], $this->media->lockingReads, 'The image is read for an update.');
     }
 
+    public function testAnImageLegacyLinkedToSeveralFoldersHasEachOfThemLockedInAscendingOrder(): void
+    {
+        $this->media->extraLinks[40] = [12, 2];
+
+        $media = $this->locks->lockAndFindMedia(new MediaId(40), TestActingUsers::unrestricted(), [new MediaDirectoryId(9)]);
+
+        self::assertSame(40, $media?->id()->value);
+        self::assertSame(['read:folder-of:40', 'db:lock-folder:2', 'db:lock-folder:7', 'db:lock-folder:9', 'db:lock-folder:12', 'read:media:40'], $this->journal->entries);
+    }
+
     public function testAnUnknownImageLocksNothing(): void
     {
         self::assertNull($this->locks->lockAndFindMedia(new MediaId(99), TestActingUsers::unrestricted()));

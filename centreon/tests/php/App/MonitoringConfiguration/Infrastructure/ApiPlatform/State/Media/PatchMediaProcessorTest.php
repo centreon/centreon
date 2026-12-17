@@ -210,6 +210,54 @@ final class PatchMediaProcessorTest extends ApiTestCase
         self::assertSame(['brand', 'brand.png'], [$afterRename['img_name'] ?? null, $afterRename['img_path'] ?? null]);
     }
 
+    public function testARestrictedUserChangesAnImageLegacyLinkedToAFolderNotGrantedToo(): void
+    {
+        $otherId = $this->insertFolder('logos');
+        $grantedId = $this->insertFolder('granted');
+        $imageId = $this->insertImage($otherId, 'logo.png', null);
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $grantedId, 'img_img_id' => $imageId]);
+        $this->writeMediaFile('granted', 'logo.png', 'png');
+        $this->loginAsImagesUser(self::ACL_ACCESS_READ_WRITE, [$grantedId]);
+
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['comment' => 'Brand']]);
+        self::assertResponseStatusCodeSame(204);
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['name' => 'brand']]);
+        self::assertResponseStatusCodeSame(204);
+
+        self::assertSame([$grantedId, $grantedId], array_map(intval(...), $this->connection->fetchFirstColumn('SELECT dir_dir_parent_id FROM view_img_dir_relation WHERE img_img_id = ?', [$imageId])));
+        self::assertSame(['granted', 'granted/brand.png', 'logos'], $this->mediaRootEntries());
+    }
+
+    public function testAnAdminChangesAnImageWhoseOldestLinkIsASystemFolder(): void
+    {
+        $systemId = $this->insertFolder('ppm');
+        $folderId = $this->insertFolder('logos');
+        $imageId = $this->insertImage($systemId, 'logo.png', null);
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $folderId, 'img_img_id' => $imageId]);
+        $this->login();
+
+        $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['comment' => 'Brand']]);
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame('Brand', $this->imageRow($imageId)['img_comment'] ?? null);
+    }
+
+    public function testMovingToAFolderWhoseDirectoryIsABrokenLinkIsAConflictChangingNothing(): void
+    {
+        $fromId = $this->insertFolder('logos');
+        $toId = $this->insertFolder('mounted', withDirectory: false);
+        symlink($this->mediaPath('unmounted'), $this->mediaPath('mounted'));
+        $imageId = $this->insertImage($fromId, 'logo.png', 'png');
+        $this->login();
+
+        $response = $this->request('PATCH', self::URI . $imageId, self::PATCH + ['json' => ['folder_id' => $toId]]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(40906, $this->errorCode($response));
+        self::assertSame($fromId, $this->imageRow($imageId)['folder_id'] ?? null);
+        self::assertFileExists($this->mediaPath('logos', 'logo.png'));
+    }
+
     public function testRenamingAnImageWhoseFileIsMissingIsAConflict(): void
     {
         $imageId = $this->insertImage($this->insertFolder('logos'), 'gone.png', null);

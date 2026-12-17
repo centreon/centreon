@@ -43,7 +43,6 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Webmozart\Assert\Assert;
 
 /**
  * @phpstan-type RowTypeAlias = array{
@@ -165,23 +164,22 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
         return $this->findOneInScope($id, $actor, forUpdate: true);
     }
 
-    public function findFolderIdOf(MediaId $id): ?MediaDirectoryId
+    public function findFolderIdsOf(MediaId $id): Collection
     {
         $qb = $this->connection->createQueryBuilder();
-        $qb->select('rel.dir_dir_parent_id')
+        $qb->select('DISTINCT rel.dir_dir_parent_id')
             ->from(self::DIR_RELATION_TABLE_NAME, 'rel')
             ->where($qb->expr()->eq('rel.img_img_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)))
             ->andWhere('rel.dir_dir_parent_id IS NOT NULL')
-            ->orderBy('rel.vidr_id')
-            ->setMaxResults(1);
+            ->orderBy('rel.dir_dir_parent_id');
 
-        $folderId = $qb->executeQuery()->fetchOne();
-        if ($folderId === false) {
-            return null;
-        }
-        Assert::integerish($folderId);
+        /** @var list<int|string> $folderIds */
+        $folderIds = $qb->executeQuery()->fetchFirstColumn();
 
-        return new MediaDirectoryId((int) $folderId);
+        return new Collection(
+            array_map(static fn (int|string $folderId): MediaDirectoryId => new MediaDirectoryId((int) $folderId), $folderIds),
+            MediaDirectoryId::class,
+        );
     }
 
     public function findOneByName(MediaDirectoryId $folderId, MediaName $name): ?Media

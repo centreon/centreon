@@ -57,7 +57,8 @@ interface MediaFolderRepository
 
     /**
      * Whether a folder has that name or directory, without regard to case, legacy folders that cannot be shown
-     * included: a new or renamed folder never takes a name a folder already has.
+     * included: a new or renamed folder never takes a name a folder already has. A locking read of the last
+     * committed rows: call it once every folder is locked.
      */
     public function existsByName(MediaDirectory $name): bool;
 

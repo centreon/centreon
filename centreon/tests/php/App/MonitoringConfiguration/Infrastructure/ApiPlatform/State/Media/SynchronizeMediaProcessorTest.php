@@ -237,24 +237,27 @@ final class SynchronizeMediaProcessorTest extends ApiTestCase
         self::assertSame(['folder' => 'logos', 'file' => 'notes-000.txt', 'reason' => 'unsupported_file_name'], $skipped[0]);
     }
 
-    public function testEachSkippedFileIsLogged(): void
+    public function testTheSkippedFilesAreLoggedOnceByReasonTheirListCapped(): void
     {
+        $files = [new MediaSkippedFile('logos', 'chart.svg', MediaSkipReasonEnum::Unwritable, 'The file of the image "logos/chart.svg" cannot be written.')];
+        for ($index = 0; $index <= MediaSynchronizationOutput::MAX_SKIPPED_LISTED; $index++) {
+            $files[] = new MediaSkippedFile('logos', "notes-{$index}.txt", MediaSkipReasonEnum::UnsupportedFileName);
+        }
         $bus = new CommandBusSpy();
-        $bus->result = new MediaSynchronizationSummary(0, 0, 0, new Collection([
-            new MediaSkippedFile('logos', 'notes.txt', MediaSkipReasonEnum::UnsupportedFileName),
-            new MediaSkippedFile('logos', 'shell.png', MediaSkipReasonEnum::InvalidContent),
-        ], MediaSkippedFile::class));
+        $bus->result = new MediaSynchronizationSummary(0, 0, 0, new Collection($files, MediaSkippedFile::class));
         $logger = new LoggerSpy();
 
         (new SynchronizeMediaProcessor($bus, $logger))->process(null, new Post());
 
+        self::assertCount(2, $logger->warningMessages);
         self::assertSame(
-            [
-                ['message' => 'Image file left out of the synchronization', 'context' => ['directory' => 'logos', 'file' => 'notes.txt', 'reason' => 'unsupported_file_name']],
-                ['message' => 'Image file left out of the synchronization', 'context' => ['directory' => 'logos', 'file' => 'shell.png', 'reason' => 'invalid_content']],
-            ],
-            $logger->warningMessages,
+            ['message' => 'Image files left out of the synchronization', 'context' => ['reason' => 'unwritable', 'count' => 1, 'files' => ['logos/chart.svg: The file of the image "logos/chart.svg" cannot be written.']]],
+            $logger->warningMessages[0],
         );
+        $context = $logger->warningMessages[1]['context'];
+        self::assertSame(['unsupported_file_name', MediaSynchronizationOutput::MAX_SKIPPED_LISTED + 1], [$context['reason'] ?? null, $context['count'] ?? null]);
+        self::assertIsArray($context['files'] ?? null);
+        self::assertCount(MediaSynchronizationOutput::MAX_SKIPPED_LISTED, $context['files']);
     }
 
     public function testAnSvgOfASystemFolderIsRegisteredWithoutBeingRewritten(): void
