@@ -58,17 +58,15 @@ const toId = (
 export const toDuplicateEntries = ({
   member,
   results
-}: DuplicateResponse): Array<DuplicateEntry> | undefined =>
-  results?.map(({ href, message, status }) => ({
-    id: toId(href),
-    message: message ?? undefined,
-    status
-  })) ??
-  member?.map(({ message, source_id, status }) => ({
-    id: toId(source_id),
+}: DuplicateResponse): Array<DuplicateEntry> | undefined => {
+  const entities: Array<LegacyResult & Member> | undefined = results ?? member;
+
+  return entities?.map(({ href, message, source_id, status }) => ({
+    id: toId(href ?? source_id),
     message: message ?? undefined,
     status
   }));
+};
 
 const withReasons = (label: string, reasons: Array<string>): string =>
   reasons.length > 0 ? `${label}: ${reasons.join(', ')}` : label;
