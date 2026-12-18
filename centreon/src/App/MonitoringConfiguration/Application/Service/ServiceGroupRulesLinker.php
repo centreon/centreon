@@ -133,15 +133,18 @@ final readonly class ServiceGroupRulesLinker
      */
     private function leaveRulesExcept(ServiceGroupId $serviceGroupId, array $keptRuleIds): void
     {
-        foreach ($this->datasetRepository->findServiceGroupFilters() as $filter) {
-            if (isset($keptRuleIds[$filter->ruleId->value])) {
+        foreach ($this->datasetRepository->findServiceGroupFilters() as $candidate) {
+            if (isset($keptRuleIds[$candidate->ruleId->value])) {
                 continue;
             }
-            if (! $filter->lists($serviceGroupId->value)) {
+            if (! $candidate->lists($serviceGroupId->value)) {
                 continue;
             }
-            $ruleFilters = array_values($this->datasetRepository->findFiltersByRule($filter->ruleId)->toArray());
-            if (self::hasFilterUnder($filter, $ruleFilters)) {
+            // The list above is read without lock: the locked read gives the filter as stored now, which a concurrent
+            // change of the same filter may have rewritten or deleted since.
+            $ruleFilters = array_values($this->datasetRepository->findFiltersByRule($candidate->ruleId)->toArray());
+            $filter = array_find($ruleFilters, static fn (DatasetFilter $other): bool => $other->id->value === $candidate->id->value);
+            if ($filter === null || ! $filter->lists($serviceGroupId->value) || self::hasFilterUnder($filter, $ruleFilters)) {
                 continue;
             }
             $resourceIds = $filter->resourceIdsWithout($serviceGroupId->value);

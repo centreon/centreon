@@ -271,7 +271,8 @@ interface ResourceAccessRepository
     public function findRuleIdsByServiceGroup(ServiceGroupId $serviceGroupId): Collection;
 
     /**
-     * The ids of the resource access rules linked to an ACL resource granting all service groups, in id order.
+     * The ids of the active resource access rules linked to an active ACL resource granting all service groups, in id
+     * order: the ones the `centAcl` cron gives every service group to.
      *
      * @return Collection<AccessGroupId>
      */

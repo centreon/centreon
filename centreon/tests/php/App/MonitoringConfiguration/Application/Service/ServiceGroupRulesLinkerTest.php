@@ -138,6 +138,30 @@ final class ServiceGroupRulesLinkerTest extends TestCase
         self::assertSame(array_keys($filtersBefore), array_intersect(array_keys($filtersBefore), array_keys($this->datasets->filters)));
     }
 
+    public function testTheGroupLeavesAFilterFromItsListAsStoredNowNotAsFirstRead(): void
+    {
+        // a concurrent request removed group 9 after the unlocked read of the filters
+        $leftDatasetId = $this->datasets->seedDataset(self::OTHER_RULE_ID, 'dataset_for_rule_6_1');
+        $filterId = $this->datasets->seedFilter($leftDatasetId, 'servicegroup', '3,7');
+        $this->datasets->snapshotResourceIds[$filterId] = '3,7,9';
+
+        $this->link([self::RULE_ID]);
+
+        self::assertSame('3', $this->datasets->filters[$filterId]['resourceIds']);
+    }
+
+    public function testAFilterNoLongerListingTheGroupSinceTheFirstReadIsLeftAlone(): void
+    {
+        $leftDatasetId = $this->datasets->seedDataset(self::OTHER_RULE_ID, 'dataset_for_rule_6_1');
+        $filterId = $this->datasets->seedFilter($leftDatasetId, 'servicegroup', '3');
+        $this->datasets->snapshotResourceIds[$filterId] = '3,7';
+
+        $this->link([self::RULE_ID]);
+
+        self::assertSame('3', $this->datasets->filters[$filterId]['resourceIds']);
+        self::assertArrayHasKey($leftDatasetId, $this->datasets->datasets);
+    }
+
     #[DataProvider('provideEveryServiceGroupLists')]
     public function testAFilterGrantingEveryServiceGroupOfARuleLeftIsLeftAsStored(?string $stored): void
     {
