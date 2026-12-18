@@ -24,7 +24,7 @@ In any new repository, method or class of `src/Core`, **type the connection as `
 ## Consequences
 
 - The `\PDO` surface stays out of new code, and every value reaches the database as a typed, bound parameter.
-- The `ConnectionInterface` query builder has no `UNION`, CTE or upsert: only those statements are written as literal SQL, their values still bound.
+- The `ConnectionInterface` query builder has no `UNION`, CTE or upsert: those statements are written as literal SQL, their values still bound.
 - A query written against `ConnectionInterface` is rewritten with Doctrine DBAL when its class moves to `src/App`.
 - The rule is blocking on new code but forces no rewrite of existing code. It is enforced in review: a search for `prepare(` or `createMultipleBindQuery(` is only a heuristic.
 

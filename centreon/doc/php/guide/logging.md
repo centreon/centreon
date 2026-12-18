@@ -53,4 +53,4 @@ A legacy `Update-<version>.php` script logs through [`LoggerUpgrade`](../../../s
 - One action, one `info($version, …)` before it and one after. A skip branch logs too: it proves the script is re-entrant.
 - The step bracket (`UpdateCommandHandler::runStep`, `DbWriteUpdateRepository::executeStep`) logs `step`, `stepCompleted` and the `php_script` `stepFailure`; the flow logs `start`, `success`, `failure`. A script only emits `stepFailure` for `php_script_rollback`.
 - `warning($version, …, $e)` for a degraded but non-fatal outcome, with the throwable when decided in a `catch`.
-- An action that writes a secret throws a generic message with no `previous` and logs no throwable.
+- An action that writes a [secret](../glossary.md#secret) wraps its own database calls in a local `try/catch` and throws a generic message with no `previous`, before the template's `catch` chains one, and logs no throwable: a driver message can quote the value, as a duplicate-key error does.
