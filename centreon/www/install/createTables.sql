@@ -2758,6 +2758,24 @@ CREATE TABLE IF NOT EXISTS `user_profile_favorite_dashboards` (
     REFERENCES `dashboard` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS `performance_saved_graph` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `contact_id` INT(11) NOT NULL,
+  `name` VARCHAR(255) NOT NULL,
+  `metric_ids` TEXT NOT NULL COMMENT 'JSON list of metric ids, in drawing order',
+  `time_period` VARCHAR(32) DEFAULT NULL,
+  `period_start` INT UNSIGNED DEFAULT NULL COMMENT 'Start of the range shown, when not a relative period',
+  `period_end` INT UNSIGNED DEFAULT NULL COMMENT 'End of the range shown, when not a relative period',
+  `display` TEXT DEFAULT NULL COMMENT 'JSON: sampling and drawing of the chart and of its metrics',
+  `created_at` INT UNSIGNED NOT NULL,
+  `updated_at` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `unique_performance_saved_graph_name` (`contact_id`, `name`),
+  CONSTRAINT `fk_performance_saved_graph_contact_id`
+    FOREIGN KEY (`contact_id`)
+    REFERENCES `contact` (`contact_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `authentication_tokens` (
     `token_string` varchar(4096) DEFAULT NULL COMMENT 'token string',
     `token_name` VARCHAR(255) NOT NULL COMMENT 'Token name',
