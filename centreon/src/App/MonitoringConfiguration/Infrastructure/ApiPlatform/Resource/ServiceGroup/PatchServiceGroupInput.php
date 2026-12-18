@@ -116,7 +116,7 @@ final readonly class PatchServiceGroupInput
         #[Assert\Valid]
         public array $serviceTemplatesToRemove = [],
 
-        #[ApiProperty(description: 'Cloud platform only, ignored otherwise. Replaces the rules the user can see; the others are kept, and at least one remains. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.')]
+        #[ApiProperty(description: 'Cloud platform only, ignored otherwise. Replaces the rules the user can see; the others are kept, and at least one remains. A rule granting all service groups cannot be left out. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.')]
         #[WhenPlatform(forCloud: true, constraints: [
             new NotNullWhenProvided(),
             new Assert\Sequentially([new IdList(), new AccessibleResourceAccessRules()]),
@@ -130,7 +130,7 @@ final readonly class PatchServiceGroupInput
         ])]
         public ?array $resourceAccessRuleIdsToAdd = null,
 
-        #[ApiProperty(description: 'Cloud platform only, ignored otherwise. Rules the user can see in the group.')]
+        #[ApiProperty(description: 'Cloud platform only, ignored otherwise. Rules the user can see in the group, except a rule granting all service groups.')]
         #[WhenPlatform(forCloud: true, constraints: [
             new NotNullWhenProvided(),
             new Assert\Sequentially([new IdList(), new AccessibleResourceAccessRules()]),

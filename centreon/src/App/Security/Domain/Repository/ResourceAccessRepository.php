@@ -269,4 +269,11 @@ interface ResourceAccessRepository
      * @return Collection<AccessGroupId>
      */
     public function findRuleIdsByServiceGroup(ServiceGroupId $serviceGroupId): Collection;
+
+    /**
+     * The ids of the resource access rules linked to an ACL resource granting all service groups, in id order.
+     *
+     * @return Collection<AccessGroupId>
+     */
+    public function findRuleIdsGrantingAllServiceGroups(): Collection;
 }

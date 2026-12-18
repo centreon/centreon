@@ -124,8 +124,10 @@ final readonly class ServiceGroupRulesLinker
 
     /**
      * Removes the group from the service group filters of the other rules, so that saving such a rule does not give
-     * the group back. A filter left with no group would grant them all: its dataset is deleted when the filter is its
-     * only one, and the filter is left as stored when it is part of a hierarchy, which would change meaning without it.
+     * the group back. A filter with a filter under it does not give the group, only narrows the level under it, as
+     * {@see joinRules()} has it: it is the rule's own choice and is left as stored. A filter left with no group would
+     * grant them all: its dataset is deleted when the filter is its only one, and the filter is left as stored when it
+     * is part of a hierarchy, which would change meaning without it.
      *
      * @param array<int, AccessGroupId> $keptRuleIds by rule id
      */
@@ -138,10 +140,14 @@ final readonly class ServiceGroupRulesLinker
             if (! $filter->lists($serviceGroupId->value)) {
                 continue;
             }
+            $ruleFilters = array_values($this->datasetRepository->findFiltersByRule($filter->ruleId)->toArray());
+            if (self::hasFilterUnder($filter, $ruleFilters)) {
+                continue;
+            }
             $resourceIds = $filter->resourceIdsWithout($serviceGroupId->value);
             if ($resourceIds !== '') {
                 $this->datasetRepository->updateFilterResourceIds($filter->id, $resourceIds);
-            } elseif ($this->isTheOnlyFilterOfItsDataset($filter)) {
+            } elseif (self::isTheOnlyFilterOfItsDataset($filter, $ruleFilters)) {
                 $this->datasetRepository->deleteDataset($filter->datasetId);
             }
         }
@@ -155,10 +161,13 @@ final readonly class ServiceGroupRulesLinker
         return array_any($filters, static fn (DatasetFilter $other): bool => $other->isUnder($filter));
     }
 
-    private function isTheOnlyFilterOfItsDataset(DatasetFilter $filter): bool
+    /**
+     * @param list<DatasetFilter> $ruleFilters
+     */
+    private static function isTheOnlyFilterOfItsDataset(DatasetFilter $filter, array $ruleFilters): bool
     {
         $datasetFilters = array_filter(
-            $this->datasetRepository->findFiltersByRule($filter->ruleId)->toArray(),
+            $ruleFilters,
             static fn (DatasetFilter $other): bool => $other->datasetId->value === $filter->datasetId->value,
         );
 

@@ -631,6 +631,28 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         self::assertSame((string) $ruleId, $this->loggedDetails($id, 'c')['resource_access_rules'] ?? null);
     }
 
+    public function testOnCloudARuleGrantingAllServiceGroupsCannotBeRemovedFromOne(): void
+    {
+        $this->forceCloudPlatform();
+        $id = $this->insertServiceGroupRow('web');
+        $teamRuleId = $this->insertRule('team');
+        $teamDatasetId = $this->insertDataset($teamRuleId, 'dataset_for_rule_x_1');
+        $this->connection->insert('acl_resources_sg_relations', ['acl_res_id' => $teamDatasetId, 'sg_id' => $id]);
+        $allGroupsRuleId = $this->insertRule('all-groups');
+        $allGroupsDatasetId = $this->insertDataset($allGroupsRuleId, 'dataset_for_rule_y_1', allServiceGroups: true);
+        $this->connection->insert('acl_resources_sg_relations', ['acl_res_id' => $allGroupsDatasetId, 'sg_id' => $id]);
+        $this->login();
+
+        $response = $this->patch($id, ['resource_access_rule_ids_to_remove' => [$allGroupsRuleId]]);
+
+        self::assertResponseStatusCodeSame(422);
+        $this->assertRefusedOn('resource_access_rule_ids_to_remove', $response);
+        self::assertSame(
+            [min($teamDatasetId, $allGroupsDatasetId), max($teamDatasetId, $allGroupsDatasetId)],
+            $this->intColumn('SELECT acl_res_id FROM acl_resources_sg_relations WHERE sg_id = ? ORDER BY acl_res_id', [$id]),
+        );
+    }
+
     public function testOnCloudTheLastRuleCannotBeRemoved(): void
     {
         $this->forceCloudPlatform();
@@ -958,12 +980,13 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         ]);
     }
 
-    private function insertDataset(int $ruleId, string $name): int
+    private function insertDataset(int $ruleId, string $name, bool $allServiceGroups = false): int
     {
         $datasetId = $this->insertRow('acl_resources', [
             'acl_res_name' => $name,
             'acl_res_alias' => $name,
             'acl_res_activate' => '1',
+            'all_servicegroups' => $allServiceGroups ? '1' : '0',
             'cloud_specific' => 1,
             'changed' => 0,
         ]);

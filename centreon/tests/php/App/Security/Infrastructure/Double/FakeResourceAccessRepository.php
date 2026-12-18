@@ -113,6 +113,9 @@ final class FakeResourceAccessRepository implements ResourceAccessRepository
     /** @var array<int, list<int>> service group id => the ids of its rules, a rule without a name included */
     public array $serviceGroupRuleIds = [];
 
+    /** @var list<int> the ids of the rules granting all service groups */
+    public array $ruleIdsGrantingAllServiceGroups = [];
+
     /** @var list<int> the ids of the existing resource access rules */
     public array $ruleIds = [];
 
@@ -339,6 +342,14 @@ final class FakeResourceAccessRepository implements ResourceAccessRepository
     public function flagResourcesHoldingServiceGroup(ServiceGroupId $serviceGroupId): void
     {
         $this->flaggedServiceGroupHolders[] = $serviceGroupId->value;
+    }
+
+    public function findRuleIdsGrantingAllServiceGroups(): Collection
+    {
+        return new Collection(
+            array_map(static fn (int $id): AccessGroupId => new AccessGroupId($id), $this->ruleIdsGrantingAllServiceGroups),
+            AccessGroupId::class,
+        );
     }
 
     public function findRuleIdsByServiceGroup(ServiceGroupId $serviceGroupId): Collection
