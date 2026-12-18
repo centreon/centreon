@@ -23,10 +23,13 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Infrastructure\Legacy;
 
+use App\Upgrade\Domain\Exception\ModuleUpdatesFailedException;
+use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 use App\Upgrade\Infrastructure\Legacy\LegacyModuleRepository;
 use CentreonLegacy\Core\Cache\CacheClearer;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\Infrastructure\Service\CentreonModuleService;
+use CentreonModule\Infrastructure\Service\UpdatesFailedException;
 use CentreonModule\ServiceProvider;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -91,7 +94,7 @@ final class LegacyModuleRepositoryTest extends TestCase
             }
         };
         $moduleService = $this->createMock(CentreonModuleService::class);
-        $moduleService->method('updateAll')->willThrowException(new \RuntimeException('Some updates failed. bam: upgrade.sql failed'));
+        $moduleService->method('updateAll')->willThrowException(new UpdatesFailedException(['bam' => 'upgrade.sql failed', 'map' => 'conf.php unreadable']));
 
         $container = new Container();
         $container[ServiceProvider::CENTREON_MODULE] = $moduleService;
@@ -100,8 +103,11 @@ final class LegacyModuleRepositoryTest extends TestCase
         try {
             (new LegacyModuleRepository($container, DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]), $this->modulesDir))->updateAll();
             self::fail('The failure must reach the modules_update step');
-        } catch (\RuntimeException $exception) {
-            self::assertSame('Some updates failed. bam: upgrade.sql failed', $exception->getMessage());
+        } catch (ModuleUpdatesFailedException $exception) {
+            self::assertEquals(
+                [new ModuleUpdateFailure('bam', 'upgrade.sql failed'), new ModuleUpdateFailure('map', 'conf.php unreadable')],
+                $exception->failures,
+            );
         }
 
         // The cache_clear step that follows must not be suspended.
