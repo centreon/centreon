@@ -6,6 +6,12 @@ import {
   iconDecoder,
   namedEntityDecoder
 } from '../../ResourceForm/api/decoders';
+import { getDetailDecoder } from '../../ResourceForm/blocks';
+import {
+  blocks,
+  type PlatformContext,
+  type ServiceTemplateDetail
+} from '../Form/sections';
 import type { NamedEntity, ServiceTemplateListItem } from '../models';
 
 const optionalIntervalDecoder = JsonDecoder.optional(
@@ -41,3 +47,11 @@ export const serviceTemplatesListDecoder = buildListingDecoder({
   entityDecoderName: 'Service template',
   listingDecoderName: 'Service templates List'
 });
+
+// The detail of one template, each block of the form reading its own fields.
+export const getServiceTemplateDecoder = (context: PlatformContext) =>
+  getDetailDecoder<ServiceTemplateDetail>({
+    blocks,
+    context,
+    name: 'Service template'
+  });

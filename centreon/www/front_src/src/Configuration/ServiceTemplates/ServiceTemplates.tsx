@@ -1,4 +1,8 @@
-import { userPermissionsAtom } from '@centreon/ui-context';
+import {
+  isAdditiveInheritanceEnabledAtom,
+  platformFeaturesAtom,
+  userPermissionsAtom
+} from '@centreon/ui-context';
 
 import { useAtomValue } from 'jotai';
 import { type ReactElement, useMemo } from 'react';
@@ -12,7 +16,7 @@ import {
   selectedColumnIdsAtom
 } from './atoms';
 import useColumns from './Columns/useColumns';
-import { form } from './Form';
+import { getDefaultValues, useFormInputs, useValidationSchema } from './Form';
 import type { Filters } from './models';
 import {
   labelCreateServiceTemplate,
@@ -32,10 +36,29 @@ const ServiceTemplates = (): ReactElement => {
   const { t } = useTranslation();
 
   const userPermissions = useAtomValue(userPermissionsAtom);
+  // Read once and handed to every hook: the fields and the rules that guard
+  // them have to agree on the platform.
+  const isCloudPlatform = !!useAtomValue(platformFeaturesAtom)?.isCloudPlatform;
+  const isAdditiveInheritanceEnabled = useAtomValue(
+    isAdditiveInheritanceEnabledAtom
+  );
   const canEdit = !!userPermissions?.configuration_service_template_write;
 
   const { columns } = useColumns();
-  const { api, filtersConfiguration } = useServiceTemplates();
+  const { api, filtersConfiguration } = useServiceTemplates({
+    isAdditiveInheritanceEnabled,
+    isCloudPlatform
+  });
+  const { groups, inputs } = useFormInputs({
+    canEdit,
+    isAdditiveInheritanceEnabled,
+    isCloudPlatform
+  });
+  const { validationSchema } = useValidationSchema({ isCloudPlatform });
+  const defaultValues = useMemo(
+    () => getDefaultValues({ isCloudPlatform }),
+    [isCloudPlatform]
+  );
 
   const actions: Actions = useMemo(
     () => ({
@@ -45,7 +68,7 @@ const ServiceTemplates = (): ReactElement => {
       editable: isUnlocked,
       massive: canEdit && { delete: true, duplicate: true },
       selectable: isUnlocked,
-      viewDetails: false
+      viewDetails: true
     }),
     [canEdit]
   );
@@ -62,7 +85,7 @@ const ServiceTemplates = (): ReactElement => {
       filtersConfiguration={filtersConfiguration}
       filtersInitialValues={filtersInitialValues}
       filtersPanelWidth="full"
-      form={form}
+      form={{ defaultValues, groups, inputs, validationSchema }}
       formVariant="panel"
       isWelcomePageDisplayedAtom={isWelcomePageDisplayedAtom}
       labels={{
