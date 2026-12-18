@@ -54,6 +54,10 @@ try {
             $centreonDb
         );
         $mysqlTable = $config->getTable($table);
+        // Created by an attempt that failed at a later step: Refresh runs this step again.
+        if ($mysqlTable->exists()) {
+            continue;
+        }
 
         // past partitions do not need to be created
         // it optimizes the time for partition process

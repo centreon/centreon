@@ -33,6 +33,8 @@ use Godruoyi\Snowflake\Snowflake;
 
 $return = ['id' => 'baseconf', 'result' => 1, 'msg' => ''];
 
+$passedMarker = __DIR__ . '/../../tmp/baseconf.passed';
+
 $factory = new CentreonLegacy\Core\Utils\Factory($dependencyInjector);
 $utils = $factory->newUtils();
 $step = new CentreonLegacy\Core\Install\Step\Step6($dependencyInjector);
@@ -50,6 +52,21 @@ try {
     echo json_encode($return);
 
     exit;
+}
+
+// Its inserts cannot run twice: Refresh after a failure at a later step skips it, unless the database was recreated.
+try {
+    if (is_file($passedMarker)
+        && $link->query('use `' . $parameters['db_configuration'] . '`')
+        && $link->query("SELECT 1 FROM `informations` WHERE `key` = 'isCentral'")->fetchColumn() !== false
+    ) {
+        $return['result'] = 0;
+        echo json_encode($return);
+
+        exit;
+    }
+} catch (PDOException) {
+    // Not inserted yet.
 }
 
 /**
@@ -206,7 +223,14 @@ $informationsTableInsert = "INSERT INTO `informations` (`key`,`value`) VALUES
 
 $link->exec($informationsTableInsert);
 
-splitQueries('../../insertACL.sql', ';', $link, '../../tmp/insertACL');
+// A failed ACL import must not record the step as passed: Refresh would skip it and keep the gap.
+$aclResult = splitQueries('../../insertACL.sql', ';', $link, '../../tmp/insertACL');
+if ($aclResult !== '0') {
+    $return['msg'] = $aclResult;
+    echo json_encode($return);
+
+    exit;
+}
 
 // Get Centreon version
 $res = $link->query("SELECT `value` FROM informations WHERE `key` = 'version'");
@@ -218,6 +242,7 @@ if (! $res) {
 }
 $row = $res->fetch();
 $step->setVersion($row['value']);
+file_put_contents($passedMarker, '1');
 
 $return['result'] = 0;
 echo json_encode($return);
