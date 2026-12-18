@@ -13,6 +13,12 @@ parameters:
 			path: src/App/ActivityLogging/Domain/Aggregate/ActivityLog.php
 
 		-
+			message: '#^The method App\\ActivityLogging\\Domain\\Repository\\Criteria\\ActivityLogCriteria\:\:getActorIds\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/ActivityLogging/Domain/Repository/Criteria/ActivityLogCriteria.php
+
+		-
 			message: '#^The class App\\MonitoringConfiguration\\Application\\Command\\CreateHostTemplateCommandHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
 			identifier: logger.layer
 			count: 1

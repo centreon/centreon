@@ -33,8 +33,8 @@ use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\NullType;
 
 /**
- * Reports a repository fetch whose name hides its contract: get* returns an object that must exist,
- * so it is never nullable (find* is the nullable form), and a fetch uses no other verb.
+ * Reports a public repository method whose name hides its contract: a get* whose return type is nullable,
+ * whatever it returns (find* is the nullable form), and a fetch named with another verb.
  *
  * @implements Rule<ClassMethod>
  */

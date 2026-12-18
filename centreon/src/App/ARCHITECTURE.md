@@ -21,6 +21,10 @@ Allowed dependencies between contexts: `ruleset` in `deptrac_bc.yaml`.
 | `Application/`    | `Command/`, `Query/` (message + handler), `EventHandler/`, `Service/`                                                 |
 | `Infrastructure/` | `ApiPlatform/` (`Resource/`, `State/`), `Dbal/`, `Legacy/`, `Security/`, `Validator/`                                 |
 
+A new fetch of a set is named `find*` and returns an empty `Collection` when nothing matches; a new `get*` declares its
+not-found exception in its `@throws`; a port or service method that fetches follows the repository names
+(`RepositoryFetchNamingRule` checks repositories only).
+
 Allowed dependencies between layers: `ruleset` in `deptrac_hexa.yaml`. Legacy code (`Core\`,
 `Centreon\`, …) is reached only from a `Legacy/` folder under `Infrastructure/`, through the classes listed in its
 `skip_violations`. `src/Adaptation` is legacy code too; the `AdaptationLog` layer allowed by

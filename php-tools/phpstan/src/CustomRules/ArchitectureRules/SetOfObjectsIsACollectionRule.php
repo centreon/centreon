@@ -29,11 +29,14 @@ use PHPStan\Node\InClassMethodNode;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use PHPStan\Type\ObjectType;
+use PHPStan\Type\TypeCombinator;
 
 /**
- * Reports a non-private method that returns an array of objects instead of the configured collection,
- * in the classes matching one of the configured patterns. Arrays of scalars or enums are values and
- * stay arrays; a method overriding one declared outside those classes keeps the framework signature.
+ * Reports a non-private method that returns an array, an iterable or a generator of objects, nullable or not,
+ * instead of the configured collection, in the classes matching one of the configured patterns. Other objects that
+ * can be iterated, such as a paginator, are not checked. Arrays of scalars or enums are values and stay arrays;
+ * a method overriding one declared outside those classes keeps the framework signature.
  *
  * @implements Rule<InClassMethodNode>
  */
@@ -72,8 +75,14 @@ final readonly class SetOfObjectsIsACollectionRule implements Rule
             return [];
         }
 
-        $returnType = $method->getVariants()[0]->getReturnType();
-        if (! $returnType->isIterable()->yes() || ! $returnType->isObject()->no()) {
+        $returnType = TypeCombinator::removeNull($method->getVariants()[0]->getReturnType());
+        $form = match (true) {
+            $returnType->isArray()->yes() => 'an array',
+            $returnType->isIterable()->yes() && ! $returnType->isObject()->yes() => 'an iterable',
+            (new ObjectType(\Generator::class))->isSuperTypeOf($returnType)->yes() => 'a generator',
+            default => null,
+        };
+        if ($form === null) {
             return [];
         }
 
@@ -84,9 +93,10 @@ final readonly class SetOfObjectsIsACollectionRule implements Rule
 
         return [
             RuleErrorBuilder::message(\sprintf(
-                'The method %s::%s() returns an array of objects: return a %s built with the class of its items.',
+                'The method %s::%s() returns %s of objects: return a %s built with the class of its items.',
                 $class->getName(),
                 $method->getName(),
+                $form,
                 $this->collectionClass,
             ))
                 ->identifier('collection.return')

@@ -32,11 +32,14 @@ use Tools\PhpStan\CustomRules\ArchitectureRules\SetOfObjectsIsACollectionRule;
  */
 final class SetOfObjectsIsACollectionRuleTest extends RuleTestCase
 {
-    public function testReportsArraysOfObjectsExceptEnumsOverridesAndExemptClasses(): void
+    public function testReportsSetsOfObjectsExceptCollectionsEnumsOverridesAndExemptClasses(): void
     {
         $this->analyse([__DIR__ . '/Fixture/set_of_objects.php.inc'], [
-            [$this->message('macros'), 19],
-            [$this->message('legacyMacros'), 27],
+            [$this->message('macros', 'an array'), 19],
+            [$this->message('legacyMacros', 'an array'), 27],
+            [$this->message('nullableMacros', 'an array'), 35],
+            [$this->message('iterableMacros', 'an iterable'), 43],
+            [$this->message('generatedMacros', 'a generator'), 51],
         ]);
     }
 
@@ -49,11 +52,12 @@ final class SetOfObjectsIsACollectionRuleTest extends RuleTestCase
         );
     }
 
-    private function message(string $method): string
+    private function message(string $method, string $form): string
     {
         return \sprintf(
-            'The method ' . \FixtureApp\Host\Domain\Host::class . '::%s() returns an array of objects: return a FixtureApp\Shared\Domain\Collection built with the class of its items.',
+            'The method ' . \FixtureApp\Host\Domain\Host::class . '::%s() returns %s of objects: return a FixtureApp\Shared\Domain\Collection built with the class of its items.',
             $method,
+            $form,
         );
     }
 }

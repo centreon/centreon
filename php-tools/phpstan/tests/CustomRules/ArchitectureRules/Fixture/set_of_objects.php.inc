@@ -30,6 +30,46 @@ final class Host implements \Countable
     }
 
     /**
+     * @return list<Macro>|null
+     */
+    public function nullableMacros(): ?array
+    {
+        return null;
+    }
+
+    /**
+     * @return iterable<Macro>
+     */
+    public function iterableMacros(): iterable
+    {
+        return [];
+    }
+
+    /**
+     * @return \Generator<int, Macro>
+     */
+    public function generatedMacros(): \Generator
+    {
+        yield new Macro();
+    }
+
+    /**
+     * @return \FixtureApp\Shared\Domain\Collection<Macro>|null
+     */
+    public function macroCollection(): ?\FixtureApp\Shared\Domain\Collection
+    {
+        return null;
+    }
+
+    /**
+     * @return \IteratorAggregate<int, Macro>&\Countable
+     */
+    public function pagedMacros(): \IteratorAggregate&\Countable
+    {
+        return new \FixtureApp\Shared\Domain\Collection();
+    }
+
+    /**
      * @return list<MacroTypeEnum>
      */
     public function types(): array
@@ -95,8 +135,17 @@ interface Provider
 
 namespace FixtureApp\Shared\Domain;
 
-final class Collection
+/**
+ * @template T of object
+ * @implements \IteratorAggregate<int, T>
+ */
+final class Collection implements \IteratorAggregate
 {
+    public function getIterator(): \Iterator
+    {
+        return new \ArrayIterator([]);
+    }
+
     /**
      * @return list<object>
      */
