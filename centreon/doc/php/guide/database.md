@@ -14,24 +14,6 @@ Real repositories show the common queries:
 - A write: [`DbWriteAgentConfigurationRepository`](../../../src/Core/AgentConfiguration/Infrastructure/Repository/DbWriteAgentConfigurationRepository.php).
 - An `IN` list, through `SqlMultipleBindTrait::createMultipleBindParameters()`: [`DbReadImageFolderRepository`](../../../src/Core/Media/Infrastructure/Repository/DbReadImageFolderRepository.php).
 
-No repository shows an escaped `LIKE`:
-
-```php
-// LIKE, escaped as set by ADR-0010
-$queryBuilder = $this->connection->createQueryBuilder();
-$query = $queryBuilder->select('g.id')
-    ->from('`:db`.`gadget`', 'g')
-    ->where($queryBuilder->expr()->like('g.name', ':search'))
-    ->getQuery();
-
-$ids = $this->connection->fetchFirstColumn(
-    $this->translateDbName($query),
-    QueryParameters::create([
-        QueryParameter::string('search', '%' . addcslashes($search, '%_\\') . '%'),
-    ]),
-);
-```
-
 ---
 
 ## 2. Legacy code

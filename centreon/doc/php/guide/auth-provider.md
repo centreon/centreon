@@ -18,12 +18,12 @@ How the five authentication providers log a user in and out, and the traps of SA
 | Provider       | `Provider::*` | Settings                                                                                                              | Logout                        |
 | -------------- | ------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | Local          | `local`       | [`CustomConfiguration`](../../../src/Core/Security/ProviderConfiguration/Domain/Local/Model/CustomConfiguration.php)  | local session only            |
-| LDAP           | `ldap`        | legacy `auth_ressource*` tables, set in the UI                                                                        | local session only            |
+| LDAP           | —             | legacy `auth_ressource*` tables, set in the UI                                                                        | local session only            |
 | OpenID Connect | `openid`      | [`CustomConfiguration`](../../../src/Core/Security/ProviderConfiguration/Domain/OpenId/Model/CustomConfiguration.php) | optional end-session redirect |
 | SAML 2.0       | `saml`        | [`CustomConfiguration`](../../../src/Core/Security/ProviderConfiguration/Domain/SAML/Model/CustomConfiguration.php)   | optional SLO round-trip       |
 | Web SSO        | `web-sso`     | [`CustomConfiguration`](../../../src/Core/Security/ProviderConfiguration/Domain/WebSSO/Model/CustomConfiguration.php) | local session only            |
 
-- The four providers with a `CustomConfiguration` implement `ProviderAuthenticationInterface` and converge on the `Login` use case. Their settings are stored as JSON. They share `auto_import` (create the contact on first login) and `authentication_conditions`, `roles_mapping` and `groups_mapping`, checked against the IdP claims or attributes.
+- The four providers with a `CustomConfiguration` implement `ProviderAuthenticationInterface` and converge on the `Login` use case. Their settings are stored as JSON. OpenID Connect and SAML also share `auto_import` (create the contact on first login) and `authentication_conditions`, `roles_mapping` and `groups_mapping`, checked against the IdP claims or attributes.
 - LDAP runs through the legacy `centreonAuth` / `centreonAuth.LDAP` path and has no provider REST API. The password is checked by binding against the directory.
 - The SAML endpoints (`/login/saml`, `/saml/acs`, `/saml/sls`) are in [`config/routes/Centreon/authentication.yaml`](../../../config/routes/Centreon/authentication.yaml).
 
@@ -33,7 +33,7 @@ Centreon is the Service Provider, wrapping [`onelogin/php-saml`](https://github.
 
 - **`sp.entityId` is the host Centreon is reached on**, resolved from the live request by `HttpUrlTrait::getHost()`. It must match the Audience declared on the IdP, or the ACS rejects the response.
 - On the ACS step, `SAML::authenticateOrFail()` validates the response, reads the login from `user_id_attribute`, and stores the logout identifiers in the native session (`$_SESSION['saml']`).
-- `LogoutSession` forwards them to `Auth::logout()` and redirects to `logout_from_url`. The IdP then calls `/saml/sls`, which invalidates the local session.
+- `LogoutSession` calls the provider's `logout()`. `SAML::logout()` reads `$_SESSION['saml']`, forwards the identifiers to `Auth::logout()` and redirects to `logout_from_url`. The IdP then calls `/saml/sls`, which invalidates the local session.
 
 ### The logout `NameID` trap
 
@@ -43,7 +43,7 @@ It hides easily: tolerant IdPs (Keycloak) accept a wrong `NameID`, strict ones (
 
 ## OpenID Connect
 
-Authorization-code flow. Every endpoint key (`authorization_endpoint`, `token_endpoint`, `endsession_endpoint`, …) is appended to `base_url`. `OpenId::logout($idToken, $stay)` redirects to `base_url + endsession_endpoint` with `post_logout_redirect_uri` and `id_token_hint`.
+Authorization-code flow. `token_endpoint` and `userinfo_endpoint` are appended to `base_url` when relative and kept as is when absolute. `authorization_endpoint` keeps only its path. `endsession_endpoint` and `introspection_token_endpoint` are always appended. `OpenId::logout($idToken, $stay)` redirects to `base_url + endsession_endpoint` with `post_logout_redirect_uri` and `id_token_hint`.
 
 ## Pitfalls
 
