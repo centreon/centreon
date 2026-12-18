@@ -45,7 +45,7 @@ How the providers work: [`auth-provider.md`](auth-provider.md).
 
 ## Upgrade scripts
 
-An `Update-<version>.php` script logs through [`LoggerUpgrade`](../../../src/Adaptation/Log/LoggerUpgrade.php) and follows [ADR-0041](../adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md). Start from [`Update-next.php.tpl`](../../../www/install/php/Update-next.php.tpl).
+An `Update-<version>.php` script logs through [`LoggerUpgrade`](../../../src/Adaptation/Log/LoggerUpgrade.php) and follows [ADR-0041](../adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md). A new database change is a Doctrine migration, which the engine logs ([ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md)).
 
 - One action, one `info($version, …)` before it and one after. A skip branch logs too: it proves the script is re-entrant.
 - Set `$errorMessage` before each action, including `startTransaction()` and `commitTransaction()`.

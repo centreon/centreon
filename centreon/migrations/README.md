@@ -2,7 +2,7 @@
 
 The upgrade engine runs the schema and data changes of Centreon and its modules written as
 [doctrine/migrations](https://www.doctrine-project.org/projects/migrations.html) classes, after the legacy scripts.
-Changes are still written as legacy scripts until the switch to migrations
+Every new change is a migration
 ([ADR-0076](../doc/php/adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md)).
 
 ## Migration sets
@@ -25,10 +25,8 @@ it as a warning.
 (`config.new/packages/centreon.yaml`) as the platform version, under the rules below. A single set (`--set`) records
 nothing, and warns when a version remains to record.
 
-The recorded version never moves backwards, and is left to the legacy scripts while `Update-next.php` exists
-(development builds): recording the coming release would skip that script once it is renamed after that release. It
-is also left to them once the update wizard has removed `www/install`, since a pending `Update-next.php` can no longer
-be detected.
+The recorded version never moves backwards, and is left to the legacy scripts once the update wizard has removed
+`www/install`, since their pending scripts can no longer be detected.
 
 ## Writing a migration
 
@@ -44,13 +42,14 @@ Every migration extends one of the two base classes of `App\Upgrade\Infrastructu
 set, alone in a `Version<timestamp>.php` file named after it, at the root of the set directory: the runner refuses the
 set when any other file or a subdirectory is there, as Doctrine would never run it.
 
-- `DdlMigration` for schema changes (`CREATE`, `ALTER`, `DROP`...). MySQL commits implicitly around DDL, so it runs
-  outside any transaction: hold a **single idempotent statement**, so that replaying it after a failure is harmless.
-  MySQL has no `ADD COLUMN IF NOT EXISTS`: guard in `up()` by reading the one table at stake, e.g.
-  `if ($this->connection->createSchemaManager()->introspectTableByUnquotedName('host')->hasColumn('host_notes_url')) { $this->write('host_notes_url already exists, skipped'); return; }`.
-  Reading `$schema` works too, but loads every table of the database, for each migration. A migration that skips its
-  statement this way leaves a Doctrine warning in the upgrade log: "was executed but did not result in any SQL
-  statements".
+- `DdlMigration` for schema changes (`CREATE`, `ALTER`, `DROP`...). MySQL commits each DDL statement on its own, so it
+  runs outside any transaction and holds a **single statement**, the runner refuses more: a failure leaves the change
+  either not applied, or applied but not recorded ([operating](#operating)), never half applied. One `ALTER TABLE` may
+  change several columns of a table; two tables take two migrations. A guard is needed only when the change depends on
+  the current schema, e.g. never shrink a column: read the one table at stake,
+  `$this->connection->createSchemaManager()->introspectTableByUnquotedName('host')`, rather than `$schema`, which
+  loads every table of the database. A migration skipping its statement this way leaves a Doctrine warning in the
+  upgrade log: "was executed but did not result in any SQL statements".
 - `DmlMigration` for data changes (`INSERT`, `UPDATE`, `DELETE`...). It runs in a transaction with its metadata row:
   all or nothing. DDL, transaction control, `CALL`, `PREPARE`, `EXECUTE` and `SET STATEMENT` are rejected, as they
   could silently commit that transaction, and so is a statement run through `$this->connection` that commits it.
@@ -92,6 +91,10 @@ bin/console.new centreon:migrations:rollback <version|prev|first> (--set=realtim
 - A failing migration stops the run: a `DmlMigration` leaves nothing behind, the migrations executed before it stay
   applied, and the next run resumes there. A module left with pending migrations is reported as outdated, even at its
   installed version.
+- A crash (timeout, lost connection) between a `DdlMigration` statement and its record leaves the change applied but
+  not recorded: the next run fails on it, e.g. `Duplicate column name`. Once the schema is checked to hold the change,
+  record it by hand in the metadata table of its set, then run again:
+  `INSERT INTO doctrine_migration_versions (version, executed_at, execution_time) VALUES ('Centreon\\Migrations\\Configuration\\Version20260101000000', NOW(), 0)`.
 - A rollback is explicit and per set: it reverts the executed migrations versioned after the given one (as `status -v`
   lists it, or its timestamp), whatever order they ran in, after listing them for confirmation (skipped with
   `--no-interaction`). It changes neither `informations.version`, nor `mod_release`, nor the code. The legacy scripts
