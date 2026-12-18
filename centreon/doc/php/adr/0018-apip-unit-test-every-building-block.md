@@ -10,7 +10,7 @@ The team never wrote down what must be tested in `src/App`, nor at which level. 
 
 Two alternatives were weighed:
 
-- **Rely on integration tests for the building blocks.** It lost: a failure is harder to localise, and only the cases the integration scenarios happen to reach are exercised.
+- **Rely on integration tests for the [building blocks](../glossary.md#building-block).** It lost: a failure is harder to localise, and only the cases the integration scenarios happen to reach are exercised.
 - **Assert every rule again at each level**, unit, integration and API. It lost: one rule change breaks several tests, and the slow tests grow with every case.
 
 Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
@@ -33,3 +33,8 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 ## When to Amend
 
 - The `src/App` layering changes such that the building blocks listed above are no longer the right unit-test boundary.
+
+## Relates to
+
+- [testing.md — Rules](../guide/testing.md#rules)
+- [testing.md — Which test proves what](../guide/testing.md#which-test-proves-what)

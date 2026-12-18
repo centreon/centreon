@@ -37,6 +37,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceSeverity\ServiceSeverityId;
 use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\AccessScope;
+use App\Security\Domain\Aggregate\ResourceAccessRule;
 use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Repository\ResourceAccessRepository;
 use App\Shared\Domain\Aggregate\AclScopedInterface;
@@ -106,6 +107,21 @@ final class FakeResourceAccessRepository implements ResourceAccessRepository
 
     public bool $duplicateHostServiceAccessThrows = false;
 
+    /** @var array<int, list<ResourceAccessRule>> service group id => its rules, in name order */
+    public array $serviceGroupRules = [];
+
+    /** @var list<int> the ids of the existing resource access rules */
+    public array $ruleIds = [];
+
+    /** @var list<array{serviceGroupId: int, accessGroupIds: list<int>}> */
+    public array $grantedServiceGroupAccess = [];
+
+    /** What grantServiceGroupAccess() answers: the number of ACL resources the group joined */
+    public int $serviceGroupJoinedResourceCount = 1;
+
+    /** @var AccessScope<AccessGroupId> the rules the user is a member of */
+    public AccessScope $resourceAccessRuleScope;
+
     public function __construct()
     {
         $this->pollerScope = AccessScope::unrestricted(PollerId::class);
@@ -120,6 +136,7 @@ final class FakeResourceAccessRepository implements ResourceAccessRepository
         $this->accessibleContactGroupIds = new Collection([], ContactGroupId::class);
         $this->accessibleHostIds = new Collection([], HostId::class);
         $this->activeAccessGroupIds = new Collection([], AccessGroupId::class);
+        $this->resourceAccessRuleScope = AccessScope::restrictedTo(AccessGroupId::class, []);
     }
 
     public function hasAccessToAllPollers(UserId $userId): bool
@@ -281,5 +298,35 @@ final class FakeResourceAccessRepository implements ResourceAccessRepository
             'sourceHostId' => $sourceHostId->value,
             'newHostId' => $newHostId->value,
         ];
+    }
+
+    public function findRulesByServiceGroup(ServiceGroupId $serviceGroupId): Collection
+    {
+        return new Collection($this->serviceGroupRules[$serviceGroupId->value] ?? [], ResourceAccessRule::class);
+    }
+
+    public function findResourceAccessRuleScope(UserId $userId): AccessScope
+    {
+        $this->lookups[__FUNCTION__] = ($this->lookups[__FUNCTION__] ?? 0) + 1;
+
+        return $this->resourceAccessRuleScope;
+    }
+
+    public function findExistingRuleIds(Collection $ids): Collection
+    {
+        return new Collection(
+            array_values(array_filter($ids->toArray(), fn (AccessGroupId $id): bool => in_array($id->value, $this->ruleIds, true))),
+            AccessGroupId::class,
+        );
+    }
+
+    public function grantServiceGroupAccess(ServiceGroupId $serviceGroupId, Collection $accessGroupIds): int
+    {
+        $this->grantedServiceGroupAccess[] = [
+            'serviceGroupId' => $serviceGroupId->value,
+            'accessGroupIds' => array_values(array_map(static fn (AccessGroupId $id): int => $id->value, $accessGroupIds->toArray())),
+        ];
+
+        return $this->serviceGroupJoinedResourceCount;
     }
 }

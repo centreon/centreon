@@ -114,4 +114,13 @@ interface VaultInterface
      * @throws \Throwable when the entry cannot be deleted
      */
     public function delete(string $customPath, string $uuid): void;
+
+    /**
+     * Best-effort {@see self::delete()}: never throws. A failure is logged at WARNING with the path,
+     * the UUID and $logContext (the caller's business identifiers), for a caller that ignores it.
+     *
+     * @param string $customPath vault sub-path of the owning domain (e.g. 'monitoring/services')
+     * @param array<string, mixed> $logContext
+     */
+    public function deleteBestEffort(string $customPath, string $uuid, array $logContext = []): void;
 }

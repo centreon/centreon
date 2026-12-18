@@ -20,3 +20,7 @@ Build repository queries with the **`QueryBuilder`** rather than raw SQL strings
 ## When to Amend
 
 - No foreseeable trigger. Revisit only if a concrete problem surfaces.
+
+## Relates to
+
+- [database.md — Database access outside src/App](../guide/database.md)

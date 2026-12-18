@@ -6,6 +6,9 @@
 import fs from 'fs';
 import path from 'path';
 
+// An empty value, CI=0 or CI=false is a local run.
+export const isCI = !/^(0|false)?$/i.test(process.env.CI ?? '');
+
 export default (
   on: Cypress.PluginEvents,
   config: Cypress.PluginConfigOptions
@@ -33,6 +36,23 @@ export default (
     }
 
     return launchOptions;
+  });
+
+  // In CI, drop the video of a spec without any failed attempt: it is not compressed nor uploaded.
+  on('after:spec', (_spec, results) => {
+    if (!isCI || !results?.video) {
+      return;
+    }
+
+    const hasFailedAttempt = (results.tests ?? []).some((test) =>
+      test.attempts.some((attempt) => attempt.state === 'failed')
+    );
+    const hasFailure =
+      hasFailedAttempt || Boolean(results.error) || results.stats?.failures > 0;
+
+    if (!hasFailure) {
+      fs.rmSync(results.video, { force: true });
+    }
   });
 
   on('after:run', (results) => {

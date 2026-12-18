@@ -27,6 +27,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Command\CommandId;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplate;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateName;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostTemplateCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalHostTemplateRepository;
@@ -433,6 +434,26 @@ final class DbalHostTemplateRepositoryTest extends KernelTestCase
         $names = $this->repository->findNamesByIds(new Collection([new HostTemplateId($regularHostId)], HostTemplateId::class));
 
         self::assertCount(0, $names);
+    }
+
+    public function testFindNamesByIdsReturnsTheTemplateNamesAsStoredAndLeavesOutTheNamelessOnes(): void
+    {
+        $templateId = $this->insertHostTemplate(" tpl {$this->tag}");
+        $emptyId = $this->insertHostTemplate('');
+        $this->connection->insert('host', ['host_name' => null, 'host_register' => '0', 'host_activate' => '1']);
+        $nullId = (int) $this->connection->lastInsertId();
+        $regularHostId = $this->insertRegularHost("host-{$this->tag}");
+
+        self::assertSame(
+            [$templateId => " tpl {$this->tag}"],
+            array_map(
+                static fn (HostTemplateName $name): string => $name->value,
+                $this->repository->findNamesByIds(new Collection(
+                    array_map(static fn (int $id): HostTemplateId => new HostTemplateId($id), [$templateId, $emptyId, $nullId, $regularHostId]),
+                    HostTemplateId::class,
+                ))->toArray(),
+            ),
+        );
     }
 
     public function testFindAllRestrictsToAccessibleSeveritiesForARestrictedActor(): void

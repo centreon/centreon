@@ -21,6 +21,7 @@
 
 use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
+use Adaptation\Log\LoggerUpgrade;
 use Core\Common\Domain\TrimmedString;
 use Core\Security\Token\Domain\Model\NewJwtToken;
 
@@ -211,9 +212,22 @@ $flagContactsAsServiceAccount = function () use ($pearDB, &$errorMessage): void 
     );
 };
 
-$alterContactPagerSize = function () use ($pearDB, &$errorMessage): void {
+$alterContactPagerSize = function () use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = 'Unable to alter contact_pager column size in contact table';
     if ($pearDB->isColumnExist('contact', 'contact_pager')) {
+        $columnType = $pearDB->getColumnType('contact', 'contact_pager');
+        if ($columnType === '') {
+            throw new RuntimeException('Unable to read the type of the contact.contact_pager column');
+        }
+
+        // Only enlarge a varchar shorter than 300 characters, never shrink or retype the column
+        preg_match('/^varchar\((\d+)\)/i', $columnType, $matches);
+        if (! isset($matches[1]) || (int) $matches[1] >= 300) {
+            LoggerUpgrade::create()->info($version, "contact_pager column type is {$columnType}, skipping");
+
+            return;
+        }
+
         $pearDB->executeStatement(
             <<<'SQL'
                 ALTER TABLE `contact`

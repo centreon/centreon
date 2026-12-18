@@ -458,12 +458,11 @@ class SqlRequestParametersTranslator
                     $mixedValue = str_replace('/', '\/', $mixedValue);
                     preg_match('/' . $mixedValue . '/', '');
                     if (preg_last_error() !== PREG_NO_ERROR) {
-                        throw new RequestParametersTranslatorException('Bad regex format \'' . $mixedValue . '\'', 0);
+                        throw new RequestParametersTranslatorException('Bad regex format \'' . $mixedValue . '\'');
                     }
                 } catch (\ErrorException $exception) {
                     throw new RequestParametersTranslatorException(
                         message: 'Error while preg_match() the value : \'' . $mixedValue . '\'',
-                        code: 0,
                         previous: $exception
                     );
                 }

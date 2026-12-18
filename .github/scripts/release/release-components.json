@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "testing_tag_builds": false,
+  "testing_tag_builds": true,
   "components": {
     "centreon": {
       "workflow": "web.yml",
@@ -61,7 +61,9 @@
         ".github/helm",
         ".version",
         ".github/scripts/helm-chart-images-check.sh",
+        ".github/scripts/helm-chart-line-tags.sh",
         ".github/scripts/helm-chart-package.sh",
+        ".github/scripts/helm-chart-stable-candidate.sh",
         ".github/scripts/helm-chart-version-check.sh",
         ".github/scripts/helm-chart-version.sh"
       ]

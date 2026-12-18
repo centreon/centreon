@@ -562,6 +562,29 @@ final class DbalHostRepositoryTest extends KernelTestCase
         );
     }
 
+    public function testFindOneReadsBlankSnmpFieldsAsNull(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $hostId = $this->createHost('server-01', $pollerId);
+        $this->connection->update('host', ['host_snmp_version' => ' ', 'host_snmp_community' => '  '], ['host_id' => $hostId]);
+
+        $host = $this->findHost($hostId);
+
+        self::assertNull($host->snmpVersion);
+        self::assertNull($host->snmpCommunity);
+    }
+
+    public function testAHostWithAnUnknownSnmpVersionFailsToLoad(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $hostId = $this->createHost('server-01', $pollerId);
+        $this->connection->update('host', ['host_snmp_version' => 'v9'], ['host_id' => $hostId]);
+
+        $this->expectException(\ValueError::class);
+
+        $this->findHost($hostId);
+    }
+
     public function testUpdateKeepsTheNotificationsOfALoadedHost(): void
     {
         $pollerId = $this->createPoller('Central');
@@ -1352,6 +1375,24 @@ final class DbalHostRepositoryTest extends KernelTestCase
     public function testFindNamesByIdsReturnsNothingForAnEmptyInput(): void
     {
         self::assertCount(0, $this->repository->findNamesByIds(new Collection([], HostId::class)));
+    }
+
+    public function testFindStoredNamesByIdsReturnsTheHostNamesAsStored(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $hostId = $this->createHost('my host', $pollerId);
+        $templateId = $this->createHostTemplate('generic-active-host');
+        $namelessId = $this->createHost('', $pollerId);
+
+        self::assertSame(
+            [$hostId => 'my host'],
+            $this->repository->findStoredNamesByIds(new Collection([new HostId($hostId), new HostId($templateId), new HostId($namelessId)], HostId::class)),
+        );
+    }
+
+    public function testFindStoredNamesByIdsReturnsNothingForAnEmptyInput(): void
+    {
+        self::assertSame([], $this->repository->findStoredNamesByIds(new Collection([], HostId::class)));
     }
 
     public function testFindIconIdsByIdsReturnsTheHostsOwnIconsOnly(): void

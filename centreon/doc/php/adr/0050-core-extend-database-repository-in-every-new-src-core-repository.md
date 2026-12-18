@@ -32,3 +32,7 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302#pullrequestr
 
 - `DatabaseRepository` is replaced or removed.
 - No `src/Core` repository remains.
+
+## Relates to
+
+- [database.md — 1. Core repository](../guide/database.md#1-core-repository)
