@@ -40,7 +40,7 @@ final class ServiceGroupActivityLogFactoryTest extends TestCase
 
         self::assertSame(
             [ActionEnum::Add, 12, 'web_sg', TargetTypeEnum::ServiceGroup, 7, $event->firedAt],
-            [$log->action, $log->target->id->value, $log->target->name->value, $log->target->type, $log->actor->id->value, $log->performedAt],
+            [$log->action, $log->target->id->value, $log->target->name->value, $log->target->type, $log->actor?->id->value, $log->performedAt],
         );
         self::assertSame([
             'sg_name' => 'web_sg',
@@ -68,7 +68,7 @@ final class ServiceGroupActivityLogFactoryTest extends TestCase
 
         self::assertSame(
             [ActionEnum::Update, 12, 'db_sg', TargetTypeEnum::ServiceGroup, 7, $event->firedAt],
-            [$log->action, $log->target->id->value, $log->target->name->value, $log->target->type, $log->actor->id->value, $log->performedAt],
+            [$log->action, $log->target->id->value, $log->target->name->value, $log->target->type, $log->actor?->id->value, $log->performedAt],
         );
         self::assertSame([
             'sg_name' => 'db_sg',
@@ -93,7 +93,7 @@ final class ServiceGroupActivityLogFactoryTest extends TestCase
 
         self::assertSame(
             [ActionEnum::Enable, 12, 'web_sg', TargetTypeEnum::ServiceGroup, 7, $enabled->firedAt, []],
-            [$enabling->action, $enabling->target->id->value, $enabling->target->name->value, $enabling->target->type, $enabling->actor->id->value, $enabling->performedAt, $enabling->details],
+            [$enabling->action, $enabling->target->id->value, $enabling->target->name->value, $enabling->target->type, $enabling->actor?->id->value, $enabling->performedAt, $enabling->details],
         );
         self::assertSame(
             [ActionEnum::Disable, 12, $disabled->firedAt, []],

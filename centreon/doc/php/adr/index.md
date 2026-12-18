@@ -30,13 +30,11 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 | [0002](0002-apip-name-domain-folder-model.md)                                                   | Name the domain folder `Model`, not `Aggregate`                                                      | APIP  | Accepted |
 | [0019](0019-apip-group-per-aggregate-only-domain-model-and-apiplatform.md)                      | Group classes per aggregate only in the Domain model and ApiPlatform layers                          | APIP  | Accepted |
 | [0042](0042-apip-suffix-interfaces-except-domain-repositories.md)                               | Suffix every new `src/App` interface with `Interface`, except a repository interface                 | APIP  | Accepted |
-| [0053](0053-apip-suffix-every-src-app-enum-with-enum.md)                                        | Suffix every new `src/App` enum with `Enum`                                                          | APIP  | Accepted |
 | [0056](0056-apip-keep-only-domain-typed-ports-and-business-rules-in-domain-service.md)          | Keep only domain-typed ports and pure business rules in `Domain/Service`                             | APIP  | Accepted |
 | [0060](0060-apip-name-a-fetch-find-when-it-may-be-missing-and-get-when-it-must-exist.md)        | Name a `src/App` fetch `find*` when its result may be missing, and `get*` when it must exist         | APIP  | Accepted |
 | [0072](0072-apip-wire-services-with-autowiring-and-attributes.md)                               | Wire `src/App` services with autowiring and attributes, not with service definitions                 | APIP  | Accepted |
 | [0043](0043-core-suffix-every-src-core-interface-with-interface.md)                             | Suffix every new `src/Core` interface with `Interface`, repository interfaces included               | Core  | Accepted |
 | [0052](0052-core-name-repository-interfaces-read-or-write-and-implementations-after-storage.md) | Name a `src/Core` repository interface `Read*` or `Write*`, and its implementation after its storage | Core  | Accepted |
-| [0054](0054-core-suffix-every-src-core-enum-with-enum.md)                                       | Suffix every new `src/Core` enum with `Enum`                                                         | Core  | Accepted |
 | [0061](0061-core-name-a-fetch-find-when-it-may-be-missing-and-get-when-it-must-exist.md)        | Name a `src/Core` fetch `find*` when its result may be missing, and `get*` when it must exist        | Core  | Accepted |
 
 ## Transformers
@@ -56,12 +54,11 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 
 ## Logging
 
-| ADR                                                                  | Decision                                                                                                 | Scope  | Status   |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------ | -------- |
-| [0055](0055-apip-log-only-from-the-src-app-infrastructure-layer.md)  | Log only from the `src/App` Infrastructure layer, never from the Application, the Domain or a repository | APIP   | Accepted |
-| [0016](0016-core-log-src-core-through-adaptation-logger.md)          | Log from `src/Core` only through the `Adaptation\Log` loggers                                            | Core   | Accepted |
-| [0057](0057-core-log-only-from-the-src-core-infrastructure-layer.md) | Log only from the `src/Core` Infrastructure layer, never from a use case, the Domain or a repository     | Core   | Accepted |
-| [0017](0017-legacy-log-legacy-code-through-adaptation-logger.md)     | Log from legacy code only through the `Adaptation\Log` loggers                                           | Legacy | Accepted |
+| ADR                                                                 | Decision                                                       | Scope  | Status   |
+| ------------------------------------------------------------------- | -------------------------------------------------------------- | ------ | -------- |
+| [0055](0055-apip-log-only-from-the-src-app-infrastructure-layer.md) | Log a `src/App` failure once, from the Infrastructure          | APIP   | Accepted |
+| [0016](0016-core-log-src-core-through-adaptation-logger.md)         | Log from `src/Core` only through the `Adaptation\Log` loggers  | Core   | Accepted |
+| [0017](0017-legacy-log-legacy-code-through-adaptation-logger.md)    | Log from legacy code only through the `Adaptation\Log` loggers | Legacy | Accepted |
 
 ## Database
 
@@ -129,20 +126,3 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 | [0069](0069-apip-suffix-every-phpstan-type-alias-with-type-alias.md)           | Suffix every `src/App` `@phpstan-type` alias with `TypeAlias`                | APIP   | Accepted |
 | [0024](0024-core-fix-phpstan-findings-in-src-core-never-suppress-them.md)      | Fix PHPStan findings in new and changed `src/Core` code, never suppress them | Core   | Accepted |
 | [0025](0025-legacy-fix-phpstan-findings-in-legacy-code-never-suppress-them.md) | Fix PHPStan findings in new and changed legacy code, never suppress them     | Legacy | Accepted |
-
-## Testing
-
-| ADR                                                                              | Decision                                                                                    | Scope  | Status   |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------ | -------- |
-| [0018](0018-apip-unit-test-every-building-block.md)                              | Unit-test every `src/App` building block, and pin each rule at the lowest level             | APIP   | Accepted |
-| [0033](0033-apip-write-src-app-tests-as-phpunit-classes.md)                      | Write `src/App` tests as PHPUnit classes, never Pest                                        | APIP   | Accepted |
-| [0036](0036-apip-use-hand-written-fakes-in-src-app-tests.md)                     | Use hand-written fakes in `src/App` tests, and mocks only when a fake is impossible         | APIP   | Accepted |
-| [0039](0039-apip-test-both-platforms-in-the-block-test-file.md)                  | Test both platforms of a block in its own test file                                         | APIP   | Accepted |
-| [0040](0040-apip-add-bruno-api-tests-only-to-complement-integration-tests.md)    | Add Bruno API tests only to complement the `src/App` integration tests                      | APIP   | Accepted |
-| [0046](0046-apip-assert-behaviour-with-phpunit-in-src-app-tests.md)              | Assert behaviour with PHPUnit in `src/App` tests, and use `Assert::*` only to narrow a type | APIP   | Accepted |
-| [0031](0031-core-add-a-test-for-every-src-core-change.md)                        | Add a test for every change to `src/Core`, at the lowest level that proves it               | Core   | Accepted |
-| [0034](0034-core-write-new-src-core-tests-as-phpunit-classes.md)                 | Write new `src/Core` tests as PHPUnit classes, not Pest                                     | Core   | Accepted |
-| [0037](0037-core-use-fakes-in-src-core-tests-and-mocks-only-as-a-last-resort.md) | Use hand-written fakes in `src/Core` tests, and mocks only as a last resort                 | Core   | Accepted |
-| [0032](0032-legacy-add-a-test-for-every-legacy-change.md)                        | Add a test for every change to legacy code, at the lowest level that proves it              | Legacy | Accepted |
-| [0035](0035-legacy-write-new-legacy-tests-as-phpunit-classes.md)                 | Write new legacy tests as PHPUnit classes, not Pest                                         | Legacy | Accepted |
-| [0038](0038-legacy-use-fakes-in-legacy-tests-and-mocks-only-as-a-last-resort.md) | Use hand-written fakes in legacy tests, and mocks only as a last resort                     | Legacy | Accepted |
