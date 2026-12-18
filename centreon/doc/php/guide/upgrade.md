@@ -19,6 +19,8 @@ in [`migrations/README.md`](../../../migrations/README.md).
 - The engine logs each set and each migration, its description and duration included: a migration logs only the
   decisions it takes (`$this->write()`, a skip included) and a degraded but accepted outcome (`$this->warnIf()`)
   ([ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md)).
+- A module migration names its `centreon_storage` tables with `realtimeTable()`: never a hardcoded database name,
+  which a platform may have changed, nor a `USE`, which the engine refuses.
 - Never add the change of a migration to the base SQL (`www/install/createTables.sql`, `insertBaseConf.sql`...): a
   fresh install creates the schema from these files, then runs every migration.
 - Once a module ships migrations, never add the change of one of them to its `install.sql` either. Its `uninstall.sql`
