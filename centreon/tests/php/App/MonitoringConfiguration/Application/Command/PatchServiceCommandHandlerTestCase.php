@@ -367,12 +367,12 @@ abstract class PatchServiceCommandHandlerTestCase extends KernelTestCase
         $this->vault->resolved[self::SERVICE_PWD] = 'stored-secret';
     }
 
-    /**
-     * The platform flag is read from the environment when the container builds the handler,
-     * so this must run before the first patch().
-     */
     protected function forceCloudPlatform(): void
     {
+        if ($this->handler !== null) {
+            throw new \LogicException('forceCloudPlatform() must run before patch().');
+        }
+
         $this->previousPlatform ??= [$_ENV['IS_CLOUD_PLATFORM'] ?? null, $_SERVER['IS_CLOUD_PLATFORM'] ?? null];
         $_ENV['IS_CLOUD_PLATFORM'] = $_SERVER['IS_CLOUD_PLATFORM'] = '1';
     }
