@@ -32,6 +32,7 @@ use App\Security\Domain\Repository\DatasetRepository;
 use App\Shared\Domain\Collection;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
 use App\Shared\Infrastructure\TransformerInterface;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
@@ -75,6 +76,43 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
         $this->connection->delete('acl_resources_sg_relations', ['sg_id' => $serviceGroupId->value], ['sg_id' => ParameterType::INTEGER]);
     }
 
+    public function unlinkServiceGroupExceptFromRules(ServiceGroupId $serviceGroupId, Collection $keptRuleIds): void
+    {
+        $keptIds = array_values(array_map(static fn (AccessGroupId $id): int => $id->value, $keptRuleIds->toArray()));
+        if ($keptIds === []) {
+            $this->unlinkServiceGroup($serviceGroupId);
+
+            return;
+        }
+
+        $qb = $this->connection->createQueryBuilder();
+        $serviceGroupIdParameter = $qb->createNamedParameter($serviceGroupId->value, ParameterType::INTEGER);
+        $keptRuleIdsParameter = $qb->createNamedParameter($keptIds, ArrayParameterType::INTEGER);
+        $holders = $this->connection->createQueryBuilder()
+            ->select('arsr.acl_res_id')
+            ->from('acl_resources_sg_relations', 'arsr')
+            ->where("arsr.sg_id = {$serviceGroupIdParameter}")
+            ->andWhere("NOT EXISTS (
+                SELECT 1 FROM acl_res_group_relations argr
+                WHERE argr.acl_res_id = arsr.acl_res_id AND argr.acl_group_id IN ({$keptRuleIdsParameter})
+            )");
+        $qb->update('acl_resources')
+            ->set('changed', '1')
+            ->where($qb->expr()->in('acl_res_id', $holders->getSQL()))
+            ->executeStatement();
+
+        $qb = $this->connection->createQueryBuilder();
+        $serviceGroupIdParameter = $qb->createNamedParameter($serviceGroupId->value, ParameterType::INTEGER);
+        $keptRuleIdsParameter = $qb->createNamedParameter($keptIds, ArrayParameterType::INTEGER);
+        $qb->delete('acl_resources_sg_relations')
+            ->where("sg_id = {$serviceGroupIdParameter}")
+            ->andWhere("NOT EXISTS (
+                SELECT 1 FROM acl_res_group_relations argr
+                WHERE argr.acl_res_id = acl_resources_sg_relations.acl_res_id AND argr.acl_group_id IN ({$keptRuleIdsParameter})
+            )")
+            ->executeStatement();
+    }
+
     public function findFiltersByRule(AccessGroupId $ruleId): Collection
     {
         $qb = $this->filtersQuery();
@@ -101,11 +139,20 @@ final readonly class DbalDatasetRepository extends DbalRepository implements Dat
 
     public function linkServiceGroup(DatasetId $datasetId, ServiceGroupId $serviceGroupId): void
     {
-        $this->connection->insert(
-            'acl_resources_sg_relations',
-            ['sg_id' => $serviceGroupId->value, 'acl_res_id' => $datasetId->value],
-            ['sg_id' => ParameterType::INTEGER, 'acl_res_id' => ParameterType::INTEGER],
-        );
+        // No unique key on the table: a kept link must not be stored twice.
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('1')
+            ->from('acl_resources_sg_relations')
+            ->where($qb->expr()->eq('sg_id', $qb->createNamedParameter($serviceGroupId->value, ParameterType::INTEGER)))
+            ->andWhere($qb->expr()->eq('acl_res_id', $qb->createNamedParameter($datasetId->value, ParameterType::INTEGER)))
+            ->setMaxResults(1);
+        if ($qb->executeQuery()->fetchOne() === false) {
+            $this->connection->insert(
+                'acl_resources_sg_relations',
+                ['sg_id' => $serviceGroupId->value, 'acl_res_id' => $datasetId->value],
+                ['sg_id' => ParameterType::INTEGER, 'acl_res_id' => ParameterType::INTEGER],
+            );
+        }
         $this->connection->update(
             'acl_resources',
             ['changed' => 1],

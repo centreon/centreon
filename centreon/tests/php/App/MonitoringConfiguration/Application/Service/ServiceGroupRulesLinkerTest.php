@@ -74,18 +74,21 @@ final class ServiceGroupRulesLinkerTest extends TestCase
         self::assertArrayHasKey($leftDatasetId, $this->datasets->datasets);
     }
 
-    public function testTheFiltersOfAKeptRuleOtherThanTheOneJoinedAreLeftAsStored(): void
+    public function testAKeptRuleAlreadyGivingTheGroupIsLeftAsStored(): void
     {
+        // the rule gives the group through an older dataset, though its highest one also has a service group filter
         $olderDatasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_1');
         $olderFilterId = $this->datasets->seedFilter($olderDatasetId, 'servicegroup', '7');
         $datasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_2');
         $filterId = $this->datasets->seedFilter($datasetId, 'servicegroup', '3');
+        $this->datasets->serviceGroupLinks = [[$olderDatasetId, self::GROUP_ID]];
 
-        $this->link([self::RULE_ID]);
+        $this->link([self::RULE_ID, self::OTHER_RULE_ID]);
 
         self::assertSame('7', $this->datasets->filters[$olderFilterId]['resourceIds']);
-        self::assertSame('3,7', $this->datasets->filters[$filterId]['resourceIds']);
-        self::assertCount(2, $this->datasets->datasets);
+        self::assertSame('3', $this->datasets->filters[$filterId]['resourceIds']);
+        self::assertSame([$olderDatasetId, self::GROUP_ID], $this->datasets->serviceGroupLinks[0]);
+        self::assertNotContains([$datasetId, self::GROUP_ID], $this->datasets->serviceGroupLinks);
     }
 
     public function testADatasetWhoseOnlyFilterListedTheGroupAloneIsDeleted(): void
@@ -205,10 +208,27 @@ final class ServiceGroupRulesLinkerTest extends TestCase
     }
 
     #[DataProvider('provideEveryServiceGroupLists')]
-    public function testAFilterGrantingEveryServiceGroupIsLinkedButLeftAsStored(?string $stored): void
+    public function testAFilterGrantingEveryServiceGroupIsLinkedToANewGroupButLeftAsStored(?string $stored): void
     {
         $datasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_1');
         $filterId = $this->datasets->seedFilter($datasetId, 'servicegroup', $stored);
+
+        (new ServiceGroupRulesLinker($this->datasets, isCloudPlatform: true))->linkNewGroup(
+            new ServiceGroupId(self::GROUP_ID),
+            new Collection([new AccessGroupId(self::RULE_ID)], AccessGroupId::class),
+        );
+
+        self::assertSame([[$datasetId, self::GROUP_ID]], $this->datasets->serviceGroupLinks);
+        self::assertSame($stored, $this->datasets->filters[$filterId]['resourceIds']);
+        self::assertCount(1, $this->datasets->datasets);
+    }
+
+    #[DataProvider('provideEveryServiceGroupLists')]
+    public function testAKeptRuleGrantingEveryServiceGroupIsLeftAsStored(?string $stored): void
+    {
+        $datasetId = $this->datasets->seedDataset(self::RULE_ID, 'dataset_for_rule_5_1');
+        $filterId = $this->datasets->seedFilter($datasetId, 'servicegroup', $stored);
+        $this->datasets->serviceGroupLinks = [[$datasetId, self::GROUP_ID]];
 
         $this->link([self::RULE_ID]);
 

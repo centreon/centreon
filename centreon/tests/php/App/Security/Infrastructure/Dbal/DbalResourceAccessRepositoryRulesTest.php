@@ -145,7 +145,7 @@ final class DbalResourceAccessRepositoryRulesTest extends KernelTestCase
         self::assertSame([$allGroupsRuleId], array_map(static fn (AccessGroupId $id): int => $id->value, $ids->toArray()));
     }
 
-    public function testTheRulesGrantingAllServiceGroupsAreTheActiveCloudRulesOfAnActiveDatasetCarryingTheFlag(): void
+    public function testTheRulesGrantingAllServiceGroupsAreTheCloudRulesOfADatasetCarryingTheFlagActiveOrNot(): void
     {
         $allGroupsRuleId = $this->insertRule("all-groups-{$this->tag}");
         $inactiveRuleId = $this->insertRule("inactive-{$this->tag}", activated: false);
@@ -160,10 +160,11 @@ final class DbalResourceAccessRepositoryRulesTest extends KernelTestCase
 
         $ids = array_map(static fn (AccessGroupId $id): int => $id->value, $this->repository->findRuleIdsGrantingAllServiceGroups()->toArray());
 
-        self::assertContains($allGroupsRuleId, $ids);
-        foreach ([$inactiveRuleId, $inactiveDatasetRuleId, $onPremiseGroupId, $listingRuleId] as $id) {
-            self::assertNotContains($id, $ids);
+        foreach ([$allGroupsRuleId, $inactiveRuleId, $inactiveDatasetRuleId] as $id) {
+            self::assertContains($id, $ids);
         }
+        self::assertNotContains($onPremiseGroupId, $ids);
+        self::assertNotContains($listingRuleId, $ids);
     }
 
     public function testTheUserIsAMemberOfTheRulesListingThemOrOneOfTheirContactGroups(): void
