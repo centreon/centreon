@@ -16,12 +16,11 @@ How a schema or data change ships, and how a legacy upgrade script is written. H
 Start from [`Update-next.php.tpl`](../../../www/install/php/Update-next.php.tpl) and keep its shape, so that a failed run names the action that failed and can be repeated.
 
 - **One callable per business action.** Set `$errorMessage` to a description of the action before running it, including before `startTransaction()` and `commitTransaction()`.
-- **Log every action**, its intent and its outcome, as set in [logging.md — Upgrade scripts](logging.md#upgrade-scripts).
+- **Log every action**, its intent and its outcome, and keep a [secret](../glossary.md#secret) out of a failure, as set in [logging.md — Upgrade scripts](logging.md#upgrade-scripts).
 - **Make every action re-entrant**: check the current state before changing it, so that a second run after a partial failure is safe.
 - **DML runs in a transaction** guarded by `isTransactionActive()`. DDL is not transactional on MySQL and MariaDB: it runs before the transaction, each statement re-entrant on its own.
 - **Reach the database through the `ConnectionInterface` methods** of `$pearDB` and `$pearDBO` ([ADR-0028](../adr/0028-legacy-reach-the-database-from-legacy-code-through-connection-interface.md)).
 - **On failure, keep the template's `catch`**: it rolls back and rethrows a `RuntimeException` whose message starts with `UPGRADE - <version>:` and carries `$errorMessage`, with the caught exception as `previous`. Do not return silently, and do not log the `php_script` or `php_post_script` failure yourself: the runner does.
-- **An action that writes a [secret](../glossary.md#secret)** wraps its own database calls in a local `try/catch` and throws a generic message without `previous`, before the template's `catch` chains one: a driver message can quote the value, as a duplicate-key error does.
 
 ## Pitfalls
 
