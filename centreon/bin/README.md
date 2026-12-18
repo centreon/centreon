@@ -22,8 +22,8 @@ php bin/console.new <command> --help
 
 `bin/centreon` is CLAPI, the legacy configuration command line. Read the CLAPI line of
 [`www/ARCHITECTURE.md`](../www/ARCHITECTURE.md#zones) before scripting it. It runs on an installed platform: it reads
-`config/centreon.config.php` and `centreon.conf.php` from `_CENTREON_ETC_`. In a checkout, create both as the "Create
-configuration files" step of [`web.yml`](../../.github/workflows/web.yml) does.
+`config/centreon.config.php`, which loads `centreon.conf.php` from `_CENTREON_ETC_`. In a checkout, create both as the
+"Create configuration files" step of [`web.yml`](../../.github/workflows/web.yml) does.
 
 ```bash
 php bin/centreon -h
@@ -42,3 +42,4 @@ The other PHP scripts run on an installed platform: by hand, from another script
 | Shell    | `registerServerTopology.sh` (reads `registerServerTopologyTemplate`), `writeEngineSecrets.sh`: shipped in the poller package                                                                                      |
 
 `centreon-translations.php` is a build tool, not packaged: CI runs it (`.github/scripts/translation/build-translations.sh`).
+`centreon_old_graphs` and `email_status.pl` are not packaged.
