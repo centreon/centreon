@@ -91,7 +91,7 @@ final readonly class ServiceGroupRulesLinker
     {
         foreach ($ruleIds as $ruleId) {
             $filters = array_values($this->datasetRepository->findFiltersByRule($ruleId)->toArray());
-            if ($keepsTheRulesGivingIt && self::givesTheGroup($serviceGroupId, $filters)) {
+            if ($keepsTheRulesGivingIt && $this->givesTheGroup($serviceGroupId, $filters)) {
                 continue;
             }
             $serviceGroupFilter = array_find(
@@ -150,13 +150,19 @@ final readonly class ServiceGroupRulesLinker
             // change of the same filter may have rewritten or deleted since.
             $ruleFilters = array_values($this->datasetRepository->findFiltersByRule($candidate->ruleId)->toArray());
             $filter = array_find($ruleFilters, static fn (DatasetFilter $other): bool => $other->id->value === $candidate->id->value);
-            if ($filter === null || ! $filter->lists($serviceGroupId->value) || self::hasFilterUnder($filter, $ruleFilters)) {
+            if ($filter === null) {
+                continue;
+            }
+            if (! $filter->lists($serviceGroupId->value)) {
+                continue;
+            }
+            if (self::hasFilterUnder($filter, $ruleFilters)) {
                 continue;
             }
             $resourceIds = $filter->resourceIdsWithout($serviceGroupId->value);
             if ($resourceIds !== '') {
                 $this->datasetRepository->updateFilterResourceIds($filter->id, $resourceIds);
-            } elseif (self::isTheOnlyFilterOfItsDataset($filter, $ruleFilters)) {
+            } elseif ($this->isTheOnlyFilterOfItsDataset($filter, $ruleFilters)) {
                 $this->datasetRepository->deleteDataset($filter->datasetId);
             }
         }
@@ -167,7 +173,7 @@ final readonly class ServiceGroupRulesLinker
      *
      * @param list<DatasetFilter> $filters the rule's filters
      */
-    private static function givesTheGroup(ServiceGroupId $serviceGroupId, array $filters): bool
+    private function givesTheGroup(ServiceGroupId $serviceGroupId, array $filters): bool
     {
         return array_any(
             $filters,
@@ -188,7 +194,7 @@ final readonly class ServiceGroupRulesLinker
     /**
      * @param list<DatasetFilter> $ruleFilters
      */
-    private static function isTheOnlyFilterOfItsDataset(DatasetFilter $filter, array $ruleFilters): bool
+    private function isTheOnlyFilterOfItsDataset(DatasetFilter $filter, array $ruleFilters): bool
     {
         $datasetFilters = array_filter(
             $ruleFilters,
