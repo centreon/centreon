@@ -92,6 +92,33 @@ final class WizardStepsTest extends TestCase
         self::assertSame(['id' => 'migrations', 'result' => 0, 'msg' => 'OK'], json_decode($output, true, flags: JSON_THROW_ON_ERROR));
     }
 
+    public function testTheInstallWizardPartitionsTheTablesAgainOnARefresh(): void
+    {
+        $tables = ['data_bin', 'logs', 'log_archive_host', 'log_archive_service'];
+        $storage = $_ENV['dbcstg'] ?? null;
+        self::assertIsString($storage);
+        $db = $this->db();
+        foreach ($tables as $table) {
+            self::assertFalse($db->fetchOne("SHOW TABLES FROM `{$storage}` LIKE '{$table}'"), 'The test database must not hold it yet');
+        }
+
+        try {
+            // A Refresh after a later step failed runs the step again.
+            foreach (['first run', 'refresh'] as $run) {
+                $output = $this->runCode("chdir('www/install/steps/process'); include 'partitionTables.php';");
+                self::assertSame(
+                    ['id' => 'dbpartitioning', 'result' => 0, 'msg' => ''],
+                    json_decode($output, true, flags: JSON_THROW_ON_ERROR),
+                    $run,
+                );
+            }
+        } finally {
+            foreach ($tables as $table) {
+                $db->executeStatement("DROP TABLE IF EXISTS `{$storage}`.`{$table}`");
+            }
+        }
+    }
+
     public function testTheUpgradeWizardAppliesTheMigrations(): void
     {
         self::assertSame(0, $this->runStep('www/install/step_upgrade/process/process_migrations.php')['result']);
