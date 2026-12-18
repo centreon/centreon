@@ -13,6 +13,26 @@
         ".github/scripts/centreon-trapd-docker-boot-test.sh",
         ".github/scripts/centreon-trapd-docker-config-wiring-test.sh",
         ".github/scripts/lib/centreon-trapd-common.sh"
+      ],
+      "exclude": [
+        "centreon/tests",
+        "centreon/cypress",
+        "centreon/test-setup",
+        "centreon/packages/*/cypress",
+        "centreon/packages/ui/test",
+        "centreon/packages/*/__mocks__",
+        "centreon/packages/*.cypress.spec.tsx",
+        "centreon/packages/*.test.ts",
+        "centreon/packages/*.test.tsx",
+        "centreon/www/front_src/*/__mocks__",
+        "centreon/www/front_src/*/Specs",
+        "centreon/www/front_src/*/specs",
+        "centreon/www/front_src/*/spec",
+        "centreon/www/front_src/*/tests",
+        "centreon/www/front_src/*/Tests",
+        "centreon/www/front_src/*.cypress.spec.tsx",
+        "centreon/www/front_src/*.test.ts",
+        "centreon/www/front_src/*.test.tsx"
       ]
     },
     "centreon-awie": {
@@ -22,6 +42,9 @@
         "centreon-awie",
         ".version.centreon-awie",
         ".version"
+      ],
+      "exclude": [
+        "centreon-awie/tests"
       ]
     },
     "centreon-dsm": {
@@ -52,6 +75,9 @@
         "centreon-open-tickets",
         ".version.centreon-open-tickets",
         ".version"
+      ],
+      "exclude": [
+        "centreon-open-tickets/tests"
       ]
     },
     "helm": {
