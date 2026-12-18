@@ -38,7 +38,7 @@ Controller (`Infrastructure/API/<UseCase>/`) → use case (`Application/UseCase/
 ## Rules
 
 - A new `json_encode()` / `json_decode()` call passes `JSON_THROW_ON_ERROR`; an existing call gets the flag only once
-  its callers no longer rely on a `false` or `null` result.
+  its callers no longer rely on a `false` or `null` result (enforced in review only).
 
 ## Guides
 

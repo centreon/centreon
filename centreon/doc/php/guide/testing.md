@@ -10,7 +10,7 @@ How to write a backend test: which framework, where it goes, which double, at wh
 - **Pin each rule once, at the lowest level that can prove it.** An integration or API test proves only what a unit test cannot see: the SQL against the real schema, the wiring, the HTTP round trip.
 - **In `src/App` tests, assert with PHPUnit** (`self::assertSame()`, `self::expectException()`), never with `Assert::*`, which may only narrow a type for PHPStan: a failing `Assert::*` reads as a crash, with no expected and actual values.
 - **A Cloud / on-premise difference** is tested in the block's own test file, forcing the platform per case.
-- **A PHPStan finding is fixed, or goes to the configuration's baseline** (`phpstan*.baseline.neon`), justified in the pull request like any exception to a rule. Never a new `ignoreErrors` entry in a `phpstan*.neon` configuration.
+- **A PHPStan finding is fixed, or goes to the configuration's baseline** (`phpstan*.baseline.neon`), justified in the pull request like any exception to a rule. Never an `ignoreErrors` entry in a `phpstan.<scope>.neon` configuration file.
 - **PHPStan checks test files with rules of their own**, registered in [`phpstan.new.test.neon`](../../../phpstan.new.test.neon) (`src/App`) and [`phpstan.core.test.neon`](../../../phpstan.core.test.neon) (`src/Core`).
 
 ## Placement

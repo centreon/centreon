@@ -26,7 +26,7 @@ Settled in [#12663](https://github.com/centreon/centreon/pull/12663).
 ## Consequences
 
 - Time-dependent behaviour is tested at its boundary.
-- `CurrentTimeFromClockRule` in `phpstan.new.neon` reports any other read of the current time in `src/App`. The existing reads, such as the `firedAt` defaults of the events, are in the baseline until they are touched.
+- `CurrentTimeFromClockRule` (`phpstan.new.neon`) reports `new \DateTime(Immutable)()` / `('now')`, `time()` and `date()` without a timestamp in `src/App`. The existing reads, such as the `firedAt` defaults of the events, are in the baseline until they are touched.
 - `symfony/clock` is installed as a dependency of another package; the first pull request that uses it directly adds it to `composer.json`.
 
 ## When to Amend
