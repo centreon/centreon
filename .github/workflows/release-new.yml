@@ -59,6 +59,15 @@ jobs:
       RELEASE_TYPE: ${{ inputs.release_type }}
       RELEASE_SCOPE: ${{ inputs.release_scope }}
     steps:
+      # release-new is dispatched from develop only: every other ref carries an older copy of it
+      - name: Check the ref the workflow is dispatched from
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/develop" ]]; then
+            echo "::error::release-new must be dispatched from develop (Use workflow from: develop), got $GITHUB_REF"
+            exit 1
+          fi
+        shell: bash
+
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -208,21 +217,6 @@ jobs:
           # Output to GITHUB_ENV
           echo "new_release_bundle_tag=$NEW_RELEASE_BUNDLE_TAG" >> "$GITHUB_OUTPUT"
           echo "major_version=$MAJOR_VERSION" >> "$GITHUB_OUTPUT"
-        shell: bash
-
-      - name: Check ref where release workflow is hosted
-        run: |
-          set -eu
-          # Check if github.ref is develop or dev-xxx branches where workflow and action are hosted
-          # This must never run on any other ref than develop or dev-xxx
-          if [[ "$GITHUB_REF_NAME" == 'develop' ]]; then
-            echo "[DEBUG] ref hosting release workflow is valid: $GITHUB_REF_NAME"
-          elif [[ "$GITHUB_REF_NAME" =~ ^dev-[2-9][0-9]\.[0-9][0-9]\.x$ ]]; then
-            echo "[DEBUG] ref hosting release workflow is valid: $GITHUB_REF_NAME"
-          else
-            echo "::error::ref hosting release workflow is not valid ($GITHUB_REF), please use develop or dev-xxx branch, exiting."
-            exit 1
-          fi
         shell: bash
 
       - name: Release
