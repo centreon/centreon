@@ -25,6 +25,7 @@ namespace Tests\App\Shared\Infrastructure\Logging;
 
 use Adaptation\Log\Adapter\MonologAdapter;
 use App\Shared\Infrastructure\Logging\ExceptionFormatterProcessor;
+use App\Shared\Infrastructure\Logging\UpgradeRunIdProcessor;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\FingersCrossedHandler;
 use Monolog\Handler\FormattableHandlerInterface;
@@ -265,6 +266,27 @@ final class ChannelFilterIntegrationTest extends KernelTestCase
         $upgradeLogger->info('from the upgrade channel');
 
         self::assertSame(MonologAdapter::uidProcessor()->getUid(), $testHandler->getRecords()[0]->extra['uid'] ?? null);
+    }
+
+    public function testOnlyTheUpgradeChannelCarriesTheRunId(): void
+    {
+        self::bootKernel();
+        $container = self::getContainer();
+
+        $upgradeLogger = $container->get('monolog.logger.upgrade');
+        assert($upgradeLogger instanceof Logger);
+        $upgradeHandler = new TestHandler();
+        $upgradeLogger->pushHandler($upgradeHandler);
+        $appLogger = $container->get('monolog.logger');
+        assert($appLogger instanceof Logger);
+        $appHandler = new TestHandler();
+        $appLogger->pushHandler($appHandler);
+
+        $upgradeLogger->info('from the upgrade channel');
+        $appLogger->info('from the app channel');
+
+        self::assertSame(UpgradeRunIdProcessor::runId(), $upgradeHandler->getRecords()[0]->extra['run_id'] ?? null);
+        self::assertArrayNotHasKey('run_id', $appHandler->getRecords()[0]->extra);
     }
 
     public function testWebFingerCrossedExcludesHttp404And405(): void

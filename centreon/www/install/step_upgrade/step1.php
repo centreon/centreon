@@ -24,6 +24,7 @@ require_once __DIR__ . '/../../class/centreonDB.class.php';
 session_start();
 define('STEP_NUMBER', 1);
 $_SESSION['step'] = STEP_NUMBER;
+$_SESSION['UPGRADE_RUN_ID'] = bin2hex(random_bytes(8));
 
 require_once '../steps/functions.php';
 $template = getTemplate('templates');
