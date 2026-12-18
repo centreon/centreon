@@ -37,7 +37,7 @@ Make listing criteria **fail closed by construction**: an actor-scoped criteria 
 - A listing that legacy never scoped must say so with `unscoped()`, which makes it visible in review.
 - `ActingUser` is a snapshot taken at authentication time. A change to a user's ACL during a request is not seen until the next request.
 - Exception: `ResourceAccessRepository::hasAccessToPoller()` and `hasAccessToAllPollers()` keep a `UserId` for `InstallationCommandVoter`, which doesn't let users with unrestricted access through. Changing it would change behaviour, so it is left to its own change.
-- Only the host write commands follow this rule yet. The poller, command and service category commands, `DeleteHostTemplateServiceCommand` and `DuplicateHostServicesCommand`, still carry a per-action actor id (`$creatorId`, `$updatedBy`, `$deletedBy`, `$duplicatedBy`). They move to `$actor` when they are next changed.
+- The host, host template, service and service group write commands follow this rule. The poller, command and service category commands, `DeleteHostTemplateServiceCommand` and `DuplicateHostServicesCommand`, still carry a per-action actor id (`$creatorId`, `$updatedBy`, `$deletedBy`, `$duplicatedBy`). They move to `$actor` when they are next changed.
 - MonitoringConfiguration and Security still depend on each other through `ResourceAccessRepository`.
 
 ## Amendment: services, scoped by Access Group in SQL
