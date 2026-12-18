@@ -1359,6 +1359,7 @@ jobs:
       image_tag: ${{ steps.compute-tag.outputs.tag }}
       additional_tag: ${{ steps.compute-tag.outputs.additional_tag }}
       version_tag: ${{ steps.compute-tag.outputs.version_tag }}
+      line_tag: ${{ steps.compute-tag.outputs.line_tag }}
 
     steps:
       - name: Checkout sources
@@ -1422,18 +1423,27 @@ jobs:
             echo "additional_tag=" >> "$GITHUB_OUTPUT"
           fi
 
-          # On a release/hotfix branch (stability 'testing'), also tag with the
-          # deterministic target version (e.g. 26.10.5). promote-docker-to-ghcr
+          # On a release/hotfix branch or a testing bundle tag (stability 'testing'), also
+          # tag with the deterministic target version (e.g. 26.10.5). promote-docker-to-ghcr
           # pulls this exact tag on the eventual stable event — computed the same
           # way from the same version file, so no release_type reconstruction is
           # needed to find the candidate to promote. version_tag is only ever
           # applied by promote-docker-tag below, once docker-boot-test/
           # docker-config-wiring-test have validated this exact image — that's
           # the real gate before this candidate can be promoted to ghcr.io stable.
-          if [[ "$RAW_REF" =~ ^(release|hotfix)-[0-9]+\.[0-9]+-next$ ]]; then
+          if [[ "$RAW_REF" =~ ^(release|hotfix)-[0-9]+\.[0-9]+-next$ ||
+                "$RAW_REF" =~ ^testing-(cloud|onprem)-(release|hotfix)-[0-9]{8}-[0-9]{2}\.[0-9]{2}-[1-9][0-9]*$ ]]; then
             echo "version_tag=${MAJOR_VERSION}.${MINOR_VERSION}" >> "$GITHUB_OUTPUT"
           else
             echo "version_tag=" >> "$GITHUB_OUTPUT"
+          fi
+
+          # Testing bundle tag: also move the line tag (release-XX.YY-next / hotfix-XX.YY-next),
+          # so the latest validated image of the line is reachable whichever bundle built it.
+          if [[ "$RAW_REF" =~ ^testing-(cloud|onprem)-(release|hotfix)-[0-9]{8}-([0-9]{2}\.[0-9]{2})-[1-9][0-9]*$ ]]; then
+            echo "line_tag=${BASH_REMATCH[2]}-${BASH_REMATCH[3]}-next" >> "$GITHUB_OUTPUT"
+          else
+            echo "line_tag=" >> "$GITHUB_OUTPUT"
           fi
         shell: bash
 
@@ -1827,7 +1837,8 @@ jobs:
   promote-docker-tag:
     # Handles both mutually-exclusive cases produced by "Compute Docker tag":
     # the develop floating tag (additional_tag) and the deterministic
-    # release/hotfix version tag (version_tag) — one job, one mechanism,
+    # release/hotfix version tag (version_tag), plus the testing line tag
+    # (line_tag, set with version_tag) — one job, one mechanism,
     # instead of two near-identical jobs. Only reached after
     # docker-boot-test/docker-config-wiring-test have both passed for this
     # exact image — promote-docker-to-ghcr looks up version_tag on the
@@ -1864,12 +1875,49 @@ jobs:
         env:
           IMAGE_BASE: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/${{ matrix.component }}-${{ matrix.operating_system }}
           SOURCE_TAG: ${{ needs.dockerize-trapd-image.outputs.image_tag }}
-          TARGET_TAG: ${{ needs.dockerize-trapd-image.outputs.additional_tag || needs.dockerize-trapd-image.outputs.version_tag }}
+          TARGET_TAGS: ${{ needs.dockerize-trapd-image.outputs.additional_tag }} ${{ needs.dockerize-trapd-image.outputs.version_tag }} ${{ needs.dockerize-trapd-image.outputs.line_tag }}
         run: |
-          docker buildx imagetools create \
-            --tag "$IMAGE_BASE:$TARGET_TAG" \
-            "$IMAGE_BASE:$SOURCE_TAG"
+          read -r -a tags <<< "$TARGET_TAGS"
+          args=()
+          for tag in "${tags[@]}"; do
+            args+=(--tag "$IMAGE_BASE:$tag")
+          done
+          docker buildx imagetools create "${args[@]}" "$IMAGE_BASE:$SOURCE_TAG"
         shell: bash
+
+      # Read by release-bundle-status: the bundle records the image the stable promotion will copy.
+      # An image is not a delivery: a failure here only leaves the image out of the bundle status.
+      - name: Record the validated image for the bundle status
+        id: record-image
+        continue-on-error: true
+        if: startsWith(github.ref, 'refs/tags/testing-') && needs.dockerize-trapd-image.outputs.version_tag != ''
+        env:
+          IMAGE_BASE: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/${{ matrix.component }}-${{ matrix.operating_system }}
+          IMAGE_NAME: ${{ matrix.component }}-${{ matrix.operating_system }}
+          IMAGE_TAG: ${{ needs.dockerize-trapd-image.outputs.image_tag }}
+          VERSION_TAG: ${{ needs.dockerize-trapd-image.outputs.version_tag }}
+        run: |
+          digest=$(docker buildx imagetools inspect "$IMAGE_BASE:$IMAGE_TAG" --format '{{json .Manifest}}' | jq -r '.digest // ""')
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::No index digest for $IMAGE_BASE:$IMAGE_TAG"
+            exit 1
+          fi
+          jq -n --arg name "$IMAGE_NAME" --arg version "$VERSION_TAG" --arg tag "$IMAGE_TAG" \
+            --arg digest "$digest" --arg repository "$IMAGE_BASE" \
+            '{name: $name, version: $version, tag: $tag, digest: $digest, repository: $repository}' \
+            > docker-image-manifest.json
+          cat docker-image-manifest.json
+        shell: bash
+
+      - name: Upload the image manifest
+        if: steps.record-image.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: docker-image-manifest-${{ matrix.component }}-${{ matrix.operating_system }}
+          path: docker-image-manifest.json
+          retention-days: 7
+          overwrite: true
 
   deliver-sources:
     runs-on: centreon-ubuntu-26.04-slim
@@ -2249,3 +2297,41 @@ jobs:
         run: |
           echo "::warning::Pulp delivery of ${{ matrix.component }}-${{ matrix.operating_system }} failed (promote: ${{ steps.promote-pulp.outcome }}, SBOM attestation: ${{ steps.attest-sbom.outcome }}). ghcr.io delivery is unaffected."
         shell: bash
+
+  # Reports this run's delivery to its testing bundle: runs on testing-* tags only.
+  release-bundle-status:
+    # promote-docker-tag is only waited for: its image manifests are read, its result is not a delivery
+    needs: [get-environment, deliver-pulp, promote-docker-tag]
+    if: |
+      always() &&
+      startsWith(github.ref, 'refs/tags/testing-') &&
+      needs.get-environment.outputs.stability == 'testing'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Flag a cancelled run
+        id: run_cancelled
+        if: cancelled()
+        run: echo "value=true" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+      - name: Checkout sources
+        if: always()
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/release-bundle-status
+
+      - name: Report the delivery state to the bundle status
+        if: always()
+        uses: ./.github/actions/release-bundle-status
+        with:
+          role_arn: ${{ secrets.RELEASE_ORCHESTRATOR_BUNDLE_ROLE_ARN }}
+          component: centreon-web
+          bundle: ${{ needs.get-environment.outputs.testing_tag }}
+          bundle_path: ${{ needs.get-environment.outputs.testing_bundle_path }}
+          needs: ${{ toJSON(needs) }}
+          expected_jobs: deliver-pulp
+          run_cancelled: ${{ steps.run_cancelled.outputs.value || 'false' }}
