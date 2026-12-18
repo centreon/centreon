@@ -45,11 +45,13 @@ final readonly class ServiceGroupRulesLinker
     }
 
     /**
-     * The group leaves every dataset and the service group filters of the rules it is no longer given to, then joins,
-     * for each rule, the service group filter of the rule's highest dataset holding one with no filter under it, or a
-     * new dataset of its own. A filter with a filter under it is never joined: its dataset may store only the links of
-     * the level under it (a service group filter narrowed to services), and a link of the group would then grant all
-     * its services, beyond what the rule reads. A filter granting every service group is never changed.
+     * The group leaves the datasets and the service group filters of the rules it is no longer given to, then joins,
+     * for each rule that does not already give it, the service group filter of the rule's highest dataset holding one
+     * with no filter under it, or a new dataset of its own. A rule already giving the group, through a filter listing
+     * it or granting every service group, is left as stored: the change does not touch it. A filter with a filter
+     * under it is never joined: its dataset may store only the links of the level under it (a service group filter
+     * narrowed to services), and a link of the group would then grant all its services, beyond what the rule reads. A
+     * filter granting every service group is never changed.
      *
      * @param Collection<AccessGroupId> $ruleIds
      */
@@ -61,9 +63,9 @@ final readonly class ServiceGroupRulesLinker
 
         $ruleIds = $this->distinct($ruleIds);
 
-        $this->datasetRepository->unlinkServiceGroup($serviceGroupId);
+        $this->datasetRepository->unlinkServiceGroupExceptFromRules($serviceGroupId, new Collection(array_values($ruleIds), AccessGroupId::class));
         $this->leaveRulesExcept($serviceGroupId, $ruleIds);
-        $this->joinRules($serviceGroupId, $ruleIds);
+        $this->joinRules($serviceGroupId, $ruleIds, keepsTheRulesGivingIt: true);
     }
 
     /**
@@ -83,11 +85,15 @@ final readonly class ServiceGroupRulesLinker
 
     /**
      * @param array<int, AccessGroupId> $ruleIds by rule id
+     * @param bool $keepsTheRulesGivingIt whether a rule already giving the group is left as stored
      */
-    private function joinRules(ServiceGroupId $serviceGroupId, array $ruleIds): void
+    private function joinRules(ServiceGroupId $serviceGroupId, array $ruleIds, bool $keepsTheRulesGivingIt = false): void
     {
         foreach ($ruleIds as $ruleId) {
             $filters = array_values($this->datasetRepository->findFiltersByRule($ruleId)->toArray());
+            if ($keepsTheRulesGivingIt && self::givesTheGroup($serviceGroupId, $filters)) {
+                continue;
+            }
             $serviceGroupFilter = array_find(
                 $filters,
                 static fn (DatasetFilter $filter): bool => $filter->isOnServiceGroups() && ! self::hasFilterUnder($filter, $filters),
@@ -154,6 +160,21 @@ final readonly class ServiceGroupRulesLinker
                 $this->datasetRepository->deleteDataset($filter->datasetId);
             }
         }
+    }
+
+    /**
+     * Whether a service group filter with no filter under it lists the group or grants every service group.
+     *
+     * @param list<DatasetFilter> $filters the rule's filters
+     */
+    private static function givesTheGroup(ServiceGroupId $serviceGroupId, array $filters): bool
+    {
+        return array_any(
+            $filters,
+            static fn (DatasetFilter $filter): bool => $filter->isOnServiceGroups()
+                && ! self::hasFilterUnder($filter, $filters)
+                && ($filter->lists($serviceGroupId->value) || $filter->resourceIdsWith($serviceGroupId->value) === null),
+        );
     }
 
     /**

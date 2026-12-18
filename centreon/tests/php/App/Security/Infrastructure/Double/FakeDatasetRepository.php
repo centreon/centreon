@@ -81,6 +81,16 @@ final class FakeDatasetRepository implements DatasetRepository
         ));
     }
 
+    public function unlinkServiceGroupExceptFromRules(ServiceGroupId $serviceGroupId, Collection $keptRuleIds): void
+    {
+        $keptIds = array_map(static fn (AccessGroupId $id): int => $id->value, $keptRuleIds->toArray());
+        $this->serviceGroupLinks = array_values(array_filter(
+            $this->serviceGroupLinks,
+            fn (array $link): bool => $link[1] !== $serviceGroupId->value
+                || in_array($this->datasets[$link[0]]['ruleId'] ?? null, $keptIds, true),
+        ));
+    }
+
     public function findFiltersByRule(AccessGroupId $ruleId): Collection
     {
         $filters = array_filter($this->filters, static fn (array $filter): bool => $filter['ruleId'] === $ruleId->value);
@@ -108,7 +118,9 @@ final class FakeDatasetRepository implements DatasetRepository
 
     public function linkServiceGroup(DatasetId $datasetId, ServiceGroupId $serviceGroupId): void
     {
-        $this->serviceGroupLinks[] = [$datasetId->value, $serviceGroupId->value];
+        if (! in_array([$datasetId->value, $serviceGroupId->value], $this->serviceGroupLinks, true)) {
+            $this->serviceGroupLinks[] = [$datasetId->value, $serviceGroupId->value];
+        }
     }
 
     public function updateFilterResourceIds(DatasetFilterId $filterId, string $resourceIds): void

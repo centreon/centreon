@@ -712,8 +712,8 @@ final readonly class DbalResourceAccessRepository implements ResourceAccessRepos
         $qb = $this->connection->createQueryBuilder();
         $qb->select('DISTINCT ag.acl_group_id')
             ->from('acl_res_group_relations', 'argr')
-            ->innerJoin('argr', 'acl_groups', 'ag', "ag.acl_group_id = argr.acl_group_id AND ag.cloud_specific = 1 AND ag.acl_group_activate = '1'")
-            ->innerJoin('argr', 'acl_resources', 'res', "res.acl_res_id = argr.acl_res_id AND res.acl_res_activate = '1'")
+            ->innerJoin('argr', 'acl_groups', 'ag', 'ag.acl_group_id = argr.acl_group_id AND ag.cloud_specific = 1')
+            ->innerJoin('argr', 'acl_resources', 'res', 'res.acl_res_id = argr.acl_res_id')
             ->where("res.all_servicegroups = '1'")
             ->orderBy('ag.acl_group_id');
 
