@@ -369,7 +369,7 @@ abstract class PatchServiceCommandHandlerTestCase extends KernelTestCase
 
     protected function forceCloudPlatform(): void
     {
-        if ($this->handler !== null) {
+        if ($this->handler instanceof PatchServiceCommandHandler) {
             throw new \LogicException('forceCloudPlatform() must run before patch().');
         }
 
