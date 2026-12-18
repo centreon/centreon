@@ -169,9 +169,8 @@ final class PatchServiceGroupCommandHandlerTest extends TestCase
         self::assertTrue($this->eventBus->shouldNotHaveDispatched(ServiceGroupUpdated::class));
     }
 
-    public function testTheStatusAloneDisablesTheGroupWithThePollersItReachedEvenWhenAlreadyDisabled(): void
+    public function testTheStatusAloneDisablesTheGroupWithThePollersItReached(): void
     {
-        $this->repository->stored[12]->disable();
         $this->repository->pollerIdsToFlagIncludingDisabled[12] = [4];
 
         $this->handler()(new PatchServiceGroupCommand(new ServiceGroupId(12), TestActingUsers::unrestricted(), activated: false));
@@ -181,6 +180,29 @@ final class PatchServiceGroupCommandHandlerTest extends TestCase
         self::assertCount(1, $events);
         self::assertSame([4], $this->pollerIdValues($events[0]->pollerIds));
         self::assertTrue($this->eventBus->shouldNotHaveDispatched(ServiceGroupUpdated::class));
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function provideStatuses(): iterable
+    {
+        yield 'enabling an enabled group' => [true];
+
+        yield 'disabling a disabled group' => [false];
+    }
+
+    #[DataProvider('provideStatuses')]
+    public function testTheStatusAloneAlreadyStoredWritesAndFiresNothing(bool $activated): void
+    {
+        if (! $activated) {
+            $this->repository->stored[12]->disable();
+        }
+
+        $this->handler()(new PatchServiceGroupCommand(new ServiceGroupId(12), TestActingUsers::unrestricted(), activated: $activated));
+
+        self::assertSame([], $this->repository->updated);
+        $this->assertNothingFired();
     }
 
     public function testNothingToChangeWritesAndFiresNothing(): void

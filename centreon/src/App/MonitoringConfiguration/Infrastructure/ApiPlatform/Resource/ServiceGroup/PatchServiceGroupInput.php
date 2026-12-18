@@ -30,7 +30,6 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
 use App\MonitoringConfiguration\Infrastructure\Validator\AccessibleResourceAccessRules;
 use App\MonitoringConfiguration\Infrastructure\Validator\NoControlCharacters;
 use App\MonitoringConfiguration\Infrastructure\Validator\SelectableOrShownServices;
-use App\MonitoringConfiguration\Infrastructure\Validator\UniqueServiceGroupName;
 use App\MonitoringConfiguration\Infrastructure\Validator\ValidGeoCoordinates;
 use App\Shared\Infrastructure\Validator\Constraints\ExclusiveKeys;
 use App\Shared\Infrastructure\Validator\Constraints\IdList;
@@ -41,7 +40,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * A key left out stays untouched, null clears it; non-nullable keys carry {@see NotNullWhenProvided}.
  *
- * No `id` property: a missing group's 404 would become a 422.
+ * No `id` property: a missing group's 404 would become a 422. For the same reason, the name's uniqueness, which
+ * needs the group's identity, is checked by the handler only.
  */
 #[ExclusiveKeys([
     ['serviceIds', 'serviceIdsToAdd', 'serviceIdsToRemove'],
@@ -70,7 +70,6 @@ final readonly class PatchServiceGroupInput
             new Assert\NotBlank(allowNull: true, normalizer: 'trim'),
             new Assert\Length(max: ServiceGroupName::MAX_LENGTH, normalizer: 'trim'),
             new NoControlCharacters(),
-            new UniqueServiceGroupName(ignoresTheRouteGroup: true),
         ])]
         public ?string $name = null,
 
@@ -99,7 +98,7 @@ final readonly class PatchServiceGroupInput
         #[Assert\Sequentially([new IdList(), new SelectableOrShownServices()])]
         public array $serviceIds = [],
 
-        #[ApiProperty(description: 'Each new service is linked on the lowest host the user can see it on.')]
+        #[ApiProperty(description: 'Each new service is linked with its host.')]
         #[Assert\Sequentially([new IdList(), new SelectableOrShownServices()])]
         public array $serviceIdsToAdd = [],
 

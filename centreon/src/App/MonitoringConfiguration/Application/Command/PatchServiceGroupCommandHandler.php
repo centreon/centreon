@@ -60,8 +60,8 @@ final readonly class PatchServiceGroupCommandHandler
     }
 
     /**
-     * A change of the status alone enables or disables the group; any other change updates it, even to the same
-     * values. A command changing nothing writes and fires nothing.
+     * A change of the status alone enables or disables the group, and only when the status differs from the stored
+     * one; any other change updates it, even to the same values. A command changing nothing writes and fires nothing.
      */
     public function __invoke(PatchServiceGroupCommand $command): void
     {
@@ -94,7 +94,7 @@ final readonly class PatchServiceGroupCommandHandler
             || $ruleIds instanceof Collection;
 
         if (! $changesOtherThanStatus) {
-            if (is_bool($command->activated)) {
+            if (is_bool($command->activated) && $command->activated !== $serviceGroup->isActivated) {
                 $this->changeStatus($serviceGroup, $command->activated, $command);
             }
 

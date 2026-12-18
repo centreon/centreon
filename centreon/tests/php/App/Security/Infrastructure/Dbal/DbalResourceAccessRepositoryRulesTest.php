@@ -129,6 +129,22 @@ final class DbalResourceAccessRepositoryRulesTest extends KernelTestCase
         );
     }
 
+    public function testTheRuleIdsOfAServiceGroupIncludeARuleGrantingAllServiceGroupsBeforeItsRelationRow(): void
+    {
+        $serviceGroupId = $this->insertServiceGroup();
+        $allGroupsRuleId = $this->insertRule("all-groups-{$this->tag}");
+        $onPremiseGroupId = $this->insertRule("on-premise-{$this->tag}", cloudSpecific: false);
+
+        // a dataset granting all service groups has no relation row, only the flag
+        $this->insertDataset($allGroupsRuleId, allServiceGroups: true);
+        $this->insertDataset($onPremiseGroupId, allServiceGroups: true);
+        $this->linkToServiceGroup($this->insertDataset($this->insertRule("other-{$this->tag}")), $this->insertServiceGroup());
+
+        $ids = $this->repository->findRuleIdsByServiceGroup(new ServiceGroupId($serviceGroupId));
+
+        self::assertSame([$allGroupsRuleId], array_map(static fn (AccessGroupId $id): int => $id->value, $ids->toArray()));
+    }
+
     public function testTheUserIsAMemberOfTheRulesListingThemOrOneOfTheirContactGroups(): void
     {
         $userId = $this->insertContact();

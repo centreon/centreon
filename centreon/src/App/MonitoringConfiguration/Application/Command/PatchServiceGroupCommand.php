@@ -41,7 +41,7 @@ final readonly class PatchServiceGroupCommand
 {
     /**
      * @param ActingUser $actor whose scope bounds the group and the services
-     * @param NoValue|ListChange<ServiceId> $serviceIds each given on the lowest host the actor sees it on
+     * @param NoValue|ListChange<ServiceId> $serviceIds each given with its host
      * @param NoValue|ListChange<ServiceTemplatePair> $serviceTemplates
      * @param NoValue|ListChange<AccessGroupId> $resourceAccessRuleIds read on a Cloud platform only
      * @param bool $mayGiveEveryResourceAccessRule whether the actor may give any rule, not only the ones they are a member of
