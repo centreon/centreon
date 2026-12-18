@@ -42,6 +42,12 @@ final class FakeDatasetRepository implements DatasetRepository
     /** @var list<array{int, int}> (dataset id, service group id) pairs, in insertion order */
     public array $serviceGroupLinks = [];
 
+    /**
+     * @var array<int, ?string> filter id => the resource ids findServiceGroupFilters() reads instead of the stored ones,
+     *                          as an unlocked read from a snapshot older than a concurrent commit would
+     */
+    public array $snapshotResourceIds = [];
+
     /** How many times findServiceGroupFilters() was called */
     public int $serviceGroupFilterReads = 0;
 
@@ -90,6 +96,11 @@ final class FakeDatasetRepository implements DatasetRepository
     {
         ++$this->serviceGroupFilterReads;
         $filters = array_filter($this->filters, static fn (array $filter): bool => $filter['type'] === DatasetFilter::SERVICE_GROUP_TYPE);
+        foreach ($this->snapshotResourceIds as $filterId => $resourceIds) {
+            if (isset($filters[$filterId])) {
+                $filters[$filterId]['resourceIds'] = $resourceIds;
+            }
+        }
         ksort($filters);
 
         return $this->toFilters($filters);

@@ -145,20 +145,25 @@ final class DbalResourceAccessRepositoryRulesTest extends KernelTestCase
         self::assertSame([$allGroupsRuleId], array_map(static fn (AccessGroupId $id): int => $id->value, $ids->toArray()));
     }
 
-    public function testTheRulesGrantingAllServiceGroupsAreTheCloudRulesOfADatasetCarryingTheFlag(): void
+    public function testTheRulesGrantingAllServiceGroupsAreTheActiveCloudRulesOfAnActiveDatasetCarryingTheFlag(): void
     {
         $allGroupsRuleId = $this->insertRule("all-groups-{$this->tag}");
+        $inactiveRuleId = $this->insertRule("inactive-{$this->tag}", activated: false);
+        $inactiveDatasetRuleId = $this->insertRule("inactive-dataset-{$this->tag}");
         $onPremiseGroupId = $this->insertRule("on-premise-{$this->tag}", cloudSpecific: false);
         $listingRuleId = $this->insertRule("listing-{$this->tag}");
         $this->insertDataset($allGroupsRuleId, allServiceGroups: true);
+        $this->insertDataset($inactiveRuleId, allServiceGroups: true);
+        $this->insertDataset($inactiveDatasetRuleId, allServiceGroups: true, activated: false);
         $this->insertDataset($onPremiseGroupId, allServiceGroups: true);
         $this->linkToServiceGroup($this->insertDataset($listingRuleId), $this->insertServiceGroup());
 
         $ids = array_map(static fn (AccessGroupId $id): int => $id->value, $this->repository->findRuleIdsGrantingAllServiceGroups()->toArray());
 
         self::assertContains($allGroupsRuleId, $ids);
-        self::assertNotContains($onPremiseGroupId, $ids);
-        self::assertNotContains($listingRuleId, $ids);
+        foreach ([$inactiveRuleId, $inactiveDatasetRuleId, $onPremiseGroupId, $listingRuleId] as $id) {
+            self::assertNotContains($id, $ids);
+        }
     }
 
     public function testTheUserIsAMemberOfTheRulesListingThemOrOneOfTheirContactGroups(): void
@@ -270,13 +275,13 @@ final class DbalResourceAccessRepositoryRulesTest extends KernelTestCase
         return (int) $this->connection->lastInsertId();
     }
 
-    private function insertDataset(int $ruleId, bool $allServiceGroups = false): int
+    private function insertDataset(int $ruleId, bool $allServiceGroups = false, bool $activated = true): int
     {
         $name = 'dataset-' . Uuid::v4()->toRfc4122();
         $this->connection->insert('acl_resources', [
             'acl_res_name' => $name,
             'acl_res_alias' => $name,
-            'acl_res_activate' => '1',
+            'acl_res_activate' => $activated ? '1' : '0',
             'cloud_specific' => 1,
             'all_servicegroups' => $allServiceGroups ? '1' : '0',
         ]);
