@@ -44,6 +44,12 @@ use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface
 
 final class TokenAuthenticator extends AbstractAuthenticator implements AuthenticationEntryPointInterface
 {
+    /**
+     * Set on the security token of a request authenticated by its X-AUTH-TOKEN header: a direct API call, as
+     * opposed to one of the web interface, which uses its session.
+     */
+    public const API_TOKEN_ATTRIBUTE = 'authenticated_by_api_token';
+
     public function __construct(
         private readonly CredentialRepository $credentialRepository,
         private readonly TokenRepository $tokenRepository,
@@ -65,6 +71,14 @@ final class TokenAuthenticator extends AbstractAuthenticator implements Authenti
         return new SelfValidatingPassport(
             new UserBadge($token, $this->getCredentialUser(...)),
         );
+    }
+
+    public function createToken(Passport $passport, string $firewallName): TokenInterface
+    {
+        $token = parent::createToken($passport, $firewallName);
+        $token->setAttribute(self::API_TOKEN_ATTRIBUTE, true);
+
+        return $token;
     }
 
     public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): null

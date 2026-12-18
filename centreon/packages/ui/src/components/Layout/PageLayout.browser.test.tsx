@@ -112,3 +112,32 @@ describe('Page layout', () => {
     );
   });
 });
+
+describe('Page header with an inline description', () => {
+  it('centres the description on the title', async () => {
+    render(
+      <PageHeader>
+        <PageHeader.Main>
+          <PageHeader.Title
+            description="Description"
+            descriptionPosition="inline"
+            title="Title"
+          />
+        </PageHeader.Main>
+      </PageHeader>
+    );
+
+    const middle = (element: HTMLElement): number => {
+      const { bottom, top } = element.getBoundingClientRect();
+
+      return (top + bottom) / 2;
+    };
+    const title = await screen.findByRole('heading', {
+      name: 'page header title'
+    });
+    const description = screen.getByLabelText('page header description');
+
+    // Off by less than 2 px: a pixel of rounding is not a misalignment.
+    expect(Math.abs(middle(title) - middle(description))).toBeLessThan(2);
+  });
+});

@@ -442,6 +442,46 @@ describe('Listing', () => {
     expectResponsiveListing();
   });
 
+  it('centres the content and the header of a column aligned to the centre', async () => {
+    render(
+      <div style={{ height: '100vh' }}>
+        <Listing
+          columns={[
+            {
+              Component: CheckboxColumn,
+              horizontalAlign: 'center',
+              id: 'toggle',
+              label: 'Toggle',
+              type: ColumnType.component,
+              width: '300px'
+            }
+          ]}
+          currentPage={1}
+          limit={10}
+          rows={[{ id: 0, name: 'E0' }]}
+          totalRows={1}
+        />
+      </div>
+    );
+
+    const centre = (element: Element): number => {
+      const { left, right } = element.getBoundingClientRect();
+
+      return (left + right) / 2;
+    };
+    const column = (await screen.findByText('Toggle')).closest(
+      '.MuiTableCell-root'
+    ) as Element;
+
+    // Off by less than 2 px: a pixel of rounding is not a misalignment.
+    expect(
+      Math.abs(centre(screen.getByLabelText('Toggle E0')) - centre(column))
+    ).toBeLessThan(2);
+    expect(
+      Math.abs(centre(screen.getByText('Toggle')) - centre(column))
+    ).toBeLessThan(2);
+  });
+
   it('toggles a checkbox in a clickable column without clicking the row', async () => {
     const onRowClick = rs.fn();
 

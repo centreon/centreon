@@ -59,7 +59,13 @@ const DataCell = ({
 
   const cellByColumnType = {
     [ColumnType.string]: (): JSX.Element => {
-      const { getFormattedString, isTruncated, getColSpan, align } = column;
+      const {
+        getFormattedString,
+        isTruncated,
+        getColSpan,
+        align,
+        horizontalAlign
+      } = column;
 
       const colSpan = getColSpan?.(isRowSelected);
 
@@ -84,7 +90,8 @@ const DataCell = ({
           listingVariant={listingVariant}
           style={{
             alignItems: align,
-            gridColumn
+            gridColumn,
+            justifyContent: horizontalAlign
           }}
           {...commonCellProps}
         >
@@ -96,7 +103,7 @@ const DataCell = ({
       );
     },
     [ColumnType.component]: (): JSX.Element | null => {
-      const { getHiddenCondition, clickable, align } = column;
+      const { getHiddenCondition, clickable, align, horizontalAlign } = column;
       const Component = column.Component as (
         props: ComponentColumnProps
       ) => JSX.Element;
@@ -132,7 +139,8 @@ const DataCell = ({
             e.stopPropagation();
           }}
           style={{
-            alignItems: align
+            alignItems: align,
+            justifyContent: horizontalAlign
           }}
           {...commonCellProps}
         >

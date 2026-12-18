@@ -165,6 +165,11 @@ tags:
   -
     name: ServiceGroup
     description: "Resource 'ServiceGroup' operations."
+  -
+    name: Comment
+    description: |-
+      The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the request answers
+      202 once the engines are asked, and the change shows in the listing once the broker has stored it.
 security:
   -
     Token: []
@@ -7691,6 +7696,300 @@ paths:
           name: id
           in: path
           description: 'ServiceGroup identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+  /api/monitoring/comments:
+    get:
+      operationId: api_monitoringcomments_get_collection
+      tags:
+        - Comment
+      responses:
+        '400':
+          description: 'Invalid filter, sort or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list comments. With an API token, the contact also needs the "Reach API Realtime" right.'
+        '200':
+          description: 'Comment collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'Comment.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/Comment.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Comment'
+      summary: 'List the active comments'
+      description: 'Only the comments on the hosts and services the user may see are listed. Default sort: most recent first.'
+      parameters:
+        -
+          name: search
+          in: query
+          description: 'Plain text: keeps the comments whose host name, service name, author or text contains it'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'host_name[lk]'
+          in: query
+          description: 'Keeps the comments whose host name contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'service_name[lk]'
+          in: query
+          description: 'Keeps the comments whose service name contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'author[lk]'
+          in: query
+          description: 'Keeps the comments whose author contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'text[lk]'
+          in: query
+          description: 'Keeps the comments whose text contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: type
+          in: query
+          description: 'Keeps the comments on hosts or on services'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - host
+              - service
+          style: form
+          explode: true
+        -
+          name: persistent
+          in: query
+          description: 'Keeps the persistent (true) or the non-persistent (false) comments'
+          required: false
+          deprecated: false
+          schema:
+            type: boolean
+          style: form
+          explode: true
+        -
+          name: 'sort[entry_time]'
+          in: query
+          description: 'Sort by entry time'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[host_name]'
+          in: query
+          description: 'Sort by host name'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[service_name]'
+          in: query
+          description: 'Sort by service name'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[author]'
+          in: query
+          description: 'Sort by author'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+    post:
+      operationId: api_monitoringcomments_post
+      tags:
+        - Comment
+      responses:
+        '202':
+          description: 'The engines were asked to add the comments'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to add comments, or to comment these resources. With an API token, the contact also needs the "Reach API Realtime" right.'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '503':
+          description: 'The commands could not be handed to the engines'
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Add a comment to hosts and services'
+      description: 'The same comment is added to every resource, or to none when one of them is unknown or not accessible.'
+      parameters: []
+      requestBody:
+        description: 'The new Comment resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/Comment.AddCommentsInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Comment.AddCommentsInput'
+        required: true
+  '/api/monitoring/comments/{id}':
+    get:
+      operationId: api_monitoringcomments_id_get
+      tags:
+        - Comment
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view comments. With an API token, the contact also needs the "Reach API Realtime" right.'
+        '404':
+          description: 'Comment not found'
+        '200':
+          description: 'Comment resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Comment.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+      summary: 'Get an active comment'
+      description: 'Get an active comment'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'Comment identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    delete:
+      operationId: api_monitoringcomments_id_delete
+      tags:
+        - Comment
+      responses:
+        '202':
+          description: 'The engine was asked to delete the comment'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to delete comments, or this comment. With an API token, the contact also needs the "Reach API Realtime" right.'
+        '404':
+          description: 'Comment not found'
+        '503':
+          description: 'The command could not be handed to the engine'
+      summary: 'Delete an active comment'
+      description: 'Delete an active comment'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'Comment identifier'
           required: true
           deprecated: false
           schema:
@@ -17877,6 +18176,152 @@ components:
             - integer
             - 'null'
         service_template_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+    Comment:
+      type: object
+      description: |-
+        The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the request answers
+        202 once the engines are asked, and the change shows in the listing once the broker has stored it.
+      properties:
+        id:
+          type: integer
+        resource_type:
+          type: string
+        host:
+          $ref: '#/components/schemas/CommentHostOutput'
+        service:
+          anyOf:
+            -
+              $ref: '#/components/schemas/CommentServiceOutput'
+            -
+              type: 'null'
+        author:
+          type:
+            - string
+            - 'null'
+        text:
+          description: 'as stored: render it as plain text, never as HTML'
+          type:
+            - string
+            - 'null'
+        entry_time:
+          type: string
+          format: date-time
+        persistent:
+          type: boolean
+        entry_type:
+          description: 'what wrote the comment'
+          type:
+            - string
+            - 'null'
+    Comment.AddCommentsInput:
+      type: object
+      description: |-
+        The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the request answers
+        202 once the engines are asked, and the change shows in the listing once the broker has stored it.
+      properties:
+        resources:
+          minItems: 1
+          maxItems: 500
+          type: array
+          items:
+            $ref: '#/components/schemas/CommentTargetInput'
+        text:
+          maxLength: 4096
+          type: string
+        persistent:
+          type: boolean
+      required:
+        - text
+    Comment.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            resource_type:
+              type: string
+            host:
+              $ref: '#/components/schemas/CommentHostOutput.jsonld'
+            service:
+              anyOf:
+                -
+                  $ref: '#/components/schemas/CommentServiceOutput.jsonld'
+                -
+                  type: 'null'
+            author:
+              type:
+                - string
+                - 'null'
+            text:
+              description: 'as stored: render it as plain text, never as HTML'
+              type:
+                - string
+                - 'null'
+            entry_time:
+              type: string
+              format: date-time
+            persistent:
+              type: boolean
+            entry_type:
+              description: 'what wrote the comment'
+              type:
+                - string
+                - 'null'
+      description: |-
+        The comments the engines hold on hosts and services. Adding and deleting are asynchronous: the request answers
+        202 once the engines are asked, and the change shows in the listing once the broker has stored it.
+    CommentHostOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    CommentHostOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    CommentServiceOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          description: "the name users know the service by: a meta service's name, not its `meta_<id>` description"
+          type: string
+        description:
+          type: string
+    CommentServiceOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          description: "the name users know the service by: a meta service's name, not its `meta_<id>` description"
+          type: string
+        description:
+          type: string
+    CommentTargetInput:
+      type: object
+      required:
+        - host_id
+      properties:
+        host_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type: integer
+        service_id:
           minimum: 0
           exclusiveMinimum: 0
           type:

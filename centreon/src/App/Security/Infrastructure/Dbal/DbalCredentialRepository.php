@@ -40,6 +40,7 @@ use Webmozart\Assert\Assert;
  *   c_alias: non-empty-string,
  *   c_admin: string,
  *   c_active: string,
+ *   c_reach_api_rt: int|string|null,
  *   is_cloud_admin: bool,
  *   topology_permissions: array<string>,
  *   action_rules: array<string>
@@ -74,7 +75,7 @@ final readonly class DbalCredentialRepository extends DbalRepository implements 
     {
         $qb = $this->connection->createQueryBuilder();
 
-        $qb->select('c.contact_id AS c_id', 'c.contact_alias AS c_alias', 'c.contact_admin AS c_admin', 'c.contact_activate AS c_active')
+        $qb->select('c.contact_id AS c_id', 'c.contact_alias AS c_alias', 'c.contact_admin AS c_admin', 'c.contact_activate AS c_active', 'c.reach_api_rt AS c_reach_api_rt')
             ->from(self::TABLE_NAME, 'c')
             ->join('c', 'security_authentication_tokens', 'sat', 'c.contact_id = sat.user_id')
             ->join('sat', 'security_token', 'st', 'sat.provider_token_id = st.id')
@@ -86,7 +87,7 @@ final readonly class DbalCredentialRepository extends DbalRepository implements 
             ->setParameter('token', $token)
             ->setMaxResults(1);
 
-        /** @var array{c_id: int, c_alias: string, c_admin: string, c_active: string}|false $row */
+        /** @var array{c_id: int, c_alias: string, c_admin: string, c_active: string, c_reach_api_rt: int|string|null}|false $row */
         $row = $qb->executeQuery()->fetchAssociative();
         if ($row === false) {
             throw new CredentialNotFoundException(['token' => $token]);
@@ -99,14 +100,14 @@ final readonly class DbalCredentialRepository extends DbalRepository implements 
     {
         $qb = $this->connection->createQueryBuilder();
 
-        $qb->select('c.contact_id AS c_id', 'c.contact_alias AS c_alias', 'c.contact_admin AS c_admin', 'c.contact_activate AS c_active')
+        $qb->select('c.contact_id AS c_id', 'c.contact_alias AS c_alias', 'c.contact_admin AS c_admin', 'c.contact_activate AS c_active', 'c.reach_api_rt AS c_reach_api_rt')
             ->from(self::TABLE_NAME, 'c')
             ->join('c', 'session', 's', 'c.contact_id = s.user_id')
             ->where('s.session_id = :sessionId')
             ->setParameter('sessionId', $sessionId)
             ->setMaxResults(1);
 
-        /** @var array{c_id: int, c_alias: string, c_admin: string, c_active: string}|false $row */
+        /** @var array{c_id: int, c_alias: string, c_admin: string, c_active: string, c_reach_api_rt: int|string|null}|false $row */
         $row = $qb->executeQuery()->fetchAssociative();
         if ($row === false) {
             throw new CredentialNotFoundException(['sessionId' => $sessionId]);
@@ -119,13 +120,13 @@ final readonly class DbalCredentialRepository extends DbalRepository implements 
     {
         $qb = $this->connection->createQueryBuilder();
 
-        $qb->select('c.contact_id AS c_id', 'c.contact_alias AS c_alias', 'c.contact_admin AS c_admin', 'c.contact_activate AS c_active')
+        $qb->select('c.contact_id AS c_id', 'c.contact_alias AS c_alias', 'c.contact_admin AS c_admin', 'c.contact_activate AS c_active', 'c.reach_api_rt AS c_reach_api_rt')
             ->from(self::TABLE_NAME, 'c')
             ->where('c.contact_alias = :username')
             ->setParameter('username', $username)
             ->setMaxResults(1);
 
-        /** @var array{c_id: int, c_alias: string, c_admin: string, c_active: string}|false $row */
+        /** @var array{c_id: int, c_alias: string, c_admin: string, c_active: string, c_reach_api_rt: int|string|null}|false $row */
         $row = $qb->executeQuery()->fetchAssociative();
 
         if ($row === false) {
@@ -136,7 +137,7 @@ final readonly class DbalCredentialRepository extends DbalRepository implements 
     }
 
     /**
-     * @param array{c_id: int, c_alias: string, c_admin: string, c_active: string} $row
+     * @param array{c_id: int, c_alias: string, c_admin: string, c_active: string, c_reach_api_rt: int|string|null} $row
      */
     private function createCredential(array $row): Credential
     {

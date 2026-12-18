@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Security\Infrastructure\Dbal;
 
 use App\ActivityLogging\Domain\Security\ActivityLogPermissionEnum;
+use App\Monitoring\Domain\Security\CommentPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostSeverityPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum;
@@ -31,6 +32,7 @@ use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\Permission;
+use App\Security\Domain\Security\ApiAccessPermissionEnum;
 use App\Security\Infrastructure\Dbal\CredentialTransformer;
 use App\Security\Infrastructure\Dbal\DbalCredentialRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -192,6 +194,61 @@ final class CredentialTransformerTest extends TestCase
         ];
     }
 
+    #[DataProvider('commentsTopologyProvider')]
+    public function testCommentsTopologyGrantsCommentPermissions(
+        string $topology,
+        CommentPermissionEnum $expectedPermission,
+        CommentPermissionEnum $notExpectedPermission,
+    ): void {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, topologyPermissions: [$topology]);
+
+        self::assertTrue($credential->isPermissionGranted(new Permission($expectedPermission->value)));
+        self::assertFalse($credential->isPermissionGranted(new Permission($notExpectedPermission->value)));
+    }
+
+    /**
+     * @return iterable<string, array{string, CommentPermissionEnum, CommentPermissionEnum}>
+     */
+    public static function commentsTopologyProvider(): iterable
+    {
+        yield 'read' => [
+            'ROLE_MONITORING_DOWNTIMES_COMMENTS_R',
+            CommentPermissionEnum::CanRead,
+            CommentPermissionEnum::CanReadAndWrite,
+        ];
+
+        yield 'read/write' => [
+            'ROLE_MONITORING_DOWNTIMES_COMMENTS_RW',
+            CommentPermissionEnum::CanReadAndWrite,
+            CommentPermissionEnum::CanRead,
+        ];
+    }
+
+    /**
+     * The legacy comment action rules grant the right to comment each kind of resource.
+     */
+    #[DataProvider('commentActionRuleProvider')]
+    public function testCommentActionRulesGrantTheRightOfTheirKindOfResource(
+        string $actionRule,
+        CommentPermissionEnum $expectedPermission,
+        CommentPermissionEnum $notExpectedPermission,
+    ): void {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, actionRules: [$actionRule]);
+
+        self::assertTrue($credential->isPermissionGranted(new Permission($expectedPermission->value)));
+        self::assertFalse($credential->isPermissionGranted(new Permission($notExpectedPermission->value)));
+    }
+
+    /**
+     * @return iterable<string, array{string, CommentPermissionEnum, CommentPermissionEnum}>
+     */
+    public static function commentActionRuleProvider(): iterable
+    {
+        yield 'hosts' => ['host_comment', CommentPermissionEnum::CanCommentHosts, CommentPermissionEnum::CanCommentServices];
+
+        yield 'services' => ['service_comment', CommentPermissionEnum::CanCommentServices, CommentPermissionEnum::CanCommentHosts];
+    }
+
     public function testResourceAccessManagementReadWriteTopologyGrantsTheRulePermission(): void
     {
         $granted = $this->transform(
@@ -206,6 +263,28 @@ final class CredentialTransformerTest extends TestCase
         self::assertFalse($notGranted->isPermissionGranted($permission));
     }
 
+    /**
+     * @return iterable<string, array{int|string|null, bool}>
+     */
+    public static function reachApiRealtimeProvider(): iterable
+    {
+        yield 'granted' => [1, true];
+
+        yield 'granted, read as a string' => ['1', true];
+
+        yield 'not granted' => [0, false];
+
+        yield 'never set' => [null, false];
+    }
+
+    #[DataProvider('reachApiRealtimeProvider')]
+    public function testTheReachApiRealtimeRightIsMappedToAPermission(int|string|null $reachApiRealtime, bool $expected): void
+    {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, reachApiRealtime: $reachApiRealtime);
+
+        self::assertSame($expected, $credential->isPermissionGranted(new Permission(ApiAccessPermissionEnum::CanReachRealtimeApi->value)));
+    }
+
     public function testIdentityIsMapped(): void
     {
         $credential = $this->transform(contactAdmin: false, isCloudAdmin: false);
@@ -217,18 +296,25 @@ final class CredentialTransformerTest extends TestCase
 
     /**
      * @param list<string> $topologyPermissions
+     * @param list<string> $actionRules
      */
-    private function transform(bool $contactAdmin, bool $isCloudAdmin, array $topologyPermissions = []): Credential
-    {
+    private function transform(
+        bool $contactAdmin,
+        bool $isCloudAdmin,
+        array $topologyPermissions = [],
+        array $actionRules = [],
+        int|string|null $reachApiRealtime = 0,
+    ): Credential {
         /** @var RowTypeAlias $row */
         $row = [
             'c_id' => 42,
             'c_alias' => 'jdoe',
             'c_admin' => $contactAdmin ? '1' : '0',
             'c_active' => '1',
+            'c_reach_api_rt' => $reachApiRealtime,
             'is_cloud_admin' => $isCloudAdmin,
             'topology_permissions' => $topologyPermissions,
-            'action_rules' => [],
+            'action_rules' => $actionRules,
         ];
 
         return (new CredentialTransformer())->transform($row);

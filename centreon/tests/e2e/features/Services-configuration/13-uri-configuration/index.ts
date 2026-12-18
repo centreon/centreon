@@ -179,10 +179,13 @@ When('the user clicks on the link in the "status information"', () => {
 });
 
 Then('a new tab is open to the link', () => {
-  cy.getIframeBody()
-    .find('a.linkified')
-    .then(($link) => {
-      // Get the href of the link in the 'Status information' field
+  cy.url().then((url) => {
+    // The comments page is a React page: its link is in the page, not in a legacy iframe.
+    const linkElement = url.includes('/monitoring/comments')
+      ? cy.contains('a', link)
+      : cy.getIframeBody().find('a.linkified');
+
+    linkElement.then(($link) => {
       const linkUrl = $link.prop('href');
       // Check that the href includes the already setted link
       expect(linkUrl).to.include(link);
@@ -191,6 +194,7 @@ Then('a new tab is open to the link', () => {
       // Check that tab is opened
       cy.url().should('include', linkUrl);
     });
+  });
 });
 
 When('the user visits "Monitoring > Status Details > Services"', () => {
@@ -211,51 +215,50 @@ When('the user adds a comment to a configured passive service', () => {
     '#main-content',
     'a:contains("Add a comment for this service")'
   );
-  // Click on the 'Add a comment for this service' option
-  cy.getIframeBody().contains('a', 'Add a comment for this service').click();
-  cy.wait('@getTimeZone');
-  // Wait for the 'Comments' field to be visible in the DOM
-  cy.waitForElementInIframe('#main-content', 'textarea[name="comment"]');
-  // Type a value in the 'Comments' textarea
-  cy.getIframeBody().find('textarea[name="comment"]').type(link);
-  // Click on the 'Save' button
-  cy.getIframeBody().find('input[name="submitA"]').click();
-  cy.wait('@getTimeZone');
+  // The option opens the comments page with the add form on the service. It
+  // targets the top window, which Cypress cannot navigate from the legacy
+  // iframe: its address is followed instead.
+  cy.getIframeBody()
+    .contains('a', 'Add a comment for this service')
+    .invoke('attr', 'href')
+    .then((href) => {
+      expect(href).to.include('monitoring/comments?mode=add');
+      expect(href).to.match(/host_id=\d+&service_id=\d+/);
+      cy.visit(`/centreon/${String(href).replace(/^\.\//, '')}`);
+    });
+  cy.url().should('include', '/centreon/monitoring/comments');
+  cy.get('textarea[data-testid="Comment"]').should('be.visible').type(link);
+  cy.get('[data-testid="submit-comment"]').click();
 });
 
 Then(
   'the comment is displayed on "Monitoring > Downtimes > Comments" listing page',
   () => {
-    // Check that the user is redirected to the "Monitoring > Downtimes > Comments " listing page
-    cy.url().should('eq', 'http://127.0.0.1:4000/centreon/main.php?p=21002');
+    cy.url().should('include', '/centreon/monitoring/comments');
+    // The add form shows the service too: it must be closed before the listing is read
+    cy.contains('Add a comment').should('not.exist');
+    // The engine applies the comment asynchronously: reload until it is listed
     cy.waitUntil(
-      () => {
-        cy.waitForElementInIframe('#main-content', 'table.ListTable');
-        return cy
-          .getIframeBody()
-          .find('table.ListTable')
-          .eq(0)
-          .find('tbody tr')
-          .then((elts) => {
-            const count = elts.length;
-            if (count === 1) {
-              // Refresh the page until the added comment is displayed on the listing page
-              cy.reload();
-              cy.wait('@getTimeZone');
-            }
-            return count > 1;
-          });
-      },
+      () =>
+        cy.get('body').then(($body) => {
+          const isListed = $body
+            .find('table, [role="table"]')
+            .text()
+            .includes(services.serviceOk.name);
+          if (!isListed) {
+            cy.reload();
+          }
+
+          return isListed;
+        }),
       { interval: 5000, timeout: 50000 }
     );
-    // Check that the comment is added to the listing page
-    cy.waitForElementInIframe('#main-content', 'a:contains("service_test_ok")');
   }
 );
 
 When('the user clicks on the link', () => {
-  // Check that the link is added as comments
-  cy.waitForElementInIframe('#main-content', `a:contains("${link}")`);
+  // The URL in the comment text is rendered as an anchor to it
+  cy.contains('a', link).should('have.attr', 'href', link);
 });
 
 When(

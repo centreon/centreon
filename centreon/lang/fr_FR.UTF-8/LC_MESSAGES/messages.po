@@ -750,18 +750,9 @@ msgstr "Ajouter une métrique virtuelle"
 msgid "Add a command"
 msgstr "Ajouter une commande"
 
-#: centreon/www/include/monitoring/comments/listComment.php
 #: centreon/www/install/front_translate.php
 msgid "Add a comment"
 msgstr "Ajouter un commentaire"
-
-#: centreon/www/include/monitoring/comments/AddHostComment.php
-msgid "Add a comment for Host"
-msgstr "Ajouter un commentaire pour un hôte"
-
-#: centreon/www/include/monitoring/comments/AddSvcComment.php
-msgid "Add a comment for Service"
-msgstr "Ajouter un commentaire au service"
 
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
 msgid "Add a comment for this service"
@@ -2992,10 +2983,6 @@ msgstr "Commentaire ajouté"
 msgid "Comment is required"
 msgstr "Un commentaire est nécessaire"
 
-#: centreon/www/include/monitoring/comments/AddComment.php
-msgid "Comment type"
-msgstr "Type de commantaire"
-
 #: centreon/www/include/configuration/configNagios/formNagios.php
 #: centreon/www/include/configuration/configObject/contact/formContact.php
 #: centreon/www/include/configuration/configObject/contact_template_model/formContactTemplateModel.php
@@ -3015,9 +3002,6 @@ msgstr "Type de commantaire"
 #: centreon/www/include/configuration/configObject/servicegroup/formServiceGroup.php
 #: centreon/www/include/configuration/configObject/servicegroup_dependency/formServiceGroupDependency.php
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
-#: centreon/www/include/monitoring/comments/AddComment.php
-#: centreon/www/include/monitoring/comments/AddHostComment.php
-#: centreon/www/include/monitoring/comments/AddSvcComment.php
 #: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
@@ -4285,7 +4269,6 @@ msgstr "Définissez votre point d'entrée"
 #: centreon/www/include/configuration/configServers/listServers.php
 #: centreon/www/include/monitoring/acknowlegement/hostAcknowledge.php
 #: centreon/www/include/monitoring/acknowlegement/serviceAcknowledge.php
-#: centreon/www/include/monitoring/comments/listComment.php
 #: centreon/www/include/monitoring/recurrentDowntime/listDowntime.php
 #: centreon/www/include/options/accessLists/actionsACL/listsActionsAccess.php
 #: centreon/www/include/options/accessLists/groupsACL/listGroupConfig.php
@@ -5032,7 +5015,6 @@ msgstr "Confirmer le changement de type de source de données ? Si oui, il est n
 #: centreon/www/include/configuration/configObject/traps-manufacturer/listMnftr.php
 #: centreon/www/include/configuration/configObject/traps/listTraps.php
 #: centreon/www/include/configuration/configResources/listResources.php
-#: centreon/www/include/monitoring/comments/listComment.php
 #: centreon/www/include/monitoring/recurrentDowntime/listDowntime.php
 #: centreon/www/include/options/accessLists/actionsACL/listsActionsAccess.php
 #: centreon/www/include/options/accessLists/groupsACL/listGroupConfig.php
@@ -8195,7 +8177,6 @@ msgstr "Diagramme à barres horizontales"
 #: centreon/www/include/configuration/configObject/meta_service/metric.php
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service/listServiceByHost.php
-#: centreon/www/include/monitoring/comments/AddComment.php
 #: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/status/Hosts/host.php
@@ -8353,8 +8334,6 @@ msgstr "Méthode du délai inter-contrôles des hôtes"
 
 #: centreon/www/include/monitoring/acknowlegement/hostAcknowledge.php
 #: centreon/www/include/monitoring/acknowlegement/serviceAcknowledge.php
-#: centreon/www/include/monitoring/comments/AddHostComment.php
-#: centreon/www/include/monitoring/comments/listComment.php
 #: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
@@ -8693,7 +8672,6 @@ msgstr "Groupes d'hôtes"
 
 #: centreon/www/include/configuration/configKnowledge/search.php
 #: centreon/www/include/configuration/configObject/host/listHost.php
-#: centreon/www/include/monitoring/comments/listComment.php
 #: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/status/Hosts/host.php
@@ -8746,7 +8724,6 @@ msgstr "Résumé des statuts par groupes d'hôtes"
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service/listServiceByHost.php
 #: centreon/www/include/eventLogs/viewLog.php
-#: centreon/www/include/monitoring/comments/AddComment.php
 #: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/status/HostGroups/hostGroup.php
 #: centreon/www/include/monitoring/status/Hosts/host.php
@@ -11637,7 +11614,6 @@ msgstr "Page suivante"
 #: centreon/www/include/configuration/configServers/formServers.php
 #: centreon/www/include/configuration/configServers/listServers.php
 #: centreon/www/include/monitoring/acknowlegement/xml/broker/makeXMLForAck.php
-#: centreon/www/include/monitoring/comments/listComment.php
 #: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/downtime/xml/broker/makeXMLForDowntime.php
@@ -11658,10 +11634,6 @@ msgstr "Aucune activité métier trouvée"
 #: centreon/src/CentreonRemote/Application/Webservice/CentreonConfigurationRemote.php
 msgid "No Central in topology,please edit it from Configuration > Pollers menu"
 msgstr "Pas de Central dans la topologie,Editez le depuis le menu Configurations > Collecteurs"
-
-#: centreon/www/include/monitoring/comments/listComment.php
-msgid "No Comment for services."
-msgstr "Pas de commentaires pour les services."
 
 #: centreon/www/install/front_translate.php
 msgid "No KPI found"
@@ -12510,7 +12482,6 @@ msgstr "Obsolète"
 #: centreon/www/include/configuration/configObject/command/minHelpCommand.php
 #: centreon/www/include/eventLogs/viewLog.php
 #: centreon/www/include/eventLogs/xml/data.php
-#: centreon/www/include/monitoring/comments/listComment.php
 #: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/status/Services/service.php
 #: centreon/www/include/monitoring/status/Services/xml/makeXMLForOneService.php
@@ -12882,9 +12853,6 @@ msgstr "Périodes"
 #: centreon/www/include/Administration/parameters/engine/form.php
 #: centreon/www/include/monitoring/acknowlegement/hostAcknowledge.php
 #: centreon/www/include/monitoring/acknowlegement/xml/broker/makeXMLForAck.php
-#: centreon/www/include/monitoring/comments/AddComment.php
-#: centreon/www/include/monitoring/comments/AddHostComment.php
-#: centreon/www/include/monitoring/comments/AddSvcComment.php
 #: centreon/www/include/monitoring/external_cmd/popup/massive_ack.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
@@ -13824,9 +13792,6 @@ msgstr "Requis"
 #: centreon/www/include/configuration/configObject/metaservice_dependency/formMetaServiceDependency.php
 #: centreon/www/include/configuration/configObject/service_dependency/formServiceDependency.php
 #: centreon/www/include/configuration/configObject/servicegroup_dependency/formServiceGroupDependency.php
-#: centreon/www/include/monitoring/comments/AddComment.php
-#: centreon/www/include/monitoring/comments/AddHostComment.php
-#: centreon/www/include/monitoring/comments/AddSvcComment.php
 #: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/submitPassivResults/hostPassiveCheck.php
 #: centreon/www/include/options/media/images/formDirectory.php
@@ -13929,9 +13894,6 @@ msgstr "Reprogrammer les services associés"
 #: centreon/www/include/home/customViews/index.php
 #: centreon/www/include/monitoring/acknowlegement/hostAcknowledge.php
 #: centreon/www/include/monitoring/acknowlegement/serviceAcknowledge.php
-#: centreon/www/include/monitoring/comments/AddComment.php
-#: centreon/www/include/monitoring/comments/AddHostComment.php
-#: centreon/www/include/monitoring/comments/AddSvcComment.php
 #: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/external_cmd/popup/massive_ack.php
 #: centreon/www/include/monitoring/external_cmd/popup/massive_downtime.php
@@ -14425,9 +14387,6 @@ msgstr "Samedi"
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 #: centreon/www/include/configuration/configResources/formResources.php
 #: centreon/www/include/configuration/configServers/formServers.php
-#: centreon/www/include/monitoring/comments/AddComment.php
-#: centreon/www/include/monitoring/comments/AddHostComment.php
-#: centreon/www/include/monitoring/comments/AddSvcComment.php
 #: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
 #: centreon/www/include/monitoring/submitPassivResults/hostPassiveCheck.php
@@ -14587,7 +14546,6 @@ msgstr "Défiler vers le haut"
 #: centreon/www/include/configuration/configObject/traps-manufacturer/listMnftr.php
 #: centreon/www/include/configuration/configObject/traps/listTraps.php
 #: centreon/www/include/eventLogs/viewLog.php
-#: centreon/www/include/monitoring/comments/listComment.php
 #: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/recurrentDowntime/listDowntime.php
 #: centreon/www/include/monitoring/status/Services/serviceGrid.php
@@ -14953,7 +14911,6 @@ msgstr "Type de serveur"
 #: centreon/www/include/configuration/configObject/service/listServiceByHost.php
 #: centreon/www/include/configuration/configObject/service/listServiceByHostGroup.php
 #: centreon/www/include/monitoring/acknowlegement/serviceAcknowledge.php
-#: centreon/www/include/monitoring/comments/listComment.php
 #: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
 #: centreon/www/include/monitoring/status/Services/service.php
@@ -15346,8 +15303,6 @@ msgstr "Groupes de services / Hôtes"
 #: centreon/www/include/configuration/configObject/service/listServiceByHostGroup.php
 #: centreon/www/include/configuration/configObject/service_dependency/formServiceDependency.php
 #: centreon/www/include/eventLogs/viewLog.php
-#: centreon/www/include/monitoring/comments/AddComment.php
-#: centreon/www/include/monitoring/comments/AddSvcComment.php
 #: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
@@ -15428,10 +15383,6 @@ msgstr "Accès aux actions sur les services"
 #: centreon/www/include/Administration/corePerformance/nagiosStats.php
 msgid "Services Actively Checked"
 msgstr "Services actuellement contrôlés"
-
-#: centreon/www/include/monitoring/comments/listComment.php
-msgid "Services Comments"
-msgstr "Commentaires sur les services"
 
 #: centreon/www/include/monitoring/downtime/listDowntime.php
 msgid "Services Downtimes"
@@ -18177,7 +18128,6 @@ msgstr "Droits d'utilisateur"
 msgid "Username"
 msgstr "Utilisateur"
 
-#: centreon/www/include/monitoring/comments/listComment.php
 #: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/options/session/connected_user.php
 #: centreon/www/install/front_translate.php
@@ -18511,10 +18461,6 @@ msgstr "Afficher par hôte"
 #: centreon/www/install/front_translate.php
 msgid "View by service"
 msgstr "Afficher par service"
-
-#: centreon/www/include/monitoring/comments/listComment.php
-msgid "View comments of hosts"
-msgstr "Visualiser les commentaires des hôtes"
 
 #: centreon/www/include/configuration/configObject/contactgroup/listContactGroup.php
 msgid "View contact group notifications"
@@ -18909,7 +18855,6 @@ msgstr "d/m/Y - H:i:s"
 #: centreon/www/include/configuration/configServers/formServers.php
 #: centreon/www/include/configuration/configServers/listServers.php
 #: centreon/www/include/monitoring/acknowlegement/xml/broker/makeXMLForAck.php
-#: centreon/www/include/monitoring/comments/listComment.php
 #: centreon/www/include/monitoring/downtime/AddDowntime.php
 #: centreon/www/include/monitoring/downtime/listDowntime.php
 #: centreon/www/include/monitoring/downtime/xml/broker/makeXMLForDowntime.php
@@ -24764,6 +24709,106 @@ msgstr "alerte"
 #: unknown
 msgid "will display resources with host name starting by'"
 msgstr "affichera les ressources avec un nom d'hôte commençant par"
+
+#: unknown
+msgid "Notes left on hosts and services, by users or by the monitoring engine"
+msgstr "Notes laissées sur les hôtes et services, par les utilisateurs ou par le moteur de supervision"
+
+#: unknown
+msgid "No comment yet"
+msgstr "Aucun commentaire pour l'instant"
+
+#: unknown
+msgid "Comments let you share context about a host or a service with the other users"
+msgstr "Les commentaires permettent de partager le contexte d'un hôte ou d'un service avec les autres utilisateurs"
+
+#: unknown
+msgid "Source"
+msgstr "Source"
+
+#: unknown
+msgid "Business activity"
+msgstr "Activité métier"
+
+#: unknown
+msgid "Persistent comments only"
+msgstr "Commentaires persistants uniquement"
+
+#: unknown
+msgid "Delete comment"
+msgstr "Supprimer le commentaire"
+
+#: unknown
+msgid "Delete ({{count}})"
+msgstr "Supprimer ({{count}})"
+
+#: unknown
+msgid "Delete comment?"
+msgstr "Supprimer le commentaire ?"
+
+#: unknown
+msgid "Delete {{count}} comments?"
+msgstr "Supprimer {{count}} commentaires ?"
+
+#: unknown
+msgid "The {{count}} selected comments will be deleted."
+msgstr "Les {{count}} commentaires sélectionnés seront supprimés."
+
+#: unknown
+msgid "Deletion requested: the list will update once the monitoring engine has applied it"
+msgstr "Suppression demandée : la liste sera mise à jour une fois appliquée par le moteur de supervision"
+
+#: unknown
+msgid "Select at least one host or service"
+msgstr "Sélectionnez au moins un hôte ou un service"
+
+#: unknown
+msgid "The comment must be {{max}} characters at most"
+msgstr "Le commentaire doit faire au plus {{max}} caractères"
+
+#: unknown
+msgid "Comment requested: the list will update once the monitoring engine has applied it"
+msgstr "Commentaire demandé : la liste sera mise à jour une fois appliqué par le moteur de supervision"
+
+#: unknown
+msgid "Discard the comment?"
+msgstr "Abandonner le commentaire ?"
+
+#: unknown
+msgid "The comment you started will be lost."
+msgstr "Le commentaire commencé sera perdu."
+
+#: unknown
+msgid "Keep editing"
+msgstr "Continuer la saisie"
+
+#: unknown
+msgid "Keep the comment when the monitoring engine restarts"
+msgstr "Conserver le commentaire au redémarrage du moteur de supervision"
+
+#: unknown
+msgid "The comment on {{resource}} will be deleted."
+msgstr "Le commentaire sur {{resource}} sera supprimé."
+
+#: unknown
+msgid "{{failed}} of the {{count}} comments could not be deleted: {{reason}}"
+msgstr "{{failed}} des {{count}} commentaires n'ont pas pu être supprimés : {{reason}}"
+
+#: unknown
+msgid "None of the {{count}} comments could be deleted: {{reason}}"
+msgstr "Aucun des {{count}} commentaires n'a pu être supprimé : {{reason}}"
+
+#: unknown
+msgid "The comments could not be loaded: what is shown may be out of date"
+msgstr "Les commentaires n'ont pas pu être chargés : l'affichage n'est peut-être plus à jour"
+
+#: unknown
+msgid "You are not allowed to comment this resource"
+msgstr "Vous n'êtes pas autorisé à commenter cette ressource"
+
+#: unknown
+msgid "The link does not name a resource that can be commented"
+msgstr "Le lien ne désigne aucune ressource pouvant être commentée"
 
 #: centreon/www/install/front_translate.php
 msgid "Close panel"
