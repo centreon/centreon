@@ -54,3 +54,5 @@ export const labelFlapping = 'Flapping';
 export const labelDowntimeScheduled = 'Downtime Scheduled';
 
 // Advanced
+// Same msgid as the Services form's flap thresholds.
+export { labelMustBeIntegerBetweenZeroAndOneHundred } from '../Services/translatedLabels';

@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 
 import {
+  labelAdvanced,
   labelGeneralInformation,
   labelMonitoringEngineSchedulingOptions,
   labelServiceMonitoringProperties
@@ -89,6 +90,15 @@ describe('layout', () => {
         !context.isCloudPlatform
       );
       expect(blockIds).not.toContain('actionUrlAndGeoCoordinates');
+    }
+  );
+
+  it.each([false, true])(
+    'shows the advanced section last (cloud: %s)',
+    (isCloudPlatform) => {
+      const shown = getSectionLabels({ isCloudPlatform, t });
+
+      expect(shown[shown.length - 1]).toBe(labelAdvanced);
     }
   );
 
