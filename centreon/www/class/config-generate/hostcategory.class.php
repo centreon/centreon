@@ -61,7 +61,8 @@ final class HostCategory extends AbstractObject
      */
     public function insertHostToCategoryMembers(int $hostCategoryId, int $hostId, string $hostName): void
     {
-        if (! isset($this->hostCategories[$hostCategoryId])) {
+        // A null entry remembers a category that is not loadable (a severity or a disabled one): no new query.
+        if (! array_key_exists($hostCategoryId, $this->hostCategories)) {
             $this->addHostCategoryToList($hostCategoryId);
         }
         if (
@@ -108,7 +109,7 @@ final class HostCategory extends AbstractObject
     {
         $hostCategoryIds = [];
         foreach ($this->hostCategories as $id => $value) {
-            if (isset($value['members']) && in_array($hostId, array_keys($value['members']))) {
+            if (isset($value['members'][$hostId])) {
                 $hostCategoryIds[] = (int) $id;
             }
         }
@@ -133,10 +134,14 @@ final class HostCategory extends AbstractObject
         );
         $stmt->bindParam(':hc_id', $hostCategoryId, PDO::PARAM_INT);
         $stmt->execute();
-        if ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $this->hostCategories[$hostCategoryId] = $row;
-            $this->hostCategories[$hostCategoryId]['members'] = [];
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row === false) {
+            $this->hostCategories[$hostCategoryId] = null;
+
+            return $this;
         }
+        $this->hostCategories[$hostCategoryId] = $row;
+        $this->hostCategories[$hostCategoryId]['members'] = [];
 
         return $this;
     }

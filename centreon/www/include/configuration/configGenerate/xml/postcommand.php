@@ -33,6 +33,7 @@ require_once _CENTREON_PATH_ . '/www/class/centreonXML.class.php';
 require_once _CENTREON_PATH_ . '/www/class/centreonInstance.class.php';
 require_once _CENTREON_PATH_ . '/www/class/centreonSession.class.php';
 require_once _CENTREON_PATH_ . '/www/include/common/common-Func.php';
+require_once _CENTREON_PATH_ . '/www/include/configuration/configGenerate/postcommand-Func.php';
 require_once _CENTREON_PATH_ . 'bootstrap.php';
 
 $db = new CentreonDB();
@@ -75,38 +76,58 @@ $res = $db->query("SELECT `name`, `id`, `localhost`
     FROM `nagios_server`
     WHERE `ns_activate` = '1'
     ORDER BY `name` ASC");
-$xml->startElement('response');
-$str = sprintf('<br/><b>%s</b><br/>', _('Post execution command results'));
-$ok = true;
+$commandTimeout = 30;
 $instanceObj = new CentreonInstance($db);
 
+// Every command is sent first, then all are awaited together: the step lasts as long as the slowest one.
+$sentCommands = [];
+$responses = [];
 while ($row = $res->fetch(PDO::FETCH_ASSOC)) {
     if ($pollers == 0 || in_array($row['id'], $pollers)) {
-        $commands = $instanceObj->getCommandData($row['id']);
-        if (! count($commands)) {
-            continue;
-        }
-        $str .= "<br/><strong>{$row['name']}</strong><br/>";
-        foreach ($commands as $command) {
-            $requestData = json_encode(
-                [
+        foreach ($instanceObj->getCommandData($row['id']) as $command) {
+            $key = count($sentCommands);
+            $sentCommands[$key] = ['poller' => $row['name'], 'name' => $command['command_name'], 'result' => null];
+            try {
+                $requestData = json_encode(
                     [
-                        'command' => $command['command_line'],
-                        'timeout' => 30,
-                        'continue_on_error' => true,
+                        [
+                            'command' => $command['command_line'],
+                            'timeout' => $commandTimeout,
+                            'continue_on_error' => true,
+                        ],
                     ],
-                ]
-            );
-            $gorgoneCommand = new Centreon\Domain\Gorgone\Command\Command($idCentral, $requestData);
-            $gorgoneResponse = $gorgoneService->send($gorgoneCommand);
-            $str .= _('Executing command') . ': ' . $command['command_name'] . '<br/>';
+                    JSON_THROW_ON_ERROR
+                );
+                $gorgoneCommand = new Centreon\Domain\Gorgone\Command\Command($idCentral, $requestData);
+                $responses[$key] = $gorgoneService->send($gorgoneCommand);
+            } catch (Throwable $exception) {
+                $sentCommands[$key]['result'] = ['status' => 'nok', 'output' => $exception->getMessage()];
+            }
         }
     }
 }
+// A few more seconds than the command timeout, for Gorgone to log the results.
+foreach (waitForCommandResults($responses, $commandTimeout + 5) as $key => $result) {
+    $sentCommands[$key]['result'] = $result;
+}
+
+$xml->startElement('response');
+$xml->startElement('commands');
+$ok = true;
+foreach ($sentCommands as $sentCommand) {
+    $ok = $ok && $sentCommand['result']['status'] !== 'nok';
+    $xml->startElement('command');
+    $xml->writeAttribute('poller', $sentCommand['poller']);
+    $xml->writeAttribute('name', $sentCommand['name']);
+    $xml->writeAttribute('status', $sentCommand['result']['status']);
+    $xml->writeElement('output', $sentCommand['result']['output']);
+    $xml->endElement();
+}
+$xml->endElement();
 $statusStr = $ok === false ? "<b><font color='red'>NOK</font></b>" : "<b><font color='green'>OK</font></b>";
 
-$xml->writeElement('result', $str);
 $xml->writeElement('status', $statusStr);
+$xml->writeElement('statuscode', $ok ? '0' : '1');
 $xml->endElement();
 header('Content-Type: application/xml');
 header('Cache-Control: no-cache');

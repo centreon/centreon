@@ -21,6 +21,7 @@ parameters:
         - www/include/common/sqlCommonFunction.php
         - www/include/eventLogs/export/Request.php
         - www/include/eventLogs/xml/LogIterator.php
+        - www/include/configuration/configGenerate/postcommand-Func.php
         - www/api/class/centreon_realtime_base.class.php
 
     paths:

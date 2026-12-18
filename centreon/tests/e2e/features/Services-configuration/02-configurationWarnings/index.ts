@@ -116,14 +116,18 @@ Then('a warning message is printed', () => {
       cy.getIframeBody().find('div[id="console"]').should('be.visible');
       return cy
         .getIframeBody()
-        .find('label[id="progressPct"]')
+        .find('#progressPct')
         .invoke('text')
         .then((text) => text === '100%');
     },
     { interval: 6000, timeout: 10000 }
   );
   cy.getIframeBody()
-    .find('div#debug_1')
+    .find('#pollerExport .exportTab')
+    .contains('Central')
+    .click();
+  cy.getIframeBody()
+    .find('#pollerExport .exportTabPanel .exportEngineOutput')
     .contains('Warning')
     .should('be.visible');
 });

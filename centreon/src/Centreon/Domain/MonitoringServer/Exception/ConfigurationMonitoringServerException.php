@@ -67,6 +67,24 @@ class ConfigurationMonitoringServerException extends \Exception
     }
 
     /**
+     * @param array<int, string> $errorMessages error message of each failed monitoring server, by id
+     */
+    public static function errorOnGenerations(array $errorMessages): self
+    {
+        return new self(sprintf(_('Generation error on monitoring servers: %s'), self::joinErrors($errorMessages)));
+    }
+
+    /**
+     * Keeps a timeout as a TimeoutException so that the API still suggests the legacy export menu.
+     */
+    public static function errorOnLdapSynchronization(\Throwable $ex): \Exception
+    {
+        $message = sprintf(_('LDAP contact groups synchronization error: %s'), $ex->getMessage());
+
+        return $ex instanceof TimeoutException ? new TimeoutException($message, 0, $ex) : new self($message, 0, $ex);
+    }
+
+    /**
      * @param int $monitoringServerId
      * @param string $errorMessage
      * @return self
@@ -92,5 +110,26 @@ class ConfigurationMonitoringServerException extends \Exception
     public static function timeout(int $monitoringServerId, string $message): TimeoutException
     {
         return new TimeoutException(sprintf(_('Error on monitoring server #%d: %s'), $monitoringServerId, $message));
+    }
+
+    /**
+     * @param array<int, string> $errorMessages error message of each failed monitoring server, by id
+     */
+    public static function timeoutOnServers(array $errorMessages): TimeoutException
+    {
+        return new TimeoutException(sprintf(_('Error on monitoring servers: %s'), self::joinErrors($errorMessages)));
+    }
+
+    /**
+     * @param array<int, string> $errorMessages
+     */
+    private static function joinErrors(array $errorMessages): string
+    {
+        $parts = [];
+        foreach ($errorMessages as $monitoringServerId => $errorMessage) {
+            $parts[] = sprintf('#%d: %s', $monitoringServerId, $errorMessage);
+        }
+
+        return implode('; ', $parts);
     }
 }

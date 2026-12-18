@@ -32,6 +32,8 @@ class CentreonContactgroup
     /** @var CentreonDB */
     private $db;
 
+    private int $refreshedLdapGroupCount = 0;
+
     /**
      * CentreonContactgroup constructor
      *
@@ -211,6 +213,25 @@ class CentreonContactgroup
         return null;
     }
 
+    public function hasEnabledLdapConfiguration(): bool
+    {
+        $enabledLdapCount = $this->db->fetchOne(
+            <<<'SQL'
+                SELECT COUNT(*) FROM auth_ressource WHERE ar_type = 'ldap' AND ar_enable = '1'
+                SQL
+        );
+
+        return (int) $enabledLdapCount > 0;
+    }
+
+    /**
+     * Number of LDAP contact groups whose members the last syncWithLdapConfigGen() call refreshed
+     */
+    public function getRefreshedLdapGroupCount(): int
+    {
+        return $this->refreshedLdapGroupCount;
+    }
+
     /**
      * Optimized method to get better performance at config generation when LDAP have groups
      * Useful to avoid calculating and refreshing configuration from LDAP when nothing has changed
@@ -220,6 +241,7 @@ class CentreonContactgroup
      */
     public function syncWithLdapConfigGen()
     {
+        $this->refreshedLdapGroupCount = 0;
         $msg = [];
         $ldapServerConnError = [];
 
@@ -321,6 +343,7 @@ class CentreonContactgroup
                             . ' and contact : ' . $res['contact_name'] . '.';
                     }
                 }
+                $this->refreshedLdapGroupCount++;
             } catch (PDOException $e) {
                 $msg[] = "Error in getting contact ID's list from members.";
                 continue;

@@ -138,6 +138,56 @@ class GenerateConfigurationTest extends TestCase
         $useCase->execute($this->monitoringServer->getId());
     }
 
+    public function testLdapContactGroupsAreSyncedBeforeTheGeneration(): void
+    {
+        $this->user->method('isAdmin')->willReturn(true);
+        $this->monitoringServerRepository->method('findServer')->willReturn($this->monitoringServer);
+        $calls = [];
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->once())
+            ->method('synchronizeLdapContactGroups')
+            ->willReturnCallback(function () use (&$calls): void {
+                $calls[] = 'sync';
+            });
+        $this->monitoringServerConfigurationRepository
+            ->method('generateConfiguration')
+            ->willReturnCallback(function () use (&$calls): void {
+                $calls[] = 'generate';
+            });
+
+        $this->createUseCase()->execute(1);
+
+        $this->assertSame(['sync', 'generate'], $calls);
+    }
+
+    public function testLdapSyncFailureStopsTheExport(): void
+    {
+        $this->user->method('isAdmin')->willReturn(true);
+        $this->monitoringServerRepository->method('findServer')->willReturn($this->monitoringServer);
+        $this->monitoringServerConfigurationRepository
+            ->method('synchronizeLdapContactGroups')
+            ->willThrowException(new RepositoryException('LDAP down'));
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->never())
+            ->method('generateConfiguration');
+
+        $this->expectException(ConfigurationMonitoringServerException::class);
+        $this->expectExceptionMessage('LDAP contact groups synchronization error: LDAP down');
+        $this->createUseCase()->execute(1);
+    }
+
+    public function testNoLdapSyncForAnUnknownServer(): void
+    {
+        $this->user->method('isAdmin')->willReturn(true);
+        $this->monitoringServerRepository->method('findServer')->willReturn(null);
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->never())
+            ->method('synchronizeLdapContactGroups');
+
+        $this->expectException(EntityNotFoundException::class);
+        $this->createUseCase()->execute(1);
+    }
+
     public function testSuccessAsAdminUser(): void
     {
         $this->user
@@ -213,5 +263,15 @@ class GenerateConfigurationTest extends TestCase
             $this->user
         );
         $useCase->execute($this->monitoringServer->getId());
+    }
+
+    private function createUseCase(): GenerateConfiguration
+    {
+        return new GenerateConfiguration(
+            $this->monitoringServerRepository,
+            $this->monitoringServerConfigurationRepository,
+            $this->readAccessGroupsRepository,
+            $this->user
+        );
     }
 }

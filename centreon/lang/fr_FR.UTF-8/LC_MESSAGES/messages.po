@@ -43,6 +43,26 @@ msgstr " à la "
 msgid "\"None\" can't be combined with other options. Set this list to Replace, or services with other options won't be updated."
 msgstr "« Aucun » ne peut pas être combiné avec d'autres options. Passez cette liste en mode Remplacer, sinon les services ayant d'autres options ne seront pas mis à jour."
 
+#: centreon/www/include/configuration/configGenerate/xml/syncLdapContactGroups.php
+#, php-format
+msgid "%d LDAP contact group(s) refreshed"
+msgstr "%d groupe(s) de contacts LDAP actualisé(s)"
+
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+#, php-format
+msgid "%d command(s) in error out of %d"
+msgstr "%d commande(s) en erreur sur %d"
+
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+#, php-format
+msgid "%d poller(s) in %s s"
+msgstr "%d collecteur(s) en %s s"
+
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+#, php-format
+msgid "%d poller(s) in error out of %d"
+msgstr "%d collecteur(s) en erreur sur %d"
+
 #: centreon/www/install/react_translation.php
 #, php-format
 msgid "%s is not valid."
@@ -2817,6 +2837,10 @@ msgstr "Intervalle de contrôle de la purge"
 #: centreon/www/install/front_translate.php
 msgid "Clear"
 msgstr "Effacer"
+
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "Clear field"
+msgstr "Vider le champ"
 
 #: centreon/www/install/front_translate.php
 msgid "Clear filter"
@@ -5866,6 +5890,11 @@ msgstr "Statistiques du moteur"
 msgid "Engine Status"
 msgstr "Statut de l'ordonnanceur"
 
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+#, php-format
+msgid "Engine check: %d error(s), %d warning(s)"
+msgstr "Vérification du moteur : %d erreur(s), %d avertissement(s)"
+
 #: centreon/www/install/menu_translation.php
 msgid "Engine configuration"
 msgstr "Configuration du moteur de collecte"
@@ -5944,6 +5973,11 @@ msgstr "Erreur lors de l'ajout d'un hôte (Raison : %s)"
 #, php-format
 msgid "Error on monitoring server #%d: %s"
 msgstr "Erreur sur le serveur de supervision #%d : %s"
+
+#: centreon/src/Centreon/Domain/MonitoringServer/Exception/ConfigurationMonitoringServerException.php
+#, php-format
+msgid "Error on monitoring servers: %s"
+msgstr "Erreur sur les serveurs de supervision : %s"
 
 #: centreon/src/Centreon/Domain/HostConfiguration/Exception/HostMacroServiceException.php
 #, php-format
@@ -7356,6 +7390,11 @@ msgstr "La taille du fichier est trop grande"
 msgid "Files"
 msgstr "Fichiers"
 
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+#, php-format
+msgid "Files moved for: %s"
+msgstr "Fichiers déplacés pour : %s"
+
 #: centreon/www/install/dashboard_widgets.php
 msgid "Fill opacity"
 msgstr "Opacité du remplissage"
@@ -7365,6 +7404,7 @@ msgstr "Opacité du remplissage"
 msgid "Filling"
 msgstr "Remplissage"
 
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
 #: centreon/www/include/configuration/configObject/contact/ldapImportContact.php
 #: centreon/www/install/front_translate.php
 msgid "Filter"
@@ -7813,6 +7853,11 @@ msgstr "Génération en cours..."
 #, php-format
 msgid "Generation error on monitoring server #%d: %s"
 msgstr "Erreur de génération sur le serveur de supervision #%d : %s"
+
+#: centreon/src/Centreon/Domain/MonitoringServer/Exception/ConfigurationMonitoringServerException.php
+#, php-format
+msgid "Generation error on monitoring servers: %s"
+msgstr "Erreur de génération sur les serveurs de supervision : %s"
 
 #: centreon/www/install/dashboard_widgets.php
 msgid "Generic data (example)"
@@ -9543,6 +9588,15 @@ msgstr "Débogage de l'import d'utilisateurs LDAP"
 msgid "LDAP connection timeout"
 msgstr "Délai d'attente de connexion LDAP"
 
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "LDAP contact groups refreshed"
+msgstr "Groupes de contacts LDAP actualisés"
+
+#: centreon/src/Centreon/Domain/MonitoringServer/Exception/ConfigurationMonitoringServerException.php
+#, php-format
+msgid "LDAP contact groups synchronization error: %s"
+msgstr "Erreur de synchronisation des groupes de contacts LDAP : %s"
+
 #: centreon/www/include/Administration/parameters/ldap/form.php
 msgid "LDAP search size limit"
 msgstr "Taille limite de la recherche LDAP"
@@ -9554,6 +9608,10 @@ msgstr "Temps maximum d'exécution de la recherche LDAP"
 #: centreon/www/include/Administration/parameters/ldap/form.php
 msgid "LDAP servers"
 msgstr "Serveurs LDAP"
+
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "LDAP synchronization"
+msgstr "Synchronisation LDAP"
 
 #: centreon/www/include/Administration/parameters/ldap/form.php
 msgid "LDAP synchronization interval (in hours)"
@@ -11370,6 +11428,10 @@ msgstr "Deplacer les fichiers générés"
 msgid "Move files to directory"
 msgstr "Déplacer les fichier vers le répertoire"
 
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "Move files"
+msgstr "Déplacement des fichiers"
+
 #: centreon/www/include/configuration/configObject/service/listServiceByHostGroup.php
 msgid "Move host group's services to hosts"
 msgstr "Déplacer les services du groupe d'hôtes vers les hôtes"
@@ -11667,6 +11729,14 @@ msgstr "Pas de commentaires pour les services."
 msgid "No KPI found"
 msgstr "Aucun KPI trouvé"
 
+#: centreon/www/include/configuration/configGenerate/xml/syncLdapContactGroups.php
+msgid "No LDAP configuration enabled"
+msgstr "Aucune configuration LDAP active"
+
+#: centreon/www/include/configuration/configGenerate/xml/syncLdapContactGroups.php
+msgid "No LDAP contact group to refresh"
+msgstr "Aucun groupe de contacts LDAP à actualiser"
+
 #: centreon/src/Centreon/Domain/PlatformTopology/PlatformTopologyService.php
 msgid "No Platform Topology found."
 msgstr "Aucune Topologie trouvée."
@@ -11761,8 +11831,16 @@ msgid "No parent platform was found for : '%s'@'%s'"
 msgstr "Aucune plateforme parente n'a été trouvée pour : '%s'@'%s'"
 
 #: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "No poller"
+msgstr "Aucun collecteur"
+
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
 msgid "No poller selected"
 msgstr "Pas de satellite sélectionné"
+
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "No post generation command configured for the selected pollers"
+msgstr "Aucune commande post-génération configurée pour les collecteurs sélectionnés"
 
 #: centreon/src/Core/Security/Authentication/Domain/Exception/SSOAuthenticationException.php
 msgid "No refresh token has been found"
@@ -11779,6 +11857,10 @@ msgstr "Pas de ressource trouvée"
 #: centreon/www/install/front_translate.php
 msgid "No result found"
 msgstr "Aucun résultat trouvé"
+
+#: centreon/www/include/configuration/configGenerate/xml/postcommand.php
+msgid "No result from Gorgone before the timeout"
+msgstr "Aucun résultat de Gorgone avant l'expiration du délai"
 
 #: centreon/www/install/front_translate.php
 msgid "No results found"
@@ -13761,6 +13843,10 @@ msgstr "Période du rapport"
 #, php-format
 msgid "Repository class %s has to implement %s"
 msgstr "Le référentiel %s doit implémenter %s"
+
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "Request failed"
+msgstr "La requête a échoué"
 
 #: centreon/src/Centreon/Infrastructure/MonitoringServer/Repository/Exception/MonitoringServerConfigurationRepositoryException.php
 #, php-format
@@ -15768,6 +15854,11 @@ msgstr "Afficher/Cacher le mode édition"
 #: centreon/www/include/options/accessLists/actionsACL/formActionsAccess.php
 msgid "Shutdown Monitoring Engine"
 msgstr "Arrêter l'ordonnanceur"
+
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+#, php-format
+msgid "Signal sent to: %s"
+msgstr "Signal envoyé à : %s"
 
 #: centreon/www/install/dashboard_widgets.php
 msgid "Single metric"
@@ -19231,6 +19322,10 @@ msgstr "Vous n'avez pas la permission d'éditer les criticités de services"
 msgid "You are not allowed to edit time periods"
 msgstr "Vous n'avez pas la permission d'éditer des périodes de temps"
 
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "You are not allowed to generate configuration"
+msgstr "Vous n'êtes pas autorisé à générer la configuration"
+
 #: centreon/src/Core/Contact/Application/Exception/ContactTemplateException.php
 msgid "You are not allowed to list contact templates"
 msgstr "Vous n'avez pas la permission de lister les modèles de contact"
@@ -19852,6 +19947,10 @@ msgstr "dotOffset"
 msgid "error"
 msgstr "erreur"
 
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "failed"
+msgstr "échec"
+
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/meta_service/formMetaService.php
 #: centreon/www/include/configuration/configObject/service/formService.php
@@ -19907,6 +20006,10 @@ msgstr "heures"
 #: centreon/www/include/Administration/parameters/knowledgeBase/formKnowledgeBase.php
 msgid "impossible to validate, one or more field is incorrect"
 msgstr "impossible de valider, un ou plusieurs champs sont incorrects"
+
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "in progress"
+msgstr "en cours"
 
 #: centreon/www/install/front_translate.php
 msgid "is defined by default. You can define another one."
@@ -19985,6 +20088,10 @@ msgstr "mouvement"
 #: centreon/www/install/front_translate.php
 msgid "none"
 msgstr "aucun"
+
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "not run"
+msgstr "non lancé"
 
 #: centreon/www/include/monitoring/acknowlegement/serviceAcknowledge.php
 msgid "notify"
@@ -20086,6 +20193,10 @@ msgstr "sub2"
 #: centreon/www/install/dashboard_widgets.php
 msgid "sub3"
 msgstr "sub3"
+
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "success"
+msgstr "succès"
 
 #: centreon/www/install/front_translate.php
 msgid "technical"
@@ -22887,6 +22998,10 @@ msgstr "Vue d'ensemble"
 msgid "PENDING"
 msgstr "EN ATTENTE"
 
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "PHP errors"
+msgstr "Erreurs PHP"
+
 #, php-format
 #: unknown
 msgid "PHP extension %s not loaded"
@@ -24757,6 +24872,10 @@ msgstr "disponible"
 msgid "vCenter name"
 msgstr "Nom du vCenter"
 
+#: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
+msgid "waiting"
+msgstr "en attente"
+
 #: unknown
 msgid "warning"
 msgstr "alerte"
@@ -24776,3 +24895,19 @@ msgstr "Navigation principale"
 #: centreon/www/install/front_translate.php
 msgid "Open panel"
 msgstr "Ouvrir le panneau"
+
+#: centreon/www/class/centreon-clapi/centreon.Config.Poller.class.php
+msgid "Could not set the rights of the VMWare configuration file"
+msgstr "Impossible de définir les droits du fichier de configuration VMWare"
+
+#: centreon/www/include/configuration/configGenerate/postcommand-Func.php
+msgid "No command result from Gorgone"
+msgstr "Aucun résultat de commande reçu de Gorgone"
+
+#: centreon/www/include/configuration/configGenerate/postcommand-Func.php
+msgid "Unreadable result from Gorgone"
+msgstr "Résultat illisible reçu de Gorgone"
+
+#: centreon/www/class/centreon-clapi/centreon.Config.Poller.class.php
+msgid "rights"
+msgstr "droits"

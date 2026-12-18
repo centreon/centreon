@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\Centreon\Domain\MonitoringServer\UseCase;
 
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
+use Centreon\Domain\Exception\TimeoutException;
 use Centreon\Domain\MonitoringServer\Exception\ConfigurationMonitoringServerException;
 use Centreon\Domain\MonitoringServer\Interfaces\MonitoringServerConfigurationRepositoryInterface;
 use Centreon\Domain\MonitoringServer\Interfaces\MonitoringServerRepositoryInterface;
@@ -127,9 +128,9 @@ class GenerateAllConfigurationsTest extends TestCase
 
         $monitoringServers = [
             (new MonitoringServer())->setId(1),
+            (new MonitoringServer())->setId(2),
+            (new MonitoringServer())->setId(3),
         ];
-
-        $repositoryException = new RepositoryException('Test exception message');
 
         $this->monitoringServerRepository
             ->expects($this->once())
@@ -138,8 +139,12 @@ class GenerateAllConfigurationsTest extends TestCase
 
         $this->monitoringServerConfigurationRepository
             ->expects($this->once())
-            ->method('generateConfiguration')
-            ->willThrowException($repositoryException);
+            ->method('generateAndMoveConfigurations')
+            ->with([1, 2, 3])
+            ->willReturn([
+                3 => new RepositoryException('Move failed'),
+                1 => new RepositoryException('Generation failed'),
+            ]);
 
         $useCase = new GenerateAllConfigurations(
             $this->monitoringServerRepository,
@@ -149,11 +154,173 @@ class GenerateAllConfigurationsTest extends TestCase
         );
 
         $this->expectException(ConfigurationMonitoringServerException::class);
-        $this->expectExceptionMessage(ConfigurationMonitoringServerException::errorOnGeneration(
-            $monitoringServers[0]->getId(),
-            $repositoryException->getMessage()
-        )->getMessage());
+        $this->expectExceptionMessage(ConfigurationMonitoringServerException::errorOnGenerations([
+            1 => 'Generation failed',
+            3 => 'Move failed',
+        ])->getMessage());
         $useCase->execute();
+    }
+
+    public function testErrorsAreNotHiddenByATimeoutOnAnotherServer(): void
+    {
+        $this->contact
+            ->expects($this->any())
+            ->method('isAdmin')
+            ->willReturn(true);
+
+        $this->monitoringServerRepository
+            ->expects($this->once())
+            ->method('findServersWithoutRequestParameters')
+            ->willReturn([(new MonitoringServer())->setId(1), (new MonitoringServer())->setId(2)]);
+
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->once())
+            ->method('generateAndMoveConfigurations')
+            ->willReturn([
+                1 => new RepositoryException('Generation failed'),
+                2 => new TimeoutException('Timeout reached'),
+            ]);
+
+        $useCase = new GenerateAllConfigurations(
+            $this->monitoringServerRepository,
+            $this->monitoringServerConfigurationRepository,
+            $this->readAccessGroupRepository,
+            $this->contact
+        );
+
+        $this->expectException(ConfigurationMonitoringServerException::class);
+        $this->expectExceptionMessage(ConfigurationMonitoringServerException::errorOnGenerations([
+            1 => 'Generation failed',
+            2 => 'Timeout reached',
+        ])->getMessage());
+        $useCase->execute();
+    }
+
+    public function testTimeoutOnGeneration(): void
+    {
+        $this->contact
+            ->expects($this->any())
+            ->method('isAdmin')
+            ->willReturn(true);
+
+        $this->monitoringServerRepository
+            ->expects($this->once())
+            ->method('findServersWithoutRequestParameters')
+            ->willReturn([(new MonitoringServer())->setId(1), (new MonitoringServer())->setId(2)]);
+
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->once())
+            ->method('generateAndMoveConfigurations')
+            ->willReturn([
+                2 => new TimeoutException('Idle timeout reached'),
+                1 => new TimeoutException('Timeout reached'),
+            ]);
+
+        $useCase = new GenerateAllConfigurations(
+            $this->monitoringServerRepository,
+            $this->monitoringServerConfigurationRepository,
+            $this->readAccessGroupRepository,
+            $this->contact
+        );
+
+        $this->expectException(TimeoutException::class);
+        $this->expectExceptionMessage(ConfigurationMonitoringServerException::timeoutOnServers([
+            1 => 'Timeout reached',
+            2 => 'Idle timeout reached',
+        ])->getMessage());
+        $useCase->execute();
+    }
+
+    public function testDisabledServersAreNotExported(): void
+    {
+        $this->contact
+            ->expects($this->any())
+            ->method('isAdmin')
+            ->willReturn(true);
+
+        $this->monitoringServerRepository
+            ->expects($this->once())
+            ->method('findServersWithoutRequestParameters')
+            ->willReturn([
+                (new MonitoringServer())->setId(1),
+                (new MonitoringServer())->setId(2)->setActivate(false),
+                (new MonitoringServer())->setId(3),
+            ]);
+
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->once())
+            ->method('generateAndMoveConfigurations')
+            ->with([1, 3])
+            ->willReturn([]);
+
+        $useCase = new GenerateAllConfigurations(
+            $this->monitoringServerRepository,
+            $this->monitoringServerConfigurationRepository,
+            $this->readAccessGroupRepository,
+            $this->contact
+        );
+
+        $useCase->execute();
+    }
+
+    public function testLdapContactGroupsAreSyncedBeforeTheGeneration(): void
+    {
+        $this->givenAdminWithServers([(new MonitoringServer())->setId(1)]);
+        $calls = [];
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->once())
+            ->method('synchronizeLdapContactGroups')
+            ->willReturnCallback(function () use (&$calls): void {
+                $calls[] = 'sync';
+            });
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->once())
+            ->method('generateAndMoveConfigurations')
+            ->willReturnCallback(function () use (&$calls): array {
+                $calls[] = 'generate';
+
+                return [];
+            });
+
+        $this->createUseCase()->execute();
+
+        $this->assertSame(['sync', 'generate'], $calls);
+    }
+
+    public function testLdapSyncFailureStopsTheExport(): void
+    {
+        $this->givenAdminWithServers([(new MonitoringServer())->setId(1)]);
+        $this->monitoringServerConfigurationRepository
+            ->method('synchronizeLdapContactGroups')
+            ->willThrowException(new RepositoryException('LDAP down'));
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->never())
+            ->method('generateAndMoveConfigurations');
+
+        $this->expectException(ConfigurationMonitoringServerException::class);
+        $this->expectExceptionMessage('LDAP contact groups synchronization error: LDAP down');
+        $this->createUseCase()->execute();
+    }
+
+    public function testLdapSyncTimeoutIsReportedAsTimeout(): void
+    {
+        $this->givenAdminWithServers([(new MonitoringServer())->setId(1)]);
+        $this->monitoringServerConfigurationRepository
+            ->method('synchronizeLdapContactGroups')
+            ->willThrowException(new TimeoutException('Idle timeout reached'));
+
+        $this->expectException(TimeoutException::class);
+        $this->createUseCase()->execute();
+    }
+
+    public function testNoLdapSyncWithoutServerToExport(): void
+    {
+        $this->givenAdminWithServers([]);
+        $this->monitoringServerConfigurationRepository
+            ->expects($this->never())
+            ->method('synchronizeLdapContactGroups');
+
+        $this->createUseCase()->execute();
     }
 
     public function testSuccess(): void
@@ -177,13 +344,9 @@ class GenerateAllConfigurationsTest extends TestCase
 
         $this->monitoringServerConfigurationRepository
             ->expects($this->once())
-            ->method('generateConfiguration')
-            ->with($monitoringServer->getId());
-
-        $this->monitoringServerConfigurationRepository
-            ->expects($this->once())
-            ->method('moveExportFiles')
-            ->with($monitoringServer->getId());
+            ->method('generateAndMoveConfigurations')
+            ->with([$monitoringServer->getId()])
+            ->willReturn([]);
 
         $useCase = new GenerateAllConfigurations(
             $this->monitoringServerRepository,
@@ -216,13 +379,9 @@ class GenerateAllConfigurationsTest extends TestCase
 
         $this->monitoringServerConfigurationRepository
             ->expects($this->once())
-            ->method('generateConfiguration')
-            ->with($monitoringServer->getId());
-
-        $this->monitoringServerConfigurationRepository
-            ->expects($this->once())
-            ->method('moveExportFiles')
-            ->with($monitoringServer->getId());
+            ->method('generateAndMoveConfigurations')
+            ->with([$monitoringServer->getId()])
+            ->willReturn([]);
 
         $useCase = new GenerateAllConfigurations(
             $this->monitoringServerRepository,
@@ -232,5 +391,26 @@ class GenerateAllConfigurationsTest extends TestCase
         );
 
         $useCase->execute();
+    }
+
+    /**
+     * @param MonitoringServer[] $monitoringServers
+     */
+    private function givenAdminWithServers(array $monitoringServers): void
+    {
+        $this->contact->method('isAdmin')->willReturn(true);
+        $this->monitoringServerRepository
+            ->method('findServersWithoutRequestParameters')
+            ->willReturn($monitoringServers);
+    }
+
+    private function createUseCase(): GenerateAllConfigurations
+    {
+        return new GenerateAllConfigurations(
+            $this->monitoringServerRepository,
+            $this->monitoringServerConfigurationRepository,
+            $this->readAccessGroupRepository,
+            $this->contact
+        );
     }
 }
