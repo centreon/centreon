@@ -30,13 +30,11 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 | [0002](0002-apip-name-domain-folder-model.md)                                                   | Name the domain folder `Model`, not `Aggregate`                                                      | APIP  | Accepted |
 | [0019](0019-apip-group-per-aggregate-only-domain-model-and-apiplatform.md)                      | Group classes per aggregate only in the Domain model and ApiPlatform layers                          | APIP  | Accepted |
 | [0042](0042-apip-suffix-interfaces-except-domain-repositories.md)                               | Suffix every new `src/App` interface with `Interface`, except a repository interface                 | APIP  | Accepted |
-| [0053](0053-apip-suffix-every-src-app-enum-with-enum.md)                                        | Suffix every new `src/App` enum with `Enum`                                                          | APIP  | Accepted |
 | [0056](0056-apip-keep-only-domain-typed-ports-and-business-rules-in-domain-service.md)          | Keep only domain-typed ports and pure business rules in `Domain/Service`                             | APIP  | Accepted |
 | [0060](0060-apip-name-a-fetch-find-when-it-may-be-missing-and-get-when-it-must-exist.md)        | Name a `src/App` fetch `find*` when its result may be missing, and `get*` when it must exist         | APIP  | Accepted |
 | [0072](0072-apip-wire-services-with-autowiring-and-attributes.md)                               | Wire `src/App` services with autowiring and attributes, not with service definitions                 | APIP  | Accepted |
 | [0043](0043-core-suffix-every-src-core-interface-with-interface.md)                             | Suffix every new `src/Core` interface with `Interface`, repository interfaces included               | Core  | Accepted |
 | [0052](0052-core-name-repository-interfaces-read-or-write-and-implementations-after-storage.md) | Name a `src/Core` repository interface `Read*` or `Write*`, and its implementation after its storage | Core  | Accepted |
-| [0054](0054-core-suffix-every-src-core-enum-with-enum.md)                                       | Suffix every new `src/Core` enum with `Enum`                                                         | Core  | Accepted |
 | [0061](0061-core-name-a-fetch-find-when-it-may-be-missing-and-get-when-it-must-exist.md)        | Name a `src/Core` fetch `find*` when its result may be missing, and `get*` when it must exist        | Core  | Accepted |
 
 ## Transformers
