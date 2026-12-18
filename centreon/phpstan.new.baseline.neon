@@ -13,6 +13,12 @@ parameters:
 			path: src/App/ActivityLogging/Domain/Aggregate/ActivityLog.php
 
 		-
+			message: '#^The method App\\ActivityLogging\\Domain\\Repository\\Criteria\\ActivityLogCriteria\:\:getActorIds\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/ActivityLogging/Domain/Repository/Criteria/ActivityLogCriteria.php
+
+		-
 			message: '#^The class App\\MonitoringConfiguration\\Application\\Command\\CreateHostTemplateCommandHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
 			identifier: logger.layer
 			count: 1
@@ -109,6 +115,84 @@ parameters:
 			path: src/App/MonitoringConfiguration/Application/EventHandler/PurgeServiceVaultEventHandler.php
 
 		-
+			message: '#^The method App\\MonitoringConfiguration\\Application\\Service\\HostMacroSecretsSynchronizer\:\:synchronize\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/Service/HostMacroSecretsSynchronizer.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Application\\Service\\HostMacrosUpdater\:\:applyTo\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/Service/HostMacrosUpdater.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Application\\Service\\HostMacrosUpdater\:\:resolve\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/Service/HostMacrosUpdater.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Application\\Service\\ServiceMacrosUpdater\:\:applyTo\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Application/Service/ServiceMacrosUpdater.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Domain\\Aggregate\\Command\\Command\:\:macros\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Aggregate/Command/Command.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Domain\\Aggregate\\HostTemplate\\HostTemplate\:\:macrosAsInherited\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Aggregate/HostTemplate/HostTemplate.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Domain\\Aggregate\\InheritedHostMacros\:\:effectiveWith\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Aggregate/InheritedHostMacros.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Domain\\Aggregate\\InheritedHostMacros\:\:notOverriddenBy\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Aggregate/InheritedHostMacros.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Domain\\Aggregate\\InheritedHostMacros\:\:toList\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Aggregate/InheritedHostMacros.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Domain\\Aggregate\\InheritedHostMacros\:\:withoutRedundant\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Aggregate/InheritedHostMacros.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Domain\\Aggregate\\Service\\InheritedServiceMacros\:\:effectiveWith\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Aggregate/Service/InheritedServiceMacros.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Domain\\Aggregate\\Service\\InheritedServiceMacros\:\:withoutRedundant\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Aggregate/Service/InheritedServiceMacros.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Domain\\Aggregate\\ServiceTemplate\\ServiceTemplate\:\:macrosAsInherited\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Aggregate/ServiceTemplate/ServiceTemplate.php
+
+		-
 			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
 			identifier: clock.now
 			count: 1
@@ -157,10 +241,112 @@ parameters:
 			path: src/App/MonitoringConfiguration/Domain/Event/ServiceVaultPurgeRequested.php
 
 		-
+			message: '#^The method App\\MonitoringConfiguration\\Domain\\Repository\\CommandRepository\:\:countLinkedResources\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Repository/CommandRepository.php
+
+		-
+			message: '#^The interface App\\MonitoringConfiguration\\Domain\\Service\\DnsResolver name must end with "Interface", so that its implementation takes the short name\.$#'
+			identifier: interface.suffix
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Service/DnsResolver.php
+
+		-
+			message: '#^The interface App\\MonitoringConfiguration\\Domain\\Service\\GorgoneNodesSynchronizer name must end with "Interface", so that its implementation takes the short name\.$#'
+			identifier: interface.suffix
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Service/GorgoneNodesSynchronizer.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Domain\\Service\\HostMacroChangesResolver\:\:resolve\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Service/HostMacroChangesResolver.php
+
+		-
+			message: '#^The interface App\\MonitoringConfiguration\\Domain\\Service\\PollerUidGenerator name must end with "Interface", so that its implementation takes the short name\.$#'
+			identifier: interface.suffix
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Service/PollerUidGenerator.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Domain\\Service\\ServiceMacroChangesResolver\:\:resolve\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Domain/Service/ServiceMacroChangesResolver.php
+
+		-
+			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\State\\Command\\ResourceCommandTransformer outputs App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\Resource\\Command\\CommandResource\: name it CommandResourceTransformer\.$#'
+			identifier: transformer.name
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/Command/ResourceCommandTransformer.php
+
+		-
+			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\State\\Command\\ResourceListCommandTransformer outputs App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\Resource\\Command\\ListCommandResource\: name it ListCommandResourceTransformer\.$#'
+			identifier: transformer.name
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/Command/ResourceListCommandTransformer.php
+
+		-
+			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\State\\Poller\\ResourcePollerTransformer outputs App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\Resource\\Poller\\PollerResource\: name it PollerResourceTransformer\.$#'
+			identifier: transformer.name
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/Poller/ResourcePollerTransformer.php
+
+		-
+			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\State\\ResourceConnectorTransformer outputs App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\Resource\\ConnectorResource\: name it ConnectorResourceTransformer\.$#'
+			identifier: transformer.name
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/ResourceConnectorTransformer.php
+
+		-
+			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\State\\ResourceGlobalMacroTransformer outputs App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\Resource\\GlobalMacroResource\: name it GlobalMacroResourceTransformer\.$#'
+			identifier: transformer.name
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/ResourceGlobalMacroTransformer.php
+
+		-
+			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\State\\ResourceListPluginTransformer outputs App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\Resource\\ListPluginResource\: name it ListPluginResourceTransformer\.$#'
+			identifier: transformer.name
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/ResourceListPluginTransformer.php
+
+		-
+			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\State\\ResourcePluginTransformer outputs App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\Resource\\PluginResource\: name it PluginResourceTransformer\.$#'
+			identifier: transformer.name
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/ResourcePluginTransformer.php
+
+		-
+			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\State\\ResourceServiceCategoryTransformer outputs App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\Resource\\ServiceCategoryResource\: name it ServiceCategoryResourceTransformer\.$#'
+			identifier: transformer.name
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/ResourceServiceCategoryTransformer.php
+
+		-
+			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\State\\ResourceStandardMacroTransformer outputs App\\MonitoringConfiguration\\Infrastructure\\ApiPlatform\\Resource\\StandardMacroResource\: name it StandardMacroResourceTransformer\.$#'
+			identifier: transformer.name
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/ResourceStandardMacroTransformer.php
+
+		-
+			message: '#^The method App\\MonitoringConfiguration\\Infrastructure\\Dbal\\DbalCommandRepository\:\:countLinkedResources\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/Dbal/DbalCommandRepository.php
+
+		-
 			message: '#^Do not read the current time with time\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
 			identifier: clock.now
 			count: 2
 			path: src/App/MonitoringConfiguration/Infrastructure/Dbal/DbalPollerTokenRepository.php
+
+		-
+			message: '#^The transformer App\\MonitoringConfiguration\\Infrastructure\\Dbal\\HostTemplateListingTransformer outputs App\\MonitoringConfiguration\\Domain\\Aggregate\\HostTemplate\\HostTemplate\: name it HostTemplateTransformer\.$#'
+			identifier: transformer.name
+			count: 1
+			path: src/App/MonitoringConfiguration/Infrastructure/Dbal/HostTemplateListingTransformer.php
 
 		-
 			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
@@ -205,6 +391,24 @@ parameters:
 			path: src/App/Security/Infrastructure/Security/TokenAuthenticator.php
 
 		-
+			message: '#^The interface App\\Shared\\Application\\Command\\CommandBus name must end with "Interface", so that its implementation takes the short name\.$#'
+			identifier: interface.suffix
+			count: 1
+			path: src/App/Shared/Application/Command/CommandBus.php
+
+		-
+			message: '#^The interface App\\Shared\\Application\\Command\\NonTransactionalCommand name must end with "Interface", so that its implementation takes the short name\.$#'
+			identifier: interface.suffix
+			count: 1
+			path: src/App/Shared/Application/Command/NonTransactionalCommand.php
+
+		-
+			message: '#^The interface App\\Shared\\Application\\Query\\QueryBus name must end with "Interface", so that its implementation takes the short name\.$#'
+			identifier: interface.suffix
+			count: 1
+			path: src/App/Shared/Application/Query/QueryBus.php
+
+		-
 			message: '#^Do not read the current time with new DateTimeImmutable\(\)\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
 			identifier: clock.now
 			count: 1
@@ -229,6 +433,24 @@ parameters:
 			path: src/App/Shared/Domain/Event/AggregateUpdated.php
 
 		-
+			message: '#^The interface App\\Shared\\Domain\\Event\\EventBus name must end with "Interface", so that its implementation takes the short name\.$#'
+			identifier: interface.suffix
+			count: 1
+			path: src/App/Shared/Domain/Event/EventBus.php
+
+		-
+			message: '#^The interface App\\Shared\\Domain\\Repository\\Paginator name must end with "Interface", so that its implementation takes the short name\.$#'
+			identifier: interface.suffix
+			count: 1
+			path: src/App/Shared/Domain/Repository/Paginator.php
+
+		-
+			message: '#^The method App\\Shared\\Domain\\Repository\\SearchableCriteria\:\:getSearch\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/Shared/Domain/Repository/SearchableCriteria.php
+
+		-
 			message: '#^Trait App\\Shared\\Domain\\Repository\\SearchableCriteriaTrait is used zero times and is not analysed\.$#'
 			identifier: trait.unused
 			count: 1
@@ -245,6 +467,30 @@ parameters:
 			identifier: method.unused
 			count: 1
 			path: src/App/Shared/Infrastructure/Symfony/Kernel.php
+
+		-
+			message: '#^The method App\\Upgrade\\Application\\Query\\GetMigrationStatusQueryHandler\:\:__invoke\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/Upgrade/Application/Query/GetMigrationStatusQueryHandler.php
+
+		-
+			message: '#^The method App\\Upgrade\\Domain\\Model\\MigrationSet\:\:webSets\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/Upgrade/Domain/Model/MigrationSet.php
+
+		-
+			message: '#^The interface App\\Upgrade\\Domain\\Repository\\UpdateScriptFinder name must end with "Interface", so that its implementation takes the short name\.$#'
+			identifier: interface.suffix
+			count: 1
+			path: src/App/Upgrade/Domain/Repository/UpdateScriptFinder.php
+
+		-
+			message: '#^The method App\\Upgrade\\Domain\\Service\\MigrationRunnerInterface\:\:sets\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/Upgrade/Domain/Service/MigrationRunnerInterface.php
 
 		-
 			message: '#^Do not read the current time with date\(\) without a timestamp\: inject Psr\\Clock\\ClockInterface, or receive the time as a parameter\.$#'
@@ -269,6 +515,18 @@ parameters:
 			identifier: clock.now
 			count: 1
 			path: src/App/Upgrade/Infrastructure/Doctrine/MigrationGenerator.php
+
+		-
+			message: '#^The method App\\Upgrade\\Infrastructure\\Doctrine\\MigrationRunner\:\:sets\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/Upgrade/Infrastructure/Doctrine/MigrationRunner.php
+
+		-
+			message: '#^The method App\\Upgrade\\Infrastructure\\Doctrine\\MigrationSetRegistry\:\:all\(\) returns an array of objects\: return a App\\Shared\\Domain\\Collection built with the class of its items\.$#'
+			identifier: collection.return
+			count: 1
+			path: src/App/Upgrade/Infrastructure/Doctrine/MigrationSetRegistry.php
 
 		-
 			message: '#^The class App\\Upgrade\\Infrastructure\\FileSystem\\FileSystemUpdateRepository must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
