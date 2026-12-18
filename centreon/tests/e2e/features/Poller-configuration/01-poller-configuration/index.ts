@@ -174,21 +174,31 @@ When('I click on the export button', () => {
 });
 
 Then('the configuration is generated on selected pollers', () => {
-  cy.waitUntil(
-    () => {
-      return cy
-        .get('iframe#main-content')
-        .its('0.contentDocument.body')
-        .find('div#console')
-        .then((el) => {
-          return el.find('#progressPct:contains("100%")').length > 0;
-        });
-    },
-    { timeout: 10000 }
-  );
+  // The export ends with a summary, in error here because the post-generation command is refused.
+  cy.get('iframe#main-content')
+    .its('0.contentDocument.body')
+    .find('#exportSummary', { timeout: 30000 })
+    .should('contain', 'NOK');
 
   checkIfConfigurationIsExported({ dateBeforeLogin, hostName: testHostName });
 });
+
+Then(
+  'the post-generation command is reported as not allowed by Gorgone',
+  () => {
+    cy.get('iframe#main-content')
+      .its('0.contentDocument.body')
+      .find('#pollerExport .exportTab.k-nok')
+      .should('have.length', 1)
+      .and('contain', 'Post generation command');
+
+    cy.get('iframe#main-content')
+      .its('0.contentDocument.body')
+      .find('#pollerExport .exportTabPanel .exportCommandOutput')
+      .should('contain', 'command not allowed (whitelist)')
+      .and('contain', 'echo "Post command"');
+  }
+);
 
 Then('the selected pollers are {string}', (pollerAction: string) => {
   checkIfMethodIsAppliedToPollers(pollerAction);
