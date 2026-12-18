@@ -1,12 +1,7 @@
 import { JsonDecoder } from 'ts.data.json';
 
-import { getRelationListBlock } from '../../../ResourceForm/fieldBlocks/relationList';
-import type {
-  FieldBlock,
-  NamedEntity,
-  ResourceOptions
-} from '../../../ResourceForm/models';
-import { labelServiceTraps } from '../../translatedLabels';
+import type { FieldBlock, NamedEntity, ResourceOptions } from '../models';
+import { getRelationListBlock } from './relationList';
 
 interface Trap {
   id: number;
@@ -35,14 +30,17 @@ export const trapDecoder = JsonDecoder.object<Trap>(
   name: vendor ? `${vendor.name} - ${name}` : name
 }));
 
-// The SNMP traps that update the service. On-premise only: the cloud API has
-// no trap and refuses them. A detail without them opens on none, as the
-// previous service form did.
+// The SNMP traps that update a service or a service template. On-premise
+// only: the cloud API has no trap and refuses them. A detail without them
+// opens on none, as the previous service form did.
 export const getSnmpTrapsBlock = ({
   endpoint,
+  label,
   resource
 }: {
   endpoint: string;
+  // Untranslated.
+  label: string;
   resource: ResourceOptions;
 }): FieldBlock<Record<'snmpTraps', Array<NamedEntity>>> =>
   getRelationListBlock({
@@ -52,7 +50,7 @@ export const getSnmpTrapsBlock = ({
     entityDecoder: trapDecoder,
     id: 'snmpTraps',
     isAvailable: ({ isCloudPlatform }) => !isCloudPlatform,
-    label: labelServiceTraps,
+    label,
     name: 'traps',
     payloadKey: 'trap_ids',
     resource,
