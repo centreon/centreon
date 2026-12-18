@@ -195,12 +195,14 @@ check_mapping() {
     and (.components | type == "object" and length > 0 and all(.[];
           (.workflow | type == "string") and (.bundle_component | type == "string" or . == null)
           and (.paths | type == "array" and length > 0 and all(.[]; type == "string" and length > 0))
+          and ((.exclude // []) | type == "array" and all(.[]; type == "string" and test("\\A(?!/)(?!.*/\\z)(?!.*//)(?!(.*/)?\\.{1,2}(/|\\z))[^\\s\\[?\\\\(]+\\z")))
           and ((.scopes // ["cloud", "onprem"]) | type == "array" and length > 0
                and all(.[]; . == "cloud" or . == "onprem"))))
     and ((.full_extras // []) | type == "array" and all(.[];
           (.workflow | type == "string") and (.bundle_component | type == "string" or . == null)
           and ((has("paths") | not)
-               or (.paths | type == "array" and length > 0 and all(.[]; type == "string" and length > 0)))))
+               or (.paths | type == "array" and length > 0 and all(.[]; type == "string" and length > 0)))
+          and ((.exclude // []) | type == "array" and all(.[]; type == "string" and test("\\A(?!/)(?!.*/\\z)(?!.*//)(?!(.*/)?\\.{1,2}(/|\\z))[^\\s\\[?\\\\(]+\\z")))))
     and ((.components | keys) as $keys | all(.full_extras[]?; extra_key | IN($keys[]) | not))
     and ([.full_extras[]? | extra_key] | length == (unique | length))
     and ((.testing_tag_builds // false) | type == "boolean")
