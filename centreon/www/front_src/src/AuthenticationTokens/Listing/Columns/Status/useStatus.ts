@@ -9,12 +9,16 @@ import {
   tokensToEnableAtom
 } from '../../../atoms';
 
-interface Props {
+interface UseStatusState {
   change: (e: React.BaseSyntheticEvent) => void;
   checked: boolean;
 }
 
-const useStatus = ({ row }: { row: Record<string, unknown> }): Props => {
+const useStatus = ({
+  row
+}: {
+  row: Record<string, unknown>;
+}): UseStatusState => {
   const setTokensToDisable = useSetAtom(tokensToDisableAtom);
   const setTokensToEnable = useSetAtom(tokensToEnableAtom);
   const [isRevokingDialogCanceled, setIsRevokingDialog] = useAtom(

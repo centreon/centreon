@@ -14,12 +14,12 @@ const countDifferences = (
     length
   )(defaultValues);
 
-interface Props {
+interface UseCountChangedFiltersState {
   isClear: boolean;
   changedFiltersCount: number;
 }
 
-const useCountChangedFilters = (): Props => {
+const useCountChangedFilters = (): UseCountChangedFiltersState => {
   const filters = useAtomValue(filtersAtom);
 
   const changedFiltersCount = countDifferences(

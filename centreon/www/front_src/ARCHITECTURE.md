@@ -50,6 +50,9 @@ One folder per feature in `www/front_src/src/`.
   restate or fight it.
 - Components: function components only (error boundaries excepted). Components are default exports
   (lazy routes and federated modules need them); hooks, atoms, models and labels are named exports.
+- Component types: a component returns `ReactElement` (imported from `react`) and takes children as
+  `ReactNode`, never `JSX.Element`, which most existing code still uses: do not copy it. Not yet
+  enforced by a tool.
 - Routing: routes are lazy-loaded (`www/front_src/src/reactRoutes/`).
 - Modules and widgets: loaded at runtime through Module Federation (`www/front_src/src/federatedModules/`).
 - Data: `useFetchQuery` / `useMutationQuery` from `@centreon/ui` (TanStack Query over native `fetch`),

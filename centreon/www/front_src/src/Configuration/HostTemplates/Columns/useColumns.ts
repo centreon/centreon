@@ -11,12 +11,12 @@ import {
 import Name from './Name';
 import ParentTemplates from './ParentTemplates';
 
-interface Props {
+interface UseColumnsState {
   columns: Array<Column>;
 }
 
 // DataCell shows '' without `getFormattedString`, not `row[id]`.
-const useColumns = (): Props => {
+const useColumns = (): UseColumnsState => {
   const { t } = useTranslation();
 
   const columns: Array<Column> = [

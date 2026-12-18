@@ -11,11 +11,11 @@ import {
 import Hosts from './Hosts/HostsCount';
 import Name from './Name';
 
-interface Props {
+interface UseColumnsState {
   columns: Array<Column>;
 }
 
-const useColumns = (): Props => {
+const useColumns = (): UseColumnsState => {
   const { t } = useTranslation();
 
   const columns: Array<Column> = [
