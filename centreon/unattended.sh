@@ -1684,7 +1684,7 @@ function play_update_api () {
 
 	log "INFO" "Update Centreon using API"
 
-	local api_body failed_modules failed_module
+	local api_body failed_modules failed_module has_upgrade_available
 	api_body=$(mktemp)
 
 	# APIv2 login -> token
@@ -1718,8 +1718,9 @@ function play_update_api () {
 	api_curl "Centreon installation status" "$api_body" \
 		"${central_ip}/centreon/api/latest/platform/installation/status" \
 		--request GET
-	if [ "$(jq '.has_upgrade_available' "$api_body")" != "false" ]; then
-		error_and_exit "Centreon Web update did not complete: an upgrade is still available (response: $(head -c 400 "$api_body" | tr -d '\n'))"
+	has_upgrade_available=$(jq -r '.has_upgrade_available' "$api_body") || error_and_exit "Centreon Web update: could not parse the installation status response (response: $(head -c 400 "$api_body" 2>/dev/null | tr -d '\n'))"
+	if [ "${has_upgrade_available}" != "false" ]; then
+		error_and_exit "Centreon Web update did not complete: an upgrade is still available (has_upgrade_available=${has_upgrade_available})"
 	fi
 	log "INFO" "Centreon Web update completed"
 
