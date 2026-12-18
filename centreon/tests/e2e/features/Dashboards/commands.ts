@@ -157,7 +157,8 @@ Cypress.Commands.add('editWidget', (nameOrPosition) => {
   }
 
   cy.get('@widgetItem').within(() => {
-    cy.getByTestId({ testId: 'More actions' }).should('be.visible').click();
+    // Transparent until the widget is hovered: not "be.visible", yet clickable.
+    cy.getByTestId({ testId: 'More actions' }).should('exist').click();
   });
 
   cy.getByLabel({

@@ -8,7 +8,13 @@ import { PageHeader } from '..';
 import { PageLayout } from '.';
 import { AreaIndicator } from './AreaIndicator';
 
-const initialize = (): void => {
+const initialize = (
+  footerActions?: Array<{
+    icon: JSX.Element;
+    label: string;
+    onClick: () => void;
+  }>
+): void => {
   render(
     <PageLayout>
       <PageLayout.Header>
@@ -22,6 +28,7 @@ const initialize = (): void => {
                   name: 'Entity'
                 }
               ]}
+              footerActions={footerActions}
               goBack={rs.fn()}
               isActive={T}
               labels={{
@@ -110,5 +117,34 @@ describe('Page layout', () => {
       screen.getByRole('button', { name: 'Create' }).getBoundingClientRect()
         .left
     );
+  });
+});
+
+describe('Page quick access footer actions', () => {
+  beforeEach(() => {
+    expect.hasAssertions();
+  });
+
+  it('displays the footer actions between "Go back" and "Create"', async () => {
+    const openOther = rs.fn();
+    initialize([{ icon: <span />, label: 'Other page', onClick: openOther }]);
+
+    await userEvent.click(await screen.findByTestId('quickaccess'));
+
+    const otherPage = await screen.findByRole('button', { name: 'Other page' });
+
+    expect(otherPage).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Go back' }).getBoundingClientRect()
+        .right
+    ).toBeLessThanOrEqual(otherPage.getBoundingClientRect().left);
+    expect(otherPage.getBoundingClientRect().right).toBeLessThanOrEqual(
+      screen.getByRole('button', { name: 'Create' }).getBoundingClientRect()
+        .left
+    );
+
+    await userEvent.click(otherPage);
+
+    expect(openOther).toHaveBeenCalled();
   });
 });

@@ -351,6 +351,43 @@ Then('the dashboard is updated with the new widget layout', () => {
   cy.get('.react-grid-item').eq(1).should('be.visible');
 });
 
+const labelSeeMoreOnResourcesStatus = 'See more on the Resources Status page';
+
+// Opens the "More actions" menus of the widgets in turn, and clicks the
+// Resources Status entry of the linkIndex-th widget that has one.
+const openResourcesStatusFromWidgetMenu = ({
+  linkIndex,
+  buttonIndex = 0,
+  linksFound = 0
+}: {
+  buttonIndex?: number;
+  linkIndex: number;
+  linksFound?: number;
+}): void => {
+  cy.getByLabel({ label: 'More actions', tag: 'button' })
+    .eq(buttonIndex)
+    .click({ force: true });
+  cy.get('[role="menu"]').then(($menu) => {
+    const entry = $menu.find(
+      `[role="menuitem"]:contains("${labelSeeMoreOnResourcesStatus}")`
+    );
+
+    if (entry.length > 0 && linksFound === linkIndex) {
+      cy.wrap(entry).click();
+
+      return;
+    }
+
+    cy.focused().type('{esc}');
+    cy.get('[role="menu"]').should('not.exist');
+    openResourcesStatusFromWidgetMenu({
+      buttonIndex: buttonIndex + 1,
+      linkIndex,
+      linksFound: entry.length > 0 ? linksFound + 1 : linksFound
+    });
+  });
+};
+
 Given(
   'the dashboard administrator with a configured multi-widget dashboard',
   () => {
@@ -386,15 +423,15 @@ When(
 
     if (eqIndex !== undefined) {
       cy.getByTestId({ testId: 'edit_dashboard' }).click();
-      cy.get('a[data-testid="See more on the Resources Status page"]')
-        .eq(eqIndex)
-        .invoke('attr', 'href')
+      // The entry opens a new tab: its URL is visited in this one instead.
+      cy.window().then((win) => {
+        cy.stub(win, 'open').as('windowOpen');
+      });
+      openResourcesStatusFromWidgetMenu({ linkIndex: eqIndex });
+      cy.get('@windowOpen')
+        .its('firstCall.args.0')
         .then((href) => {
-          if (href) {
-            cy.visit(href);
-          } else {
-            cy.log('Href is null or undefined');
-          }
+          cy.visit(href as string);
         });
       cy.wait('@resourceRequest');
     }

@@ -3964,6 +3964,12 @@ msgstr "Tableau de bord mis à jour"
 msgid "Dashboards"
 msgstr "Tableaux de bord"
 
+msgid "Playlists"
+msgstr "Listes de diffusion"
+
+msgid "Visualize and monitor your infrastructure through customizable dashboards"
+msgstr "Visualisez et supervisez votre infrastructure grâce à des tableaux de bord personnalisables"
+
 #: centreon/www/install/dashboard_widgets.php
 msgid "Dashes"
 msgstr "Tirets"
@@ -13585,6 +13591,12 @@ msgstr "Réduire"
 #: centreon/www/install/front_translate.php
 msgid "Refresh"
 msgstr "Actualiser"
+
+msgid "Enter fullscreen"
+msgstr "Passer en plein écran"
+
+msgid "Exit fullscreen"
+msgstr "Quitter le plein écran"
 
 #: centreon/www/include/Administration/parameters/general/form.php
 msgid "Refresh Interval for monitoring"

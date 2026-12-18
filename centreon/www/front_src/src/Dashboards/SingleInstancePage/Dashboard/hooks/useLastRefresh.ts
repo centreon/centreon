@@ -1,18 +1,20 @@
 import { useLocaleDateTimeFormat } from '@centreon/ui';
 
-import { equals, gte } from 'ramda';
-import { useRef } from 'react';
+import { equals } from 'ramda';
+import { useRef, useSyncExternalStore } from 'react';
+
+import { getClockTime, subscribeToClock } from './sharedClock';
 
 interface UseLastRefreshState {
-  isLastRefreshMoreThanADay: boolean;
-  labelRefresh: string;
+  labelLastRefresh: string;
 }
 
+// Time since the last fetch, as "15s" or "2m". The component only renders
+// again when the label changes, not at every tick of the shared clock.
 export const useLastRefresh = (isFetching: number): UseLastRefreshState => {
   const previousIsFetchingRef = useRef<number | null>(null);
-  const previousLastRefreshRef = useRef('');
-  const previousLastRefreshDateRef = useRef<number>(Date.now());
-  const { format } = useLocaleDateTimeFormat();
+  const lastRefreshDateRef = useRef<number>(Date.now());
+  const { toHumanizedDuration } = useLocaleDateTimeFormat();
 
   const hasFetchStateChanged = !equals(
     isFetching,
@@ -20,25 +22,22 @@ export const useLastRefresh = (isFetching: number): UseLastRefreshState => {
   );
 
   if (isFetching && hasFetchStateChanged) {
-    previousLastRefreshDateRef.current = Date.now();
+    lastRefreshDateRef.current = Date.now();
   }
 
   previousIsFetchingRef.current = isFetching;
 
-  const now = Date.now();
+  const getLabel = (): string => {
+    // The clock may be up to a tick behind the last fetch.
+    const elapsedSeconds = Math.max(
+      0,
+      Math.floor((getClockTime() - lastRefreshDateRef.current) / 1_000)
+    );
 
-  const isLastRefreshMoreThanADay = gte(
-    now - previousLastRefreshDateRef.current,
-    1_000 * 60 * 60 * 24
-  );
-
-  const newLastRefresh = format({
-    date: new Date(previousLastRefreshDateRef.current),
-    formatString: isLastRefreshMoreThanADay ? 'L LT' : 'LT'
-  });
-
-  return {
-    isLastRefreshMoreThanADay,
-    labelRefresh: newLastRefresh || previousLastRefreshRef.current
+    return toHumanizedDuration(elapsedSeconds, 1);
   };
+
+  const labelLastRefresh = useSyncExternalStore(subscribeToClock, getLabel);
+
+  return { labelLastRefresh };
 };
