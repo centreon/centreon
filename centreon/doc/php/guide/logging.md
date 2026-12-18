@@ -53,3 +53,5 @@ An `Update-<version>.php` script logs through [`LoggerUpgrade`](../../../src/Ada
 - The step bracket (`UpdateCommandHandler::runStep`, `DbWriteUpdateRepository::executeStep`) logs `step`, `stepCompleted` and the `php_script` `stepFailure`; the flow logs `start`, `success`, `failure`. A script only emits `stepFailure` for `php_script_rollback`.
 - `warning($version, …, $e)` for a degraded but non-fatal outcome, with the throwable when decided in a `catch`.
 - An action that writes a secret throws a generic message with no `previous` and logs no throwable.
+
+A Doctrine migration logs through the engine (`UpgradeLoggerInterface`, same keys as `LoggerUpgrade`): see the [upgrade guide](upgrade.md#rules).

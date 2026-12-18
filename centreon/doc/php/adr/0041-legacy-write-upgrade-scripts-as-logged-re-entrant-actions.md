@@ -10,7 +10,7 @@ Each release ships its database and data migration as `www/install/php/Update-<v
 
 What happens inside the script is visible only if the script says it. Scripts differ: some log nothing, some swallow an error and return, some run their DML outside a transaction, some reach the database through `CentreonDB` methods. Support then cannot tell which action failed, or whether a rerun is safe. `Update-next.php.tpl` and [logging.md](../guide/logging.md#upgrade-scripts) describe the expected shape, but nothing makes it a rule.
 
-[PR 12170](https://github.com/centreon/centreon/pull/12170) adds a doctrine/migrations engine for new schema and data changes. The `Update-<version>.php` scripts still run: this record governs them until the runners stop executing them.
+Schema and data changes are still written in `Update-next.php`, which a release ships as its `Update-<version>.php`; a Doctrine migration follows [ADR-0076](0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md). This record governs the scripts until the runners stop executing them.
 
 The rules of the Decision stay in one record: together they give a run that names the failed action and can be repeated.
 
@@ -41,9 +41,10 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 
 ## When to Amend
 
-- The upgrade runners stop executing `Update-<version>.php` files, or move to a migration tool.
+- The upgrade runners stop executing `Update-<version>.php` files.
 - No legacy code remains.
 
 ## Relates to
 
 - [logging.md — Upgrade scripts](../guide/logging.md#upgrade-scripts)
+- [upgrade.md — Rules](../guide/upgrade.md#rules)

@@ -49,6 +49,7 @@ Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastr
 - [Logging](../../doc/php/guide/logging.md): which logger, channel and level; secrets.
 - [Logging pipeline](../../doc/php/guide/logging-pipeline.md): bus middleware, processors, masking.
 - [Testing](../../doc/php/guide/testing.md): framework, placement, doubles, which test proves what.
+- [Upgrade](../../doc/php/guide/upgrade.md): the legacy update scripts, the migrations and how a platform update runs them.
 
 ## Tests
 
