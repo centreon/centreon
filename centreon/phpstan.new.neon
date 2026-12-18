@@ -32,6 +32,13 @@ rules:
     - Tools\PhpStan\CustomRules\MiscRules\CommandHandlerCannotUseCommandBus
 
 services:
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\LoggerOnlyInInfrastructureRule
+      arguments:
+          classPatterns:
+              - '#^App\\[^\\]+\\(Application|Domain)\\#'
+              - '#^App\\.+Repository$#'
+      tags: [phpstan.rules.rule]
+
     - class: Tools\PhpStan\CustomRules\ArchitectureRules\MarkedClassesAreFinalRule
       arguments:
           attributes:
