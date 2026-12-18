@@ -4,10 +4,10 @@ How a `src/App` API operation decides whether the user may call it. Which resour
 
 ## Rules
 
-- Every operation declares a `security` or `securityPostValidation` expression. Enforced in review only.
+- Every write operation declares a `security` or `securityPostValidation` expression; a read declares one unless it is open to every authenticated user ([ADR-0070](../adr/0070-apip-authorize-every-write-operation-through-a-voter.md)).
 - An operation checks a permission, never a role. Admins pass every check: [`CredentialTransformer`](../../../src/App/Security/Infrastructure/Dbal/CredentialTransformer.php) gives them `ROLE_SUPER_ADMIN`, and `Credential::isPermissionGranted()` returns true for it. A voter needs no admin case.
 - A read operation accepts both the read and the read-write permission: `is_granted("<CanRead>") or is_granted("<CanReadAndWrite>")`.
-- A permission never decides which resources a user sees. Listings and single-resource reads go through the access scope ([ADR-0015](../adr/0015-apip-scope-resource-access-with-acting-user-and-access-scope.md)).
+- A permission does not replace the access scope: listings and single-resource reads of resources restricted by ACL go through it ([ADR-0015](../adr/0015-apip-scope-resource-access-with-acting-user-and-access-scope.md)). Resources outside ACL, such as commands, are filtered by permission: [`ReadCommandVoter`](../../../src/App/MonitoringConfiguration/Infrastructure/Security/ReadCommandVoter.php), [`ListCommandsProvider`](../../../src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/State/Command/ListCommandsProvider.php).
 - A voter's `supports()` accepts only its own enum (`<Enum>::tryFrom($attribute) !== null`). It reads the permissions from `CredentialUser::$credential`.
 
 ## Add a permission

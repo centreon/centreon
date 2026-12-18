@@ -4,9 +4,9 @@ These rules hold for every operation that creates or changes a host's macros, wh
 
 In `src/App/MonitoringConfiguration`, they apply to hosts and host templates and are enforced by:
 
-- [`HostMacro`](../../../src/App/MonitoringConfiguration/Domain/Aggregate/HostMacro.php) and [`HostMacroName`](../../../src/App/MonitoringConfiguration/Domain/Aggregate/HostMacroName.php): identity, naming and values (§2–§4).
+- [`HostMacro`](../../../src/App/MonitoringConfiguration/Domain/Aggregate/HostMacro.php) and [`HostMacroName`](../../../src/App/MonitoringConfiguration/Domain/Aggregate/HostMacroName.php): identity, name and value format (§2, §3.1–§3.2, §4.1).
 - [`InheritedHostMacrosResolver`](../../../src/App/MonitoringConfiguration/Domain/Service/InheritedHostMacrosResolver.php): inheritance (§5).
-- [`HostMacroChangesResolver`](../../../src/App/MonitoringConfiguration/Domain/Service/HostMacroChangesResolver.php) and [`HostMacrosUpdater`](../../../src/App/MonitoringConfiguration/Application/Service/HostMacrosUpdater.php): changes (§6).
+- [`HostMacrosUpdater`](../../../src/App/MonitoringConfiguration/Application/Service/HostMacrosUpdater.php): reserved names (§3.3), vault references (§4.2) and, with [`HostMacroChangesResolver`](../../../src/App/MonitoringConfiguration/Domain/Service/HostMacroChangesResolver.php), changes (§6). [`CreateHostTemplateCommandHandler`](../../../src/App/MonitoringConfiguration/Application/Command/CreateHostTemplateCommandHandler.php) also rejects vault references.
 - [`HostMacroSecretsSynchronizer`](../../../src/App/MonitoringConfiguration/Application/Service/HostMacroSecretsSynchronizer.php): secrets (§7).
 
 ## 1. Concepts
