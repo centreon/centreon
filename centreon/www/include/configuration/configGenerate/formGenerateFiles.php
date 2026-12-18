@@ -822,23 +822,6 @@ $tpl->display('formGenerateFiles.ihtml');
         $('#progressPct').html(Math.round(pct) + "%");
     }
 
-    /**
-     * Toggle debug
-     */
-    function toggleDebug(pollerId) {
-        if (pollerId) {
-            if ($('#debug_' + pollerId).is(':visible')) {
-                $('#togglerp_' + pollerId).show();
-                $('#togglerm_' + pollerId).hide();
-                $('#debug_' + pollerId).hide();
-            } else {
-                $('#togglerp_' + pollerId).hide();
-                $('#togglerm_' + pollerId).show();
-                $('#debug_' + pollerId).show();
-            }
-        }
-    }
-
     function displayDenied(jqXHR, defaultMessage) {
         if (jqXHR.responseXML) {
             var data = $(jqXHR.responseXML);
