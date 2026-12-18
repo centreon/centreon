@@ -110,11 +110,20 @@ final class FakeResourceAccessRepository implements ResourceAccessRepository
     /** @var array<int, list<ResourceAccessRule>> service group id => its rules, in name order */
     public array $serviceGroupRules = [];
 
+    /** @var array<int, list<int>> service group id => the ids of its rules, a rule without a name included */
+    public array $serviceGroupRuleIds = [];
+
+    /** @var list<int> the ids of the rules granting all service groups */
+    public array $ruleIdsGrantingAllServiceGroups = [];
+
     /** @var list<int> the ids of the existing resource access rules */
     public array $ruleIds = [];
 
     /** @var list<array{serviceGroupId: int, accessGroupIds: list<int>}> */
     public array $grantedServiceGroupAccess = [];
+
+    /** @var list<int> the service groups whose holding ACL resources were flagged, in call order */
+    public array $flaggedServiceGroupHolders = [];
 
     /** What grantServiceGroupAccess() answers: the number of ACL resources the group joined */
     public int $serviceGroupJoinedResourceCount = 1;
@@ -328,5 +337,26 @@ final class FakeResourceAccessRepository implements ResourceAccessRepository
         ];
 
         return $this->serviceGroupJoinedResourceCount;
+    }
+
+    public function flagResourcesHoldingServiceGroup(ServiceGroupId $serviceGroupId): void
+    {
+        $this->flaggedServiceGroupHolders[] = $serviceGroupId->value;
+    }
+
+    public function findRuleIdsGrantingAllServiceGroups(): Collection
+    {
+        return new Collection(
+            array_map(static fn (int $id): AccessGroupId => new AccessGroupId($id), $this->ruleIdsGrantingAllServiceGroups),
+            AccessGroupId::class,
+        );
+    }
+
+    public function findRuleIdsByServiceGroup(ServiceGroupId $serviceGroupId): Collection
+    {
+        return new Collection(
+            array_map(static fn (int $id): AccessGroupId => new AccessGroupId($id), $this->serviceGroupRuleIds[$serviceGroupId->value] ?? []),
+            AccessGroupId::class,
+        );
     }
 }

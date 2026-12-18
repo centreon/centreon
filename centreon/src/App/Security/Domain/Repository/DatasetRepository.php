@@ -42,6 +42,13 @@ interface DatasetRepository
     public function unlinkServiceGroup(ServiceGroupId $serviceGroupId): void;
 
     /**
+     * {@see unlinkServiceGroup()}, except from the datasets of the given rules, which keep their link.
+     *
+     * @param Collection<AccessGroupId> $keptRuleIds
+     */
+    public function unlinkServiceGroupExceptFromRules(ServiceGroupId $serviceGroupId, Collection $keptRuleIds): void;
+
+    /**
      * The filters the rule holds, each with its dataset, highest dataset id first, locked until the transaction ends.
      *
      * @return Collection<DatasetFilter>
@@ -56,7 +63,7 @@ interface DatasetRepository
     public function findServiceGroupFilters(): Collection;
 
     /**
-     * Links the service group to the dataset and flags the dataset for the ACL computation.
+     * Links the service group to the dataset, unless it already is, and flags the dataset for the ACL computation.
      */
     public function linkServiceGroup(DatasetId $datasetId, ServiceGroupId $serviceGroupId): void;
 

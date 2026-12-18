@@ -32,9 +32,15 @@ use App\ActivityLogging\Domain\Aggregate\TargetId;
 use App\ActivityLogging\Domain\Aggregate\TargetName;
 use App\ActivityLogging\Domain\Aggregate\TargetTypeEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\HostServicePair;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDisabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupEnabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
 use App\Security\Domain\Aggregate\AccessGroupId;
+use App\Security\Domain\Aggregate\ActingUser;
 
 /**
  * Service group events carry their values, not the aggregate: each has its own method.
@@ -57,13 +63,47 @@ final readonly class ServiceGroupActivityLogFactory
         );
     }
 
+    public function createForUpdate(ServiceGroupUpdated $event): ActivityLog
+    {
+        return $this->log(ActionEnum::Update, $event->id, $event->name, $event->actor, $event->firedAt, $this->details($event));
+    }
+
+    public function createForEnabling(ServiceGroupEnabled $event): ActivityLog
+    {
+        return $this->log(ActionEnum::Enable, $event->id, $event->name, $event->actor, $event->firedAt, []);
+    }
+
+    public function createForDisabling(ServiceGroupDisabled $event): ActivityLog
+    {
+        return $this->log(ActionEnum::Disable, $event->id, $event->name, $event->actor, $event->firedAt, []);
+    }
+
+    /**
+     * @param array<string, string> $details
+     */
+    private function log(ActionEnum $action, ServiceGroupId $id, ServiceGroupName $name, ActingUser $actor, \DateTimeImmutable $performedAt, array $details): ActivityLog
+    {
+        return new ActivityLog(
+            id: null,
+            action: $action,
+            actor: new Actor(id: new ActorId($actor->userId->value)),
+            target: new Target(
+                id: new TargetId($id->value),
+                name: new TargetName($name->value),
+                type: TargetTypeEnum::ServiceGroup,
+            ),
+            performedAt: $performedAt,
+            details: $details,
+        );
+    }
+
     /**
      * The form fields, by legacy key and in legacy format: a relation is its `<host id>-<service id>` pairs, comma
      * separated. The rules appear on a Cloud platform only.
      *
      * @return array<string, string>
      */
-    private function details(ServiceGroupCreated $event): array
+    private function details(ServiceGroupCreated|ServiceGroupUpdated $event): array
     {
         $details = [
             'sg_name' => $event->name->value,
