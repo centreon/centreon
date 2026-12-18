@@ -223,7 +223,14 @@ $informationsTableInsert = "INSERT INTO `informations` (`key`,`value`) VALUES
 
 $link->exec($informationsTableInsert);
 
-splitQueries('../../insertACL.sql', ';', $link, '../../tmp/insertACL');
+// A failed ACL import must not record the step as passed: Refresh would skip it and keep the gap.
+$aclResult = splitQueries('../../insertACL.sql', ';', $link, '../../tmp/insertACL');
+if ($aclResult !== '0') {
+    $return['msg'] = $aclResult;
+    echo json_encode($return);
+
+    exit;
+}
 
 // Get Centreon version
 $res = $link->query("SELECT `value` FROM informations WHERE `key` = 'version'");
