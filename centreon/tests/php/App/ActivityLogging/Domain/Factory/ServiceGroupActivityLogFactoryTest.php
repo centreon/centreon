@@ -109,7 +109,7 @@ final class ServiceGroupActivityLogFactoryTest extends TestCase
 
         self::assertSame(
             [ActionEnum::Delete, 12, 'web_sg', TargetTypeEnum::ServiceGroup, 7, $event->firedAt, []],
-            [$log->action, $log->target->id->value, $log->target->name->value, $log->target->type, $log->actor->id->value, $log->performedAt, $log->details],
+            [$log->action, $log->target->id->value, $log->target->name->value, $log->target->type, $log->actor?->id->value, $log->performedAt, $log->details],
         );
     }
 
@@ -121,7 +121,7 @@ final class ServiceGroupActivityLogFactoryTest extends TestCase
 
         self::assertSame(
             [ActionEnum::Add, 13, 'web_sg_1', TargetTypeEnum::ServiceGroup, 7, $event->firedAt],
-            [$log->action, $log->target->id->value, $log->target->name->value, $log->target->type, $log->actor->id->value, $log->performedAt],
+            [$log->action, $log->target->id->value, $log->target->name->value, $log->target->type, $log->actor?->id->value, $log->performedAt],
         );
         self::assertSame([
             'sg_name' => 'web_sg_1',
