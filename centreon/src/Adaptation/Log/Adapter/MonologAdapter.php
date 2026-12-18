@@ -64,6 +64,14 @@ final class MonologAdapter implements LoggerInterface
     }
 
     /**
+     * The uid processor of the process, which the Symfony loggers share too: every line of a run carries one uid.
+     */
+    public static function uidProcessor(): UidProcessor
+    {
+        return self::$uidProcessor ??= new UidProcessor();
+    }
+
+    /**
      * Regenerates the shared UidProcessor uid.
      *
      * {@see self::$uidProcessor} is a process-lived static, which is correct under
@@ -134,6 +142,14 @@ final class MonologAdapter implements LoggerInterface
         }
     }
 
+    public static function logFile(LogChannelInterface $channel): string
+    {
+        $appEnv = (isset($_SERVER['APP_ENV']) && is_scalar($_SERVER['APP_ENV']))
+            ? (string) $_SERVER['APP_ENV'] : 'prod';
+
+        return sprintf('%s/%s', _CENTREON_LOG_, $channel->getLogFileName($appEnv));
+    }
+
     /**
      * @throws LoggerException
      */
@@ -141,7 +157,7 @@ final class MonologAdapter implements LoggerInterface
     {
         try {
             $handler = new StreamHandler(
-                $this->getLogFileFromChannel($this->channel),
+                self::logFile($this->channel),
                 LogLevel::INFO,
                 filePermission: $this->getFilePermissionFromChannel($this->channel),
             );
@@ -164,7 +180,7 @@ final class MonologAdapter implements LoggerInterface
         $this->logger->pushProcessor(new SanitizingProcessor(new PayloadSanitizer()));
         $this->logger->pushProcessor(new ExceptionFormatterProcessor());
         $this->logger->pushProcessor(new WebProcessor());
-        $this->logger->pushProcessor(self::$uidProcessor ??= new UidProcessor());
+        $this->logger->pushProcessor(self::uidProcessor());
     }
 
     /**
@@ -178,13 +194,5 @@ final class MonologAdapter implements LoggerInterface
             LogChannelEnum::AUTHENTICATION, LogChannelEnum::PASSWORD, LogChannelEnum::TOKEN => null,
             default => 0664,
         };
-    }
-
-    private function getLogFileFromChannel(LogChannelInterface $channel): string
-    {
-        $appEnv = (isset($_SERVER['APP_ENV']) && is_scalar($_SERVER['APP_ENV']))
-            ? (string) $_SERVER['APP_ENV'] : 'prod';
-
-        return sprintf('%s/%s', _CENTREON_LOG_, $channel->getLogFileName($appEnv));
     }
 }

@@ -36,7 +36,7 @@ jobs:
       edition: ${{ steps.check_promoted_packages.outputs.edition }}
       linked_dev_branch: ${{ steps.check_promoted_packages.outputs.linked_dev_branch }}
       php_version: ${{ steps.check_promoted_packages.outputs.php_version }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       RELEASE_BUNDLE_TAG: ${{ inputs.release_bundle_tag }}
     steps:
@@ -138,7 +138,7 @@ jobs:
 
   dockerize-stable-web:
     needs: [check-inputs]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
       contents: read

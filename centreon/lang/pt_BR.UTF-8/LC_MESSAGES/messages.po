@@ -35,6 +35,10 @@ msgstr "O fuso horário utilizado é o mesmo que foi configurado no seu perfil d
 msgid " to "
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "\"None\" can't be combined with other options. Set this list to Replace, or services with other options won't be updated."
+msgstr ""
+
 #: centreon/www/install/react_translation.php
 #, php-format
 msgid "%s is not valid."
@@ -274,7 +278,8 @@ msgstr ""
 msgid "Aborted."
 msgstr "Abortado."
 
-#: centreon/www/install/menu_translation.php
+#: centreon/www/install/front_translate.php
+#: centreon/www/install/react_translation.php
 msgid "About"
 msgstr "Sobre"
 
@@ -1526,6 +1531,10 @@ msgstr "Argumento"
 #: centreon/www/install/front_translate.php
 msgid "Arguments"
 msgstr "Argumentos"
+
+#: centreon/www/install/front_translate.php
+msgid "Arguments must not contain #BR#, #T# or #R#"
+msgstr ""
 
 #: centreon/www/include/Administration/parameters/general/form.php
 #: centreon/www/install/dashboard_widgets.php
@@ -3555,6 +3564,10 @@ msgid "Configure the hosts monitored by your platform."
 msgstr "Configure os hosts monitorados pela sua plataforma."
 
 #: centreon/www/install/front_translate.php
+msgid "Configure the services monitored on your hosts"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Confirm"
 msgstr ""
 
@@ -3876,11 +3889,19 @@ msgid "Create a host"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Create a host template"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Create a new resource access rule"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Create a notification rule"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Create a service"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -5436,6 +5457,7 @@ msgstr "Configuração de Manutenção"
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
+#: centreon/www/install/front_translate.php
 msgid "Downtime Scheduled"
 msgstr "Manutenção Agendada"
 
@@ -8287,6 +8309,7 @@ msgstr "Período do Gráfico"
 #: centreon/www/include/configuration/configObject/meta_service/formMetaService.php
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
+#: centreon/www/install/front_translate.php
 msgid "Graph Template"
 msgstr "Modelo de Gráfico"
 
@@ -8891,6 +8914,7 @@ msgid "Host monitoring properties"
 msgstr ""
 
 #: centreon/www/include/reporting/dashboard/initReport.php
+#: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Host name"
 msgstr "Nome do Host"
@@ -8994,6 +9018,10 @@ msgstr ""
 
 #: centreon/src/Core/ServiceTemplate/Application/Exception/ServiceTemplateException.php
 msgid "Host template required in service group association is not linked to service template"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Host templates"
 msgstr ""
 
 #: centreon/www/install/centreon_broker_translation.php
@@ -9473,6 +9501,10 @@ msgid "Include all servicegroups"
 msgstr "Inclui todos os grupos de serviço"
 
 #: centreon/www/install/front_translate.php
+msgid "Include disabled hosts"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Include services for these hosts"
 msgstr ""
 
@@ -9504,7 +9536,6 @@ msgstr "Tipo de Recurso incorreto: %s"
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
-#: centreon/www/install/front_translate.php
 msgid "Incremental"
 msgstr "Incremental"
 
@@ -9539,6 +9570,7 @@ msgid "Informations"
 msgstr "Informações"
 
 #: centreon/www/include/configuration/configObject/service/formService.php
+#: centreon/www/install/front_translate.php
 msgid "Inherit only contacts/contacts group from host"
 msgstr "Herda somente contatos e/ou grupos de contatos do Host"
 
@@ -9599,6 +9631,10 @@ msgstr "Instalação"
 #: centreon/src/CentreonLegacy/Core/Install/Step/Step9.php
 msgid "Installation finished"
 msgstr "Instalação finalizada"
+
+#: centreon/www/install/front_translate.php
+msgid "Installation successful"
+msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Installed"
@@ -9793,6 +9829,7 @@ msgid "Is This Service Flapping?"
 msgstr "Este Serviço esta Variável ?"
 
 #: centreon/www/include/configuration/configObject/service/formService.php
+#: centreon/www/install/front_translate.php
 msgid "Is Volatile"
 msgstr "É Volátil"
 
@@ -10404,6 +10441,7 @@ msgid "Linked poller"
 msgstr "Coletor associado"
 
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
+#: centreon/www/install/front_translate.php
 msgid "Linked service templates"
 msgstr "Modelos de serviços associados"
 
@@ -10459,6 +10497,10 @@ msgstr ""
 
 #: centreon/www/install/centreon_broker_translation.php
 msgid "Listening port"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Lists set to Replace will overwrite the corresponding lists of all selected services. If you leave a list set to Replace blank, its existing entries will be deleted from all selected services. Entries you don't have access to are unaffected."
 msgstr ""
 
 #: centreon/www/include/home/customViews/formLoad.php
@@ -11711,6 +11753,7 @@ msgstr "Camada do banco de dados de Monitoramento"
 
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
+#: centreon/www/install/front_translate.php
 msgid "Monitoring engine"
 msgstr "Motor de Monitoramento"
 
@@ -11900,6 +11943,10 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/escalation/formEscalation.php
 #: centreon/www/install/front_translate.php
 msgid "Must be a positive integer or 0"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Must be an integer between 0 and 100"
 msgstr ""
 
 #: centreon/src/Core/Security/ProviderConfiguration/Domain/Exception/ConfigurationException.php
@@ -12101,6 +12148,7 @@ msgstr ""
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Next page"
 msgstr "Próxima página"
@@ -12225,6 +12273,10 @@ msgid "No downtime scheduled"
 msgstr "Sem manutenção agendada"
 
 #: centreon/www/install/front_translate.php
+msgid "No event handler selected"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "No host found"
 msgstr ""
 
@@ -12294,6 +12346,14 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/timeperiod/renderTimeperiod.php
 msgid "No time period selected"
 msgstr "Nenhum período de tempo selecionado"
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "No timezone is set for this downtime. The first one found is used by default, in this order: host, poller, Centreon platform, server configuration."
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "No timezone is set in your user settings. The first one found is used by default, in this order: host, poller, Centreon platform, server configuration."
+msgstr ""
 
 #: centreon/src/Centreon/Domain/PlatformTopology/PlatformTopologyService.php
 #: centreon/src/Centreon/Domain/RemoteServer/RemoteServerService.php
@@ -12760,6 +12820,7 @@ msgstr "Controle de Verificação de Host"
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
+#: centreon/www/install/front_translate.php
 msgid "Obsess Over Service"
 msgstr "Executar comando após checagem de Serviço"
 
@@ -13734,6 +13795,7 @@ msgstr "Anterior"
 
 #: centreon/www/include/common/pagination.php
 #: centreon/www/include/configuration/configKnowledge/pagination.php
+#: centreon/www/include/eventLogs/xml/data.php
 #: centreon/www/install/front_translate.php
 msgid "Previous page"
 msgstr "Página anterior"
@@ -14208,13 +14270,16 @@ msgstr ""
 msgid "Reordering cancelled, row {{position}} returned to its original position"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "Replace"
+msgstr "Substituição"
+
 #: centreon/www/include/configuration/configObject/contact/formContact.php
 #: centreon/www/include/configuration/configObject/contact_template_model/formContactTemplateModel.php
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
-#: centreon/www/install/front_translate.php
 msgid "Replacement"
 msgstr "Substituição"
 
@@ -14578,11 +14643,13 @@ msgstr "Período de tempo resultante com inclusões"
 
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
+#: centreon/www/install/front_translate.php
 msgid "Retain Non Status Information"
 msgstr "Informação de retenção Sem Estado"
 
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
+#: centreon/www/install/front_translate.php
 msgid "Retain Status Information"
 msgstr "Informação de retenção de Estado"
 
@@ -14752,6 +14819,10 @@ msgstr ""
 #: centreon/www/include/configuration/configGenerate/formGenerateFiles.php
 msgid "Run monitoring engine debug (-v)"
 msgstr "Executa depuração do motor de monitoramento (-v)"
+
+#: centreon/www/include/eventLogs/viewLog.php
+msgid "Run query"
+msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Run the following command on each host you want to monitor with the agent."
@@ -15009,6 +15080,7 @@ msgstr "Informações de Eventos Agendados"
 #: centreon/www/include/configuration/configObject/service/listServiceByHost.php
 #: centreon/www/include/configuration/configObject/service/listServiceByHostGroup.php
 #: centreon/www/include/configuration/configObject/service_template_model/listServiceTemplateModel.php
+#: centreon/www/install/front_translate.php
 msgid "Scheduling"
 msgstr "Agendamento"
 
@@ -15462,6 +15534,7 @@ msgid "Service Acknowledgement"
 msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/formService.php
+#: centreon/www/install/front_translate.php
 msgid "Service Basic Information"
 msgstr "Informação Basica de Serviço"
 
@@ -15469,6 +15542,7 @@ msgstr "Informação Basica de Serviço"
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
+#: centreon/www/install/front_translate.php
 msgid "Service Categories"
 msgstr "Categorias de Serviço"
 
@@ -15620,6 +15694,7 @@ msgstr "Modelos de Serviço"
 
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
+#: centreon/www/install/front_translate.php
 msgid "Service Trap Relation"
 msgstr "Relação com Trap de Serviço"
 
@@ -15685,6 +15760,10 @@ msgid "Service is currently on Downtime"
 msgstr "O Serviço esta atualmente em manutenção"
 
 #: centreon/www/install/front_translate.php
+msgid "Service monitoring properties"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Service name"
 msgstr ""
 
@@ -15732,6 +15811,7 @@ msgstr "Estado do Serviço"
 msgid "Service status"
 msgstr "Estado do Serviço"
 
+#: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Service template"
 msgstr "Modelo de serviço"
@@ -16281,6 +16361,10 @@ msgstr "Algumas atualizações no banco de dados do coletor não estão ativas, 
 msgid "Some examples:"
 msgstr ""
 
+#: centreon/www/include/monitoring/recurrentDowntime/downtime.php
+msgid "Some recurring downtimes were not processed because you don't have access to all of their resources"
+msgstr ""
+
 #: centreon/www/install/dashboard_widgets.php
 msgid "Sort by"
 msgstr ""
@@ -16425,6 +16509,7 @@ msgstr "Empilhando"
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
+#: centreon/www/install/front_translate.php
 msgid "Stalking Options"
 msgstr "Opções para Salvar"
 
@@ -16933,6 +17018,7 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/service/listServiceByHost.php
 #: centreon/www/include/configuration/configObject/service/listServiceByHostGroup.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
+#: centreon/www/install/front_translate.php
 msgid "Template"
 msgstr "Modelo"
 
@@ -17176,6 +17262,10 @@ msgstr "Este campo é requerido"
 msgid "The following arguments are not valid: %s"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "The following arguments are not valid: {{arguments}}"
+msgstr ""
+
 #: centreon/src/Core/Security/Authentication/Domain/Exception/SSOAuthenticationException.php
 #, php-format
 msgid "The following bound attributes are missing: %s"
@@ -17222,6 +17312,11 @@ msgstr "O host do serviço (id: %d) não esta definido"
 #: centreon/src/Core/HostSeverity/Application/Exception/HostSeverityException.php
 #, php-format
 msgid "The host severity icon with id '%d' does not exist"
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+#, php-format
+msgid "The hours are applied in the %s timezone."
 msgstr ""
 
 #: centreon/src/Core/Host/Application/Exception/HostException.php
@@ -18290,6 +18385,10 @@ msgstr "Indeterminável"
 msgid "Undo"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "Unexpected response from the server"
+msgstr ""
+
 #: centreon/www/install/dashboard_widgets.php
 #: centreon/www/install/front_translate.php
 msgid "Unhandled"
@@ -18462,6 +18561,10 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 msgid "Update mode"
 msgstr "Modo de atualização"
+
+#: centreon/www/install/front_translate.php
+msgid "Update successful"
+msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Updated"
@@ -19196,7 +19299,15 @@ msgid "Welcome to the Dashboards interface!"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Welcome to the Host templates interface!"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Welcome to the Hosts interface!"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Welcome to the Services interface!"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -19217,6 +19328,10 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Welcome to the notifications interface"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "When services inherit contacts and contact groups only from their host, their own contacts and contact groups are removed. Only those you have access to are affected."
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -19749,6 +19864,18 @@ msgstr ""
 msgid "You can use regular expression syntax to retrieve more relevant results"
 msgstr ""
 
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to disabled resources"
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply a downtime to resources you don't have access to"
+msgstr ""
+
+#: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
+msgid "You can't apply this downtime because this service is not linked to this host"
+msgstr ""
+
 #: centreon/www/class/centreonContact.class.php
 msgid "You can't change your password because the delay before changing password is not over."
 msgstr ""
@@ -19763,6 +19890,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/service/formService.php
+#: centreon/www/install/front_translate.php
 msgid "You cannot override reserved macros"
 msgstr "Você não pode sobrepor macros reservadas"
 
@@ -19831,6 +19959,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configObject/service/formService.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
+#: centreon/www/install/front_translate.php
 msgid "You must either fill all the arguments or leave them all empty"
 msgstr "Você deve preencher todos os argumentos ou deixá-los todos vazios"
 
@@ -20565,7 +20694,19 @@ msgid "year"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "{{count}} min"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "{{count}} resources"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{count}} sec"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{id}}: {{message}}"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -20574,6 +20715,18 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "{{label}} should be at least {{min}} characters long"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{name}} ({{level}})"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{status}} — {{total}} in total"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{status}} — {{unhandled}} unhandled out of {{total}}"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -22865,10 +23018,6 @@ msgstr "Relações entre os elementos"
 #: unknown
 msgid "Release"
 msgstr "Versão"
-
-#: unknown
-msgid "Replace"
-msgstr "Substituição"
 
 #: unknown
 msgid "Replace existing ones"

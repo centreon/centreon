@@ -49,7 +49,7 @@ jobs:
       labels: ${{ inputs.labels || '' }}
 
   check-version-consistency:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [get-environment]
     if: |
       needs.get-environment.outputs.skip_workflow == 'false' &&
@@ -88,6 +88,7 @@ jobs:
         "centreon-dsm/bin/**"
         "centreon-dsm/cron/**"
         "centreon-dsm/libinstall/**"
+        "centreon-dsm/logrotate/**"
         "centreon-dsm/packaging/**"
         "centreon-dsm/www/modules/centreon-dsm/**"
         "!centreon-dsm/www/modules/centreon-dsm/react/**"
@@ -107,7 +108,7 @@ jobs:
       labels: ${{ needs.get-environment.outputs.labels }}
 
   backend-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [get-environment, changes]
     if: |
       needs.changes.outputs.trigger_backend_testing == 'true' &&
@@ -124,7 +125,7 @@ jobs:
           php-version: ${{ needs.get-environment.outputs.php_version }}
           coverage: none
         env:
-          runner: ubuntu-24.04
+          runner: ubuntu-26.04
 
       - name: Install dependencies for PHP quality tools
         run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress --quiet --no-scripts
@@ -216,7 +217,7 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.get-environment.outputs.package_matrix) }}
 
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     container:
       image: ghcr.io/centreon/delivery-tooling/packaging:${{ needs.get-environment.outputs.major_version }}-${{ matrix.operating_system }}
@@ -245,7 +246,6 @@ jobs:
           nfpm_file_pattern: "centreon-dsm/packaging/*.yaml"
           module_name: centreon-dsm
           distrib: ${{ matrix.distrib }}
-          package_extension: ${{ matrix.package_extension }}
           major_version: ${{ needs.get-environment.outputs.major_version }}
           minor_version: ${{ needs.get-environment.outputs.minor_version }}
           release: ${{ needs.get-environment.outputs.release }}
@@ -255,7 +255,6 @@ jobs:
           rpm_gpg_key: ${{ secrets.RPM_GPG_SIGNING_KEY }}
           rpm_gpg_signing_key_id: ${{ secrets.RPM_GPG_SIGNING_KEY_ID }}
           rpm_gpg_signing_passphrase: ${{ secrets.RPM_GPG_SIGNING_PASSPHRASE }}
-          stability: ${{ needs.get-environment.outputs.stability }}
           php_version: ${{ needs.get-environment.outputs.php_version }}
           upload_artifacts: ${{ needs.get-environment.outputs.is_nightly == 'true' || contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
 
@@ -276,7 +275,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
       - name: Deliver sources
-        uses: ./.github/actions/release-sources
+        uses: centreon/github-actions/download-site/sources-delivery@download-site/v1
         with:
           bucket_directory: centreon-dsm
           module_directory: centreon-dsm
@@ -320,7 +319,7 @@ jobs:
 
       - name: Deliver packages on Pulp
         id: deliver_pulp
-        uses: ./.github/actions/package-delivery-pulp
+        uses: centreon/github-actions/pulp/package-delivery@pulp/v1
         with:
           module_name: dsm
           distrib: ${{ matrix.distrib }}
@@ -360,7 +359,7 @@ jobs:
 
       - name: Promote ${{ matrix.distrib }} to stable on Pulp
         id: promote_pulp
-        uses: ./.github/actions/promote-to-stable-pulp
+        uses: centreon/github-actions/pulp/promote-to-stable@pulp/v1
         with:
           module_name: dsm
           distrib: ${{ matrix.distrib }}

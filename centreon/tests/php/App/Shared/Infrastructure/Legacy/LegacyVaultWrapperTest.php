@@ -30,6 +30,9 @@ use Core\Common\Application\Repository\WriteVaultRepositoryInterface;
 use Core\Common\Application\VaultEligibilityService;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
+use Tests\App\Shared\Infrastructure\Legacy\Double\RecordingLogger;
 
 final class LegacyVaultWrapperTest extends TestCase
 {
@@ -39,6 +42,10 @@ final class LegacyVaultWrapperTest extends TestCase
 
     private VaultEligibilityService&MockObject $eligibilityService;
 
+    private RecordingLogger $logger;
+
+    private LegacyContainer&MockObject $container;
+
     private LegacyVaultWrapper $wrapper;
 
     protected function setUp(): void
@@ -47,15 +54,16 @@ final class LegacyVaultWrapperTest extends TestCase
         $this->writeRepository = $this->createMock(WriteVaultRepositoryInterface::class);
         $this->eligibilityService = $this->createMock(VaultEligibilityService::class);
 
-        $container = $this->createMock(LegacyContainer::class);
-        $container->method('get')->willReturnCallback(fn (string $id): object => match ($id) {
+        $this->container = $this->createMock(LegacyContainer::class);
+        $this->container->method('get')->willReturnCallback(fn (string $id): object => match ($id) {
             ReadVaultRepositoryInterface::class => $this->readRepository,
             WriteVaultRepositoryInterface::class => $this->writeRepository,
             VaultEligibilityService::class => $this->eligibilityService,
             default => throw new \InvalidArgumentException(sprintf('Unexpected service "%s"', $id)),
         });
 
-        $this->wrapper = new LegacyVaultWrapper($container);
+        $this->logger = new RecordingLogger();
+        $this->wrapper = new LegacyVaultWrapper($this->container, $this->logger);
     }
 
     public function testItResolvesNothingUntilALegacyServiceIsActuallyNeeded(): void
@@ -63,7 +71,7 @@ final class LegacyVaultWrapperTest extends TestCase
         $container = $this->createMock(LegacyContainer::class);
         $container->expects(self::never())->method('get');
 
-        $wrapper = new LegacyVaultWrapper($container);
+        $wrapper = new LegacyVaultWrapper($container, new RecordingLogger());
 
         self::assertTrue($wrapper->isVaultPath('secret::path'));
         self::assertFalse($wrapper->isVaultPath('plaintext'));
@@ -74,7 +82,7 @@ final class LegacyVaultWrapperTest extends TestCase
         $container = $this->createMock(LegacyContainer::class);
         $container->expects(self::never())->method('get');
 
-        self::assertSame('public', new LegacyVaultWrapper($container)->resolve('public'));
+        self::assertSame('public', new LegacyVaultWrapper($container, new RecordingLogger())->resolve('public'));
     }
 
     public function testItResolvesAVaultPathToItsSecret(): void
@@ -159,7 +167,7 @@ final class LegacyVaultWrapperTest extends TestCase
         $container = $this->createMock(LegacyContainer::class);
         $container->expects(self::never())->method('get');
 
-        $wrapper = new LegacyVaultWrapper($container);
+        $wrapper = new LegacyVaultWrapper($container, new RecordingLogger());
 
         self::assertSame(
             '3f2a-uuid',
@@ -172,7 +180,7 @@ final class LegacyVaultWrapperTest extends TestCase
         $container = $this->createMock(LegacyContainer::class);
         $container->expects(self::never())->method('get');
 
-        self::assertNull(new LegacyVaultWrapper($container)->extractUuid('plaintext'));
+        self::assertNull(new LegacyVaultWrapper($container, new RecordingLogger())->extractUuid('plaintext'));
     }
 
     public function testDeleteSetsCustomPathThenDeletesByUuid(): void
@@ -181,5 +189,30 @@ final class LegacyVaultWrapperTest extends TestCase
         $this->writeRepository->expects($this->once())->method('delete')->with('entry-uuid');
 
         $this->wrapper->delete('monitoring/hosts', 'entry-uuid');
+    }
+
+    public function testDeleteBestEffortLogsAWarningAndNeverThrows(): void
+    {
+        $failure = new \RuntimeException('vault unreachable');
+        $this->writeRepository->method('setCustomPath')->with('monitoring/services');
+        $this->writeRepository->method('delete')->with('entry-uuid')->willThrowException($failure);
+
+        $this->wrapper->deleteBestEffort('monitoring/services', 'entry-uuid', ['source_service_id' => 12]);
+
+        self::assertCount(1, $this->logger->records());
+        $record = $this->logger->lastRecord();
+        \assert($record !== null);
+        self::assertSame(LogLevel::WARNING, $record['level']);
+        self::assertSame([
+            'custom_path' => 'monitoring/services',
+            'vault_uuid' => 'entry-uuid',
+            'source_service_id' => 12,
+            'exception' => $failure,
+        ], $record['context']);
+
+        $failingLogger = $this->createMock(LoggerInterface::class);
+        $failingLogger->method('warning')->willThrowException(new \RuntimeException('log sink down'));
+
+        new LegacyVaultWrapper($this->container, $failingLogger)->deleteBestEffort('monitoring/services', 'entry-uuid');
     }
 }

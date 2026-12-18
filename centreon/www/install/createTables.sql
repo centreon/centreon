@@ -719,13 +719,13 @@ CREATE TABLE IF NOT EXISTS `contact` (
   `contact_host_notification_options` varchar(200) DEFAULT NULL,
   `contact_service_notification_options` varchar(200) DEFAULT NULL,
   `contact_email` varchar(200) DEFAULT NULL,
-  `contact_pager` varchar(300) DEFAULT NULL,
-  `contact_address1` varchar(200) DEFAULT NULL,
-  `contact_address2` varchar(200) DEFAULT NULL,
-  `contact_address3` varchar(200) DEFAULT NULL,
-  `contact_address4` varchar(200) DEFAULT NULL,
-  `contact_address5` varchar(200) DEFAULT NULL,
-  `contact_address6` varchar(200) DEFAULT NULL,
+  `contact_pager` varchar(1024) DEFAULT NULL,
+  `contact_address1` varchar(1024) DEFAULT NULL,
+  `contact_address2` varchar(1024) DEFAULT NULL,
+  `contact_address3` varchar(1024) DEFAULT NULL,
+  `contact_address4` varchar(1024) DEFAULT NULL,
+  `contact_address5` varchar(1024) DEFAULT NULL,
+  `contact_address6` varchar(1024) DEFAULT NULL,
   `contact_comment` text,
   `contact_js_effects` enum('0','1') DEFAULT '0',
   `contact_theme` enum('light','dark') DEFAULT 'light',
@@ -1106,9 +1106,12 @@ CREATE TABLE `downtime` (
   `dt_name` varchar(100) NOT NULL COMMENT 'Unique name of the downtime schedule',
   `dt_description` varchar(255) DEFAULT NULL COMMENT 'Description of the downtime schedule',
   `dt_activate` enum('0','1') DEFAULT '1' COMMENT 'Activation flag (1 = active, 0 = inactive)',
+  `dt_timezone_id` int(11) unsigned DEFAULT NULL COMMENT 'Timezone of the period hours (NULL = host timezone)',
   PRIMARY KEY (`dt_id`),
   UNIQUE KEY `downtime_idx02` (`dt_name`),
-  KEY `downtime_idx01` (`dt_id`,`dt_activate`)
+  KEY `downtime_idx01` (`dt_id`,`dt_activate`),
+  KEY `downtime_timezone_id` (`dt_timezone_id`),
+  CONSTRAINT `downtime_ibfk_1` FOREIGN KEY (`dt_timezone_id`) REFERENCES `timezone` (`timezone_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='Table storing downtime definitions for scheduled maintenance or service interruptions';
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;

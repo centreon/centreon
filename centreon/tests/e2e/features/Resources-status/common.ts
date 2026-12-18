@@ -233,6 +233,79 @@ const actions = {
   setDowntime: 'Set downtime'
 };
 
+interface UnhandledCount {
+  total: string | number;
+  unhandled: string | number;
+}
+
+interface HostsTopCounter {
+  down: UnhandledCount;
+  ok: string | number;
+  pending: string | number;
+  unreachable: UnhandledCount;
+}
+
+interface ServicesTopCounter {
+  critical: UnhandledCount;
+  ok: string | number;
+  pending: string | number;
+  unknown: UnhandledCount;
+  warning: UnhandledCount;
+}
+
+interface TopCounterBubble {
+  ariaLabel: string;
+  tooltip: string;
+}
+
+const unhandledTooltip = (
+  status: string,
+  { total, unhandled }: UnhandledCount
+): string => `${status} — ${unhandled} unhandled out of ${total}`;
+
+const totalTooltip = (status: string, total: string | number): string =>
+  `${status} — ${total} in total`;
+
+const getHostsTopCounterBubbles = (
+  counter: HostsTopCounter
+): Array<TopCounterBubble> => [
+  {
+    ariaLabel: 'Down status hosts',
+    tooltip: unhandledTooltip('Down', counter.down)
+  },
+  {
+    ariaLabel: 'Unreachable status hosts',
+    tooltip: unhandledTooltip('Unreachable', counter.unreachable)
+  },
+  { ariaLabel: 'Up status hosts', tooltip: totalTooltip('Up', counter.ok) },
+  {
+    ariaLabel: 'Pending status hosts',
+    tooltip: totalTooltip('Pending', counter.pending)
+  }
+];
+
+const getServicesTopCounterBubbles = (
+  counter: ServicesTopCounter
+): Array<TopCounterBubble> => [
+  {
+    ariaLabel: 'Critical status services',
+    tooltip: unhandledTooltip('Critical', counter.critical)
+  },
+  {
+    ariaLabel: 'Warning status services',
+    tooltip: unhandledTooltip('Warning', counter.warning)
+  },
+  {
+    ariaLabel: 'Unknown status services',
+    tooltip: unhandledTooltip('Unknown', counter.unknown)
+  },
+  { ariaLabel: 'OK status services', tooltip: totalTooltip('OK', counter.ok) },
+  {
+    ariaLabel: 'Pending status services',
+    tooltip: totalTooltip('Pending', counter.pending)
+  }
+];
+
 let customFilterId = null;
 
 export {
@@ -242,6 +315,10 @@ export {
   resourceMonitoringApi,
   actionBackgroundColors,
   actions,
+  getHostsTopCounterBubbles,
+  getServicesTopCounterBubbles,
+  type HostsTopCounter,
+  type ServicesTopCounter,
   serviceInAcknowledgementName,
   hostInAcknowledgementName,
   hostChildInAcknowledgementName,
