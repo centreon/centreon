@@ -5,10 +5,10 @@ in [`migrations/README.md`](../../../migrations/README.md).
 
 ## Rules
 
-- Every new schema or data change is a Doctrine migration: `DdlMigration` for the schema, `DmlMigration` for the data,
-  as [ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md) decides,
-  which also lists the legacy scripts no longer to add. When changing an existing `Update-*.php` script, follow
-  [ADR-0041](../adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md).
+- A schema or data change is still written as a legacy script, following
+  [ADR-0041](../adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md). A Doctrine migration
+  (`DdlMigration` for the schema, `DmlMigration` for the data) follows
+  [ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md).
 - A released migration deleted or renamed makes a platform where it ran refuse to upgrade until it is restored
   ([ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md)).
   A migration fix shipped on a maintained branch is forward-ported with the same class name, in a release published no

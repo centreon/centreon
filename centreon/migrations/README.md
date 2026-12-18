@@ -92,9 +92,8 @@ bin/console.new centreon:migrations:rollback <version|prev|first> (--set=realtim
 
 ## Known limits
 
-- A module set targets the `centreon` database only: a module owning tables in `centreon_storage` changes them in an
-  `upgrade/<version>/` script
-  ([ADR-0076](../doc/php/adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md#decision)).
+- A module set targets the `centreon` database only: a module owning tables in `centreon_storage` cannot change
+  them through migrations yet.
 - Web timeouts and concurrent upgrades: see the pitfalls of the [upgrade guide](../doc/php/guide/upgrade.md#pitfalls).
 - After a doctrine/migrations upgrade changing its metadata table, `status` and `rollback` fail until `migrate`
   syncs the table.
