@@ -1,5 +1,7 @@
 import { Method } from '@centreon/ui';
+import { platformFeaturesAtom } from '@centreon/ui-context';
 
+import { useAtomValue } from 'jotai';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -13,6 +15,8 @@ import {
   serviceGroupsListDecoder,
   serviceGroupsListEndpoint
 } from './api';
+import { getPayload } from './Form';
+import type { ServiceGroupFormValues } from './models';
 import { labelStatus } from './translatedLabels';
 
 interface UseServiceGroupsState {
@@ -20,8 +24,14 @@ interface UseServiceGroupsState {
   filtersConfiguration: Array<FilterConfiguration>;
 }
 
-const api: APIType = {
+const getApi = ({
+  isCloudPlatform
+}: {
+  isCloudPlatform: boolean;
+}): APIType => ({
   activationField: 'activated',
+  adapter: (values) =>
+    getPayload(values as ServiceGroupFormValues, { isCloudPlatform }),
   apiFormat: 'JSON-LD',
   baseEndpoint: serviceGroupsBaseEndpoint,
   decoders: {
@@ -39,6 +49,8 @@ const api: APIType = {
     getOne: getServiceGroupEndpoint,
     update: getServiceGroupEndpoint
   },
+  // A name already used, or a value the API refuses, shows on its field.
+  fieldErrorStatuses: [422],
   // The duplicate route makes one copy and takes no body (MON-213279), so
   // there is no copy count to ask for.
   isSingleDuplicate: true,
@@ -51,10 +63,14 @@ const api: APIType = {
   // The bar searches the name or the alias; the filters keep one field each.
   searchQueryParameter: 'search',
   writeBaseEndpoint: serviceGroupsBaseEndpoint
-};
+});
 
 const useServiceGroups = (): UseServiceGroupsState => {
   const { t } = useTranslation();
+
+  const isCloudPlatform = !!useAtomValue(platformFeaturesAtom)?.isCloudPlatform;
+
+  const api = useMemo(() => getApi({ isCloudPlatform }), [isCloudPlatform]);
 
   const filtersConfiguration: Array<FilterConfiguration> = useMemo(
     () => [

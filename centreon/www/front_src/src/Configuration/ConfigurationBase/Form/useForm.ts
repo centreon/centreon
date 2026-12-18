@@ -6,7 +6,7 @@ import { ResponseError, useBulkResponse, useSnackbar } from '@centreon/ui';
 
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import pluralize from 'pluralize';
-import { equals, has, isEmpty, isNil } from 'ramda';
+import { equals, has, includes, isEmpty, isNil, keys, toPairs } from 'ramda';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -33,6 +33,7 @@ import {
   labelResourceCreated,
   labelResourceUpdated
 } from '../translatedLabels';
+import { getFieldErrors } from './getFieldErrors';
 
 interface UseFormState {
   labelHeader: string;
@@ -80,6 +81,7 @@ const useForm = ({
 
   const resourceType = configuration?.resourceType;
   const adapter = configuration?.api?.adapter;
+  const fieldErrorStatuses = configuration?.api?.fieldErrorStatuses ?? [];
 
   const labelResourceType = capitalize(resourceType as string);
   const isAddMode = equals(formState.mode, 'add');
@@ -195,7 +197,27 @@ const useForm = ({
       });
   };
 
-  const submit = (values, { setSubmitting }): void => {
+  // A refusal the module reports on the form's fields: what names no field
+  // still reaches the snackbar, which the request left alone.
+  const showFieldErrors = (response, values, setFieldError): void => {
+    const { isError, message, statusCode } = (response ?? {}) as ResponseError;
+
+    if (!isError || !includes(statusCode, fieldErrorStatuses)) {
+      return;
+    }
+
+    const { fields, rest } = getFieldErrors(message ?? '', keys(values));
+
+    toPairs(fields).forEach(([fieldName, error]) => {
+      setFieldError(fieldName, error);
+    });
+
+    if (rest) {
+      showErrorMessage(rest);
+    }
+  };
+
+  const submit = (values, { setSubmitting, setFieldError }): void => {
     if (isMassChangeMode) {
       submitMassChange(values, { setSubmitting });
 
@@ -215,7 +237,10 @@ const useForm = ({
       : updateMutation(formState.id as number);
 
     mutate(payload)
-      .then(handleApiSuccess)
+      .then((response) => {
+        handleApiSuccess(response);
+        showFieldErrors(response, values, setFieldError);
+      })
       .finally(() => {
         setSubmitting(false);
       });
