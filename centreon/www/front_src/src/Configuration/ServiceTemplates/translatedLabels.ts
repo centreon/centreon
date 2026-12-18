@@ -56,3 +56,9 @@ export const labelDowntimeScheduled = 'Downtime Scheduled';
 // Advanced
 // Same msgid as the Services form's flap thresholds.
 export { labelMustBeIntegerBetweenZeroAndOneHundred } from '../Services/translatedLabels';
+
+// Mass change
+export const labelReplacementOverwritesLists =
+  "Lists set to Replace will overwrite the corresponding lists of all selected service templates. If you leave a list set to Replace blank, its existing entries will be deleted from all selected service templates. Entries you don't have access to are unaffected.";
+export const labelNoneNeedsReplacement =
+  '"None" can\'t be combined with other options. Set this list to Replace, or service templates with other options won\'t be updated.';
