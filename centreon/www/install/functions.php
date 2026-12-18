@@ -51,3 +51,16 @@ function generatePassword(): string
 
     return str_shuffle($password);
 }
+
+/**
+ * Check the admin password against the default security policy: 12 characters minimum with
+ * at least 1 uppercase, 1 lowercase, 1 number and 1 character from SecurityPolicy::SPECIAL_CHARACTERS_LIST
+ */
+function isAdminPasswordCompliant(string $password): bool
+{
+    return mb_strlen($password) >= 12
+        && preg_match('/[a-z]/', $password) === 1
+        && preg_match('/[A-Z]/', $password) === 1
+        && preg_match('/[0-9]/', $password) === 1
+        && preg_match('/[' . preg_quote(SecurityPolicy::SPECIAL_CHARACTERS_LIST, '/') . ']/', $password) === 1;
+}
