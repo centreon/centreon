@@ -32,3 +32,7 @@ Which resources a user may see or change is the access scope of [ADR-0015](0015-
 ## When to Amend
 
 - Authorization moves out of ApiPlatform, such as to a messenger middleware for commands dispatched outside HTTP.
+
+## Relates to
+
+- [permissions.md — Permissions — src/App](../guide/permissions.md)
