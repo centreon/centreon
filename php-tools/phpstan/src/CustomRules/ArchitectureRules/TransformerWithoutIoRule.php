@@ -32,7 +32,8 @@ use PHPStan\Type\ObjectType;
 
 /**
  * Reports a transformer whose constructor injects something that performs I/O: a type listed in
- * forbiddenTypes (or a subtype), or a type whose namespace contains one of forbiddenNamespaces.
+ * forbiddenTypes (or a subtype), or a type whose namespace, or that of one of its parents or interfaces,
+ * contains one of forbiddenNamespaces.
  * What a mapping needs is fetched before it and passed as input.
  *
  * @implements Rule<InClassNode>
@@ -87,13 +88,23 @@ final readonly class TransformerWithoutIoRule implements Rule
 
     private function performsIo(string $dependency): bool
     {
+        $dependencyType = new ObjectType($dependency);
+        $reflection = $dependencyType->getClassReflection();
+        $names = [$dependency];
+        if ($reflection !== null) {
+            foreach ([...$reflection->getParents(), ...$reflection->getInterfaces()] as $ancestor) {
+                $names[] = $ancestor->getName();
+            }
+        }
         foreach ($this->forbiddenNamespaces as $namespace) {
-            if (str_contains('\\' . $dependency, $namespace)) {
-                return true;
+            foreach ($names as $name) {
+                if (str_contains('\\' . $name, $namespace)) {
+                    return true;
+                }
             }
         }
         foreach ($this->forbiddenTypes as $forbidden) {
-            if ((new ObjectType($forbidden))->isSuperTypeOf(new ObjectType($dependency))->yes()) {
+            if ((new ObjectType($forbidden))->isSuperTypeOf($dependencyType)->yes()) {
                 return true;
             }
         }

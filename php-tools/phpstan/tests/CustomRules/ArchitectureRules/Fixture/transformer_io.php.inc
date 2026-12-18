@@ -58,6 +58,22 @@ final class FetchingTransformer implements TransformerInterface
     }
 }
 
+final class DbalHostRepository implements HostRepository
+{
+}
+
+final class ConcreteRepositoryTransformer implements TransformerInterface
+{
+    public function __construct(private DbalHostRepository $hosts)
+    {
+    }
+
+    public function transform(mixed $from): mixed
+    {
+        return $from;
+    }
+}
+
 final class NotATransformer
 {
     public function __construct(private VaultInterface $vault)

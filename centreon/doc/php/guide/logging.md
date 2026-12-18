@@ -11,7 +11,7 @@ Which logger to use, on which channel, at which level, and how to keep secrets o
 - **A secret** a command or query carries is marked `#[Sensitive]` ([ADR-0026](../adr/0026-apip-mark-every-secret-sensitive.md)). A direct log call logs identifiers, never the object that carries a secret.
 - **The context** (second argument) carries identifiers and other non-secret scalars: never a secret, a raw form or request array, or a whole DTO.
 - **Pass an exception** under the `exception` key of the context, never in the message nor its `getMessage()`: the pipeline formats its whole `previous` chain. For a `BusinessLogicException`, such as a `RepositoryException`, also spread its `getBusinessContext()` into the context: the formatter does not log it.
-- **Never put a secret in an exception message**: the message chain is logged unmasked. `Webmozart\Assert\Assert::*` puts the rejected value in its default message, and a `%s` in a custom message receives it too: on a secret, pass a message of your own without `%s`. A method of `App\Shared\Domain\Assert\Assert` takes an optional `$message` for the same reason; `ipOrHostname()` has none, so never call it on a secret.
+- **Never put a secret in an exception message**: the message chain is logged unmasked. `Webmozart\Assert\Assert::*` puts the rejected value in its default message, and a `%s` in a custom message receives it too: on a secret, pass a message of your own without `%s`. A method added to `App\Shared\Domain\Assert\Assert` takes an optional `$message` for the same reason; `ipOrHostname()` has none, so never call it on a secret.
 
 ## Channels
 

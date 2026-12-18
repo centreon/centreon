@@ -37,6 +37,7 @@ final class TransformerWithoutIoRuleTest extends RuleTestCase
         $this->analyse([__DIR__ . '/Fixture/transformer_io.php.inc'], [
             ['The transformer FixtureApp\Io\Host\Infrastructure\FetchingTransformer injects FixtureApp\Io\Host\Domain\Repository\HostRepository: a transformer does no I/O, fetch what it maps before calling it.', 49],
             ['The transformer FixtureApp\Io\Host\Infrastructure\FetchingTransformer injects FixtureApp\Io\Shared\Domain\InMemoryVault: a transformer does no I/O, fetch what it maps before calling it.', 49],
+            ['The transformer FixtureApp\Io\Host\Infrastructure\ConcreteRepositoryTransformer injects FixtureApp\Io\Host\Infrastructure\DbalHostRepository: a transformer does no I/O, fetch what it maps before calling it.', 65],
         ]);
     }
 

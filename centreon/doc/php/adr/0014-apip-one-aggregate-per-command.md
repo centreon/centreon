@@ -14,7 +14,7 @@ Three cases were raised against a strict rule:
 - Poller creation also creates the Engine and Broker configurations, which can also be created on their own today, and all of it rolls back together.
 - Host creation deploys the host's services, while services can also be created on their own.
 
-The answers: if the configurations must roll back with the poller, they are part of the poller aggregate and are changed through its root ([aggregate root](../glossary.md#aggregate-root)) once they move to the new architecture. Service deployment need not make host creation fail, so it is not transactional with it and belongs in an event handler. Writing a log after a change is the same: an event, not the same handler.
+The answers: if the configurations must roll back with the poller, they belong in the poller aggregate, to be changed through its root ([aggregate root](../glossary.md#aggregate-root)) once they move to the new architecture. Service deployment need not make host creation fail, so it is not transactional with it and belongs in an event handler. Writing a log after a change is the same: an event, not the same handler.
 
 ## Decision
 
@@ -27,7 +27,7 @@ This is the **default rule to tend toward, not an absolute ban**: when a case is
 - When two objects must always change and roll back together, they likely belong to the same aggregate, and the change goes through its root.
 - A command handler dispatches an event for follow-up work instead of calling other aggregates' repositories.
 - Event follow-up work runs in the command's transaction by default. Events whose handlers must run after commit must implement `DeliveredAfterCommitInterface` or use an asynchronous transport. A handler failure can roll back the command. Outbox or saga patterns are needed only when asynchronous follow-up can diverge from the command.
-- Accepted exception: poller creation creates the Engine and Broker configurations in an event handler that runs in the command's transaction, so they roll back together without being part of the poller aggregate.
+- Accepted exception until that move: poller creation creates the Engine and Broker configurations in an event handler that runs in the command's transaction, so they roll back together while they are not yet part of the poller aggregate.
 
 ## When to Amend
 
