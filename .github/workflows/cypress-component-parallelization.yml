@@ -125,7 +125,7 @@ jobs:
           command: cd "$MODULE_NAME" && pnpm cypress install --force && pnpm cypress verify
 
       - name: Cypress web component testing
-        uses: cypress-io/github-action@01e3b659a495b41649cdd0aa82e1d1624e26520b # v7.4.4
+        uses: cypress-io/github-action@0ed14f5d30c4ad6e5e8ffb6f57dbb69150137a3f # v7.4.10
         with:
           browser: chrome
           component: true
