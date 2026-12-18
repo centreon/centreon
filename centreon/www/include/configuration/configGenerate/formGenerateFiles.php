@@ -364,9 +364,16 @@ $tpl->display('formGenerateFiles.ihtml');
             return !row.isStep;
         });
         var pollerCount = pollerRows.length;
-        var pollerStep = stepProgress / pollerCount;
+        // The LDAP synchronization request takes one share of the generation step, like each poller.
+        var pollerStep = stepProgress / (pollerCount + 1);
         var failedCount = 0;
         var doneCount = 0;
+        function advanceGeneration() {
+            curProgress += pollerStep;
+            $('#progress_bar').progressbar('value', Math.min(curProgress, 100));
+            $('#progressPct').html(Math.round(Math.min(curProgress, 100)) + "%");
+        }
+
         function seconds(since) {
             return ((Date.now() - since) / 1000).toFixed(1);
         }
@@ -440,9 +447,7 @@ $tpl->display('formGenerateFiles.ihtml');
                 },
                 complete: function () {
                     doneCount++;
-                    curProgress += pollerStep;
-                    $('#progress_bar').progressbar('value', Math.min(curProgress, 100));
-                    $('#progressPct').html(Math.round(Math.min(curProgress, 100)) + "%");
+                    advanceGeneration();
                     renderPollerExport();
                     generateNextPoller();
                 }
@@ -476,6 +481,7 @@ $tpl->display('formGenerateFiles.ihtml');
                     exportPollers[0].state = 'warn';
                     renderPollerExport();
                 }
+                advanceGeneration();
                 generateNextPoller();
             },
             error: function (jqXHR) {
