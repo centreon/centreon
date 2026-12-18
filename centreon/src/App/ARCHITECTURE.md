@@ -63,8 +63,8 @@ which carry the aggregate: an accepted exception to the message rule below.
 
 Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastructure/Dbal/`. No query, no `QueryBus`.
 
-A `Dbal/` repository injects Doctrine's `Connection` (`#[Autowire(service: 'doctrine.dbal.default_connection')]`),
-builds with `createQueryBuilder()`, binds with `setParameter()` or `createNamedParameter()` (`ArrayParameterType` for an
+A `Dbal/` repository injects Doctrine's `Connection` (`#[Autowire(service: 'doctrine.dbal.default_connection')]`, or
+`doctrine.dbal.realtime_connection` for the realtime database), builds with `createQueryBuilder()`, binds with `setParameter()` or `createNamedParameter()` (`ArrayParameterType` for an
 `IN` list) and runs with `executeQuery()` or `executeStatement()`.
 
 `QueryBus` (`Application/Query/`): used by `Upgrade` console commands.

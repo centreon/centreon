@@ -37,10 +37,10 @@
 
 ### Review
 
-- A breach of an ADR on the code it covers blocks in every zone; "enforced in review" names who
-  enforces it, not a lower severity.
+- An ADR applies only to the code of its scope (`APIP`, `Core`, `Legacy`); a breach of it in that code blocks.
+  "Enforced in review" names who enforces a rule, not a lower severity.
 - A runtime bug, a security or data-integrity problem, a CI failure or a missing test for the change
-  blocks in every zone.
+  blocks in every backend zone.
 - Any other finding is graded by the layer file's § Review.
 
 ## Frontend (React / TypeScript)
