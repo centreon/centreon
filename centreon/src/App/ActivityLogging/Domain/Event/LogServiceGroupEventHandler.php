@@ -26,7 +26,9 @@ namespace App\ActivityLogging\Domain\Event;
 use App\ActivityLogging\Domain\Factory\ServiceGroupActivityLogFactory;
 use App\ActivityLogging\Domain\Repository\ActivityLogRepository;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDeleted;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupDisabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDuplicated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupEnabled;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
 use App\Shared\Domain\Event\AsEventHandler;
@@ -40,13 +42,15 @@ final readonly class LogServiceGroupEventHandler
     ) {
     }
 
-    public function __invoke(ServiceGroupCreated|ServiceGroupUpdated|ServiceGroupEnabled|ServiceGroupDisabled $event): void
+    public function __invoke(ServiceGroupCreated|ServiceGroupUpdated|ServiceGroupEnabled|ServiceGroupDisabled|ServiceGroupDeleted|ServiceGroupDuplicated $event): void
     {
         $this->repository->add(match (true) {
             $event instanceof ServiceGroupCreated => $this->factory->createForCreation($event),
             $event instanceof ServiceGroupUpdated => $this->factory->createForUpdate($event),
             $event instanceof ServiceGroupEnabled => $this->factory->createForEnabling($event),
             $event instanceof ServiceGroupDisabled => $this->factory->createForDisabling($event),
+            $event instanceof ServiceGroupDeleted => $this->factory->createForDeletion($event),
+            $event instanceof ServiceGroupDuplicated => $this->factory->createForDuplication($event),
         });
     }
 }

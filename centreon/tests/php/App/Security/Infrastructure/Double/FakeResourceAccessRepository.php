@@ -122,6 +122,9 @@ final class FakeResourceAccessRepository implements ResourceAccessRepository
     /** @var list<array{serviceGroupId: int, accessGroupIds: list<int>}> */
     public array $grantedServiceGroupAccess = [];
 
+    /** @var list<array{sourceServiceGroupId: int, newServiceGroupId: int}> */
+    public array $duplicatedServiceGroupAccess = [];
+
     /** @var list<int> the service groups whose holding ACL resources were flagged, in call order */
     public array $flaggedServiceGroupHolders = [];
 
@@ -358,5 +361,13 @@ final class FakeResourceAccessRepository implements ResourceAccessRepository
             array_map(static fn (int $id): AccessGroupId => new AccessGroupId($id), $this->serviceGroupRuleIds[$serviceGroupId->value] ?? []),
             AccessGroupId::class,
         );
+    }
+
+    public function duplicateServiceGroupAccess(ServiceGroupId $sourceServiceGroupId, ServiceGroupId $newServiceGroupId): void
+    {
+        $this->duplicatedServiceGroupAccess[] = [
+            'sourceServiceGroupId' => $sourceServiceGroupId->value,
+            'newServiceGroupId' => $newServiceGroupId->value,
+        ];
     }
 }
