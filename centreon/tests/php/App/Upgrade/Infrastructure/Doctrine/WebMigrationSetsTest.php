@@ -37,7 +37,7 @@ use Symfony\Component\Filesystem\Filesystem;
 use Tests\App\Upgrade\Infrastructure\Double\NamedConnectionRegistry;
 
 /**
- * The Centreon Web sets on two databases, as centreon and centreon_storage.
+ * The sets on two databases, as centreon and centreon_storage.
  */
 final class WebMigrationSetsTest extends TestCase
 {
@@ -106,6 +106,29 @@ final class WebMigrationSetsTest extends TestCase
             self::assertNull($status->refusal, $webSet->value);
             self::assertSame([], $status->pending, $webSet->value);
         }
+    }
+
+    public function testAModuleSetChangesTheRealtimeDatabaseThroughQualifiedNames(): void
+    {
+        $runner = new MigrationRunner(
+            new MigrationSetRegistry('/nonexistent', __DIR__ . '/Fixtures/modules', new NullLogger()),
+            new MigrationFactoryProvider(
+                new NamedConnectionRegistry(['default' => $this->configuration, 'realtime' => $this->realtime]),
+                new NullLogger(),
+                '26.12.0',
+            ),
+        );
+        $set = MigrationSet::module('realtime-tables');
+
+        self::assertCount(2, $runner->migrate($set)->executed);
+        self::assertSame([1], $this->realtime->fetchFirstColumn('SELECT id FROM fx_module_realtime'));
+        self::assertFalse($this->configuration->createSchemaManager()->tablesExist(['fx_module_realtime']));
+        self::assertTrue($this->configuration->createSchemaManager()->tablesExist(['doctrine_migration_versions_realtime_tables']), 'Its history stays with the module set');
+        self::assertFalse($this->realtime->createSchemaManager()->tablesExist(['doctrine_migration_versions_realtime_tables']));
+
+        $runner->rollback($set, 'first', $runner->planRollback($set, 'first'));
+        self::assertFalse($this->realtime->createSchemaManager()->tablesExist(['fx_module_realtime']));
+        self::assertSame([], $runner->status($set)->executed);
     }
 
     public function testEmptyMigrationDirectoriesAsShippedRunNothing(): void

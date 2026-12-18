@@ -34,6 +34,8 @@ use Webmozart\Assert\Assert;
  */
 abstract class DmlMigration extends AbstractMigration
 {
+    use RealtimeDatabaseTrait;
+
     private const string IMPLICIT_COMMIT_PATTERN = '/^\s*(?:(ALTER|CREATE(?!\s+(?:OR\s+REPLACE\s+)?TEMPORARY\b)|DROP(?!\s+TEMPORARY\b)|RENAME|TRUNCATE|LOCK|UNLOCK|ANALYZE|OPTIMIZE|REPAIR|FLUSH|CACHE|GRANT|REVOKE|INSTALL|UNINSTALL|BEGIN|START|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|XA|RESET|PURGE|LOAD\s+INDEX|IMPORT\s+TABLE|BACKUP\s+STAGE|CHECK|STOP|CHANGE|CALL|PREPARE|EXECUTE|SET\s+PASSWORD|SET\s+STATEMENT)\b|SET\b.*?(?<!\w)(?<!(?<!@)@)AUTOCOMMIT\s*:?=)/is';
 
     final public function isTransactional(): bool
