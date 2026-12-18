@@ -5,12 +5,13 @@ How to write a backend test: which framework, where it goes, which double, at wh
 ## Rules
 
 - **A new test file is a PHPUnit `TestCase` class**, never a Pest file. An existing Pest file in `tests/php/Core` or legacy may take a new case in place. Not yet enforced by a tool.
-- **Every `src/App` building block has its own unit test**: value objects, entities, aggregates, enums that carry behaviour, criteria, transformers, `*Input` DTOs that declare constraints, handlers, services, factories, voters, validators. Only behaviourless code is exempt: a backed enum with no method, a bare `<Agg>Id`, an `*Output` with no logic. The test file of a transformer, a voter or a constraint validator: not yet enforced by a tool.
+- **Every `src/App` building block has its own unit test**: value objects, entities, aggregates, enums that carry behaviour, criteria, transformers, `*Input` DTOs that declare constraints, handlers, services, factories, voters, validators. Only behaviourless code is exempt: a backed enum with no method, a bare `<Agg>Id`, an `*Output` with no logic. A tool checks the test file of command and event handlers, processors and DBAL repositories only.
 - **Every `src/Core` or legacy change comes with a test** covering the change, not the whole class, even when the class has none. A pure rename or move needs none. Untestable code: extract the changed logic and test it, or say why in the pull request.
 - **Pin each rule once, at the lowest level that can prove it.** An integration or API test proves only what a unit test cannot see: the SQL against the real schema, the wiring, the HTTP round trip.
 - **In `src/App` tests, assert with PHPUnit** (`self::assertSame()`, `self::expectException()`), never with `Assert::*`, which may only narrow a type for PHPStan: a failing `Assert::*` reads as a crash, with no expected and actual values.
 - **A Cloud / on-premise difference** is tested in the block's own test file, forcing the platform per case.
 - **A new PHPStan baseline entry is justified in the pull request**, like any exception to a rule.
+- **PHPStan checks test files with rules of their own**, registered in [`phpstan.new.test.neon`](../../../phpstan.new.test.neon) (`src/App`) and [`phpstan.core.test.neon`](../../../phpstan.core.test.neon) (`src/Core`).
 
 ## Placement
 
@@ -23,7 +24,7 @@ How to write a backend test: which framework, where it goes, which double, at wh
   - `src/App`: `tests/php/App/<Context>/Infrastructure/Double/`; shared by several contexts: [`tests/php/App/Shared/Double/`](../../../tests/php/App/Shared/Double/); kernel or file system: [`tests/php/App/Double/`](../../../tests/php/App/Double/).
   - `src/Core` and legacy: a `Double/` folder next to the tests of the context.
 - **A spy** only where the call is the behaviour, such as a message sent to a bus: [`CommandBusSpy`](../../../tests/php/App/Shared/Double/CommandBusSpy.php).
-- **A PHPUnit mock** only when a fake is impossible (a dependency typed as a concrete class), justified in the pull request. In `src/App` tests: not yet enforced by a tool.
+- **A PHPUnit mock** only when a fake is impossible (a dependency typed as a concrete class), justified in the pull request. Not yet enforced by a tool.
 - **`tests/php/mock`** (`Centreon\Test\Mock\`): last resort in a legacy test.
 
 ## Which test proves what
