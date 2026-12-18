@@ -12,16 +12,16 @@ PHPStan, deptrac, Rector, PHP CS Fixer.
 
 ## Examples
 
-| Answer                 | Example                                                                                                        |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 1. The tool's config   | Enum names end with `Enum`                                                                                     |
-| 2. Layer file or guide | One test file per tested class                                                                                 |
-| 3. Layer file or guide | Modules are copied into `www/modules/` at build time                                                           |
-| 4. An ADR              | The bus handles transactions, not the handlers                                                                 |
-| Migration (question 4) | Replacing Doctrine DBAL, Symfony Messenger or `webmozart/assert`                                               |
-| Title                  | `Let the command bus own the transaction`                                                                      |
-| Relates to             | A section of a [guide](../guide/README.md), with its code examples                                             |
-| Cross-references       | `[ADR-0012](0012-apip-change-aggregate-internals-through-the-root.md)`, `[glossary](../glossary.md#aggregate)` |
+| Answer                 | Example                                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| 1. The tool's config   | Enum names end with `Enum`                                                                   |
+| 2. Layer file or guide | One test file per tested class                                                               |
+| 3. Layer file or guide | Modules are copied into `www/modules/` at build time                                         |
+| 4. An ADR              | The bus handles transactions, not the handlers                                               |
+| Migration (question 4) | Replacing Doctrine DBAL, Symfony Messenger or `webmozart/assert`                             |
+| Title                  | `Let the command bus own the transaction`                                                    |
+| Relates to             | A section of a [guide](../guide/README.md), with its code examples                           |
+| Cross-references       | `[ADR-0014](0014-apip-one-aggregate-per-command.md)`, `[glossary](../glossary.md#aggregate)` |
 
 ## Exceptions
 
