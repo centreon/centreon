@@ -136,7 +136,7 @@ final readonly class PatchServiceGroupCommandHandler
         $this->eventBus->fire(ServiceGroupUpdated::of(
             $serviceGroup,
             $this->loggedRuleIds($serviceGroup, $ruleIds),
-            $ruleIds,
+            $ruleIds instanceof Collection,
             $previousPollerIds,
             $pollerIds,
             $command->actor,

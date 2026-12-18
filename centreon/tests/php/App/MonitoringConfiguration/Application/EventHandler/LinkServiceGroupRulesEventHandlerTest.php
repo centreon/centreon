@@ -66,7 +66,7 @@ final class LinkServiceGroupRulesEventHandlerTest extends TestCase
         $datasets->seedFilter($datasetId, DatasetFilter::SERVICE_GROUP_TYPE, '3');
         $handler = new LinkServiceGroupRulesEventHandler(new ServiceGroupRulesLinker($datasets, isCloudPlatform: true));
 
-        $handler(ServiceGroupEvents::updated(id: 12, ruleIds: [20], newRuleIds: [20]));
+        $handler(ServiceGroupEvents::updated(id: 12, ruleIds: [20], rulesChanged: true));
 
         self::assertSame([[$datasetId, 12]], $datasets->serviceGroupLinks);
     }
@@ -78,7 +78,7 @@ final class LinkServiceGroupRulesEventHandlerTest extends TestCase
         $datasets->serviceGroupLinks[] = [$datasetId, 12];
         $handler = new LinkServiceGroupRulesEventHandler(new ServiceGroupRulesLinker($datasets, isCloudPlatform: true));
 
-        $handler(ServiceGroupEvents::updated(id: 12, ruleIds: [30], newRuleIds: null));
+        $handler(ServiceGroupEvents::updated(id: 12, ruleIds: [30]));
 
         self::assertSame([[$datasetId, 12]], $datasets->serviceGroupLinks);
         self::assertCount(1, $datasets->datasets);

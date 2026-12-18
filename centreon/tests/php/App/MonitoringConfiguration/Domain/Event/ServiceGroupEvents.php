@@ -80,7 +80,6 @@ final class ServiceGroupEvents
 
     /**
      * @param list<int> $ruleIds
-     * @param ?list<int> $newRuleIds
      * @param list<int> $previousPollerIds
      * @param list<int> $pollerIds
      */
@@ -88,7 +87,7 @@ final class ServiceGroupEvents
         int $id = 12,
         ?ActingUser $actor = null,
         array $ruleIds = [],
-        ?array $newRuleIds = null,
+        bool $rulesChanged = false,
         array $previousPollerIds = [],
         array $pollerIds = [],
     ): ServiceGroupUpdated {
@@ -104,7 +103,7 @@ final class ServiceGroupEvents
             services: $created->services,
             serviceTemplates: $created->serviceTemplates,
             resourceAccessRuleIds: self::ruleIds($ruleIds),
-            newResourceAccessRuleIds: $newRuleIds === null ? null : self::ruleIds($newRuleIds),
+            resourceAccessRulesChanged: $rulesChanged,
             previousPollerIds: self::pollerIds($previousPollerIds),
             pollerIds: self::pollerIds($pollerIds),
             actor: $actor ?? TestActingUsers::restricted(7),

@@ -31,7 +31,7 @@ use App\Shared\Domain\Collection;
 use App\Shared\Domain\Event\EventInterface;
 
 /**
- * A service group disabled, its status changed or not.
+ * A service group disabled.
  */
 final readonly class ServiceGroupDisabled implements EventInterface
 {

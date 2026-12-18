@@ -30,8 +30,18 @@ final class ServiceNotFoundException extends AggregateNotFoundException
     /**
      * @param list<int> $ids
      */
-    public function __construct(array $ids, string $criterion)
+    public function __construct(array $ids, string $criterion, string $message = 'One or more services do not exist.')
     {
-        parent::__construct([$criterion => $ids], 'One or more services do not exist.');
+        parent::__construct([$criterion => $ids], $message);
+    }
+
+    /**
+     * Services the user can see, asked to leave a service group that does not hold them.
+     *
+     * @param list<int> $ids
+     */
+    public static function notInServiceGroup(array $ids, string $criterion): self
+    {
+        return new self($ids, $criterion, 'One or more services are not in the service group.');
     }
 }

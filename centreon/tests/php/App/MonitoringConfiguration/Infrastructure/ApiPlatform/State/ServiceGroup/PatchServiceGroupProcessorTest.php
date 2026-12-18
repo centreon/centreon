@@ -162,6 +162,20 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         self::assertSame(['sg_alias' => 'hidden', 'sg_activate' => '1'], $this->connection->fetchAssociative('SELECT sg_alias, sg_activate FROM servicegroup WHERE sg_id = ?', [$hiddenId]));
     }
 
+    public function testAGroupOutOfTheUsersScopeRenamedToATakenNameIsNotFoundAndKeepsItsName(): void
+    {
+        // a 409 here would tell the user the name is taken, about a group they cannot see
+        $hiddenId = $this->insertServiceGroupRow('hidden');
+        $grantedId = $this->insertServiceGroupRow('granted');
+        $user = $this->loginAsServiceGroupUser($this->connection, self::ACL_ACCESS_READ_WRITE, $this->tag);
+        $this->grantServiceGroups($this->connection, $user['accessGroupId'], [$grantedId], $this->tag);
+
+        $this->patch($hiddenId, ['name' => "granted-{$this->tag}"]);
+
+        self::assertResponseStatusCodeSame(404);
+        self::assertSame("hidden-{$this->tag}", $this->connection->fetchOne('SELECT sg_name FROM servicegroup WHERE sg_id = ?', [$hiddenId]));
+    }
+
     public function testRenamingToTheNameOfAnotherGroupIsAConflict(): void
     {
         $id = $this->insertServiceGroupRow('web');
@@ -335,6 +349,9 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(422);
         $this->assertRefusedOn('service_ids_to_remove', $response);
+        $message = $response->toArray(false)['message'] ?? null;
+        self::assertIsString($message);
+        self::assertStringContainsString('One or more services are not in the service group.', $message);
         self::assertEquals([[$hostId, $linkedId, null]], $this->relationRows($id));
     }
 
