@@ -46,8 +46,7 @@ final readonly class ServiceGroupUpdated implements EventInterface
      * @param Collection<HostServicePair> $services
      * @param Collection<ServiceTemplatePair> $serviceTemplates
      * @param Collection<AccessGroupId> $resourceAccessRuleIds the rules giving access to the group, empty on-premise
-     * @param ?Collection<AccessGroupId> $newResourceAccessRuleIds the rules the change gives the group to, null when
-     *                                                             it keeps its rules
+     * @param bool $resourceAccessRulesChanged whether the change sets the group's rules, which are then the ones above
      * @param Collection<PollerId> $previousPollerIds the pollers whose configuration held the group before the change
      * @param Collection<PollerId> $pollerIds the pollers whose configuration holds the group now, or held it until it
      *                                        was disabled
@@ -62,7 +61,7 @@ final readonly class ServiceGroupUpdated implements EventInterface
         public Collection $services,
         public Collection $serviceTemplates,
         public Collection $resourceAccessRuleIds,
-        public ?Collection $newResourceAccessRuleIds,
+        public bool $resourceAccessRulesChanged,
         public Collection $previousPollerIds,
         public Collection $pollerIds,
         public ActingUser $actor,
@@ -72,14 +71,13 @@ final readonly class ServiceGroupUpdated implements EventInterface
 
     /**
      * @param Collection<AccessGroupId> $resourceAccessRuleIds
-     * @param ?Collection<AccessGroupId> $newResourceAccessRuleIds
      * @param Collection<PollerId> $previousPollerIds
      * @param Collection<PollerId> $pollerIds
      */
     public static function of(
         ServiceGroup $serviceGroup,
         Collection $resourceAccessRuleIds,
-        ?Collection $newResourceAccessRuleIds,
+        bool $resourceAccessRulesChanged,
         Collection $previousPollerIds,
         Collection $pollerIds,
         ActingUser $actor,
@@ -95,7 +93,7 @@ final readonly class ServiceGroupUpdated implements EventInterface
             services: $serviceGroup->services,
             serviceTemplates: $serviceGroup->serviceTemplates,
             resourceAccessRuleIds: $resourceAccessRuleIds,
-            newResourceAccessRuleIds: $newResourceAccessRuleIds,
+            resourceAccessRulesChanged: $resourceAccessRulesChanged,
             previousPollerIds: $previousPollerIds,
             pollerIds: $pollerIds,
             actor: $actor,

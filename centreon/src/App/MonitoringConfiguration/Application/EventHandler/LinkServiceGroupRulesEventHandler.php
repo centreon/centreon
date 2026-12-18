@@ -27,7 +27,6 @@ use App\MonitoringConfiguration\Application\Service\ServiceGroupRulesLinker;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupDuplicated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
-use App\Shared\Domain\Collection;
 use App\Shared\Domain\Event\AsEventHandler;
 
 /**
@@ -53,9 +52,10 @@ final readonly class LinkServiceGroupRulesEventHandler
             return;
         }
 
-        $ruleIds = $event instanceof ServiceGroupUpdated ? $event->newResourceAccessRuleIds : $event->resourceAccessRuleIds;
-        if ($ruleIds instanceof Collection) {
-            $this->linker->link($event->id, $ruleIds);
+        if ($event instanceof ServiceGroupUpdated && ! $event->resourceAccessRulesChanged) {
+            return;
         }
+
+        $this->linker->link($event->id, $event->resourceAccessRuleIds);
     }
 }

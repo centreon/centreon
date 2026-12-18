@@ -128,7 +128,7 @@ final class PatchServiceGroupCommandHandlerTest extends TestCase
         self::assertSame([[1, 2], [2, 3]], [$this->pollerIdValues($events[0]->previousPollerIds), $this->pollerIdValues($events[0]->pollerIds)]);
         self::assertSame($actor, $events[0]->actor);
         self::assertEquals(new \DateTimeImmutable('2026-12-09T11:00:00+00:00'), $events[0]->firedAt);
-        self::assertNull($events[0]->newResourceAccessRuleIds);
+        self::assertFalse($events[0]->resourceAccessRulesChanged);
         self::assertCount(0, $events[0]->resourceAccessRuleIds);
         self::assertTrue($this->eventBus->shouldNotHaveDispatched(ServiceGroupEnabled::class));
     }
@@ -280,8 +280,7 @@ final class PatchServiceGroupCommandHandlerTest extends TestCase
 
         $events = $this->eventBus->getDispatchedEvents(ServiceGroupUpdated::class);
         self::assertCount(1, $events);
-        self::assertNotNull($events[0]->newResourceAccessRuleIds);
-        self::assertSame([21, 20], $this->ruleIdValues($events[0]->newResourceAccessRuleIds));
+        self::assertTrue($events[0]->resourceAccessRulesChanged);
         self::assertSame([21, 20], $this->ruleIdValues($events[0]->resourceAccessRuleIds));
     }
 
@@ -293,7 +292,7 @@ final class PatchServiceGroupCommandHandlerTest extends TestCase
 
         $events = $this->eventBus->getDispatchedEvents(ServiceGroupUpdated::class);
         self::assertCount(1, $events);
-        self::assertNull($events[0]->newResourceAccessRuleIds);
+        self::assertFalse($events[0]->resourceAccessRulesChanged);
         self::assertSame([21, 22], $this->ruleIdValues($events[0]->resourceAccessRuleIds));
     }
 
@@ -346,8 +345,8 @@ final class PatchServiceGroupCommandHandlerTest extends TestCase
 
         $events = $this->eventBus->getDispatchedEvents(ServiceGroupUpdated::class);
         self::assertCount(1, $events);
-        self::assertNotNull($events[0]->newResourceAccessRuleIds);
-        self::assertSame([20], $this->ruleIdValues($events[0]->newResourceAccessRuleIds));
+        self::assertTrue($events[0]->resourceAccessRulesChanged);
+        self::assertSame([20], $this->ruleIdValues($events[0]->resourceAccessRuleIds));
     }
 
     private function assertNothingFired(): void

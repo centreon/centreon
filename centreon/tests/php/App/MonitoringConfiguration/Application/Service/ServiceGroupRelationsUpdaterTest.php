@@ -136,6 +136,7 @@ final class ServiceGroupRelationsUpdaterTest extends TestCase
             self::fail('The services were accepted.');
         } catch (ServiceNotFoundException $exception) {
             self::assertSame(['serviceIdsToAdd' => [11, 13]], $exception->criteria);
+            self::assertSame('One or more services do not exist.', $exception->getMessage());
         }
     }
 
@@ -178,6 +179,7 @@ final class ServiceGroupRelationsUpdaterTest extends TestCase
             self::fail('The removal was accepted.');
         } catch (ServiceNotFoundException $exception) {
             self::assertSame(['serviceIdsToRemove' => [11, 99, 12]], $exception->criteria);
+            self::assertSame('One or more services are not in the service group.', $exception->getMessage());
         }
     }
 
@@ -205,6 +207,7 @@ final class ServiceGroupRelationsUpdaterTest extends TestCase
             self::fail('The pairs were accepted.');
         } catch (ServiceTemplatePairNotFoundException $exception) {
             self::assertSame(['serviceTemplatesToAdd' => [['hostTemplateId' => 4, 'serviceTemplateId' => 40]]], $exception->criteria);
+            self::assertSame('One or more service templates are not linked to their host template.', $exception->getMessage());
         }
     }
 
@@ -230,6 +233,7 @@ final class ServiceGroupRelationsUpdaterTest extends TestCase
                 ['serviceTemplatesToRemove' => [['hostTemplateId' => 8, 'serviceTemplateId' => 30], ['hostTemplateId' => 3, 'serviceTemplateId' => 31]]],
                 $exception->criteria,
             );
+            self::assertSame('One or more service templates are not in the service group.', $exception->getMessage());
         }
     }
 
@@ -276,6 +280,7 @@ final class ServiceGroupRelationsUpdaterTest extends TestCase
             self::fail('The removal was accepted.');
         } catch (ResourceAccessRuleNotFoundException $exception) {
             self::assertSame(['resourceAccessRuleIdsToRemove' => [22, 30]], $exception->criteria);
+            self::assertSame('One or more resource access rules are not in the service group.', $exception->getMessage());
         }
     }
 

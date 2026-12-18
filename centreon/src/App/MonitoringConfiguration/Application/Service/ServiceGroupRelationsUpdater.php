@@ -105,7 +105,7 @@ final readonly class ServiceGroupRelationsUpdater
         if ($change->mode === ListChangeModeEnum::Remove) {
             $unknownIds = array_values(array_diff(array_keys($changedIds), array_keys($visibleServiceIds)));
             if ($unknownIds !== []) {
-                throw new ServiceNotFoundException($unknownIds, $criterion);
+                throw ServiceNotFoundException::notInServiceGroup($unknownIds, $criterion);
             }
 
             return new Collection(
@@ -177,7 +177,7 @@ final readonly class ServiceGroupRelationsUpdater
         if ($change->mode === ListChangeModeEnum::Remove) {
             $unknown = array_diff_key($changed, $named);
             if ($unknown !== []) {
-                throw new ServiceTemplatePairNotFoundException($this->describe($unknown), $criterion);
+                throw ServiceTemplatePairNotFoundException::notInServiceGroup($this->describe($unknown), $criterion);
             }
 
             return new Collection(array_values(array_diff_key($stored, $changed)), ServiceTemplatePair::class);
@@ -220,7 +220,7 @@ final readonly class ServiceGroupRelationsUpdater
         if ($change->mode === ListChangeModeEnum::Remove) {
             $unknownIds = array_keys(array_diff_key($changed, $named));
             if ($unknownIds !== []) {
-                throw new ResourceAccessRuleNotFoundException($unknownIds, $criterion);
+                throw ResourceAccessRuleNotFoundException::notInServiceGroup($unknownIds, $criterion);
             }
             $this->assertNoneGrantsAllGroups($changed, $grantingAllGroups, $criterion);
             $ruleIds = array_diff_key($stored, $changed);
