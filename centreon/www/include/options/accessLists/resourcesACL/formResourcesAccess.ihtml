@@ -71,8 +71,8 @@
             <h4>{$form.header.Host_infos}</h4>
           </td>
         </tr>
-	 	<tr class="list_two"><td class="FormRowField"><img class="helpTooltip" name="tip_hosts">&nbsp;{$form.acl_hosts.label}</td><td class="FormRowValue">{$form.all_hosts.label}&nbsp;{$form.all_hosts.html}<br/>{$form.acl_hosts.html}</td></tr>
-	 	<tr class="list_one"><td class="FormRowField"><img class="helpTooltip" name="tip_host_groups">&nbsp;{$form.acl_hostgroup.label}</td><td class="FormRowValue">{$form.all_hostgroups.label}&nbsp;{$form.all_hostgroups.html}<br/>{$form.acl_hostgroup.html}</td></tr>
+	 	<tr class="list_two"><td class="FormRowField"><img class="helpTooltip" name="tip_hosts">&nbsp;{$form.acl_hosts.label}</td><td class="FormRowValue">{$form.all_hosts.label}&nbsp;{$form.all_hosts.html}<br/><span class="acl-toggle-target">{$form.acl_hosts.html}</span></td></tr>
+	 	<tr class="list_one"><td class="FormRowField"><img class="helpTooltip" name="tip_host_groups">&nbsp;{$form.acl_hostgroup.label}</td><td class="FormRowValue">{$form.all_hostgroups.label}&nbsp;{$form.all_hostgroups.html}<br/><span class="acl-toggle-target">{$form.acl_hostgroup.html}</span></td></tr>
 		<tr class="list_two"><td class="FormRowField"><img class="helpTooltip" name="tip_exclude_hosts_from_selected_host_groups"><img src='./img/icons/warning.png' class="ico-16">&nbsp;{$form.acl_hostexclude.label}</td><td class="FormRowValue">{$form.acl_hostexclude.html}</td></tr>
 		<tr class="list_lvl_1">
           <td class="ListColLvl1_name" colspan="2">
@@ -99,7 +99,7 @@
             <h4>{$form.header.Host_infos}</h4>
           </td>
         </tr>
-		<tr class="list_one"><td class="FormRowField"><img class="helpTooltip" name="tip_service_groups">&nbsp;{$form.acl_sg.label}</td><td class="FormRowValue">{$form.all_servicegroups.label}&nbsp;{$form.all_servicegroups.html}<br/>{$form.acl_sg.html}</td></tr>
+		<tr class="list_one"><td class="FormRowField"><img class="helpTooltip" name="tip_service_groups">&nbsp;{$form.acl_sg.label}</td><td class="FormRowValue">{$form.all_servicegroups.label}&nbsp;{$form.all_servicegroups.html}<br/><span class="acl-toggle-target">{$form.acl_sg.html}</span></td></tr>
 		<tr class="list_lvl_1">
           <td class="ListColLvl1_name" colspan="2">
             <h4>{$form.header.help}</h4>
@@ -185,7 +185,7 @@
       </td>
       <td class="FormRowValue">
         {$form.all_image_folders.label}&nbsp;{$form.all_image_folders.html}<br />
-        {$form.acl_image_folder.html}
+        <span class="acl-toggle-target">{$form.acl_image_folder.html}</span>
       </td>
     </tr>
     <tr class="list_lvl_1">
