@@ -36,6 +36,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePai
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplatePairChoice\ServiceTemplatePairChoice;
 use App\MonitoringConfiguration\Domain\Exception\MissingResourceAccessRuleException;
+use App\MonitoringConfiguration\Domain\Exception\ResourceAccessRuleGrantsEveryServiceGroupException;
 use App\MonitoringConfiguration\Domain\Exception\ResourceAccessRuleNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceTemplatePairNotFoundException;
@@ -192,13 +193,15 @@ final readonly class ServiceGroupRelationsUpdater
 
     /**
      * The given rules are ones the actor may give, as {@see ResourceAccessRuleGuard} checks first. A replacement keeps
-     * the rules the actor cannot see; a removed rule must be one of the group's rules with a name. At least one rule
+     * the rules the actor cannot see; a removed rule must be one of the group's rules with a name. A rule granting all
+     * service groups can be neither removed nor left out of a replacement: the group would keep it. At least one rule
      * remains.
      *
      * @param ListChange<AccessGroupId> $change
      * @param bool $mayGiveEveryRule whether the actor sees every rule, not only the ones they are a member of
      *
      * @throws ResourceAccessRuleNotFoundException
+     * @throws ResourceAccessRuleGrantsEveryServiceGroupException
      * @throws MissingResourceAccessRuleException
      *
      * @return Collection<AccessGroupId>
@@ -212,17 +215,21 @@ final readonly class ServiceGroupRelationsUpdater
             $named[$rule->id->value] = $rule->id;
         }
         $changed = $this->keyedRuleIds($change->values);
+        $grantingAllGroups = $this->keyedRuleIds($this->resourceAccessRepository->findRuleIdsGrantingAllServiceGroups()->toArray());
 
         if ($change->mode === ListChangeModeEnum::Remove) {
             $unknownIds = array_keys(array_diff_key($changed, $named));
             if ($unknownIds !== []) {
                 throw new ResourceAccessRuleNotFoundException($unknownIds, $criterion);
             }
+            $this->assertNoneGrantsAllGroups($changed, $grantingAllGroups, $criterion);
             $ruleIds = array_diff_key($stored, $changed);
+        } elseif ($change->mode === ListChangeModeEnum::Add) {
+            $ruleIds = $stored + $changed;
         } else {
-            $ruleIds = $change->mode === ListChangeModeEnum::Add
-                ? $stored + $changed
-                : $changed + array_diff_key($stored, $this->visibleRuleIds($named, $actor, $mayGiveEveryRule));
+            $visible = $this->visibleRuleIds($named, $actor, $mayGiveEveryRule);
+            $this->assertNoneGrantsAllGroups(array_diff_key($visible, $changed), $grantingAllGroups, $criterion);
+            $ruleIds = $changed + array_diff_key($stored, $visible);
         }
 
         if ($ruleIds === []) {
@@ -360,6 +367,22 @@ final readonly class ServiceGroupRelationsUpdater
         $scope = $this->accessScopes->resourceAccessRules($actor);
 
         return array_filter($named, static fn (AccessGroupId $id): bool => $scope->allows($id));
+    }
+
+    /**
+     * @param array<int, AccessGroupId> $leftRuleIds the rules the change takes from the group, by rule id
+     * @param array<int, AccessGroupId> $grantingAllGroups by rule id
+     *
+     * @throws ResourceAccessRuleGrantsEveryServiceGroupException
+     */
+    private function assertNoneGrantsAllGroups(array $leftRuleIds, array $grantingAllGroups, string $criterion): void
+    {
+        $ids = array_keys(array_intersect_key($leftRuleIds, $grantingAllGroups));
+        if ($ids !== []) {
+            sort($ids);
+
+            throw new ResourceAccessRuleGrantsEveryServiceGroupException($ids, $criterion);
+        }
     }
 
     /**

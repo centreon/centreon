@@ -145,6 +145,22 @@ final class DbalResourceAccessRepositoryRulesTest extends KernelTestCase
         self::assertSame([$allGroupsRuleId], array_map(static fn (AccessGroupId $id): int => $id->value, $ids->toArray()));
     }
 
+    public function testTheRulesGrantingAllServiceGroupsAreTheCloudRulesOfADatasetCarryingTheFlag(): void
+    {
+        $allGroupsRuleId = $this->insertRule("all-groups-{$this->tag}");
+        $onPremiseGroupId = $this->insertRule("on-premise-{$this->tag}", cloudSpecific: false);
+        $listingRuleId = $this->insertRule("listing-{$this->tag}");
+        $this->insertDataset($allGroupsRuleId, allServiceGroups: true);
+        $this->insertDataset($onPremiseGroupId, allServiceGroups: true);
+        $this->linkToServiceGroup($this->insertDataset($listingRuleId), $this->insertServiceGroup());
+
+        $ids = array_map(static fn (AccessGroupId $id): int => $id->value, $this->repository->findRuleIdsGrantingAllServiceGroups()->toArray());
+
+        self::assertContains($allGroupsRuleId, $ids);
+        self::assertNotContains($onPremiseGroupId, $ids);
+        self::assertNotContains($listingRuleId, $ids);
+    }
+
     public function testTheUserIsAMemberOfTheRulesListingThemOrOneOfTheirContactGroups(): void
     {
         $userId = $this->insertContact();

@@ -17491,7 +17491,7 @@ components:
           items:
             $ref: '#/components/schemas/ServiceGroupServiceTemplateInput'
         resource_access_rule_ids:
-          description: 'Cloud platform only, ignored otherwise. Replaces the rules the user can see; the others are kept, and at least one remains. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          description: 'Cloud platform only, ignored otherwise. Replaces the rules the user can see; the others are kept, and at least one remains. A rule granting all service groups cannot be left out. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
           type:
             - array
             - 'null'
@@ -17505,7 +17505,7 @@ components:
           items:
             type: integer
         resource_access_rule_ids_to_remove:
-          description: 'Cloud platform only, ignored otherwise. Rules the user can see in the group.'
+          description: 'Cloud platform only, ignored otherwise. Rules the user can see in the group, except a rule granting all service groups.'
           type:
             - array
             - 'null'

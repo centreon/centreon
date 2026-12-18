@@ -44,6 +44,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePai
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplatePairChoice\ServiceTemplatePairChoice;
 use App\MonitoringConfiguration\Domain\Exception\MissingResourceAccessRuleException;
+use App\MonitoringConfiguration\Domain\Exception\ResourceAccessRuleGrantsEveryServiceGroupException;
 use App\MonitoringConfiguration\Domain\Exception\ResourceAccessRuleNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\ServiceTemplatePairNotFoundException;
@@ -276,6 +277,48 @@ final class ServiceGroupRelationsUpdaterTest extends TestCase
         } catch (ResourceAccessRuleNotFoundException $exception) {
             self::assertSame(['resourceAccessRuleIdsToRemove' => [22, 30]], $exception->criteria);
         }
+    }
+
+    public function testARuleGrantingAllServiceGroupsCannotBeRemoved(): void
+    {
+        $this->seedRules();
+        $this->resourceAccess->ruleIdsGrantingAllServiceGroups = [21];
+
+        try {
+            $this->updater()->resourceAccessRuleIds(new ServiceGroupId(4), ListChange::remove([new AccessGroupId(21), new AccessGroupId(20)]), TestActingUsers::unrestricted(), false);
+            self::fail('The removal was accepted.');
+        } catch (ResourceAccessRuleGrantsEveryServiceGroupException $exception) {
+            self::assertSame(['resourceAccessRuleIdsToRemove' => [21]], $exception->criteria);
+        }
+    }
+
+    public function testAReplacementCannotLeaveOutAVisibleRuleGrantingAllServiceGroups(): void
+    {
+        $this->seedRules();
+        $this->resourceAccess->ruleIds = [20, 21, 22, 30];
+        $this->resourceAccess->ruleIdsGrantingAllServiceGroups = [21];
+
+        try {
+            $this->updater()->resourceAccessRuleIds(new ServiceGroupId(4), ListChange::replace([new AccessGroupId(30)]), TestActingUsers::unrestricted(), mayGiveEveryRule: true);
+            self::fail('The replacement was accepted.');
+        } catch (ResourceAccessRuleGrantsEveryServiceGroupException $exception) {
+            self::assertSame(['resourceAccessRuleIds' => [21]], $exception->criteria);
+        }
+    }
+
+    public function testAReplacementKeepingTheRulesGrantingAllServiceGroupsOrNotSeeingThemIsAccepted(): void
+    {
+        // 21 grants all service groups; the restricted actor is a member of 20 only
+        $this->seedRules();
+        $this->resourceAccess->ruleIds = [20, 21, 22, 30];
+        $this->resourceAccess->ruleIdsGrantingAllServiceGroups = [21];
+        $this->resourceAccess->resourceAccessRuleScope = AccessScope::restrictedTo(AccessGroupId::class, [new AccessGroupId(20)]);
+
+        $kept = $this->updater()->resourceAccessRuleIds(new ServiceGroupId(4), ListChange::replace([new AccessGroupId(30), new AccessGroupId(21)]), TestActingUsers::unrestricted(), mayGiveEveryRule: true);
+        $hidden = $this->updater()->resourceAccessRuleIds(new ServiceGroupId(4), ListChange::replace([new AccessGroupId(30)]), TestActingUsers::restricted(7), mayGiveEveryRule: false);
+
+        self::assertSame([30, 21, 22], $this->ruleIdValues($kept));
+        self::assertSame([30, 21, 22], $this->ruleIdValues($hidden));
     }
 
     public function testTheLastRuleCannotGo(): void

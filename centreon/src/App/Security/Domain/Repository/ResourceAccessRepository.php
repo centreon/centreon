@@ -271,6 +271,13 @@ interface ResourceAccessRepository
     public function findRuleIdsByServiceGroup(ServiceGroupId $serviceGroupId): Collection;
 
     /**
+     * The ids of the resource access rules linked to an ACL resource granting all service groups, in id order.
+     *
+     * @return Collection<AccessGroupId>
+     */
+    public function findRuleIdsGrantingAllServiceGroups(): Collection;
+
+    /**
      * Adds the copy of a service group to every ACL resource holding its source, active or not.
      */
     public function duplicateServiceGroupAccess(ServiceGroupId $sourceServiceGroupId, ServiceGroupId $newServiceGroupId): void;
