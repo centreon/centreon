@@ -257,6 +257,12 @@ interface ResourceAccessRepository
     public function grantServiceGroupAccess(ServiceGroupId $serviceGroupId, Collection $accessGroupIds): int;
 
     /**
+     * Flags every ACL resource holding the service group, listed or through all service groups, so the `centAcl` cron
+     * recomputes every Access Group using them. Grants nothing.
+     */
+    public function flagResourcesHoldingServiceGroup(ServiceGroupId $serviceGroupId): void;
+
+    /**
      * The ids of the resource access rules giving access to a service group, as {@see findRulesByServiceGroup()}, a
      * rule without a name included, in id order.
      *

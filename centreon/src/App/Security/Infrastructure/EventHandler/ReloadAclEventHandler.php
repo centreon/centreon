@@ -71,7 +71,8 @@ use Webmozart\Assert\Assert;
  * handled here.
  *
  * A service group created on-premise by a non-admin joins every active ACL resource of the creator's active Access
- * Groups; on a Cloud platform, its resource access rules alone give access to it. Its other changes only flag.
+ * Groups; on a Cloud platform, its resource access rules alone give access to it. Its other changes only flag: the
+ * actor's Access Groups and every ACL resource holding the group.
  */
 #[AsEventHandler]
 final readonly class ReloadAclEventHandler
@@ -137,6 +138,11 @@ final readonly class ReloadAclEventHandler
             $this->resourceAccessRepository->flagAllResourcesAsChanged();
 
             return;
+        }
+
+        if (! $event instanceof ServiceGroupCreated) {
+            // Other Access Groups may hold the group: they must lose or gain what the change moved too.
+            $this->resourceAccessRepository->flagResourcesHoldingServiceGroup($event->id);
         }
 
         $accessGroupIds = $this->accessGroupRepository->findActiveGroupIdsForUser($event->actor->userId);

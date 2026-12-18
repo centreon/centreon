@@ -580,7 +580,7 @@ final class ReloadAclEventHandlerTest extends TestCase
      * @param \Closure(ActingUser): EventInterface $event
      */
     #[DataProvider('provideServiceGroupChanges')]
-    public function testOnPremiseANonAdminsServiceGroupChangeOnlyFlagsTheirGroups(\Closure $event): void
+    public function testOnPremiseANonAdminsServiceGroupChangeFlagsTheirGroupsAndTheResourcesHoldingItWithoutGrant(\Closure $event): void
     {
         $accessGroupRepository = new FakeAccessGroupRepository();
         $accessGroupRepository->groupIdsByUserId[7] = [10, 20];
@@ -592,8 +592,28 @@ final class ReloadAclEventHandlerTest extends TestCase
         $handler($changed);
 
         self::assertSame([], $resourceAccessRepository->grantedServiceGroupAccess);
+        self::assertSame([12], $resourceAccessRepository->flaggedServiceGroupHolders);
         self::assertSame([10, 20], $accessGroupRepository->flaggedGroupIds);
         self::assertFalse($resourceAccessRepository->allResourcesFlaggedAsChanged);
+    }
+
+    /**
+     * @param \Closure(ActingUser): EventInterface $event
+     */
+    #[DataProvider('provideServiceGroupChanges')]
+    public function testANonAdminWithoutAccessGroupStillFlagsTheResourcesHoldingTheGroup(\Closure $event): void
+    {
+        $accessGroupRepository = new FakeAccessGroupRepository();
+        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 7, isAdmin: false);
+
+        $changed = $event(TestActingUsers::restricted(7));
+        Assert::isInstanceOfAny($changed, [ServiceGroupUpdated::class, ServiceGroupEnabled::class, ServiceGroupDisabled::class]);
+        $handler($changed);
+
+        self::assertSame([12], $resourceAccessRepository->flaggedServiceGroupHolders);
+        self::assertSame([], $accessGroupRepository->flaggedGroupIds);
+        self::assertSame([], $this->logger->cleanLogs());
     }
 
     /**

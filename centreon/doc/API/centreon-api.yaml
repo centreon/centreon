@@ -7461,11 +7461,11 @@ paths:
         '404':
           description: 'Service group not found'
         '409':
-          description: 'Another service group took this name while the request was processed'
+          description: 'Another service group already uses this name'
         '415':
           description: 'The body is not sent as application/merge-patch+json'
         '422':
-          description: 'Invalid value, a name already used, two keys of one relation, or a reference that does not exist or cannot be used'
+          description: 'Invalid value, two keys of one relation, or a reference that does not exist or cannot be used'
           content:
             application/ld+json:
               schema:
@@ -17386,7 +17386,7 @@ components:
           items:
             type: integer
         service_ids_to_add:
-          description: 'Each new service is linked on the lowest host the user can see it on.'
+          description: 'Each new service is linked with its host.'
           type: array
           items:
             type: integer

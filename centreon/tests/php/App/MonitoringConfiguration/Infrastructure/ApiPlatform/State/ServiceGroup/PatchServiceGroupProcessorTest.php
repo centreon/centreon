@@ -162,17 +162,26 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         self::assertSame(['sg_alias' => 'hidden', 'sg_activate' => '1'], $this->connection->fetchAssociative('SELECT sg_alias, sg_activate FROM servicegroup WHERE sg_id = ?', [$hiddenId]));
     }
 
-    public function testRenamingToTheNameOfAnotherGroupIsRefusedOnItsField(): void
+    public function testRenamingToTheNameOfAnotherGroupIsAConflict(): void
     {
         $id = $this->insertServiceGroupRow('web');
         $this->insertServiceGroupRow('Db_SG');
         $this->login();
 
-        $response = $this->patch($id, ['name' => "db sg-{$this->tag}"]);
+        $this->patch($id, ['name' => "db sg-{$this->tag}"]);
 
-        self::assertResponseStatusCodeSame(422);
-        $this->assertRefusedOn('name', $response);
+        self::assertResponseStatusCodeSame(409);
         self::assertSame("web-{$this->tag}", $this->connection->fetchOne('SELECT sg_name FROM servicegroup WHERE sg_id = ?', [$id]));
+    }
+
+    public function testAnUnknownGroupRenamedToATakenNameIsNotFound(): void
+    {
+        $this->insertServiceGroupRow('db');
+        $this->login();
+
+        $this->patch($this->insertServiceGroupRow('web') + 1000000, ['name' => "db-{$this->tag}"]);
+
+        self::assertResponseStatusCodeSame(404);
     }
 
     public function testRenamingToItsOwnNameInAnotherCaseIsAccepted(): void
@@ -453,7 +462,7 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         );
     }
 
-    public function testOnPremiseARestrictedUserUpdateFlagsTheirGroupsAndThePollersAndIsLogged(): void
+    public function testOnPremiseARestrictedUserUpdateFlagsTheirGroupsTheResourcesHoldingTheGroupAndThePollersAndIsLogged(): void
     {
         $pollerId = $this->insertPoller();
         $id = $this->insertServiceGroupRow('web');
@@ -461,6 +470,9 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         $serviceId = $this->insertService('HTTP');
         $this->linkServiceGroup($id, $hostId, $serviceId);
         $otherResourceId = $this->insertAclResource();
+        // a resource of another Access Group holding the group: that group must lose or gain what the update moved
+        $holdingResourceId = $this->insertAclResource();
+        $this->connection->insert('acl_resources_sg_relations', ['acl_res_id' => $holdingResourceId, 'sg_id' => $id]);
         $user = $this->loginAsServiceGroupUser($this->connection, self::ACL_ACCESS_READ_WRITE, $this->tag);
         $this->grantServiceGroups($this->connection, $user['accessGroupId'], [$id], $this->tag);
         $this->connection->update('acl_groups', ['acl_group_changed' => 0], ['acl_group_id' => $user['accessGroupId']]);
@@ -469,6 +481,7 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
 
         self::assertSame(1, $this->intValue('SELECT acl_group_changed FROM acl_groups WHERE acl_group_id = ?', [$user['accessGroupId']]));
         self::assertSame(0, $this->intValue('SELECT changed FROM acl_resources WHERE acl_res_id = ?', [$otherResourceId]));
+        self::assertSame(1, $this->intValue('SELECT changed FROM acl_resources WHERE acl_res_id = ?', [$holdingResourceId]));
         self::assertSame('1', $this->pollerUpdated($pollerId));
         $this->assertLogged($id, ['c'], ['sg_alias' => 'changed', 'sg_hServices' => "{$hostId}-{$serviceId}"]);
     }
@@ -508,17 +521,18 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         $this->assertAclFlagged($asAdmin, $resourceId, $accessGroupId);
         $this->resetFlags($pollerId, $resourceId, $accessGroupId);
 
+        // already disabled: nothing is written, flagged or logged
         $this->patchOk($id, ['activated' => false]);
 
-        self::assertSame('1', $this->pollerUpdated($pollerId));
-        $this->resetFlags($pollerId, $resourceId, $accessGroupId);
+        self::assertSame('0', $this->pollerUpdated($pollerId));
+        $this->assertAclNotFlagged($resourceId, $accessGroupId);
 
         $this->patchOk($id, ['activated' => true]);
 
         self::assertSame('1', $this->connection->fetchOne('SELECT sg_activate FROM servicegroup WHERE sg_id = ?', [$id]));
         self::assertSame('1', $this->pollerUpdated($pollerId));
         $this->assertAclFlagged($asAdmin, $resourceId, $accessGroupId);
-        $this->assertLogged($id, ['disable', 'disable', 'enable'], []);
+        $this->assertLogged($id, ['disable', 'enable'], []);
         self::assertSame($links, $this->intColumn('SELECT acl_res_id FROM acl_resources_sg_relations WHERE sg_id = ? ORDER BY acl_res_id', [$id]));
     }
 
@@ -758,6 +772,14 @@ final class PatchServiceGroupProcessorTest extends ApiTestCase
         Assert::integer($accessGroupId);
         self::assertSame(1, $this->intValue('SELECT acl_group_changed FROM acl_groups WHERE acl_group_id = ?', [$accessGroupId]));
         self::assertSame(0, $this->intValue('SELECT changed FROM acl_resources WHERE acl_res_id = ?', [$resourceId]));
+    }
+
+    private function assertAclNotFlagged(int $resourceId, ?int $accessGroupId): void
+    {
+        self::assertSame(0, $this->intValue('SELECT changed FROM acl_resources WHERE acl_res_id = ?', [$resourceId]));
+        if ($accessGroupId !== null) {
+            self::assertSame(0, $this->intValue('SELECT acl_group_changed FROM acl_groups WHERE acl_group_id = ?', [$accessGroupId]));
+        }
     }
 
     private function resetFlags(int $pollerId, int $resourceId, ?int $accessGroupId): void

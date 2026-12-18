@@ -119,6 +119,9 @@ final class FakeResourceAccessRepository implements ResourceAccessRepository
     /** @var list<array{serviceGroupId: int, accessGroupIds: list<int>}> */
     public array $grantedServiceGroupAccess = [];
 
+    /** @var list<int> the service groups whose holding ACL resources were flagged, in call order */
+    public array $flaggedServiceGroupHolders = [];
+
     /** What grantServiceGroupAccess() answers: the number of ACL resources the group joined */
     public int $serviceGroupJoinedResourceCount = 1;
 
@@ -331,6 +334,11 @@ final class FakeResourceAccessRepository implements ResourceAccessRepository
         ];
 
         return $this->serviceGroupJoinedResourceCount;
+    }
+
+    public function flagResourcesHoldingServiceGroup(ServiceGroupId $serviceGroupId): void
+    {
+        $this->flaggedServiceGroupHolders[] = $serviceGroupId->value;
     }
 
     public function findRuleIdsByServiceGroup(ServiceGroupId $serviceGroupId): Collection
