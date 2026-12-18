@@ -1,7 +1,9 @@
 # Database migrations
 
-Schema and data changes of Centreon and its modules are shipped as [doctrine/migrations](https://www.doctrine-project.org/projects/migrations.html)
-classes. The legacy `www/install/php/Update-*.php` scripts keep running first and fade away over time.
+The upgrade engine runs the schema and data changes of Centreon and its modules written as
+[doctrine/migrations](https://www.doctrine-project.org/projects/migrations.html) classes, after the legacy scripts.
+Changes are still written as legacy scripts until the switch to migrations
+([ADR-0076](../doc/php/adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md)).
 
 ## Migration sets
 
