@@ -36,7 +36,8 @@ EOF
 # fake gh. State in $FAKE: runs/<wf> = "id status conclusion attempt polls", events (what happened, in
 # order), outcome/<wf> = one conclusion per attempt (default success), polls/<wf> = status reads a run
 # stays in progress (default 1), and the knobs fail-dispatch/<wf>, fail-list, never-ends/<wf>, fail-rerun/<wf>,
-# foreign/<wf> (its run is on another commit) and hidden/<wf> (list reads before a new run shows up).
+# foreign/<wf> (its run is on another commit), hidden/<wf> (list reads before a new run shows up) and
+# vanish/<wf> (the run stops being listed once dispatched).
 cat > "$WORK/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 set -uo pipefail
@@ -45,7 +46,8 @@ case "$1 $2" in
   "workflow run")
     wf=$3
     [[ -e "$FAKE/fail-dispatch/$wf" ]] && { echo "HTTP 502" >&2; exit 1; }
-    [[ -e "$FAKE/runs/$wf" ]] && { echo "DOUBLE $wf" >> "$FAKE/events"; }
+    # a run on another commit is not ours: dispatching next to it is not a double start
+    if [[ -e "$FAKE/foreign/$wf" ]]; then rm -f "$FAKE/foreign/$wf"; elif [[ -e "$FAKE/runs/$wf" ]]; then echo "DOUBLE $wf" >> "$FAKE/events"; fi
     id=$(( 1000 + $(find "$FAKE/runs" -type f | wc -l) ))
     echo "$id in_progress - 1 $(cat "$FAKE/polls/$wf" 2> /dev/null || echo 1)" > "$FAKE/runs/$wf"
     echo "dispatch $wf ref=$(arg --ref "$@") $(arg -f "$@")" >> "$FAKE/events"
@@ -55,6 +57,11 @@ case "$1 $2" in
     wf=$(arg --workflow "$@"); jq_filter=$(arg --jq "$@")
     [[ "$(arg --branch "$@")" == "$TAG" && "$(arg --event "$@")" == "workflow_dispatch" ]] \
       || echo "BADLIST $wf $*" >> "$FAKE/events"
+    if [[ -e "$FAKE/vanish/$wf" && -e "$FAKE/seen-once/$wf" && "$(arg --json "$@")" == *status* ]]; then
+      echo '[]' | jq -r "$jq_filter"
+      exit 0
+    fi
+    [[ -e "$FAKE/runs/$wf" && "$(arg --json "$@")" == *status* ]] && : > "$FAKE/seen-once/$wf"
     hidden=$(cat "$FAKE/hidden/$wf" 2> /dev/null || echo 0)
     if [[ -e "$FAKE/runs/$wf" && "$(arg --json "$@")" == *status* ]] && (( hidden > 0 )); then
       echo $(( hidden - 1 )) > "$FAKE/hidden/$wf"
@@ -132,7 +139,7 @@ new_repo() { # mapping file
 
 new_state() {
   FAKE="$WORK/fake-$CASES-$RANDOM"
-  mkdir -p "$FAKE"/{runs,outcome,polls,fail-dispatch,never-ends,fail-rerun,foreign,hidden,runner}
+  mkdir -p "$FAKE"/{runs,outcome,polls,fail-dispatch,never-ends,fail-rerun,foreign,hidden,vanish,seen-once,runner}
   : > "$FAKE/events"
   export FAKE
 }
@@ -298,8 +305,15 @@ new_repo "$REAL_MAPPING"; new_state
 echo "1000 completed failure 1 0" > "$FAKE/runs/$FIRST_STAGED"
 : > "$FAKE/foreign/$FIRST_STAGED"
 run_dispatch testing cloud FULL "$REAL_MAPPING"
-check "a run on another commit is neither re-run nor taken as the stage's run" \
-  '[[ $RC != 0 ]] && ! grep -q "^rerun" "$FAKE/events" && ! grep -q "^dispatch $SECOND_STAGE_FIRST " "$FAKE/events" && grep -q "no run listed" "$FAKE/out"'
+check "a run on another commit is neither re-run nor taken as the stage's run: the workflow is dispatched on the tag" \
+  '[[ $RC == 0 ]] && ! grep -q "^rerun" "$FAKE/events" && ! grep -q "^DOUBLE" "$FAKE/events" && grep -q "^dispatch $FIRST_STAGED " "$FAKE/events" && order_respected "$REAL_MAPPING"'
+
+# --- the run stops being listed during the wait
+new_repo "$REAL_MAPPING"; new_state
+: > "$FAKE/vanish/$FIRST_STAGED"
+run_dispatch testing cloud FULL "$REAL_MAPPING"
+check "a run that stops being listed fails the stage after a few polls, later stages not dispatched" \
+  '[[ $RC != 0 ]] && ! grep -q "^dispatch $SECOND_STAGE_FIRST " "$FAKE/events" && grep -q "could not be read 5 times in a row" "$FAKE/out"'
 
 # --- the run shows up late after the dispatch
 new_repo "$REAL_MAPPING"; new_state

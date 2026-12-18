@@ -104,6 +104,7 @@
   ],
   "stages": [
     ["docker-web-dependencies.yml"],
-    ["web.yml", "awie.yml", "open-tickets.yml", "dsm.yml", "ha.yml"]
+    ["web.yml", "dsm.yml", "ha.yml"],
+    ["awie.yml", "open-tickets.yml"]
   ]
 }

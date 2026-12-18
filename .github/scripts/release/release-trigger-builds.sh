@@ -15,6 +15,7 @@ UNMAPPED_SHOWN=50
 STAGE_MAX_ATTEMPTS=${STAGE_MAX_ATTEMPTS:-4}
 STAGE_POLL_SECONDS=${STAGE_POLL_SECONDS:-60}
 STAGE_WAIT_MINUTES=${STAGE_WAIT_MINUTES:-300}
+STAGE_MISSING_POLLS=${STAGE_MISSING_POLLS:-5}
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 
 out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
@@ -951,12 +952,13 @@ record() {
   rm -rf "$work"
 }
 
-# number of workflow_dispatch runs of a workflow on a ref (0 or 1), listed up to 3 times; returns 1 if unreadable
+# number of workflow_dispatch runs of a workflow on a ref, at the tagged commit only (a run of a same-named
+# branch is not ours), listed up to 3 times; returns 1 if unreadable
 runs_on_ref() {
   local attempt count
   for (( attempt = 1; attempt <= 3; attempt++ )); do
-    if count=$(gh run list --workflow "$1" --branch "$2" --event workflow_dispatch --limit 1 \
-                 --json databaseId --jq length); then
+    if count=$(gh run list --workflow "$1" --branch "$2" --event workflow_dispatch --limit 100 \
+                 --json databaseId,headSha --jq "[.[] | select(.headSha == \"$HEAD_SHA\")] | length"); then
       echo "$count"
       return 0
     fi
@@ -971,7 +973,7 @@ runs_on_ref() {
 latest_run_on_ref() {
   local attempt line
   for (( attempt = 1; attempt <= 3; attempt++ )); do
-    if line=$(gh run list --workflow "$1" --branch "$2" --event workflow_dispatch --limit 5 \
+    if line=$(gh run list --workflow "$1" --branch "$2" --event workflow_dispatch --limit 100 \
                 --json databaseId,status,conclusion,attempt,headSha \
                 --jq "[.[] | select(.headSha == \"$HEAD_SHA\")][0] | select(. != null)"' | "\(.databaseId) \(.status) \(if (.conclusion // "") == "" then "-" else .conclusion end) \(.attempt)"'); then
       echo "$line"
@@ -1064,15 +1066,22 @@ run_stage() {
   fi
   (( ${#refused[@]} + ${#failed[@]} == 0 )) || return 1
 
-  declare -A seen=() rerun_at=() rerun_polls=()
+  declare -A seen=() rerun_at=() rerun_polls=() unread=()
   while :; do
     left=()
     for wf in "${pending[@]}"; do
       if ! run=$(latest_run_on_ref "$wf" "$ref") || [[ -z "$run" ]]; then
-        echo "::warning::Cannot read the run of $wf on $ref, trying again"
-        left+=("$wf")
+        # a run that stays unlisted is not waited for until the deadline
+        unread[$wf]=$(( ${unread[$wf]:-0} + 1 ))
+        if (( unread[$wf] >= STAGE_MISSING_POLLS )); then
+          failed+=("$wf (its run on $ref could not be read $STAGE_MISSING_POLLS times in a row)")
+        else
+          echo "::warning::Cannot read the run of $wf on $ref, trying again"
+          left+=("$wf")
+        fi
         continue
       fi
+      unread[$wf]=0
       read -r id status conclusion attempt <<< "$run"
       if [[ "$status $conclusion $attempt" != "${seen[$wf]:-}" ]]; then
         echo "$(date -u +%H:%M) stage $number: $wf $status$([[ "$conclusion" == "-" ]] || echo " $conclusion") (attempt $attempt) ${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/$id"
