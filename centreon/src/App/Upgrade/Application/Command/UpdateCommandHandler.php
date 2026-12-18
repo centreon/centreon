@@ -33,6 +33,8 @@ use App\Upgrade\Application\UpdateLockerInterface;
 use App\Upgrade\Application\UpgradeLoggerInterface;
 use App\Upgrade\Domain\Exception\ClosingStepsFailedException;
 use App\Upgrade\Domain\Exception\MigrationSetBusyException;
+use App\Upgrade\Domain\Exception\ModuleUpdatesFailedException;
+use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 use App\Upgrade\Domain\Repository\ModuleRepository;
 use App\Upgrade\Domain\Repository\UpdateRepository;
 use App\Upgrade\Domain\Repository\UpdateScriptFinder;
@@ -61,8 +63,10 @@ final readonly class UpdateCommandHandler
      * @throws MigrationSetBusyException when another update holds the lock
      * @throws ClosingStepsFailedException when closing steps failed, after all of them ran
      * @throws \Throwable any failure thrown by validation, the repositories or the migrations (re-thrown after the lock is released and the failure is logged)
+     *
+     * @return list<ModuleUpdateFailure> the modules left outdated, to retry from the Extension Manager: the update itself succeeded
      */
-    public function __invoke(UpdateCommand $command): void
+    public function __invoke(UpdateCommand $command): array
     {
         $startedAt = microtime(true);
         $currentVersion = null;
@@ -119,12 +123,18 @@ final readonly class UpdateCommandHandler
                         $failures[$step] = $exception;
                     }
                 }
-                if ($failures !== []) {
+                $moduleFailures = [];
+                if (array_keys($failures) === ['modules_update'] && $failures['modules_update'] instanceof ModuleUpdatesFailedException) {
+                    // As the wizard does: the platform is up to date, the modules are retried from the Extension Manager.
+                    $moduleFailures = $failures['modules_update']->failures;
+                } elseif ($failures !== []) {
                     throw new ClosingStepsFailedException($failures);
                 }
 
                 $durationMs = (int) ((microtime(true) - $startedAt) * 1000);
                 $this->logger->success($currentVersion, $targetVersion, $durationMs);
+
+                return $moduleFailures;
             } finally {
                 $this->updateLocker->unlock();
             }
