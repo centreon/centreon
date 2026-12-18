@@ -27,6 +27,14 @@
 
 - PHP tests: `tests/php/`, mirroring `src/`. Run: [`tests/php/README.md`](tests/php/README.md). Write: [testing guide](doc/php/guide/testing.md).
 
+### Rules
+
+- A query is built with the query builder of its connection, every value is a bound parameter, never
+  concatenated or interpolated; an identifier (column, table, sort order) comes from an allowlist, and a value bound to a
+  `LIKE` escapes `%`, `_` and `\`. Only a statement the builder cannot express is a literal SQL string, its values
+  still bound: an upsert or a recursive CTE, any `UNION` or CTE with the `ConnectionInterface` builder, and in a legacy
+  upgrade script DDL and a joined `UPDATE` or `DELETE`. Examples: [database guide](doc/php/guide/database.md).
+
 ## Frontend (React / TypeScript)
 
 - App: `www/front_src/src/`. Shared packages: `packages/` (`@centreon/ui`, `@centreon/ui-context`,

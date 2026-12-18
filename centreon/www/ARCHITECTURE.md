@@ -2,8 +2,7 @@
 
 Procedural PHP pages (`www/`) and early Symfony code (`src/Centreon*`, …), served by the legacy kernel
 (`config/`). Terms: see the PHP glossary.
-Decisions: ADRs whose scope includes `Legacy` (files `NNNN-legacy-*.md`,
-plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
+Decisions: ADRs whose scope includes `Legacy` (files `NNNN-legacy-*.md`); `APIP` and `Core` ADRs do not apply here.
 
 ## Zones
 
@@ -33,6 +32,9 @@ plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
 
 - A new `json_encode()` / `json_decode()` call passes `JSON_THROW_ON_ERROR`; an existing call gets the flag only once
   its callers no longer rely on a `false` or `null` result (enforced in review only).
+- A new repository file extends `Core\Common\Infrastructure\Repository\DatabaseRepository`, never
+  `AbstractRepositoryRDB`, `AbstractRepositoryDRB` or `ServiceEntityRepository`, which hand over a `\PDO`; a new method
+  keeps its class's `extends`.
 
 ## Guides
 
@@ -41,6 +43,7 @@ plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
 - [Logging](../doc/php/guide/logging.md): which logger, channel and level; upgrade scripts.
 - [Logging pipeline](../doc/php/guide/logging-pipeline.md): the `Adaptation\Log` bridge.
 - [Testing](../doc/php/guide/testing.md): framework, placement, doubles, which test proves what.
+- [Upgrade](../doc/php/guide/upgrade.md): shipping a schema or data change; legacy `Update-<version>.php` scripts.
 
 ## Tests
 
