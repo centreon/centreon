@@ -158,4 +158,9 @@ export interface UserPermissions {
   see_miscellaneous_commands: boolean;
   manage_miscellaneous_commands: boolean;
   create_edit_poller_cfg: boolean;
+  administration_images_write?: boolean;
+  // Administrators, and users with the images page in read and write mode
+  // granted every image folder: they create, rename and delete folders, and
+  // synchronize the images with the disk.
+  administration_images_folders_write?: boolean;
 }

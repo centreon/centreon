@@ -1,0 +1,30 @@
+meta {
+  name: DELETE /configuration/medias/{id} - Delete added media - HTTP 204
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrlWeb}}/configuration/medias/{{editorMediaId}}
+  body: none
+  auth: inherit
+}
+
+script:pre-request {
+  // nothing to remove when the media was not created by this run
+  if (!bru.getVar("editorMediaId")) {
+    bru.runner.skipRequest();
+  }
+}
+
+tests {
+  test("Editor can delete the media it added.", function () {
+    expect(res.status).to.eql(204);
+    bru.deleteVar("editorMediaId");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

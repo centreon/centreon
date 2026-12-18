@@ -26,13 +26,15 @@ namespace App\MonitoringConfiguration\Domain\Aggregate\Media;
 use Webmozart\Assert\Assert;
 
 /**
- * The image folder's name segment used to build a Media's public URL
- * (`/img/media/{directory}/{filename}`) — not exposed on the wire as its own
- * field, only used to compose the URL.
+ * The name of an image folder: the directory its files are stored in (`img/media/{directory}/{filename}`),
+ * so it also composes a Media's public URL.
  */
 final readonly class MediaDirectory
 {
     public const MAX_LENGTH = 255;
+
+    // D: "$" must not match before a trailing newline
+    public const PATTERN = '/^[a-zA-Z0-9_-]+$/D';
 
     /**
      * Folders holding the media shipped with Centreon (dashboards, MAP, connectors). A user subject to
@@ -48,6 +50,20 @@ final readonly class MediaDirectory
     ) {
         Assert::stringNotEmpty($value);
         Assert::maxLength($value, self::MAX_LENGTH);
-        Assert::regex($value, '/^[a-zA-Z0-9_-]+$/');
+        Assert::regex($value, self::PATTERN);
+    }
+
+    /**
+     * A folder holding media shipped with Centreon: no user lists, renames or deletes it; only a synchronization
+     * registers its files.
+     */
+    public function isSystem(): bool
+    {
+        return in_array($this->value, self::SYSTEM_NAMES, true);
+    }
+
+    public function equals(self $other): bool
+    {
+        return $this->value === $other->value;
     }
 }

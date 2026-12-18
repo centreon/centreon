@@ -75,10 +75,33 @@ final class MediaDirectoryTest extends TestCase
         self::assertSame(['centreon-map', 'dashboards', 'ppm'], $systemNames);
     }
 
+    public function testRejectsATrailingNewline(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new MediaDirectory("logos\n");
+    }
+
     public function testRejectsASpace(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
         new MediaDirectory('foo bar');
+    }
+
+    public function testASystemFolderIsMatchedExactly(): void
+    {
+        self::assertTrue((new MediaDirectory('dashboards'))->isSystem());
+        self::assertTrue((new MediaDirectory('centreon-map'))->isSystem());
+        self::assertTrue((new MediaDirectory('ppm'))->isSystem());
+        // the case differs: a folder of its own on disk
+        self::assertFalse((new MediaDirectory('PPM'))->isSystem());
+        self::assertFalse((new MediaDirectory('logos'))->isSystem());
+    }
+
+    public function testEqualsComparesWithRegardToCase(): void
+    {
+        self::assertTrue((new MediaDirectory('logos'))->equals(new MediaDirectory('logos')));
+        self::assertFalse((new MediaDirectory('logos'))->equals(new MediaDirectory('Logos')));
     }
 }

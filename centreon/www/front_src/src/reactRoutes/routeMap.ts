@@ -2,6 +2,7 @@ const routeMap = {
   about: '/administration/about',
   additionalConnectorConfiguration:
     '/configuration/additional-connector-configurations',
+  administrationImages: '/administration/images',
   agentConfigurations: '/configuration/pollers/agent-configurations',
   authentication: '/administration/authentication',
   authenticationDenied: '/authentication-denied',
