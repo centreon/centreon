@@ -12,7 +12,7 @@
 Some legacy operations are written inline in `centreon-api.yaml` (e.g. `POST /api/latest/monitoring/resources/acknowledge`): edit them there.
 
 `app:open-api:merge` only adds and overwrites operations: after removing or renaming a `src/App` operation, delete its
-old path from `centreon-api.yaml` by hand.
+old method from `centreon-api.yaml` by hand, and its path once no method is left.
 
 ## How to check
 
