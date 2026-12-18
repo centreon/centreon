@@ -6,7 +6,7 @@
 # Env: the image variables of the start step (MYSQL_IMAGE, WEB_IMAGE, OPENID_IMAGE, SAML_IMAGE),
 # and GHCR_TOKEN (optional) to log in to ghcr.io.
 # With a step definitions dir, the profiles and the web image are read from the
-# cy.startContainers() options (profiles, moduleName, useSlim), as e2e-config commands.ts
+# cy.startContainers() options (profiles, moduleName), as js-config cypress/e2e/commands.ts
 # does; WEB_IMAGE_OS and WEB_IMAGE_TAG are then required.
 # WEB_IMAGE_GHCR (optional, full ref of <web image name>-test on ghcr.io): when it matches
 # WEB_IMAGE, the web image is pulled from ghcr.io only and retagged as WEB_IMAGE.
@@ -22,17 +22,13 @@ if [[ -n "$step_dir" ]]; then
     | grep -oE "['\"][[:alnum:]_-]+['\"]" | tr -d "'\"" | sort -u | paste -sd, - || true)
   module=$(grep -oE "moduleName:[[:space:]]*['\"][^'\"]+['\"]" <<<"$defs" \
     | head -n1 | cut -d: -f2 | tr -d " '\"" || true)
-  slim=-slim
-  if grep -qE "useSlim:[[:space:]]*false" <<<"$defs"; then
-    slim=
-  fi
   export COMPOSE_PROFILES=$profiles
-  export WEB_IMAGE="docker.centreon.com/centreon/${module:-centreon-web}${slim}-${WEB_IMAGE_OS}:${WEB_IMAGE_TAG}"
+  export WEB_IMAGE="docker.centreon.com/centreon/${module:-centreon-web}-${WEB_IMAGE_OS}:${WEB_IMAGE_TAG}"
 fi
 
 ghcr_web=
 if [[ -n "${WEB_IMAGE_GHCR:-}" && -n "${WEB_IMAGE:-}" ]]; then
-  # name without registry nor tag, e.g. centreon-web-slim-alma9
+  # name without registry nor tag, e.g. centreon-web-alma9
   web_name=${WEB_IMAGE##*/}
   ghcr_name=${WEB_IMAGE_GHCR##*/}
   if [[ "${web_name%%:*}-test" == "${ghcr_name%%:*}" ]]; then
