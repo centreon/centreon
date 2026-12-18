@@ -129,20 +129,3 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 | [0069](0069-apip-suffix-every-phpstan-type-alias-with-type-alias.md)           | Suffix every `src/App` `@phpstan-type` alias with `TypeAlias`                | APIP   | Accepted |
 | [0024](0024-core-fix-phpstan-findings-in-src-core-never-suppress-them.md)      | Fix PHPStan findings in new and changed `src/Core` code, never suppress them | Core   | Accepted |
 | [0025](0025-legacy-fix-phpstan-findings-in-legacy-code-never-suppress-them.md) | Fix PHPStan findings in new and changed legacy code, never suppress them     | Legacy | Accepted |
-
-## Testing
-
-| ADR                                                                              | Decision                                                                                    | Scope  | Status   |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------ | -------- |
-| [0018](0018-apip-unit-test-every-building-block.md)                              | Unit-test every `src/App` building block, and pin each rule at the lowest level             | APIP   | Accepted |
-| [0033](0033-apip-write-src-app-tests-as-phpunit-classes.md)                      | Write `src/App` tests as PHPUnit classes, never Pest                                        | APIP   | Accepted |
-| [0036](0036-apip-use-hand-written-fakes-in-src-app-tests.md)                     | Use hand-written fakes in `src/App` tests, and mocks only when a fake is impossible         | APIP   | Accepted |
-| [0039](0039-apip-test-both-platforms-in-the-block-test-file.md)                  | Test both platforms of a block in its own test file                                         | APIP   | Accepted |
-| [0040](0040-apip-add-bruno-api-tests-only-to-complement-integration-tests.md)    | Add Bruno API tests only to complement the `src/App` integration tests                      | APIP   | Accepted |
-| [0046](0046-apip-assert-behaviour-with-phpunit-in-src-app-tests.md)              | Assert behaviour with PHPUnit in `src/App` tests, and use `Assert::*` only to narrow a type | APIP   | Accepted |
-| [0031](0031-core-add-a-test-for-every-src-core-change.md)                        | Add a test for every change to `src/Core`, at the lowest level that proves it               | Core   | Accepted |
-| [0034](0034-core-write-new-src-core-tests-as-phpunit-classes.md)                 | Write new `src/Core` tests as PHPUnit classes, not Pest                                     | Core   | Accepted |
-| [0037](0037-core-use-fakes-in-src-core-tests-and-mocks-only-as-a-last-resort.md) | Use hand-written fakes in `src/Core` tests, and mocks only as a last resort                 | Core   | Accepted |
-| [0032](0032-legacy-add-a-test-for-every-legacy-change.md)                        | Add a test for every change to legacy code, at the lowest level that proves it              | Legacy | Accepted |
-| [0035](0035-legacy-write-new-legacy-tests-as-phpunit-classes.md)                 | Write new legacy tests as PHPUnit classes, not Pest                                         | Legacy | Accepted |
-| [0038](0038-legacy-use-fakes-in-legacy-tests-and-mocks-only-as-a-last-resort.md) | Use hand-written fakes in legacy tests, and mocks only as a last resort                     | Legacy | Accepted |
