@@ -37,9 +37,8 @@ use App\Shared\Infrastructure\TransformerInterface;
  * Builds the health of a host from its row of the real-time `resources` table, aggregated with the counts of its
  * services, and from its services in problem.
  *
- * The counts and the services in problem come from two reads: a status that changes between them may list more
- * services in problem than the counts hold. The list is then cut to the counts rather than refused, and the next
- * refresh reads them right.
+ * The counts and the services in problem are two reads: the list is cut to the counts when a status changed between
+ * them.
  *
  * @phpstan-type HostHealthRowTypeAlias = array{
  *     host_id: int|string,

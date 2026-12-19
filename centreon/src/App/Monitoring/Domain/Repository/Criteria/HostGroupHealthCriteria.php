@@ -34,7 +34,7 @@ final class HostGroupHealthCriteria
     use ActorScopedCriteriaTrait;
 
     /**
-     * At most this many host groups are read at once.
+     * At most this many host groups are read at once; the widget mirrors it.
      */
     public const MAX_HOST_GROUPS = 20;
 

@@ -36,7 +36,7 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
     // Home > Dashboards > Viewer: the pages whose hierarchy builds ROLE_HOME_DASHBOARDS_VIEWER_RW
     private const DASHBOARD_VIEWER_TOPOLOGY_PAGES = [1, 104, 10401];
 
-    // CentreonACL access right, see Centreon\Domain\Repository\TopologyRepository
+    // DbalCredentialRepository::MENU_ACCESS_READ_WRITE
     private const ACL_ACCESS_READ_WRITE = 1;
 
     private Connection $connection;

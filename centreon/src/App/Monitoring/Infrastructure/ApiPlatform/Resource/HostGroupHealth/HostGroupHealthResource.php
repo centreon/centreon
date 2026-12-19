@@ -64,8 +64,7 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\ListHostGrou
                     new Model\Parameter(
                         name: 'ignore_handled_problems',
                         in: 'query',
-                        description: 'Whether a problem acknowledged or in downtime is left out of the colour of '
-                            . 'its host, hence out of the ranking and of the counts by colour',
+                        description: 'Whether a problem acknowledged or in downtime is left out of the colours',
                         required: false,
                         schema: ['type' => 'boolean', 'default' => false],
                     ),
@@ -86,8 +85,7 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\ListHostGrou
             itemUriTemplate: '/monitoring/host_groups/{id}/health',
             provider: ListHostGroupHealthProvider::class,
         ),
-        // Placeholder item operation: it gives the listed host groups their IRI (@id). Replace it with a real Get
-        // when one exists, never just remove it.
+        // Gives the listed host groups their IRI (@id): replace it with a real Get, never just remove it.
         new NotExposed(uriTemplate: '/monitoring/host_groups/{id}/health'),
     ],
 )]

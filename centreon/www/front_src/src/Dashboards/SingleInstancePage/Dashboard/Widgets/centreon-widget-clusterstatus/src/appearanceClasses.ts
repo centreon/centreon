@@ -1,8 +1,6 @@
 import type { ClusterState, HostStatus, Intensity, Severity } from './models';
 
-// The fill of a square by hue and intensity: the status colour of the theme,
-// at 40 %, 60 %, 80 % and 100 % opacity, so that both themes keep it. Written
-// out in full for Tailwind to find the classes.
+// By hue and intensity, written out in full for Tailwind to find the classes.
 const fills: Record<Severity, Record<Intensity, string>> = {
   critical: {
     1: 'bg-status-background-error/40',

@@ -440,7 +440,8 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
     }
 
     /**
-     * One host of each colour, named in alphabetical order from the healthiest when handled problems count.
+     * A host of each colour, two critical ones (unreachable, and with an acknowledged critical service), named in
+     * alphabetical order from the healthiest when handled problems count.
      */
     private function insertRankingFixtures(): int
     {

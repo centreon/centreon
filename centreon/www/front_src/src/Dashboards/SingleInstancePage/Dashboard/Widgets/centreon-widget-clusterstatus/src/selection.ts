@@ -8,8 +8,8 @@ const getIds = ({ resources }: Resource): Array<number> =>
     ? []
     : (resources as Array<{ id: number | string }>).map(({ id }) => Number(id));
 
-// The ids of the host groups the widget is set up with, in their order,
-// without duplicates. A regex selection names no host group and is ignored.
+// The selected host group ids, in order, without duplicates; a regex selection
+// names none.
 export const getSelectedHostGroupIds = (
   resources: Array<Resource> = []
 ): Array<number> =>

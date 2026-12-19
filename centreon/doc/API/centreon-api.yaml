@@ -7756,7 +7756,7 @@ paths:
         -
           name: ignore_handled_problems
           in: query
-          description: 'Whether a problem acknowledged or in downtime is left out of the colour of its host, hence out of the ranking and of the counts by colour'
+          description: 'Whether a problem acknowledged or in downtime is left out of the colours'
           required: false
           deprecated: false
           schema:

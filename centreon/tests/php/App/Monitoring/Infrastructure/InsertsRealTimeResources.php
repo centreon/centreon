@@ -29,7 +29,7 @@ use Doctrine\DBAL\Connection;
  * Writes the rows the broker keeps for the Resources Status page in the real-time database (`resources`, `tags`,
  * `resources_tags`), and the ACL cache (`centreon_acl`), through the real-time connection, and the host groups of
  * the configuration, inside the test's transaction. Pollers, hosts and services take ids drawn at random, so rows
- * other tests may leave behind never collide.
+ * other tests may leave behind are unlikely to collide.
  */
 trait InsertsRealTimeResources
 {

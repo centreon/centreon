@@ -176,8 +176,8 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
     }
 
     /**
-     * Ranked as the widget sorts, with the same choice about handled problems, so that a host `$hostLimit` leaves
-     * out is never more severe than a host listed.
+     * Ranked by colour, the most severe first, as the API description sets it out, so that a host `$hostLimit`
+     * leaves out is never of a more severe colour than a host listed.
      *
      * @param list<int> $hostGroupIds
      * @param AccessScope<AccessGroupId> $aclScope
@@ -235,7 +235,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
             ));
         }
 
-        // the problems that count in the colour, as the widget weighs them
+        // the problems that count in the colour
         $counted = static fn (string $status): string => $ignoreHandledProblems
             ? "agg.{$status}_unhandled"
             : "(agg.{$status}_unhandled + agg.{$status}_handled)";
