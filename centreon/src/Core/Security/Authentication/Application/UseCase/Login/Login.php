@@ -153,14 +153,6 @@ final class Login
                                 previous: $e
                             );
                         }
-
-                        $this->createAuthenticationTokens(
-                            Encryption::generateRandomString(),
-                            $user,
-                            $provider->getProviderToken(),
-                            $provider->getProviderRefreshToken(),
-                            $loginRequest->clientIp
-                        );
                     }
 
                     $this->createAuthenticationTokens(

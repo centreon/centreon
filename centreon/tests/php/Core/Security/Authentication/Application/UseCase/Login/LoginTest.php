@@ -47,8 +47,11 @@ use Core\Security\Authentication\Domain\Exception\AuthenticationException;
 use Core\Security\Authentication\Domain\Exception\PasswordExpiredException;
 use Core\Security\Authentication\Domain\Model\NewProviderToken;
 use Core\Security\Authentication\Infrastructure\Provider\AclUpdaterInterface;
+use Core\Security\Authentication\Infrastructure\Provider\OpenId;
 use Core\Security\ProviderConfiguration\Domain\Model\Provider;
 use Security\Domain\Authentication\Exceptions\ProviderException;
+use Security\Domain\Authentication\Model\Session as WebSession;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
@@ -353,6 +356,36 @@ it('should create authentication tokens when user is correctly authenticated', f
         ->method('createAuthenticationTokens');
 
     $useCase($this->authenticationRequest, $this->presenter);
+});
+
+it('should create one session, bound to the session id, for an OpenID login', function (): void {
+    $provider = $this->createMock(OpenId::class);
+    $provider->method('findUserOrFail')->willReturn($this->contact);
+    $provider->method('getTokenForSession')->willReturn('id-token');
+    $provider->method('getProviderToken')->willReturn($this->createMock(NewProviderToken::class));
+    $this->providerFactory->method('create')->with(Provider::OPENID)->willReturn($provider);
+
+    $session = $this->requestStack->getSession();
+    $request = new Request();
+    $request->setSession($session);
+    $this->requestStack->method('getCurrentRequest')->willReturn($request);
+
+    $this->writeSessionRepository->method('start')->willReturn(true);
+    $this->readTokenRepository->method('hasAuthenticationTokensByToken')->willReturn(false);
+
+    // a token of no session would be a second, orphan row of the Sessions page
+    $this->writeSessionTokenRepository
+        ->expects($this->once())
+        ->method('createSession')
+        ->with($this->callback(static fn (WebSession $webSession): bool => $webSession->getToken() === 'session_abcd'));
+    $this->writeTokenRepository
+        ->expects($this->once())
+        ->method('createAuthenticationTokens')
+        ->with('session_abcd');
+
+    ($this->useCase)(LoginRequest::createForOpenId('127.0.0.1', 'authorization-code'), $this->presenter);
+
+    expect($session->get('openid_id_token'))->toBe('id-token');
 });
 
 it('should present the default page when user is correctly authenticated', function (): void {
