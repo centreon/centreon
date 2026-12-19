@@ -7,9 +7,15 @@ import { render } from '@test-setup/render';
 import type { RenderResult } from '@testing-library/react';
 import i18next from 'i18next';
 import { createStore, Provider } from 'jotai';
-import type { ReactElement } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import { initReactI18next } from 'react-i18next';
-import { MemoryRouter } from 'react-router';
+import {
+  createBrowserRouter,
+  Route,
+  RouterProvider,
+  Routes,
+  useLocation
+} from 'react-router';
 
 import navigationAtom from '../../../Navigation/navigationAtoms';
 import routeMap from '../../../reactRoutes/routeMap';
@@ -168,18 +174,34 @@ const initialize = ({
   });
   const Page = pages[page];
 
+  // As the app's router mounts a page: on the path alone, memoized on it, so
+  // the page sees neither the search of the URL nor its changes.
+  const AppPages = (): ReactElement => {
+    const { pathname } = useLocation();
+
+    return useMemo(
+      () => (
+        <Routes location={pathname}>
+          <Route element={<Page />} path={routes[page]} />
+        </Routes>
+      ),
+      [pathname]
+    );
+  };
+
+  window.history.replaceState(null, '', `${routes[page]}${query}`);
+  const router = createBrowserRouter([{ element: <AppPages />, path: '*' }]);
+
   return render(
-    <MemoryRouter initialEntries={[`${routes[page]}${query}`]}>
-      <SnackbarProvider>
-        <QueryClientProvider client={queryClient}>
-          <Provider store={store}>
-            <div className="h-screen">
-              <Page />
-            </div>
-          </Provider>
-        </QueryClientProvider>
-      </SnackbarProvider>
-    </MemoryRouter>
+    <SnackbarProvider>
+      <QueryClientProvider client={queryClient}>
+        <Provider store={store}>
+          <div className="h-screen">
+            <RouterProvider router={router} />
+          </div>
+        </Provider>
+      </QueryClientProvider>
+    </SnackbarProvider>
   );
 };
 
