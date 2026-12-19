@@ -93,6 +93,24 @@ describe('toCsv', () => {
     );
   });
 
+  it('leaves out the row of a time that cannot be read', () => {
+    expect(
+      toCsv(
+        chart(
+          [series({ data: [1, 2, 3], legend: 'rta', unit: 'ms' })],
+          ['2026-12-10T08:00:00.000Z', 'not a time', '2026-12-10T10:00:00.000Z']
+        )
+      )
+    ).toBe(
+      [
+        'Time;rta (ms)',
+        '2026-12-10T08:00:00.000Z;1',
+        '2026-12-10T10:00:00.000Z;3',
+        ''
+      ].join('\r\n')
+    );
+  });
+
   it('writes the header alone when there is no time', () => {
     expect(
       toCsv(chart([series({ data: [], legend: 'rta', unit: 'ms' })], []))

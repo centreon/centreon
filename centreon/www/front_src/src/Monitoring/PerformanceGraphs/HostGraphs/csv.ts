@@ -36,13 +36,24 @@ const toColumnName = ({
   unit: string;
 }): string => (unit ? `${legend} (${unit})` : legend);
 
-/** "Time", then one column per series in the order of the chart; one row per time, in ISO 8601 UTC. */
+/**
+ * "Time", then one column per series in the order of the chart; one row per time, in ISO 8601 UTC, written as is since
+ * it holds no formula start. A time that cannot be read leaves its row out rather than failing the export.
+ */
 export const toCsv = ({ metrics, times }: LineChartData): string => {
   const header = ['Time', ...metrics.map(toColumnName)].map(toTextCell);
-  const rows = times.map((time, index) => [
-    toTextCell(new Date(time).toISOString()),
-    ...metrics.map(({ data }) => toNumberCell(data[index]))
-  ]);
+  const rows = times.flatMap((time, index) => {
+    const date = new Date(time);
+
+    return Number.isNaN(date.getTime())
+      ? []
+      : [
+          [
+            date.toISOString(),
+            ...metrics.map(({ data }) => toNumberCell(data[index]))
+          ]
+        ];
+  });
 
   return `${[header, ...rows].map((row) => row.join(separator)).join(lineBreak)}${lineBreak}`;
 };
