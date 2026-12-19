@@ -37,10 +37,10 @@ interface ChartData {
 }
 
 /**
- * The errors shown in place of the chart rather than in the default snackbar: the chart is left empty, so its reason
- * belongs where the chart would be. 422 is also how missing metrics come back, which the caller reports itself.
+ * The errors shown in place of what failed rather than in the default snackbar: a page of graphs would otherwise
+ * queue one snackbar per graph. 422 is also how missing metrics come back, which the caller reports itself.
  */
-const errorsShownInChart = [400, 403, 404, 422, 500, 502, 503, 504];
+export const errorsShownInPlace = [400, 403, 404, 422, 500, 502, 503, 504];
 
 /**
  * The series of the given metrics over a period, sampled as asked; nothing is requested without a metric or a period.
@@ -66,7 +66,7 @@ const useChartData = ({
           start: start ?? ''
         }),
       getQueryKey: () => [dataEndpoint, metricIds, start, end, sampling],
-      httpCodesBypassErrorSnackbar: errorsShownInChart,
+      httpCodesBypassErrorSnackbar: errorsShownInPlace,
       queryOptions: {
         enabled: canDraw,
         placeholderData: (previous) => previous

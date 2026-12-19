@@ -43,10 +43,10 @@ interface Props {
   end: string;
   /** Why the chart could not be drawn: shown in its place. */
   error?: string;
-  /** Whether the zones on both sides of the chart shift the period, through `onIntervalChange`. */
+  /** Whether the zones on both sides of the chart shift the period; only with `onIntervalChange`. */
   hasTimeShiftZones?: boolean;
   isLoading: boolean;
-  /** Dragging over the chart zooms, the side zones shift the period: both call this. */
+  /** Dragging over the chart zooms, the side zones shift the period: both call this. Without it, neither is shown. */
   onIntervalChange?: (interval: ChartInterval) => void;
   showThresholds: boolean;
   /**
@@ -117,10 +117,10 @@ const MetricsChart = ({
         : undefined,
     [data, showThresholds, t]
   );
+  // LineChart shows both when left undefined: turning them off is said explicitly
   const interaction = onIntervalChange
     ? { enable: true, getInterval: onIntervalChange }
-    : undefined;
-  // LineChart shows the zones when left undefined: turning them off is said explicitly
+    : { enable: false };
   const timeShiftZones = hasTimeShiftZones ? interaction : { enable: false };
 
   if (error && !isLoading) {

@@ -32,6 +32,7 @@ import {
   labelUnknown,
   labelWarning
 } from '../translatedLabels';
+import { errorsShownInPlace } from './useChartData';
 import type { PlotInsets } from './usePlotInsets';
 
 /** Maps the API statuses to the severity codes whose colours Resource Status uses. */
@@ -69,7 +70,7 @@ interface Props {
 /**
  * Under the chart, the hard states of each service of its metrics over the same period, one bar per service, drawn
  * by the Timeline of @centreon/ui, to relate a change of the curves to a change of state. A 422 (for instance too
- * many state changes over the period) is said in place of the bars, not in a snackbar.
+ * many state changes over the period) or a server error is said in place of the bars, not in a snackbar.
  */
 const StatusBars = ({
   start,
@@ -95,7 +96,7 @@ const StatusBars = ({
     decoder: statusHistoryDecoder,
     getEndpoint: () => getStatusHistoryEndpoint({ end, serviceIds, start }),
     getQueryKey: () => [statusHistoryEndpoint, serviceIds, start, end],
-    httpCodesBypassErrorSnackbar: [422],
+    httpCodesBypassErrorSnackbar: errorsShownInPlace,
     queryOptions: {
       enabled: serviceIds.length > 0,
       placeholderData: (previous) => previous,
@@ -127,7 +128,11 @@ const StatusBars = ({
       </Typography>
       {error && (
         <Typography color="text.secondary" variant="body2">
-          {t(labelStatusUnavailable, { reason: error.message })}
+          {t(labelStatusUnavailable, {
+            // React escapes the text: i18next escaping it too would show entities in the message of the API
+            interpolation: { escapeValue: false },
+            reason: error.message
+          })}
         </Typography>
       )}
       <div className="flex max-h-[200px] flex-col gap-1 overflow-y-auto">

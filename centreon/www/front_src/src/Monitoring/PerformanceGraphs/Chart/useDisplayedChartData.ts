@@ -28,8 +28,8 @@ interface Props {
   end?: string;
   metricIds: Array<number>;
   /**
-   * Whether this chart deselects the metrics no longer available and tells the user. Only one chart of a view should,
-   * or the trends view would warn four times, and only one drawing the selection of the page.
+   * Whether this chart deselects the metrics no longer available from the selection of the page and tells the user;
+   * only one chart of a view should, or the trends view would warn four times.
    */
   reportsMissingMetrics?: boolean;
   start?: string;
@@ -47,6 +47,8 @@ interface DisplayedChartData {
   isLoading: boolean;
   /** The interval of the lines and areas; 'auto' draws them as stored. */
   lineInterval: SamplingInterval;
+  /** The metrics the API no longer draws for the user, deleted or no longer granted, for a caller that drops them. */
+  missingMetricIds: Array<number>;
 }
 
 /**
@@ -158,7 +160,8 @@ const useDisplayedChartData = ({
     error: lines.error ?? bars.error,
     hasLines: lineIds.length > 0,
     isLoading: lines.isLoading || bars.isLoading,
-    lineInterval
+    lineInterval,
+    missingMetricIds
   };
 };
 
