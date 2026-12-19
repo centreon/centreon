@@ -172,7 +172,7 @@ export const labelSeveralHostsMatch = 'Several hosts answer to this name';
 export const labelSeveralHostsMatchDescription =
   'Open the graphs of the host from a link naming it by its id.';
 export const labelLinkPeriodIgnored =
-  'The period of the link could not be used: the graphs are drawn over the current period';
+  'A period of the link could not be used: it is ignored';
 export const labelLinkGraphNotFound =
   'The graph the link opens is not among the graphs of this host: every graph is shown';
 export const labelUnreadableAnswer =

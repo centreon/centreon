@@ -199,19 +199,19 @@ describe('parseHostGraphsLink', () => {
     ).toBe(false);
   });
 
-  it('does not warn when a valid period of the link is used, whatever else is invalid', () => {
+  it('warns about a range it cannot draw, even when it uses the period id of the link', () => {
     const link = parseHostGraphsLink(
       '?host_id=1&period=last_7_days&start=garbage'
     );
 
-    expect(link.isPeriodIgnored).toBe(false);
+    expect(link.isPeriodIgnored).toBe(true);
     expect(link.periodId).toBe('last_7_days');
     expect(link.range).toBeNull();
     expect(
       parseHostGraphsLink(
         '?host_id=1&period=last_7_days&start=2026-12-10T10:00:00.000Z&end=2026-12-10T08:00:00.000Z'
       ).isPeriodIgnored
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it('takes the service whose trends to open', () => {

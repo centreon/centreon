@@ -1227,17 +1227,19 @@ describe('Host graphs', () => {
       expect(screen.queryByText(labelLinkPeriodIgnored)).toBeNull();
     });
 
-    it('does not warn about a link whose period is used, whatever else is invalid', async () => {
+    it('warns about a range of the link it cannot draw, and draws over the period of the link', async () => {
       initialize({
         search: `?host_id=${hostId}&period=last_7_days&start=garbage`
       });
 
+      expect(
+        await screen.findByText(labelLinkPeriodIgnored)
+      ).toBeInTheDocument();
       await waitFor(() => {
         expect(
           screen.getByRole('button', { name: labelLast7Days })
         ).toHaveAttribute('aria-pressed', 'true');
       });
-      expect(screen.queryByText(labelLinkPeriodIgnored)).toBeNull();
     });
 
     it('draws the graphs over the range of the link', async () => {

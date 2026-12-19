@@ -204,8 +204,8 @@ msgid "Open the graphs of the host from a link naming it by its id."
 msgstr "Ouvrez les graphiques de l'hôte depuis un lien qui le désigne par son identifiant."
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "The period of the link could not be used: the graphs are drawn over the current period"
-msgstr "La période du lien n'a pas pu être utilisée : les graphiques sont tracés sur la période en cours"
+msgid "A period of the link could not be used: it is ignored"
+msgstr "Une période du lien n'a pas pu être utilisée : elle est ignorée"
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "The graph the link opens is not among the graphs of this host: every graph is shown"

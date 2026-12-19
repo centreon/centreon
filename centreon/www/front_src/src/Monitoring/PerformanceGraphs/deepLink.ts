@@ -153,7 +153,10 @@ export type HostReference = { id: number } | { name: string };
 /** What a link to the graphs of a host asks for. */
 export interface HostGraphsLink {
   host: HostReference | null;
-  /** Whether the link names a period or range that cannot be used: the page opens on the current period instead. */
+  /**
+   * Whether a period of the link cannot be used: a range it cannot draw, even beside a period id it knows, or a period
+   * id it does not know, without a range to draw instead. The page draws over what remains, or the current period.
+   */
   isPeriodIgnored: boolean;
   /** A relative period id of `relativePeriods`; null when the link names none, or one this version does not know. */
   periodId: string | null;
@@ -184,16 +187,17 @@ export const parseHostGraphsLink = (search: string): HostGraphsLink => {
   const parameters = new URLSearchParams(search);
   const periodId = parameters.get('period');
   const range = toRange(parameters);
-  const hasPeriod =
-    parameters.has('period') ||
-    parameters.has('start') ||
-    parameters.has('end');
-  const isPeriodUsed = range !== null || Boolean(findRelativePeriod(periodId));
+  const isPeriodKnown = Boolean(findRelativePeriod(periodId));
+  const isRangeUnusable =
+    (parameters.has('start') || parameters.has('end')) && range === null;
+  // a range wins over a period id: one it can draw makes an unknown period id irrelevant
+  const isPeriodIdUnusable =
+    parameters.has('period') && !isPeriodKnown && range === null;
 
   return {
     host: toHostReference(parameters),
-    isPeriodIgnored: hasPeriod && !isPeriodUsed,
-    periodId: findRelativePeriod(periodId) ? periodId : null,
+    isPeriodIgnored: isRangeUnusable || isPeriodIdUnusable,
+    periodId: isPeriodKnown ? periodId : null,
     range,
     serviceName: parameters.get('service') || null
   };
