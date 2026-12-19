@@ -118,7 +118,7 @@ const MetricsChart = ({
         : undefined,
     [data, showThresholds, t]
   );
-  // LineChart enables both when they are undefined
+  // LineChart enables zoom and time shift zones when they are undefined: disable them explicitly
   const interaction = onIntervalChange
     ? { enable: true, getInterval: onIntervalChange }
     : { enable: false };

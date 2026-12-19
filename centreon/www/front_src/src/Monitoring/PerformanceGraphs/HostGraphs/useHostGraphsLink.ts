@@ -37,8 +37,8 @@ const useHostGraphsLink = ({
   const [link, setLink] = useState(() =>
     parseHostGraphsLink(window.location.search)
   );
-  // whether this page pushed a trends entry since it was mounted: "Back" then goes back in history; otherwise, as on
-  // the entry the page was opened or reloaded on, it replaces the entry rather than leaving the page
+  // set once this page pushes a trends entry: closing then goes back in history; otherwise, as when opened or reloaded
+  // on the trends, closing replaces the entry so as not to leave the page
   const hasOpenedTrendsRef = useRef(false);
 
   useEffect(() => {

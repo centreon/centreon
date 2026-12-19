@@ -19,7 +19,7 @@ const formulaStart = /(^|[,;])([=+\-@\t\r])/g;
 
 /**
  * A cell of text: a `'` before each formula start keeps every part a spreadsheet may split it into as text, then
- * quoted as RFC 4180 says when it holds a separator, a quote or a line break.
+ * quoted when it holds a ";" or ",", a quote or a line break.
  */
 export const toTextCell = (value: string): string => {
   const text = value.replace(formulaStart, "$1'$2");
@@ -27,7 +27,7 @@ export const toTextCell = (value: string): string => {
   return /[",;\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
-/** A value as a spreadsheet reads a number, with a dot and no thousands separator; empty when missing. */
+/** A value as a spreadsheet reads a number, with a dot and no thousands separator; empty when missing or not finite. */
 export const toNumberCell = (value: number | null | undefined): string =>
   typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
 

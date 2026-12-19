@@ -141,7 +141,7 @@ export const getMetricsPageEndpoint = ({
   metricIds?: Array<number>;
   name?: string;
   page: number;
-  /** "<host>" or "<host>;<service>", names matched exactly. */
+  /** "<host>" or "<host>;<service>", matched as isSameName describes. */
   resources?: Array<string>;
 }): string =>
   `${metricsEndpoint}?${toQueryString([
@@ -154,8 +154,8 @@ export const getMetricsPageEndpoint = ({
   ])}`;
 
 /**
- * One page of the metrics of a host, by its id or by its name (case, accents and trailing spaces ignored, wildcards
- * literal). The API leaves out what the user may not see, so a host they may not see answers as an unknown one.
+ * One page of the metrics of a host, by its id or by its name as the API matches it (see isSameName). The API leaves
+ * out what the user may not see, so a host they may not see answers as an unknown one.
  */
 export const getHostMetricsEndpoint = ({
   host,

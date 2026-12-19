@@ -37,7 +37,7 @@ interface Props {
 
 /**
  * One graph of the host under its service name. It fetches once near the visible area, then follows the period only
- * while there, so that a new period over dozens of graphs redraws those in sight first.
+ * while there: a new period over dozens of graphs redraws those in sight, the others when scrolled to.
  */
 const HostGraphCard = ({
   display,

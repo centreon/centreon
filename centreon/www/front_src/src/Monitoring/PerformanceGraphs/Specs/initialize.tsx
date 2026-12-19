@@ -28,7 +28,7 @@ import {
 } from './utils';
 
 interface Props {
-  /** How many snackbars show at once: more than one, to count the snackbars a test expects once. */
+  /** How many snackbars may show at once: raised so that a test can tell one warning from several. */
   maxSnackbars?: number;
   missingMetricIds?: Array<number>;
   /** The query string of the link the page is opened with. */

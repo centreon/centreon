@@ -508,7 +508,7 @@ describe('Host graphs', () => {
         })
       );
       await screen.findByRole('heading', { name: trendsTitleOf(cpu.name) });
-      // the graph, then each period of the trends, asked for both metrics, was refused, and asked for the other alone
+      // the graph and each trends period first ask for both metrics, are refused, then ask for the other one alone
       const requestsOf = (ids: Array<number>): number =>
         requestedSeries().filter((asked) => asked.join() === ids.join()).length;
       await waitFor(() => {
@@ -1175,8 +1175,7 @@ describe('Host graphs', () => {
       expect(screen.queryByText(trendsTitleOf('Cpu'))).toBeNull();
       const zoomed = store.get(periodAtom);
       const zoomedPeriod = `${zoomed?.start}/${zoomed?.end}`;
-      // every graph near the view redraws over the zoomed period; the next test checks one further down waits until
-      // it is scrolled to
+      // scrolled to, every graph redraws over the zoomed period ("Zoom further down" covers one left out of view)
       graphCard('Ping').scrollIntoView();
       await waitFor(() => {
         expect(seriesOver(zoomedPeriod)).toEqual(

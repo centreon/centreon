@@ -81,7 +81,7 @@ const HostGraphChart = ({
     }
   };
 
-  // the plot of a chart drawn only: not its axes or legend, nor the error shown in its place
+  // opens only from the plot of a drawn chart: not its axes, its legend, or the error shown in its place
   const click = ({ target }: MouseEvent): void => {
     if (
       !hasDraggedRef.current &&

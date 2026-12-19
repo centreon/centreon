@@ -40,7 +40,7 @@ const PerformanceGraphsPage = (): ReactElement => {
   useDeepLink(deepLink);
   const isPeriodResolved = useOpeningPeriod({ range: deepLink.period });
 
-  // the page always opens on the chart, not the trends view
+  // isTrendsViewAtom outlives the page: reopening it starts on the chart
   useEffect(() => {
     setIsTrendsView(false);
   }, []);

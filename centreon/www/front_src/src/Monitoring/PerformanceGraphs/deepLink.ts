@@ -136,18 +136,16 @@ export const toResourceFilter = ({
   serviceName ? `${hostName};${serviceName}` : hostName;
 
 /**
- * Compares names as the database collation does, ignoring case, accents and trailing spaces, so that a resource the
- * API matched is not taken for another because a link spelled it differently.
+ * Compares names as the API matches them: ignoring case, accents and trailing spaces, as the database collation does,
+ * with wildcards taken literally. So a resource the API matched is not taken for another because a link spelled it
+ * differently.
  */
 export const isSameName = (first: string, second: string): boolean =>
   first.trimEnd().localeCompare(second.trimEnd(), undefined, {
     sensitivity: 'base'
   }) === 0;
 
-/**
- * The host whose graphs a link shows: by its id, or by its name, which the API matches (case, accents and trailing
- * spaces ignored, wildcards literal); isSameName only mirrors that match.
- */
+/** The host whose graphs a link shows: by its id, or by its name as the API matches it (see isSameName). */
 export type HostReference = { id: number } | { name: string };
 
 /** What a link to the graphs of a host asks for. */

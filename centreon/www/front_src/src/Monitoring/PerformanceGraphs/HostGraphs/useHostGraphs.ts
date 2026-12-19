@@ -24,7 +24,7 @@ interface Pages {
 interface HostGraphs {
   error?: string;
   graphs: Array<HostGraph>;
-  /** Until every page is listed: the graphs are drawn once their list is complete. */
+  /** Until every page is listed, unless a request failed: the graphs are drawn once their list is complete. */
   isLoading: boolean;
   retry: () => void;
   /** How many metrics the host has, past maxHostGraphMetrics included. */
@@ -32,9 +32,11 @@ interface HostGraphs {
 }
 
 /**
- * One graph per service of the host, from every page of its metrics, asked for in turn until the metrics received
- * reach the total, or a page comes back empty: the server may hold fewer than maxItemsPerPage in a page. A page is
- * stored once its own request succeeds: useFetchQuery keeps the previous data meanwhile.
+ * One graph per service of the host, from its metrics listed page by page until the total (at most
+ * maxHostGraphMetrics) is received or a page comes back empty. Metrics are counted rather than pages since the server
+ * may put fewer than maxItemsPerPage in a page. A page is stored once its own request succeeds: useFetchQuery keeps
+ * the previous data meanwhile, which is never stored as another page. A service the cut at maxHostGraphMetrics may
+ * split has its graph flagged (see toHostGraphs).
  */
 const useHostGraphs = (host: HostReference | null): HostGraphs => {
   const { t } = useTranslation();

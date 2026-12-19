@@ -50,7 +50,7 @@ const TrendsView = ({
 }: Props): ReactElement => {
   const { t } = useTranslation();
   const { drop, hasDropped, metrics: kept } = useDroppedMetrics(metrics);
-  // metrics left out here stay in `metrics`: the view says they are gone rather than going back
+  // metrics dropped here stay in `metrics`, so the effect below does not go back: the view says they are gone instead
   const isEveryMetricGone = !isPageSelection && kept.length === 0;
 
   // the caller emptied `metrics`: back to where the view was opened from
@@ -108,7 +108,6 @@ const TrendsView = ({
                 isPageSelection={isPageSelection}
                 metrics={kept}
                 onMissingMetrics={isPageSelection ? undefined : drop}
-                // the selection is deselected and told by one chart only, or the user would be told four times
                 reportsMissingMetrics={isPageSelection && index === 0}
               />
             </Fragment>
