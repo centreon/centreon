@@ -33,6 +33,7 @@ use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceStatusEnum;
 use App\Monitoring\Domain\Repository\Criteria\HostGroupHealthCriteria;
 use App\Monitoring\Infrastructure\Dbal\DbalHostGroupHealthRepository;
+use App\Monitoring\Infrastructure\Dbal\HostGroupHealthTransformer;
 use App\Monitoring\Infrastructure\Dbal\HostHealthTransformer;
 use App\Monitoring\Infrastructure\Dbal\ServiceProblemTransformer;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
@@ -75,7 +76,7 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
             $connection,
             $realTimeConnection,
             new AccessScopeResolver($this->resourceAccess),
-            new HostHealthTransformer(),
+            new HostGroupHealthTransformer(new HostHealthTransformer()),
             new ServiceProblemTransformer(),
         );
 

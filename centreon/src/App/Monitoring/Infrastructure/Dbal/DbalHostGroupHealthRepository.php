@@ -23,7 +23,6 @@ declare(strict_types=1);
 
 namespace App\Monitoring\Infrastructure\Dbal;
 
-use App\Monitoring\Domain\Model\HostGroupHealth\HostCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
@@ -50,31 +49,11 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * (`centreon_acl`) for each host and each service, checked in SQL. A host or a service the actor may not see is
  * neither listed nor counted.
  *
- * @phpstan-import-type HostHealthRowTypeAlias from HostHealthTransformer
+ * @phpstan-import-type HostGroupHealthSourceTypeAlias from HostGroupHealthTransformer
+ * @phpstan-import-type RankedHostRowTypeAlias from HostGroupHealthTransformer
  * @phpstan-import-type ServiceProblemRowTypeAlias from ServiceProblemTransformer
  *
  * @phpstan-type HostGroupRowTypeAlias = array{id: int|string, name: string}
- * @phpstan-type RankedHostRowTypeAlias = array{
- *     host_group_id: int|string,
- *     critical_hosts: int|string,
- *     warning_hosts: int|string,
- *     unknown_hosts: int|string,
- *     pending_hosts: int|string,
- *     ok_hosts: int|string,
- *     host_id: int|string,
- *     name: string,
- *     status: int|string|null,
- *     acknowledged: int|string,
- *     in_downtime: int|string,
- *     ok_count: int|string,
- *     pending_count: int|string,
- *     warning_unhandled: int|string,
- *     warning_handled: int|string,
- *     critical_unhandled: int|string,
- *     critical_handled: int|string,
- *     unknown_unhandled: int|string,
- *     unknown_handled: int|string,
- * }
  * @phpstan-type ProblemRowTypeAlias = array{
  *     host_id: int|string,
  *     name: string,
@@ -99,7 +78,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
     private const OK = 0;
 
     /**
-     * @param TransformerInterface<array{row: HostHealthRowTypeAlias, problems: list<ServiceProblem>}, HostHealth> $hostTransformer
+     * @param TransformerInterface<HostGroupHealthSourceTypeAlias, HostGroupHealth> $groupTransformer
      * @param TransformerInterface<ServiceProblemRowTypeAlias, ServiceProblem> $problemTransformer
      */
     public function __construct(
@@ -108,8 +87,8 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
         #[Autowire(service: 'doctrine.dbal.realtime_connection')]
         private Connection $realTimeConnection,
         private AccessScopeResolver $accessScopes,
-        #[Autowire(service: HostHealthTransformer::class)]
-        private TransformerInterface $hostTransformer,
+        #[Autowire(service: HostGroupHealthTransformer::class)]
+        private TransformerInterface $groupTransformer,
         #[Autowire(service: ServiceProblemTransformer::class)]
         private TransformerInterface $problemTransformer,
     ) {
@@ -145,28 +124,12 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
 
         $groups = [];
         foreach ($names as $groupId => $name) {
-            $rows = $hostRowsByGroup[$groupId] ?? [];
-            $groups[] = new HostGroupHealth(
-                hostGroupId: new HostGroupId($groupId),
-                name: $name,
-                hostCounts: $rows === [] ? HostCounts::none() : new HostCounts(
-                    critical: (int) $rows[0]['critical_hosts'],
-                    warning: (int) $rows[0]['warning_hosts'],
-                    unknown: (int) $rows[0]['unknown_hosts'],
-                    pending: (int) $rows[0]['pending_hosts'],
-                    okCount: (int) $rows[0]['ok_hosts'],
-                ),
-                hosts: new Collection(
-                    array_map(
-                        fn (array $row): HostHealth => $this->hostTransformer->transform([
-                            'row' => $row,
-                            'problems' => $problemsByHost[(int) $row['host_id']] ?? [],
-                        ]),
-                        $rows,
-                    ),
-                    HostHealth::class,
-                ),
-            );
+            $groups[] = $this->groupTransformer->transform([
+                'id' => $groupId,
+                'name' => $name,
+                'hosts' => $hostRowsByGroup[$groupId] ?? [],
+                'problems_by_host' => $problemsByHost,
+            ]);
         }
 
         return new Collection($groups, HostGroupHealth::class);
