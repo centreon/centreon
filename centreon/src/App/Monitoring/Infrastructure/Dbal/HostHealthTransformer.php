@@ -1,0 +1,92 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace App\Monitoring\Infrastructure\Dbal;
+
+use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
+use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
+use App\Monitoring\Domain\Model\HostGroupHealth\ProblemCount;
+use App\Monitoring\Domain\Model\HostGroupHealth\ServiceCounts;
+use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
+use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
+use App\Shared\Infrastructure\TransformerInterface;
+
+/**
+ * Builds the health of a host from its row of the real-time `resources` table, aggregated with the counts of its
+ * services, and from its services in problem.
+ *
+ * @phpstan-type HostHealthRowTypeAlias = array{
+ *     host_id: int|string,
+ *     name: string,
+ *     status: int|string|null,
+ *     acknowledged: int|string,
+ *     in_downtime: int|string,
+ *     ok_count: int|string,
+ *     pending_count: int|string,
+ *     warning_unhandled: int|string,
+ *     warning_handled: int|string,
+ *     critical_unhandled: int|string,
+ *     critical_handled: int|string,
+ *     unknown_unhandled: int|string,
+ *     unknown_handled: int|string,
+ * }
+ *
+ * @implements TransformerInterface<array{row: HostHealthRowTypeAlias, problems: list<ServiceProblem>}, HostHealth>
+ */
+final readonly class HostHealthTransformer implements TransformerInterface
+{
+    public function transform(mixed $from): HostHealth
+    {
+        $row = $from['row'];
+
+        return new HostHealth(
+            hostId: new HostId((int) $row['host_id']),
+            name: $row['name'],
+            status: $this->status($row['status']),
+            isAcknowledged: (int) $row['acknowledged'] === 1,
+            isInDowntime: (int) $row['in_downtime'] === 1,
+            services: new ServiceCounts(
+                okCount: (int) $row['ok_count'],
+                pending: (int) $row['pending_count'],
+                warning: new ProblemCount((int) $row['warning_unhandled'], (int) $row['warning_handled']),
+                critical: new ProblemCount((int) $row['critical_unhandled'], (int) $row['critical_handled']),
+                unknown: new ProblemCount((int) $row['unknown_unhandled'], (int) $row['unknown_handled']),
+            ),
+            problems: $from['problems'],
+        );
+    }
+
+    /**
+     * A host never checked yet has no status: it is pending, as a host whose status is 4.
+     */
+    private function status(int|string|null $status): HostStatusEnum
+    {
+        return match ($status === null ? null : (int) $status) {
+            0 => HostStatusEnum::Up,
+            1 => HostStatusEnum::Down,
+            2 => HostStatusEnum::Unreachable,
+            4, null => HostStatusEnum::Pending,
+            default => throw new \UnexpectedValueException(sprintf('Unknown host status %s.', $status)),
+        };
+    }
+}

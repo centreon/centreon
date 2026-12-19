@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\Security\Infrastructure\Dbal;
 
 use App\ActivityLogging\Domain\Security\ActivityLogPermissionEnum;
+use App\Monitoring\Domain\Security\HostGroupHealthPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\AgentConfigurationPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\CommandPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ConnectorPermissionEnum;
@@ -99,6 +100,10 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_RW' => TimePeriodPermissionEnum::CanReadAndWrite->value,
         'ROLE_ADMINISTRATION_LOGS_R' => ActivityLogPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_LOGS_RW' => ActivityLogPermissionEnum::CanRead->value,
+        // the host group health feeds a dashboard widget: every dashboard role reads it
+        'ROLE_HOME_DASHBOARDS_VIEWER_RW' => HostGroupHealthPermissionEnum::CanRead->value,
+        'ROLE_HOME_DASHBOARDS_CREATOR_RW' => HostGroupHealthPermissionEnum::CanRead->value,
+        'ROLE_HOME_DASHBOARDS_ADMINISTRATOR_RW' => HostGroupHealthPermissionEnum::CanRead->value,
     ];
 
     /**
