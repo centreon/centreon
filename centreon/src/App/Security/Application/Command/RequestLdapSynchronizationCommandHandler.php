@@ -32,6 +32,12 @@ use App\Security\Domain\Repository\SessionUserRepository;
 use App\Security\Domain\Repository\UserSessionRepository;
 use App\Shared\Application\Command\AsCommandHandler;
 
+/**
+ * Changes two aggregates, against ADR-0014's default of one per command: the user is flagged for synchronization,
+ * and their sessions end. Both must commit or roll back together, as the legacy request did in one transaction: a
+ * flag without the logout would wait for a login that does not come, a logout without the flag would read nothing
+ * from the directory at the next login.
+ */
 #[AsCommandHandler]
 final readonly class RequestLdapSynchronizationCommandHandler
 {
@@ -61,9 +67,7 @@ final readonly class RequestLdapSynchronizationCommandHandler
             throw new SessionUserNotFoundException($command->userId);
         }
 
-        if (! $user->isLdap) {
-            throw new NotAnLdapUserException($command->userId);
-        }
+        $user->assertLdapSynchronizable();
 
         $this->users->requireLdapSynchronization($command->userId);
         // the data is read at login only: the user logs in again to get it

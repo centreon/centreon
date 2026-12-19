@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\Security\Domain\Model\Session;
 
 use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Exception\NotAnLdapUserException;
 
 /**
  * The user a session belongs to.
@@ -45,5 +46,16 @@ final readonly class SessionUser
         public bool $isLdap,
         public ?\DateTimeImmutable $lastLdapSynchronization,
     ) {
+    }
+    /**
+     * Only a user who logs in through LDAP has data to read again from the directory.
+     *
+     * @throws NotAnLdapUserException
+     */
+    public function assertLdapSynchronizable(): void
+    {
+        if (! $this->isLdap) {
+            throw new NotAnLdapUserException($this->id);
+        }
     }
 }
