@@ -19,13 +19,15 @@ import {
   labelClusterStatusError,
   labelClusterStatusStale,
   labelNoHostGroupAvailable,
-  labelNotAvailableOnPublicPage,
   labelTooManyHostGroups,
   labelUnavailableHostGroups
 } from './translatedLabels';
 import { useHostGroupHealth } from './useHostGroupHealth';
 
 const ClusterStatus = ({
+  dashboardId,
+  id: widgetId,
+  playlistHash,
   panelData,
   panelOptions,
   globalRefreshInterval,
@@ -49,18 +51,18 @@ const ClusterStatus = ({
     isLoading,
     lastLoadedAt
   } = useHostGroupHealth({
+    dashboardId,
     globalRefreshInterval,
     hostGroupIds,
     ignoreHandledProblems,
-    isEnabled: !isOnPublicPage && (isInViewport ?? true),
+    isEnabled: isInViewport ?? true,
+    isOnPublicPage,
     panelOptions,
+    playlistHash,
     refreshCount,
+    widgetId,
     widgetPrefixQuery
   });
-
-  if (isOnPublicPage) {
-    return <NoResourcesFound label={labelNotAvailableOnPublicPage} />;
-  }
 
   // Only the selected host groups, whatever the response holds.
   const hostGroups = fetchedHostGroups?.filter(({ id }) =>
@@ -107,8 +109,8 @@ const ClusterStatus = ({
           <Cluster
             criticalThreshold={panelOptions.criticalThreshold}
             degradedThreshold={panelOptions.degradedThreshold}
+            hasLinks={!isFromPreview && !isOnPublicPage}
             hostGroup={hostGroup}
-            isFromPreview={isFromPreview}
             key={hostGroup.id}
             sortBy={panelOptions.sortBy ?? 'severity'}
             squareSizeClassName={squareSizeClassName}

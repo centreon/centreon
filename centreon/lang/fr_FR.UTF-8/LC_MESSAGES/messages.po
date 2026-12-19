@@ -3874,10 +3874,6 @@ msgid "The cluster status cannot be loaded."
 msgstr "Le statut des clusters ne peut pas être chargé."
 
 #: centreon/www/install/front_translate.php
-msgid "This widget is not available on public pages."
-msgstr "Ce widget n'est pas disponible sur les pages publiques."
-
-#: centreon/www/install/front_translate.php
 msgid "{{name}}: {{severity}}"
 msgstr "{{name}} : {{severity}}"
 

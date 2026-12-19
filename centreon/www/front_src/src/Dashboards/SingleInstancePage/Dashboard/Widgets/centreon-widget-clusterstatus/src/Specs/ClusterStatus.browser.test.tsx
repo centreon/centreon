@@ -1,4 +1,9 @@
-import { interceptRequest, Method, waitForRequest } from '@test-setup/api';
+import {
+  interceptAPIRequest,
+  interceptRequest,
+  Method,
+  waitForRequest
+} from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, HttpResponse, type JsonBodyType } from 'msw';
@@ -8,8 +13,7 @@ import { hostGroupHealthEndpoint } from '../api/endpoints';
 import {
   labelClusterStatusError,
   labelNoHostGroupAvailable,
-  labelNoHostToDisplay,
-  labelNotAvailableOnPublicPage
+  labelNoHostToDisplay
 } from '../translatedLabels';
 import initialize from './initialize';
 import {
@@ -454,19 +458,82 @@ describe('Cluster status widget', () => {
     });
   });
 
+  describe('public page', () => {
+    const publicWidgetPath =
+      '**/it-edition-extensions/monitoring/dashboards/playlists/abc123/dashboards/1/widgets/cluster-widget';
+    // What the IT Edition module serves: the members only, without JSON-LD.
+    const publicResponse = {
+      member: [emptyGroup, linuxGroup].map((group) =>
+        Object.fromEntries(
+          Object.entries(group).filter(([key]) => !key.startsWith('@'))
+        )
+      )
+    };
+
+    it('reads the public widget endpoint of the playlist and shows the same clusters, without any link', async () => {
+      interceptAPIRequest({
+        alias: 'getPublicWidget',
+        method: Method.GET,
+        path: publicWidgetPath,
+        response: publicResponse
+      });
+      initialize({
+        isMocked: false,
+        isOnPublicPage: true,
+        playlistHash: 'abc123'
+      });
+
+      const { request } = await waitForRequest('@getPublicWidget');
+
+      expect(request.url.pathname).toBe(
+        '/api/latest/it-edition-extensions/monitoring/dashboards/playlists/abc123/dashboards/1/widgets/cluster-widget'
+      );
+      const linux = await findCluster('Linux');
+      expect(await findCluster('Empty')).toBeVisible();
+      expect(within(linux).getByText('Hosts: 6')).toBeVisible();
+      expect(
+        within(linux)
+          .getAllByRole('img')
+          .map((square) => square.getAttribute('aria-label')?.split(':')[0])
+      ).toEqual([
+        'web-01',
+        'db-01',
+        'app-01',
+        'web-02',
+        'Show the 2 other hosts of Linux in Resources Status'
+      ]);
+      expect(screen.queryAllByRole('link')).toHaveLength(0);
+    });
+
+    it('does not offer to open Resources Status in the tooltip', async () => {
+      interceptAPIRequest({
+        alias: 'getPublicWidget',
+        method: Method.GET,
+        path: publicWidgetPath,
+        response: publicResponse
+      });
+      initialize({
+        isMocked: false,
+        isOnPublicPage: true,
+        playlistHash: 'abc123'
+      });
+
+      await userEvent.hover(
+        within(await findCluster('Linux')).getByRole('img', { name: /^db-01:/ })
+      );
+
+      expect(await screen.findByRole('tooltip')).toBeVisible();
+      expect(
+        screen.queryByText('Click to open in Resources Status')
+      ).not.toBeInTheDocument();
+    });
+  });
+
   describe('empty states', () => {
     it('asks for a dataset without host group selected', async () => {
       initialize({ resources: [] });
 
       expect(await screen.findByText(labelPreviewRemainsEmpty)).toBeVisible();
-    });
-
-    it('is not available on public pages', async () => {
-      initialize({ isOnPublicPage: true });
-
-      expect(
-        await screen.findByText(labelNotAvailableOnPublicPage)
-      ).toBeVisible();
     });
   });
 });

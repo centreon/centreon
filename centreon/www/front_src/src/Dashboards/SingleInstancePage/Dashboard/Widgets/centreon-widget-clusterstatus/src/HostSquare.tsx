@@ -18,7 +18,7 @@ import {
 interface Props {
   appearance: HostAppearance;
   host: HostHealth;
-  isFromPreview?: boolean;
+  hasLinks: boolean;
   sizeClassName: string;
 }
 
@@ -26,7 +26,7 @@ const HostSquare = ({
   host,
   appearance,
   sizeClassName,
-  isFromPreview
+  hasLinks
 }: Props): ReactElement => {
   const { t } = useTranslation();
 
@@ -70,8 +70,8 @@ const HostSquare = ({
         label={
           <HostTooltip
             appearance={appearance}
+            hasLinks={hasLinks}
             host={host}
-            isFromPreview={isFromPreview}
           />
         }
         position="top"
@@ -82,7 +82,7 @@ const HostSquare = ({
           }
         }}
       >
-        {isFromPreview ? (
+        {!hasLinks ? (
           <span aria-label={label} className={className} role="img">
             {marker}
           </span>

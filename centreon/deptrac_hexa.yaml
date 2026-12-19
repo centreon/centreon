@@ -78,6 +78,11 @@ parameters:
             - Core\Common\Application\VaultEligibilityService
         App\Security\Infrastructure\Security\Legacy\LegacyTokenApiAuthenticatorWrapper:
             - Security\TokenAPIAuthenticator
+        App\Monitoring\Infrastructure\Legacy\ClusterStatusWidgetDataProvider:
+            - Centreon\Domain\Contact\Interfaces\ContactInterface
+            - Core\Application\Common\UseCase\ForbiddenResponse
+            - Core\Dashboard\Application\Repository\WidgetDataProviderInterface
+            - Core\Dashboard\Domain\Model\DashboardPanel
         App\MonitoringConfiguration\Infrastructure\Legacy\LegacyGorgoneNodesSynchronizer:
             - Centreon\Domain\Gorgone\Command\NodesSync
             - Centreon\Domain\Gorgone\GorgoneException

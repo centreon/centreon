@@ -38,5 +38,3 @@ export const labelTooManyHostGroups =
 export const labelClusterStatusError = 'The cluster status cannot be loaded.';
 export const labelClusterStatusStale =
   'The cluster status could not be refreshed. Last loaded at {{time}}.';
-export const labelNotAvailableOnPublicPage =
-  'This widget is not available on public pages.';

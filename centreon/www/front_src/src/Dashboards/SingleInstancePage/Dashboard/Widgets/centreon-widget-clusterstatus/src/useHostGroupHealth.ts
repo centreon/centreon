@@ -4,6 +4,7 @@ import { equals } from 'ramda';
 import { useState } from 'react';
 
 import type { GlobalRefreshInterval } from '../../models';
+import { getWidgetEndpoint } from '../../utils';
 import { hostGroupHealthListDecoder } from './api/decoders';
 import {
   buildHostGroupHealthEndpoint,
@@ -12,12 +13,16 @@ import {
 import type { HostGroupHealth, PanelOptions } from './models';
 
 interface UseHostGroupHealthProps {
+  dashboardId: number | string;
   globalRefreshInterval: GlobalRefreshInterval;
   hostGroupIds: Array<number>;
   ignoreHandledProblems: boolean;
   isEnabled: boolean;
+  isOnPublicPage: boolean;
   panelOptions: PanelOptions;
+  playlistHash?: string;
   refreshCount: number;
+  widgetId: string;
   widgetPrefixQuery: string;
 }
 
@@ -36,12 +41,16 @@ interface LastSuccess {
 }
 
 export const useHostGroupHealth = ({
+  dashboardId,
   globalRefreshInterval,
   hostGroupIds,
   ignoreHandledProblems,
   isEnabled,
+  isOnPublicPage,
   panelOptions,
+  playlistHash,
   refreshCount,
+  widgetId,
   widgetPrefixQuery
 }: UseHostGroupHealthProps): UseHostGroupHealthState => {
   const refetchInterval = useRefreshInterval({
@@ -50,13 +59,25 @@ export const useHostGroupHealth = ({
     refreshIntervalCustom: panelOptions.refreshIntervalCustom
   });
 
+  const isPublic = isOnPublicPage && Boolean(playlistHash);
+
   const { data, error, isLoading, isSuccess, dataUpdatedAt } = useFetchQuery<
     Array<HostGroupHealth>
   >({
-    baseEndpoint: hostGroupHealthBaseEndpoint,
+    // The public endpoint is served under ./api/latest, the default.
+    baseEndpoint: isPublic ? undefined : hostGroupHealthBaseEndpoint,
     decoder: hostGroupHealthListDecoder,
     getEndpoint: () =>
-      buildHostGroupHealthEndpoint({ hostGroupIds, ignoreHandledProblems }),
+      getWidgetEndpoint({
+        dashboardId,
+        defaultEndpoint: buildHostGroupHealthEndpoint({
+          hostGroupIds,
+          ignoreHandledProblems
+        }),
+        isOnPublicPage,
+        playlistHash,
+        widgetId
+      }),
     getQueryKey: () => [
       widgetPrefixQuery,
       'clusterstatus',

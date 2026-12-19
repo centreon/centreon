@@ -16575,10 +16575,6 @@ msgstr ""
 msgid "The cluster status cannot be loaded."
 msgstr ""
 
-#: centreon/www/install/front_translate.php
-msgid "This widget is not available on public pages."
-msgstr ""
-
 #: centreon/www/include/Administration/parameters/ldap/form.php
 #: centreon/www/install/front_translate.php
 msgid "TLS"

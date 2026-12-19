@@ -19,14 +19,10 @@ import {
 interface Props {
   appearance: HostAppearance;
   host: HostHealth;
-  isFromPreview?: boolean;
+  hasLinks: boolean;
 }
 
-const HostTooltip = ({
-  host,
-  appearance,
-  isFromPreview
-}: Props): ReactElement => {
+const HostTooltip = ({ host, appearance, hasLinks }: Props): ReactElement => {
   const { t } = useTranslation();
 
   const { services, problems } = host;
@@ -91,7 +87,7 @@ const HostTooltip = ({
           </section>
         )}
       </div>
-      {(appearance.hasHandledProblem || !isFromPreview) && (
+      {(appearance.hasHandledProblem || hasLinks) && (
         <>
           <Divider />
           <footer className="flex flex-col gap-0.5 px-3 py-1.5">
@@ -107,7 +103,7 @@ const HostTooltip = ({
                 {t(labelKnownProblem)}
               </Typography>
             )}
-            {!isFromPreview && (
+            {hasLinks && (
               <Typography className="text-text-secondary" variant="caption">
                 {t(labelOpenInResourcesStatus)}
               </Typography>

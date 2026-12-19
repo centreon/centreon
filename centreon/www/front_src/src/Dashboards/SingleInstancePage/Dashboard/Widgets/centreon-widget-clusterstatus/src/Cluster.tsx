@@ -17,7 +17,8 @@ interface Props {
   criticalThreshold?: number;
   degradedThreshold?: number;
   hostGroup: HostGroupHealth;
-  isFromPreview?: boolean;
+  // Links to Resources Status, never in the preview nor on a public page.
+  hasLinks: boolean;
   sortBy: SortBy;
   squareSizeClassName: string;
 }
@@ -28,7 +29,7 @@ const Cluster = ({
   degradedThreshold,
   criticalThreshold,
   squareSizeClassName,
-  isFromPreview
+  hasLinks
 }: Props): ReactElement => {
   const { t } = useTranslation();
 
@@ -68,8 +69,8 @@ const Cluster = ({
           {hosts.map(({ host, appearance }) => (
             <HostSquare
               appearance={appearance}
+              hasLinks={hasLinks}
               host={host}
-              isFromPreview={isFromPreview}
               key={host.id}
               sizeClassName={squareSizeClassName}
             />
@@ -77,8 +78,8 @@ const Cluster = ({
           {summary.notShown > 0 && (
             <MoreHostsLink
               count={summary.notShown}
+              hasLinks={hasLinks}
               hostGroup={hostGroup}
-              isFromPreview={isFromPreview}
             />
           )}
         </ul>

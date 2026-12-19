@@ -25,6 +25,7 @@ interface WidgetSetup {
 interface Props extends WidgetSetup {
   delay?: number;
   isOnPublicPage?: boolean;
+  playlistHash?: string;
   // Whether to answer the requests: false when the test intercepts them.
   isMocked?: boolean;
   response?: unknown;
@@ -47,6 +48,7 @@ const initialize = ({
   isOnPublicPage = false,
   isMocked = true,
   panelOptions = {},
+  playlistHash,
   refreshCount = 0,
   resources = defaultResources,
   response = healthResponse(),
@@ -90,6 +92,7 @@ const initialize = ({
                 refreshInterval: 'manual',
                 ...setup.panelOptions
               }}
+              playlistHash={playlistHash}
               refreshCount={setup.refreshCount ?? 0}
               widgetPrefixQuery="cluster"
             />

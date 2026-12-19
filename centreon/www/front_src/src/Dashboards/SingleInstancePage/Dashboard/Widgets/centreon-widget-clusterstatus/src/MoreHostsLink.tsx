@@ -8,14 +8,10 @@ import { labelShowOtherHosts } from './translatedLabels';
 interface Props {
   count: number;
   hostGroup: { id: number; name: string };
-  isFromPreview?: boolean;
+  hasLinks: boolean;
 }
 
-const MoreHostsLink = ({
-  count,
-  hostGroup,
-  isFromPreview
-}: Props): ReactElement => {
+const MoreHostsLink = ({ count, hostGroup, hasLinks }: Props): ReactElement => {
   const { t } = useTranslation();
 
   const label = t(labelShowOtherHosts, {
@@ -29,7 +25,7 @@ const MoreHostsLink = ({
 
   return (
     <li>
-      {isFromPreview ? (
+      {!hasLinks ? (
         <span aria-label={label} className={className} role="img">
           +{count}
         </span>
