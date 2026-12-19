@@ -28,6 +28,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\Security\Domain\Model\Session\UserSession;
 use App\Security\Domain\Repository\UserSessionRepository;
 use App\Security\Domain\Security\SessionActionEnum;
+use App\Security\Domain\Security\SessionPermissionEnum;
 use App\Security\Infrastructure\ApiPlatform\Resource\Session\SessionResource;
 use App\Shared\Infrastructure\TransformerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -58,10 +59,13 @@ final readonly class ListSessionsProvider implements ProviderInterface
     {
         // the LDAP details go with the synchronization: to the users who may request it only
         $withLdap = $this->security->isGranted(SessionActionEnum::RequestLdapSynchronization->value);
+        // withheld, not hidden by the page: sent as null
+        $withConnectionDetails = $this->security->isGranted(SessionPermissionEnum::CanReadConnectionDetails->value);
 
         return array_values(array_map(
             fn (UserSession $session): SessionResource => $this->transformer->transform([
                 'session' => $session,
+                'withConnectionDetails' => $withConnectionDetails,
                 'withLdap' => $withLdap,
             ]),
             $this->repository->findAll()->toArray(),

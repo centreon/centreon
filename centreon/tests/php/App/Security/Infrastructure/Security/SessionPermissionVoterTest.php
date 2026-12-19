@@ -83,6 +83,18 @@ final class SessionPermissionVoterTest extends TestCase
         self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($credential, SessionPermissionEnum::CanReadAndWrite->value));
     }
 
+    public function testItGivesTheConnectionDetailsToAnAdministratorOnly(): void
+    {
+        $administrator = $this->credential();
+        $administrator->assignRole(new Role('ROLE_SUPER_ADMIN'));
+        $editor = $this->credential();
+        $editor->grantPermission(new Permission(SessionPermissionEnum::CanReadAndWrite->value));
+        $editor->assignRole(new Role('ROLE_CLOUD_ADMIN'));
+
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $this->vote($administrator, SessionPermissionEnum::CanReadConnectionDetails->value));
+        self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($editor, SessionPermissionEnum::CanReadConnectionDetails->value));
+    }
+
     public function testItDeniesAnApiTokenEvenToAnAdministrator(): void
     {
         $credential = $this->credential();

@@ -61,6 +61,16 @@ final class SessionPermissionVoter extends Voter
             return false;
         }
 
+        if ($attribute === SessionPermissionEnum::CanReadConnectionDetails->value) {
+            if (! $user->credential->isSuperAdmin()) {
+                $vote?->addReason('The user is not an administrator.');
+
+                return false;
+            }
+
+            return true;
+        }
+
         if (! $user->credential->isPermissionGranted(new Permission($attribute))) {
             $vote?->addReason('The user has not the required permission.');
 

@@ -93,7 +93,7 @@ final class ListSessionsProviderTest extends ApiTestCase
     {
         $readerId = $this->createContact('b-reader');
         $this->grantSessionsPage($readerId, self::ACL_ACCESS_READ_ONLY);
-        $readerSession = $this->createWebSession($readerId, ipAddress: '192.0.2.10', lastReload: 1_700_000_100);
+        $readerSession = $this->createWebSession($readerId, currentPage: self::LEGACY_PAGE, ipAddress: '192.0.2.10', lastReload: 1_700_000_100);
         $ldapId = $this->createContact('a-ldap-user', authType: 'ldap', ldapLastSync: 1_690_000_000);
         $this->createWebSession($ldapId, ipAddress: '192.0.2.20', lastReload: 1_700_000_200);
         $this->createWebSession($ldapId, ipAddress: '192.0.2.21', lastReload: null);
@@ -106,13 +106,14 @@ final class ListSessionsProviderTest extends ApiTestCase
         $members = $this->members($this->requestAs($readerSession, 'GET', self::ENDPOINT)->toArray());
 
         self::assertResponseIsSuccessful();
+        // where the users are is withheld from anybody but an administrator
         self::assertSame(
             [
-                [$ldapId, 'a-ldap-user', false, '192.0.2.20', '2023-11-14T22:16:40+00:00'],
-                [$ldapId, 'a-ldap-user', false, '192.0.2.21', null],
-                [$readerId, 'b-reader', false, '192.0.2.10', '2023-11-14T22:15:00+00:00'],
-                [$namesakeId, 'c-namesake', false, '192.0.2.31', '2023-11-14T22:13:20+00:00'],
-                [$adminId, 'c-namesake', true, '192.0.2.30', '2023-11-14T22:13:20+00:00'],
+                [$ldapId, 'a-ldap-user', false, null, '2023-11-14T22:16:40+00:00'],
+                [$ldapId, 'a-ldap-user', false, null, null],
+                [$readerId, 'b-reader', false, null, '2023-11-14T22:15:00+00:00'],
+                [$namesakeId, 'c-namesake', false, null, '2023-11-14T22:13:20+00:00'],
+                [$adminId, 'c-namesake', true, null, '2023-11-14T22:13:20+00:00'],
             ],
             array_map(
                 static fn (array $member): array => [
@@ -125,8 +126,10 @@ final class ListSessionsProviderTest extends ApiTestCase
                 $members,
             ),
         );
-        // the LDAP details go with the synchronization, which only administrators request
         foreach ($members as $member) {
+            self::assertArrayHasKey('position', $member);
+            self::assertNull($member['position']);
+            // the LDAP details go with the synchronization, which a read-only user cannot request
             self::assertNull($member['ldap']);
         }
     }
@@ -140,7 +143,20 @@ final class ListSessionsProviderTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame([$editorId], array_map(static fn (array $member): int => $member['user']['id'], $members));
+        self::assertNull($members[0]['ip_address']);
         self::assertNull($members[0]['ldap']);
+    }
+
+    public function testItGivesAnAdministratorTheAddressAndThePosition(): void
+    {
+        $adminId = $this->createContact('locating-admin', admin: true);
+        $adminSession = $this->createWebSession($adminId, currentPage: self::LEGACY_PAGE, ipAddress: '192.0.2.40');
+
+        $members = $this->membersByUser($this->requestAs($adminSession, 'GET', self::ENDPOINT)->toArray());
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('192.0.2.40', $members[$adminId]['ip_address']);
+        self::assertNotNull($members[$adminId]['position']);
     }
 
     public function testItGivesAnAdministratorTheLdapDetails(): void

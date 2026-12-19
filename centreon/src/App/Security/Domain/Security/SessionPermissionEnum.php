@@ -24,10 +24,13 @@ declare(strict_types=1);
 namespace App\Security\Domain\Security;
 
 /**
- * Seeing the Administration > Sessions page: who is logged in, from where, on which page.
+ * Seeing the Administration > Sessions page: who is logged in, and when they were last active.
  */
 enum SessionPermissionEnum: string
 {
     case CanRead = 'can_read_sessions';
     case CanReadAndWrite = 'can_read_and_write_sessions';
+
+    /** Where the users are: their IP address and the page they are on. Administrators only: no menu right grants it. */
+    case CanReadConnectionDetails = 'can_read_session_connection_details';
 }

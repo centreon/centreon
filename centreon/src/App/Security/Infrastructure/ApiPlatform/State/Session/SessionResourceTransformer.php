@@ -32,7 +32,7 @@ use App\Security\Infrastructure\ApiPlatform\Resource\Session\SessionUserOutput;
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
- * @phpstan-type SessionToTransformTypeAlias = array{session: UserSession, withLdap: bool}
+ * @phpstan-type SessionToTransformTypeAlias = array{session: UserSession, withConnectionDetails: bool, withLdap: bool}
  *
  * @implements TransformerInterface<SessionToTransformTypeAlias, SessionResource>
  */
@@ -42,12 +42,13 @@ final readonly class SessionResourceTransformer implements TransformerInterface
     {
         $session = $from['session'];
         $user = $session->user;
+        $position = $from['withConnectionDetails'] ? $session->position : null;
 
         return new SessionResource(
             id: $session->id,
             user: new SessionUserOutput(id: $user->id->value, name: $user->name, isAdmin: $user->isAdmin),
-            ipAddress: $session->ipAddress,
-            position: $session->position instanceof SessionPosition ? $this->position($session->position) : null,
+            ipAddress: $from['withConnectionDetails'] ? $session->ipAddress : null,
+            position: $position instanceof SessionPosition ? $this->position($position) : null,
             lastRequest: $session->lastRequest,
             ldap: $from['withLdap'] && $user->isLdap ? new SessionLdapOutput($user->lastLdapSynchronization) : null,
         );

@@ -28,14 +28,29 @@ export const useColumns = (): Array<Column> => {
   const { t } = useTranslation();
   const { isAdmin } = useAtomValue(userAtom);
 
+  const userColumn: Column = {
+    Component: UserCell,
+    getRenderComponentOnRowUpdateCondition: T,
+    id: 'user',
+    label: t(labelUsers),
+    type: ColumnType.component
+  };
+  const lastRequestColumn: Column = {
+    Component: LastRequestCell,
+    getRenderComponentOnRowUpdateCondition: T,
+    id: 'last_request',
+    label: t(labelLastRequest),
+    type: ColumnType.component
+  };
+
+  // The API sends no address nor position to a user who is not an
+  // administrator: their columns would stay empty.
+  if (!isAdmin) {
+    return [userColumn, lastRequestColumn];
+  }
+
   const columns: Array<Column> = [
-    {
-      Component: UserCell,
-      getRenderComponentOnRowUpdateCondition: T,
-      id: 'user',
-      label: t(labelUsers),
-      type: ColumnType.component
-    },
+    userColumn,
     {
       getFormattedString: (row) => toSession(row).ipAddress ?? '',
       id: 'ip_address',
@@ -49,18 +64,8 @@ export const useColumns = (): Array<Column> => {
       label: t(labelPosition),
       type: ColumnType.component
     },
-    {
-      Component: LastRequestCell,
-      getRenderComponentOnRowUpdateCondition: T,
-      id: 'last_request',
-      label: t(labelLastRequest),
-      type: ColumnType.component
-    }
+    lastRequestColumn
   ];
-
-  if (!isAdmin) {
-    return columns;
-  }
 
   return [
     ...columns,

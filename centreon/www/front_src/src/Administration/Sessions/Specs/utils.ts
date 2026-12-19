@@ -111,9 +111,15 @@ export const adminSessionsResponse = toCollection([
   neverSyncedSession
 ]);
 
-// As any other user receives them: without the LDAP details.
+// As any other user receives them: without the address, the position nor the
+// LDAP details.
 export const readerSessionsResponse = toCollection(
-  adminSessionsResponse.member.map((member) => ({ ...member, ldap: null }))
+  adminSessionsResponse.member.map((member) => ({
+    ...member,
+    ip_address: null,
+    ldap: null,
+    position: null
+  }))
 );
 
 // Once the LDAP user is logged out.

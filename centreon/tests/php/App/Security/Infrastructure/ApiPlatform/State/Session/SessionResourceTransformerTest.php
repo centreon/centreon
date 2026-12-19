@@ -36,6 +36,7 @@ final class SessionResourceTransformerTest extends TestCase
     {
         $resource = (new SessionResourceTransformer())->transform([
             'session' => $this->session(new SessionPosition(page: 60301, name: 'Contacts / Users', urlOptions: '&o=c', reactUrl: null)),
+            'withConnectionDetails' => true,
             'withLdap' => false,
         ]);
 
@@ -47,6 +48,7 @@ final class SessionResourceTransformerTest extends TestCase
     {
         $resource = (new SessionResourceTransformer())->transform([
             'session' => $this->session(new SessionPosition(page: 504, name: 'Sessions', urlOptions: null, reactUrl: null)),
+            'withConnectionDetails' => true,
             'withLdap' => false,
         ]);
 
@@ -57,6 +59,7 @@ final class SessionResourceTransformerTest extends TestCase
     {
         $resource = (new SessionResourceTransformer())->transform([
             'session' => $this->session(new SessionPosition(page: 200, name: 'Resources Status', urlOptions: '&o=x', reactUrl: '/monitoring/resources')),
+            'withConnectionDetails' => true,
             'withLdap' => false,
         ]);
 
@@ -67,7 +70,7 @@ final class SessionResourceTransformerTest extends TestCase
     {
         $session = $this->session(null, isLdap: true);
 
-        $resource = (new SessionResourceTransformer())->transform(['session' => $session, 'withLdap' => false]);
+        $resource = (new SessionResourceTransformer())->transform(['session' => $session, 'withConnectionDetails' => true, 'withLdap' => false]);
 
         self::assertSame(7, $resource->id);
         self::assertSame(3, $resource->user->id);
@@ -79,18 +82,32 @@ final class SessionResourceTransformerTest extends TestCase
         self::assertNull($resource->ldap);
     }
 
+    public function testItWithholdsTheAddressAndThePositionWhenNotAsked(): void
+    {
+        $resource = (new SessionResourceTransformer())->transform([
+            'session' => $this->session(new SessionPosition(page: 504, name: 'Sessions', urlOptions: null, reactUrl: null)),
+            'withConnectionDetails' => false,
+            'withLdap' => false,
+        ]);
+
+        self::assertNull($resource->ipAddress);
+        self::assertNull($resource->position);
+        self::assertSame('jane', $resource->user->name);
+        self::assertNotNull($resource->lastRequest);
+    }
+
     public function testItGivesTheLdapDetailsOfAnLdapUserWhenAsked(): void
     {
         $session = $this->session(null, isLdap: true);
 
-        $resource = (new SessionResourceTransformer())->transform(['session' => $session, 'withLdap' => true]);
+        $resource = (new SessionResourceTransformer())->transform(['session' => $session, 'withConnectionDetails' => true, 'withLdap' => true]);
 
         self::assertSame($session->user->lastLdapSynchronization, $resource->ldap?->lastSynchronization);
     }
 
     public function testItGivesNoLdapDetailsForAnotherUser(): void
     {
-        $resource = (new SessionResourceTransformer())->transform(['session' => $this->session(null, isLdap: false), 'withLdap' => true]);
+        $resource = (new SessionResourceTransformer())->transform(['session' => $this->session(null, isLdap: false), 'withConnectionDetails' => true, 'withLdap' => true]);
 
         self::assertNull($resource->ldap);
     }
