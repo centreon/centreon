@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace App\Shared\Infrastructure\Messenger;
 
+use App\Shared\Domain\Exception\AggregateConflictException;
+use App\Shared\Domain\Exception\AggregateNotFoundException;
 use App\Shared\Infrastructure\Logging\ExceptionFormatter;
 use App\Shared\Infrastructure\Logging\LogPayloadNormalizer;
 use App\Shared\Infrastructure\Logging\PayloadSanitizer;
@@ -92,13 +94,17 @@ final readonly class LoggingMiddleware implements MiddlewareInterface
     /**
      * A value-object / domain rejection surfaces as \InvalidArgumentException
      * (Centreon's AssertionException extends it) and maps to a 4xx response —
-     * expected client input, logged as a warning. Anything else is an
+     * expected client input, logged as a warning. So does a missing aggregate
+     * (404) or a conflict with its state (409): the request names something
+     * that is not there, or that cannot take the change. Anything else is an
      * unexpected server-side failure (DB down, OOM, bug) and is critical,
      * mirroring LegacyHttpExceptionListener's CRITICAL-vs-WARNING split.
      */
     private function resolveFailureLevel(\Throwable $exception): string
     {
         return $exception instanceof \InvalidArgumentException
+            || $exception instanceof AggregateNotFoundException
+            || $exception instanceof AggregateConflictException
             ? LogLevel::WARNING
             : LogLevel::CRITICAL;
     }

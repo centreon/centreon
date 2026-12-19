@@ -23,12 +23,15 @@ declare(strict_types=1);
 
 namespace Tests\App\Shared\Infrastructure\Messenger;
 
+use App\Shared\Domain\Exception\AggregateConflictException;
+use App\Shared\Domain\Exception\AggregateNotFoundException;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
 use App\Shared\Infrastructure\Logging\Attribute\SensitivityScanner;
 use App\Shared\Infrastructure\Logging\LogPayloadNormalizer;
 use App\Shared\Infrastructure\Logging\PayloadSanitizer;
 use App\Shared\Infrastructure\Logging\SensitiveKeywordDenylist;
 use App\Shared\Infrastructure\Messenger\LoggingMiddleware;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
@@ -130,6 +133,32 @@ final class LoggingMiddlewareTest extends TestCase
         \assert(\is_array($formatted['exceptions']));
         \assert(\is_array($formatted['exceptions'][0]));
         self::assertSame(\InvalidArgumentException::class, $formatted['exceptions'][0]['type']);
+    }
+
+    /**
+     * @return iterable<string, array{\Throwable}>
+     */
+    public static function provideExpectedRefusals(): iterable
+    {
+        yield 'a missing aggregate, a 404' => [new class (['id' => [1]]) extends AggregateNotFoundException {}];
+
+        yield 'a conflict with the state of an aggregate, a 409' => [new class (['id' => [1]]) extends AggregateConflictException {}];
+    }
+
+    #[DataProvider('provideExpectedRefusals')]
+    public function testExpectedRefusalLogsWarningNotCritical(\Throwable $exception): void
+    {
+        $envelope = new Envelope(new \stdClass(), [new BusNameStamp('command.bus')]);
+
+        try {
+            $this->middleware->handle($envelope, $this->createFailingStack($exception));
+            self::fail('Expected exception was not thrown.');
+        } catch (\Throwable $caught) {
+            self::assertSame($exception, $caught);
+        }
+
+        self::assertCount(0, $this->logger->criticalMessages);
+        self::assertCount(1, $this->logger->warningMessages);
     }
 
     public function testExceptionChainCapturesAllLevels(): void
