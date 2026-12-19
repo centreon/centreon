@@ -40,7 +40,15 @@ interface Props {
  * zones, as they would take the click.
  */
 const HostGraphChart = ({
-  chart: { chartData, data, error, hasDroppedMetrics, isLoading, metrics },
+  chart: {
+    chartData,
+    data,
+    error,
+    hasDroppedMetrics,
+    isLoading,
+    metrics,
+    refetch
+  },
   display,
   onOpenTrends,
   onZoom,
@@ -121,6 +129,7 @@ const HostGraphChart = ({
           hasTimeShiftZones={false}
           isLoading={isLoading}
           onIntervalChange={zoom}
+          onRetry={refetch}
           showThresholds={display.showThresholds}
           start={period.start}
         />

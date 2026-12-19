@@ -87,7 +87,8 @@ const PerformanceChart = ({
     isLoading,
     lineInterval,
     barInterval,
-    hasLines
+    hasLines,
+    refetch
   } = useDisplayedChartData({ display, end, metricIds, start });
   const title = useChartTitle(data);
   const [chartElement, setChartElement] = useState<HTMLDivElement | null>(null);
@@ -175,6 +176,7 @@ const PerformanceChart = ({
           error={error}
           isLoading={isLoading}
           onIntervalChange={onIntervalChange}
+          onRetry={refetch}
           showThresholds={showThresholds}
           start={start}
         />

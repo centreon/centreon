@@ -29,7 +29,8 @@ import {
   type Service,
   seriesFailureMessage,
   statusFailureMessage,
-  toPerformanceData
+  toPerformanceData,
+  toStatusHistory
 } from '../../Specs/utils';
 import {
   labelBack,
@@ -605,6 +606,97 @@ describe('Host graphs', () => {
         );
       }
     );
+  });
+
+  describe('Retry', () => {
+    it('draws a graph and its status bar again on retry once they were refused', async () => {
+      const disk = listedServices[1];
+      const rateLimitMessage = 'Too many requests';
+      const tooMany = (): Response =>
+        HttpResponse.json(
+          { code: 429, message: rateLimitMessage },
+          { status: 429 }
+        );
+      // the requests of Disk are refused until the test retries them
+      let isRefusing = true;
+      initialize({ search: `?host_id=${hostId}` });
+      interceptRequest(
+        Method.GET,
+        `**${dataEndpoint}?**`,
+        ({ request }) => {
+          const metricIds = request.url.searchParams
+            .getAll('metric_id[]')
+            .map(Number);
+          if (isRefusing && metricIds.join() === metricIdsOf(disk).join()) {
+            return tooMany();
+          }
+
+          return HttpResponse.json(
+            toPerformanceData({
+              end: request.url.searchParams.get('end') ?? '',
+              metricIds,
+              services: listedServices,
+              start: request.url.searchParams.get('start') ?? ''
+            })
+          );
+        },
+        'getData'
+      );
+      interceptRequest(
+        Method.GET,
+        `**${statusHistoryEndpoint}?**`,
+        ({ request }) => {
+          const serviceIds = request.url.searchParams
+            .getAll('performance_service_id[]')
+            .map(Number);
+          if (isRefusing && serviceIds.includes(disk.performanceServiceId)) {
+            return tooMany();
+          }
+
+          return HttpResponse.json(
+            toStatusHistory({
+              end: request.url.searchParams.get('end') ?? '',
+              serviceIds,
+              services: listedServices,
+              start: request.url.searchParams.get('start') ?? ''
+            })
+          );
+        },
+        'getStatusHistory'
+      );
+
+      const card = await screen.findByRole('article', { name: disk.name });
+      const chartError = await within(card).findByRole(
+        'alert',
+        {},
+        chartTimeout
+      );
+      expect(chartError).toHaveTextContent(rateLimitMessage);
+      const statusBar = within(card).getByRole('region', { name: labelStatus });
+      expect(
+        await within(statusBar).findByText(
+          interpolate(labelStatusUnavailable, { reason: rateLimitMessage }),
+          {},
+          chartTimeout
+        )
+      ).toBeVisible();
+
+      isRefusing = false;
+      await userEvent.click(
+        within(chartError).getByRole('button', { name: labelRetry })
+      );
+      await userEvent.click(
+        within(statusBar).getByRole('button', { name: labelRetry })
+      );
+
+      await waitFor(() => {
+        expect(plotOf(graphCard(disk.name))).toBeVisible();
+      }, chartTimeout);
+      await waitFor(() => {
+        expect(within(statusBar).getByText(disk.name)).toBeInTheDocument();
+      }, chartTimeout);
+      expect(screen.queryByText(rateLimitMessage, { exact: false })).toBeNull();
+    });
   });
 
   describe('Unreadable answers', () => {

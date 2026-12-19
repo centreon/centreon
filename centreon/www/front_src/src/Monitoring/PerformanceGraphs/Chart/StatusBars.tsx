@@ -6,6 +6,7 @@ import {
   Timeline,
   useFetchQuery
 } from '@centreon/ui';
+import { Button } from '@centreon/ui/components';
 
 import { uniqBy } from 'ramda';
 import type { ComponentProps, ReactElement } from 'react';
@@ -28,6 +29,7 @@ import {
   labelCritical,
   labelMetaServices,
   labelOk,
+  labelRetry,
   labelStatus,
   labelStatusUnavailable,
   labelUnknown,
@@ -71,7 +73,7 @@ interface Props {
 /**
  * Under the chart, the hard states of each service of its metrics over the same period, one bar per service, drawn
  * by the Timeline of @centreon/ui, to relate a change of the curves to a change of state. An error is shown in place
- * of the bars, never in a snackbar.
+ * of the bars, with a "Retry" button, never in a snackbar.
  */
 const StatusBars = ({
   start,
@@ -90,7 +92,7 @@ const StatusBars = ({
     ({ performanceServiceId }) => performanceServiceId
   );
 
-  const { data, error } = useFetchQuery<{
+  const { data, error, isFetching, refetch } = useFetchQuery<{
     services: Array<ServiceStatusHistory>;
   }>({
     baseEndpoint: performanceBaseEndpoint,
@@ -127,14 +129,26 @@ const StatusBars = ({
       <Typography className="font-medium" variant="body2">
         {t(labelStatus)}
       </Typography>
-      {error && (
-        <Typography color="text.secondary" variant="body2">
-          {t(labelStatusUnavailable, {
-            // React escapes the text: i18next escaping it too would show entities in the message of the API
-            interpolation: { escapeValue: false },
-            reason: toShownError(error, t(labelUnreadableAnswer))
-          })}
-        </Typography>
+      {/* hidden while the bars are asked for again */}
+      {error && !isFetching && (
+        <div className="flex items-center gap-2">
+          <Typography color="text.secondary" variant="body2">
+            {t(labelStatusUnavailable, {
+              // React escapes the text: i18next escaping it too would show entities in the message of the API
+              interpolation: { escapeValue: false },
+              reason: toShownError(error, t(labelUnreadableAnswer))
+            })}
+          </Typography>
+          <Button
+            onClick={(): void => {
+              refetch();
+            }}
+            size="small"
+            variant="ghost"
+          >
+            {t(labelRetry)}
+          </Button>
+        </div>
       )}
       <div className="flex max-h-[200px] flex-col gap-1 overflow-y-auto">
         {/* the bars of another period would be drawn under this one */}

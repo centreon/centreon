@@ -38,6 +38,8 @@ interface ChartData {
   isLoading: boolean;
   /** The metrics the API no longer draws for the user: deleted, or no longer granted. */
   missingMetricIds: Array<number>;
+  /** Asks for the series again if their request failed, for a "Retry" button. */
+  refetch: () => void;
 }
 
 /**
@@ -53,8 +55,8 @@ const useChartData = ({
   const { t } = useTranslation();
   const canDraw = metricIds.length > 0 && Boolean(start) && Boolean(end);
 
-  const { data, error, isLoading, isFetching } = useFetchQuery<PerformanceData>(
-    {
+  const { data, error, isLoading, isFetching, refetch } =
+    useFetchQuery<PerformanceData>({
       baseEndpoint: performanceBaseEndpoint,
       decoder: performanceDataDecoder,
       getEndpoint: () =>
@@ -70,8 +72,7 @@ const useChartData = ({
         enabled: canDraw,
         placeholderData: (previous) => previous
       }
-    }
-  );
+    });
 
   const missingMetricIds =
     error && isApiError(error) ? getMissingMetricIds(error.message) : [];
@@ -87,7 +88,13 @@ const useChartData = ({
     data: canDraw && !error ? data : undefined,
     error: isFetching ? undefined : shownError,
     isLoading: canDraw && (isFetching || (!error && (isLoading || !data))),
-    missingMetricIds: canDraw ? missingMetricIds : []
+    missingMetricIds: canDraw ? missingMetricIds : [],
+    refetch: (): void => {
+      // a disabled query would be sent anyway, with no metric or period
+      if (canDraw && error) {
+        refetch();
+      }
+    }
   };
 };
 

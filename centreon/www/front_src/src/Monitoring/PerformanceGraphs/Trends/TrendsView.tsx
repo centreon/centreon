@@ -68,7 +68,7 @@ const TrendChart = ({
   const metricIds = useMemo(() => metrics.map(({ id }) => id), [metrics]);
   const [chartElement, setChartElement] = useState<HTMLDivElement | null>(null);
   const plotInsets = usePlotInsets(chartElement);
-  const { chartData, data, error, isLoading } = useDisplayedChartData({
+  const { chartData, data, error, isLoading, refetch } = useDisplayedChartData({
     display,
     end,
     metricIds,
@@ -96,6 +96,7 @@ const TrendChart = ({
           end={end}
           error={error}
           isLoading={isLoading}
+          onRetry={refetch}
           showThresholds={display.showThresholds}
           start={start}
         />

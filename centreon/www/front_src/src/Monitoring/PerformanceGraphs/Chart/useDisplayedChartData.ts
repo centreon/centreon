@@ -49,6 +49,8 @@ interface DisplayedChartData {
   isLoading: boolean;
   /** The interval of the lines and areas; 'auto' draws them as stored. */
   lineInterval: SamplingInterval;
+  /** Asks again for the series whose request failed, for a "Retry" button. */
+  refetch: () => void;
 }
 
 /**
@@ -165,7 +167,11 @@ const useDisplayedChartData = ({
     error: lines.error ?? bars.error,
     hasLines: lineIds.length > 0,
     isLoading: lines.isLoading || bars.isLoading,
-    lineInterval
+    lineInterval,
+    refetch: (): void => {
+      lines.refetch();
+      bars.refetch();
+    }
   };
 };
 

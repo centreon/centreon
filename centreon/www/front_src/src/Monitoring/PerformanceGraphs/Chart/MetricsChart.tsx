@@ -1,6 +1,7 @@
 import { Alert, AlertTitle } from '@mui/material';
 
 import { LineChart, type LineChartData } from '@centreon/ui';
+import { Button } from '@centreon/ui/components';
 
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
@@ -17,6 +18,7 @@ import type { PerformanceData } from '../models';
 import {
   labelChartUnavailable,
   labelCritical,
+  labelRetry,
   labelWarning
 } from '../translatedLabels';
 import ChartScope from './ChartScope';
@@ -50,6 +52,8 @@ interface Props {
    * Dragging over the chart zooms, the side zones shift the period: both call this. Without it, neither is enabled.
    */
   onIntervalChange?: (interval: ChartInterval) => void;
+  /** Asks for the series again: with it, the error shown in place of the chart has a "Retry" button. */
+  onRetry?: () => void;
   showThresholds: boolean;
   start: string;
 }
@@ -71,7 +75,8 @@ const MetricsChart = ({
   hasTimeShiftZones = true,
   isLoading,
   showThresholds,
-  onIntervalChange
+  onIntervalChange,
+  onRetry
 }: Props): JSX.Element => {
   const { t } = useTranslation();
   const [seriesMenu, setSeriesMenu] = useState<{
@@ -122,7 +127,17 @@ const MetricsChart = ({
   if (error && !isLoading) {
     return (
       <div className="flex h-full items-center justify-center p-6">
-        <Alert className="max-w-[640px]" severity="error">
+        <Alert
+          action={
+            onRetry && (
+              <Button onClick={onRetry} size="small" variant="ghost">
+                {t(labelRetry)}
+              </Button>
+            )
+          }
+          className="max-w-[640px]"
+          severity="error"
+        >
           <AlertTitle>{t(labelChartUnavailable)}</AlertTitle>
           {error}
         </Alert>

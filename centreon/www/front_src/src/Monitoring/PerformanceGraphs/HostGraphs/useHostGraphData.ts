@@ -18,6 +18,8 @@ export interface HostGraphData {
   isLoading: boolean;
   /** The metrics drawn: those of the graph the API still serves. */
   metrics: Array<PerformanceMetric>;
+  /** Asks again for the series whose request failed. */
+  refetch: () => void;
 }
 
 /** The series of one graph of the host over the period it shows; nothing is asked for before it has one. */
@@ -32,7 +34,7 @@ const useHostGraphData = ({
 }): HostGraphData => {
   const { drop, hasDropped, metrics } = useDroppedMetrics(graph.metrics);
   const metricIds = useMemo(() => metrics.map(({ id }) => id), [metrics]);
-  const { chartData, data, error, isLoading } = useDisplayedChartData({
+  const { chartData, data, error, isLoading, refetch } = useDisplayedChartData({
     display,
     end: period?.end,
     metricIds,
@@ -47,7 +49,8 @@ const useHostGraphData = ({
     error,
     hasDroppedMetrics: hasDropped,
     isLoading,
-    metrics
+    metrics,
+    refetch
   };
 };
 
