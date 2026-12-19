@@ -21622,3 +21622,35 @@ msgstr "Standard"
 #: unknown
 msgid "it's required"
 msgstr "es ist erforderlich"
+
+#: centreon/www/install/front_translate.php
+msgid "Something went wrong"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "An unexpected error prevented this page from being displayed."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Reload the page"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Go to the home page"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Technical details"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Copy the error details"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Error details copied"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Failed to copy the error details"
+msgstr ""
