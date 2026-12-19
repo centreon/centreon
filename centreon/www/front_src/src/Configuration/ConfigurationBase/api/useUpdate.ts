@@ -27,6 +27,8 @@ const useUpdate = (): UseUpdateProps => {
   const { mutateAsync } = useMutationQuery({
     baseEndpoint: writeBaseEndpoint,
     getEndpoint,
+    // The form reports those on its fields.
+    httpCodesBypassErrorSnackbar: configuration?.api?.fieldErrorStatuses,
     method: method || Method.PUT,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['listResources'] });

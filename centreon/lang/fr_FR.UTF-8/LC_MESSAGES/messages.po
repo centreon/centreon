@@ -1499,6 +1499,10 @@ msgstr "Appliquer la période"
 msgid "Apply resource access rules to the host group"
 msgstr "Appliquer des règle d'accès aux ressources au groupe d'hôtes"
 
+#: centreon/www/install/front_translate.php
+msgid "Apply resource access rules to the service group"
+msgstr "Appliquer des règles d'accès aux ressources au groupe de services"
+
 #: centreon/www/install/smarty_translate.php
 msgid "Applying database migrations"
 msgstr "Application des migrations de base de données"
@@ -10055,6 +10059,10 @@ msgstr "Contacts liés"
 #: centreon/www/include/configuration/configNagios/formNagios.php
 msgid "Linked poller"
 msgstr "Collecteur lié"
+
+#: centreon/www/install/front_translate.php
+msgid "Linked host services"
+msgstr "Services d'hôtes liés"
 
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 #: centreon/www/install/front_translate.php
