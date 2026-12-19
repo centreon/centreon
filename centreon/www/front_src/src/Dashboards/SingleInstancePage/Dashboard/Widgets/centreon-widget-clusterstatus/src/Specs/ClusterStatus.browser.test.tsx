@@ -458,6 +458,84 @@ describe('Cluster status widget', () => {
     });
   });
 
+  describe('tooltip details', () => {
+    const busyHost = {
+      ...linuxGroup.hosts[1],
+      is_in_downtime: true,
+      name: 'busy-01',
+      problems: [
+        {
+          is_acknowledged: false,
+          is_in_downtime: false,
+          name: 'Disk /var',
+          status: 'critical'
+        }
+      ],
+      services: {
+        ...linuxGroup.hosts[1].services,
+        critical: { handled: 0, unhandled: 3 },
+        total: 42
+      }
+    };
+
+    it('tells how many more services are in problem than listed, and the host downtime', async () => {
+      initialize({
+        response: healthResponse([{ ...linuxGroup, hosts: [busyHost] }])
+      });
+
+      await userEvent.hover(getSquare(await findCluster('Linux'), 'busy-01'));
+
+      const tooltip = await screen.findByRole('tooltip');
+      expect(within(tooltip).getByText('And 2 more')).toBeVisible();
+      expect(
+        within(within(tooltip).getByRole('banner')).getByRole('img', {
+          name: 'In downtime'
+        })
+      ).toBeVisible();
+    });
+
+    it('does not offer to open Resources Status in the preview', async () => {
+      initialize({ isFromPreview: true });
+
+      await userEvent.hover(
+        within(await findCluster('Linux')).getByRole('img', { name: /^db-01:/ })
+      );
+
+      expect(await screen.findByRole('tooltip')).toBeVisible();
+      expect(
+        screen.queryByText('Click to open in Resources Status')
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('names', () => {
+    it('shows special characters in the names as they are, without escaping them twice', async () => {
+      const name = 'R&D <eu>';
+      initialize({
+        resources: selectedHostGroups([{ id: 3, name }]),
+        response: healthResponse([
+          {
+            ...linuxGroup,
+            hosts: [{ ...linuxGroup.hosts[0], name: `${name} "web"` }],
+            name
+          }
+        ])
+      });
+
+      const cluster = await findCluster(name);
+
+      expect(within(cluster).getByText(name)).toBeVisible();
+      expect(
+        within(cluster).getByRole('link', { name: `${name} "web": Critical` })
+      ).toBeVisible();
+      expect(
+        within(cluster).getByRole('link', {
+          name: `Show the 5 other hosts of ${name} in Resources Status`
+        })
+      ).toBeVisible();
+    });
+  });
+
   describe('public page', () => {
     const publicWidgetPath =
       '**/it-edition-extensions/monitoring/dashboards/playlists/abc123/dashboards/1/widgets/cluster-widget';
