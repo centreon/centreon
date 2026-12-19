@@ -1,0 +1,239 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace Tests\App\Security\Infrastructure\ApiPlatform\State\Session;
+
+use Doctrine\DBAL\Connection;
+use Tests\App\Security\Infrastructure\ApiPlatform\SessionsApiTestTrait;
+use Tests\App\Shared\ApiTestCase;
+
+/**
+ * @phpstan-type MemberTypeAlias = array{
+ *     user: array{id: int, name: string, is_admin: bool},
+ *     ip_address: ?string,
+ *     last_request: ?string,
+ *     position: ?array<string, string>,
+ *     ldap: ?array<string, ?string>,
+ * }
+ */
+final class ListSessionsProviderTest extends ApiTestCase
+{
+    use SessionsApiTestTrait;
+
+    // Administration > Parameters > Centreon UI, a legacy page
+    private const LEGACY_PAGE = 50110;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        /** @var Connection $connection */
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
+        $this->connection = $connection;
+    }
+
+    public function testItRefusesAnAnonymousRequest(): void
+    {
+        $this->requestAs(null, 'GET', self::ENDPOINT);
+
+        self::assertResponseStatusCodeSame(401);
+    }
+
+    public function testItRefusesAUserWithoutTheSessionsPage(): void
+    {
+        $userId = $this->createContact('no-menu-user');
+
+        $this->requestAs($this->createWebSession($userId), 'GET', self::ENDPOINT);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertJsonContains(['message' => 'You are not allowed to list the sessions']);
+    }
+
+    public function testItRefusesAnApiTokenEvenOfAnAdministrator(): void
+    {
+        $this->createApiUser($this->connection, 'token-admin', admin: true);
+        $this->login('token-admin');
+
+        $this->request('GET', self::ENDPOINT);
+
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testItRefusesAnApiTokenSentWithASessionCookie(): void
+    {
+        $adminId = $this->createContact('cookie-and-token-admin', admin: true);
+        $sessionId = $this->createWebSession($adminId);
+
+        $this->requestAs($sessionId, 'GET', self::ENDPOINT, ['X-AUTH-TOKEN' => $this->createApiToken($adminId)]);
+
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testItListsEverySessionToAUserWithThePageInReadOnlyMode(): void
+    {
+        $readerId = $this->createContact('b-reader');
+        $this->grantSessionsPage($readerId, self::ACL_ACCESS_READ_ONLY);
+        $readerSession = $this->createWebSession($readerId, ipAddress: '192.0.2.10', lastReload: 1_700_000_100);
+        $ldapId = $this->createContact('a-ldap-user', authType: 'ldap', ldapLastSync: 1_690_000_000);
+        $this->createWebSession($ldapId, ipAddress: '192.0.2.20', lastReload: 1_700_000_200);
+        $this->createWebSession($ldapId, ipAddress: '192.0.2.21', lastReload: null);
+        // two users of the same name: the administrator after the other one
+        $adminId = $this->createContact('c-namesake', admin: true);
+        $namesakeId = $this->createContact('c-namesake');
+        $this->createWebSession($adminId, ipAddress: '192.0.2.30');
+        $this->createWebSession($namesakeId, ipAddress: '192.0.2.31');
+
+        $members = $this->members($this->requestAs($readerSession, 'GET', self::ENDPOINT)->toArray());
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            [
+                [$ldapId, 'a-ldap-user', false, '192.0.2.20', '2023-11-14T22:16:40+00:00'],
+                [$ldapId, 'a-ldap-user', false, '192.0.2.21', null],
+                [$readerId, 'b-reader', false, '192.0.2.10', '2023-11-14T22:15:00+00:00'],
+                [$namesakeId, 'c-namesake', false, '192.0.2.31', '2023-11-14T22:13:20+00:00'],
+                [$adminId, 'c-namesake', true, '192.0.2.30', '2023-11-14T22:13:20+00:00'],
+            ],
+            array_map(
+                static fn (array $member): array => [
+                    $member['user']['id'],
+                    $member['user']['name'],
+                    $member['user']['is_admin'],
+                    $member['ip_address'],
+                    $member['last_request'],
+                ],
+                $members,
+            ),
+        );
+        // the LDAP details go with the synchronization, which only administrators request
+        foreach ($members as $member) {
+            self::assertNull($member['ldap']);
+        }
+    }
+
+    public function testItListsTheSessionsToAUserWithThePageInReadAndWriteMode(): void
+    {
+        $editorId = $this->createContact('editor');
+        $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
+
+        $members = $this->members($this->requestAs($this->createWebSession($editorId), 'GET', self::ENDPOINT)->toArray());
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([$editorId], array_map(static fn (array $member): int => $member['user']['id'], $members));
+        self::assertNull($members[0]['ldap']);
+    }
+
+    public function testItGivesAnAdministratorTheLdapDetails(): void
+    {
+        $adminId = $this->createContact('ldap-admin', admin: true);
+        $adminSession = $this->createWebSession($adminId);
+        $syncedId = $this->createContact('ldap-synced', authType: 'ldap', ldapLastSync: 1_690_000_000);
+        $neverSyncedId = $this->createContact('ldap-never-synced', authType: 'ldap');
+        $this->createWebSession($syncedId);
+        $this->createWebSession($neverSyncedId);
+
+        $members = $this->membersByUser($this->requestAs($adminSession, 'GET', self::ENDPOINT)->toArray());
+
+        self::assertResponseIsSuccessful();
+        self::assertNull($members[$adminId]['ldap']);
+        self::assertSame(['@type' => 'SessionLdapOutput', 'last_synchronization' => '2023-07-22T04:26:40+00:00'], $members[$syncedId]['ldap']);
+        self::assertSame(['@type' => 'SessionLdapOutput', 'last_synchronization' => null], $members[$neverSyncedId]['ldap']);
+    }
+
+    public function testItLinksThePositionToItsPage(): void
+    {
+        $adminId = $this->createContact('position-admin', admin: true);
+        $adminSession = $this->createWebSession($adminId, currentPage: self::LEGACY_PAGE);
+        $reactPage = $this->connection->fetchAssociative(
+            "SELECT topology_page, topology_name, topology_url FROM topology WHERE is_react = '1' AND topology_page IS NOT NULL ORDER BY topology_page LIMIT 1",
+        );
+        \assert(is_array($reactPage));
+        $reactUserId = $this->createContact('react-page-user');
+        \assert(is_numeric($reactPage['topology_page']));
+        $this->createWebSession($reactUserId, currentPage: (int) $reactPage['topology_page']);
+        $optionsUserId = $this->createContact('options-page-user');
+        $this->connection->update('topology', ['topology_url_opt' => '&o=c'], ['topology_page' => self::LEGACY_PAGE + 1]);
+        $this->createWebSession($optionsUserId, currentPage: self::LEGACY_PAGE + 1);
+        $lostUserId = $this->createContact('lost-user');
+        $this->createWebSession($lostUserId, currentPage: 99_999);
+        $legacyPage = $this->connection->fetchAssociative('SELECT topology_name, topology_url_opt FROM topology WHERE topology_page = :page', ['page' => self::LEGACY_PAGE]);
+        \assert(is_array($legacyPage) && is_string($legacyPage['topology_url_opt']));
+        $optionsName = $this->connection->fetchOne('SELECT topology_name FROM topology WHERE topology_page = :page', ['page' => self::LEGACY_PAGE + 1]);
+
+        $members = $this->membersByUser($this->requestAs($adminSession, 'GET', self::ENDPOINT)->toArray());
+
+        self::assertResponseIsSuccessful();
+        // the legacy page opens with its URL options, as from the menu
+        self::assertSame(
+            ['@type' => 'SessionPositionOutput', 'name' => $legacyPage['topology_name'], 'url' => '/main.php?p=' . self::LEGACY_PAGE . $legacyPage['topology_url_opt']],
+            $members[$adminId]['position'],
+        );
+        self::assertSame(['@type' => 'SessionPositionOutput', 'name' => $optionsName, 'url' => '/main.php?p=' . (self::LEGACY_PAGE + 1) . '&o=c'], $members[$optionsUserId]['position']);
+        self::assertSame(['@type' => 'SessionPositionOutput', 'name' => $reactPage['topology_name'], 'url' => $reactPage['topology_url']], $members[$reactUserId]['position']);
+        self::assertNull($members[$lostUserId]['position']);
+    }
+
+    public function testItNeverSendsASessionIdOrAToken(): void
+    {
+        $adminId = $this->createContact('secret-admin', admin: true);
+        $sessionId = $this->createWebSession($adminId, withRefreshToken: true);
+        $apiToken = $this->createApiToken($adminId);
+
+        $body = $this->requestAs($sessionId, 'GET', self::ENDPOINT)->getContent();
+
+        self::assertResponseIsSuccessful();
+        self::assertStringNotContainsString($sessionId, $body);
+        self::assertStringNotContainsString($apiToken, $body);
+        self::assertStringNotContainsString('session_id', $body);
+        self::assertStringNotContainsString('token', $body);
+    }
+
+    /**
+     * @param array<array-key, mixed> $body
+     *
+     * @return list<MemberTypeAlias>
+     */
+    private function members(array $body): array
+    {
+        $members = $body['member'] ?? null;
+        \assert(is_array($members));
+
+        /** @var list<MemberTypeAlias> $members */
+        return $members;
+    }
+
+    /**
+     * @param array<array-key, mixed> $body
+     *
+     * @return array<int, MemberTypeAlias>
+     */
+    private function membersByUser(array $body): array
+    {
+        $byUser = [];
+        foreach ($this->members($body) as $member) {
+            $byUser[$member['user']['id']] = $member;
+        }
+
+        return $byUser;
+    }
+}

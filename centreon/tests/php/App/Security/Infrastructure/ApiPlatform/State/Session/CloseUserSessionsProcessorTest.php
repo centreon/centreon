@@ -1,0 +1,191 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace Tests\App\Security\Infrastructure\ApiPlatform\State\Session;
+
+use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\App\Security\Infrastructure\ApiPlatform\SessionsApiTestTrait;
+use Tests\App\Shared\ApiTestCase;
+
+final class CloseUserSessionsProcessorTest extends ApiTestCase
+{
+    use SessionsApiTestTrait;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        /** @var Connection $connection */
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
+        $this->connection = $connection;
+    }
+
+    public function testAnAdministratorLogsAUserOutOfEveryBrowser(): void
+    {
+        $adminSession = $this->createWebSession($this->createContact('kicking-admin', admin: true));
+        $targetId = $this->createContact('kicked-admin', admin: true);
+        $firstSession = $this->createWebSession($targetId);
+        $secondSession = $this->createWebSession($targetId, withRefreshToken: true);
+        $apiToken = $this->createApiToken($targetId);
+        $otherId = $this->createContact('bystander', admin: true);
+        $otherSession = $this->createWebSession($otherId);
+        $this->requestAs($firstSession, 'GET', self::ENDPOINT);
+        self::assertResponseIsSuccessful();
+
+        $this->requestAs($adminSession, 'DELETE', $this->closeSessionsUrl($targetId));
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame(0, $this->sessionCount($targetId));
+        foreach ([$firstSession, $secondSession] as $sessionId) {
+            self::assertFalse($this->isAuthenticationToken($sessionId));
+            self::assertFalse($this->isSecurityToken($sessionId));
+        }
+        self::assertSame(
+            0,
+            $this->fetchInt('SELECT COUNT(*) FROM security_authentication_tokens WHERE user_id = :id AND token_type = :type', ['id' => $targetId, 'type' => 'auto']),
+        );
+        // the session no longer authenticates the browser
+        $this->requestAs($firstSession, 'GET', self::ENDPOINT);
+        self::assertResponseStatusCodeSame(401);
+        // the API tokens of the user are not sessions, and the other users stay logged in
+        self::assertTrue($this->isAuthenticationToken($apiToken));
+        self::assertSame(1, $this->sessionCount($otherId));
+        $this->requestAs($otherSession, 'GET', self::ENDPOINT);
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testAnAdministratorMayLogThemselvesOut(): void
+    {
+        $adminId = $this->createContact('self-kicking-admin', admin: true);
+        $adminSession = $this->createWebSession($adminId);
+
+        $this->requestAs($adminSession, 'DELETE', $this->closeSessionsUrl($adminId));
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame(0, $this->sessionCount($adminId));
+    }
+
+    public function testItAcceptsAUserWithoutSession(): void
+    {
+        $adminSession = $this->createWebSession($this->createContact('idle-admin', admin: true));
+
+        $this->requestAs($adminSession, 'DELETE', $this->closeSessionsUrl($this->createContact('logged-out-user')));
+
+        self::assertResponseStatusCodeSame(204);
+    }
+
+    public function testItRefusesAUserWithThePageWhoIsNotAnAdministrator(): void
+    {
+        $editorId = $this->createContact('sessions-editor');
+        $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
+        $targetId = $this->createContact('protected-user');
+        $this->createWebSession($targetId);
+
+        $this->requestAs($this->createWebSession($editorId), 'DELETE', $this->closeSessionsUrl($targetId));
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertJsonContains(['message' => 'You are not allowed to disconnect this user']);
+        self::assertSame(1, $this->sessionCount($targetId));
+    }
+
+    public function testItRefusesAUserWithoutThePage(): void
+    {
+        $targetId = $this->createContact('protected-user');
+        $this->createWebSession($targetId);
+
+        $this->requestAs($this->createWebSession($this->createContact('stranger')), 'DELETE', $this->closeSessionsUrl($targetId));
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame(1, $this->sessionCount($targetId));
+    }
+
+    public function testItRefusesAnApiTokenEvenOfAnAdministrator(): void
+    {
+        $this->createApiUser($this->connection, 'token-admin', admin: true);
+        $this->login('token-admin');
+        $targetId = $this->createContact('protected-user');
+        $this->createWebSession($targetId);
+
+        $this->request('DELETE', $this->closeSessionsUrl($targetId));
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame(1, $this->sessionCount($targetId));
+    }
+
+    public function testItRefusesAnonymousRequests(): void
+    {
+        $targetId = $this->createContact('protected-user');
+        $this->createWebSession($targetId);
+
+        $this->requestAs(null, 'DELETE', $this->closeSessionsUrl($targetId));
+
+        self::assertResponseStatusCodeSame(401);
+        self::assertSame(1, $this->sessionCount($targetId));
+    }
+
+    public function testItAnswersNotFoundForAnUnknownUser(): void
+    {
+        $adminSession = $this->createWebSession($this->createContact('searching-admin', admin: true));
+        $unknownId = $this->unknownContactId();
+
+        $this->requestAs($adminSession, 'DELETE', $this->closeSessionsUrl($unknownId));
+
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testItRefusesANonAdministratorBeforeTellingWhetherTheUserExists(): void
+    {
+        $editorId = $this->createContact('probing-editor');
+        $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
+        $unknownId = $this->unknownContactId();
+
+        $this->requestAs($this->createWebSession($editorId), 'DELETE', $this->closeSessionsUrl($unknownId));
+
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideInvalidIds(): iterable
+    {
+        yield 'zero' => ['0'];
+
+        yield 'negative' => ['-1'];
+
+        yield 'not a number' => ['abc'];
+
+        yield 'leading zero' => ['01'];
+    }
+
+    #[DataProvider('provideInvalidIds')]
+    public function testItAnswersNotFoundForAnInvalidId(string $id): void
+    {
+        $adminSession = $this->createWebSession($this->createContact('strict-admin', admin: true));
+
+        $this->requestAs($adminSession, 'DELETE', self::ENDPOINT . "/users/{$id}");
+
+        self::assertResponseStatusCodeSame(404);
+    }
+}

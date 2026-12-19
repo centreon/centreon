@@ -1,0 +1,97 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace Tests\App\Security\Infrastructure\ApiPlatform;
+
+use Symfony\Component\BrowserKit\Cookie;
+use Symfony\Contracts\HttpClient\ResponseInterface;
+use Tests\App\Security\Infrastructure\WebSessionFixtures;
+
+/**
+ * Sends requests as the web interface does: authenticated by the session cookie, not by an API token.
+ *
+ * Requires the using class to extend Tests\App\Shared\ApiTestCase.
+ */
+trait SessionsApiTestTrait
+{
+    use WebSessionFixtures;
+
+    // the session cookie of the test environment, see framework.session.storage_factory_id
+    private const SESSION_COOKIE = 'MOCKSESSID';
+    private const ENDPOINT = '/api/administration/sessions';
+
+    // CentreonACL access rights, see Centreon\Domain\Repository\TopologyRepository
+    private const ACL_ACCESS_READ_WRITE = 1;
+    private const ACL_ACCESS_READ_ONLY = 2;
+
+    // topology pages whose hierarchy builds ROLE_ADMINISTRATION_SESSIONS_R(W)
+    private const SESSIONS_TOPOLOGY_PAGES = [5, 504];
+
+    /**
+     * @param array<string, string> $headers
+     */
+    private function requestAs(?string $sessionId, string $method, string $url, array $headers = []): ResponseInterface
+    {
+        $cookieJar = self::getClient()?->getCookieJar();
+        \assert($cookieJar !== null);
+        $cookieJar->clear();
+        if ($sessionId !== null) {
+            // the jar fills the request cookies, the header tells SessionAuthenticator a cookie was sent
+            $cookieJar->set(new Cookie(self::SESSION_COOKIE, $sessionId));
+            $headers['Cookie'] = self::SESSION_COOKIE . '=' . $sessionId;
+        }
+
+        return $this->request($method, $url, ['headers' => $headers]);
+    }
+
+    private function grantSessionsPage(int $contactId, int $accessRight = self::ACL_ACCESS_READ_ONLY): void
+    {
+        $name = "sessions-{$contactId}";
+        $this->connection->insert('acl_groups', ['acl_group_name' => $name, 'acl_group_alias' => $name, 'acl_group_activate' => '1']);
+        $aclGroupId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('acl_group_contacts_relations', ['acl_group_id' => $aclGroupId, 'contact_contact_id' => $contactId]);
+        $this->connection->insert('acl_topology', ['acl_topo_name' => $name, 'acl_topo_alias' => $name, 'acl_topo_activate' => '1']);
+
+        $aclTopologyId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('acl_group_topology_relations', ['acl_group_id' => $aclGroupId, 'acl_topology_id' => $aclTopologyId]);
+        foreach (self::SESSIONS_TOPOLOGY_PAGES as $page) {
+            $topologyId = $this->connection->fetchOne('SELECT topology_id FROM topology WHERE topology_page = :page', ['page' => $page]);
+            \assert(is_numeric($topologyId));
+            $this->connection->insert('acl_topology_relations', [
+                'topology_topology_id' => (int) $topologyId,
+                'acl_topo_id' => $aclTopologyId,
+                'access_right' => $accessRight,
+            ]);
+        }
+    }
+
+    private function closeSessionsUrl(int $contactId): string
+    {
+        return self::ENDPOINT . "/users/{$contactId}";
+    }
+
+    private function ldapSynchronizationUrl(int $contactId): string
+    {
+        return self::ENDPOINT . "/users/{$contactId}/ldap_synchronization";
+    }
+}
