@@ -1141,6 +1141,28 @@ describe('Host graphs', () => {
       }, chartTimeout);
     });
 
+    it('gives the export button of each graph an id of its own', async () => {
+      initialize({ search: `?host_id=${hostId}` });
+      await waitFor(() => {
+        expect(graphCards()).toHaveLength(listedServices.length);
+      });
+
+      const ids = listedServices.map(
+        ({ name }) => exportButtonOf(graphCard(name)).id
+      );
+      expect(new Set(ids).size).toBe(listedServices.length);
+      ids.forEach((id) => {
+        expect(document.querySelectorAll(`[id="${id}"]`)).toHaveLength(1);
+      });
+      listedServices.forEach(({ name, performanceServiceId }) => {
+        expect(
+          within(graphCard(name)).getByTestId(
+            `export-csv-${performanceServiceId}`
+          )
+        ).toBe(exportButtonOf(graphCard(name)));
+      });
+    });
+
     it('cannot export a graph that could not be drawn', async () => {
       initialize({
         failingMetricIds: metricIdsOf(listedServices[1]),

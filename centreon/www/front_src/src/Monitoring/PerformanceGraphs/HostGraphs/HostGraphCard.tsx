@@ -109,9 +109,12 @@ const HostGraphCard = ({
             {graph.serviceName}
           </span>
         </Link>
+        {/* otherwise IconButton derives its id and test id from its label, the same on every card */}
         <IconButton
           ariaLabel={t(labelExportToCsv)}
+          dataTestid={`export-csv-${graph.performanceServiceId}`}
           disabled={!canExport}
+          id={`export-csv-${graph.performanceServiceId}`}
           onClick={exportCsv}
           size="small"
           title={t(labelExportToCsv)}
