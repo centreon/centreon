@@ -1,8 +1,10 @@
-import { waitForRequest } from '@test-setup/api';
-import { screen, within } from '@testing-library/react';
+import { interceptRequest, Method, waitForRequest } from '@test-setup/api';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, HttpResponse, type JsonBodyType } from 'msw';
 
 import { labelPreviewRemainsEmpty } from '../../../translatedLabels';
+import { hostGroupHealthEndpoint } from '../api/endpoints';
 import {
   labelClusterStatusError,
   labelNoHostGroupAvailable,
@@ -16,6 +18,33 @@ import {
   linuxGroup,
   selectedHostGroups
 } from './utils';
+
+const failure = { code: 500, message: 'Boom' };
+
+// Answers the requests in turn, the last answer for any later request.
+const respondInTurn = (
+  answers: Array<{ body: unknown; delay?: number; status?: number }>
+): void => {
+  let call = 0;
+
+  interceptRequest(
+    Method.GET,
+    `**${hostGroupHealthEndpoint}`,
+    async () => {
+      const answer = answers[Math.min(call, answers.length - 1)];
+      call += 1;
+
+      if (answer.delay) {
+        await delay(answer.delay);
+      }
+
+      return HttpResponse.json(answer.body as JsonBodyType, {
+        status: answer.status ?? 200
+      });
+    },
+    'getHostGroupHealth'
+  );
+};
 
 const findCluster = async (name: string): Promise<HTMLElement> =>
   screen.findByRole('region', { name });
@@ -72,6 +101,74 @@ describe('Cluster status widget', () => {
     });
   });
 
+  describe('failed loads', () => {
+    it('keeps the clusters when a refresh fails, marked stale with the time of the last load', async () => {
+      respondInTurn([
+        { body: healthResponse() },
+        { body: failure, status: 500 }
+      ]);
+      const { update } = initialize({ isMocked: false });
+
+      await findCluster('Linux');
+      update({ refreshCount: 1 });
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(
+        /^The cluster status could not be refreshed\. Last loaded at \d{1,2}:\d{2}( [AP]M)?\.$/
+      );
+      const linux = await findCluster('Linux');
+      expect(linux).toBeVisible();
+      expect(linux.closest('[data-stale="true"]')).toHaveClass('opacity-60');
+      expect(
+        screen.queryByText(labelClusterStatusError)
+      ).not.toBeInTheDocument();
+    });
+
+    it('tells a failed load apart from host groups not available when the selection changes', async () => {
+      respondInTurn([
+        { body: healthResponse() },
+        { body: failure, status: 500 }
+      ]);
+      const { update } = initialize({ isMocked: false });
+
+      await findCluster('Linux');
+      update({ resources: selectedHostGroups([{ id: 7, name: 'Windows' }]) });
+
+      expect(await screen.findByText(labelClusterStatusError)).toBeVisible();
+      expect(
+        screen.queryByRole('region', { name: 'Linux' })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(labelNoHostGroupAvailable)
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(/not available to you/)
+      ).not.toBeInTheDocument();
+    });
+
+    it('shows the skeleton rather than the clusters of other options until they are read', async () => {
+      respondInTurn([
+        { body: healthResponse() },
+        { body: healthResponse(), delay: 500 }
+      ]);
+      const { update } = initialize({ isMocked: false });
+
+      await findCluster('Linux');
+      update({ panelOptions: { ignoreHandledProblems: false } });
+
+      expect(await screen.findByTestId('cluster-status-loading')).toBeVisible();
+      expect(
+        screen.queryByRole('region', { name: 'Linux' })
+      ).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId('cluster-status-loading')
+        ).not.toBeInTheDocument();
+      });
+      expect(await findCluster('Linux')).toBeVisible();
+    });
+  });
+
   describe('clusters', () => {
     it('shows each host group in its own outlined block, with its state and summary', async () => {
       initialize();
@@ -125,7 +222,9 @@ describe('Cluster status widget', () => {
       });
 
       expect(
-        await screen.findByText('Host groups not available to you: 1')
+        await screen.findByText(
+          'Host groups no longer existing or not available to you: 1'
+        )
       ).toBeVisible();
       expect(screen.queryByText(/Hidden group/)).not.toBeInTheDocument();
     });

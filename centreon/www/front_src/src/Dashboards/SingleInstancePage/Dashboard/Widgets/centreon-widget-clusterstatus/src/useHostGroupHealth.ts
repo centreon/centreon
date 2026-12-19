@@ -1,5 +1,8 @@
 import { useFetchQuery, useRefreshInterval } from '@centreon/ui';
 
+import { equals } from 'ramda';
+import { useState } from 'react';
+
 import type { GlobalRefreshInterval } from '../../models';
 import { hostGroupHealthListDecoder } from './api/decoders';
 import {
@@ -20,8 +23,16 @@ interface UseHostGroupHealthProps {
 
 interface UseHostGroupHealthState {
   hasError: boolean;
+  // Undefined until a response answers the current host groups and options.
   hostGroups?: Array<HostGroupHealth>;
   isLoading: boolean;
+  lastLoadedAt?: Date;
+}
+
+interface LastSuccess {
+  data: Array<HostGroupHealth>;
+  loadedAt: Date;
+  request: [Array<number>, boolean];
 }
 
 export const useHostGroupHealth = ({
@@ -39,7 +50,9 @@ export const useHostGroupHealth = ({
     refreshIntervalCustom: panelOptions.refreshIntervalCustom
   });
 
-  const { data, error, isLoading } = useFetchQuery<Array<HostGroupHealth>>({
+  const { data, error, isLoading, isSuccess, dataUpdatedAt } = useFetchQuery<
+    Array<HostGroupHealth>
+  >({
     baseEndpoint: hostGroupHealthBaseEndpoint,
     decoder: hostGroupHealthListDecoder,
     getEndpoint: () =>
@@ -59,9 +72,32 @@ export const useHostGroupHealth = ({
     useLongCache: true
   });
 
+  // useFetchQuery keeps the last data of any request, and resolves an error
+  // as data: remember which request the data answers.
+  const [lastSuccess, setLastSuccess] = useState<LastSuccess | undefined>();
+  const request: [Array<number>, boolean] = [
+    hostGroupIds,
+    ignoreHandledProblems
+  ];
+  const hasError = error !== null;
+  const success =
+    isSuccess &&
+    !hasError &&
+    data !== undefined &&
+    (lastSuccess?.data !== data || !equals(lastSuccess.request, request))
+      ? { data, loadedAt: new Date(dataUpdatedAt), request }
+      : lastSuccess;
+
+  if (success !== lastSuccess) {
+    setLastSuccess(success);
+  }
+
+  const answer = equals(success?.request, request) ? success : undefined;
+
   return {
-    hasError: error !== null,
-    hostGroups: data,
-    isLoading
+    hasError,
+    hostGroups: answer?.data,
+    isLoading,
+    lastLoadedAt: answer?.loadedAt
   };
 };

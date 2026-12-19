@@ -3,9 +3,10 @@ import { isOnPublicPageAtom } from '@centreon/ui-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { interceptAPIRequest, Method } from '@test-setup/api';
 import { render } from '@test-setup/render';
-import type { RenderResult } from '@testing-library/react';
+import { act, type RenderResult } from '@testing-library/react';
 import i18next from 'i18next';
 import { createStore, Provider } from 'jotai';
+import { type ReactElement, useState } from 'react';
 import { initReactI18next } from 'react-i18next';
 import { BrowserRouter as Router } from 'react-router';
 
@@ -14,14 +15,25 @@ import Widget from '../index';
 import type { PanelOptions } from '../models';
 import { healthResponse, selectedHostGroups } from './utils';
 
-interface Props {
-  delay?: number;
+interface WidgetSetup {
   isFromPreview?: boolean;
-  isOnPublicPage?: boolean;
   panelOptions?: Partial<PanelOptions>;
+  refreshCount?: number;
   resources?: ReturnType<typeof selectedHostGroups>;
+}
+
+interface Props extends WidgetSetup {
+  delay?: number;
+  isOnPublicPage?: boolean;
+  // Whether to answer the requests: false when the test intercepts them.
+  isMocked?: boolean;
   response?: unknown;
   statusCode?: number;
+}
+
+interface InitializeResult extends RenderResult {
+  // Renders the widget again with other props, as the dashboard does.
+  update: (setup: WidgetSetup) => void;
 }
 
 const defaultResources = selectedHostGroups([
@@ -33,31 +45,35 @@ const initialize = ({
   delay,
   isFromPreview = false,
   isOnPublicPage = false,
+  isMocked = true,
   panelOptions = {},
+  refreshCount = 0,
   resources = defaultResources,
   response = healthResponse(),
   statusCode = 200
-}: Props = {}): RenderResult => {
+}: Props = {}): InitializeResult => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
   const store = createStore();
   store.set(isOnPublicPageAtom, isOnPublicPage);
 
-  interceptAPIRequest({
-    alias: 'getHostGroupHealth',
-    delay,
-    method: Method.GET,
-    path: `**${hostGroupHealthEndpoint}`,
-    response,
-    statusCode
-  });
+  if (isMocked) {
+    interceptAPIRequest({
+      alias: 'getHostGroupHealth',
+      delay,
+      method: Method.GET,
+      path: `**${hostGroupHealthEndpoint}`,
+      response,
+      statusCode
+    });
+  }
 
   // A client of its own, so no cache leaks from one test to the next.
   const queryClient = new QueryClient({
     defaultOptions: { queries: { gcTime: 0, retry: false } }
   });
 
-  return render(
+  const widget = (setup: WidgetSetup): ReactElement => (
     <Router>
       <QueryClientProvider client={queryClient}>
         <Provider store={store}>
@@ -67,11 +83,14 @@ const initialize = ({
               globalRefreshInterval={{ interval: null, type: 'manual' }}
               hasDescription={false}
               id="cluster-widget"
-              isFromPreview={isFromPreview}
+              isFromPreview={setup.isFromPreview}
               isInViewport
-              panelData={{ resources }}
-              panelOptions={{ refreshInterval: 'manual', ...panelOptions }}
-              refreshCount={0}
+              panelData={{ resources: setup.resources ?? defaultResources }}
+              panelOptions={{
+                refreshInterval: 'manual',
+                ...setup.panelOptions
+              }}
+              refreshCount={setup.refreshCount ?? 0}
               widgetPrefixQuery="cluster"
             />
           </div>
@@ -79,6 +98,28 @@ const initialize = ({
       </QueryClientProvider>
     </Router>
   );
+
+  const initial = { isFromPreview, panelOptions, refreshCount, resources };
+  let setSetup: (setup: WidgetSetup) => void = () => undefined;
+
+  // Holds the props, so that an update renders the same tree again.
+  const Harness = (): ReactElement => {
+    const [setup, setState] = useState<WidgetSetup>(initial);
+    setSetup = setState;
+
+    return widget(setup);
+  };
+
+  const result = render(<Harness />);
+
+  return {
+    ...result,
+    update: (setup: WidgetSetup): void => {
+      act(() => {
+        setSetup({ ...initial, ...setup });
+      });
+    }
+  };
 };
 
 export default initialize;

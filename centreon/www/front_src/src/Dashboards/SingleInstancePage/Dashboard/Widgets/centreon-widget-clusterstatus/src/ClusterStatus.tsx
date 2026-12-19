@@ -1,5 +1,6 @@
 import { Typography } from '@mui/material';
 
+import { useLocaleDateTimeFormat } from '@centreon/ui';
 import { isOnPublicPageAtom } from '@centreon/ui-context';
 
 import { useAtomValue } from 'jotai';
@@ -16,6 +17,7 @@ import type { WidgetProps } from './models';
 import { getSelectedHostGroupIds } from './selection';
 import {
   labelClusterStatusError,
+  labelClusterStatusStale,
   labelNoHostGroupAvailable,
   labelNotAvailableOnPublicPage,
   labelTooManyHostGroups,
@@ -33,6 +35,7 @@ const ClusterStatus = ({
   isFromPreview
 }: WidgetProps): ReactElement => {
   const { t } = useTranslation();
+  const { toTime } = useLocaleDateTimeFormat();
   const isOnPublicPage = useAtomValue(isOnPublicPageAtom);
 
   const selectedHostGroupIds = getSelectedHostGroupIds(panelData.resources);
@@ -43,7 +46,8 @@ const ClusterStatus = ({
   const {
     hostGroups: fetchedHostGroups,
     hasError,
-    isLoading
+    isLoading,
+    lastLoadedAt
   } = useHostGroupHealth({
     globalRefreshInterval,
     hostGroupIds,
@@ -58,12 +62,12 @@ const ClusterStatus = ({
     return <NoResourcesFound label={labelNotAvailableOnPublicPage} />;
   }
 
-  // The data of a previous selection stays until the new one is read.
+  // Only the selected host groups, whatever the response holds.
   const hostGroups = fetchedHostGroups?.filter(({ id }) =>
     hostGroupIds.includes(id)
   );
 
-  if (isNil(hostGroups)) {
+  if (isNil(hostGroups) || (hostGroups.length === 0 && hasError)) {
     return hasError ? (
       <NoResourcesFound label={labelClusterStatusError} />
     ) : (
@@ -79,30 +83,38 @@ const ClusterStatus = ({
     );
   }
 
-  // Never which ones: their names would tell what the user may not see.
-  const unavailableCount = Math.max(hostGroupIds.length - hostGroups.length, 0);
+  // How many, never which: their names would tell what the user may not see.
+  const unavailableCount =
+    isLoading || hasError
+      ? 0
+      : Math.max(hostGroupIds.length - hostGroups.length, 0);
   const squareSizeClassName = getSquareSize(
     hostGroups.reduce((count, { hosts }) => count + hosts.length, 0)
   );
 
   return (
     <div className="flex h-full flex-col gap-2 overflow-auto">
-      {hasError && (
+      {hasError && lastLoadedAt && (
         <Typography className="text-error-main" role="alert" variant="caption">
-          {t(labelClusterStatusError)}
+          {t(labelClusterStatusStale, { time: toTime(lastLoadedAt) })}
         </Typography>
       )}
-      {hostGroups.map((hostGroup) => (
-        <Cluster
-          criticalThreshold={panelOptions.criticalThreshold}
-          degradedThreshold={panelOptions.degradedThreshold}
-          hostGroup={hostGroup}
-          isFromPreview={isFromPreview}
-          key={hostGroup.id}
-          sortBy={panelOptions.sortBy ?? 'severity'}
-          squareSizeClassName={squareSizeClassName}
-        />
-      ))}
+      <div
+        className={`flex flex-col gap-2 ${hasError ? 'opacity-60' : ''}`}
+        data-stale={hasError}
+      >
+        {hostGroups.map((hostGroup) => (
+          <Cluster
+            criticalThreshold={panelOptions.criticalThreshold}
+            degradedThreshold={panelOptions.degradedThreshold}
+            hostGroup={hostGroup}
+            isFromPreview={isFromPreview}
+            key={hostGroup.id}
+            sortBy={panelOptions.sortBy ?? 'severity'}
+            squareSizeClassName={squareSizeClassName}
+          />
+        ))}
+      </div>
       {unavailableCount > 0 && (
         <Typography className="text-text-secondary" variant="caption">
           {t(labelUnavailableHostGroups, { count: unavailableCount })}
