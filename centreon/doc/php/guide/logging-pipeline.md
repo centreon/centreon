@@ -25,7 +25,7 @@ flowchart LR
 
 ## Bus middleware
 
-Chain on `command.bus` ([`messenger.yaml`](../../../config.new/packages/messenger.yaml)): `validation → LoggingMiddleware → DoctrineTransactionMiddleware → handler`. `query.bus` has the same chain without the transaction. The transaction is owned by the bus ([ADR-0020](../adr/0020-apip-let-the-command-bus-own-the-transaction.md)); `LoggingMiddleware` sits outside it, so a failure is logged **after** the rollback.
+Chain on `command.bus` ([`messenger.yaml`](../../../config.new/packages/messenger.yaml)): `validation → LoggingMiddleware → ThrowResultFailureMiddleware → DoctrineTransactionMiddleware → handler`. `query.bus` has the same chain without the transaction. The transaction is owned by the bus ([ADR-0020](../adr/0020-apip-let-the-command-bus-own-the-transaction.md)); `LoggingMiddleware` sits outside it, so a failure is logged **after** the rollback.
 
 [`LoggingMiddleware`](../../../src/App/Shared/Infrastructure/Messenger/LoggingMiddleware.php) writes three records on the `app` channel per dispatch:
 
@@ -38,6 +38,8 @@ Chain on `command.bus` ([`messenger.yaml`](../../../config.new/packages/messenge
 - `bus_type`: the bus name from `BusNameStamp` (`command.bus`), or `unknown`. `handler_message`: the message FQCN, named so to avoid a clash with Monolog's `message`.
 - `dispatch_id`: `uniqid('', true)`, a correlator shared by the three records of one dispatch, not a secret.
 - `payload`: built by [`LogPayloadNormalizer`](../../../src/App/Shared/Infrastructure/Logging/LogPayloadNormalizer.php), a bounded reflective walk that never calls getters, then sanitized by the middleware with the message class: denylisted keys and `#[Sensitive]` masked. On failure it falls back to `['__class' => …]` and logs a `warning`.
+- On `command.bus`, [`ThrowResultFailureMiddleware`](../../../src/App/Shared/Infrastructure/Messenger/ThrowResultFailureMiddleware.php) throws the failure a `FailsAfterCommitResultInterface` carries once the transaction is committed ([ADR-0020](../adr/0020-apip-let-the-command-bus-own-the-transaction.md), amendment), after logging at `info` that the command failed after its handler returned; `LoggingMiddleware` then logs the failure as any other. A handler exception passes through it.
+- Nesting uses savepoints: wiring a second transactional middleware or reopening a transaction from the handler opens a nested transaction DBAL maps to a savepoint, so an inner commit is only a savepoint that the outer transaction can still roll back.
 - Blind spots: exceptions raised outside a dispatch (controllers, state providers, listeners, legacy) are logged by the `request` channel (`ErrorListener`) or by the caller, and reach the same processors. Fatal errors before kernel boot never reach Monolog.
 
 ## Processors
