@@ -29,6 +29,8 @@ interface Props {
   failingMetricIds?: Array<number>;
   failingServiceIds?: Array<number>;
   missingMetricIds?: Array<number>;
+  /** The most metrics the API puts in a page, whatever the page asks for. */
+  pageSize?: number;
   /** The query string of the link the page is opened with. */
   search: string;
   /** The services the API lists for the host; none for a host the user may not see. */
@@ -41,8 +43,6 @@ export const metricsFailureMessage = 'The metric catalog could not be read';
 
 /** The id of the host of `homonymServices`, named as the host of the tests. */
 export const homonymHostId = 13;
-
-const pageSize = 100;
 
 /** Where the tests run: the page moves the URL, it is put back after each test. */
 const runnerPath = window.location.pathname;
@@ -57,6 +57,7 @@ const initialize = ({
   failingMetricIds,
   failingServiceIds,
   missingMetricIds,
+  pageSize = 100,
   search,
   services = listedServices,
   totalItems

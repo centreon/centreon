@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { metricsDecoder } from '../api/decoders';
 import {
   getHostMetricsEndpoint,
-  maxItemsPerPage,
   performanceBaseEndpoint
 } from '../api/endpoints';
 import { errorsShownInPlace } from '../Chart/useChartData';
@@ -31,8 +30,9 @@ interface HostGraphs {
 }
 
 /**
- * One graph per service of the host, from every page of its metrics, asked for in turn since a page holds at most
- * maxItemsPerPage. A page is stored once its own request succeeds: useFetchQuery keeps the previous data meanwhile.
+ * One graph per service of the host, from every page of its metrics, asked for in turn until the metrics received
+ * reach the total, or a page comes back empty: the server may hold fewer than maxItemsPerPage in a page. A page is
+ * stored once its own request succeeds: useFetchQuery keeps the previous data meanwhile.
  */
 const useHostGraphs = (host: HostReference | null): HostGraphs => {
   const key = JSON.stringify(host);
@@ -44,10 +44,14 @@ const useHostGraphs = (host: HostReference | null): HostGraphs => {
   }
 
   const page = current.pages.length + 1;
+  const received = current.pages.reduce(
+    (count, metrics) => count + metrics.length,
+    0
+  );
   const isComplete =
     current.pages.length > 0 &&
-    current.pages.length * maxItemsPerPage >=
-      Math.min(current.total, maxHostGraphMetrics);
+    (current.pages[current.pages.length - 1].length === 0 ||
+      received >= Math.min(current.total, maxHostGraphMetrics));
   const isEnabled = host !== null && !isComplete;
 
   const { data, error, isFetching, isSuccess, refetch } = useFetchQuery<

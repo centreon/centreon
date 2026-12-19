@@ -282,7 +282,22 @@ describe('Host graphs', () => {
           chartTimeout
         )
       ).toBeInTheDocument();
-      expect(Number(requestedPages().at(-1))).toBe(maxHostGraphMetrics / 100);
+      // the third page comes back empty: the listing stops there rather than asking up to maxHostGraphMetrics
+      expect(requestedPages()).toEqual(['1', '2', '3']);
+      expect(graphCards()).toHaveLength(pagedServices.length);
+    });
+
+    it('lists every metric of the host when the API holds fewer in a page than asked for', async () => {
+      initialize({
+        pageSize: 40,
+        search: `?host_id=${hostId}`,
+        services: pagedServices
+      });
+
+      await waitFor(() => {
+        expect(cardNames()).toEqual(pagedServices.map(({ name }) => name));
+      });
+      expect(requestedPages()).toEqual(['1', '2', '3', '4']);
     });
 
     it('says when a service has more metrics than a graph draws', async () => {
