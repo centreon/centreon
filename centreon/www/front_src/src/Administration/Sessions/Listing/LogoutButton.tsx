@@ -28,7 +28,9 @@ const LogoutButton = ({ row }: ComponentColumnProps): ReactElement => {
       return labelCannotLogOutYourself;
     }
 
-    return actions?.logOut ? labelDisconnectUser : labelAdministratorSessionsProtected;
+    return actions?.logOut
+      ? labelDisconnectUser
+      : labelAdministratorSessionsProtected;
   };
 
   return (

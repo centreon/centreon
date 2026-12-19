@@ -30,7 +30,9 @@ const RefreshLdapButton = ({
       return labelCannotSynchronizeYourself;
     }
 
-    return actions?.requestLdapSynchronization ? labelSynchronizeLdap : labelAdministratorSessionsProtected;
+    return actions?.requestLdapSynchronization
+      ? labelSynchronizeLdap
+      : labelAdministratorSessionsProtected;
   };
 
   if (ldap === null) {

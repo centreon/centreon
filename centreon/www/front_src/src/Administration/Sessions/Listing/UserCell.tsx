@@ -8,12 +8,12 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router';
 
+import { useIsPageAllowed } from '../../../Configuration/useIsPageAllowed';
 import {
   labelAdministrator,
   labelDisabled,
   labelUser
 } from '../translatedLabels';
-import { useIsPageAllowed } from '../../../Configuration/useIsPageAllowed';
 import { toSession } from './toSession';
 
 // Configuration > Users > Contacts / Users, whose form the link opens.
