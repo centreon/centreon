@@ -53,7 +53,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\MediaFolder\Pat
             itemUriTemplate: '/administration/images/folders/{id}',
             openapi: new Model\Operation(
                 summary: 'List the image folders',
-                description: 'Only the folders the user may access are listed, never the system folders. Sorted by name.',
+                description: 'Only the folders the user may access are listed, never the system folders. Sorted by name. A folder that legacy gave a directory no folder may have now (such as "cisco.v2") is not listed; it stays as it is, and the images it holds keep serving what references them.',
                 responses: [
                     400 => new Model\Response('Invalid filter or pagination parameter'),
                     401 => new Model\Response('Authentication required'),

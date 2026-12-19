@@ -7731,7 +7731,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/Media.MediaImageOutput'
       summary: 'List the images'
-      description: 'Only the images of the folders the user may access are listed, never the ones of the system folders. Default sort: by folder, then by name. The size and modification time are read from the file, and are absent when the file is missing.'
+      description: 'Only the images of the folders the user may access are listed, never the ones of the system folders. Default sort: by folder, then by name. The size and modification time are read from the file, and are absent when the file is missing. An image that legacy stored in a folder whose directory no folder may have now (such as "cisco.v2"), or under a name with surrounding spaces, is not listed: no file operation could be offered on it. It stays as it is, and what references it keeps its image.'
       parameters:
         -
           name: search
@@ -8148,7 +8148,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/MediaFolder'
       summary: 'List the image folders'
-      description: 'Only the folders the user may access are listed, never the system folders. Sorted by name.'
+      description: 'Only the folders the user may access are listed, never the system folders. Sorted by name. A folder that legacy gave a directory no folder may have now (such as "cisco.v2") is not listed; it stays as it is, and the images it holds keep serving what references them.'
       parameters:
         -
           name: search

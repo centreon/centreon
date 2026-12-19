@@ -111,7 +111,7 @@ use App\Shared\Infrastructure\ApiPlatform\SameOriginRequestListener;
             itemUriTemplate: '/administration/images/{id}',
             openapi: new Model\Operation(
                 summary: 'List the images',
-                description: 'Only the images of the folders the user may access are listed, never the ones of the system folders. Default sort: by folder, then by name. The size and modification time are read from the file, and are absent when the file is missing.',
+                description: 'Only the images of the folders the user may access are listed, never the ones of the system folders. Default sort: by folder, then by name. The size and modification time are read from the file, and are absent when the file is missing. An image that legacy stored in a folder whose directory no folder may have now (such as "cisco.v2"), or under a name with surrounding spaces, is not listed: no file operation could be offered on it. It stays as it is, and what references it keeps its image.',
                 responses: [
                     400 => new Model\Response('Invalid filter, sort or pagination parameter'),
                     401 => new Model\Response('Authentication required'),
