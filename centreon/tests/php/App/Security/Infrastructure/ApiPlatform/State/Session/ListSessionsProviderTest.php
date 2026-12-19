@@ -261,6 +261,16 @@ final class ListSessionsProviderTest extends ApiTestCase
         self::assertNull($members[$lostUserId]['position']);
     }
 
+    public function testItServesNoSingleSession(): void
+    {
+        $adminSession = $this->createWebSession($this->createContact('curious-admin', admin: true));
+        $sessionRowId = $this->fetchInt('SELECT id FROM session WHERE session_id = :id', ['id' => $adminSession]);
+
+        $this->requestAs($adminSession, 'GET', self::ENDPOINT . "/{$sessionRowId}");
+
+        self::assertResponseStatusCodeSame(404);
+    }
+
     public function testItNeverSendsASessionIdOrAToken(): void
     {
         $adminId = $this->createContact('secret-admin', admin: true);

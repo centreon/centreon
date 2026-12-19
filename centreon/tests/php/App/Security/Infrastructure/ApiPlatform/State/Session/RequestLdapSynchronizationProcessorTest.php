@@ -47,7 +47,7 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
         $adminSession = $this->createWebSession($this->createContact('ldap-admin', admin: true));
         $ldapId = $this->createContact('ldap-user', authType: 'ldap', ldapLastSync: 1_690_000_000);
         $ldapSession = $this->createWebSession($ldapId);
-        $this->createWebSession($ldapId);
+        $secondLdapSession = $this->createWebSession($ldapId, withRefreshToken: true);
         $otherId = $this->createContact('other-ldap-user', authType: 'ldap');
         $this->createWebSession($otherId);
 
@@ -56,7 +56,10 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
         self::assertResponseStatusCodeSame(204);
         self::assertSame('1', $this->requiredSync($ldapId));
         self::assertSame(0, $this->sessionCount($ldapId));
-        self::assertFalse($this->isAuthenticationToken($ldapSession));
+        foreach ([$ldapSession, $secondLdapSession] as $sessionId) {
+            self::assertFalse($this->isAuthenticationToken($sessionId));
+            self::assertFalse($this->isSecurityToken($sessionId));
+        }
         self::assertSame('0', $this->requiredSync($otherId));
         self::assertSame(1, $this->sessionCount($otherId));
     }
@@ -182,6 +185,38 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
         self::assertJsonContains(['message' => 'You are not allowed to request an LDAP synchronization']);
         self::assertSame('0', $this->requiredSync($ldapId));
         self::assertSame(1, $this->sessionCount($ldapId));
+    }
+
+    public function testItRefusesAUserWithoutThePage(): void
+    {
+        $ldapId = $this->createContact('ldap-user', authType: 'ldap');
+        $this->createWebSession($ldapId);
+
+        $this->requestAs($this->createWebSession($this->createContact('stranger')), 'POST', $this->ldapSynchronizationUrl($ldapId));
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame('0', $this->requiredSync($ldapId));
+        self::assertSame(1, $this->sessionCount($ldapId));
+    }
+
+    public function testItRefusesAReadOnlyUserBeforeTellingWhetherTheUserExists(): void
+    {
+        $readerId = $this->createContact('probing-reader');
+        $this->grantSessionsPage($readerId, self::ACL_ACCESS_READ_ONLY);
+
+        $this->requestAs($this->createWebSession($readerId), 'POST', $this->ldapSynchronizationUrl($this->unknownContactId()));
+
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testItAnswersNotFoundToAUserInReadAndWriteModeForAnUnknownUser(): void
+    {
+        $editorId = $this->createContact('probing-editor');
+        $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
+
+        $this->requestAs($this->createWebSession($editorId), 'POST', $this->ldapSynchronizationUrl($this->unknownContactId()));
+
+        self::assertResponseStatusCodeSame(404);
     }
 
     public function testItRefusesAnApiTokenEvenOfAnAdministrator(): void

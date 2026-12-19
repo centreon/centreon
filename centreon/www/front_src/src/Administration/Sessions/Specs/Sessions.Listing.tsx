@@ -1,11 +1,13 @@
 import { rs } from '@rstest/core';
 import { waitForRequest } from '@test-setup/api';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
   labelAdministrator,
+  labelConfirm,
   labelDisabled,
+  labelDisconnectUser,
   labelIpAddress,
   labelLastRequest,
   labelPosition,
@@ -15,7 +17,7 @@ import {
   labelUser,
   labelUsers
 } from '../translatedLabels';
-import initialize from './initialize';
+import initialize, { answerListing } from './initialize';
 import { rowOf, xssName } from './utils';
 
 const initializeListing = async (): Promise<void> => {
@@ -173,6 +175,48 @@ export default () => {
 
       await waitForRequest('@getSessions');
       expect(consoleError).toHaveBeenCalled();
+    });
+
+    it('lists the sessions once a retry succeeds', async () => {
+      rs.spyOn(console, 'error').mockImplementation(() => undefined);
+      initialize({ listFails: true });
+      await waitForRequest('@getSessions');
+      const alert = await screen.findByRole('alert');
+
+      answerListing();
+      await userEvent.click(
+        within(alert).getByRole('button', { name: labelRetry })
+      );
+
+      await waitForRequest('@getSessions');
+      expect(await screen.findByText('192.0.2.11')).toBeVisible();
+      expect(screen.queryByText(labelSessionsLoadFailed)).toBeNull();
+    });
+
+    it('keeps the sessions of the last load, with a warning, when a reload fails', async () => {
+      rs.spyOn(console, 'error').mockImplementation(() => undefined);
+      await initializeListing();
+
+      await userEvent.click(
+        within(rowOf('192.0.2.12')).getByRole('button', {
+          name: labelDisconnectUser
+        })
+      );
+      answerListing({ fails: true });
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: labelConfirm
+        })
+      );
+
+      await waitForRequest('@logoutUser');
+      await waitForRequest('@getSessions');
+      expect(await screen.findByText(labelSessionsLoadFailed)).toBeVisible();
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+      expect(screen.getByText('192.0.2.12')).toBeVisible();
+      expect(screen.getByText('192.0.2.10')).toBeVisible();
     });
   });
 };

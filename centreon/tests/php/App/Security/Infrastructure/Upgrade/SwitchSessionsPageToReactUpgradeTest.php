@@ -36,6 +36,8 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
 {
     private const UPGRADE_SCRIPT = __DIR__ . '/../../../../../../www/install/php/Update-next.php';
+    private const FRESH_INSTALL_SCRIPT = __DIR__ . '/../../../../../../www/install/insertTopology.sql';
+    private const ROUTE_MAP = __DIR__ . '/../../../../../../www/front_src/src/reactRoutes/routeMap.ts';
 
     private Connection $connection;
 
@@ -47,20 +49,27 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
     }
 
     /**
-     * @return iterable<string, array{int, string, string, string}>
+     * @return iterable<string, array{int, string, string, string, string}>
      */
     public static function provideLegacyPages(): iterable
     {
         // the row before the switch, given URL options for the switch to clear
-        yield 'sessions' => [504, '/administration/sessions', './include/options/session/connected_user.php', '&o=k'];
+        yield 'sessions' => [504, '/administration/sessions', './include/options/session/connected_user.php', '&o=k', '1'];
+
+        yield 'sessions hidden from the menu' => [504, '/administration/sessions', './include/options/session/connected_user.php', '&o=k', '0'];
     }
 
     #[DataProvider('provideLegacyPages')]
-    public function testALegacyMenuIsServedByItsReactPageAndASecondRunChangesNothing(int $page, string $reactUrl, string $legacyUrl, string $legacyOptions): void
-    {
+    public function testALegacyMenuIsServedByItsReactPageAndASecondRunChangesNothing(
+        int $page,
+        string $reactUrl,
+        string $legacyUrl,
+        string $legacyOptions,
+        string $show,
+    ): void {
         $this->connection->update(
             'topology',
-            ['topology_url' => $legacyUrl, 'topology_url_opt' => $legacyOptions, 'is_react' => '0', 'topology_show' => '1'],
+            ['topology_url' => $legacyUrl, 'topology_url_opt' => $legacyOptions, 'is_react' => '0', 'topology_show' => $show],
             ['topology_page' => $page],
         );
         $before = $this->menu($page);
@@ -73,13 +82,38 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
         $switched = $this->menu($page);
         // the same row, so the menu access rights granted on its page still apply
         self::assertSame(
-            [...$before, 'topology_url' => $reactUrl, 'topology_url_opt' => null, 'is_react' => '1'],
+            [...$before, 'topology_url' => $reactUrl, 'topology_url_opt' => null, 'is_react' => '1', 'topology_show' => '1'],
             $switched,
         );
 
         $switchPageToReact($calledPage, $calledUrl, $label);
 
         self::assertSame($switched, $this->menu($page));
+    }
+
+    /**
+     * A fresh install must give the menu the row an upgrade switches it to, at the URL the React app routes.
+     */
+    public function testAFreshInstallServesTheMenuAsTheUpgradeSwitchesIt(): void
+    {
+        $this->connection->update(
+            'topology',
+            ['topology_url' => './include/options/session/connected_user.php', 'is_react' => '0', 'topology_show' => '0'],
+            ['topology_page' => 504],
+        );
+        [$calledPage, $calledUrl, $label] = $this->callOf(504);
+        $this->switchPageToReact()($calledPage, $calledUrl, $label);
+        $switched = $this->menu(504);
+
+        $installed = $this->freshInstallRow(504);
+
+        self::assertSame($switched['topology_name'], $installed['topology_name']);
+        self::assertSame($switched['topology_url'], $installed['topology_url']);
+        self::assertNull($installed['topology_url_opt'] ?? null);
+        self::assertSame($switched['is_react'], $installed['is_react']);
+        self::assertSame($switched['topology_show'], $installed['topology_show']);
+        self::assertSame(1, preg_match("/administrationSessions:\\s*'([^']+)'/", (string) file_get_contents(self::ROUTE_MAP), $route));
+        self::assertSame($route[1], $calledUrl);
     }
 
     public function testAMissingMenuIsLeftMissing(): void
@@ -105,6 +139,32 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
         self::assertCount(1, $rows, "the topology page {$page} is missing from the fixtures");
 
         return $rows[0];
+    }
+
+    /**
+     * The topology row the fresh install inserts for the page, its unquoted values by column; NULL as null.
+     *
+     * @return array<string, ?string>
+     */
+    private function freshInstallRow(int $page): array
+    {
+        $script = file_get_contents(self::FRESH_INSTALL_SCRIPT);
+        self::assertIsString($script);
+        preg_match_all('/^INSERT INTO `topology` \(([^)]+)\) VALUES \((.+)\);$/m', $script, $inserts, \PREG_SET_ORDER);
+        foreach ($inserts as [, $columns, $values]) {
+            $row = array_combine(
+                array_map(static fn (string $column): string => trim($column, " `"), explode(',', $columns)),
+                array_map(
+                    static fn (?string $value): ?string => $value === null || mb_strtoupper(trim($value)) === 'NULL' ? null : trim($value),
+                    str_getcsv($values, ',', "'", ''),
+                ),
+            );
+            if (($row['topology_page'] ?? null) === (string) $page) {
+                return $row;
+            }
+        }
+
+        self::fail("the fresh install inserts no topology page {$page}");
     }
 
     /**

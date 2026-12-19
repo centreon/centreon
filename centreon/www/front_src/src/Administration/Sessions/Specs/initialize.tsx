@@ -173,4 +173,22 @@ export const answerLdapSynchronizationWith = (answer: () => Response): void => {
   );
 };
 
+// The next loads of the listing answer as the API does to an administrator,
+// or fail.
+export const answerListing = ({ fails = false } = {}): void => {
+  interceptAPIRequest({
+    alias: 'getSessions',
+    method: Method.GET,
+    path: `**${sessionsEndpoint}`,
+    response: fails
+      ? { code: 500, message: 'Internal error' }
+      : getSessionsResponse({
+          canWrite: false,
+          isAdmin: true,
+          viewerId: adminUserId
+        }),
+    statusCode: fails ? 500 : 200
+  });
+};
+
 export default initialize;

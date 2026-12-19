@@ -182,6 +182,16 @@ final class DbalUserSessionRepositoryTest extends KernelTestCase
         self::assertFalse($this->isAuthenticationToken($sessionId));
     }
 
+    public function testItDeletesASessionWithoutAuthenticationToken(): void
+    {
+        $userId = $this->createContact('legacy-only-session');
+        // as a legacy autologin opens it: no authentication token
+        $this->connection->insert('session', ['session_id' => 'tokenless', 'user_id' => $userId, 'last_reload' => 1]);
+
+        self::assertSame(1, $this->repository->deleteByUser(new UserId($userId)));
+        self::assertSame(0, $this->sessionCount($userId));
+    }
+
     /**
      * @param array<string, mixed> $page
      */
