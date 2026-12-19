@@ -85,6 +85,7 @@ const HostGraphsPage = (): ReactElement => {
     }
   }, []);
 
+  // only as the service turns out unknown, to warn once: forgetService then clears it
   useEffect(() => {
     if (isServiceUnknown && graphs.length > 0 && !isAmbiguous) {
       showWarningMessage(t(labelLinkGraphNotFound));
