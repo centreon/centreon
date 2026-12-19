@@ -107,6 +107,10 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
 
         yield 'a host limit above the maximum' => [['host_group_id' => ['1'], 'host_limit' => '501']];
 
+        yield 'a host limit that is not an integer' => [['host_group_id' => ['1'], 'host_limit' => '1.5']];
+
+        yield 'a host limit that is not a number' => [['host_group_id' => ['1'], 'host_limit' => 'abc']];
+
         yield 'an ignore_handled_problems that is not a boolean' => [['host_group_id' => ['1'], 'ignore_handled_problems' => 'maybe']];
     }
 
@@ -241,6 +245,19 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
                 "ignore_handled_problems={$ignore}",
             );
         }
+    }
+
+    public function testARepeatedHostGroupIsReadOnce(): void
+    {
+        $groupId = (string) $this->insertHostGroup('Empty');
+        $this->login();
+
+        $response = $this->request('GET', self::ENDPOINT, ['query' => ['host_group_id' => [$groupId, $groupId]]]);
+
+        self::assertResponseIsSuccessful();
+        /** @var list<array<string, mixed>> $member */
+        $member = $response->toArray()['member'];
+        self::assertSame(['Empty'], array_column($member, 'name'));
     }
 
     public function testAHostGroupWithoutHostIsReadWithNone(): void

@@ -273,6 +273,40 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         self::assertEquals(new HostCounts(critical: 4, warning: 0, unknown: 0, pending: 0, okCount: 1), $limited[0]->hostCounts);
     }
 
+    public function testTheHostLimitAppliesToEachGroupOfTheRequest(): void
+    {
+        $sharedId = $this->insertHost('shared-warning', $this->pollerId);
+        $this->insertService($sharedId, 'Cpu', status: 1);
+        $linuxOwnId = $this->insertHost('linux-down', $this->pollerId, status: 1);
+        $webOwnId = $this->insertHost('web-ok', $this->pollerId);
+        $linuxId = $this->insertHostGroup('Linux', $sharedId, $linuxOwnId);
+        $webId = $this->insertHostGroup('Web', $sharedId, $webOwnId);
+
+        $groups = $this->find(TestActingUsers::unrestricted(), [$linuxId, $webId], hostLimit: 1);
+
+        self::assertSame(['Linux', 'Web'], $this->names($groups));
+        self::assertSame(['linux-down'], $this->hostNames($groups[0]));
+        self::assertSame(['shared-warning'], $this->hostNames($groups[1]));
+        self::assertSame([2, 2], [$groups[0]->totalHosts(), $groups[1]->totalHosts()]);
+    }
+
+    public function testADowntimeAloneMakesAProblemHandledWhenHandledProblemsAreIgnored(): void
+    {
+        $downInDowntimeId = $this->insertHost('down-in-downtime', $this->pollerId, status: 1, inDowntime: true);
+        $criticalInDowntimeId = $this->insertHost('critical-in-downtime', $this->pollerId);
+        $this->insertService($criticalInDowntimeId, 'Ping');
+        $this->insertService($criticalInDowntimeId, 'Disk', status: 2, inDowntime: true);
+        $groupId = $this->insertHostGroup('Linux', $downInDowntimeId, $criticalInDowntimeId);
+
+        $group = $this->find(TestActingUsers::unrestricted(), [$groupId], ignoreHandledProblems: true)[0];
+
+        self::assertEquals(new HostCounts(critical: 0, warning: 0, unknown: 0, pending: 0, okCount: 2), $group->hostCounts);
+        self::assertSame(
+            [['critical-in-downtime', HostColorEnum::Ok, false, 0], ['down-in-downtime', HostColorEnum::Ok, false, 0]],
+            $this->colors($group),
+        );
+    }
+
     public function testARestrictedActorReadsOnlyTheHostGroupsItsAclResourcesGrant(): void
     {
         $webId = $this->insertHost('web-01', $this->pollerId);
@@ -419,7 +453,7 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
             ],
             $this->logger->lastRecord(),
         );
-        self::assertStringNotContainsString('secret', (string) json_encode($this->logger->records()));
+        self::assertStringNotContainsString('secret', json_encode($this->logger->records(), flags: JSON_THROW_ON_ERROR));
     }
 
     public function testItLogsApartThatTheScopeAllowsNothing(): void
