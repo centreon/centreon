@@ -135,6 +135,62 @@ msgstr ""
 msgid "Some selected metrics are no longer available to you: they were deselected"
 msgstr ""
 
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Host graphs"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Graphs of {{host}}"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Every graph of the host, over the same period"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "No host to show"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The link names no host: open this page from a link to the graphs of a host."
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "No graph to show"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "This host does not exist, has no performance data, or you are not allowed to see it."
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The graphs of this host could not be listed"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Analyze the trends of {{name}}"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Reset zoom"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Export to PDF"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Preparing the export: {{count}} of {{total}} graphs"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Exported on {{date}}"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "This host has {{total}} metrics: the graphs of the first {{count}} are shown"
+msgstr ""
+
 #: centreon/www/front_src/src/Dashboards/SingleInstancePage/Dashboard/translatedLabels.ts
 msgid "You cannot edit this dashboard: the widget was not added"
 msgstr ""

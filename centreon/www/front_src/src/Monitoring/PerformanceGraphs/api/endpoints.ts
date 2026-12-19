@@ -153,6 +153,21 @@ export const getMetricsPageEndpoint = ({
     { name: 'itemsPerPage', value: maxItemsPerPage }
   ])}`;
 
+/**
+ * One page of the metrics of a host, by its id or its exact name: the host view lists them all to draw one graph per
+ * service. The API leaves out what the user may not see, so a host they may not see answers as an unknown one.
+ */
+export const getHostMetricsEndpoint = ({
+  host,
+  page
+}: {
+  host: { id: number } | { name: string };
+  page: number;
+}): string =>
+  'id' in host
+    ? getMetricsPageEndpoint({ hostIds: [host.id], page })
+    : getMetricsPageEndpoint({ page, resources: [host.name] });
+
 /** Dashboards are served by the legacy API, under /api/latest, with its own listing format. */
 export const dashboardsEndpoint = './api/latest/configuration/dashboards';
 

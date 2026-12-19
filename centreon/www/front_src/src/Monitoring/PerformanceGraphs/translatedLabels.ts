@@ -140,3 +140,27 @@ export const labelMetricsWithoutData = 'No data is stored yet for: {{metrics}}';
 export const labelChartUnavailable = 'The chart could not be drawn';
 export const labelLinkTooManyMetrics =
   'This link names {{total}} metrics: the first {{count}} are drawn';
+export const labelHostGraphs = 'Host graphs';
+export const labelHostGraphsTitle = 'Graphs of {{host}}';
+export const labelHostGraphsDescription =
+  'Every graph of the host, over the same period';
+export const labelNoHostInLink = 'No host to show';
+export const labelNoHostInLinkDescription =
+  'The link names no host: open this page from a link to the graphs of a host.';
+export const labelHostNotFound = 'No graph to show';
+export const labelHostNotFoundDescription =
+  'This host does not exist, has no performance data, or you are not allowed to see it.';
+export const labelHostGraphsUnavailable =
+  'The graphs of this host could not be listed';
+export const labelRetry = 'Retry';
+export const labelOpenTrendsOf = 'Analyze the trends of {{name}}';
+export const labelResetZoom = 'Reset zoom';
+export const labelColumns = 'Columns';
+export const labelOneColumn = 'One column';
+export const labelTwoColumns = 'Two columns';
+export const labelExportToPdf = 'Export to PDF';
+export const labelPreparingExport =
+  'Preparing the export: {{count}} of {{total}} graphs';
+export const labelExportedOn = 'Exported on {{date}}';
+export const labelHostMetricsCut =
+  'This host has {{total}} metrics: the graphs of the first {{count}} are shown';

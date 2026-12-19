@@ -175,6 +175,51 @@ export const getOpeningPeriod = ({
     : resolveRelativePeriod(current?.id, now);
 };
 
+const isSamePeriod = (first: Period, second: Period): boolean =>
+  first.id === second.id &&
+  first.start === second.start &&
+  first.end === second.end;
+
+/**
+ * Where zooms started from: the period before the first of a series of zooms, and the period the last one gave. The
+ * series ends as soon as the period changes another way, such as picking a period above the charts.
+ */
+export interface Zoom {
+  base: Period;
+  zoomed: Period;
+}
+
+/**
+ * The period a range dragged over a chart gives, and the zoom it continues: the base is kept through successive
+ * zooms, so that resetting comes back to the period before the first one.
+ */
+export const zoomInto = ({
+  current,
+  range,
+  zoom
+}: {
+  current: Period;
+  range: Range;
+  zoom: Zoom | null;
+}): Zoom => ({
+  base: zoom && isSamePeriod(zoom.zoomed, current) ? zoom.base : current,
+  zoomed: toCustomPeriod(range)
+});
+
+/** Whether the period is still the one the zoom gave, so that resetting it means something. */
+export const isZoomed = ({
+  period,
+  zoom
+}: {
+  period: Period | null;
+  zoom: Zoom | null;
+}): boolean =>
+  zoom !== null && period !== null && isSamePeriod(zoom.zoomed, period);
+
+/** The period before the zoom: a relative one resolved again as of now, a fixed range as it was. */
+export const resetZoom = (zoom: Zoom, now: Date = new Date()): Period =>
+  zoom.base.id === null ? zoom.base : resolveRelativePeriod(zoom.base.id, now);
+
 /** The periods "Analyze trends" stacks, shortest first, to compare the short term with the long term. */
 export const trendPeriods: Array<
   Pick<RelativePeriod, 'amount' | 'largeName' | 'unit'>

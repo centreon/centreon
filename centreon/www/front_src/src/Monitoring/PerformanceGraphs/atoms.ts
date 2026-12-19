@@ -201,3 +201,12 @@ export const replaceSelectionDerivedAtom = atom(
     set(selectedMetricsAtom, kept);
   }
 );
+
+/** Whether the graphs of a host are drawn on one column or two; kept for the session, as the rest of the page. */
+export const hostGraphsColumnsAtom = atom<1 | 2>(1);
+
+/**
+ * The thresholds switch of the graphs of a host. They are otherwise drawn as their curve templates say: the display
+ * of the page belongs to its own chart.
+ */
+export const hostGraphsShowThresholdsAtom = atom(false);

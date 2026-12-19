@@ -139,6 +139,62 @@ msgstr "Certaines métriques de ce graphique enregistré ne vous sont plus acces
 msgid "Some selected metrics are no longer available to you: they were deselected"
 msgstr "Certaines métriques sélectionnées ne vous sont plus accessibles : elles ont été désélectionnées"
 
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Host graphs"
+msgstr "Graphiques de l'hôte"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Graphs of {{host}}"
+msgstr "Graphiques de {{host}}"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Every graph of the host, over the same period"
+msgstr "Tous les graphiques de l'hôte, sur la même période"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "No host to show"
+msgstr "Aucun hôte à afficher"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The link names no host: open this page from a link to the graphs of a host."
+msgstr "Le lien ne désigne aucun hôte : ouvrez cette page depuis un lien vers les graphiques d'un hôte."
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "No graph to show"
+msgstr "Aucun graphique à afficher"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "This host does not exist, has no performance data, or you are not allowed to see it."
+msgstr "Cet hôte n'existe pas, n'a pas de données de performance, ou vous n'êtes pas autorisé à le voir."
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The graphs of this host could not be listed"
+msgstr "Les graphiques de cet hôte n'ont pas pu être listés"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Analyze the trends of {{name}}"
+msgstr "Analyser les tendances de {{name}}"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Reset zoom"
+msgstr "Réinitialiser le zoom"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Export to PDF"
+msgstr "Exporter en PDF"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Preparing the export: {{count}} of {{total}} graphs"
+msgstr "Préparation de l'export : {{count}} graphiques sur {{total}}"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Exported on {{date}}"
+msgstr "Exporté le {{date}}"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "This host has {{total}} metrics: the graphs of the first {{count}} are shown"
+msgstr "Cet hôte a {{total}} métriques : les graphiques des {{count}} premières sont affichés"
+
 #: centreon/www/front_src/src/Dashboards/SingleInstancePage/Dashboard/translatedLabels.ts
 msgid "You cannot edit this dashboard: the widget was not added"
 msgstr "Vous ne pouvez pas modifier ce tableau de bord : le widget n'a pas été ajouté"

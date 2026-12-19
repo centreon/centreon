@@ -1,5 +1,6 @@
 import {
   getDataEndpoint,
+  getHostMetricsEndpoint,
   getMetricsEndpoint,
   getServicesEndpoint
 } from './endpoints';
@@ -40,6 +41,21 @@ describe('endpoints', () => {
       })
     ).toBe(
       '/monitoring/performance/data?metric_id%5B%5D=1&metric_id%5B%5D=2&start=2026-12-09T08%3A00%3A00.000Z&end=2026-12-10T08%3A00%3A00.000Z'
+    );
+  });
+
+  it('lists the metrics of a host by its id, or by its exact name', () => {
+    expect(
+      decodeURIComponent(getHostMetricsEndpoint({ host: { id: 12 }, page: 3 }))
+    ).toBe(
+      '/monitoring/performance/metrics?host_id[in][]=12&page=3&itemsPerPage=100'
+    );
+    expect(
+      decodeURIComponent(
+        getHostMetricsEndpoint({ host: { name: 'web 01' }, page: 1 })
+      )
+    ).toBe(
+      '/monitoring/performance/metrics?resource[in][]=web 01&page=1&itemsPerPage=100'
     );
   });
 });
