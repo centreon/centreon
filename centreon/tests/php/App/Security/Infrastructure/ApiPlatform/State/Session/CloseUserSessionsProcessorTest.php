@@ -237,20 +237,6 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function provideInvalidIds(): iterable
-    {
-        yield 'zero' => ['0'];
-
-        yield 'negative' => ['-1'];
-
-        yield 'not a number' => ['abc'];
-
-        yield 'leading zero' => ['01'];
-    }
-
     #[DataProvider('provideInvalidIds')]
     public function testItAnswersNotFoundForAnInvalidId(string $id): void
     {

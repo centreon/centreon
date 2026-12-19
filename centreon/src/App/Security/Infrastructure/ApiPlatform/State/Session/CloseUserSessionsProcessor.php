@@ -62,9 +62,11 @@ final readonly class CloseUserSessionsProcessor implements ProcessorInterface
      */
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): void
     {
-        // the route only matches a positive integer
+        // the route only matches a positive integer, which may still exceed the integer range
         $userId = filter_var($uriVariables['userId'] ?? null, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        Assert::positiveInteger($userId);
+        if ($userId === false) {
+            throw new SessionUserNotFoundException(null);
+        }
         $userId = new UserId($userId);
 
         $user = $this->users->find($userId);

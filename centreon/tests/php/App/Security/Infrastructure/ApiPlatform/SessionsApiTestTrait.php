@@ -52,6 +52,24 @@ trait SessionsApiTestTrait
     private const SESSIONS_TOPOLOGY_PAGES = [5, 504];
 
     /**
+     * Ids the route refuses, and one beyond the integer range: no user has any of them.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function provideInvalidIds(): iterable
+    {
+        yield 'zero' => ['0'];
+
+        yield 'negative' => ['-1'];
+
+        yield 'not a number' => ['abc'];
+
+        yield 'leading zero' => ['01'];
+
+        yield 'beyond the integer range' => ['99999999999999999999'];
+    }
+
+    /**
      * @param array<string, string> $headers
      */
     private function requestAs(?string $sessionId, string $method, string $url, array $headers = []): ResponseInterface

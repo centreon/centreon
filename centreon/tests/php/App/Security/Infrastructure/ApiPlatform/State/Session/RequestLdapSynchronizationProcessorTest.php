@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Security\Infrastructure\ApiPlatform\State\Session;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\Security\Infrastructure\ApiPlatform\SessionsApiTestTrait;
 use Tests\App\Shared\ApiTestCase;
 
@@ -156,6 +157,16 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
         self::assertResponseStatusCodeSame(403);
         self::assertSame('0', $this->requiredSync($adminId));
         self::assertSame(1, $this->sessionCount($adminId));
+    }
+
+    #[DataProvider('provideInvalidIds')]
+    public function testItAnswersNotFoundForAnInvalidId(string $id): void
+    {
+        $adminSession = $this->createWebSession($this->createContact('strict-admin', admin: true));
+
+        $this->requestAs($adminSession, 'POST', self::ENDPOINT . "/users/{$id}/ldap_synchronization");
+
+        self::assertResponseStatusCodeSame(404);
     }
 
     public function testItRefusesAUserWithThePageInReadOnlyMode(): void

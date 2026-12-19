@@ -28,8 +28,11 @@ use App\Shared\Domain\Exception\AggregateNotFoundException;
 
 final class SessionUserNotFoundException extends AggregateNotFoundException
 {
-    public function __construct(UserId $userId)
+    /**
+     * @param ?UserId $userId null for an id beyond the integer range, which no user has
+     */
+    public function __construct(?UserId $userId)
     {
-        parent::__construct(['id' => [$userId->value]], 'User not found');
+        parent::__construct($userId === null ? [] : ['id' => [$userId->value]], 'User not found');
     }
 }
