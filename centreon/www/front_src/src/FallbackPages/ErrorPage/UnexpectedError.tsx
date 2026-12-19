@@ -15,9 +15,10 @@ import { getErrorDetails, getHomePageHref, pageReloader } from './utils';
 
 interface Props {
   error: unknown;
+  fullPage?: boolean;
 }
 
-const UnexpectedError = ({ error }: Props): ReactElement => {
+const UnexpectedError = ({ error, fullPage }: Props): ReactElement => {
   const { t } = useTranslation();
 
   return (
@@ -32,6 +33,7 @@ const UnexpectedError = ({ error }: Props): ReactElement => {
           </Button>
         </>
       }
+      fullPage={fullPage}
       message={t(labelThisPageCouldNotBeDisplayed)}
       title={t(labelSomethingWentWrong)}
     >
