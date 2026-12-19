@@ -1,6 +1,6 @@
 import { Tooltip } from '@centreon/ui/components';
 
-import type { ReactElement } from 'react';
+import { memo, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -102,4 +102,6 @@ const HostSquare = ({
   );
 };
 
-export default HostSquare;
+// Its props keep their identity while the data does: React Query shares the
+// unchanged parts of a refreshed response, and Cluster memoizes the appearances.
+export default memo(HostSquare);
