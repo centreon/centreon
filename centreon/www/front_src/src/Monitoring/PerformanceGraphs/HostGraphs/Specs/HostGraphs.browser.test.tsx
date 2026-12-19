@@ -52,6 +52,7 @@ import {
   labelTrends,
   labelTwoColumns
 } from '../../translatedLabels';
+import { objectUrlLifetime } from '../downloadFile';
 import { maxHostGraphMetrics } from '../models';
 import initialize, {
   homonymHostId,
@@ -990,6 +991,7 @@ describe('Host graphs', () => {
       await waitFor(() => {
         expect(exportButtonOf(card)).toBeEnabled();
       }, chartTimeout);
+      const timers = rs.spyOn(window, 'setTimeout');
       await userEvent.click(exportButtonOf(card));
 
       expect(downloads).toEqual([
@@ -1023,9 +1025,14 @@ describe('Host graphs', () => {
           ''
         ].join('\r\n')
       );
-      await waitFor(() => {
-        expect(revokeObjectURL).toHaveBeenCalledWith('blob:cpu');
-      });
+      // released long after the click, for the browsers that read the URL late
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      const revoke = timers.mock.calls.find(
+        ([, delay]) => delay === objectUrlLifetime
+      )?.[0] as () => void;
+      expect(objectUrlLifetime).toBe(60_000);
+      revoke();
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:cpu');
     });
 
     it('cannot export a graph that could not be drawn', async () => {
