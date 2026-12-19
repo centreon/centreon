@@ -7,7 +7,6 @@ interface UserEndpointParameters {
   userId: number;
 }
 
-// Every session of the user.
 export const getUserSessionsEndpoint = ({
   userId
 }: UserEndpointParameters): string => `${sessionsEndpoint}/users/${userId}`;

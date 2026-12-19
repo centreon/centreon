@@ -27,7 +27,7 @@ final readonly class SessionLdapOutput
 {
     /**
      * @param ?\DateTimeImmutable $lastSynchronization when the user's data was last read from the directory,
-     *                                                 absent when never
+     *                                                 null when never
      */
     public function __construct(
         public ?\DateTimeImmutable $lastSynchronization,

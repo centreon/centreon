@@ -74,7 +74,7 @@ final readonly class DbalUserSessionRepository extends DbalRepository implements
             ->from('session', 's')
             ->innerJoin('s', 'contact', 'c', 'c.contact_id = s.user_id')
             ->leftJoin('s', 'topology', 't', 't.topology_page = s.current_page')
-            // the legacy order; the session row last, to keep the sessions of a user in a stable order
+            // administrators after the other users of the same name; the session row keeps a user's sessions in order
             ->orderBy('c.contact_name')
             ->addOrderBy('c.contact_admin')
             ->addOrderBy('s.id')
@@ -91,8 +91,8 @@ final readonly class DbalUserSessionRepository extends DbalRepository implements
     {
         $parameters = ['userId' => $userId->value];
 
-        // The tokens of the sessions, and the provider tokens behind them: once gone, neither the session cookie nor
-        // its id sent as an API token authenticates a request. The user's API tokens are not sessions: they stay.
+        // Deleting the provider tokens of the sessions cascades to their authentication tokens: neither the session
+        // cookie nor the session id sent as an API token authenticates any more. API tokens have no session: they stay.
         $this->connection->executeStatement(
             <<<'SQL'
                 DELETE st
@@ -105,7 +105,7 @@ final readonly class DbalUserSessionRepository extends DbalRepository implements
                 SQL,
             $parameters,
         );
-        // left behind when the provider token was already gone
+        // an authentication token whose provider token was already deleted has nothing to cascade from
         $this->connection->executeStatement(
             <<<'SQL'
                 DELETE sat
@@ -116,7 +116,7 @@ final readonly class DbalUserSessionRepository extends DbalRepository implements
                 SQL,
             $parameters,
         );
-        // the legacy pages and the legacy API look the session up here
+        // the session row is what the legacy pages and the internal API check
         return (int) $this->connection->executeStatement('DELETE FROM `session` WHERE `user_id` = :userId', $parameters);
     }
 }

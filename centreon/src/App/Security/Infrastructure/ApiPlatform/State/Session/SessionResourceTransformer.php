@@ -71,7 +71,7 @@ final readonly class SessionResourceTransformer implements TransformerInterface
 
     private function position(SessionPosition $position): SessionPositionOutput
     {
-        // as the menu links its pages
+        // the URL the menu links the page with
         return new SessionPositionOutput(
             name: $position->name,
             url: $position->reactUrl ?? '/main.php?p=' . $position->page . ($position->urlOptions ?? ''),

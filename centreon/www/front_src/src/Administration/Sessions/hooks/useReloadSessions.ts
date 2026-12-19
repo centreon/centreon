@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 
 import { sessionsQueryKey } from './useSessions';
 
-// Loads the sessions again, as the legacy page reloaded after an action.
+// After an action, the listing must show the sessions it ended as gone.
 export const useReloadSessions = (): (() => void) => {
   const queryClient = useQueryClient();
 

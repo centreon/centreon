@@ -66,7 +66,7 @@ final readonly class ListSessionsProvider implements ProviderInterface
             fn (UserSession $session): SessionResource => $this->transformer->transform([
                 'session' => $session,
                 'withConnectionDetails' => $withConnectionDetails,
-                // the LDAP details go with the synchronization: to the users who may request it only
+                // the LDAP details serve the synchronization: only a viewer who may request it gets them
                 'withLdap' => $mayRequestLdapSynchronization,
                 'actions' => $mayLogOut || $mayRequestLdapSynchronization ? [
                     // the voter decides for each user, as it does for the action itself

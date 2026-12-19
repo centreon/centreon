@@ -16,8 +16,9 @@ import Listing from './Listing/Listing';
 import LoadFailure from './Listing/LoadFailure';
 import { labelSessions, labelSessionsLoadFailed } from './translatedLabels';
 
-// Administration > Sessions: who is logged in, from where, on which page; an
-// administrator logs a user out, or has an LDAP user synchronized.
+// Administration > Sessions: who is logged in and when they were last active;
+// administrators also see from where and on which page. A user with the
+// read-write access logs a user out, or has an LDAP user synchronized.
 const Page = (): ReactElement => {
   const { t } = useTranslation();
   const { data, hasFailed, isFetching, isLoading } = useSessions();

@@ -8,8 +8,8 @@ import { Link as RouterLink } from 'react-router';
 
 import { toSession } from './toSession';
 
-// The page the user last loaded, under its translated menu name, linking to
-// it. Empty when the page is unknown.
+// The menu page the browser was last on, under its translated name, linking
+// to it. Empty when unknown, or withheld from the viewer.
 const PositionCell = ({ row }: ComponentColumnProps): ReactElement | null => {
   const { t } = useTranslation();
   const { position } = toSession(row);

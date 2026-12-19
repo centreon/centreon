@@ -15,7 +15,7 @@ export interface SessionPosition {
   url: string;
 }
 
-// Sent for an LDAP user, to the administrators only.
+// Sent for an LDAP user, to a viewer who may request their synchronization.
 export interface SessionLdap {
   // When the user's data was last read from the directory; null when never.
   lastSynchronization: string | null;

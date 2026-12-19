@@ -29,7 +29,7 @@ const initializeListing = async (): Promise<void> => {
 
 export default () => {
   describe('Listing: ', () => {
-    it('lists every session under the legacy columns, a user once per session', async () => {
+    it('lists every session, a user once per session', async () => {
       await initializeListing();
 
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(

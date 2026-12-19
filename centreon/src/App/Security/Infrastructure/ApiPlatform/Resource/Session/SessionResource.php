@@ -42,12 +42,13 @@ use App\Security\Infrastructure\ApiPlatform\State\Session\RequestLdapSynchroniza
 #[ApiResource(
     shortName: 'Session',
     operations: [
-        // Every session, as the legacy page lists them: not paginated, by user name.
+        // Every session at once, by user name: the page shows them all on one page.
         new GetCollection(
             uriTemplate: '/administration/sessions',
             openapi: false,
             paginationEnabled: false,
-            // an absent value reads as null: an LDAP user never synchronized keeps their "ldap" object
+            // a null property is sent as null rather than dropped: every session has the same keys, even when a value
+            // is unknown or withheld
             normalizationContext: ['skip_null_values' => false],
             provider: ListSessionsProvider::class,
             security: '
@@ -55,12 +56,11 @@ use App\Security\Infrastructure\ApiPlatform\State\Session\RequestLdapSynchroniza
                 is_granted("' . SessionPermissionEnum::CanReadAndWrite->value . '")',
             securityMessage: 'You are not allowed to list the sessions',
         ),
-        // only names the sessions in the listing
+        // gives each listed session its IRI; the route itself answers 404
         new NotExposed(
             uriTemplate: '/administration/sessions/{id}',
             requirements: ['id' => '\d+'],
         ),
-        // Logs the user out: every session of the user ends.
         new Delete(
             uriTemplate: '/administration/sessions/users/{userId}',
             requirements: ['userId' => '[1-9]\d*'],
@@ -73,8 +73,7 @@ use App\Security\Infrastructure\ApiPlatform\State\Session\RequestLdapSynchroniza
             security: 'is_granted("' . SessionActionEnum::CloseUserSessions->value . '")',
             securityMessage: 'You are not allowed to disconnect this user',
         ),
-        // The data of the LDAP user is read again from the directory at the next login: every session of the user
-        // ends, for them to log in again.
+        // Ends every session of an LDAP user, so that their next login reads their data from the directory again.
         new Post(
             uriTemplate: '/administration/sessions/users/{userId}/ldap_synchronization',
             requirements: ['userId' => '[1-9]\d*'],
@@ -96,9 +95,12 @@ final readonly class SessionResource
 {
     /**
      * @param int $id the session row, never the session id: that one is a credential
-     * @param ?string $ipAddress the address the user last loaded a page from
-     * @param ?SessionPositionOutput $position the page the user last loaded, absent when unknown
-     * @param ?\DateTimeImmutable $lastRequest when the user last loaded a page
+     * @param ?string $ipAddress the address of the browser's last contact, a legacy page load or a keep-alive; null to
+     *                            a viewer who is not an administrator
+     * @param ?SessionPositionOutput $position the menu page the browser was last on; null when unknown, or to a viewer
+     *                                         who is not an administrator
+     * @param ?\DateTimeImmutable $lastRequest when the browser last contacted the server: a legacy page load or a
+     *                                         keep-alive
      * @param ?SessionLdapOutput $ldap present for an LDAP user, to the users who may request a synchronization
      * @param ?SessionActionsOutput $actions null to a user who may take no action
      */

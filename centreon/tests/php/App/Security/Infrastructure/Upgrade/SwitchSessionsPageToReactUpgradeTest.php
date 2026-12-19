@@ -30,7 +30,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
- * The upgrade step that serves the legacy Sessions menu with its React page, run as the upgrade script declares and
+ * The upgrade step that serves the Sessions menu entry with its React page, run as the upgrade script declares and
  * calls it, against the configuration database.
  */
 final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
@@ -51,7 +51,7 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
      */
     public static function provideLegacyPages(): iterable
     {
-        // the row as the releases before the rewrite installed it, with a stale option to clear
+        // the row before the switch, given URL options for the switch to clear
         yield 'sessions' => [504, '/administration/sessions', './include/options/session/connected_user.php', '&o=k'];
     }
 

@@ -1,4 +1,5 @@
-// The legacy page's own words: every locale already translates them.
+// Translated in lang/*/LC_MESSAGES/messages.po; many were already, for the
+// menu and the page this one replaces.
 export const labelSessions = 'Sessions';
 export const labelUsers = 'Users';
 export const labelIpAddress = 'IP Address';

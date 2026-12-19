@@ -7,11 +7,12 @@ import { useReloadSessions } from '../hooks/useReloadSessions';
 import { labelRetry, labelSessionsLoadFailed } from '../translatedLabels';
 
 interface Props {
-  // The retry under way: the button waits for it.
+  // A retry is under way: a second one would only repeat it.
   isFetching: boolean;
 }
 
-// In place of the listing whose first load failed.
+// Shown instead of the listing when the first load failed: there are no rows
+// to keep.
 const LoadFailure = ({ isFetching }: Props): ReactElement => {
   const { t } = useTranslation();
   const reload = useReloadSessions();

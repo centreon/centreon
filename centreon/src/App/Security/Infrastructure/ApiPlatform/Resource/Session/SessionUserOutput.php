@@ -26,7 +26,7 @@ namespace App\Security\Infrastructure\ApiPlatform\Resource\Session;
 final readonly class SessionUserOutput
 {
     /**
-     * @param string $name render it as plain text
+     * @param string $name as the user was named, markup included: to render as text
      * @param bool $isAdmin whether the user is a Centreon administrator
      * @param bool $isEnabled false for a disabled user, whose open sessions are still listed
      */

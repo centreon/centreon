@@ -11,8 +11,8 @@ interface Props {
   sessions: Array<Session>;
 }
 
-// Every session on one page, in the API's order, as the legacy page listed
-// them: no pagination, no sort, no selection.
+// Every session on one page, in the API's order: the API sends them all at
+// once, so there is nothing to paginate nor sort server-side.
 const Listing = ({ isFetching, sessions }: Props): ReactElement => {
   // The viewer's own session is always listed: a viewer who may act has at
   // least that row with its actions.

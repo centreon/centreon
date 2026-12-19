@@ -15,7 +15,8 @@ interface SessionsState {
   isLoading: boolean;
 }
 
-// Every session, in the API's order: by user name, administrators last.
+// Every session, in the API's order: by user name, administrators after the
+// other users of the same name.
 export const useSessions = (): SessionsState => {
   const { data, error, isFetching, isLoading } = useFetchQuery<
     ListingModel<Session>

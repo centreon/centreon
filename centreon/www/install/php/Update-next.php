@@ -109,8 +109,9 @@ $normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &
 };
 
 /**
- * Serves a menu entry with its React page. It keeps its topology_page, so the menu access rights granted on it still
- * apply. Idempotent: it only sets the row to what it must be.
+ * Serves a menu entry with its React page: sets its URL, clears its URL options, flags it React, and forces
+ * topology_show to '1', so an entry an earlier release hid shows again. It keeps its topology_page, so the menu access
+ * rights granted on it still apply. Idempotent: it only sets the row to what it must be.
  */
 $switchPageToReact = function (int $page, string $url, string $label) use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = "Unable to switch the {$label} menu to its React page";

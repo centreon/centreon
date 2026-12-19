@@ -30,8 +30,11 @@ final readonly class UserSession
 {
     /**
      * @param int $id the session row: never the session id, which is a credential
-     * @param ?\DateTimeImmutable $lastRequest when the user last loaded a page
-     * @param ?SessionPosition $position the page last loaded, null when unknown
+     * @param ?string $ipAddress the address of the browser's last contact
+     * @param ?\DateTimeImmutable $lastRequest when the browser last contacted the server: a legacy page load or a
+     *                                         keep-alive
+     * @param ?SessionPosition $position the menu page the browser was last on, recorded by a legacy page as it loads
+     *                                   and by a React page through the keep-alive; null when unknown
      */
     public function __construct(
         public int $id,

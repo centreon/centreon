@@ -15,8 +15,8 @@ import {
   labelRefreshLdap
 } from '../translatedLabels';
 
-// The legacy confirmation, before the LDAP user's sessions end. Stays open on
-// a refusal, which the API's message tells.
+// The user is logged out, which cannot be undone: confirm first. Stays open
+// on a failure, which the snackbar tells.
 const LdapSynchronizationDialog = (): ReactElement => {
   const { t } = useTranslation();
   const [user, setUser] = useAtom(ldapSynchronizationUserAtom);

@@ -30,7 +30,7 @@ use App\Security\Domain\Repository\UserSessionRepository;
 use App\Shared\Application\Command\AsCommandHandler;
 
 /**
- * A user without any session is left as is: they are logged out already.
+ * Logging out a user who has no session succeeds and changes nothing.
  */
 #[AsCommandHandler]
 final readonly class CloseUserSessionsCommandHandler
