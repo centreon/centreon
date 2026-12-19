@@ -7,14 +7,20 @@ import type { LineChartData } from '@centreon/ui';
 const separator = ';';
 const lineBreak = '\r\n';
 
-/** What a spreadsheet may read as the start of a formula, in a cell of text. */
-const formulaStart = /^[=+\-@\t\r]/;
+/**
+ * What a spreadsheet may read as the start of a formula: at the start of the cell, or after a "," or ";" it may split
+ * the cell on, as Excel does on "," in some locales.
+ */
+const formulaStart = /(^|[,;])([=+\-@\t\r])/g;
 
-/** A cell of text: a leading `'` keeps a spreadsheet from running it as a formula, then quoted if it needs to be. */
+/**
+ * A cell of text: a `'` before each formula start keeps every part a spreadsheet may split it into as text, then
+ * quoted as RFC 4180 says when it holds a separator, a quote or a line break.
+ */
 export const toTextCell = (value: string): string => {
-  const text = formulaStart.test(value) ? `'${value}` : value;
+  const text = value.replace(formulaStart, "$1'$2");
 
-  return /[";\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  return /[",;\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
 /** A value as a spreadsheet reads a number, with a dot and no thousands separator; empty when missing. */

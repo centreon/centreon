@@ -39,6 +39,22 @@ describe('toTextCell', () => {
   it('neutralizes a leading carriage return, then quotes it', () => {
     expect(toTextCell('\r=1')).toBe(`"'\r=1"`);
   });
+
+  it.each([
+    ['traffic,+1+1', `"traffic,'+1+1"`],
+    ['a,=1,-2', `"a,'=1,'-2"`],
+    ['a;@SUM(A1)', `"a;'@SUM(A1)"`],
+    ['=1;+1', `"'=1;'+1"`]
+  ])(
+    'keeps each part of %j a spreadsheet may split on "," or ";" as text, quoted',
+    (value, cell) => {
+      expect(toTextCell(value)).toBe(cell);
+    }
+  );
+
+  it('quotes a cell holding a comma, as RFC 4180 says', () => {
+    expect(toTextCell('in, out')).toBe('"in, out"');
+  });
 });
 
 describe('toNumberCell', () => {
