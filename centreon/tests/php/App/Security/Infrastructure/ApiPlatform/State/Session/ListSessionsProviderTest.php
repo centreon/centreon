@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Security\Infrastructure\ApiPlatform\State\Session;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\Security\Infrastructure\ApiPlatform\SessionsApiTestTrait;
 use Tests\App\Shared\ApiTestCase;
 
@@ -43,6 +44,9 @@ final class ListSessionsProviderTest extends ApiTestCase
 
     // Administration > Parameters > Centreon UI, a legacy page
     private const LEGACY_PAGE = 50110;
+
+    // Administration > ACL > Menus Access, the form that grants the menu access rights
+    private const MENU_ACCESS_FORM = __DIR__ . '/../../../../../../../../www/include/options/accessLists/menusACL/formMenusAccess.ihtml';
 
     protected function setUp(): void
     {
@@ -161,6 +165,39 @@ final class ListSessionsProviderTest extends ApiTestCase
         foreach ($members as $member) {
             self::assertNull($member['ip_address']);
             self::assertNull($member['position']);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideMenuAccessFormChoices(): iterable
+    {
+        yield 'Read Only' => ['label_readonly', false];
+
+        yield 'Read/Write' => ['label_readwrite', true];
+    }
+
+    /**
+     * A menu access right saved as its form saves it: updateLCARelation() stores the value of the option chosen.
+     */
+    #[DataProvider('provideMenuAccessFormChoices')]
+    public function testTheMenuAccessFormGrantsTheActionsWithReadWriteOnly(string $choice, bool $grantsActions): void
+    {
+        $viewerId = $this->createContact('form-granted-user');
+        $this->grantSessionsPage($viewerId, $this->menuAccessFormValue($choice));
+        $userId = $this->createContact('acted-on-user', authType: 'ldap');
+        $this->createWebSession($userId);
+
+        $members = $this->membersByUser($this->requestAs($this->createWebSession($viewerId), 'GET', self::ENDPOINT)->toArray());
+
+        self::assertResponseIsSuccessful();
+        if ($grantsActions) {
+            self::assertNotNull($members[$userId]['actions']);
+            self::assertTrue($members[$userId]['actions']['log_out']);
+            self::assertTrue($members[$userId]['actions']['request_ldap_synchronization']);
+        } else {
+            self::assertNull($members[$userId]['actions']);
         }
     }
 
@@ -283,6 +320,23 @@ final class ListSessionsProviderTest extends ApiTestCase
         self::assertStringNotContainsString($apiToken, $body);
         self::assertStringNotContainsString('session_id', $body);
         self::assertStringNotContainsString('token', $body);
+    }
+
+    /**
+     * The value the menu access form posts for an option of a page that offers the read-only access: the radio button
+     * after the option's label.
+     */
+    private function menuAccessFormValue(string $choice): int
+    {
+        $form = file_get_contents(self::MENU_ACCESS_FORM);
+        self::assertIsString($form);
+        self::assertSame(
+            1,
+            preg_match('/\{\$' . preg_quote($choice, '/') . '\}\s*<input[^>]*type="radio"[^>]*value="(\d+)"/', $form, $matches),
+            "the menu access form has no {$choice} option",
+        );
+
+        return (int) $matches[1];
     }
 
     /**

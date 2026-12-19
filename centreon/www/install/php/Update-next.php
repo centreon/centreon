@@ -157,6 +157,74 @@ $switchPageToReact = function (int $page, string $url, string $label) use ($pear
     }
 };
 
+/**
+ * Offers the read-only access to a menu entry that had one access level only: its menu access form then offers No
+ * access, Read/Write and Read Only instead of a single checkbox, which it stored as read-write. The existing grants
+ * become read-only, so their holders keep what they had, viewing the page; an administrator grants read-write
+ * explicitly. The grants are converted only in the run that switches the entry: a later run finds it switched and
+ * leaves alone the read-write grants given since.
+ */
+$offerReadOnlyMenuAccess = function (int $page, string $label) use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = "Unable to offer the read-only access to the {$label} menu";
+    LoggerUpgrade::create()->info($version, "Offering the read-only access to the {$label} menu");
+
+    $menu = $pearDB->fetchAssociative(
+        $pearDB->createQueryBuilder()
+            ->select('topology_id', 'readonly')
+            ->from('topology')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
+            ->limit(1)
+            ->getQuery(),
+        QueryParameters::create([QueryParameter::int('page', $page)])
+    );
+
+    if ($menu === false) {
+        LoggerUpgrade::create()->warning($version, "The {$label} menu is missing: no read-only access was offered");
+
+        return;
+    }
+
+    // readonly '1' is the single checkbox; set to '0' below, in the same transaction as the conversion
+    if ($menu['readonly'] !== '1') {
+        LoggerUpgrade::create()->info($version, "The {$label} menu already offers the read-only access");
+
+        return;
+    }
+    $topologyId = (int) $menu['topology_id'];
+
+    // CentreonACL::ACL_ACCESS_READ_WRITE and ACL_ACCESS_READ_ONLY
+    $convertedCount = $pearDB->update(
+        $pearDB->createQueryBuilder()
+            ->update('acl_topology_relations')
+            ->set('access_right', ':readOnly')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_topology_id', ':topologyId'))
+            ->andWhere($pearDB->createExpressionBuilder()->equal('access_right', ':readWrite'))
+            ->getQuery(),
+        QueryParameters::create([
+            QueryParameter::int('readOnly', 2),
+            QueryParameter::int('topologyId', $topologyId),
+            QueryParameter::int('readWrite', 1),
+        ])
+    );
+
+    $pearDB->update(
+        $pearDB->createQueryBuilder()
+            ->update('topology')
+            ->set('readonly', ':readonly')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_id', ':topologyId'))
+            ->getQuery(),
+        QueryParameters::create([
+            QueryParameter::string('readonly', '0'),
+            QueryParameter::int('topologyId', $topologyId),
+        ])
+    );
+
+    LoggerUpgrade::create()->info(
+        $version,
+        "Offered the read-only access to the {$label} menu: {$convertedCount} read-write grant(s) turned read-only"
+    );
+};
+
 $cleanHostSnmpVersions = function () use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = 'Unable to normalize the SNMP versions of hosts and host templates';
     LoggerUpgrade::create()->info($version, 'Normalizing the case and spaces of host and host template SNMP versions');
@@ -349,6 +417,7 @@ try {
     $normalizeGeoCoords('meta_service', 'meta_id');
     $cleanHostSnmpVersions();
     $switchPageToReact(504, '/administration/sessions', 'Administration > Sessions');
+    $offerReadOnlyMenuAccess(504, 'Administration > Sessions');
     $decodeContactPagerAndAddressHtmlEntities();
 
     $errorMessage = 'Unable to commit the configuration database transaction';

@@ -30,14 +30,19 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
- * The upgrade step that serves the Sessions menu entry with its React page, run as the upgrade script declares and
- * calls it, against the configuration database.
+ * The upgrade steps of the Sessions menu entry, which serve it with its React page and offer its read-only access,
+ * run as the upgrade script declares and calls them, against the configuration database.
  */
 final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
 {
     private const UPGRADE_SCRIPT = __DIR__ . '/../../../../../../www/install/php/Update-next.php';
     private const FRESH_INSTALL_SCRIPT = __DIR__ . '/../../../../../../www/install/insertTopology.sql';
     private const ROUTE_MAP = __DIR__ . '/../../../../../../www/front_src/src/reactRoutes/routeMap.ts';
+    private const SESSIONS_PAGE = 504;
+
+    // CentreonACL::ACL_ACCESS_READ_WRITE and ACL_ACCESS_READ_ONLY
+    private const READ_WRITE = 1;
+    private const READ_ONLY = 2;
 
     private Connection $connection;
 
@@ -73,8 +78,8 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
             ['topology_page' => $page],
         );
         $before = $this->menu($page);
-        [$calledPage, $calledUrl, $label] = $this->callOf($page);
-        $switchPageToReact = $this->switchPageToReact();
+        [$calledPage, $calledUrl, $label] = $this->switchCallOf($page);
+        $switchPageToReact = $this->declaredClosure('switchPageToReact');
 
         $switchPageToReact($calledPage, $calledUrl, $label);
 
@@ -98,32 +103,109 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
     {
         $this->connection->update(
             'topology',
-            ['topology_url' => './include/options/session/connected_user.php', 'is_react' => '0', 'topology_show' => '0'],
-            ['topology_page' => 504],
+            ['topology_url' => './include/options/session/connected_user.php', 'is_react' => '0', 'topology_show' => '0', 'readonly' => '1'],
+            ['topology_page' => self::SESSIONS_PAGE],
         );
-        [$calledPage, $calledUrl, $label] = $this->callOf(504);
-        $this->switchPageToReact()($calledPage, $calledUrl, $label);
-        $switched = $this->menu(504);
+        [$calledPage, $calledUrl, $label] = $this->switchCallOf(self::SESSIONS_PAGE);
+        $this->declaredClosure('switchPageToReact')($calledPage, $calledUrl, $label);
+        $this->declaredClosure('offerReadOnlyMenuAccess')(...$this->readOnlyCallOf(self::SESSIONS_PAGE));
+        $switched = $this->menu(self::SESSIONS_PAGE);
 
-        $installed = $this->freshInstallRow(504);
+        $installed = $this->freshInstallRow(self::SESSIONS_PAGE);
 
         self::assertSame($switched['topology_name'], $installed['topology_name']);
         self::assertSame($switched['topology_url'], $installed['topology_url']);
         self::assertNull($installed['topology_url_opt'] ?? null);
         self::assertSame($switched['is_react'], $installed['is_react']);
         self::assertSame($switched['topology_show'], $installed['topology_show']);
+        // the menu access form offers No access, Read/Write and Read Only, not a single checkbox
+        self::assertSame('0', $installed['readonly']);
+        self::assertSame($switched['readonly'], $installed['readonly']);
         self::assertSame(1, preg_match("/administrationSessions:\\s*'([^']+)'/", (string) file_get_contents(self::ROUTE_MAP), $route));
         self::assertSame($route[1], $calledUrl);
     }
 
     public function testAMissingMenuIsLeftMissing(): void
     {
-        $this->connection->delete('topology', ['topology_page' => 504]);
-        [$calledPage, $calledUrl, $label] = $this->callOf(504);
+        $this->connection->delete('topology', ['topology_page' => self::SESSIONS_PAGE]);
+        [$calledPage, $calledUrl, $label] = $this->switchCallOf(self::SESSIONS_PAGE);
 
-        $this->switchPageToReact()($calledPage, $calledUrl, $label);
+        $this->declaredClosure('switchPageToReact')($calledPage, $calledUrl, $label);
+        $this->declaredClosure('offerReadOnlyMenuAccess')(...$this->readOnlyCallOf(self::SESSIONS_PAGE));
 
         self::assertFalse($this->connection->fetchOne('SELECT 1 FROM topology WHERE topology_page = 504'));
+    }
+
+    /**
+     * The single checkbox the menu had was stored as read-write: its holders keep viewing the page, and only them.
+     */
+    public function testTheReadOnlyAccessIsOfferedAndTheGrantsGivenBeforeItTurnReadOnlyOnce(): void
+    {
+        $this->connection->update('topology', ['readonly' => '1'], ['topology_page' => self::SESSIONS_PAGE]);
+        $checkboxGrant = $this->createMenuAccess('checkbox-grant', [self::SESSIONS_PAGE => self::READ_WRITE, 5 => self::READ_WRITE]);
+        $readOnlyGrant = $this->createMenuAccess('read-only-grant', [self::SESSIONS_PAGE => self::READ_ONLY]);
+        $otherPageGrant = $this->createMenuAccess('other-page-grant', [5 => self::READ_WRITE]);
+        $offerReadOnlyMenuAccess = $this->declaredClosure('offerReadOnlyMenuAccess');
+
+        $offerReadOnlyMenuAccess(...$this->readOnlyCallOf(self::SESSIONS_PAGE));
+
+        self::assertSame('0', $this->menu(self::SESSIONS_PAGE)['readonly']);
+        self::assertSame(self::READ_ONLY, $this->accessRight($checkboxGrant, self::SESSIONS_PAGE));
+        // the parent menu keeps its own right
+        self::assertSame(self::READ_WRITE, $this->accessRight($checkboxGrant, 5));
+        self::assertSame(self::READ_ONLY, $this->accessRight($readOnlyGrant, self::SESSIONS_PAGE));
+        self::assertSame(self::READ_WRITE, $this->accessRight($otherPageGrant, 5));
+
+        // an administrator grants read-write after the upgrade: a second run must keep it
+        $this->connection->update(
+            'acl_topology_relations',
+            ['access_right' => self::READ_WRITE],
+            ['acl_topo_id' => $checkboxGrant, 'topology_topology_id' => $this->topologyId(self::SESSIONS_PAGE)],
+        );
+
+        $offerReadOnlyMenuAccess(...$this->readOnlyCallOf(self::SESSIONS_PAGE));
+
+        self::assertSame(self::READ_WRITE, $this->accessRight($checkboxGrant, self::SESSIONS_PAGE));
+        self::assertSame('0', $this->menu(self::SESSIONS_PAGE)['readonly']);
+    }
+
+    /**
+     * @param array<int, int> $accessRights the access right by topology page
+     *
+     * @return int the menu access (acl_topology) id
+     */
+    private function createMenuAccess(string $name, array $accessRights): int
+    {
+        $this->connection->insert('acl_topology', ['acl_topo_name' => $name, 'acl_topo_alias' => $name, 'acl_topo_activate' => '1']);
+        $aclTopologyId = (int) $this->connection->lastInsertId();
+        foreach ($accessRights as $page => $accessRight) {
+            $this->connection->insert('acl_topology_relations', [
+                'acl_topo_id' => $aclTopologyId,
+                'topology_topology_id' => $this->topologyId($page),
+                'access_right' => $accessRight,
+            ]);
+        }
+
+        return $aclTopologyId;
+    }
+
+    private function accessRight(int $aclTopologyId, int $page): int
+    {
+        $accessRight = $this->connection->fetchOne(
+            'SELECT access_right FROM acl_topology_relations WHERE acl_topo_id = ? AND topology_topology_id = ?',
+            [$aclTopologyId, $this->topologyId($page)],
+        );
+        self::assertIsNumeric($accessRight, "no access right to the page {$page}");
+
+        return (int) $accessRight;
+    }
+
+    private function topologyId(int $page): int
+    {
+        $topologyId = $this->connection->fetchOne('SELECT topology_id FROM topology WHERE topology_page = ?', [$page]);
+        self::assertIsNumeric($topologyId, "the topology page {$page} is missing from the fixtures");
+
+        return (int) $topologyId;
     }
 
     /**
@@ -132,7 +214,7 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
     private function menu(int $page): array
     {
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT topology_id, topology_name, topology_parent, topology_url, topology_url_opt, is_react, topology_show
+            'SELECT topology_id, topology_name, topology_parent, topology_url, topology_url_opt, is_react, topology_show, readonly
              FROM topology WHERE topology_page = ?',
             [$page],
         );
@@ -168,31 +250,47 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
     }
 
     /**
-     * The arguments the upgrade script passes for the page.
+     * The arguments the upgrade script passes to $switchPageToReact for the page.
      *
      * @return array{int, string, string}
      */
-    private function callOf(int $page): array
+    private function switchCallOf(int $page): array
     {
-        $script = file_get_contents(self::UPGRADE_SCRIPT);
-        self::assertIsString($script);
-        self::assertSame(
-            1,
-            // however the call is laid out, a trailing comma included
-            preg_match(sprintf('/\$switchPageToReact\(\s*%d\s*,\s*\'([^\']+)\'\s*,\s*\'([^\']+)\'\s*,?\s*\)\s*;/', $page), $script, $matches),
-            "the upgrade script does not switch the page {$page}",
-        );
+        // however the call is laid out, a trailing comma included
+        $matches = $this->callOf(sprintf('/\$switchPageToReact\(\s*%d\s*,\s*\'([^\']+)\'\s*,\s*\'([^\']+)\'\s*,?\s*\)\s*;/', $page));
 
         return [$page, $matches[1], $matches[2]];
     }
 
     /**
-     * The closure the upgrade script declares, over the test's configuration database. Running the whole script
-     * would also commit the test's transaction and run its other steps.
+     * The arguments the upgrade script passes to $offerReadOnlyMenuAccess for the page.
      *
-     * @return \Closure(int, string, string): void
+     * @return array{int, string}
      */
-    private function switchPageToReact(): \Closure
+    private function readOnlyCallOf(int $page): array
+    {
+        $matches = $this->callOf(sprintf('/\$offerReadOnlyMenuAccess\(\s*%d\s*,\s*\'([^\']+)\'\s*,?\s*\)\s*;/', $page));
+
+        return [$page, $matches[1]];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function callOf(string $pattern): array
+    {
+        $script = file_get_contents(self::UPGRADE_SCRIPT);
+        self::assertIsString($script);
+        self::assertSame(1, preg_match($pattern, $script, $matches), "the upgrade script makes no call matching {$pattern}");
+
+        return $matches;
+    }
+
+    /**
+     * A closure the upgrade script declares, over the test's configuration database. Running the whole script would
+     * also commit the test's transaction and run its other steps.
+     */
+    private function declaredClosure(string $name): \Closure
     {
         $script = (string) file_get_contents(self::UPGRADE_SCRIPT);
         $tokens = \PhpToken::tokenize($script);
@@ -200,7 +298,7 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
         $depth = 0;
         foreach ($tokens as $index => $token) {
             if ($source === null) {
-                if ($token->is(\T_VARIABLE) && $token->text === '$switchPageToReact' && $this->nextMeaningful($tokens, $index)?->text === '=') {
+                if ($token->is(\T_VARIABLE) && $token->text === '$' . $name && $this->nextMeaningful($tokens, $index)?->text === '=') {
                     $source = '';
                 }
 
@@ -214,7 +312,7 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
                 break;
             }
         }
-        self::assertNotNull($source, 'the upgrade script no longer declares $switchPageToReact');
+        self::assertNotNull($source, "the upgrade script no longer declares \${$name}");
 
         $params = $this->connection->getParams();
         $pearDB = DbalConnectionAdapter::createFromDbalConnection(
@@ -235,7 +333,6 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
         $closure = $declare($pearDB, '', 'test');
         self::assertInstanceOf(\Closure::class, $closure);
 
-        /** @var \Closure(int, string, string): void $closure */
         return $closure;
     }
 
