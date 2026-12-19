@@ -128,6 +128,21 @@ final class HostGraphsApiTest extends PerformanceApiTestCase
     }
 
     /**
+     * Hosts C and D answer to one name, but the user may only see C: the name finds C alone, in the total too.
+     */
+    public function testARestrictedUserGetsOnlyTheHostTheyMaySeeAmongHostsSharingAName(): void
+    {
+        $this->loginAsUser(withGraphsMenu: true, grantedPairs: [[self::HOST_C, self::SERVICE_PING]]);
+        $expected = [[self::HOST_C, $this->serviceIds['c-ping'], 'ping', 'rta']];
+
+        foreach (["perf-c-{$this->tag}", mb_strtoupper("perf-c-{$this->tag}") . ' '] as $name) {
+            self::assertSame($expected, $this->graphsOf(['resource' => ['in' => [$name]]]), $name);
+            self::assertSame(1, $this->listingOf(['resource' => ['in' => [$name]]])['totalItems'], $name);
+        }
+        self::assertSame([], $this->graphsOf(['host_id' => ['in' => [self::HOST_D]]]));
+    }
+
+    /**
      * Host B, granted by a host-alone row that grants none of its services, and host C, not granted at all, answer by id
      * and by name, and for their series and status bars, exactly as unknown ones.
      */
