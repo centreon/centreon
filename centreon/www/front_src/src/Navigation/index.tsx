@@ -12,6 +12,7 @@ import navigationAtom, {
   isNavigationPopoverOpenAtom,
   isSidebarOpenAtom
 } from './navigationAtoms';
+import PlgSlots from './PlgSlots';
 import {
   labelCollapseMenu,
   labelExpandMenu,
@@ -56,11 +57,7 @@ const Navigation = (): JSX.Element => {
 
   return (
     <NavigationMenu
-      footer={
-        // Where Pendo injects its product-led growth buttons. Hidden while
-        // empty, so it takes no space when Pendo is not loaded.
-        <div className="empty:hidden" data-plg-slot="navigation" />
-      }
+      footer={<PlgSlots isMenuOpen={isOpen} />}
       header={
         <div className="flex h-12 shrink-0 items-center">
           <Logo isMiniLogo={!isOpen} onClick={openAbout} />
