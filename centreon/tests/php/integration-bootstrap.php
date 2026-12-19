@@ -88,4 +88,13 @@ if ($censtorageTables === []) {
     $censtoragePdo->exec(file_get_contents($projectDir . '/www/install/installBroker.sql'));
 }
 
+// The partitioning engine creates these tables at installation, from their partitioning file: without partitions here.
+foreach (glob($projectDir . '/config/partition.d/partitioning-*.xml') ?: [] as $partitioningFile) {
+    $partitioning = simplexml_load_file($partitioningFile);
+    $createStatement = $partitioning !== false ? trim((string) $partitioning->table->createstmt) : '';
+    if ($createStatement !== '') {
+        $censtoragePdo->exec(preg_replace('/^CREATE TABLE (?!IF NOT EXISTS )/', 'CREATE TABLE IF NOT EXISTS ', $createStatement));
+    }
+}
+
 unset($centreonPdo, $censtoragePdo);

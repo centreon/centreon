@@ -165,6 +165,9 @@ tags:
   -
     name: ServiceGroup
     description: "Resource 'ServiceGroup' operations."
+  -
+    name: 'Availability reporting'
+    description: 'The availability of hosts, services, host groups and service groups over a reporting period, as the reporting cron archives it: Reporting > Availability. A user reports on the resources of their access only; a group counts the members they may see only.'
 security:
   -
     Token: []
@@ -7697,6 +7700,1636 @@ paths:
             type: string
           style: simple
           explode: false
+  '/api/reporting/availability/host_groups/{hostGroupId}':
+    get:
+      operationId: api_reportingavailabilityhost_groups_hostGroupId_get
+      tags:
+        - 'Availability reporting'
+      responses:
+        '400':
+          description: 'Invalid reporting period'
+        '403':
+          description: 'You are not allowed to report on host groups'
+        '404':
+          description: 'Host group not found'
+        '200':
+          description: 'HostGroupAvailability resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/HostGroupAvailability.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostGroupAvailability'
+      summary: 'Get the availability of a host group'
+      description: 'The availability of the average host of the group over the reporting period: each status lasts the average of the times of the enabled hosts of the group that the user may see, and their alerts add up. The hosts the user may not see are not counted.'
+      parameters:
+        -
+          name: hostGroupId
+          in: path
+          description: 'The host group'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+  '/api/reporting/availability/host_groups/{hostGroupId}/days':
+    get:
+      operationId: api_reportingavailabilityhost_groups_hostGroupIddays_get_collection
+      tags:
+        - 'Availability reporting'
+      responses:
+        '400':
+          description: 'Invalid reporting period'
+        '403':
+          description: 'You are not allowed to report on host groups'
+        '404':
+          description: 'Host group not found'
+        '200':
+          description: 'DailyAvailability collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'DailyAvailability.DailyAvailabilityOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchemaNoPagination' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/DailyAvailability.DailyAvailabilityOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DailyAvailability.DailyAvailabilityOutput'
+      summary: 'List the availability of a host group day by day'
+      description: 'List the availability of a host group day by day'
+      parameters:
+        -
+          name: hostGroupId
+          in: path
+          description: 'The host group'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+  '/api/reporting/availability/host_groups/{hostGroupId}/export':
+    get:
+      operationId: api_reportingavailabilityhost_groups_hostGroupIdexport_get
+      tags:
+        - 'Availability reporting'
+      responses:
+        '200':
+          description: 'The report'
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: 'Invalid reporting period'
+        '403':
+          description: 'You are not allowed to report on host groups'
+        '404':
+          description: 'Host group not found'
+      summary: 'Export the availability of a host group as CSV'
+      description: 'Export the availability of a host group as CSV'
+      parameters:
+        -
+          name: hostGroupId
+          in: path
+          description: 'The host group'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+  '/api/reporting/availability/host_groups/{hostGroupId}/hosts':
+    get:
+      operationId: api_reportingavailabilityhost_groups_hostGroupIdhosts_get_collection
+      tags:
+        - 'Availability reporting'
+      responses:
+        '400':
+          description: 'Invalid reporting period, sort or filter'
+        '403':
+          description: 'You are not allowed to report on host groups'
+        '404':
+          description: 'Host group not found'
+        '200':
+          description: 'HostAvailability collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'HostAvailability.HostAvailabilityRowOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/HostAvailability.HostAvailabilityRowOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HostAvailability.HostAvailabilityRowOutput'
+      summary: 'List the availability of the hosts of a host group'
+      description: 'The enabled hosts of the host group that the user may see, each with the time it spent in each status over the reporting period and the alerts it raised. Sorting on a status sorts on its duration, thus on its percentage.'
+      parameters:
+        -
+          name: hostGroupId
+          in: path
+          description: 'The host group'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: 'name[lk]'
+          in: query
+          description: 'Only the members whose name holds this text.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'sort[name]'
+          in: query
+          description: 'Sort on name.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[up]'
+          in: query
+          description: 'Sort on the time spent up, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[down]'
+          in: query
+          description: 'Sort on the time spent down, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[unreachable]'
+          in: query
+          description: 'Sort on the time spent unreachable, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[downtime]'
+          in: query
+          description: 'Sort on the time spent downtime, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[undetermined]'
+          in: query
+          description: 'Sort on the time spent undetermined, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[total_alerts]'
+          in: query
+          description: 'Sort on total_alerts.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+  '/api/reporting/availability/hosts/{hostId}':
+    get:
+      operationId: api_reportingavailabilityhosts_hostId_get
+      tags:
+        - 'Availability reporting'
+      responses:
+        '400':
+          description: 'Invalid reporting period'
+        '403':
+          description: 'You are not allowed to report on hosts'
+        '404':
+          description: 'Host not found'
+        '200':
+          description: 'HostAvailability resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/HostAvailability.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostAvailability'
+      summary: 'Get the availability of a host'
+      description: 'The time the host spent in each status over the reporting period, with the alerts it raised, and the availability of its average service: each status lasts the average of the times of the enabled services of the host that the user may see.'
+      parameters:
+        -
+          name: hostId
+          in: path
+          description: 'The host'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+  '/api/reporting/availability/hosts/{hostId}/days':
+    get:
+      operationId: api_reportingavailabilityhosts_hostIddays_get_collection
+      tags:
+        - 'Availability reporting'
+      responses:
+        '400':
+          description: 'Invalid reporting period'
+        '403':
+          description: 'You are not allowed to report on hosts'
+        '404':
+          description: 'Host not found'
+        '200':
+          description: 'DailyAvailability collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'DailyAvailability.DailyAvailabilityOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchemaNoPagination' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/DailyAvailability.DailyAvailabilityOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DailyAvailability.DailyAvailabilityOutput'
+      summary: 'List the availability of a host day by day'
+      description: 'List the availability of a host day by day'
+      parameters:
+        -
+          name: hostId
+          in: path
+          description: 'The host'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+  '/api/reporting/availability/hosts/{hostId}/export':
+    get:
+      operationId: api_reportingavailabilityhosts_hostIdexport_get
+      tags:
+        - 'Availability reporting'
+      responses:
+        '200':
+          description: 'The report'
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: 'Invalid reporting period'
+        '403':
+          description: 'You are not allowed to report on hosts'
+        '404':
+          description: 'Host not found'
+      summary: 'Export the availability of a host as CSV'
+      description: 'Export the availability of a host as CSV'
+      parameters:
+        -
+          name: hostId
+          in: path
+          description: 'The host'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+  '/api/reporting/availability/hosts/{hostId}/services':
+    get:
+      operationId: api_reportingavailabilityhosts_hostIdservices_get_collection
+      tags:
+        - 'Availability reporting'
+      responses:
+        '400':
+          description: 'Invalid reporting period, sort or filter'
+        '403':
+          description: 'You are not allowed to report on hosts'
+        '404':
+          description: 'Host not found'
+        '200':
+          description: 'ServiceAvailability collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'ServiceAvailability.ServiceAvailabilityRowOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/ServiceAvailability.ServiceAvailabilityRowOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceAvailability.ServiceAvailabilityRowOutput'
+      summary: 'List the availability of the services of a host'
+      description: 'The enabled services of the host, linked to it or to one of its host groups, that the user may see, each with the time it spent in each status over the reporting period and the alerts it raised. Sorting on a status sorts on its duration, thus on its percentage.'
+      parameters:
+        -
+          name: hostId
+          in: path
+          description: 'The host'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: 'name[lk]'
+          in: query
+          description: 'Only the members whose name holds this text.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'sort[name]'
+          in: query
+          description: 'Sort on name.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[host.name]'
+          in: query
+          description: 'Sort on host.name.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[ok]'
+          in: query
+          description: 'Sort on the time spent ok, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[warning]'
+          in: query
+          description: 'Sort on the time spent warning, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[critical]'
+          in: query
+          description: 'Sort on the time spent critical, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[unknown]'
+          in: query
+          description: 'Sort on the time spent unknown, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[downtime]'
+          in: query
+          description: 'Sort on the time spent downtime, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[undetermined]'
+          in: query
+          description: 'Sort on the time spent undetermined, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[total_alerts]'
+          in: query
+          description: 'Sort on total_alerts.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+  '/api/reporting/availability/hosts/{hostId}/services/{serviceId}':
+    get:
+      operationId: api_reportingavailabilityhosts_hostIdservices_serviceId_get
+      tags:
+        - 'Availability reporting'
+      responses:
+        '400':
+          description: 'Invalid reporting period'
+        '403':
+          description: 'You are not allowed to report on services'
+        '404':
+          description: 'Service not found'
+        '200':
+          description: 'ServiceAvailability resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ServiceAvailability.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceAvailability'
+      summary: 'Get the availability of a service'
+      description: 'The time the service of the host spent in each status over the reporting period, with the alerts it raised.'
+      parameters:
+        -
+          name: hostId
+          in: path
+          description: 'The host'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: serviceId
+          in: path
+          description: 'The service, of the host'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+  '/api/reporting/availability/hosts/{hostId}/services/{serviceId}/days':
+    get:
+      operationId: api_reportingavailabilityhosts_hostIdservices_serviceIddays_get_collection
+      tags:
+        - 'Availability reporting'
+      responses:
+        '400':
+          description: 'Invalid reporting period'
+        '403':
+          description: 'You are not allowed to report on services'
+        '404':
+          description: 'Service not found'
+        '200':
+          description: 'DailyAvailability collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'DailyAvailability.DailyAvailabilityOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchemaNoPagination' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/DailyAvailability.DailyAvailabilityOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DailyAvailability.DailyAvailabilityOutput'
+      summary: 'List the availability of a service day by day'
+      description: 'List the availability of a service day by day'
+      parameters:
+        -
+          name: hostId
+          in: path
+          description: 'The host'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: serviceId
+          in: path
+          description: 'The service, of the host'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+  '/api/reporting/availability/hosts/{hostId}/services/{serviceId}/export':
+    get:
+      operationId: api_reportingavailabilityhosts_hostIdservices_serviceIdexport_get
+      tags:
+        - 'Availability reporting'
+      responses:
+        '200':
+          description: 'The report'
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: 'Invalid reporting period'
+        '403':
+          description: 'You are not allowed to report on services'
+        '404':
+          description: 'Service not found'
+      summary: 'Export the availability of a service as CSV'
+      description: 'Export the availability of a service as CSV'
+      parameters:
+        -
+          name: hostId
+          in: path
+          description: 'The host'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: serviceId
+          in: path
+          description: 'The service, of the host'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+  '/api/reporting/availability/service_groups/{serviceGroupId}':
+    get:
+      operationId: api_reportingavailabilityservice_groups_serviceGroupId_get
+      tags:
+        - 'Availability reporting'
+      responses:
+        '400':
+          description: 'Invalid reporting period'
+        '403':
+          description: 'You are not allowed to report on service groups'
+        '404':
+          description: 'Service group not found'
+        '200':
+          description: 'ServiceGroupAvailability resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ServiceGroupAvailability.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceGroupAvailability'
+      summary: 'Get the availability of a service group'
+      description: 'The availability of the average service of the group over the reporting period: each status lasts the average of the times of the enabled services of the group, on enabled hosts, that the user may see, and their alerts add up. The services the user may not see are not counted.'
+      parameters:
+        -
+          name: serviceGroupId
+          in: path
+          description: 'The service group'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+  '/api/reporting/availability/service_groups/{serviceGroupId}/days':
+    get:
+      operationId: api_reportingavailabilityservice_groups_serviceGroupIddays_get_collection
+      tags:
+        - 'Availability reporting'
+      responses:
+        '400':
+          description: 'Invalid reporting period'
+        '403':
+          description: 'You are not allowed to report on service groups'
+        '404':
+          description: 'Service group not found'
+        '200':
+          description: 'DailyAvailability collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'DailyAvailability.DailyAvailabilityOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchemaNoPagination' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/DailyAvailability.DailyAvailabilityOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DailyAvailability.DailyAvailabilityOutput'
+      summary: 'List the availability of a service group day by day'
+      description: 'List the availability of a service group day by day'
+      parameters:
+        -
+          name: serviceGroupId
+          in: path
+          description: 'The service group'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+  '/api/reporting/availability/service_groups/{serviceGroupId}/export':
+    get:
+      operationId: api_reportingavailabilityservice_groups_serviceGroupIdexport_get
+      tags:
+        - 'Availability reporting'
+      responses:
+        '200':
+          description: 'The report'
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: 'Invalid reporting period'
+        '403':
+          description: 'You are not allowed to report on service groups'
+        '404':
+          description: 'Service group not found'
+      summary: 'Export the availability of a service group as CSV'
+      description: 'Export the availability of a service group as CSV'
+      parameters:
+        -
+          name: serviceGroupId
+          in: path
+          description: 'The service group'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+  '/api/reporting/availability/service_groups/{serviceGroupId}/services':
+    get:
+      operationId: api_reportingavailabilityservice_groups_serviceGroupIdservices_get_collection
+      tags:
+        - 'Availability reporting'
+      responses:
+        '400':
+          description: 'Invalid reporting period, sort or filter'
+        '403':
+          description: 'You are not allowed to report on service groups'
+        '404':
+          description: 'Service group not found'
+        '200':
+          description: 'ServiceAvailability collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'ServiceAvailability.ServiceAvailabilityRowOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/ServiceAvailability.ServiceAvailabilityRowOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceAvailability.ServiceAvailabilityRowOutput'
+      summary: 'List the availability of the services of a service group'
+      description: 'The enabled services of the service group, on enabled hosts, that the user may see, each with the time it spent in each status over the reporting period and the alerts it raised. Sorting on a status sorts on its duration, thus on its percentage.'
+      parameters:
+        -
+          name: serviceGroupId
+          in: path
+          description: 'The service group'
+          required: true
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: simple
+          explode: false
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+        -
+          name: period
+          in: query
+          description: 'A predefined reporting period, ending at the start of today; "this_week", "this_month" and "this_year" start on the first day of the week, month or year of yesterday. Not with "start" and "end". Defaults to "yesterday" when neither is given.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - yesterday
+              - this_week
+              - last_7_days
+              - this_month
+              - last_30_days
+              - last_month
+              - this_year
+              - last_year
+          style: form
+          explode: true
+        -
+          name: start
+          in: query
+          description: 'The first day reported on, with "end". Days are counted in the time zone of the platform, which the response names.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'The last day reported on, included, with "start": yesterday at the latest, 365 days after "start" at most.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date
+          style: form
+          explode: true
+        -
+          name: 'name[lk]'
+          in: query
+          description: 'Only the members whose name holds this text.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'sort[name]'
+          in: query
+          description: 'Sort on name.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[host.name]'
+          in: query
+          description: 'Sort on host.name.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[ok]'
+          in: query
+          description: 'Sort on the time spent ok, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[warning]'
+          in: query
+          description: 'Sort on the time spent warning, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[critical]'
+          in: query
+          description: 'Sort on the time spent critical, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[unknown]'
+          in: query
+          description: 'Sort on the time spent unknown, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[downtime]'
+          in: query
+          description: 'Sort on the time spent downtime, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[undetermined]'
+          in: query
+          description: 'Sort on the time spent undetermined, which sorts as its percentage.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[total_alerts]'
+          in: query
+          description: 'Sort on total_alerts.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
 components:
   securitySchemes:
     Token:
@@ -17879,6 +19512,467 @@ components:
         service_template_id:
           minimum: 0
           exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+    AvailabilityExport.csv:
+      type: object
+      description: |-
+        A report as a CSV file, as the legacy pages exported it: the resource and the period, the availability, the
+        members (the services of a host, the hosts or services of a group), then the days.
+    DailyAvailability.DailyAvailabilityOutput:
+      type: object
+      description: |-
+        The availability of a resource day by day over a reporting period, as archived: for a timeline, a heatmap or a
+        chart. Only the reporting days archived are listed, oldest first; a day's percentages are shares of the time the
+        archive holds for it. A group's day is its average member that day: each status lasts the average of the times of
+        the members archived that day, and their alerts add up.
+      properties:
+        date:
+          description: 'the day, `YYYY-MM-DD`, in the time zone of the period'
+          type: string
+        start:
+          description: 'when the day starts'
+          type: string
+          format: date-time
+        end:
+          description: 'when the day ends'
+          type: string
+          format: date-time
+        statuses:
+          description: 'the statuses of a host, or of a service'
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusAvailabilityOutput_noid'
+        total_alerts:
+          type: integer
+    DailyAvailability.DailyAvailabilityOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            date:
+              description: 'the day, `YYYY-MM-DD`, in the time zone of the period'
+              type: string
+            start:
+              description: 'when the day starts'
+              type: string
+              format: date-time
+            end:
+              description: 'when the day ends'
+              type: string
+              format: date-time
+            statuses:
+              description: 'the statuses of a host, or of a service'
+              type: array
+              items:
+                $ref: '#/components/schemas/StatusAvailabilityOutput.jsonld_noid'
+            total_alerts:
+              type: integer
+      description: |-
+        The availability of a resource day by day over a reporting period, as archived: for a timeline, a heatmap or a
+        chart. Only the reporting days archived are listed, oldest first; a day's percentages are shares of the time the
+        archive holds for it. A group's day is its average member that day: each status lasts the average of the times of
+        the members archived that day, and their alerts add up.
+    HostAvailability:
+      type: object
+      description: 'The availability of a host over a reporting period: Reporting > Availability > Hosts.'
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        period:
+          $ref: '#/components/schemas/ReportingPeriodOutput_noid'
+        statuses:
+          description: 'up, down, unreachable, downtime, undetermined'
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusAvailabilityOutput_noid'
+        total_alerts:
+          type: integer
+        services:
+          $ref: '#/components/schemas/MembersAvailabilityOutput_noid'
+    HostAvailability.HostAvailabilityRowOutput:
+      type: object
+      description: 'The availability of a host over a reporting period: Reporting > Availability > Hosts.'
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        statuses:
+          description: 'up, down, unreachable, downtime, undetermined'
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusAvailabilityOutput_noid'
+        total_alerts:
+          type: integer
+    HostAvailability.HostAvailabilityRowOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            statuses:
+              description: 'up, down, unreachable, downtime, undetermined'
+              type: array
+              items:
+                $ref: '#/components/schemas/StatusAvailabilityOutput.jsonld_noid'
+            total_alerts:
+              type: integer
+      description: 'The availability of a host over a reporting period: Reporting > Availability > Hosts.'
+    HostAvailability.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            period:
+              $ref: '#/components/schemas/ReportingPeriodOutput.jsonld_noid'
+            statuses:
+              description: 'up, down, unreachable, downtime, undetermined'
+              type: array
+              items:
+                $ref: '#/components/schemas/StatusAvailabilityOutput.jsonld_noid'
+            total_alerts:
+              type: integer
+            services:
+              $ref: '#/components/schemas/MembersAvailabilityOutput.jsonld_noid'
+      description: 'The availability of a host over a reporting period: Reporting > Availability > Hosts.'
+    HostGroupAvailability:
+      type: object
+      description: 'The availability of a host group over a reporting period: Reporting > Availability > Host Groups.'
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        period:
+          $ref: '#/components/schemas/ReportingPeriodOutput_noid'
+        member_count:
+          description: 'the hosts averaged'
+          type: integer
+        statuses:
+          description: 'up, down, unreachable, downtime, undetermined'
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusAvailabilityOutput_noid'
+        total_alerts:
+          type: integer
+    HostGroupAvailability.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            period:
+              $ref: '#/components/schemas/ReportingPeriodOutput.jsonld_noid'
+            member_count:
+              description: 'the hosts averaged'
+              type: integer
+            statuses:
+              description: 'up, down, unreachable, downtime, undetermined'
+              type: array
+              items:
+                $ref: '#/components/schemas/StatusAvailabilityOutput.jsonld_noid'
+            total_alerts:
+              type: integer
+      description: 'The availability of a host group over a reporting period: Reporting > Availability > Host Groups.'
+    MembersAvailabilityOutput.jsonld_noid:
+      type: object
+      properties:
+        count:
+          description: 'the members the user may see, the only ones averaged'
+          type: integer
+        statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusAvailabilityOutput.jsonld_noid'
+        total_alerts:
+          type: integer
+    MembersAvailabilityOutput_noid:
+      type: object
+      properties:
+        count:
+          description: 'the members the user may see, the only ones averaged'
+          type: integer
+        statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusAvailabilityOutput_noid'
+        total_alerts:
+          type: integer
+    ReportingPeriodOutput.jsonld_noid:
+      type: object
+      properties:
+        start:
+          description: 'the start of the first day'
+          type: string
+          format: date-time
+        end:
+          description: 'the start of the day after the last one'
+          type: string
+          format: date-time
+        timezone:
+          description: 'the time zone the days are counted in: the one the reporting cron archives them in'
+          type: string
+        preset:
+          description: 'the predefined period asked for, if any'
+          type:
+            - string
+            - 'null'
+        reported_duration:
+          description: 'the time counted, in seconds: the reporting hours of the reporting days'
+          type: integer
+    ReportingPeriodOutput_noid:
+      type: object
+      properties:
+        start:
+          description: 'the start of the first day'
+          type: string
+          format: date-time
+        end:
+          description: 'the start of the day after the last one'
+          type: string
+          format: date-time
+        timezone:
+          description: 'the time zone the days are counted in: the one the reporting cron archives them in'
+          type: string
+        preset:
+          description: 'the predefined period asked for, if any'
+          type:
+            - string
+            - 'null'
+        reported_duration:
+          description: 'the time counted, in seconds: the reporting hours of the reporting days'
+          type: integer
+    ResourceReferenceOutput.jsonld_noid:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          description: 'render it as plain text'
+          type: string
+    ResourceReferenceOutput_noid:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          description: 'render it as plain text'
+          type: string
+    ServiceAvailability:
+      type: object
+      description: 'The availability of a service of a host over a reporting period: Reporting > Availability > Services.'
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        host:
+          $ref: '#/components/schemas/ResourceReferenceOutput_noid'
+        period:
+          $ref: '#/components/schemas/ReportingPeriodOutput_noid'
+        statuses:
+          description: 'ok, warning, critical, unknown, downtime, undetermined'
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusAvailabilityOutput_noid'
+        total_alerts:
+          type: integer
+    ServiceAvailability.ServiceAvailabilityRowOutput:
+      type: object
+      description: 'The availability of a service of a host over a reporting period: Reporting > Availability > Services.'
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        host:
+          $ref: '#/components/schemas/ResourceReferenceOutput_noid'
+        statuses:
+          description: 'ok, warning, critical, unknown, downtime, undetermined'
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusAvailabilityOutput_noid'
+        total_alerts:
+          type: integer
+    ServiceAvailability.ServiceAvailabilityRowOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            host:
+              $ref: '#/components/schemas/ResourceReferenceOutput.jsonld_noid'
+            statuses:
+              description: 'ok, warning, critical, unknown, downtime, undetermined'
+              type: array
+              items:
+                $ref: '#/components/schemas/StatusAvailabilityOutput.jsonld_noid'
+            total_alerts:
+              type: integer
+      description: 'The availability of a service of a host over a reporting period: Reporting > Availability > Services.'
+    ServiceAvailability.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            host:
+              $ref: '#/components/schemas/ResourceReferenceOutput.jsonld_noid'
+            period:
+              $ref: '#/components/schemas/ReportingPeriodOutput.jsonld_noid'
+            statuses:
+              description: 'ok, warning, critical, unknown, downtime, undetermined'
+              type: array
+              items:
+                $ref: '#/components/schemas/StatusAvailabilityOutput.jsonld_noid'
+            total_alerts:
+              type: integer
+      description: 'The availability of a service of a host over a reporting period: Reporting > Availability > Services.'
+    ServiceGroupAvailability:
+      type: object
+      description: 'The availability of a service group over a reporting period: Reporting > Availability > Service Groups.'
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        period:
+          $ref: '#/components/schemas/ReportingPeriodOutput_noid'
+        member_count:
+          description: 'the services averaged'
+          type: integer
+        statuses:
+          description: 'ok, warning, critical, unknown, downtime, undetermined'
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusAvailabilityOutput_noid'
+        total_alerts:
+          type: integer
+    ServiceGroupAvailability.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            period:
+              $ref: '#/components/schemas/ReportingPeriodOutput.jsonld_noid'
+            member_count:
+              description: 'the services averaged'
+              type: integer
+            statuses:
+              description: 'ok, warning, critical, unknown, downtime, undetermined'
+              type: array
+              items:
+                $ref: '#/components/schemas/StatusAvailabilityOutput.jsonld_noid'
+            total_alerts:
+              type: integer
+      description: 'The availability of a service group over a reporting period: Reporting > Availability > Service Groups.'
+    StatusAvailabilityOutput.jsonld_noid:
+      type: object
+      properties:
+        status:
+          description: |-
+            up, down, unreachable for a host; ok, warning, critical, unknown for a service; downtime
+            and undetermined for both
+          type: string
+          enum:
+            - up
+            - down
+            - unreachable
+            - ok
+            - warning
+            - critical
+            - unknown
+            - downtime
+            - undetermined
+        duration:
+          description: 'in seconds; for a group, the average of its members, rounded'
+          type: integer
+        percentage:
+          description: 'the share of the period, rounded to 2 decimals'
+          type: number
+        percentage_of_known_time:
+          description: |-
+            the share of the time spent in a known status, outside downtimes, rounded to
+            2 decimals; null for downtime and undetermined
+          type:
+            - number
+            - 'null'
+        alerts:
+          description: 'the alerts raised in the status; null for downtime and undetermined'
+          type:
+            - integer
+            - 'null'
+    StatusAvailabilityOutput_noid:
+      type: object
+      properties:
+        status:
+          description: |-
+            up, down, unreachable for a host; ok, warning, critical, unknown for a service; downtime
+            and undetermined for both
+          type: string
+          enum:
+            - up
+            - down
+            - unreachable
+            - ok
+            - warning
+            - critical
+            - unknown
+            - downtime
+            - undetermined
+        duration:
+          description: 'in seconds; for a group, the average of its members, rounded'
+          type: integer
+        percentage:
+          description: 'the share of the period, rounded to 2 decimals'
+          type: number
+        percentage_of_known_time:
+          description: |-
+            the share of the time spent in a known status, outside downtimes, rounded to
+            2 decimals; null for downtime and undetermined
+          type:
+            - number
+            - 'null'
+        alerts:
+          description: 'the alerts raised in the status; null for downtime and undetermined'
           type:
             - integer
             - 'null'
