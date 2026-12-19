@@ -2,7 +2,7 @@ import { SnackbarProvider } from '@centreon/ui';
 import { userAtom } from '@centreon/ui-context';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { interceptAPIRequest, Method } from '@test-setup/api';
+import { interceptAPIRequest, interceptRequest, Method } from '@test-setup/api';
 import { render } from '@test-setup/render';
 import type { RenderResult } from '@testing-library/react';
 import i18next from 'i18next';
@@ -141,5 +141,33 @@ export const listWithoutLdapUser = (): void => {
 
 export const userSessionsPath = (userId: number): string =>
   getUserSessionsEndpoint({ userId });
+
+// Answers the API never gives, as a proxy or a crashed PHP may send.
+export const unconfirmedAnswers: Record<string, () => Response> = {
+  'an empty server error': () => new Response(null, { status: 500 }),
+  'an HTML page': () =>
+    new Response('<html><body>Maintenance</body></html>', {
+      headers: { 'Content-Type': 'text/html' },
+      status: 200
+    })
+};
+
+export const answerLogoutWith = (answer: () => Response): void => {
+  interceptRequest(
+    Method.DELETE,
+    `**${sessionsEndpoint}/users/*`,
+    () => answer(),
+    'logoutUser'
+  );
+};
+
+export const answerLdapSynchronizationWith = (answer: () => Response): void => {
+  interceptRequest(
+    Method.POST,
+    `**${getLdapSynchronizationEndpoint({ userId: ldapUserId })}`,
+    () => answer(),
+    'requestLdapSynchronization'
+  );
+};
 
 export default initialize;

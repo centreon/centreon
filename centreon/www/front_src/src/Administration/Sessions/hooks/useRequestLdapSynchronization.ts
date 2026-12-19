@@ -1,21 +1,27 @@
-import { Method, type ResponseError, useMutationQuery } from '@centreon/ui';
+import { Method, useMutationQuery, useSnackbar } from '@centreon/ui';
+
+import { useTranslation } from 'react-i18next';
 
 import {
   getLdapSynchronizationEndpoint,
   sessionsBaseEndpoint
 } from '../api/endpoints';
+import { getActionOutcome } from '../api/getActionOutcome';
+import { labelActionUnconfirmed } from '../translatedLabels';
 import { useReloadSessions } from './useReloadSessions';
 
 interface RequestLdapSynchronizationState {
   isMutating: boolean;
-  // Resolves with whether the synchronization was requested.
+  // Resolves with whether the API confirmed the request; never rejects.
   requestLdapSynchronization: (userId: number) => Promise<boolean>;
 }
 
-// The user's sessions end, and the user's data is read from the directory at
-// the next login. A refusal is told by the API's message.
+// The user's sessions end, and their data is read from the directory at
+// their next login.
 export const useRequestLdapSynchronization =
   (): RequestLdapSynchronizationState => {
+    const { t } = useTranslation();
+    const { showErrorMessage } = useSnackbar();
     const reload = useReloadSessions();
 
     const { isMutating, mutateAsync } = useMutationQuery<
@@ -30,10 +36,24 @@ export const useRequestLdapSynchronization =
     const requestLdapSynchronization = async (
       userId: number
     ): Promise<boolean> => {
-      const response = await mutateAsync({ _meta: { userId } });
-      reload();
+      try {
+        const outcome = getActionOutcome(
+          await mutateAsync({ _meta: { userId } })
+        );
 
-      return !(response as ResponseError | null)?.isError;
+        if (outcome === 'unconfirmed') {
+          showErrorMessage(t(labelActionUnconfirmed));
+        }
+
+        return outcome === 'done';
+      } catch {
+        showErrorMessage(t(labelActionUnconfirmed));
+
+        return false;
+      } finally {
+        // whatever the answer, the listing shows what the sessions now are
+        reload();
+      }
     };
 
     return { isMutating, requestLdapSynchronization };

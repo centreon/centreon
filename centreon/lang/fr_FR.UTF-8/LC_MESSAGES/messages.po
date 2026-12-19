@@ -24800,3 +24800,7 @@ msgstr "{{name}} sera déconnecté de tous les navigateurs : ses données seront
 #: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
 msgid "Only an administrator can act on the sessions of an administrator"
 msgstr "Seul un administrateur peut agir sur les sessions d'un administrateur"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "The server did not confirm the action: check the sessions listed"
+msgstr "Le serveur n'a pas confirmé l'action : vérifiez les sessions listées"

@@ -27,3 +27,5 @@ export const labelLogoutConfirmation =
 export const labelAdministratorSessionsProtected =
   'Only an administrator can act on the sessions of an administrator';
 export const labelDisabled = 'Disabled';
+export const labelActionUnconfirmed =
+  'The server did not confirm the action: check the sessions listed';

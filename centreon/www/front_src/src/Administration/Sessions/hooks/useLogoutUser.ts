@@ -1,9 +1,4 @@
-import {
-  Method,
-  type ResponseError,
-  useMutationQuery,
-  useSnackbar
-} from '@centreon/ui';
+import { Method, useMutationQuery, useSnackbar } from '@centreon/ui';
 
 import { useTranslation } from 'react-i18next';
 
@@ -11,19 +6,22 @@ import {
   getUserSessionsEndpoint,
   sessionsBaseEndpoint
 } from '../api/endpoints';
-import { labelUserDisconnected } from '../translatedLabels';
+import { getActionOutcome } from '../api/getActionOutcome';
+import {
+  labelActionUnconfirmed,
+  labelUserDisconnected
+} from '../translatedLabels';
 import { useReloadSessions } from './useReloadSessions';
 
 interface LogoutUserState {
   isMutating: boolean;
-  // Resolves with whether the user was logged out.
+  // Resolves with whether the API confirmed the logout; never rejects.
   logoutUser: (userId: number) => Promise<boolean>;
 }
 
-// Ends every session of the user. A refusal is told by the API's message.
 export const useLogoutUser = (): LogoutUserState => {
   const { t } = useTranslation();
-  const { showSuccessMessage } = useSnackbar();
+  const { showErrorMessage, showSuccessMessage } = useSnackbar();
   const reload = useReloadSessions();
 
   const { isMutating, mutateAsync } = useMutationQuery<
@@ -36,15 +34,27 @@ export const useLogoutUser = (): LogoutUserState => {
   });
 
   const logoutUser = async (userId: number): Promise<boolean> => {
-    const response = await mutateAsync({ _meta: { userId } });
-    const isLoggedOut = !(response as ResponseError | null)?.isError;
+    try {
+      const outcome = getActionOutcome(
+        await mutateAsync({ _meta: { userId } })
+      );
 
-    if (isLoggedOut) {
-      showSuccessMessage(t(labelUserDisconnected));
+      if (outcome === 'done') {
+        showSuccessMessage(t(labelUserDisconnected));
+      }
+      if (outcome === 'unconfirmed') {
+        showErrorMessage(t(labelActionUnconfirmed));
+      }
+
+      return outcome === 'done';
+    } catch {
+      showErrorMessage(t(labelActionUnconfirmed));
+
+      return false;
+    } finally {
+      // whatever the answer, the listing shows what the sessions now are
+      reload();
     }
-    reload();
-
-    return isLoggedOut;
   };
 
   return { isMutating, logoutUser };

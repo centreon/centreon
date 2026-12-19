@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
+  labelActionUnconfirmed,
   labelCancel,
   labelCannotLogOutYourself,
   labelCannotSynchronizeYourself,
@@ -16,10 +17,13 @@ import {
   labelUserDisconnected
 } from '../translatedLabels';
 import initialize, {
+  answerLdapSynchronizationWith,
+  answerLogoutWith,
   type InitializeProps,
   ldapDisabledMessage,
   listWithoutLdapUser,
-  logoutRefusedMessage
+  logoutRefusedMessage,
+  unconfirmedAnswers
 } from './initialize';
 import { ldapUserId, rowOf, xssName } from './utils';
 
@@ -278,6 +282,42 @@ export default () => {
       expect(await screen.findByText(ldapDisabledMessage)).toBeVisible();
       expect(screen.getByRole('dialog')).toBeVisible();
       expect(consoleError).toHaveBeenCalled();
+    });
+
+    Object.entries(unconfirmedAnswers).forEach(([answerName, answer]) => {
+      it(`does not take ${answerName} for a logout`, async () => {
+        silenceRefusals();
+        await initializeListing();
+        answerLogoutWith(answer);
+
+        const dialog = await openLogoutDialog('192.0.2.12');
+        await userEvent.click(
+          within(dialog).getByRole('button', { name: labelConfirm })
+        );
+
+        await waitForRequest('@logoutUser');
+        expect(await screen.findByText(labelActionUnconfirmed)).toBeVisible();
+        expect(screen.queryByText(labelUserDisconnected)).toBeNull();
+        expect(screen.getByRole('dialog')).toBeVisible();
+        // the listing is loaded again all the same
+        await waitForRequest('@getSessions');
+      });
+
+      it(`does not take ${answerName} for an LDAP synchronization`, async () => {
+        silenceRefusals();
+        await initializeListing();
+        answerLdapSynchronizationWith(answer);
+
+        const dialog = await openLdapDialog();
+        await userEvent.click(
+          within(dialog).getByRole('button', { name: labelConfirm })
+        );
+
+        await waitForRequest('@requestLdapSynchronization');
+        expect(await screen.findByText(labelActionUnconfirmed)).toBeVisible();
+        expect(screen.getByRole('dialog')).toBeVisible();
+        await waitForRequest('@getSessions');
+      });
     });
   });
 };
