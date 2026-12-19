@@ -1,11 +1,9 @@
 import { Alert, Typography } from '@mui/material';
 
-import { uniq } from 'ramda';
 import {
   type MouseEvent,
   type PointerEvent,
   type ReactElement,
-  useEffect,
   useMemo,
   useRef,
   useState
@@ -15,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import MetricsChart, { type ChartInterval } from '../Chart/MetricsChart';
 import StatusBars from '../Chart/StatusBars';
 import useDisplayedChartData from '../Chart/useDisplayedChartData';
+import useDroppedMetrics from '../Chart/useDroppedMetrics';
 import usePlotInsets from '../Chart/usePlotInsets';
 import type { GraphDisplay } from '../Display/models';
 import type { Period } from '../period';
@@ -54,38 +53,21 @@ const HostGraphChart = ({
   period
 }: Props): ReactElement => {
   const { t } = useTranslation();
-  const [droppedIds, setDroppedIds] = useState<Array<number>>([]);
-  const metricIds = useMemo(
-    () =>
-      graph.metrics
-        .map(({ id }) => id)
-        .filter((id) => !droppedIds.includes(id)),
-    [graph.metrics, droppedIds]
-  );
+  const { drop, hasDropped, metrics } = useDroppedMetrics(graph.metrics);
+  const metricIds = useMemo(() => metrics.map(({ id }) => id), [metrics]);
   const [chartElement, setChartElement] = useState<HTMLDivElement | null>(null);
   const plotInsets = usePlotInsets(chartElement);
   const pressedAtRef = useRef<{ x: number; y: number } | null>(null);
   // a release without a press seen counts as a drag: nothing is opened, a zoom applies
   const hasDraggedRef = useRef(true);
-  const { chartData, data, error, isLoading, missingMetricIds } =
-    useDisplayedChartData({
-      display,
-      end: period.end,
-      metricIds,
-      // the metrics are not the selection of the page: they are dropped here
-      reportsMissingMetrics: false,
-      start: period.start
-    });
-
-  // keyed on a string, so that a new array of the same ids does not drop them again
-  const missingKey = missingMetricIds.join(',');
-  useEffect(() => {
-    if (missingKey !== '') {
-      setDroppedIds((current) =>
-        uniq([...current, ...missingKey.split(',').map(Number)])
-      );
-    }
-  }, [missingKey]);
+  const { chartData, data, error, isLoading } = useDisplayedChartData({
+    display,
+    end: period.end,
+    metricIds,
+    onMissingMetrics: drop,
+    reportsMissingMetrics: false,
+    start: period.start
+  });
 
   const press = ({ clientX, clientY }: PointerEvent): void => {
     pressedAtRef.current = { x: clientX, y: clientY };
@@ -130,7 +112,7 @@ const HostGraphChart = ({
 
   return (
     <>
-      {droppedIds.length > 0 && (
+      {hasDropped && (
         <Alert className="py-0" severity="info">
           {t(labelGraphMetricsLeftOut)}
         </Alert>

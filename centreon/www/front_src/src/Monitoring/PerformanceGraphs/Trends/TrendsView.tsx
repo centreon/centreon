@@ -1,5 +1,5 @@
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import { Divider, Typography } from '@mui/material';
+import { Alert, Divider, Typography } from '@mui/material';
 
 import { useLocaleDateTimeFormat } from '@centreon/ui';
 import { Button } from '@centreon/ui/components';
@@ -18,11 +18,17 @@ import { useTranslation } from 'react-i18next';
 import MetricsChart from '../Chart/MetricsChart';
 import StatusBars from '../Chart/StatusBars';
 import useDisplayedChartData from '../Chart/useDisplayedChartData';
+import useDroppedMetrics from '../Chart/useDroppedMetrics';
 import usePlotInsets from '../Chart/usePlotInsets';
 import type { GraphDisplay } from '../Display/models';
 import type { PerformanceMetric } from '../models';
 import { trendPeriods } from '../period';
-import { labelBack, labelTrends } from '../translatedLabels';
+import {
+  labelBack,
+  labelGraphMetricsGone,
+  labelGraphMetricsLeftOut,
+  labelTrends
+} from '../translatedLabels';
 
 interface TrendChartProps {
   amount: number;
@@ -30,6 +36,7 @@ interface TrendChartProps {
   isPageSelection: boolean;
   largeName: string;
   metrics: Array<PerformanceMetric>;
+  onMissingMetrics?: (ids: Array<number>) => void;
   reportsMissingMetrics: boolean;
   unit: dayjs.ManipulateType;
 }
@@ -42,6 +49,7 @@ const TrendChart = ({
   isPageSelection,
   largeName,
   metrics,
+  onMissingMetrics,
   reportsMissingMetrics
 }: TrendChartProps): ReactElement => {
   const { t } = useTranslation();
@@ -64,6 +72,7 @@ const TrendChart = ({
     display,
     end,
     metricIds,
+    onMissingMetrics,
     reportsMissingMetrics,
     start
   });
@@ -107,7 +116,7 @@ interface Props {
   display: GraphDisplay;
   /**
    * Whether the metrics are the selection of the page: the metrics no longer available are then deselected and told,
-   * and the curves can be styled from their legend.
+   * and the curves can be styled from their legend. Otherwise they are left out of this view, with a notice.
    */
   isPageSelection: boolean;
   metrics: Array<PerformanceMetric>;
@@ -129,6 +138,9 @@ const TrendsView = ({
   title
 }: Props): ReactElement => {
   const { t } = useTranslation();
+  const { drop, hasDropped, metrics: kept } = useDroppedMetrics(metrics);
+  // the selection of the page goes back instead, once empty
+  const isEveryMetricGone = !isPageSelection && kept.length === 0;
 
   // nothing left to compare: back to where the view was opened from
   useEffect(() => {
@@ -156,21 +168,37 @@ const TrendsView = ({
         </div>
         {actions}
       </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-2">
-        {trendPeriods.map((period, index) => (
-          <Fragment key={period.largeName}>
-            {index > 0 && <Divider />}
-            <TrendChart
-              {...period}
-              display={display}
-              isPageSelection={isPageSelection}
-              metrics={metrics}
-              // the four charts draw the same metrics: only the first deselects and reports those no longer available
-              reportsMissingMetrics={isPageSelection && index === 0}
-            />
-          </Fragment>
-        ))}
-      </div>
+      {hasDropped && !isEveryMetricGone && (
+        <Alert className="py-0" severity="info">
+          {t(labelGraphMetricsLeftOut)}
+        </Alert>
+      )}
+      {isEveryMetricGone ? (
+        <Typography
+          className="flex flex-1 items-center justify-center"
+          color="text.secondary"
+          variant="body2"
+        >
+          {t(labelGraphMetricsGone)}
+        </Typography>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-2">
+          {trendPeriods.map((period, index) => (
+            <Fragment key={period.largeName}>
+              {index > 0 && <Divider />}
+              <TrendChart
+                {...period}
+                display={display}
+                isPageSelection={isPageSelection}
+                metrics={kept}
+                onMissingMetrics={isPageSelection ? undefined : drop}
+                // the selection is deselected and told by one chart only, or the user would be told four times
+                reportsMissingMetrics={isPageSelection && index === 0}
+              />
+            </Fragment>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

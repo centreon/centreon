@@ -27,6 +27,8 @@ interface Props {
   display: GraphDisplay;
   end?: string;
   metricIds: Array<number>;
+  /** Called with the metrics the API no longer serves, for a caller that leaves them out itself (useDroppedMetrics). */
+  onMissingMetrics?: (ids: Array<number>) => void;
   /**
    * Whether this chart deselects the metrics no longer available from the selection of the page and tells the user;
    * only one chart of a view should, or the trends view would warn four times.
@@ -47,21 +49,20 @@ interface DisplayedChartData {
   isLoading: boolean;
   /** The interval of the lines and areas; 'auto' draws them as stored. */
   lineInterval: SamplingInterval;
-  /** The metrics the API no longer draws for the user, deleted or no longer granted, for a caller that drops them. */
-  missingMetricIds: Array<number>;
 }
 
 /**
  * The series of the chart, each sampled as its style asks, ready for LineChart. Lines and areas use the display
  * interval, as stored by default; bars always need a fixed interval, since one bar per stored point would be too thin
  * to read. When both intervals differ, lines and bars are two requests, merged onto the time axis of the lines because
- * LineChart draws every curve on one axis. Side effect: missing metrics are deselected and told once.
+ * LineChart draws every curve on one axis. Metrics the API no longer serves are reported once, as the props say.
  */
 const useDisplayedChartData = ({
   display,
   metricIds,
   start,
   end,
+  onMissingMetrics,
   reportsMissingMetrics = true
 }: Props): DisplayedChartData => {
   const { t } = useTranslation();
@@ -116,21 +117,25 @@ const useDisplayedChartData = ({
     start
   });
 
-  // A metric deleted, or no longer granted, since it was selected: it is deselected and the others are drawn. Lines
-  // and bars may both report missing metrics: they are merged so that the user is told once. Keyed on a string so
-  // that a new array with the same ids does not warn again.
-  const missingMetricIds = [
+  // A metric deleted, or no longer granted, since it was listed: it is left out and the others are drawn. Lines and
+  // bars may both report missing metrics: they are merged so that the user is told once. Keyed on a string so that a
+  // new array with the same ids does not report them again.
+  const missingKey = [
     ...new Set([...lines.missingMetricIds, ...bars.missingMetricIds])
-  ];
-  const missingKey = missingMetricIds.join(',');
+  ].join(',');
   useEffect(() => {
-    if (!reportsMissingMetrics || missingKey === '') {
+    if (missingKey === '') {
       return;
     }
-    deselectMetrics(missingKey.split(',').map(Number));
-    showWarningMessage(t(labelMetricsRemoved));
+    const ids = missingKey.split(',').map(Number);
+    onMissingMetrics?.(ids);
+    if (reportsMissingMetrics) {
+      deselectMetrics(ids);
+      showWarningMessage(t(labelMetricsRemoved));
+    }
   }, [
     missingKey,
+    onMissingMetrics,
     reportsMissingMetrics,
     deselectMetrics,
     showWarningMessage,
@@ -160,8 +165,7 @@ const useDisplayedChartData = ({
     error: lines.error ?? bars.error,
     hasLines: lineIds.length > 0,
     isLoading: lines.isLoading || bars.isLoading,
-    lineInterval,
-    missingMetricIds
+    lineInterval
   };
 };
 

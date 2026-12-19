@@ -22,6 +22,7 @@ import {
 import {
   labelBack,
   labelGraphMetricsCut,
+  labelGraphMetricsGone,
   labelGraphMetricsLeftOut,
   labelHostGraphs,
   labelHostGraphsTitle,
@@ -33,6 +34,7 @@ import {
   labelLast7Days,
   labelLastDay,
   labelLastMonth,
+  labelLastWeek,
   labelLinkGraphNotFound,
   labelLinkPeriodIgnored,
   labelNoHostInLink,
@@ -60,6 +62,13 @@ const interpolate = (label: string, values: Record<string, unknown>): string =>
     (text, [key, value]) => text.replace(`{{${key}}}`, String(value)),
     label
   );
+
+const trendPeriodLabels = [
+  labelLast6Hours,
+  labelLastDay,
+  labelLastWeek,
+  labelLastMonth
+];
 
 const titleOf = (host: string): string =>
   interpolate(labelHostGraphsTitle, { host });
@@ -540,6 +549,54 @@ describe('Host graphs', () => {
       await waitFor(() => {
         expect(searchParameter('service')).toBeNull();
       });
+    });
+
+    it('draws the trends of a graph without a metric no longer available, and says so', async () => {
+      const [user, system] = metricIdsOf(listedServices[0]);
+      initialize({
+        missingMetricIds: [system],
+        search: `?host_id=${hostId}&service=Cpu`
+      });
+
+      expect(
+        await screen.findByText(labelGraphMetricsLeftOut, {}, chartTimeout)
+      ).toBeVisible();
+      // LineChart draws a chart once it is in view: each one is scrolled to
+      for (const name of trendPeriodLabels) {
+        const trendPeriod = screen.getByRole('region', { name });
+        trendPeriod.scrollIntoView();
+        await waitFor(() => {
+          expect(within(trendPeriod).getByText('user')).toBeVisible();
+        }, chartTimeout);
+        expect(within(trendPeriod).queryByText('system')).toBeNull();
+      }
+      const starts = getRequestCalls('getData')
+        .filter(
+          ({ request }) =>
+            request.url.searchParams.getAll('metric_id[]').join() ===
+            String(user)
+        )
+        .map(({ request }) => request.url.searchParams.get('start'));
+      expect(new Set(starts).size).toBe(trendPeriodLabels.length);
+      expect(screen.queryByText(labelGraphMetricsGone)).toBeNull();
+    });
+
+    it('says when no metric of a graph is left to draw its trends', async () => {
+      initialize({
+        missingMetricIds: metricIdsOf(listedServices[0]),
+        search: `?host_id=${hostId}&service=Cpu`
+      });
+
+      expect(
+        await screen.findByText(labelGraphMetricsGone, {}, chartTimeout)
+      ).toBeVisible();
+      expect(
+        screen.getByRole('heading', { name: trendsTitleOf('Cpu') })
+      ).toBeVisible();
+      expect(
+        screen.queryByRole('region', { name: labelLast6Hours })
+      ).toBeNull();
+      expect(requestedSeries()).not.toContainEqual([]);
     });
   });
 

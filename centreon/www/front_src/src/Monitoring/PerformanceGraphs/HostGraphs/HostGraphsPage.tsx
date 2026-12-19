@@ -154,6 +154,7 @@ const HostGraphsPage = (): ReactElement => {
             }
             display={display}
             isPageSelection={false}
+            key={trendsGraph.performanceServiceId}
             metrics={trendsGraph.metrics}
             onBack={closeTrends}
             title={`${hostLabel} · ${trendsGraph.serviceName}`}
