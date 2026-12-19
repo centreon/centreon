@@ -112,12 +112,16 @@ const graphCard = (name: string): HTMLElement =>
 /** The graph cards, in the order of the page. */
 const graphCards = (): Array<HTMLElement> => screen.queryAllByRole('article');
 
+/** The name of the title button of a card, which ends with its service name. */
+const openTrendsName = new RegExp(
+  `^${labelOpenTrendsOf.replace('{{name}}', '')}`
+);
+
 /** The service names the graph cards are titled with, in the order of the page. */
 const cardNames = (): Array<string | null> =>
   graphCards().map(
     (card) =>
-      within(card).getByRole('button', { name: /^Analyze the trends of/ })
-        .textContent
+      within(card).getByRole('button', { name: openTrendsName }).textContent
   );
 
 /** A service with more metrics than a graph draws. */
@@ -259,6 +263,24 @@ const waitForScrollSettled = async (element: HTMLElement): Promise<number> => {
 
   return previous;
 };
+
+/**
+ * Resolves once the element is past the preload margin of the container. Observers are called back in the order they
+ * were created: the card's, created before, has been told by then.
+ */
+const waitForOutOfView = (element: Element, root: Element): Promise<void> =>
+  new Promise((resolve) => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries[entries.length - 1].isIntersecting) {
+          observer.disconnect();
+          resolve();
+        }
+      },
+      { root, rootMargin: preloadMargin }
+    );
+    observer.observe(element);
+  });
 
 /** The element the graphs scroll in. */
 const scrollContainerOf = (element: HTMLElement): HTMLElement => {
@@ -871,6 +893,8 @@ describe('Host graphs', () => {
       await waitFor(() => {
         expect(graphCards()).toHaveLength(pagedServices.length);
       });
+      // the first page is kept: only the failed one is asked for again
+      expect(requestedPages()).toEqual(['1', '2', '2']);
     });
   });
 
@@ -988,12 +1012,25 @@ describe('Host graphs', () => {
         expect(lowerCard).toBeVisible();
       });
       expect(container.scrollTop, 'restored on Back').toBe(scrollTop);
-      // time for a graph that would draw again to ask for its series
-      await new Promise((resolve) => {
-        window.setTimeout(resolve, 500);
-      });
+      expect(await waitForScrollSettled(container), 'kept after Back').toBe(
+        scrollTop
+      );
+
+      // a new period: once the graph in view asks for it, any graph drawing again over the period before has asked
+      await userEvent.click(
+        screen.getByRole('button', { name: labelLast7Days })
+      );
+      await waitFor(() => {
+        expect(
+          getRequestCalls('getData').some(
+            ({ request }) =>
+              request.url.searchParams.get('start') !== period?.start &&
+              request.url.searchParams.getAll('metric_id[]').join() ===
+                metricIdsOf(lower).join()
+          )
+        ).toBe(true);
+      }, chartTimeout);
       expect(pageRequests()).toBe(requestsBefore);
-      expect(container.scrollTop, 'kept after Back').toBe(scrollTop);
     });
 
     it('opens the trends of a graph from a click on its chart, a slip of the pointer included', async () => {
@@ -1299,10 +1336,7 @@ describe('Host graphs', () => {
       await waitFor(() => {
         expect(plotOf(graphCard(first.name))).toBeVisible();
       }, chartTimeout);
-      // time for the observer to tell the last graph it left the view
-      await new Promise((resolve) => {
-        window.setTimeout(resolve, 300);
-      });
+      await waitForOutOfView(graphCard(last.name), container);
 
       await dragOver({ by: 200, card: graphCard(first.name), from: 0.2 });
 
@@ -1653,8 +1687,19 @@ describe('Host graphs', () => {
       await waitFor(() => {
         expect(exportButtonOf(card)).toBeEnabled();
       }, chartTimeout);
-      const timers = rs.spyOn(window, 'setTimeout');
-      await userEvent.click(exportButtonOf(card));
+      // clicked straight on the element: userEvent waits on timers between its steps
+      rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        exportButtonOf(card).click();
+        // released long after the click, for the browsers that read the URL late
+        expect(objectUrlLifetime).toBe(60_000);
+        rs.advanceTimersByTime(objectUrlLifetime - 1);
+        expect(revokeObjectURL).not.toHaveBeenCalled();
+        rs.advanceTimersByTime(1);
+        expect(revokeObjectURL).toHaveBeenCalledWith('blob:cpu');
+      } finally {
+        rs.useRealTimers();
+      }
 
       expect(downloads).toEqual([
         {
@@ -1687,14 +1732,6 @@ describe('Host graphs', () => {
           ''
         ].join('\r\n')
       );
-      // released long after the click, for the browsers that read the URL late
-      expect(revokeObjectURL).not.toHaveBeenCalled();
-      const revoke = timers.mock.calls.find(
-        ([, delay]) => delay === objectUrlLifetime
-      )?.[0] as () => void;
-      expect(objectUrlLifetime).toBe(60_000);
-      revoke();
-      expect(revokeObjectURL).toHaveBeenCalledWith('blob:cpu');
     });
 
     it('says when the export fails, and logs why', async () => {
