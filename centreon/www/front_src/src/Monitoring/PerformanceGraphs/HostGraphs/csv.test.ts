@@ -100,22 +100,15 @@ describe('toCsv', () => {
     );
   });
 
-  it('leaves out the row of a time that cannot be read', () => {
-    expect(
+  it('throws on a time that cannot be read, naming its row', () => {
+    expect(() =>
       toCsv(
         chart(
           [series({ data: [1, 2, 3], legend: 'rta', unit: 'ms' })],
           ['2026-12-10T08:00:00.000Z', 'not a time', '2026-12-10T10:00:00.000Z']
         )
       )
-    ).toBe(
-      `${byteOrderMark}${[
-        'Time;rta (ms)',
-        '2026-12-10T08:00:00.000Z;1',
-        '2026-12-10T10:00:00.000Z;3',
-        ''
-      ].join('\r\n')}`
-    );
+    ).toThrow('The time of row 1 cannot be read: not a time');
   });
 
   it('starts with a UTF-8 byte order mark, for Excel to read accented names and units', () => {
@@ -144,7 +137,18 @@ describe('canExportCsv', () => {
       ['2026-12-10T08:00:00.000Z']
     ),
     isLoading: false,
-    metrics: [{ id: 1 }]
+    metrics: [
+      {
+        hostId: 1,
+        hostName: 'web-01',
+        id: 1,
+        name: 'rta',
+        performanceServiceId: 1,
+        serviceId: 1,
+        serviceName: 'Ping',
+        unit: 'ms'
+      }
+    ]
   };
 
   it('allows the export of a chart drawn over at least one time', () => {
@@ -160,6 +164,15 @@ describe('canExportCsv', () => {
       'when it has no time over the period',
       {
         chartData: chart([series({ data: [], legend: 'rta', unit: 'ms' })], [])
+      }
+    ],
+    [
+      'when a time cannot be read',
+      {
+        chartData: chart(
+          [series({ data: [1, 2], legend: 'rta', unit: 'ms' })],
+          ['2026-12-10T08:00:00.000Z', 'not a time']
+        )
       }
     ]
   ])('refuses the export %s', (_case, change) => {

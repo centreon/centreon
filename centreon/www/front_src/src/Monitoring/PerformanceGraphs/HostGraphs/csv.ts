@@ -4,6 +4,8 @@
  */
 import type { LineChartData } from '@centreon/ui';
 
+import type { HostGraphData } from './useHostGraphData';
+
 const separator = ';';
 const lineBreak = '\r\n';
 /** Without it, Excel reads the file in the legacy code page of the system: "°C" or accented names come out garbled. */
@@ -38,47 +40,57 @@ const toColumnName = ({
   unit: string;
 }): string => (unit ? `${legend} (${unit})` : legend);
 
+/** The time of a row as a date; null when it cannot be read. */
+const toDate = (time: string): Date | null => {
+  const date = new Date(time);
+
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
 /**
- * The byte order mark, "Time", then one column per series in the order of the chart; one row per time, in ISO 8601 UTC, written as is since
- * it holds no formula start. A time that cannot be read leaves its row out rather than failing the export.
+ * "Time" in ISO 8601 UTC, written as is since it holds no formula start, then one column per series in the order of
+ * the chart. Throws on a time that cannot be read, naming its row, rather than leave the row out.
  */
 export const toCsv = ({ metrics, times }: LineChartData): string => {
   const header = ['Time', ...metrics.map(toColumnName)].map(toTextCell);
-  const rows = times.flatMap((time, index) => {
-    const date = new Date(time);
+  const rows = times.map((time, index) => {
+    const date = toDate(time);
+    if (!date) {
+      throw new Error(`The time of row ${index} cannot be read: ${time}`);
+    }
 
-    return Number.isNaN(date.getTime())
-      ? []
-      : [
-          [
-            date.toISOString(),
-            ...metrics.map(({ data }) => toNumberCell(data[index]))
-          ]
-        ];
+    return [
+      date.toISOString(),
+      ...metrics.map(({ data }) => toNumberCell(data[index]))
+    ];
   });
 
   return `${byteOrderMark}${[header, ...rows].map((row) => row.join(separator)).join(lineBreak)}${lineBreak}`;
 };
 
 /**
- * Whether a chart has something to export: drawn, and over at least one time, since a file of a header alone would
- * read as an export that lost the data.
+ * Whether a chart has something to export: drawn over at least one time, since a file of a header alone would read as
+ * an export that lost the data, and only over times toCsv can write.
  */
 export const canExportCsv = ({
   chartData,
   error,
   isLoading,
   metrics
-}: {
-  chartData?: LineChartData;
-  error?: string;
-  isLoading: boolean;
-  metrics: Array<unknown>;
-}): boolean =>
-  !isLoading &&
-  !error &&
-  metrics.length > 0 &&
-  (chartData?.times.length ?? 0) > 0;
+}: Pick<
+  HostGraphData,
+  'chartData' | 'error' | 'isLoading' | 'metrics'
+>): boolean => {
+  const times = chartData?.times ?? [];
+
+  return (
+    !isLoading &&
+    !error &&
+    metrics.length > 0 &&
+    times.length > 0 &&
+    times.every((time) => toDate(time) !== null)
+  );
+};
 
 /**
  * Letters and digits of any script, dots and dashes; any other run becomes one dash, and leading or trailing dots and
