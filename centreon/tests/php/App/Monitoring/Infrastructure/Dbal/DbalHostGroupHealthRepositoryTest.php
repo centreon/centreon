@@ -30,7 +30,7 @@ use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\ProblemCount;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
-use App\Monitoring\Domain\Model\HostGroupHealth\ServiceStatusEnum;
+use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblemStatusEnum;
 use App\Monitoring\Domain\Repository\Criteria\HostGroupHealthCriteria;
 use App\Monitoring\Infrastructure\Dbal\DbalHostGroupHealthRepository;
 use App\Monitoring\Infrastructure\Dbal\HostGroupHealthTransformer;
@@ -132,11 +132,11 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         // the most severe first, an unhandled problem before a handled one of the same status
         self::assertEquals(
             [
-                new ServiceProblem('Disk', ServiceStatusEnum::Critical, false, false),
-                new ServiceProblem('Http', ServiceStatusEnum::Critical, false, true),
-                new ServiceProblem('Cpu', ServiceStatusEnum::Warning, false, false),
-                new ServiceProblem('Memory', ServiceStatusEnum::Warning, true, false),
-                new ServiceProblem('Ntp', ServiceStatusEnum::Unknown, true, false),
+                new ServiceProblem('Disk', ServiceProblemStatusEnum::Critical, false, false),
+                new ServiceProblem('Http', ServiceProblemStatusEnum::Critical, false, true),
+                new ServiceProblem('Cpu', ServiceProblemStatusEnum::Warning, false, false),
+                new ServiceProblem('Memory', ServiceProblemStatusEnum::Warning, true, false),
+                new ServiceProblem('Ntp', ServiceProblemStatusEnum::Unknown, true, false),
             ],
             $web->problems->toArray(),
         );
@@ -328,7 +328,7 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
             ),
             $host->services,
         );
-        self::assertEquals([new ServiceProblem('Cpu', ServiceStatusEnum::Warning, false, false)], $host->problems->toArray());
+        self::assertEquals([new ServiceProblem('Cpu', ServiceProblemStatusEnum::Warning, false, false)], $host->problems->toArray());
         // the hidden critical services do not make the host critical
         self::assertEquals(new HostCounts(critical: 0, warning: 1, unknown: 0, pending: 0, okCount: 0), $group->hostCounts);
     }
@@ -346,7 +346,7 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
 
         $host = $this->hosts($this->find(TestActingUsers::restricted(7), [$groupId])[0])[0];
 
-        self::assertEquals([new ServiceProblem('Visible warning', ServiceStatusEnum::Warning, false, false)], $host->problems->toArray());
+        self::assertEquals([new ServiceProblem('Visible warning', ServiceProblemStatusEnum::Warning, false, false)], $host->problems->toArray());
     }
 
     public function testARestrictedActorWhoseHiddenHostsAreTheMostSevereStillGetsItsVisibleHostsUpToTheLimit(): void

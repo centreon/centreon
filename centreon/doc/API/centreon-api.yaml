@@ -18104,11 +18104,9 @@ components:
         status:
           type: string
           enum:
-            - ok
             - warning
             - critical
             - unknown
-            - pending
         is_acknowledged:
           type: boolean
         is_in_downtime:
@@ -18121,11 +18119,9 @@ components:
         status:
           type: string
           enum:
-            - ok
             - warning
             - critical
             - unknown
-            - pending
         is_acknowledged:
           type: boolean
         is_in_downtime:

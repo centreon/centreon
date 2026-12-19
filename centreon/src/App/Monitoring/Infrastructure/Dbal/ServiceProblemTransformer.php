@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace App\Monitoring\Infrastructure\Dbal;
 
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
-use App\Monitoring\Domain\Model\HostGroupHealth\ServiceStatusEnum;
+use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblemStatusEnum;
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
@@ -45,9 +45,9 @@ final readonly class ServiceProblemTransformer implements TransformerInterface
      * The service statuses of the `resources` table that are problems, by storage code.
      */
     public const PROBLEM_STATUSES = [
-        1 => ServiceStatusEnum::Warning,
-        2 => ServiceStatusEnum::Critical,
-        3 => ServiceStatusEnum::Unknown,
+        1 => ServiceProblemStatusEnum::Warning,
+        2 => ServiceProblemStatusEnum::Critical,
+        3 => ServiceProblemStatusEnum::Unknown,
     ];
 
     public function transform(mixed $from): ServiceProblem

@@ -30,7 +30,7 @@ use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\ProblemCount;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
-use App\Monitoring\Domain\Model\HostGroupHealth\ServiceStatusEnum;
+use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblemStatusEnum;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\HostCountsOutput;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\HostGroupHealthResource;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\HostHealthOutput;
@@ -65,7 +65,7 @@ final class HostGroupHealthResourceTransformerTest extends TestCase
                         critical: new ProblemCount(unhandled: 0, handled: 2),
                         unknown: ProblemCount::none(),
                     ),
-                    problems: new Collection([new ServiceProblem('Disk', ServiceStatusEnum::Critical, true, false)], ServiceProblem::class),
+                    problems: new Collection([new ServiceProblem('Disk', ServiceProblemStatusEnum::Critical, true, false)], ServiceProblem::class),
                 ),
             ], HostHealth::class),
         );
@@ -91,7 +91,7 @@ final class HostGroupHealthResourceTransformerTest extends TestCase
                             critical: new ProblemCountOutput(unhandled: 0, handled: 2),
                             unknown: new ProblemCountOutput(unhandled: 0, handled: 0),
                         ),
-                        problems: [new ServiceProblemOutput('Disk', ServiceStatusEnum::Critical, true, false)],
+                        problems: [new ServiceProblemOutput('Disk', ServiceProblemStatusEnum::Critical, true, false)],
                     ),
                 ],
             ),

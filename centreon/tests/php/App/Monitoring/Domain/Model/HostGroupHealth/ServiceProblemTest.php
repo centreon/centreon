@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Monitoring\Domain\Model\HostGroupHealth;
 
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
-use App\Monitoring\Domain\Model\HostGroupHealth\ServiceStatusEnum;
+use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblemStatusEnum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Webmozart\Assert\InvalidArgumentException;
@@ -34,7 +34,7 @@ final class ServiceProblemTest extends TestCase
     #[DataProvider('handlings')]
     public function testAProblemIsHandledWhenAcknowledgedOrInDowntime(bool $isAcknowledged, bool $isInDowntime, bool $isHandled): void
     {
-        $problem = new ServiceProblem('Disk', ServiceStatusEnum::Critical, $isAcknowledged, $isInDowntime);
+        $problem = new ServiceProblem('Disk', ServiceProblemStatusEnum::Critical, $isAcknowledged, $isInDowntime);
 
         self::assertSame($isHandled, $problem->isHandled());
     }
@@ -53,17 +53,10 @@ final class ServiceProblemTest extends TestCase
         yield 'both' => [true, true, true];
     }
 
-    public function testItRejectsAStatusThatIsNotAProblem(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-
-        new ServiceProblem('Disk', ServiceStatusEnum::Ok, false, false);
-    }
-
     public function testItRejectsAnEmptyName(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new ServiceProblem('', ServiceStatusEnum::Warning, false, false);
+        new ServiceProblem('', ServiceProblemStatusEnum::Warning, false, false);
     }
 }

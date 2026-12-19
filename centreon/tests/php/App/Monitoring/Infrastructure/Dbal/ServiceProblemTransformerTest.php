@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Monitoring\Infrastructure\Dbal;
 
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
-use App\Monitoring\Domain\Model\HostGroupHealth\ServiceStatusEnum;
+use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblemStatusEnum;
 use App\Monitoring\Infrastructure\Dbal\ServiceProblemTransformer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -32,7 +32,7 @@ use PHPUnit\Framework\TestCase;
 final class ServiceProblemTransformerTest extends TestCase
 {
     #[DataProvider('statuses')]
-    public function testItMapsTheStoredProblemStatus(int|string $stored, ServiceStatusEnum $status): void
+    public function testItMapsTheStoredProblemStatus(int|string $stored, ServiceProblemStatusEnum $status): void
     {
         $problem = (new ServiceProblemTransformer())->transform(['name' => 'Disk', 'status' => $stored, 'acknowledged' => '1', 'in_downtime' => 0]);
 
@@ -40,15 +40,15 @@ final class ServiceProblemTransformerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{int|string, ServiceStatusEnum}>
+     * @return iterable<string, array{int|string, ServiceProblemStatusEnum}>
      */
     public static function statuses(): iterable
     {
-        yield 'warning' => [1, ServiceStatusEnum::Warning];
+        yield 'warning' => [1, ServiceProblemStatusEnum::Warning];
 
-        yield 'critical as a string' => ['2', ServiceStatusEnum::Critical];
+        yield 'critical as a string' => ['2', ServiceProblemStatusEnum::Critical];
 
-        yield 'unknown' => [3, ServiceStatusEnum::Unknown];
+        yield 'unknown' => [3, ServiceProblemStatusEnum::Unknown];
     }
 
     public function testItRefusesAStatusThatIsNotAProblem(): void

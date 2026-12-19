@@ -23,13 +23,13 @@ declare(strict_types=1);
 
 namespace App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth;
 
-use App\Monitoring\Domain\Model\HostGroupHealth\ServiceStatusEnum;
+use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblemStatusEnum;
 
 final readonly class ServiceProblemOutput
 {
     public function __construct(
         public string $name,
-        public ServiceStatusEnum $status,
+        public ServiceProblemStatusEnum $status,
         public bool $isAcknowledged,
         public bool $isInDowntime,
     ) {

@@ -32,12 +32,11 @@ final readonly class ServiceProblem
 {
     public function __construct(
         public string $name,
-        public ServiceStatusEnum $status,
+        public ServiceProblemStatusEnum $status,
         public bool $isAcknowledged,
         public bool $isInDowntime,
     ) {
         Assert::stringNotEmpty($name);
-        Assert::true($status->isProblem(), 'A service problem is in warning, critical or unknown.');
     }
 
     /**

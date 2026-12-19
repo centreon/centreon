@@ -24,24 +24,11 @@ declare(strict_types=1);
 namespace App\Monitoring\Domain\Model\HostGroupHealth;
 
 /**
- * The current status of a monitored service, as the engines report it.
+ * The status of a service in problem, as the engines report it.
  */
-enum ServiceStatusEnum: string
+enum ServiceProblemStatusEnum: string
 {
-    case Ok = 'ok';
     case Warning = 'warning';
     case Critical = 'critical';
     case Unknown = 'unknown';
-    case Pending = 'pending';
-
-    /**
-     * Whether the status is a problem: warning, critical or unknown.
-     */
-    public function isProblem(): bool
-    {
-        return match ($this) {
-            self::Warning, self::Critical, self::Unknown => true,
-            self::Ok, self::Pending => false,
-        };
-    }
 }

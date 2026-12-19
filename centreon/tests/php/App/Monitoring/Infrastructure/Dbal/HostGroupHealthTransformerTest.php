@@ -26,7 +26,7 @@ namespace Tests\App\Monitoring\Infrastructure\Dbal;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
-use App\Monitoring\Domain\Model\HostGroupHealth\ServiceStatusEnum;
+use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblemStatusEnum;
 use App\Monitoring\Infrastructure\Dbal\HostGroupHealthTransformer;
 use App\Monitoring\Infrastructure\Dbal\HostHealthTransformer;
 use PHPUnit\Framework\TestCase;
@@ -38,13 +38,13 @@ final class HostGroupHealthTransformerTest extends TestCase
 {
     public function testItBuildsTheGroupWithItsCountsAndItsHostsInTheirOrder(): void
     {
-        $disk = new ServiceProblem('Disk', ServiceStatusEnum::Critical, false, false);
+        $disk = new ServiceProblem('Disk', ServiceProblemStatusEnum::Critical, false, false);
 
         $group = (new HostGroupHealthTransformer(new HostHealthTransformer()))->transform([
             'id' => 7,
             'name' => 'Linux',
             'hosts' => [$this->row(12, 'web-01', critical: 1), $this->row(13, 'db-01')],
-            'problems_by_host' => [12 => [$disk], 99 => [new ServiceProblem('Other', ServiceStatusEnum::Warning, false, false)]],
+            'problems_by_host' => [12 => [$disk], 99 => [new ServiceProblem('Other', ServiceProblemStatusEnum::Warning, false, false)]],
         ]);
 
         self::assertSame(7, $group->hostGroupId->value);

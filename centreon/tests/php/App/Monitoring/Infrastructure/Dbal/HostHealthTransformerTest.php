@@ -27,7 +27,7 @@ use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\ProblemCount;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
-use App\Monitoring\Domain\Model\HostGroupHealth\ServiceStatusEnum;
+use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblemStatusEnum;
 use App\Monitoring\Infrastructure\Dbal\HostHealthTransformer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -39,7 +39,7 @@ final class HostHealthTransformerTest extends TestCase
 {
     public function testItBuildsTheHostWithItsCountsAndProblems(): void
     {
-        $problem = new ServiceProblem('Disk', ServiceStatusEnum::Critical, false, false);
+        $problem = new ServiceProblem('Disk', ServiceProblemStatusEnum::Critical, false, false);
 
         $host = (new HostHealthTransformer())->transform(['row' => $this->row(), 'problems' => [$problem]]);
 
@@ -67,8 +67,8 @@ final class HostHealthTransformerTest extends TestCase
     public function testItCutsTheProblemsListedToTheProblemsCounted(): void
     {
         $listed = [
-            new ServiceProblem('Disk', ServiceStatusEnum::Critical, false, false),
-            new ServiceProblem('Cpu', ServiceStatusEnum::Warning, false, false),
+            new ServiceProblem('Disk', ServiceProblemStatusEnum::Critical, false, false),
+            new ServiceProblem('Cpu', ServiceProblemStatusEnum::Warning, false, false),
         ];
         $row = [
             ...$this->row(),
@@ -99,7 +99,7 @@ final class HostHealthTransformerTest extends TestCase
 
         $host = (new HostHealthTransformer())->transform([
             'row' => $row,
-            'problems' => [new ServiceProblem('Disk', ServiceStatusEnum::Critical, false, false)],
+            'problems' => [new ServiceProblem('Disk', ServiceProblemStatusEnum::Critical, false, false)],
         ]);
 
         self::assertCount(0, $host->problems);
