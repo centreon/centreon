@@ -150,7 +150,7 @@ export type HostReference = { id: number } | { name: string };
 /** What a link to the graphs of a host asks for. */
 export interface HostGraphsLink {
   host: HostReference | null;
-  /** Whether the link names a period, or a range, this page cannot draw: the usual period is drawn instead. */
+  /** Whether the link names a period or a range, none of which can be drawn: the current period is kept instead. */
   isPeriodIgnored: boolean;
   /** A relative period id of `relativePeriods`; null when the link names none, or one this version does not know. */
   periodId: string | null;
@@ -180,7 +180,11 @@ export const parseHostGraphsLink = (search: string): HostGraphsLink => {
   const hostName = parameters.get('host') ?? '';
   const periodId = parameters.get('period');
   const range = toRange(parameters);
-  const hasRange = parameters.has('start') || parameters.has('end');
+  const hasPeriod =
+    parameters.has('period') ||
+    parameters.has('start') ||
+    parameters.has('end');
+  const isPeriodUsed = range !== null || Boolean(findRelativePeriod(periodId));
 
   return {
     host: positiveInteger.test(hostId)
@@ -188,9 +192,7 @@ export const parseHostGraphsLink = (search: string): HostGraphsLink => {
       : hostName === '' || hostName.includes(';')
         ? null
         : { name: hostName },
-    isPeriodIgnored:
-      (hasRange && !range) ||
-      (!range && periodId !== null && !findRelativePeriod(periodId)),
+    isPeriodIgnored: hasPeriod && !isPeriodUsed,
     periodId: findRelativePeriod(periodId) ? periodId : null,
     range,
     serviceName: parameters.get('service') || null

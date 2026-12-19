@@ -174,6 +174,13 @@ describe('parseHostGraphsLink', () => {
   });
 
   it('tells when the period of the link cannot be drawn', () => {
+    expect(parseHostGraphsLink('?host_id=1&period=').isPeriodIgnored).toBe(
+      true
+    );
+    expect(
+      parseHostGraphsLink('?host_id=1&start=garbage&end=garbage')
+        .isPeriodIgnored
+    ).toBe(true);
     expect(
       parseHostGraphsLink('?host_id=1&period=last_7_days').isPeriodIgnored
     ).toBe(false);
@@ -188,6 +195,21 @@ describe('parseHostGraphsLink', () => {
     expect(
       parseHostGraphsLink(
         '?host_id=1&period=last_decade&start=2026-12-10T08:00:00.000Z&end=2026-12-10T10:00:00.000Z'
+      ).isPeriodIgnored
+    ).toBe(false);
+  });
+
+  it('does not warn when a valid period of the link is used, whatever else is invalid', () => {
+    const link = parseHostGraphsLink(
+      '?host_id=1&period=last_7_days&start=garbage'
+    );
+
+    expect(link.isPeriodIgnored).toBe(false);
+    expect(link.periodId).toBe('last_7_days');
+    expect(link.range).toBeNull();
+    expect(
+      parseHostGraphsLink(
+        '?host_id=1&period=last_7_days&start=2026-12-10T10:00:00.000Z&end=2026-12-10T08:00:00.000Z'
       ).isPeriodIgnored
     ).toBe(false);
   });
