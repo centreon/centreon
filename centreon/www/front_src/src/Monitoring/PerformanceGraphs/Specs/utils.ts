@@ -43,6 +43,20 @@ export const pagedServices: Array<Service> = Array.from(
   })
 );
 
+/** 2100 metrics over 70 services of 30: the host lists the first 2000, which end within the 67th service. */
+export const splitServices: Array<Service> = Array.from(
+  { length: 70 },
+  (_, index) => ({
+    metrics: Array.from({ length: 30 }, (_name, metric) => `m${metric}`),
+    name: `Bridge ${String(index + 1).padStart(2, '0')}`,
+    performanceServiceId: 1000 + index * 3
+  })
+);
+
+/**
+ * The ids of two services do not overlap while their performance service ids are a tenth of the metrics of the first
+ * apart, or more.
+ */
 const metricId = (service: Service, index: number): number =>
   service.performanceServiceId * 10 + index;
 
@@ -87,10 +101,10 @@ export const toPerformanceData = ({
   const from = new Date(start).getTime();
   const step = (new Date(end).getTime() - from) / (pointCount - 1);
   const metrics: Array<PerformanceDataMetric> = metricIds.map((id) => {
-    const service = services.find(
-      ({ performanceServiceId }) => performanceServiceId === Math.floor(id / 10)
+    const service = services.find((candidate) =>
+      metricIdsOf(candidate).includes(id)
     ) as Service;
-    const name = service.metrics[id % 10];
+    const name = service.metrics[metricIdsOf(service).indexOf(id)];
 
     return {
       data: Array.from({ length: pointCount }, (_, index) => (index * id) % 97),

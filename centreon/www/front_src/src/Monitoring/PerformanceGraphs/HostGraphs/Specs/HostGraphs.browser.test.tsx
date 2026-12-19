@@ -28,6 +28,7 @@ import {
   pagedServices,
   type Service,
   seriesFailureMessage,
+  splitServices,
   statusFailureMessage,
   toPerformanceData,
   toStatusHistory
@@ -39,6 +40,7 @@ import {
   labelGraphMetricsCut,
   labelGraphMetricsGone,
   labelGraphMetricsLeftOut,
+  labelGraphMetricsMayBeCut,
   labelHostGraphs,
   labelHostGraphsTitle,
   labelHostGraphsUnavailable,
@@ -380,6 +382,22 @@ describe('Host graphs', () => {
           })
         )
       ).toBeInTheDocument();
+    });
+
+    it('says on the graph of the service the cut of the host may split that it may lack metrics', async () => {
+      initialize({ search: `?host_id=${hostId}`, services: splitServices });
+
+      // 66 services of 30 metrics, then the first 20 of the 67th
+      await waitFor(() => {
+        expect(cardNames()).toEqual(
+          splitServices.slice(0, 67).map(({ name }) => name)
+        );
+      }, chartTimeout);
+      const notice = interpolate(labelGraphMetricsMayBeCut, { count: 20 });
+      expect(
+        within(graphCard(splitServices[66].name)).getByText(notice)
+      ).toBeInTheDocument();
+      expect(screen.getAllByText(notice)).toHaveLength(1);
     });
 
     it('draws the graphs as they come near the visible area', async () => {

@@ -105,9 +105,9 @@ const useHostGraphs = (host: HostReference | null): HostGraphs => {
   const graphs = useMemo(
     () =>
       isComplete
-        ? toHostGraphs(current.pages.flat().slice(0, maxHostGraphMetrics))
+        ? toHostGraphs({ metrics: current.pages.flat(), total: current.total })
         : [],
-    [isComplete, current.pages]
+    [isComplete, current.pages, current.total]
   );
 
   return {

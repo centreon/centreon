@@ -13,7 +13,6 @@ import type { Period } from '../period';
 import {
   labelCsvExportFailed,
   labelExportToCsv,
-  labelGraphMetricsCut,
   labelMetaServices,
   labelOpenTrendsOf
 } from '../translatedLabels';
@@ -21,6 +20,7 @@ import { canExportCsv, toCsv, toCsvFileName } from './csv';
 import downloadFile from './downloadFile';
 import HostGraphChart from './HostGraphChart';
 import type { HostGraph } from './models';
+import useCutNotice from './useCutNotice';
 import useHostGraphData from './useHostGraphData';
 import useIsInView from './useIsInView';
 
@@ -59,6 +59,7 @@ const HostGraphCard = ({
   const chart = useHostGraphData({ display, graph, period: shownPeriod });
   const { chartData } = chart;
   const canExport = canExportCsv(chart);
+  const cutNotice = useCutNotice(graph);
 
   const openTrends = (): void => onOpenTrends(graph);
 
@@ -122,12 +123,9 @@ const HostGraphCard = ({
           <SaveAltIcon fontSize="small" />
         </IconButton>
       </div>
-      {graph.metricCount > graph.metrics.length && (
+      {cutNotice && (
         <Typography color="text.secondary" variant="caption">
-          {t(labelGraphMetricsCut, {
-            count: graph.metrics.length,
-            total: graph.metricCount
-          })}
+          {cutNotice}
         </Typography>
       )}
       {shownPeriod ? (
