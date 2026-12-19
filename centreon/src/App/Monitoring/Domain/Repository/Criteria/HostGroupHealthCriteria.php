@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace App\Monitoring\Domain\Repository\Criteria;
 
-use App\MonitoringConfiguration\Domain\Repository\Criteria\ActorScopedCriteriaTrait;
+use App\Security\Domain\Repository\ActorScopedCriteriaTrait;
 use Webmozart\Assert\Assert;
 
 /**
