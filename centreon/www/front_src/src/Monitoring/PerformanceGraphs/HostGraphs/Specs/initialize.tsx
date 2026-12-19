@@ -28,6 +28,8 @@ interface Props {
   failingPages?: Array<number>;
   failingMetricIds?: Array<number>;
   failingServiceIds?: Array<number>;
+  /** Pages of the metrics listing answered with loginPage and a 200, as a proxy asking to log in would. */
+  loginPages?: Array<number>;
   missingMetricIds?: Array<number>;
   /** The most metrics the API puts in a page, whatever the page asks for. */
   pageSize?: number;
@@ -42,6 +44,17 @@ interface Props {
 }
 
 export const metricsFailureMessage = 'The metric catalog could not be read';
+
+/** The page a proxy may answer an API request with, when its session expired. */
+export const loginPage =
+  '<!DOCTYPE html><html><body><form>Sign in to continue</form></body></html>';
+
+/** loginPage as a proxy answers it: a 200, which useFetchQuery fails to decode. */
+export const loginPageResponse = (): Response =>
+  new HttpResponse(loginPage, {
+    headers: { 'Content-Type': 'text/html' },
+    status: 200
+  });
 
 /** The id of the host of `homonymServices`, named as the host of the tests. */
 export const homonymHostId = 13;
@@ -58,6 +71,7 @@ const initialize = ({
   failingPages = [],
   failingMetricIds,
   failingServiceIds,
+  loginPages = [],
   missingMetricIds,
   pageSize = 100,
   search,
@@ -84,6 +98,9 @@ const initialize = ({
     ({ request }) => {
       const { searchParams } = request.url;
       const page = Number(searchParams.get('page'));
+      if (loginPages.includes(page)) {
+        return loginPageResponse();
+      }
       if (pagesLeftToFail.has(page)) {
         pagesLeftToFail.delete(page);
 

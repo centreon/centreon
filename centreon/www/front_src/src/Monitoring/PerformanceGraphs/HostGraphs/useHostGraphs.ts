@@ -1,15 +1,17 @@
 import { type ListingModel, useFetchQuery } from '@centreon/ui';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { metricsDecoder } from '../api/decoders';
 import {
   getHostMetricsEndpoint,
   performanceBaseEndpoint
 } from '../api/endpoints';
-import { errorsShownInPlace } from '../Chart/useChartData';
+import { errorsShownInPlace, toShownError } from '../api/errors';
 import type { HostReference } from '../deepLink';
 import type { PerformanceMetric } from '../models';
+import { labelUnreadableAnswer } from '../translatedLabels';
 import { type HostGraph, maxHostGraphMetrics, toHostGraphs } from './models';
 
 interface Pages {
@@ -35,6 +37,7 @@ interface HostGraphs {
  * stored once its own request succeeds: useFetchQuery keeps the previous data meanwhile.
  */
 const useHostGraphs = (host: HostReference | null): HostGraphs => {
+  const { t } = useTranslation();
   const key = JSON.stringify(host);
   const [state, setState] = useState<Pages>({ key, pages: [], total: 0 });
 
@@ -93,7 +96,10 @@ const useHostGraphs = (host: HostReference | null): HostGraphs => {
 
   return {
     // a retry spins rather than showing the error it is retrying
-    error: isEnabled && error && !isFetching ? error.message : undefined,
+    error:
+      isEnabled && error && !isFetching
+        ? toShownError(error, t(labelUnreadableAnswer))
+        : undefined,
     graphs,
     isLoading: isEnabled && (isFetching || !error),
     retry: (): void => {

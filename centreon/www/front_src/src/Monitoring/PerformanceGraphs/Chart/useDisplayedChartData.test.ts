@@ -6,15 +6,32 @@ import { selectedMetricsAtom } from '../atoms';
 import { withSeriesStyle } from '../Display/display';
 import { defaultDisplay } from '../Display/models';
 import type { PerformanceData, PerformanceMetric } from '../models';
-import { labelMetricsRemoved } from '../translatedLabels';
+import {
+  labelMetricsRemoved,
+  labelUnreadableAnswer
+} from '../translatedLabels';
 import useDisplayedChartData from './useDisplayedChartData';
 
 const showWarningMessage = jest.fn();
 let answer: (endpoint: string) => {
   data?: PerformanceData;
-  error?: { message: string; statusCode: number } | null;
+  error?: {
+    additionalInformation?: unknown;
+    message: string;
+    statusCode: number;
+  } | null;
   isFetching?: boolean;
 };
+
+/** An error as useFetchQuery gives it when the API answered it, as JSON with a message. */
+const apiError = (
+  statusCode: number,
+  message: string
+): { additionalInformation: unknown; message: string; statusCode: number } => ({
+  additionalInformation: { code: statusCode, message },
+  message,
+  statusCode
+});
 
 // only what the hook and the modules it imports use: the package as a whole does not load in Jest
 jest.mock('@centreon/ui', () => ({
@@ -90,10 +107,7 @@ describe('useDisplayedChartData', () => {
 
   it('gives the reason a chart cannot be drawn, without spinning, and draws nothing', () => {
     answer = () => ({
-      error: {
-        message: 'The stored performance data could not be read.',
-        statusCode: 503
-      }
+      error: apiError(503, 'The stored performance data could not be read.')
     });
 
     const { result } = render();
@@ -105,9 +119,24 @@ describe('useDisplayedChartData', () => {
     expect(result.current.chartData).toBeUndefined();
   });
 
+  it('shows a message of its own for an answer that is not an error of the API', () => {
+    // a 200 whose HTML body could not be decoded: the message of the decoder holds the body
+    answer = () => ({
+      error: {
+        message: 'PerformanceData decoder failed: "<html>Sign in</html>"',
+        statusCode: 200
+      }
+    });
+
+    const { result } = render();
+
+    expect(result.current.error).toBe(labelUnreadableAnswer);
+    expect(result.current.isLoading).toBe(false);
+  });
+
   it('spins, with no error shown, while the request is asked again', () => {
     answer = () => ({
-      error: { message: 'Bad gateway', statusCode: 502 },
+      error: apiError(502, 'Bad gateway'),
       isFetching: true
     });
 
@@ -119,7 +148,7 @@ describe('useDisplayedChartData', () => {
 
   it('drops the metrics no longer available and tells it once, lines and bars alike', () => {
     answer = () => ({
-      error: { message: '[metric_id] Metrics not found: 2.\n', statusCode: 422 }
+      error: apiError(422, '[metric_id] Metrics not found: 2.\n')
     });
 
     // metric 2 as bars: lines and bars are two requests, both refused
@@ -136,14 +165,14 @@ describe('useDisplayedChartData', () => {
   it('hands the missing metrics of lines and bars, merged, to a chart that is not the selection, and leaves the selection alone', () => {
     // each request is refused for the metrics it asked for
     answer = (endpoint) => ({
-      error: {
-        message: `[metric_id] Metrics not found: ${[
+      error: apiError(
+        422,
+        `[metric_id] Metrics not found: ${[
           ...decodeURIComponent(endpoint).matchAll(/metric_id\[\]=(\d+)/g)
         ]
           .map(([, id]) => id)
-          .join(', ')}.\n`,
-        statusCode: 422
-      }
+          .join(', ')}.\n`
+      )
     });
     const onMissingMetrics = jest.fn();
 

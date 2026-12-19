@@ -175,3 +175,5 @@ export const labelLinkPeriodIgnored =
   'The period of the link could not be used: the graphs are drawn over the current period';
 export const labelLinkGraphNotFound =
   'The graph the link opens is not among the graphs of this host: every graph is shown';
+export const labelUnreadableAnswer =
+  'The server could not be reached, or its answer could not be read';

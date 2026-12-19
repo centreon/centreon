@@ -215,6 +215,10 @@ msgstr "Le graphique que le lien ouvre ne fait pas partie des graphiques de cet 
 msgid "The CSV export failed"
 msgstr "L'export CSV a échoué"
 
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The server could not be reached, or its answer could not be read"
+msgstr "Le serveur n'a pas pu être joint, ou sa réponse n'a pas pu être lue"
+
 #: centreon/www/front_src/src/Dashboards/SingleInstancePage/Dashboard/translatedLabels.ts
 msgid "You cannot edit this dashboard: the widget was not added"
 msgstr "Vous ne pouvez pas modifier ce tableau de bord : le widget n'a pas été ajouté"

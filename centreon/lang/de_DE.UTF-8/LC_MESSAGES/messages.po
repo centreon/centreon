@@ -210,6 +210,10 @@ msgstr ""
 msgid "The CSV export failed"
 msgstr ""
 
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The server could not be reached, or its answer could not be read"
+msgstr ""
+
 #: centreon/www/front_src/src/Dashboards/SingleInstancePage/Dashboard/translatedLabels.ts
 msgid "You cannot edit this dashboard: the widget was not added"
 msgstr ""

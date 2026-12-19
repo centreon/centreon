@@ -1,5 +1,7 @@
 import { useFetchQuery } from '@centreon/ui';
 
+import { useTranslation } from 'react-i18next';
+
 import { performanceDataDecoder } from '../api/decoders';
 import {
   dataEndpoint,
@@ -7,7 +9,9 @@ import {
   performanceBaseEndpoint,
   type Sampling
 } from '../api/endpoints';
+import { errorsShownInPlace, isApiError, toShownError } from '../api/errors';
 import type { PerformanceData } from '../models';
+import { labelUnreadableAnswer } from '../translatedLabels';
 
 /**
  * The ids of the 422 "Metrics not found: 12, 13." the API returns when some requested metrics were deleted or are no
@@ -37,16 +41,6 @@ interface ChartData {
 }
 
 /**
- * The errors shown in place of what failed rather than in the default snackbar: a page of graphs would otherwise
- * queue a snackbar per chart and status bar. That includes a network failure (0), an expired session (401, which the
- * keep-alive of the app reports once) and a timeout or rate limit (408, 429). On the series, 422 is also how missing
- * metrics come back, which the caller reports itself.
- */
-export const errorsShownInPlace = [
-  0, 400, 401, 403, 404, 408, 422, 429, 500, 502, 503, 504
-];
-
-/**
  * The series of the given metrics over a period, sampled as asked; nothing is requested without a metric or a period.
  * While a new request runs, the previous data stays drawn (placeholderData) so that the chart does not flash empty.
  */
@@ -56,6 +50,7 @@ const useChartData = ({
   end,
   sampling
 }: Props): ChartData => {
+  const { t } = useTranslation();
   const canDraw = metricIds.length > 0 && Boolean(start) && Boolean(end);
 
   const { data, error, isLoading, isFetching } = useFetchQuery<PerformanceData>(
@@ -78,13 +73,14 @@ const useChartData = ({
     }
   );
 
-  const missingMetricIds = getMissingMetricIds(error?.message);
+  const missingMetricIds =
+    error && isApiError(error) ? getMissingMetricIds(error.message) : [];
 
   // A failed request draws nothing rather than the chart of the previous request. Missing metrics are not an error
   // to show: the caller deselects them, which sends a new request for the others.
   const shownError =
     canDraw && error && missingMetricIds.length === 0
-      ? error.message
+      ? toShownError(error, t(labelUnreadableAnswer))
       : undefined;
 
   return {

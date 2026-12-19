@@ -62,12 +62,14 @@ import {
   labelStatus,
   labelStatusUnavailable,
   labelTrends,
-  labelTwoColumns
+  labelTwoColumns,
+  labelUnreadableAnswer
 } from '../../translatedLabels';
 import { objectUrlLifetime } from '../downloadFile';
 import { maxHostGraphMetrics } from '../models';
 import initialize, {
   homonymHostId,
+  loginPageResponse,
   metricsFailureMessage,
   restoreLocation
 } from './initialize';
@@ -568,7 +570,8 @@ describe('Host graphs', () => {
             { status: 401 }
           )
       ],
-      ['a network failure', 'Failed to fetch', () => HttpResponse.error()]
+      // not an answer of the API: its message is not meant for the user
+      ['a network failure', labelUnreadableAnswer, () => HttpResponse.error()]
     ])(
       'says in place of each chart and status bar that %s stopped them, and shows no snackbar',
       async (_case, message, respond) => {
@@ -602,6 +605,69 @@ describe('Host graphs', () => {
         );
       }
     );
+  });
+
+  describe('Unreadable answers', () => {
+    it('says in place of a chart that its answer could not be read, logs that answer, and shows no snackbar', async () => {
+      const log = rs
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      initialize({ search: `?host_id=${hostId}` });
+      const disk = metricIdsOf(listedServices[1]).join();
+      // the series of Disk get the login page of a proxy, the others their data
+      interceptRequest(
+        Method.GET,
+        `**${dataEndpoint}?**`,
+        ({ request }) => {
+          const metricIds = request.url.searchParams
+            .getAll('metric_id[]')
+            .map(Number);
+
+          return metricIds.join() === disk
+            ? loginPageResponse()
+            : HttpResponse.json(
+                toPerformanceData({
+                  end: request.url.searchParams.get('end') ?? '',
+                  metricIds,
+                  services: listedServices,
+                  start: request.url.searchParams.get('start') ?? ''
+                })
+              );
+        },
+        'getData'
+      );
+
+      const card = await screen.findByRole('article', { name: 'Disk /' });
+      expect(
+        await within(card).findByText(labelUnreadableAnswer, {}, chartTimeout)
+      ).toBeVisible();
+      await waitFor(() => {
+        expect(log).toHaveBeenCalledWith(
+          expect.stringContaining('Sign in to continue')
+        );
+      });
+      await waitForGraphsDrawn(listedServices.length - 1);
+      expect(screen.getAllByText(labelUnreadableAnswer)).toHaveLength(1);
+      expect(screen.queryByText(/Sign in/)).toBeNull();
+    });
+
+    it('says that the graphs could not be listed when the listing cannot be read, logs it, and shows no snackbar', async () => {
+      const log = rs
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      initialize({ loginPages: [1], search: `?host_id=${hostId}` });
+
+      expect(
+        await screen.findByText(labelHostGraphsUnavailable)
+      ).toBeInTheDocument();
+      await waitFor(() => {
+        expect(log).toHaveBeenCalledWith(
+          expect.stringContaining('Sign in to continue')
+        );
+      });
+      expect(screen.getAllByText(labelUnreadableAnswer)).toHaveLength(1);
+      expect(screen.queryByText(/Sign in/)).toBeNull();
+    });
   });
 
   describe('Empty states', () => {

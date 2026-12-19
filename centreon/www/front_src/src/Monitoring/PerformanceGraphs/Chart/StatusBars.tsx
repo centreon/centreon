@@ -17,6 +17,7 @@ import {
   performanceBaseEndpoint,
   statusHistoryEndpoint
 } from '../api/endpoints';
+import { errorsShownInPlace, toShownError } from '../api/errors';
 import {
   type PerformanceMetric,
   type ServiceStatusHistory,
@@ -30,9 +31,9 @@ import {
   labelStatus,
   labelStatusUnavailable,
   labelUnknown,
+  labelUnreadableAnswer,
   labelWarning
 } from '../translatedLabels';
-import { errorsShownInPlace } from './useChartData';
 import type { PlotInsets } from './usePlotInsets';
 
 /** Maps the API statuses to the severity codes whose colours Resource Status uses. */
@@ -69,8 +70,8 @@ interface Props {
 
 /**
  * Under the chart, the hard states of each service of its metrics over the same period, one bar per service, drawn
- * by the Timeline of @centreon/ui, to relate a change of the curves to a change of state. Errors listed in
- * errorsShownInPlace are shown in place of the bars, not in a snackbar.
+ * by the Timeline of @centreon/ui, to relate a change of the curves to a change of state. An error is shown in place
+ * of the bars, never in a snackbar.
  */
 const StatusBars = ({
   start,
@@ -131,7 +132,7 @@ const StatusBars = ({
           {t(labelStatusUnavailable, {
             // React escapes the text: i18next escaping it too would show entities in the message of the API
             interpolation: { escapeValue: false },
-            reason: error.message
+            reason: toShownError(error, t(labelUnreadableAnswer))
           })}
         </Typography>
       )}
