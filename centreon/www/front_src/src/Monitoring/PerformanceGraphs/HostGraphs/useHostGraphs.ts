@@ -1,6 +1,6 @@
 import { type ListingModel, useFetchQuery } from '@centreon/ui';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { metricsDecoder } from '../api/decoders';
@@ -41,6 +41,13 @@ const useHostGraphs = (host: HostReference | null): HostGraphs => {
   const key = JSON.stringify(host);
   const [state, setState] = useState<Pages>({ key, pages: [], total: 0 });
 
+  // the last answer stored, and the page it was stored as
+  const storedRef = useRef<{
+    answer: ListingModel<PerformanceMetric>;
+    key: string;
+    page: number;
+  } | null>(null);
+
   const current = state.key === key ? state : { key, pages: [], total: 0 };
   if (current !== state) {
     setState(current);
@@ -68,13 +75,20 @@ const useHostGraphs = (host: HostReference | null): HostGraphs => {
     queryOptions: { enabled: isEnabled, suspense: false }
   });
 
-  // the request of this host and page has answered, and not with an error: data is its answer
+  // the request of this host and page has answered without an error: data is its answer, or the one before (see below)
   const answer = isEnabled && isSuccess && !error ? data : undefined;
 
   useEffect(() => {
-    if (!answer) {
+    // useFetchQuery gives back the last data it decoded until it decodes more, whatever the page or host: after a 204,
+    // that is the page stored last, which is not stored as another one. The same page asked for again, as on coming
+    // back to a host, is stored again.
+    const stored = storedRef.current;
+    const isStoredElsewhere =
+      answer === stored?.answer && (stored.key !== key || stored.page !== page);
+    if (!answer || isStoredElsewhere) {
       return;
     }
+    storedRef.current = { answer, key, page };
     setState((previous) =>
       previous.key !== key || previous.pages.length !== page - 1
         ? previous
