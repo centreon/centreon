@@ -7,8 +7,8 @@ import type { ReactElement } from 'react';
 
 import { toSession } from './toSession';
 
-// The time of the last request, in the user's time zone and format, as the
-// legacy page showed it.
+// The date and time of the last request, in the user's time zone and format:
+// a time alone cannot tell a session idle since yesterday.
 const LastRequestCell = ({
   row
 }: ComponentColumnProps): ReactElement | null => {
@@ -21,7 +21,7 @@ const LastRequestCell = ({
 
   return (
     <time dateTime={lastRequest}>
-      {format({ date: lastRequest, formatString: 'LT' })}
+      {format({ date: lastRequest, formatString: 'LLL' })}
     </time>
   );
 };

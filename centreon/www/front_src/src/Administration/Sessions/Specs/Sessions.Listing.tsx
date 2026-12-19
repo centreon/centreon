@@ -116,16 +116,22 @@ export default () => {
       );
     });
 
-    it('shows the time of the last request in the user time zone', async () => {
+    it('shows the date and time of the last request in the user time zone', async () => {
       await initializeListing();
 
-      expect(within(rowOf('192.0.2.10')).getByText('10:30 AM')).toBeVisible();
-      // the next day in Paris
-      expect(within(rowOf('2001:db8::13')).getByText('12:59 AM')).toBeVisible();
-      // never recorded
       expect(
-        within(rowOf('192.0.2.12')).queryByText(/^\d{1,2}:\d{2} [AP]M$/)
-      ).toBeNull();
+        within(rowOf('192.0.2.10')).getByText('December 19, 2026 10:30 AM')
+      ).toBeVisible();
+      // the next day in Paris
+      expect(
+        within(rowOf('2001:db8::13')).getByText('December 19, 2026 12:59 AM')
+      ).toBeVisible();
+      // never recorded: the only date of the row is the LDAP synchronization
+      expect(
+        within(rowOf('192.0.2.12'))
+          .getAllByText(/\d{1,2}:\d{2} [AP]M$/)
+          .map(({ textContent }) => textContent)
+      ).toEqual(['July 22, 2023 6:26 AM']);
     });
 
     it('offers to load the sessions again when they could not be', async () => {
