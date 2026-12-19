@@ -7,7 +7,7 @@ import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Sampling } from '../api/endpoints';
-import { deselectMetricsDerivedAtom, displayAtom } from '../atoms';
+import { deselectMetricsDerivedAtom } from '../atoms';
 import {
   getBarSamplingInterval,
   getLineInterval,
@@ -16,18 +16,20 @@ import {
   isBarType
 } from '../Display/display';
 import { mergeSampledData } from '../Display/mergeSampledData';
-import type { SamplingInterval } from '../Display/models';
+import type { GraphDisplay, SamplingInterval } from '../Display/models';
 import type { PerformanceData } from '../models';
 import { labelMetaServices, labelMetricsRemoved } from '../translatedLabels';
 import { toLineChartData } from './toLineChartData';
 import useChartData from './useChartData';
 
 interface Props {
+  /** How the curves are drawn and sampled. */
+  display: GraphDisplay;
   end?: string;
   metricIds: Array<number>;
   /**
    * Whether this chart deselects the metrics no longer available and tells the user. Only one chart of a view should,
-   * or the trends view would warn four times.
+   * or the trends view would warn four times, and only one drawing the selection of the page.
    */
   reportsMissingMetrics?: boolean;
   start?: string;
@@ -54,6 +56,7 @@ interface DisplayedChartData {
  * LineChart draws every curve on one axis. Side effect: missing metrics are deselected and told once.
  */
 const useDisplayedChartData = ({
+  display,
   metricIds,
   start,
   end,
@@ -62,7 +65,6 @@ const useDisplayedChartData = ({
   const { t } = useTranslation();
   const { showWarningMessage } = useSnackbar();
   const deselectMetrics = useSetAtom(deselectMetricsDerivedAtom);
-  const display = useAtomValue(displayAtom);
   const { timezone } = useAtomValue(userAtom);
   const periodSeconds = start && end ? dayjs(end).diff(start, 'second') : 0;
 

@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react-hooks';
 import { createStore, Provider } from 'jotai';
 import { createElement, type ReactNode } from 'react';
 
-import { displayAtom, selectedMetricsAtom } from '../atoms';
+import { selectedMetricsAtom } from '../atoms';
 import { withSeriesStyle } from '../Display/display';
 import { defaultDisplay } from '../Display/models';
 import type { PerformanceData, PerformanceMetric } from '../models';
@@ -61,13 +61,13 @@ const render = (
 } => {
   const store = createStore();
   store.set(selectedMetricsAtom, [selected(1), selected(2)]);
-  store.set(displayAtom, display);
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(Provider, { store }, children);
 
   const { result } = renderHook(
     () =>
       useDisplayedChartData({
+        display,
         end: '2026-12-11T00:00:00.000Z',
         metricIds: [1, 2],
         start: '2026-12-10T00:00:00.000Z'

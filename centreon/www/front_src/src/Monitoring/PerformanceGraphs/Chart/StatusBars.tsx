@@ -7,7 +7,6 @@ import {
   useFetchQuery
 } from '@centreon/ui';
 
-import { useAtomValue } from 'jotai';
 import { uniqBy } from 'ramda';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,8 +17,8 @@ import {
   performanceBaseEndpoint,
   statusHistoryEndpoint
 } from '../api/endpoints';
-import { selectedMetricsAtom } from '../atoms';
 import {
+  type PerformanceMetric,
   type ServiceStatusHistory,
   type ServiceStatusName,
   toHostLabel
@@ -60,24 +59,30 @@ const timelineMargin = 20;
 
 interface Props {
   end: string;
+  /** The metrics of the chart above: one bar per service they belong to. */
+  metrics: Array<PerformanceMetric>;
   /** Where the chart above plots its values: the bars are aligned on it. */
   plotInsets?: PlotInsets;
   start: string;
 }
 
 /**
- * Under the chart, the hard states of each service of the selected metrics over the same period, one bar per
- * service, drawn by the Timeline of @centreon/ui, to relate a change of the curves to a change of state. A 422 (for
- * instance too many state changes over the period) is said in place of the bars, not in a snackbar.
+ * Under the chart, the hard states of each service of its metrics over the same period, one bar per service, drawn
+ * by the Timeline of @centreon/ui, to relate a change of the curves to a change of state. A 422 (for instance too
+ * many state changes over the period) is said in place of the bars, not in a snackbar.
  */
-const StatusBars = ({ start, end, plotInsets }: Props): JSX.Element | null => {
+const StatusBars = ({
+  start,
+  end,
+  metrics,
+  plotInsets
+}: Props): JSX.Element | null => {
   const { t } = useTranslation();
   const theme = useTheme();
-  const selectedMetrics = useAtomValue(selectedMetricsAtom);
 
   const services = uniqBy(
     ({ performanceServiceId }) => performanceServiceId,
-    selectedMetrics
+    metrics
   );
   const serviceIds = services.map(
     ({ performanceServiceId }) => performanceServiceId

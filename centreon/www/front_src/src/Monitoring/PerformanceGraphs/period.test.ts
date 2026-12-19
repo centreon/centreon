@@ -1,5 +1,6 @@
 import {
   findRelativePeriod,
+  getOpeningPeriod,
   relativePeriods,
   resolveRelativePeriod,
   toCustomPeriod
@@ -41,5 +42,42 @@ describe('periods', () => {
       }).id
     ).toBeNull();
     expect(findRelativePeriod(null)).toBeUndefined();
+  });
+});
+
+describe('getOpeningPeriod', () => {
+  const range = {
+    end: new Date('2026-12-10T10:00:00.000Z'),
+    start: new Date('2026-12-10T08:00:00.000Z')
+  };
+  const kept = {
+    end: '2026-12-01T10:00:00.000Z',
+    id: 'last_7_days',
+    start: '2026-11-24T10:00:00.000Z'
+  };
+
+  it('opens on the range of the link, else on its relative period', () => {
+    expect(
+      getOpeningPeriod({ current: kept, now, periodId: 'last_3_h', range })
+    ).toEqual(toCustomPeriod(range));
+    expect(
+      getOpeningPeriod({
+        current: kept,
+        now,
+        periodId: 'last_3_h',
+        range: null
+      })
+    ).toEqual(resolveRelativePeriod('last_3_h', now));
+  });
+
+  it('refreshes a relative period kept from a previous visit, and keeps a fixed range', () => {
+    expect(getOpeningPeriod({ current: kept, now, range: null })).toEqual(
+      resolveRelativePeriod('last_7_days', now)
+    );
+    const fixed = toCustomPeriod(range);
+    expect(getOpeningPeriod({ current: fixed, now, range: null })).toBe(fixed);
+    expect(getOpeningPeriod({ current: null, now, range: null })).toEqual(
+      resolveRelativePeriod('last_24_h', now)
+    );
   });
 });

@@ -134,18 +134,46 @@ export const resolveRelativePeriod = (
   };
 };
 
-/** A fixed range, as picked in the calendar, zoomed into or reached by a deep link: `id` is null. */
-export const toCustomPeriod = ({
-  start,
-  end
-}: {
+/** A range of dates, as a link names it or a zoom gives it. */
+export interface Range {
   end: Date;
   start: Date;
-}): Period => ({
+}
+
+/** A fixed range, as picked in the calendar, zoomed into or reached by a deep link: `id` is null. */
+export const toCustomPeriod = ({ start, end }: Range): Period => ({
   end: end.toISOString(),
   id: null,
   start: start.toISOString()
 });
+
+/**
+ * The period a page opens on: the range the link names; else the relative period the link names, as of now; else
+ * the period kept from a previous visit (`current`), a relative one resolved again as of now so that "Last 24 hours"
+ * is not stuck at the time of that visit, a fixed range kept as is; else the default period.
+ */
+export const getOpeningPeriod = ({
+  current,
+  now = new Date(),
+  periodId,
+  range
+}: {
+  current: Period | null;
+  now?: Date;
+  periodId?: string | null;
+  range: Range | null;
+}): Period => {
+  if (range) {
+    return toCustomPeriod(range);
+  }
+  if (findRelativePeriod(periodId)) {
+    return resolveRelativePeriod(periodId, now);
+  }
+
+  return current && current.id === null
+    ? current
+    : resolveRelativePeriod(current?.id, now);
+};
 
 /** The periods "Analyze trends" stacks, shortest first, to compare the short term with the long term. */
 export const trendPeriods: Array<

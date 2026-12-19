@@ -88,7 +88,7 @@ const PerformanceChart = ({
     lineInterval,
     barInterval,
     hasLines
-  } = useDisplayedChartData({ end, metricIds, start });
+  } = useDisplayedChartData({ display, end, metricIds, start });
   const title = useChartTitle(data);
   const [chartElement, setChartElement] = useState<HTMLDivElement | null>(null);
   const plotInsets = usePlotInsets(chartElement);
@@ -167,8 +167,10 @@ const PerformanceChart = ({
       )}
       <div className="min-h-[360px] flex-1" ref={setChartElement}>
         <MetricsChart
+          canStyleSeries
           chartData={chartData}
           data={data}
+          display={display}
           end={end}
           error={error}
           isLoading={isLoading}
@@ -177,7 +179,12 @@ const PerformanceChart = ({
           start={start}
         />
       </div>
-      <StatusBars end={end} plotInsets={plotInsets} start={start} />
+      <StatusBars
+        end={end}
+        metrics={selectedMetrics}
+        plotInsets={plotInsets}
+        start={start}
+      />
     </section>
   );
 };

@@ -5,28 +5,31 @@ import { useLocaleDateTimeFormat } from '@centreon/ui';
 import { Button } from '@centreon/ui/components';
 
 import dayjs from 'dayjs';
-import { useAtomValue, useSetAtom } from 'jotai';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import {
+  Fragment,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useState
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
-import {
-  isTrendsViewAtom,
-  selectedMetricsAtom,
-  showThresholdsAtom
-} from '../atoms';
-import { ThresholdsSwitch } from '../Chart/ChartActions';
 import MetricsChart from '../Chart/MetricsChart';
 import StatusBars from '../Chart/StatusBars';
-import useChartTitle from '../Chart/useChartTitle';
 import useDisplayedChartData from '../Chart/useDisplayedChartData';
 import usePlotInsets from '../Chart/usePlotInsets';
+import type { GraphDisplay } from '../Display/models';
+import type { PerformanceMetric } from '../models';
 import { trendPeriods } from '../period';
 import { labelBack, labelTrends } from '../translatedLabels';
 
 interface TrendChartProps {
   amount: number;
+  display: GraphDisplay;
+  isPageSelection: boolean;
   largeName: string;
-  metricIds: Array<number>;
+  metrics: Array<PerformanceMetric>;
   reportsMissingMetrics: boolean;
   unit: dayjs.ManipulateType;
 }
@@ -35,13 +38,14 @@ interface TrendChartProps {
 const TrendChart = ({
   amount,
   unit,
+  display,
+  isPageSelection,
   largeName,
-  metricIds,
+  metrics,
   reportsMissingMetrics
-}: TrendChartProps): JSX.Element => {
+}: TrendChartProps): ReactElement => {
   const { t } = useTranslation();
   const { format } = useLocaleDateTimeFormat();
-  const showThresholds = useAtomValue(showThresholdsAtom);
 
   // Resolved once, when the view opens: the four charts end at the same moment and do not move as time passes.
   const { start, end } = useMemo(() => {
@@ -53,9 +57,11 @@ const TrendChart = ({
     };
   }, [amount, unit]);
 
+  const metricIds = useMemo(() => metrics.map(({ id }) => id), [metrics]);
   const [chartElement, setChartElement] = useState<HTMLDivElement | null>(null);
   const plotInsets = usePlotInsets(chartElement);
   const { chartData, data, error, isLoading } = useDisplayedChartData({
+    display,
     end,
     metricIds,
     reportsMissingMetrics,
@@ -74,41 +80,62 @@ const TrendChart = ({
       </div>
       <div className="h-[340px]" ref={setChartElement}>
         <MetricsChart
+          canStyleSeries={isPageSelection}
           chartData={chartData}
           data={data}
+          display={display}
           end={end}
           error={error}
           isLoading={isLoading}
-          showThresholds={showThresholds}
+          showThresholds={display.showThresholds}
           start={start}
         />
       </div>
-      <StatusBars end={end} plotInsets={plotInsets} start={start} />
+      <StatusBars
+        end={end}
+        metrics={metrics}
+        plotInsets={plotInsets}
+        start={start}
+      />
     </section>
   );
 };
 
-/**
- * "Analyze trends": the selected metrics over four fixed periods, one under the other, to compare the short term with
- * the long term, with the current display and thresholds switch. "Back" returns to the chart and its period, which
- * this view leaves untouched.
- */
-const TrendsView = (): JSX.Element => {
-  const { t } = useTranslation();
-  const selectedMetrics = useAtomValue(selectedMetricsAtom);
-  const setIsTrendsView = useSetAtom(isTrendsViewAtom);
-  const metricIds = useMemo(
-    () => selectedMetrics.map(({ id }) => id),
-    [selectedMetrics]
-  );
-  const title = useChartTitle();
+interface Props {
+  /** Shown at the end of the header, such as the thresholds switch. */
+  actions?: ReactNode;
+  display: GraphDisplay;
+  /**
+   * Whether the metrics are the selection of the page: the metrics no longer available are then deselected and told,
+   * and the curves can be styled from their legend.
+   */
+  isPageSelection: boolean;
+  metrics: Array<PerformanceMetric>;
+  /** "Back", also called when no metric is left to compare. */
+  onBack: () => void;
+  title: string;
+}
 
-  // nothing left to compare: back to the chart and its empty state
+/**
+ * "Analyze trends": the metrics over four fixed periods, one under the other, to compare the short term with the
+ * long term, drawn with the given display. The period the caller had is left untouched, for "Back" to return to it.
+ */
+const TrendsView = ({
+  actions,
+  display,
+  isPageSelection,
+  metrics,
+  onBack,
+  title
+}: Props): ReactElement => {
+  const { t } = useTranslation();
+
+  // nothing left to compare: back to where the view was opened from
   useEffect(() => {
-    if (metricIds.length === 0) {
-      setIsTrendsView(false);
+    if (metrics.length === 0) {
+      onBack();
     }
-  }, [metricIds.length, setIsTrendsView]);
+  }, [metrics.length, onBack]);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
@@ -117,7 +144,7 @@ const TrendsView = (): JSX.Element => {
           <Button
             icon={<ArrowBackIcon />}
             iconVariant="start"
-            onClick={(): void => setIsTrendsView(false)}
+            onClick={onBack}
             size="small"
             variant="ghost"
           >
@@ -127,7 +154,7 @@ const TrendsView = (): JSX.Element => {
             {`${t(labelTrends)} · ${title}`}
           </Typography>
         </div>
-        <ThresholdsSwitch />
+        {actions}
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-2">
         {trendPeriods.map((period, index) => (
@@ -135,9 +162,11 @@ const TrendsView = (): JSX.Element => {
             {index > 0 && <Divider />}
             <TrendChart
               {...period}
-              metricIds={metricIds}
+              display={display}
+              isPageSelection={isPageSelection}
+              metrics={metrics}
               // the four charts draw the same metrics: only the first deselects and reports those no longer available
-              reportsMissingMetrics={index === 0}
+              reportsMissingMetrics={isPageSelection && index === 0}
             />
           </Fragment>
         ))}
