@@ -8,3 +8,8 @@ export const labelCopyTheErrorDetails = 'Copy the error details';
 export const labelErrorDetailsCopied = 'Error details copied';
 export const labelFailedToCopyTheErrorDetails =
   'Failed to copy the error details';
+export const labelANewVersionOfCentreonIsAvailable =
+  'A new version of Centreon is available';
+export const labelReloadToUseTheNewVersion =
+  'Reload the page to use it. If this message persists, contact your administrator.';
+export const labelReload = 'Reload';

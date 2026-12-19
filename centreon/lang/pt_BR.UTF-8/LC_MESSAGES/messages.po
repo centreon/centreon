@@ -24145,3 +24145,11 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 msgid "Failed to copy the error details"
 msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "A new version of Centreon is available"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Reload the page to use it. If this message persists, contact your administrator."
+msgstr ""

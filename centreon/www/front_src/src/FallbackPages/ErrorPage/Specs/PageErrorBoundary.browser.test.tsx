@@ -15,9 +15,12 @@ import ReactRouter from '../../../components/ReactRouter';
 import type Navigation from '../../../Navigation/models';
 import navigationAtom from '../../../Navigation/navigationAtoms';
 import internalPagesRoutes from '../../../reactRoutes';
+import { lastAutomaticReloadKey } from '../chunkLoadError';
 import {
+  labelANewVersionOfCentreonIsAvailable,
   labelCopyTheErrorDetails,
   labelGoToTheHomePage,
+  labelReload,
   labelReloadThePage,
   labelSomethingWentWrong,
   labelTechnicalDetails,
@@ -26,6 +29,7 @@ import {
 import { pageReloader } from '../utils';
 
 const brokenPagePath = '/monitoring/broken';
+const outdatedPagePath = '/monitoring/outdated';
 const workingPagePath = '/monitoring/working';
 
 const labelWorkingPage = 'Working page';
@@ -43,6 +47,16 @@ const BrokenPage = lazy(
   })
 );
 
+// A lazy page whose chunk is gone, as after a deployment.
+const OutdatedPage = lazy(
+  (): Promise<{ default: Page }> =>
+    Promise.reject(
+      Object.assign(new Error('Loading chunk 6357 failed.'), {
+        name: 'ChunkLoadError'
+      })
+    )
+);
+
 const WorkingPage = lazy(
   async (): Promise<{ default: Page }> => ({
     default: (): ReactElement => <p>{labelWorkingPage}</p>
@@ -51,6 +65,7 @@ const WorkingPage = lazy(
 
 const testRoutes = [
   { comp: BrokenPage, path: brokenPagePath },
+  { comp: OutdatedPage, path: outdatedPagePath },
   { comp: WorkingPage, path: workingPagePath }
 ];
 
@@ -172,5 +187,43 @@ describe('Page error boundary', () => {
         screen.queryByRole('region', { name: labelSomethingWentWrong })
       ).not.toBeInTheDocument()
     );
+  });
+
+  it('reloads the page once when the chunk of a page cannot be loaded', async () => {
+    const reload = rs.spyOn(pageReloader, 'reload').mockImplementation(() => {
+      // The test page must stay.
+    });
+    renderApplication(outdatedPagePath);
+
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(
+      Number(window.sessionStorage.getItem(lastAutomaticReloadKey))
+    ).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole('region', { name: labelSomethingWentWrong })
+    ).not.toBeInTheDocument();
+  });
+
+  it('tells that a new version is available when the page was just reloaded automatically', async () => {
+    const reload = rs.spyOn(pageReloader, 'reload').mockImplementation(() => {
+      // The test page must stay.
+    });
+    window.sessionStorage.setItem(lastAutomaticReloadKey, String(Date.now()));
+    renderApplication(outdatedPagePath);
+
+    expect(
+      await screen.findByRole('region', {
+        name: labelANewVersionOfCentreonIsAvailable
+      })
+    ).toBeVisible();
+    expect(reload).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('region', { name: labelSomethingWentWrong })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('banner')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: labelReload }));
+
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,6 +1,6 @@
 import { Component, type ReactNode } from 'react';
 
-import UnexpectedError from './UnexpectedError';
+import AppError from './AppError';
 
 interface Props {
   children: ReactNode;
@@ -42,7 +42,7 @@ class PageErrorBoundary extends Component<Props, State> {
     const { error, hasError } = this.state;
 
     if (hasError) {
-      return <UnexpectedError error={error} />;
+      return <AppError error={error} />;
     }
 
     return children;
