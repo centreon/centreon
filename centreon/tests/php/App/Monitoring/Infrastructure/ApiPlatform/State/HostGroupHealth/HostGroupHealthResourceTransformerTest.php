@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth;
 
+use App\Monitoring\Domain\Model\HostGroupHealth\HostCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
@@ -30,6 +31,7 @@ use App\Monitoring\Domain\Model\HostGroupHealth\ProblemCount;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceStatusEnum;
+use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\HostCountsOutput;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\HostGroupHealthResource;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\HostHealthOutput;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\ProblemCountOutput;
@@ -38,6 +40,7 @@ use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\ServicePr
 use App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\HostGroupHealthResourceTransformer;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
+use App\Shared\Domain\Collection;
 use PHPUnit\Framework\TestCase;
 
 final class HostGroupHealthResourceTransformerTest extends TestCase
@@ -47,8 +50,8 @@ final class HostGroupHealthResourceTransformerTest extends TestCase
         $health = new HostGroupHealth(
             hostGroupId: new HostGroupId(3),
             name: 'Linux',
-            totalHosts: 9,
-            hosts: [
+            hostCounts: new HostCounts(critical: 1, warning: 2, unknown: 3, pending: 0, okCount: 3),
+            hosts: new Collection([
                 new HostHealth(
                     hostId: new HostId(12),
                     name: 'web-01',
@@ -62,9 +65,9 @@ final class HostGroupHealthResourceTransformerTest extends TestCase
                         critical: new ProblemCount(unhandled: 0, handled: 2),
                         unknown: ProblemCount::none(),
                     ),
-                    problems: [new ServiceProblem('Disk', ServiceStatusEnum::Critical, true, false)],
+                    problems: new Collection([new ServiceProblem('Disk', ServiceStatusEnum::Critical, true, false)], ServiceProblem::class),
                 ),
-            ],
+            ], HostHealth::class),
         );
 
         self::assertEquals(
@@ -72,6 +75,7 @@ final class HostGroupHealthResourceTransformerTest extends TestCase
                 id: 3,
                 name: 'Linux',
                 totalHosts: 9,
+                hostCounts: new HostCountsOutput(critical: 1, warning: 2, unknown: 3, pending: 0, okCount: 3),
                 hosts: [
                     new HostHealthOutput(
                         id: 12,

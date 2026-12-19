@@ -27,6 +27,7 @@ use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\ProblemCount;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
+use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\HostCountsOutput;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\HostGroupHealthResource;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\HostHealthOutput;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\ProblemCountOutput;
@@ -44,8 +45,15 @@ final readonly class HostGroupHealthResourceTransformer implements TransformerIn
         return new HostGroupHealthResource(
             id: $from->hostGroupId->value,
             name: $from->name,
-            totalHosts: $from->totalHosts,
-            hosts: array_map($this->host(...), $from->hosts),
+            totalHosts: $from->totalHosts(),
+            hostCounts: new HostCountsOutput(
+                critical: $from->hostCounts->critical,
+                warning: $from->hostCounts->warning,
+                unknown: $from->hostCounts->unknown,
+                pending: $from->hostCounts->pending,
+                okCount: $from->hostCounts->okCount,
+            ),
+            hosts: array_values(array_map($this->host(...), $from->hosts->toArray())),
         );
     }
 
@@ -65,15 +73,15 @@ final readonly class HostGroupHealthResourceTransformer implements TransformerIn
                 critical: $this->count($host->services->critical),
                 unknown: $this->count($host->services->unknown),
             ),
-            problems: array_map(
+            problems: array_values(array_map(
                 static fn (ServiceProblem $problem): ServiceProblemOutput => new ServiceProblemOutput(
                     name: $problem->name,
                     status: $problem->status,
                     isAcknowledged: $problem->isAcknowledged,
                     isInDowntime: $problem->isInDowntime,
                 ),
-                $host->problems,
-            ),
+                $host->problems->toArray(),
+            )),
         );
     }
 

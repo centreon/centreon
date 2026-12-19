@@ -30,6 +30,7 @@ use App\Monitoring\Domain\Repository\Criteria\HostGroupHealthCriteria;
 use App\Monitoring\Domain\Repository\HostGroupHealthRepository;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\HostGroupHealthResource;
 use App\Security\Infrastructure\Security\CredentialUser;
+use App\Shared\Infrastructure\ApiPlatform\State\FilterAwareProviderTrait;
 use App\Shared\Infrastructure\TransformerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -41,6 +42,8 @@ use Webmozart\Assert\Assert;
  */
 final readonly class ListHostGroupHealthProvider implements ProviderInterface
 {
+    use FilterAwareProviderTrait;
+
     /**
      * @param TransformerInterface<HostGroupHealth, HostGroupHealthResource> $transformer
      */
@@ -67,6 +70,9 @@ final readonly class ListHostGroupHealthProvider implements ProviderInterface
             ->withHostGroupIds($this->hostGroupIds($filters['host_group_id'] ?? null));
         if (($hostLimit = $this->hostLimit($filters['host_limit'] ?? null)) !== null) {
             $criteria = $criteria->withHostLimit($hostLimit);
+        }
+        if (($ignoreHandledProblems = $this->handleBoolFilter($filters['ignore_handled_problems'] ?? null, 'ignore_handled_problems')) !== null) {
+            $criteria = $criteria->withIgnoreHandledProblems($ignoreHandledProblems);
         }
 
         return array_values(array_map(

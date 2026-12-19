@@ -24,24 +24,30 @@ declare(strict_types=1);
 namespace App\Monitoring\Domain\Model\HostGroupHealth;
 
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
+use App\Shared\Domain\Collection;
 use Webmozart\Assert\Assert;
 
 /**
- * The health of a host group: its hosts, the most severe first, up to a limit, and how many hosts it has in all.
+ * The health of a host group: how many of its hosts are of each colour, and its hosts the most severe first, up
+ * to a limit.
  */
 final readonly class HostGroupHealth
 {
     /**
-     * @param list<HostHealth> $hosts
+     * @param Collection<HostHealth> $hosts
      */
     public function __construct(
         public HostGroupId $hostGroupId,
         public string $name,
-        public int $totalHosts,
-        public array $hosts,
+        public HostCounts $hostCounts,
+        public Collection $hosts,
     ) {
         Assert::stringNotEmpty($name);
-        Assert::allIsInstanceOf($hosts, HostHealth::class);
-        Assert::greaterThanEq($totalHosts, count($hosts), 'A host group cannot list more hosts than it has.');
+        Assert::greaterThanEq($hostCounts->total(), count($hosts), 'A host group cannot list more hosts than it has.');
+    }
+
+    public function totalHosts(): int
+    {
+        return $this->hostCounts->total();
     }
 }

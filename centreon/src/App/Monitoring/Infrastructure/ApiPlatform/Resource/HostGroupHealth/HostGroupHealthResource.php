@@ -41,11 +41,13 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\ListHostGrou
             openapi: new Model\Operation(
                 tags: ['Host Group Health'],
                 summary: 'Read the health of host groups',
-                description: 'Lists the requested host groups the user may see, ordered by name, each with its hosts '
-                    . 'the most severe first (a host down or unreachable, then by its worst service, handled or not), '
-                    . 'and per host the counts of its services by status and its first services in problem. Only the '
-                    . 'hosts and services the user may see are listed and counted. A requested host group the user '
-                    . 'may not see, or that the engines do not know, is left out.',
+                description: 'Lists the requested host groups the user may see, ordered by name, each with the '
+                    . 'counts of its hosts by colour and its hosts the most severe first, and per host the counts of '
+                    . 'its services by status and its first services in problem. The colour of a host is critical '
+                    . 'when it is down or unreachable, otherwise the status of its worst service in problem '
+                    . '(critical, warning, unknown), otherwise pending when the host is pending, otherwise ok. Only '
+                    . 'the hosts and services the user may see are listed and counted. A requested host group the '
+                    . 'user may not see, or that does not exist, is left out; a host group without host has none.',
                 parameters: [
                     new Model\Parameter(
                         name: 'host_group_id[]',
@@ -56,6 +58,14 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\ListHostGrou
                         explode: true,
                     ),
                     new Model\Parameter(
+                        name: 'ignore_handled_problems',
+                        in: 'query',
+                        description: 'Whether a problem acknowledged or in downtime is left out of the colour of '
+                            . 'its host, hence out of the ranking and of the counts by colour',
+                        required: false,
+                        schema: ['type' => 'boolean', 'default' => false],
+                    ),
+                    new Model\Parameter(
                         name: 'host_limit',
                         in: 'query',
                         description: 'At most this many hosts listed per host group; "total_hosts" still counts them all',
@@ -64,7 +74,7 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\ListHostGrou
                     ),
                 ],
                 responses: [
-                    400 => new Model\Response('Missing or invalid host group ids, or invalid host limit'),
+                    400 => new Model\Response('Missing or invalid host group ids, invalid host limit or invalid ignore_handled_problems'),
                 ],
             ),
             security: 'is_granted("' . HostGroupHealthPermissionEnum::CanRead->value . '")',
@@ -88,6 +98,8 @@ final readonly class HostGroupHealthResource
         public string $name,
         #[ApiProperty(description: 'How many hosts of the group the user may see, listed or not')]
         public int $totalHosts,
+        #[ApiProperty(description: 'How many hosts of the group the user may see are of each colour, listed or not', genId: false)]
+        public HostCountsOutput $hostCounts,
         #[ApiProperty(description: 'The hosts of the group, the most severe first, up to the host limit', genId: false)]
         public array $hosts,
     ) {

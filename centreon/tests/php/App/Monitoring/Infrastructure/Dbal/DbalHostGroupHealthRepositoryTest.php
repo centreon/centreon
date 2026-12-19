@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Monitoring\Infrastructure\Dbal;
 
+use App\Monitoring\Domain\Model\HostGroupHealth\HostCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
@@ -50,6 +51,7 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
 {
     use InsertsRealTimeResources;
     private const ACCESS_GROUP_ID = 1_000_001;
+    private const HOST_CATEGORY_TAG = 3;
 
     private DbalHostGroupHealthRepository $repository;
 
@@ -60,14 +62,18 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
     protected function setUp(): void
     {
         /** @var Connection $connection */
-        $connection = self::getContainer()->get('doctrine.dbal.realtime_connection');
-        $this->realTimeConnection = $connection;
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
+        $this->configurationConnection = $connection;
+        /** @var Connection $realTimeConnection */
+        $realTimeConnection = self::getContainer()->get('doctrine.dbal.realtime_connection');
+        $this->realTimeConnection = $realTimeConnection;
 
         $this->resourceAccess = new FakeResourceAccessRepository();
         $this->resourceAccess->activeAccessGroupIds = new Collection([new AccessGroupId(self::ACCESS_GROUP_ID)], AccessGroupId::class);
 
         $this->repository = new DbalHostGroupHealthRepository(
             $connection,
+            $realTimeConnection,
             new AccessScopeResolver($this->resourceAccess),
             new HostHealthTransformer(),
             new ServiceProblemTransformer(),
@@ -91,34 +97,27 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         $this->insertService($webId, 'Disabled', status: 2, enabled: false);
         $dbId = $this->insertHost('db-01', $this->pollerId, status: 1, acknowledged: true, inDowntime: true);
         $linuxId = $this->insertHostGroup('Linux', $webId, $dbId);
-        $emptyId = $this->insertHostGroup('Empty');
         $unrequestedId = $this->insertHostGroup('Unrequested', $webId);
 
-        $groups = $this->find(TestActingUsers::unrestricted(), [$linuxId, $emptyId, 999_999_999]);
+        $groups = $this->find(TestActingUsers::unrestricted(), [$linuxId, 999_999_999]);
 
-        self::assertSame(['Empty', 'Linux'], $this->names($groups));
+        self::assertSame(['Linux'], $this->names($groups));
         self::assertNotContains($unrequestedId, array_map(static fn (HostGroupHealth $group): int => $group->hostGroupId->value, $groups));
-        self::assertSame(0, $groups[0]->totalHosts);
-        self::assertSame([], $groups[0]->hosts);
 
-        $linux = $groups[1];
+        $linux = $groups[0];
         self::assertSame($linuxId, $linux->hostGroupId->value);
-        self::assertSame(2, $linux->totalHosts);
+        self::assertEquals(new HostCounts(critical: 2, warning: 0, unknown: 0, pending: 0, okCount: 0), $linux->hostCounts);
         // a host down comes first, whatever its services
         self::assertSame(['db-01', 'web-01'], $this->hostNames($linux));
-        self::assertEquals(
-            new HostHealth(
-                hostId: $linux->hosts[0]->hostId,
-                name: 'db-01',
-                status: HostStatusEnum::Down,
-                isAcknowledged: true,
-                isInDowntime: true,
-                services: ServiceCounts::none(),
-                problems: [],
-            ),
-            $linux->hosts[0],
-        );
-        self::assertSame($webId, $linux->hosts[1]->hostId->value);
+        $db = $this->hosts($linux)[0];
+        self::assertSame(HostStatusEnum::Down, $db->status);
+        self::assertTrue($db->isAcknowledged);
+        self::assertTrue($db->isInDowntime);
+        self::assertEquals(ServiceCounts::none(), $db->services);
+        self::assertCount(0, $db->problems);
+
+        $web = $this->hosts($linux)[1];
+        self::assertSame($webId, $web->hostId->value);
         self::assertEquals(
             new ServiceCounts(
                 okCount: 2,
@@ -127,9 +126,9 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
                 critical: new ProblemCount(unhandled: 1, handled: 1),
                 unknown: new ProblemCount(unhandled: 0, handled: 1),
             ),
-            $linux->hosts[1]->services,
+            $web->services,
         );
-        // the most severe first, an unhandled problem before a handled one of the same status, at most five
+        // the most severe first, an unhandled problem before a handled one of the same status
         self::assertEquals(
             [
                 new ServiceProblem('Disk', ServiceStatusEnum::Critical, false, false),
@@ -138,8 +137,37 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
                 new ServiceProblem('Memory', ServiceStatusEnum::Warning, true, false),
                 new ServiceProblem('Ntp', ServiceStatusEnum::Unknown, true, false),
             ],
-            $linux->hosts[1]->problems,
+            $web->problems->toArray(),
         );
+    }
+
+    public function testItListsAtMostFiveServicesInProblemAndCountsThemAll(): void
+    {
+        $webId = $this->insertHost('web-01', $this->pollerId);
+        foreach (['a', 'b', 'c', 'd', 'e', 'f'] as $name) {
+            $this->insertService($webId, "Warning {$name}", status: 1);
+        }
+        $this->insertService($webId, 'Critical', status: 2);
+        $groupId = $this->insertHostGroup('Linux', $webId);
+
+        $web = $this->hosts($this->find(TestActingUsers::unrestricted(), [$groupId])[0])[0];
+
+        self::assertSame(
+            ['Critical', 'Warning a', 'Warning b', 'Warning c', 'Warning d'],
+            array_map(static fn (ServiceProblem $problem): string => $problem->name, $web->problems->toArray()),
+        );
+        self::assertSame(6, $web->services->warning->unhandled);
+    }
+
+    public function testAGroupWithoutHostIsReadWithNone(): void
+    {
+        $emptyId = $this->insertHostGroup('Empty');
+
+        $groups = $this->find(TestActingUsers::unrestricted(), [$emptyId]);
+
+        self::assertSame(['Empty'], $this->names($groups));
+        self::assertSame(0, $groups[0]->totalHosts());
+        self::assertCount(0, $groups[0]->hosts);
     }
 
     public function testItLeavesOutDisabledAndModuleHostsAndListsAHostInEachOfItsGroups(): void
@@ -154,34 +182,73 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
 
         self::assertSame(['Linux', 'Web'], $this->names($groups));
         self::assertSame(['web-01'], $this->hostNames($groups[0]));
-        self::assertSame(1, $groups[0]->totalHosts);
+        self::assertSame(1, $groups[0]->totalHosts());
         self::assertSame(['web-01'], $this->hostNames($groups[1]));
     }
 
-    public function testItRanksHostsTheMostSevereFirstAndCountsThoseBeyondTheLimit(): void
+    public function testOnlyTheHostGroupTagsCount(): void
     {
-        $okId = $this->insertHost('a-ok', $this->pollerId);
-        $this->insertService($okId, 'Ping');
-        $pendingId = $this->insertHost('b-pending', $this->pollerId, status: null);
-        $unknownId = $this->insertHost('c-unknown', $this->pollerId);
-        $this->insertService($unknownId, 'Ntp', status: 3);
-        $warningId = $this->insertHost('d-warning', $this->pollerId);
-        $this->insertService($warningId, 'Cpu', status: 1);
-        $handledCriticalId = $this->insertHost('e-critical-handled', $this->pollerId);
-        $this->insertService($handledCriticalId, 'Disk', status: 2, acknowledged: true);
-        $unreachableId = $this->insertHost('f-unreachable', $this->pollerId, status: 2);
-        $groupId = $this->insertHostGroup('Linux', $okId, $pendingId, $unknownId, $warningId, $handledCriticalId, $unreachableId);
+        $webId = $this->insertHost('web-01', $this->pollerId);
+        $dbId = $this->insertHost('db-01', $this->pollerId);
+        $groupId = $this->insertHostGroup('Linux', $webId);
+        // a host category of the same id is another tag
+        $this->tag(self::HOST_CATEGORY_TAG, $groupId, 'Databases', $dbId);
+
+        self::assertSame(['web-01'], $this->hostNames($this->find(TestActingUsers::unrestricted(), [$groupId])[0]));
+    }
+
+    public function testItRanksTheHostsTheMostSevereFirstWhenHandledProblemsCount(): void
+    {
+        $groupId = $this->insertRankingFixtures();
 
         $all = $this->find(TestActingUsers::unrestricted(), [$groupId]);
         self::assertSame(
             ['f-unreachable', 'e-critical-handled', 'd-warning', 'c-unknown', 'b-pending', 'a-ok'],
             $this->hostNames($all[0]),
         );
-        self::assertSame(HostStatusEnum::Pending, $all[0]->hosts[4]->status);
+        self::assertSame(HostStatusEnum::Pending, $this->hosts($all[0])[4]->status);
+        self::assertEquals(new HostCounts(critical: 2, warning: 1, unknown: 1, pending: 1, okCount: 1), $all[0]->hostCounts);
+    }
+
+    public function testItRanksTheHostsTheMostSevereFirstWhenHandledProblemsAreIgnored(): void
+    {
+        $groupId = $this->insertRankingFixtures();
+
+        $all = $this->find(TestActingUsers::unrestricted(), [$groupId], ignoreHandledProblems: true);
+
+        // the acknowledged critical no longer counts: that host is ok
+        self::assertSame(
+            ['f-unreachable', 'd-warning', 'c-unknown', 'b-pending', 'a-ok', 'e-critical-handled'],
+            $this->hostNames($all[0]),
+        );
+        self::assertEquals(new HostCounts(critical: 1, warning: 1, unknown: 1, pending: 1, okCount: 2), $all[0]->hostCounts);
+    }
+
+    public function testAHostDownAndHandledIsOkWhenHandledProblemsAreIgnored(): void
+    {
+        $downId = $this->insertHost('down-acknowledged', $this->pollerId, status: 1, acknowledged: true);
+        $groupId = $this->insertHostGroup('Linux', $downId);
+
+        self::assertEquals(
+            new HostCounts(critical: 0, warning: 0, unknown: 0, pending: 0, okCount: 1),
+            $this->find(TestActingUsers::unrestricted(), [$groupId], ignoreHandledProblems: true)[0]->hostCounts,
+        );
+    }
+
+    public function testTheCountsCoverTheHostsBeyondTheLimit(): void
+    {
+        $hostIds = [];
+        foreach (['a', 'b', 'c', 'd'] as $name) {
+            $hostIds[] = $this->insertHost("down-{$name}", $this->pollerId, status: 1);
+        }
+        $hostIds[] = $this->insertHost('up', $this->pollerId);
+        $groupId = $this->insertHostGroup('Linux', ...$hostIds);
 
         $limited = $this->find(TestActingUsers::unrestricted(), [$groupId], hostLimit: 2);
-        self::assertSame(['f-unreachable', 'e-critical-handled'], $this->hostNames($limited[0]));
-        self::assertSame(6, $limited[0]->totalHosts);
+
+        self::assertSame(['down-a', 'down-b'], $this->hostNames($limited[0]));
+        self::assertSame(5, $limited[0]->totalHosts());
+        self::assertEquals(new HostCounts(critical: 4, warning: 0, unknown: 0, pending: 0, okCount: 1), $limited[0]->hostCounts);
     }
 
     public function testARestrictedActorReadsOnlyTheHostGroupsItsAclResourcesGrant(): void
@@ -189,12 +256,31 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         $webId = $this->insertHost('web-01', $this->pollerId);
         $grantedId = $this->insertHostGroup('Granted', $webId);
         $notGrantedId = $this->insertHostGroup('Not granted', $webId);
+        $emptyNotGrantedId = $this->insertHostGroup('Empty not granted');
         $this->resourceAccess->hostGroupScope = AccessScope::restrictedTo(HostGroupId::class, [new HostGroupId($grantedId)]);
         $this->grantInAclCache(self::ACCESS_GROUP_ID, $webId);
 
         // the host of the group not granted is visible: the group stays hidden all the same
-        self::assertSame(['Granted'], $this->names($this->find(TestActingUsers::restricted(7), [$grantedId, $notGrantedId])));
+        self::assertSame(
+            ['Granted'],
+            $this->names($this->find(TestActingUsers::restricted(7), [$grantedId, $notGrantedId, $emptyNotGrantedId])),
+        );
         self::assertSame([], $this->find(TestActingUsers::restricted(7), [$notGrantedId]));
+    }
+
+    public function testARestrictedActorGrantedAllHostGroupsReadsAnyOfThem(): void
+    {
+        $webId = $this->insertHost('web-01', $this->pollerId);
+        $linuxId = $this->insertHostGroup('Linux', $webId);
+        $emptyId = $this->insertHostGroup('Empty');
+        // what an ACL resource with "all host groups" gives
+        $this->resourceAccess->hostGroupScope = AccessScope::unrestricted(HostGroupId::class);
+        $this->grantInAclCache(self::ACCESS_GROUP_ID, $webId);
+
+        $groups = $this->find(TestActingUsers::restricted(7), [$linuxId, $emptyId]);
+
+        self::assertSame(['Empty', 'Linux'], $this->names($groups));
+        self::assertSame(['web-01'], $this->hostNames($groups[1]));
     }
 
     public function testARestrictedActorNeitherListsNorCountsTheHostsItMayNotSee(): void
@@ -210,7 +296,7 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         $groups = $this->find(TestActingUsers::restricted(7), [$groupId]);
 
         self::assertSame(['a-visible'], $this->hostNames($groups[0]));
-        self::assertSame(1, $groups[0]->totalHosts);
+        self::assertEquals(new HostCounts(critical: 0, warning: 0, unknown: 0, pending: 0, okCount: 1), $groups[0]->hostCounts);
     }
 
     public function testARestrictedActorNeitherCountsNorListsTheServicesItMayNotSee(): void
@@ -219,13 +305,17 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         $pingId = $this->insertService($webId, 'Ping', status: 0);
         $cpuId = $this->insertService($webId, 'Cpu', status: 1);
         $this->insertService($webId, 'Hidden disk', status: 2);
+        $otherGroupDiskId = $this->insertService($webId, 'Other group disk', status: 2);
         $this->insertService($webId, 'Hidden memory', status: 1, acknowledged: true);
         $groupId = $this->insertHostGroup('Linux', $webId);
         $this->grantInAclCache(self::ACCESS_GROUP_ID, $webId);
         $this->grantInAclCache(self::ACCESS_GROUP_ID, $webId, $pingId);
         $this->grantInAclCache(self::ACCESS_GROUP_ID, $webId, $cpuId);
+        // granted to another Access Group only
+        $this->grantInAclCache(self::ACCESS_GROUP_ID + 1, $webId, $otherGroupDiskId);
 
-        $host = $this->find(TestActingUsers::restricted(7), [$groupId])[0]->hosts[0];
+        $group = $this->find(TestActingUsers::restricted(7), [$groupId])[0];
+        $host = $this->hosts($group)[0];
 
         self::assertEquals(
             new ServiceCounts(
@@ -237,7 +327,25 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
             ),
             $host->services,
         );
-        self::assertEquals([new ServiceProblem('Cpu', ServiceStatusEnum::Warning, false, false)], $host->problems);
+        self::assertEquals([new ServiceProblem('Cpu', ServiceStatusEnum::Warning, false, false)], $host->problems->toArray());
+        // the hidden critical services do not make the host critical
+        self::assertEquals(new HostCounts(critical: 0, warning: 1, unknown: 0, pending: 0, okCount: 0), $group->hostCounts);
+    }
+
+    public function testTheHiddenServicesNeverTakeThePlaceOfAVisibleOneInTheList(): void
+    {
+        $webId = $this->insertHost('web-01', $this->pollerId);
+        foreach (['a', 'b', 'c', 'd', 'e'] as $name) {
+            $this->insertService($webId, "Hidden critical {$name}", status: 2);
+        }
+        $warningId = $this->insertService($webId, 'Visible warning', status: 1);
+        $groupId = $this->insertHostGroup('Linux', $webId);
+        $this->grantInAclCache(self::ACCESS_GROUP_ID, $webId);
+        $this->grantInAclCache(self::ACCESS_GROUP_ID, $webId, $warningId);
+
+        $host = $this->hosts($this->find(TestActingUsers::restricted(7), [$groupId])[0])[0];
+
+        self::assertEquals([new ServiceProblem('Visible warning', ServiceStatusEnum::Warning, false, false)], $host->problems->toArray());
     }
 
     public function testARestrictedActorWhoseHiddenHostsAreTheMostSevereStillGetsItsVisibleHostsUpToTheLimit(): void
@@ -250,7 +358,7 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         $groups = $this->find(TestActingUsers::restricted(7), [$groupId], hostLimit: 1);
 
         self::assertSame(['b-visible'], $this->hostNames($groups[0]));
-        self::assertSame(1, $groups[0]->totalHosts);
+        self::assertSame(1, $groups[0]->totalHosts());
     }
 
     public function testARestrictedActorWithoutAccessGroupReadsNothing(): void
@@ -274,13 +382,34 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
     }
 
     /**
+     * One host of each colour, named in alphabetical order from the healthiest when handled problems count.
+     */
+    private function insertRankingFixtures(): int
+    {
+        $okId = $this->insertHost('a-ok', $this->pollerId);
+        $this->insertService($okId, 'Ping');
+        $pendingId = $this->insertHost('b-pending', $this->pollerId, status: null);
+        $unknownId = $this->insertHost('c-unknown', $this->pollerId);
+        $this->insertService($unknownId, 'Ntp', status: 3);
+        $warningId = $this->insertHost('d-warning', $this->pollerId);
+        $this->insertService($warningId, 'Cpu', status: 1);
+        $handledCriticalId = $this->insertHost('e-critical-handled', $this->pollerId);
+        $this->insertService($handledCriticalId, 'Disk', status: 2, acknowledged: true);
+        $unreachableId = $this->insertHost('f-unreachable', $this->pollerId, status: 2);
+
+        return $this->insertHostGroup('Linux', $okId, $pendingId, $unknownId, $warningId, $handledCriticalId, $unreachableId);
+    }
+
+    /**
      * @param list<int> $hostGroupIds
      *
      * @return list<HostGroupHealth>
      */
-    private function find(ActingUser $actor, array $hostGroupIds, ?int $hostLimit = null): array
+    private function find(ActingUser $actor, array $hostGroupIds, ?int $hostLimit = null, bool $ignoreHandledProblems = false): array
     {
-        $criteria = HostGroupHealthCriteria::forActor($actor)->withHostGroupIds($hostGroupIds);
+        $criteria = HostGroupHealthCriteria::forActor($actor)
+            ->withHostGroupIds($hostGroupIds)
+            ->withIgnoreHandledProblems($ignoreHandledProblems);
         if ($hostLimit !== null) {
             $criteria = $criteria->withHostLimit($hostLimit);
         }
@@ -299,10 +428,18 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
     }
 
     /**
+     * @return list<HostHealth>
+     */
+    private function hosts(HostGroupHealth $group): array
+    {
+        return array_values($group->hosts->toArray());
+    }
+
+    /**
      * @return list<string>
      */
     private function hostNames(HostGroupHealth $group): array
     {
-        return array_map(static fn (HostHealth $host): string => $host->name, $group->hosts);
+        return array_map(static fn (HostHealth $host): string => $host->name, $this->hosts($group));
     }
 }

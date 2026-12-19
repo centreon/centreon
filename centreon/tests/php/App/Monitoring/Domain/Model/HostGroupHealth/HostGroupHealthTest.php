@@ -23,47 +23,74 @@ declare(strict_types=1);
 
 namespace Tests\App\Monitoring\Domain\Model\HostGroupHealth;
 
+use App\Monitoring\Domain\Model\HostGroupHealth\HostCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceCounts;
+use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
+use App\Shared\Domain\Collection;
 use PHPUnit\Framework\TestCase;
 use Webmozart\Assert\InvalidArgumentException;
 
 final class HostGroupHealthTest extends TestCase
 {
-    public function testItMayListFewerHostsThanItHas(): void
+    public function testItMayListFewerHostsThanItCounts(): void
     {
-        $health = new HostGroupHealth(new HostGroupId(3), 'Linux', totalHosts: 40, hosts: [$this->host()]);
+        $health = new HostGroupHealth(new HostGroupId(3), 'Linux', $this->counts(okCount: 40), $this->hosts($this->host()));
 
         self::assertSame(3, $health->hostGroupId->value);
-        self::assertSame(40, $health->totalHosts);
+        self::assertSame(40, $health->totalHosts());
         self::assertCount(1, $health->hosts);
     }
 
     public function testAGroupWithoutVisibleHostListsNone(): void
     {
-        self::assertSame([], (new HostGroupHealth(new HostGroupId(3), 'Linux', totalHosts: 0, hosts: []))->hosts);
+        $health = new HostGroupHealth(new HostGroupId(3), 'Linux', HostCounts::none(), $this->hosts());
+
+        self::assertSame(0, $health->totalHosts());
+        self::assertCount(0, $health->hosts);
     }
 
-    public function testItCannotListMoreHostsThanItHas(): void
+    public function testItCannotListMoreHostsThanItCounts(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new HostGroupHealth(new HostGroupId(3), 'Linux', totalHosts: 0, hosts: [$this->host()]);
+        new HostGroupHealth(new HostGroupId(3), 'Linux', HostCounts::none(), $this->hosts($this->host()));
     }
 
     public function testItRejectsAnEmptyName(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new HostGroupHealth(new HostGroupId(3), '', totalHosts: 0, hosts: []);
+        new HostGroupHealth(new HostGroupId(3), '', HostCounts::none(), $this->hosts());
+    }
+
+    private function counts(int $okCount): HostCounts
+    {
+        return new HostCounts(critical: 0, warning: 0, unknown: 0, pending: 0, okCount: $okCount);
+    }
+
+    /**
+     * @return Collection<HostHealth>
+     */
+    private function hosts(HostHealth ...$hosts): Collection
+    {
+        return new Collection(array_values($hosts), HostHealth::class);
     }
 
     private function host(): HostHealth
     {
-        return new HostHealth(new HostId(1), 'web-01', HostStatusEnum::Up, false, false, ServiceCounts::none(), []);
+        return new HostHealth(
+            new HostId(1),
+            'web-01',
+            HostStatusEnum::Up,
+            false,
+            false,
+            ServiceCounts::none(),
+            new Collection([], ServiceProblem::class),
+        );
     }
 }

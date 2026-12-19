@@ -30,6 +30,7 @@ use App\Monitoring\Domain\Model\HostGroupHealth\ServiceCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceStatusEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
+use App\Shared\Domain\Collection;
 use PHPUnit\Framework\TestCase;
 use Webmozart\Assert\InvalidArgumentException;
 
@@ -43,7 +44,7 @@ final class HostHealthTest extends TestCase
         self::assertSame(12, $host->hostId->value);
         self::assertSame('web-01', $host->name);
         self::assertSame(HostStatusEnum::Up, $host->status);
-        self::assertSame([$problem], $host->problems);
+        self::assertSame([$problem], $host->problems->toArray());
     }
 
     public function testItListsAtMostTheMaximumOfProblems(): void
@@ -69,7 +70,7 @@ final class HostHealthTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new HostHealth(new HostId(1), '', HostStatusEnum::Up, false, false, ServiceCounts::none(), []);
+        new HostHealth(new HostId(1), '', HostStatusEnum::Up, false, false, ServiceCounts::none(), new Collection([], ServiceProblem::class));
     }
 
     /**
@@ -84,7 +85,7 @@ final class HostHealthTest extends TestCase
             isAcknowledged: false,
             isInDowntime: false,
             services: $services,
-            problems: $problems,
+            problems: new Collection($problems, ServiceProblem::class),
         );
     }
 

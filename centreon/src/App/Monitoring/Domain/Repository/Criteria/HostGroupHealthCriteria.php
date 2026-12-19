@@ -48,6 +48,8 @@ final class HostGroupHealthCriteria
 
     private int $hostLimit = self::MAX_HOSTS_PER_GROUP;
 
+    private bool $ignoreHandledProblems = false;
+
     /**
      * @param list<int> $hostGroupIds
      */
@@ -85,5 +87,22 @@ final class HostGroupHealthCriteria
     public function getHostLimit(): int
     {
         return $this->hostLimit;
+    }
+
+    /**
+     * Whether a problem acknowledged or in downtime is left out of the colour of its host, hence out of the
+     * ranking of the hosts and of the counts of each colour.
+     */
+    public function withIgnoreHandledProblems(bool $ignoreHandledProblems): self
+    {
+        $new = clone $this;
+        $new->ignoreHandledProblems = $ignoreHandledProblems;
+
+        return $new;
+    }
+
+    public function ignoresHandledProblems(): bool
+    {
+        return $this->ignoreHandledProblems;
     }
 }

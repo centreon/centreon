@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\Monitoring\Domain\Model\HostGroupHealth;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
+use App\Shared\Domain\Collection;
 use Webmozart\Assert\Assert;
 
 /**
@@ -38,7 +39,7 @@ final readonly class HostHealth
     public const MAX_LISTED_PROBLEMS = 5;
 
     /**
-     * @param list<ServiceProblem> $problems
+     * @param Collection<ServiceProblem> $problems
      */
     public function __construct(
         public HostId $hostId,
@@ -47,11 +48,10 @@ final readonly class HostHealth
         public bool $isAcknowledged,
         public bool $isInDowntime,
         public ServiceCounts $services,
-        public array $problems,
+        public Collection $problems,
     ) {
         Assert::stringNotEmpty($name);
-        Assert::allIsInstanceOf($problems, ServiceProblem::class);
-        Assert::maxCount($problems, self::MAX_LISTED_PROBLEMS);
+        Assert::lessThanEq(count($problems), self::MAX_LISTED_PROBLEMS);
         Assert::lessThanEq(count($problems), $services->problems(), 'A host cannot list more services in problem than it counts.');
     }
 }

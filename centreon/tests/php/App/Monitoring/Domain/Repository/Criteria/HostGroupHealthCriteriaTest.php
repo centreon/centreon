@@ -40,6 +40,15 @@ final class HostGroupHealthCriteriaTest extends TestCase
 
         self::assertSame([], $criteria->getHostGroupIds());
         self::assertSame(HostGroupHealthCriteria::MAX_HOSTS_PER_GROUP, $criteria->getHostLimit());
+        self::assertFalse($criteria->ignoresHandledProblems());
+    }
+
+    public function testItKeepsWhetherHandledProblemsAreIgnoredWithoutChangingTheOriginal(): void
+    {
+        $criteria = HostGroupHealthCriteria::forActor(TestActingUsers::restricted(7));
+
+        self::assertTrue($criteria->withIgnoreHandledProblems(true)->ignoresHandledProblems());
+        self::assertFalse($criteria->ignoresHandledProblems());
     }
 
     public function testItKeepsTheRequestedHostGroupsAndLimitWithoutChangingTheOriginal(): void

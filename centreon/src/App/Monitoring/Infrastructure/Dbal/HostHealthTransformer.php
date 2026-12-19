@@ -29,11 +29,16 @@ use App\Monitoring\Domain\Model\HostGroupHealth\ProblemCount;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
+use App\Shared\Domain\Collection;
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
  * Builds the health of a host from its row of the real-time `resources` table, aggregated with the counts of its
  * services, and from its services in problem.
+ *
+ * The counts and the services in problem come from two reads: a status that changes between them may list more
+ * services in problem than the counts hold. The list is then cut to the counts rather than refused, and the next
+ * refresh reads them right.
  *
  * @phpstan-type HostHealthRowTypeAlias = array{
  *     host_id: int|string,
@@ -58,6 +63,13 @@ final readonly class HostHealthTransformer implements TransformerInterface
     public function transform(mixed $from): HostHealth
     {
         $row = $from['row'];
+        $services = new ServiceCounts(
+            okCount: (int) $row['ok_count'],
+            pending: (int) $row['pending_count'],
+            warning: new ProblemCount((int) $row['warning_unhandled'], (int) $row['warning_handled']),
+            critical: new ProblemCount((int) $row['critical_unhandled'], (int) $row['critical_handled']),
+            unknown: new ProblemCount((int) $row['unknown_unhandled'], (int) $row['unknown_handled']),
+        );
 
         return new HostHealth(
             hostId: new HostId((int) $row['host_id']),
@@ -65,14 +77,11 @@ final readonly class HostHealthTransformer implements TransformerInterface
             status: $this->status($row['status']),
             isAcknowledged: (int) $row['acknowledged'] === 1,
             isInDowntime: (int) $row['in_downtime'] === 1,
-            services: new ServiceCounts(
-                okCount: (int) $row['ok_count'],
-                pending: (int) $row['pending_count'],
-                warning: new ProblemCount((int) $row['warning_unhandled'], (int) $row['warning_handled']),
-                critical: new ProblemCount((int) $row['critical_unhandled'], (int) $row['critical_handled']),
-                unknown: new ProblemCount((int) $row['unknown_unhandled'], (int) $row['unknown_handled']),
+            services: $services,
+            problems: new Collection(
+                array_slice($from['problems'], 0, min(HostHealth::MAX_LISTED_PROBLEMS, $services->problems())),
+                ServiceProblem::class,
             ),
-            problems: $from['problems'],
         );
     }
 

@@ -50,6 +50,8 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
         /** @var Connection $connection */
         $connection = self::getContainer()->get('doctrine.dbal.default_connection');
         $this->connection = $connection;
+
+        $this->configurationConnection = $connection;
         /** @var Connection $realTimeConnection */
         $realTimeConnection = self::getContainer()->get('doctrine.dbal.realtime_connection');
         $this->realTimeConnection = $realTimeConnection;
@@ -104,6 +106,8 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
         yield 'a host limit of zero' => [['host_group_id' => ['1'], 'host_limit' => '0']];
 
         yield 'a host limit above the maximum' => [['host_group_id' => ['1'], 'host_limit' => '501']];
+
+        yield 'an ignore_handled_problems that is not a boolean' => [['host_group_id' => ['1'], 'ignore_handled_problems' => 'maybe']];
     }
 
     public function testAnAdminReadsTheHealthOfTheRequestedGroups(): void
@@ -112,7 +116,7 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
         $this->insertService($webId, 'Ping');
         $this->insertService($webId, 'Disk', status: 2, acknowledged: true);
         $dbId = $this->insertHost('db-01', $this->pollerId, status: 1);
-        $groupId = $this->tagHostGroup($this->insertConfiguredHostGroup('Linux'), 'Linux', $webId, $dbId);
+        $groupId = $this->insertHostGroup('Linux', $webId, $dbId);
 
         $this->login();
         $response = $this->request('GET', self::ENDPOINT, ['query' => ['host_group_id' => [(string) $groupId], 'host_limit' => '1']]);
@@ -124,6 +128,10 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
         self::assertSame($groupId, $member[0]['id']);
         self::assertSame('Linux', $member[0]['name']);
         self::assertSame(2, $member[0]['total_hosts']);
+        self::assertSame(
+            ['critical' => 2, 'warning' => 0, 'unknown' => 0, 'pending' => 0, 'ok' => 0],
+            $this->withoutJsonLdKeys($member[0]['host_counts']),
+        );
         /** @var list<array<string, mixed>> $hosts */
         $hosts = $member[0]['hosts'];
         self::assertCount(1, $hosts);
@@ -173,8 +181,8 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
         $pingId = $this->insertService($visibleId, 'Ping');
         $this->insertService($visibleId, 'secret-service', status: 2);
         $hiddenId = $this->insertHost('secret-host', $this->pollerId, status: 1);
-        $grantedGroupId = $this->tagHostGroup($this->insertConfiguredHostGroup('Granted group'), 'Granted group', $visibleId, $hiddenId);
-        $notGrantedGroupId = $this->tagHostGroup($this->insertConfiguredHostGroup('secret-group'), 'secret-group', $visibleId);
+        $grantedGroupId = $this->insertHostGroup('Granted group', $visibleId, $hiddenId);
+        $notGrantedGroupId = $this->insertHostGroup('secret-group', $visibleId);
 
         $username = bin2hex(random_bytes(8));
         $accessGroupId = $this->createDashboardViewer($username, grantedHostGroupIds: [$grantedGroupId]);
@@ -206,11 +214,74 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
         }
     }
 
+    public function testAnAdminChoosesWhetherHandledProblemsCount(): void
+    {
+        $webId = $this->insertHost('web-01', $this->pollerId);
+        $this->insertService($webId, 'Disk', status: 2, acknowledged: true);
+        $groupId = $this->insertHostGroup('Linux', $webId);
+        $this->login();
+
+        foreach (['false' => ['critical' => 1, 'ok' => 0], 'true' => ['critical' => 0, 'ok' => 1]] as $ignore => $expected) {
+            $response = $this->request('GET', self::ENDPOINT, [
+                'query' => ['host_group_id' => [(string) $groupId], 'ignore_handled_problems' => $ignore],
+            ]);
+
+            /** @var list<array{host_counts: array<string, mixed>}> $member */
+            $member = $response->toArray()['member'];
+            $counts = $this->withoutJsonLdKeys($member[0]['host_counts']);
+            self::assertSame($expected, ['critical' => $counts['critical'], 'ok' => $counts['ok']], "ignore_handled_problems={$ignore}");
+        }
+    }
+
+    public function testAHostGroupWithoutHostIsReadWithNone(): void
+    {
+        $emptyId = $this->insertHostGroup('Empty');
+        $this->login();
+
+        $response = $this->request('GET', self::ENDPOINT, ['query' => ['host_group_id' => [(string) $emptyId]]]);
+
+        self::assertResponseIsSuccessful();
+        /** @var list<array<string, mixed>> $member */
+        $member = $response->toArray()['member'];
+        self::assertSame(['Empty'], array_column($member, 'name'));
+        self::assertSame(0, $member[0]['total_hosts']);
+        self::assertSame([], $member[0]['hosts']);
+    }
+
+    /**
+     * An ACL resource granting "all host groups" grants the host groups, not their hosts: those still come from the
+     * ACL cache.
+     */
+    public function testARestrictedViewerGrantedAllHostGroupsReadsAnyOfThemWithTheHostsItMaySee(): void
+    {
+        $visibleId = $this->insertHost('visible-host', $this->pollerId);
+        $hiddenId = $this->insertHost('secret-host', $this->pollerId, status: 1);
+        $linuxId = $this->insertHostGroup('Linux', $visibleId, $hiddenId);
+        $emptyId = $this->insertHostGroup('Empty');
+
+        $username = bin2hex(random_bytes(8));
+        $accessGroupId = $this->createDashboardViewer($username, grantedHostGroupIds: [], allHostGroups: true);
+        $this->grantInAclCache($accessGroupId, $visibleId);
+        $this->login($username);
+
+        $response = $this->request('GET', self::ENDPOINT, [
+            'query' => ['host_group_id' => [(string) $linuxId, (string) $emptyId]],
+        ]);
+
+        self::assertResponseIsSuccessful();
+        /** @var list<array{name: string, total_hosts: int, hosts: list<array<string, mixed>>}> $member */
+        $member = $response->toArray()['member'];
+        self::assertSame(['Empty', 'Linux'], array_column($member, 'name'));
+        self::assertSame(1, $member[1]['total_hosts']);
+        self::assertSame(['visible-host'], array_column($member[1]['hosts'], 'name'));
+        self::assertStringNotContainsString('secret-host', $response->getContent());
+    }
+
     public function testARestrictedViewerAskingOnlyForAGroupNotGrantedReadsNothing(): void
     {
         $webId = $this->insertHost('web-01', $this->pollerId);
-        $grantedGroupId = $this->tagHostGroup($this->insertConfiguredHostGroup('Granted group'), 'Granted group', $webId);
-        $notGrantedGroupId = $this->tagHostGroup($this->insertConfiguredHostGroup('secret-group'), 'secret-group', $webId);
+        $grantedGroupId = $this->insertHostGroup('Granted group', $webId);
+        $notGrantedGroupId = $this->insertHostGroup('secret-group', $webId);
 
         $username = bin2hex(random_bytes(8));
         $accessGroupId = $this->createDashboardViewer($username, grantedHostGroupIds: [$grantedGroupId]);
@@ -224,22 +295,15 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
         self::assertStringNotContainsString('secret-group', $response->getContent());
     }
 
-    private function insertConfiguredHostGroup(string $name): int
-    {
-        $this->connection->insert('hostgroup', ['hg_name' => $name . '-' . bin2hex(random_bytes(4))]);
-
-        return (int) $this->connection->lastInsertId();
-    }
-
     /**
      * A non-admin contact whose Access Group opens the dashboards to them as a viewer and grants them these host
-     * groups only.
+     * groups only, or every host group.
      *
      * @param list<int> $grantedHostGroupIds
      *
      * @return int the id of the contact's Access Group
      */
-    private function createDashboardViewer(string $username, array $grantedHostGroupIds): int
+    private function createDashboardViewer(string $username, array $grantedHostGroupIds, bool $allHostGroups = false): int
     {
         $this->createApiUser($this->connection, $username);
         $contactId = $this->connection->fetchOne('SELECT contact_id FROM contact WHERE contact_alias = ?', [$username]);
@@ -274,6 +338,7 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
             'acl_res_name' => "resources-{$username}",
             'acl_res_alias' => "resources-{$username}",
             'acl_res_activate' => '1',
+            'all_hostgroups' => $allHostGroups ? '1' : '0',
         ]);
         $aclResourceId = (int) $this->connection->lastInsertId();
         $this->connection->insert('acl_res_group_relations', ['acl_res_id' => $aclResourceId, 'acl_group_id' => $accessGroupId]);

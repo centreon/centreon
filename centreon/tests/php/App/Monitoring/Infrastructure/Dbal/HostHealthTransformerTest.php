@@ -58,7 +58,51 @@ final class HostHealthTransformerTest extends TestCase
             ),
             $host->services,
         );
-        self::assertSame([$problem], $host->problems);
+        self::assertSame([$problem], $host->problems->toArray());
+    }
+
+    /**
+     * The counts and the problems are two reads: a service whose problem ended between them is still in the list.
+     */
+    public function testItCutsTheProblemsListedToTheProblemsCounted(): void
+    {
+        $listed = [
+            new ServiceProblem('Disk', ServiceStatusEnum::Critical, false, false),
+            new ServiceProblem('Cpu', ServiceStatusEnum::Warning, false, false),
+        ];
+        $row = [
+            ...$this->row(),
+            'warning_unhandled' => 0,
+            'warning_handled' => 0,
+            'critical_unhandled' => 1,
+            'critical_handled' => 0,
+            'unknown_unhandled' => 0,
+            'unknown_handled' => 0,
+        ];
+
+        $host = (new HostHealthTransformer())->transform(['row' => $row, 'problems' => $listed]);
+
+        self::assertSame([$listed[0]], $host->problems->toArray());
+    }
+
+    public function testItListsNoProblemWhenNoneIsCountedAnyMore(): void
+    {
+        $row = [
+            ...$this->row(),
+            'warning_unhandled' => 0,
+            'warning_handled' => 0,
+            'critical_unhandled' => 0,
+            'critical_handled' => 0,
+            'unknown_unhandled' => 0,
+            'unknown_handled' => 0,
+        ];
+
+        $host = (new HostHealthTransformer())->transform([
+            'row' => $row,
+            'problems' => [new ServiceProblem('Disk', ServiceStatusEnum::Critical, false, false)],
+        ]);
+
+        self::assertCount(0, $host->problems);
     }
 
     #[DataProvider('statuses')]

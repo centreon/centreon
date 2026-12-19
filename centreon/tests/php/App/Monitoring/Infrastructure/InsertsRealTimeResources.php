@@ -27,13 +27,17 @@ use Doctrine\DBAL\Connection;
 
 /**
  * Writes the rows the broker keeps for the Resources Status page in the real-time database (`resources`, `tags`,
- * `resources_tags`), and the ACL cache (`centreon_acl`), through the real-time connection, inside the test's
- * transaction. Pollers, hosts, services and host groups take ids drawn at random, so rows other tests may leave
- * behind never collide.
+ * `resources_tags`), and the ACL cache (`centreon_acl`), through the real-time connection, and the host groups of
+ * the configuration, inside the test's transaction. Pollers, hosts and services take ids drawn at random, so rows
+ * other tests may leave behind never collide.
  */
 trait InsertsRealTimeResources
 {
+    private const HOST_GROUP_TAG = 1;
+
     private Connection $realTimeConnection;
+
+    private Connection $configurationConnection;
 
     private function insertPoller(): int
     {
@@ -99,19 +103,26 @@ trait InsertsRealTimeResources
     }
 
     /**
-     * A host group as the broker tags its hosts with it.
+     * A host group of the configuration, tagging its hosts as the broker does; a host group without host has no tag,
+     * as the broker writes none.
      */
     private function insertHostGroup(string $name, int ...$hostIds): int
     {
-        return $this->tagHostGroup(random_int(100_000_000, 2_000_000_000), $name, ...$hostIds);
+        $this->configurationConnection->insert('hostgroup', ['hg_name' => $name]);
+        $hostGroupId = (int) $this->configurationConnection->lastInsertId();
+        if ($hostIds !== []) {
+            $this->tag(self::HOST_GROUP_TAG, $hostGroupId, $name, ...$hostIds);
+        }
+
+        return $hostGroupId;
     }
 
     /**
-     * The host group of this id, as the broker tags its hosts with it: the id of a configured host group.
+     * A tag of the real-time database on the hosts: a host group (1), a host category (3)...
      */
-    private function tagHostGroup(int $hostGroupId, string $name, int ...$hostIds): int
+    private function tag(int $type, int $id, string $name, int ...$hostIds): void
     {
-        $this->realTimeConnection->insert('tags', ['id' => $hostGroupId, 'type' => 1, 'name' => $name]);
+        $this->realTimeConnection->insert('tags', ['id' => $id, 'type' => $type, 'name' => $name]);
         $tagId = (int) $this->realTimeConnection->lastInsertId();
         foreach ($hostIds as $hostId) {
             $this->realTimeConnection->insert('resources_tags', [
@@ -119,8 +130,6 @@ trait InsertsRealTimeResources
                 'resource_id' => $this->realTimeConnection->fetchOne('SELECT resource_id FROM resources WHERE id = ? AND type = 1', [$hostId]),
             ]);
         }
-
-        return $hostGroupId;
     }
 
     /**

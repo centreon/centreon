@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Monitoring\Infrastructure\Dbal;
 
+use App\Monitoring\Domain\Model\HostGroupHealth\HostCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
@@ -41,10 +42,13 @@ use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Reads the health of host groups from the tables the broker keeps in the real-time database for the Resources
- * Status page: `tags` (the host groups), `resources_tags` and `resources` (hosts and services). Two scopes apply, as
- * on that page: the host groups the actor's ACL resources grant, then the ACL cache (`centreon_acl`) for each host
- * and each service, checked in SQL. A host or a service the actor may not see is neither listed nor counted.
+ * Reads the health of host groups. The host groups come from the configuration, so that a host group without host,
+ * which the broker does not tag, is still read. Their hosts and services come from the tables the broker keeps in
+ * the real-time database for the Resources Status page: `tags`, `resources_tags` and `resources`.
+ *
+ * Two scopes apply, as on that page: the host groups the actor's ACL resources grant, then the ACL cache
+ * (`centreon_acl`) for each host and each service, checked in SQL. A host or a service the actor may not see is
+ * neither listed nor counted.
  *
  * @phpstan-import-type HostHealthRowTypeAlias from HostHealthTransformer
  * @phpstan-import-type ServiceProblemRowTypeAlias from ServiceProblemTransformer
@@ -52,7 +56,11 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * @phpstan-type HostGroupRowTypeAlias = array{id: int|string, name: string}
  * @phpstan-type RankedHostRowTypeAlias = array{
  *     host_group_id: int|string,
- *     total_hosts: int|string,
+ *     critical_hosts: int|string,
+ *     warning_hosts: int|string,
+ *     unknown_hosts: int|string,
+ *     pending_hosts: int|string,
+ *     ok_hosts: int|string,
  *     host_id: int|string,
  *     name: string,
  *     status: int|string|null,
@@ -82,12 +90,23 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
     private const SERVICE_RESOURCE_TYPE = 0;
 
     /**
+     * The colour of a host, as a rank: the higher, the more severe.
+     */
+    private const CRITICAL = 4;
+    private const WARNING = 3;
+    private const UNKNOWN = 2;
+    private const PENDING = 1;
+    private const OK = 0;
+
+    /**
      * @param TransformerInterface<array{row: HostHealthRowTypeAlias, problems: list<ServiceProblem>}, HostHealth> $hostTransformer
      * @param TransformerInterface<ServiceProblemRowTypeAlias, ServiceProblem> $problemTransformer
      */
     public function __construct(
-        #[Autowire(service: 'doctrine.dbal.realtime_connection')]
+        #[Autowire(service: 'doctrine.dbal.default_connection')]
         private Connection $connection,
+        #[Autowire(service: 'doctrine.dbal.realtime_connection')]
+        private Connection $realTimeConnection,
         private AccessScopeResolver $accessScopes,
         #[Autowire(service: HostHealthTransformer::class)]
         private TransformerInterface $hostTransformer,
@@ -109,7 +128,12 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
             return new Collection([], HostGroupHealth::class);
         }
 
-        $hostRowsByGroup = $this->findHostRowsByGroup(array_keys($names), $criteria->getHostLimit(), $aclScope);
+        $hostRowsByGroup = $this->findHostRowsByGroup(
+            array_keys($names),
+            $criteria->getHostLimit(),
+            $criteria->ignoresHandledProblems(),
+            $aclScope,
+        );
 
         $hostIds = [];
         foreach ($hostRowsByGroup as $rows) {
@@ -125,13 +149,22 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
             $groups[] = new HostGroupHealth(
                 hostGroupId: new HostGroupId($groupId),
                 name: $name,
-                totalHosts: $rows === [] ? 0 : (int) $rows[0]['total_hosts'],
-                hosts: array_map(
-                    fn (array $row): HostHealth => $this->hostTransformer->transform([
-                        'row' => $row,
-                        'problems' => $problemsByHost[(int) $row['host_id']] ?? [],
-                    ]),
-                    $rows,
+                hostCounts: $rows === [] ? HostCounts::none() : new HostCounts(
+                    critical: (int) $rows[0]['critical_hosts'],
+                    warning: (int) $rows[0]['warning_hosts'],
+                    unknown: (int) $rows[0]['unknown_hosts'],
+                    pending: (int) $rows[0]['pending_hosts'],
+                    okCount: (int) $rows[0]['ok_hosts'],
+                ),
+                hosts: new Collection(
+                    array_map(
+                        fn (array $row): HostHealth => $this->hostTransformer->transform([
+                            'row' => $row,
+                            'problems' => $problemsByHost[(int) $row['host_id']] ?? [],
+                        ]),
+                        $rows,
+                    ),
+                    HostHealth::class,
                 ),
             );
         }
@@ -148,14 +181,13 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
     private function findGroupNames(array $hostGroupIds, AccessScope $groupScope): array
     {
         $qb = $this->connection->createQueryBuilder();
-        $qb->select('t.id', 't.name')
-            ->from('tags', 't')
-            ->where($qb->expr()->eq('t.type', $qb->createNamedParameter(self::HOST_GROUP_TAG_TYPE, ParameterType::INTEGER)))
-            ->andWhere($qb->expr()->in('t.id', $qb->createNamedParameter($hostGroupIds, ArrayParameterType::INTEGER)))
-            ->orderBy('t.name')
-            ->addOrderBy('t.id');
+        $qb->select('hg.hg_id AS id', 'hg.hg_name AS name')
+            ->from('hostgroup', 'hg')
+            ->where($qb->expr()->in('hg.hg_id', $qb->createNamedParameter($hostGroupIds, ArrayParameterType::INTEGER)))
+            ->orderBy('hg.hg_name')
+            ->addOrderBy('hg.hg_id');
         if (! $groupScope->isUnrestricted()) {
-            $qb->andWhere($qb->expr()->in('t.id', $qb->createNamedParameter($groupScope->allowedIdValues(), ArrayParameterType::INTEGER)));
+            $qb->andWhere($qb->expr()->in('hg.hg_id', $qb->createNamedParameter($groupScope->allowedIdValues(), ArrayParameterType::INTEGER)));
         }
 
         /** @var list<HostGroupRowTypeAlias> $rows */
@@ -169,27 +201,25 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
     }
 
     /**
-     * The rows of the visible hosts of each group, by group: each host with the counts of its visible services and
-     * the number of visible hosts of its group, ranked in its group the most severe first, then by name, and only the
-     * first `$hostLimit` of each group. The rank weighs every problem, handled or not: the hosts left out are then
-     * the healthiest when handled problems count, and never hold a host down or unreachable while one listed is up.
+     * Ranked as the widget sorts, with the same choice about handled problems, so that a host `$hostLimit` leaves
+     * out is never more severe than a host listed.
      *
      * @param list<int> $hostGroupIds
      * @param AccessScope<AccessGroupId> $aclScope
      *
      * @return array<int, non-empty-list<RankedHostRowTypeAlias>> by host group id
      */
-    private function findHostRowsByGroup(array $hostGroupIds, int $hostLimit, AccessScope $aclScope): array
+    private function findHostRowsByGroup(array $hostGroupIds, int $hostLimit, bool $ignoreHandledProblems, AccessScope $aclScope): array
     {
         // every parameter is bound on $qb, which runs the query: the subqueries only lend it their SQL
-        $qb = $this->connection->createQueryBuilder();
+        $qb = $this->realTimeConnection->createQueryBuilder();
         $hostType = $qb->createNamedParameter(self::HOST_RESOURCE_TYPE, ParameterType::INTEGER);
         $serviceType = $qb->createNamedParameter(self::SERVICE_RESOURCE_TYPE, ParameterType::INTEGER);
         $serviceAcl = $this->serviceAclCondition($qb, $aclScope);
         $unhandled = 's.acknowledged = 0 AND s.in_downtime = 0';
         $handled = '(s.acknowledged = 1 OR s.in_downtime = 1)';
 
-        $aggregated = $this->connection->createQueryBuilder();
+        $aggregated = $this->realTimeConnection->createQueryBuilder();
         $aggregated->select(
             't.id AS host_group_id',
             'h.id AS host_id',
@@ -197,6 +227,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
             'h.status',
             'h.acknowledged',
             'h.in_downtime',
+            'COUNT(s.resource_id) AS service_count',
             'COALESCE(SUM(CASE WHEN s.status = 0 THEN 1 ELSE 0 END), 0) AS ok_count',
             'COALESCE(SUM(CASE WHEN s.status = 4 OR (s.resource_id IS NOT NULL AND s.status IS NULL) THEN 1 ELSE 0 END), 0) AS pending_count',
             "COALESCE(SUM(CASE WHEN s.status = 1 AND {$unhandled} THEN 1 ELSE 0 END), 0) AS warning_unhandled",
@@ -227,23 +258,49 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
             ));
         }
 
-        $severity = 'CASE'
-            . ' WHEN agg.status IN (1, 2) THEN 5'
-            . ' WHEN agg.critical_unhandled + agg.critical_handled > 0 THEN 4'
-            . ' WHEN agg.warning_unhandled + agg.warning_handled > 0 THEN 3'
-            . ' WHEN agg.unknown_unhandled + agg.unknown_handled > 0 THEN 2'
-            . ' WHEN agg.status IS NULL OR agg.status = 4 THEN 1'
-            . ' ELSE 0 END';
-        $problems = 'agg.critical_unhandled + agg.critical_handled + agg.warning_unhandled + agg.warning_handled'
-            . ' + agg.unknown_unhandled + agg.unknown_handled';
-
-        $ranked = $this->connection->createQueryBuilder();
-        $ranked->select(
+        // the problems that count in the colour, as the widget weighs them
+        $counted = static fn (string $status): string => $ignoreHandledProblems
+            ? "agg.{$status}_unhandled"
+            : "(agg.{$status}_unhandled + agg.{$status}_handled)";
+        $isHostDown = $ignoreHandledProblems
+            ? 'agg.status IN (1, 2) AND agg.acknowledged = 0 AND agg.in_downtime = 0'
+            : 'agg.status IN (1, 2)';
+        $classified = $this->realTimeConnection->createQueryBuilder();
+        $classified->select(
             'agg.*',
-            "ROW_NUMBER() OVER (PARTITION BY agg.host_group_id ORDER BY {$severity} DESC, {$problems} DESC, agg.name ASC, agg.host_id ASC) AS position",
-            'COUNT(*) OVER (PARTITION BY agg.host_group_id) AS total_hosts',
+            "CASE WHEN {$isHostDown} THEN 1 ELSE 0 END AS is_host_down",
+            sprintf('%s + %s + %s AS affected_services', $counted('critical'), $counted('warning'), $counted('unknown')),
+            sprintf(
+                'CASE WHEN %s THEN %d WHEN %s > 0 THEN %d WHEN %s > 0 THEN %d WHEN %s > 0 THEN %d'
+                    . ' WHEN agg.status IS NULL OR agg.status = 4 THEN %d ELSE %d END AS severity',
+                $isHostDown,
+                self::CRITICAL,
+                $counted('critical'),
+                self::CRITICAL,
+                $counted('warning'),
+                self::WARNING,
+                $counted('unknown'),
+                self::UNKNOWN,
+                self::PENDING,
+                self::OK,
+            ),
         )
             ->from('(' . $aggregated->getSQL() . ')', 'agg');
+
+        $perGroup = 'OVER (PARTITION BY c.host_group_id)';
+        $ranked = $this->realTimeConnection->createQueryBuilder();
+        $ranked->select(
+            'c.*',
+            'ROW_NUMBER() OVER (PARTITION BY c.host_group_id ORDER BY c.severity DESC, c.is_host_down DESC,'
+                . ' COALESCE(c.affected_services / NULLIF(c.service_count, 0), 0) DESC, c.affected_services DESC,'
+                . ' c.name ASC, c.host_id ASC) AS position',
+            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS critical_hosts', self::CRITICAL, $perGroup),
+            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS warning_hosts', self::WARNING, $perGroup),
+            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS unknown_hosts', self::UNKNOWN, $perGroup),
+            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS pending_hosts', self::PENDING, $perGroup),
+            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS ok_hosts', self::OK, $perGroup),
+        )
+            ->from('(' . $classified->getSQL() . ')', 'c');
 
         $qb->select('ranked.*')
             ->from('(' . $ranked->getSQL() . ')', 'ranked')
@@ -276,10 +333,10 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
             return [];
         }
 
-        $qb = $this->connection->createQueryBuilder();
+        $qb = $this->realTimeConnection->createQueryBuilder();
         $problemStatuses = array_keys(ServiceProblemTransformer::PROBLEM_STATUSES);
 
-        $ranked = $this->connection->createQueryBuilder();
+        $ranked = $this->realTimeConnection->createQueryBuilder();
         $ranked->select(
             's.parent_id AS host_id',
             's.name',
@@ -296,6 +353,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
             ->andWhere('s.enabled = 1 AND s.is_module = 0')
             ->andWhere($qb->expr()->in('s.status', $qb->createNamedParameter($problemStatuses, ArrayParameterType::INTEGER)))
             ->andWhere($qb->expr()->in('s.parent_id', $qb->createNamedParameter($hostIds, ArrayParameterType::INTEGER)));
+        // the ACL applies before the ranking: a hidden service never takes the place of a visible one
         if (($serviceAcl = $this->serviceAclCondition($qb, $aclScope)) !== null) {
             $ranked->andWhere($serviceAcl);
         }
