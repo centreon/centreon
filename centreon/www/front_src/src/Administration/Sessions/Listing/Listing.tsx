@@ -13,7 +13,11 @@ interface Props {
 // Every session on one page, in the API's order, as the legacy page listed
 // them: no pagination, no sort, no selection.
 const Listing = ({ isLoading, sessions }: Props): ReactElement => {
-  const columns = useColumns();
+  // The viewer's own session is always listed: a viewer who may act has at
+  // least that row with its actions.
+  const columns = useColumns({
+    mayAct: sessions.some(({ actions }) => actions !== null)
+  });
 
   return (
     <ListingComponent<Session>

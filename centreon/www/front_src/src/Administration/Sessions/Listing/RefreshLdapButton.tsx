@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ldapSynchronizationUserAtom } from '../atoms';
 import {
+  labelAdministratorSessionsProtected,
   labelCannotSynchronizeYourself,
   labelSynchronizeLdap
 } from '../translatedLabels';
@@ -22,8 +23,15 @@ const RefreshLdapButton = ({
   const { id: viewerId } = useAtomValue(userAtom);
   const askConfirmation = useSetAtom(ldapSynchronizationUserAtom);
   const { actions, ldap, user } = toSession(row);
-  // the API refuses it too: it would end the session of this very page
-  const isOwnSession = user.id === viewerId;
+
+  // The API refuses what it does not offer: say why.
+  const getTitle = (): string => {
+    if (user.id === viewerId) {
+      return labelCannotSynchronizeYourself;
+    }
+
+    return actions?.requestLdapSynchronization ? labelSynchronizeLdap : labelAdministratorSessionsProtected;
+  };
 
   if (ldap === null) {
     return null;
@@ -35,9 +43,7 @@ const RefreshLdapButton = ({
       disabled={!actions?.requestLdapSynchronization}
       onClick={() => askConfirmation(user)}
       size="small"
-      title={t(
-        isOwnSession ? labelCannotSynchronizeYourself : labelSynchronizeLdap
-      )}
+      title={t(getTitle())}
     >
       <SyncIcon fontSize="small" />
     </IconButton>

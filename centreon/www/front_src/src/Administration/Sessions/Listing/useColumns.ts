@@ -22,35 +22,18 @@ import RefreshLdapButton from './RefreshLdapButton';
 import { toSession } from './toSession';
 import UserCell from './UserCell';
 
-// The legacy page's columns. The last three, and their actions, are an
-// administrator's only: the API refuses the actions to anybody else.
-export const useColumns = (): Array<Column> => {
+interface Props {
+  // Whether the user browsing the page may take any action.
+  mayAct: boolean;
+}
+
+// The address and the position are an administrator's only; the LDAP details
+// and the actions go to whoever may take them, as the API sends them.
+export const useColumns = ({ mayAct }: Props): Array<Column> => {
   const { t } = useTranslation();
   const { isAdmin } = useAtomValue(userAtom);
 
-  const userColumn: Column = {
-    Component: UserCell,
-    getRenderComponentOnRowUpdateCondition: T,
-    id: 'user',
-    label: t(labelUsers),
-    type: ColumnType.component
-  };
-  const lastRequestColumn: Column = {
-    Component: LastRequestCell,
-    getRenderComponentOnRowUpdateCondition: T,
-    id: 'last_request',
-    label: t(labelLastRequest),
-    type: ColumnType.component
-  };
-
-  // The API sends no address nor position to a user who is not an
-  // administrator: their columns would stay empty.
-  if (!isAdmin) {
-    return [userColumn, lastRequestColumn];
-  }
-
-  const columns: Array<Column> = [
-    userColumn,
+  const connectionColumns: Array<Column> = [
     {
       getFormattedString: (row) => toSession(row).ipAddress ?? '',
       id: 'ip_address',
@@ -63,12 +46,10 @@ export const useColumns = (): Array<Column> => {
       id: 'position',
       label: t(labelPosition),
       type: ColumnType.component
-    },
-    lastRequestColumn
+    }
   ];
 
-  return [
-    ...columns,
+  const actionColumns: Array<Column> = [
     {
       Component: LastLdapSyncCell,
       getRenderComponentOnRowUpdateCondition: T,
@@ -92,5 +73,24 @@ export const useColumns = (): Array<Column> => {
       label: t(labelLogoutUser),
       type: ColumnType.component
     }
+  ];
+
+  return [
+    {
+      Component: UserCell,
+      getRenderComponentOnRowUpdateCondition: T,
+      id: 'user',
+      label: t(labelUsers),
+      type: ColumnType.component
+    },
+    ...(isAdmin ? connectionColumns : []),
+    {
+      Component: LastRequestCell,
+      getRenderComponentOnRowUpdateCondition: T,
+      id: 'last_request',
+      label: t(labelLastRequest),
+      type: ColumnType.component
+    },
+    ...(mayAct ? actionColumns : [])
   ];
 };

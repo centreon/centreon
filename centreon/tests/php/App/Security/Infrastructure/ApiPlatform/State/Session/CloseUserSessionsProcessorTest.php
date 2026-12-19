@@ -99,14 +99,52 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
         self::assertResponseStatusCodeSame(204);
     }
 
-    public function testItRefusesAUserWithThePageWhoIsNotAnAdministrator(): void
+    public function testAUserWithThePageInReadAndWriteModeLogsAUserOut(): void
     {
         $editorId = $this->createContact('sessions-editor');
         $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
-        $targetId = $this->createContact('protected-user');
+        $targetId = $this->createContact('kicked-user');
         $this->createWebSession($targetId);
 
         $this->requestAs($this->createWebSession($editorId), 'DELETE', $this->closeSessionsUrl($targetId));
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame(0, $this->sessionCount($targetId));
+    }
+
+    public function testAUserWithThePageInReadAndWriteModeCannotLogAnAdministratorOut(): void
+    {
+        $editorId = $this->createContact('sessions-editor');
+        $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
+        $adminId = $this->createContact('protected-admin', admin: true);
+        $this->createWebSession($adminId);
+
+        $this->requestAs($this->createWebSession($editorId), 'DELETE', $this->closeSessionsUrl($adminId));
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertJsonContains(['message' => 'You are not allowed to disconnect this user']);
+        self::assertSame(1, $this->sessionCount($adminId));
+    }
+
+    public function testAUserWithThePageInReadAndWriteModeCannotLogThemselvesOut(): void
+    {
+        $editorId = $this->createContact('sessions-editor');
+        $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
+
+        $this->requestAs($this->createWebSession($editorId), 'DELETE', $this->closeSessionsUrl($editorId));
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame(1, $this->sessionCount($editorId));
+    }
+
+    public function testItRefusesAUserWithThePageInReadOnlyMode(): void
+    {
+        $readerId = $this->createContact('sessions-reader');
+        $this->grantSessionsPage($readerId, self::ACL_ACCESS_READ_ONLY);
+        $targetId = $this->createContact('protected-user');
+        $this->createWebSession($targetId);
+
+        $this->requestAs($this->createWebSession($readerId), 'DELETE', $this->closeSessionsUrl($targetId));
 
         self::assertResponseStatusCodeSame(403);
         self::assertJsonContains(['message' => 'You are not allowed to disconnect this user']);
@@ -158,7 +196,18 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
-    public function testItRefusesANonAdministratorBeforeTellingWhetherTheUserExists(): void
+    public function testItRefusesAReadOnlyUserBeforeTellingWhetherTheUserExists(): void
+    {
+        $readerId = $this->createContact('probing-reader');
+        $this->grantSessionsPage($readerId, self::ACL_ACCESS_READ_ONLY);
+        $unknownId = $this->unknownContactId();
+
+        $this->requestAs($this->createWebSession($readerId), 'DELETE', $this->closeSessionsUrl($unknownId));
+
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testItAnswersNotFoundToAUserInReadAndWriteModeForAnUnknownUser(): void
     {
         $editorId = $this->createContact('probing-editor');
         $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
@@ -166,7 +215,7 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
 
         $this->requestAs($this->createWebSession($editorId), 'DELETE', $this->closeSessionsUrl($unknownId));
 
-        self::assertResponseStatusCodeSame(403);
+        self::assertResponseStatusCodeSame(404);
     }
 
     /**

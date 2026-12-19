@@ -23,18 +23,23 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Security;
 
+use App\Security\Domain\Aggregate\Permission;
 use App\Security\Domain\Model\Session\SessionUser;
 use App\Security\Domain\Security\SessionActionEnum;
+use App\Security\Domain\Security\SessionPermissionEnum;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
 /**
- * Only administrators act on the sessions: no menu access right grants it. From the web interface only: an API
- * token never does.
+ * The read-write access to the Sessions menu grants the actions, as administrators have it. From the web interface
+ * only: an API token never does.
  *
- * Given the user acted on as subject, it also refuses acting on one's own sessions: logging oneself out, or ending
- * one's sessions for an LDAP synchronization, would end the very session the request comes from.
+ * Given the user acted on as subject, it also refuses:
+ * - acting on one's own sessions: logging oneself out, or ending one's sessions for an LDAP synchronization, would
+ *   end the very session the request comes from;
+ * - acting on an administrator to anybody but an administrator: a menu right must not let its holder log out the
+ *   administrators who granted it.
  *
  * @extends Voter<value-of<SessionActionEnum>, ?SessionUser>
  */
@@ -65,14 +70,24 @@ final class SessionActionVoter extends Voter
             return false;
         }
 
-        if (! $user->credential->isSuperAdmin()) {
-            $vote?->addReason('The user is not an administrator.');
+        if (! $user->credential->isPermissionGranted(new Permission(SessionPermissionEnum::CanReadAndWrite->value))) {
+            $vote?->addReason('The user has no read-write access to the sessions.');
 
             return false;
         }
 
-        if ($subject instanceof SessionUser && $subject->id->value === $user->credential->userId->value) {
+        if (! $subject instanceof SessionUser) {
+            return true;
+        }
+
+        if ($subject->id->value === $user->credential->userId->value) {
             $vote?->addReason('The user may not act on their own sessions.');
+
+            return false;
+        }
+
+        if ($subject->isAdmin && ! $user->credential->isSuperAdmin()) {
+            $vote?->addReason('Only an administrator may act on the sessions of an administrator.');
 
             return false;
         }

@@ -66,14 +66,33 @@ final class SessionActionVoterTest extends TestCase
     }
 
     #[DataProvider('provideActions')]
-    public function testItDeniesAUserWithThePageInReadAndWriteMode(SessionActionEnum $action): void
+    public function testItGrantsAUserWithThePageInReadAndWriteMode(SessionActionEnum $action): void
+    {
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $this->vote($this->editor(), $action->value));
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $this->vote($this->editor(), $action->value, subject: $this->user(2)));
+    }
+
+    #[DataProvider('provideActions')]
+    public function testItDeniesAUserWithThePageInReadOnlyMode(SessionActionEnum $action): void
     {
         $credential = $this->credential();
-        $credential->grantPermission(new Permission(SessionPermissionEnum::CanReadAndWrite->value));
-        // a cloud administrator escapes the resource ACL, but is no administrator
-        $credential->assignRole(new Role('ROLE_CLOUD_ADMIN'));
+        $credential->grantPermission(new Permission(SessionPermissionEnum::CanRead->value));
 
         self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($credential, $action->value));
+        self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($credential, $action->value, subject: $this->user(2)));
+    }
+
+    #[DataProvider('provideActions')]
+    public function testItDeniesTheActionOnAnAdministratorToAnybodyButAnAdministrator(SessionActionEnum $action): void
+    {
+        self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($this->editor(), $action->value, subject: $this->user(2, isAdmin: true)));
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $this->vote($this->administrator(), $action->value, subject: $this->user(2, isAdmin: true)));
+    }
+
+    #[DataProvider('provideActions')]
+    public function testItDeniesAUserWithThePageInReadAndWriteModeTheActionOnThemselves(SessionActionEnum $action): void
+    {
+        self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($this->editor(), $action->value, subject: $this->user(1)));
     }
 
     #[DataProvider('provideActions')]
@@ -135,6 +154,16 @@ final class SessionActionVoterTest extends TestCase
         $requestStack->push(Request::create('/api/administration/sessions/users/2', Request::METHOD_DELETE, server: $server));
 
         return new SessionActionVoter(new WebSessionRequest($requestStack));
+    }
+
+    private function editor(): Credential
+    {
+        $credential = $this->credential();
+        $credential->grantPermission(new Permission(SessionPermissionEnum::CanReadAndWrite->value));
+        // a cloud administrator escapes the resource ACL, but is no administrator
+        $credential->assignRole(new Role('ROLE_CLOUD_ADMIN'));
+
+        return $credential;
     }
 
     private function administrator(): Credential

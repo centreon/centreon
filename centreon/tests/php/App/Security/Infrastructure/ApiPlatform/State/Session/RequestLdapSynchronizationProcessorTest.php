@@ -112,7 +112,7 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
-    public function testItRefusesAUserWithThePageWhoIsNotAnAdministrator(): void
+    public function testAUserWithThePageInReadAndWriteModeRequestsTheSynchronization(): void
     {
         $editorId = $this->createContact('sessions-editor');
         $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
@@ -120,6 +120,34 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
         $this->createWebSession($ldapId);
 
         $this->requestAs($this->createWebSession($editorId), 'POST', $this->ldapSynchronizationUrl($ldapId));
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame('1', $this->requiredSync($ldapId));
+        self::assertSame(0, $this->sessionCount($ldapId));
+    }
+
+    public function testAUserWithThePageInReadAndWriteModeCannotSynchronizeAnAdministrator(): void
+    {
+        $editorId = $this->createContact('sessions-editor');
+        $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
+        $adminId = $this->createContact('ldap-admin-user', admin: true, authType: 'ldap');
+        $this->createWebSession($adminId);
+
+        $this->requestAs($this->createWebSession($editorId), 'POST', $this->ldapSynchronizationUrl($adminId));
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame('0', $this->requiredSync($adminId));
+        self::assertSame(1, $this->sessionCount($adminId));
+    }
+
+    public function testItRefusesAUserWithThePageInReadOnlyMode(): void
+    {
+        $readerId = $this->createContact('sessions-reader');
+        $this->grantSessionsPage($readerId, self::ACL_ACCESS_READ_ONLY);
+        $ldapId = $this->createContact('ldap-user', authType: 'ldap');
+        $this->createWebSession($ldapId);
+
+        $this->requestAs($this->createWebSession($readerId), 'POST', $this->ldapSynchronizationUrl($ldapId));
 
         self::assertResponseStatusCodeSame(403);
         self::assertJsonContains(['message' => 'You are not allowed to request an LDAP synchronization']);

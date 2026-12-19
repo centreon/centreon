@@ -22038,3 +22038,7 @@ msgstr ""
 #: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
 msgid "{{name}} will be logged out of every browser: their data is read again from the LDAP directory when they log in again."
 msgstr ""
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "Only an administrator can act on the sessions of an administrator"
+msgstr ""

@@ -137,17 +137,32 @@ final class ListSessionsProviderTest extends ApiTestCase
         }
     }
 
-    public function testItListsTheSessionsToAUserWithThePageInReadAndWriteMode(): void
+    public function testItListsTheSessionsToAUserWithThePageInReadAndWriteModeWithTheirActions(): void
     {
-        $editorId = $this->createContact('editor');
+        $editorId = $this->createContact('b-editor');
         $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
+        $editorSession = $this->createWebSession($editorId);
+        $ldapId = $this->createContact('a-ldap-user', authType: 'ldap', ldapLastSync: 1_690_000_000);
+        $this->createWebSession($ldapId);
+        $adminId = $this->createContact('c-admin', admin: true, authType: 'ldap');
+        $this->createWebSession($adminId);
 
-        $members = $this->members($this->requestAs($this->createWebSession($editorId), 'GET', self::ENDPOINT)->toArray());
+        $members = $this->membersByUser($this->requestAs($editorSession, 'GET', self::ENDPOINT)->toArray());
 
         self::assertResponseIsSuccessful();
-        self::assertSame([$editorId], array_map(static fn (array $member): int => $member['user']['id'], $members));
-        self::assertNull($members[0]['ip_address']);
-        self::assertNull($members[0]['ldap']);
+        // the LDAP details go to whoever may request the synchronization
+        self::assertSame(['@type' => 'SessionLdapOutput', 'last_synchronization' => '2023-07-22T04:26:40+00:00'], $members[$ldapId]['ldap']);
+        self::assertSame(['@type' => 'SessionLdapOutput', 'last_synchronization' => null], $members[$adminId]['ldap']);
+        self::assertNull($members[$editorId]['ldap']);
+        // never on themselves, nor on an administrator
+        self::assertSame(['@type' => 'SessionActionsOutput', 'log_out' => true, 'request_ldap_synchronization' => true], $members[$ldapId]['actions']);
+        self::assertSame(['@type' => 'SessionActionsOutput', 'log_out' => false, 'request_ldap_synchronization' => false], $members[$adminId]['actions']);
+        self::assertSame(['@type' => 'SessionActionsOutput', 'log_out' => false, 'request_ldap_synchronization' => false], $members[$editorId]['actions']);
+        // where the users are stays an administrator's
+        foreach ($members as $member) {
+            self::assertNull($member['ip_address']);
+            self::assertNull($member['position']);
+        }
     }
 
     public function testItGivesAnAdministratorTheAddressAndThePosition(): void

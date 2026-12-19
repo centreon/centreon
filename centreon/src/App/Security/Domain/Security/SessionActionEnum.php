@@ -24,8 +24,8 @@ declare(strict_types=1);
 namespace App\Security\Domain\Security;
 
 /**
- * The actions of the Administration > Sessions page. As on the legacy page, only administrators may take them,
- * whatever their access to the page.
+ * The actions of the Administration > Sessions page, granted by the read-write access to its menu. Never on oneself,
+ * and on an administrator by an administrator only.
  */
 enum SessionActionEnum: string
 {

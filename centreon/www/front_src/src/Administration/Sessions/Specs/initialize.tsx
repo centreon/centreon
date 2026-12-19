@@ -19,6 +19,8 @@ import {
 import { adminUserId, getSessionsResponse, ldapUserId } from './utils';
 
 export interface InitializeProps {
+  // Whether the user browsing the page has the read-write access to it.
+  canWrite?: boolean;
   // Whether the user browsing the page is an administrator.
   isAdmin?: boolean;
   // The listing answers an error.
@@ -37,6 +39,7 @@ export const logoutRefusedMessage =
 export const ldapDisabledMessage = 'LDAP authentication is disabled';
 
 const initialize = ({
+  canWrite = false,
   isAdmin = true,
   listFails = false,
   logoutRefused = false,
@@ -60,7 +63,7 @@ const initialize = ({
     path: `**${sessionsEndpoint}`,
     response: listFails
       ? { code: 500, message: 'Internal error' }
-      : getSessionsResponse({ isAdmin, viewerId }),
+      : getSessionsResponse({ canWrite, isAdmin, viewerId }),
     statusCode: listFails ? 500 : 200
   });
 
@@ -111,6 +114,7 @@ export const listWithoutLdapUser = (): void => {
     method: Method.GET,
     path: `**${sessionsEndpoint}`,
     response: getSessionsResponse({
+      canWrite: false,
       isAdmin: true,
       viewerId: adminUserId,
       withoutLdapUser: true

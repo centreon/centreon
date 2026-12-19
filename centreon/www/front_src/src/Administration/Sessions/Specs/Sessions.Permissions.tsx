@@ -1,7 +1,10 @@
 import { waitForRequest } from '@test-setup/api';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import {
+  labelAdministratorSessionsProtected,
+  labelCannotLogOutYourself,
   labelDisconnectUser,
   labelIpAddress,
   labelLastLdapSync,
@@ -13,6 +16,7 @@ import {
   labelUsers
 } from '../translatedLabels';
 import initialize from './initialize';
+import { neverSyncedUserId, rowOfUser } from './utils';
 
 export default () => {
   describe('Permissions: ', () => {
@@ -45,6 +49,58 @@ export default () => {
         screen.queryByRole('button', { name: labelDisconnectUser })
       ).toBeNull();
       expect(screen.queryByText('-')).toBeNull();
+    });
+
+    it('lets a user with the read-write access act on every user but themselves and the administrators', async () => {
+      initialize({
+        canWrite: true,
+        isAdmin: false,
+        viewerId: neverSyncedUserId
+      });
+
+      await waitForRequest('@getSessions');
+      await screen.findAllByText('directory-user');
+      [labelLastLdapSync, labelRefreshLdap, labelLogoutUser].forEach((name) => {
+        expect(screen.getByText(name)).toBeVisible();
+      });
+      expect(screen.queryByText(labelIpAddress)).toBeNull();
+
+      const ldapUserRow = rowOfUser('directory-user');
+      expect(
+        within(ldapUserRow).getByText('July 22, 2023 6:26 AM')
+      ).toBeVisible();
+      expect(
+        within(ldapUserRow).getByRole('button', { name: labelDisconnectUser })
+      ).toBeEnabled();
+      expect(
+        within(ldapUserRow).getByRole('button', { name: labelSynchronizeLdap })
+      ).toBeEnabled();
+
+      const adminLogout = within(rowOfUser('admin')).getByRole('button', {
+        name: labelDisconnectUser
+      });
+      expect(adminLogout).toBeDisabled();
+      await userEvent.hover(adminLogout.parentElement as HTMLElement);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        labelAdministratorSessionsProtected
+      );
+
+      expect(
+        within(rowOfUser('new-directory-user')).getByRole('button', {
+          name: labelDisconnectUser
+        })
+      ).toBeDisabled();
+      await userEvent.unhover(adminLogout.parentElement as HTMLElement);
+      await userEvent.hover(
+        within(rowOfUser('new-directory-user')).getByRole('button', {
+          name: labelDisconnectUser
+        }).parentElement as HTMLElement
+      );
+      expect(
+        await screen.findByRole('tooltip', {
+          name: labelCannotLogOutYourself
+        })
+      ).toBeVisible();
     });
   });
 };

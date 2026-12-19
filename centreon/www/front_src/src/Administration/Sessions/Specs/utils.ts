@@ -104,6 +104,8 @@ const toCollection = (member: Array<object>) => ({
 });
 
 interface Viewer {
+  // Whether the user browsing the page has the read-write access to it.
+  canWrite: boolean;
   // Whether the user browsing the page is an administrator.
   isAdmin: boolean;
   // The user browsing the page.
@@ -115,10 +117,13 @@ interface SessionsResponseProps extends Viewer {
   withoutLdapUser?: boolean;
 }
 
-// As the API answers the viewer: an administrator gets everything, and may act
-// on every user but themselves; any other user gets neither where the users
-// are nor any action.
+// As the API answers the viewer:
+// - the address and the position go to an administrator only;
+// - the LDAP details and the actions to whoever may act: an administrator, or
+//   a user with the read-write access;
+// - never an action on oneself, nor on an administrator but by one.
 export const getSessionsResponse = ({
+  canWrite,
   isAdmin,
   viewerId,
   withoutLdapUser = false
@@ -129,28 +134,25 @@ export const getSessionsResponse = ({
     localSession,
     neverSyncedSession
   ];
+  const mayAct = isAdmin || canWrite;
 
   return toCollection(
     sessions.map((member) => {
-      if (!isAdmin) {
-        return {
-          ...member,
-          actions: null,
-          ip_address: null,
-          ldap: null,
-          position: null
-        };
-      }
-
-      const isViewer = member.user.id === viewerId;
+      const mayActOnUser =
+        member.user.id !== viewerId && (isAdmin || !member.user.is_admin);
 
       return {
         ...member,
-        actions: {
-          '@type': 'SessionActionsOutput',
-          log_out: !isViewer,
-          request_ldap_synchronization: !isViewer
-        }
+        actions: mayAct
+          ? {
+              '@type': 'SessionActionsOutput',
+              log_out: mayActOnUser,
+              request_ldap_synchronization: mayActOnUser
+            }
+          : null,
+        ip_address: isAdmin ? member.ip_address : null,
+        ldap: mayAct ? member.ldap : null,
+        position: isAdmin ? member.position : null
       };
     })
   );
@@ -163,6 +165,18 @@ export const rowOf = (ipAddress: string): HTMLElement => {
 
   if (!(row instanceof HTMLElement)) {
     throw new Error(`No row holds ${ipAddress}`);
+  }
+
+  return row;
+};
+
+// The row of a user's session, for a viewer the address is withheld from.
+export const rowOfUser = (name: string): HTMLElement => {
+  const [cell] = screen.getAllByText(name);
+  const row = cell.closest('[role="row"]');
+
+  if (!(row instanceof HTMLElement)) {
+    throw new Error(`No row holds ${name}`);
   }
 
   return row;

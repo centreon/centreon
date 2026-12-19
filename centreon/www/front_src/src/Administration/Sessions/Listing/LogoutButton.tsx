@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 
 import { logoutUserAtom } from '../atoms';
 import {
+  labelAdministratorSessionsProtected,
   labelCannotLogOutYourself,
   labelDisconnectUser
 } from '../translatedLabels';
@@ -20,8 +21,15 @@ const LogoutButton = ({ row }: ComponentColumnProps): ReactElement => {
   const { id: viewerId } = useAtomValue(userAtom);
   const askConfirmation = useSetAtom(logoutUserAtom);
   const { actions, user } = toSession(row);
-  // the API refuses it too: it would end the session of this very page
-  const isOwnSession = user.id === viewerId;
+
+  // The API refuses what it does not offer: say why.
+  const getTitle = (): string => {
+    if (user.id === viewerId) {
+      return labelCannotLogOutYourself;
+    }
+
+    return actions?.logOut ? labelDisconnectUser : labelAdministratorSessionsProtected;
+  };
 
   return (
     <IconButton
@@ -29,7 +37,7 @@ const LogoutButton = ({ row }: ComponentColumnProps): ReactElement => {
       disabled={!actions?.logOut}
       onClick={() => askConfirmation(user)}
       size="small"
-      title={t(isOwnSession ? labelCannotLogOutYourself : labelDisconnectUser)}
+      title={t(getTitle())}
     >
       <LogoutIcon fontSize="small" />
     </IconButton>
