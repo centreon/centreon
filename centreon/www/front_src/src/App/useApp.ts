@@ -21,7 +21,7 @@ import { useAtom, useSetAtom } from 'jotai';
 import { equals, isNil, not, path, pathEq } from 'ramda';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { logoutEndpoint } from '../api/endpoint';
 import { loginPageCustomisationEndpoint } from '../Login/api/endpoint';
@@ -33,6 +33,7 @@ import {
   parametersEndpoint,
   userPermissionsEndpoint
 } from './endpoint';
+import { getKeepAliveEndpoint, getTopologyPage } from './keepAlive';
 import { CustomLoginPlatform, DefaultParameters } from './models';
 import { labelYouAreDisconnected } from './translatedLabels';
 import usePendo from './usePendo';
@@ -45,9 +46,6 @@ const getDefaultLimitPerPage = (limit: unknown): number =>
     ? (limit as number)
     : fallbackLimitPerPage;
 
-const keepAliveEndpoint =
-  './api/internal.php?object=centreon_keepalive&action=keepAlive';
-
 interface UseAppState {
   hasMinArgument: () => boolean;
 }
@@ -56,9 +54,12 @@ const useApp = (): UseAppState => {
   const { t } = useTranslation();
 
   const keepAliveIntervalRef = useRef<NodeJS.Timer | null>(null);
+  // Read by the interval, which outlives the render it was set up in.
+  const topologyPageRef = useRef<string | undefined>(undefined);
   usePendo();
 
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
 
   const { showErrorMessage } = useSnackbar();
@@ -111,7 +112,11 @@ const useApp = (): UseAppState => {
   const setIntervalLength = useSetAtom(intervalLengthAtom);
   const setDefaultLimitPerPage = useSetAtom(defaultLimitPerPageAtom);
 
-  const { getNavigation } = useNavigation();
+  const { getNavigation, reactRoutes: menuReactRoutes } = useNavigation();
+  const topologyPage = getTopologyPage({
+    pathname,
+    reactRoutes: menuReactRoutes
+  });
 
   const logout = (): void => {
     setAreUserParametersLoaded(false);
@@ -222,7 +227,7 @@ const useApp = (): UseAppState => {
 
   const keepAlive = (): void => {
     keepAliveRequest({
-      endpoint: keepAliveEndpoint
+      endpoint: getKeepAliveEndpoint(topologyPageRef.current)
     }).catch((error) => {
       if (not(pathEq(401, ['response', 'status'], error))) {
         return;
@@ -232,6 +237,18 @@ const useApp = (): UseAppState => {
       clearInterval(keepAliveIntervalRef.current as NodeJS.Timer);
     });
   };
+
+  // Sent at once when the React page changes, so the position is not 15
+  // seconds late: at most one request per page change. On a legacy page, the
+  // keep-alive sends no page, not to overwrite the one its header records.
+  useEffect(() => {
+    const hasChanged = !equals(topologyPage, topologyPageRef.current);
+    topologyPageRef.current = topologyPage;
+
+    if (hasChanged && !isNil(topologyPage)) {
+      keepAlive();
+    }
+  }, [topologyPage]);
 
   useEffect(() => {
     keepAlive();

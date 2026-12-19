@@ -20,6 +20,7 @@
  */
 
 use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\Exception\ConnectionException;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
 
 /**
@@ -116,11 +117,12 @@ class CentreonSession
      * Update session to keep alive
      *
      * @param CentreonDB $pearDB
+     * @param int|null $currentPage the topology page the browser is on, when the caller knows it
      *
      * @throws PDOException
      * @return bool If the session is updated or not
      */
-    public function updateSession($pearDB): bool
+    public function updateSession($pearDB, ?int $currentPage = null): bool
     {
         $sessionUpdated = false;
 
@@ -128,15 +130,7 @@ class CentreonSession
         $sessionId = session_id();
 
         if (self::checkSession($sessionId, $pearDB)) {
-            $sessionStatement = $pearDB->prepare(
-                'UPDATE `session`
-                    SET `last_reload` = :lastReload, `ip_address` = :ipAddress
-                    WHERE `session_id` = :sessionId'
-            );
-            $sessionStatement->bindValue(':lastReload', time(), PDO::PARAM_INT);
-            $sessionStatement->bindValue(':ipAddress', $_SERVER['REMOTE_ADDR'], PDO::PARAM_STR);
-            $sessionStatement->bindValue(':sessionId', $sessionId, PDO::PARAM_STR);
-            $sessionStatement->execute();
+            self::recordActivity($pearDB, $sessionId, (string) ($_SERVER['REMOTE_ADDR'] ?? ''), $currentPage);
 
             $sessionExpire = 120;
             $optionResult = $pearDB->query(
@@ -166,6 +160,41 @@ class CentreonSession
         }
 
         return $sessionUpdated;
+    }
+
+    /**
+     * Records the browser's last contact with the session: when, and from which address. Also records the page when
+     * given: a React page sends it with its keep-alive, a legacy page records it in its header on every load.
+     *
+     * @param CentreonDB $db
+     * @param string $sessionId
+     * @param string $ipAddress
+     * @param int|null $currentPage the topology page the browser is on
+     *
+     * @throws ConnectionException
+     */
+    public static function recordActivity(
+        CentreonDB $db,
+        string $sessionId,
+        string $ipAddress,
+        ?int $currentPage = null,
+    ): void {
+        $parameters = [
+            QueryParameter::int('lastReload', time()),
+            QueryParameter::string('ipAddress', $ipAddress),
+            QueryParameter::string('sessionId', $sessionId),
+        ];
+        $currentPageAssignment = '';
+        if ($currentPage !== null) {
+            $currentPageAssignment = ', `current_page` = :currentPage';
+            $parameters[] = QueryParameter::int('currentPage', $currentPage);
+        }
+
+        $db->executeStatement(
+            'UPDATE `session` SET `last_reload` = :lastReload, `ip_address` = :ipAddress' . $currentPageAssignment
+            . ' WHERE `session_id` = :sessionId',
+            QueryParameters::create($parameters)
+        );
     }
 
     /**

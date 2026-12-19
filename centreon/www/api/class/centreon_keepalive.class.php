@@ -45,10 +45,28 @@ class CentreonKeepalive extends CentreonWebService
     public function getKeepAlive(): void
     {
         $session = new CentreonSession();
-        if (! $session->updateSession($this->pearDB)) {
+        if (! $session->updateSession($this->pearDB, self::readCurrentPage($this->arguments))) {
             // return 401 if session is not updated (session expired)
             throw new RestUnauthorizedException(_('Session is expired'));
         }
+    }
+
+    /**
+     * The topology page of the React page the browser is on, which the React app sends with its keep-alive. Null when
+     * absent or invalid: the page last recorded is kept.
+     *
+     * @param array<array-key, mixed> $arguments
+     */
+    public static function readCurrentPage(array $arguments): ?int
+    {
+        // the bounds of the `session`.`current_page` column
+        $page = filter_var(
+            $arguments['page'] ?? null,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1, 'max_range' => 2_147_483_647]]
+        );
+
+        return $page === false ? null : $page;
     }
 
     /**
