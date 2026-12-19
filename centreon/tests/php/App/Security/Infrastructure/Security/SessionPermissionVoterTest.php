@@ -87,6 +87,7 @@ final class SessionPermissionVoterTest extends TestCase
     {
         $administrator = $this->credential();
         $administrator->assignRole(new Role('ROLE_SUPER_ADMIN'));
+
         $editor = $this->credential();
         $editor->grantPermission(new Permission(SessionPermissionEnum::CanReadAndWrite->value));
         $editor->assignRole(new Role('ROLE_CLOUD_ADMIN'));

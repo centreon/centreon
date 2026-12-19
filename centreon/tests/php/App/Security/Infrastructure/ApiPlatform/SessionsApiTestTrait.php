@@ -122,7 +122,7 @@ trait SessionsApiTestTrait
     }
 
     /**
-     * @return list<array<string, mixed>> the context of every notice
+     * @return list<array<array-key, mixed>> the context of every notice
      */
     private function notices(TestHandler $handler): array
     {

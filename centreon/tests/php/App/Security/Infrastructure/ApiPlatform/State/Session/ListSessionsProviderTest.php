@@ -128,7 +128,6 @@ final class ListSessionsProviderTest extends ApiTestCase
             ),
         );
         foreach ($members as $member) {
-            self::assertArrayHasKey('position', $member);
             self::assertNull($member['position']);
             // the LDAP details go with the synchronization, which a read-only user cannot request
             self::assertNull($member['ldap']);

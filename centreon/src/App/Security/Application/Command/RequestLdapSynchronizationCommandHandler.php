@@ -70,6 +70,7 @@ final readonly class RequestLdapSynchronizationCommandHandler
         $user->assertLdapSynchronizable();
 
         $this->users->requireLdapSynchronization($command->userId);
+
         // the data is read at login only: the user logs in again to get it
         return $this->sessions->deleteByUser($command->userId);
     }

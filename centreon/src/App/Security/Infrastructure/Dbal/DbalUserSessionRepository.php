@@ -116,6 +116,7 @@ final readonly class DbalUserSessionRepository extends DbalRepository implements
                 SQL,
             $parameters,
         );
+
         // the session row is what the legacy pages and the internal API check
         return (int) $this->connection->executeStatement('DELETE FROM `session` WHERE `user_id` = :userId', $parameters);
     }

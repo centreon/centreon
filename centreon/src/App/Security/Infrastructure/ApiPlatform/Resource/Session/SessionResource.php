@@ -96,7 +96,7 @@ final readonly class SessionResource
     /**
      * @param int $id the session row, never the session id: that one is a credential
      * @param ?string $ipAddress the address of the browser's last contact, a legacy page load or a keep-alive; null to
-     *                            a viewer who is not an administrator
+     *                           a viewer who is not an administrator
      * @param ?SessionPositionOutput $position the menu page the browser was last on; null when unknown, or to a viewer
      *                                         who is not an administrator
      * @param ?\DateTimeImmutable $lastRequest when the browser last contacted the server: a legacy page load or a

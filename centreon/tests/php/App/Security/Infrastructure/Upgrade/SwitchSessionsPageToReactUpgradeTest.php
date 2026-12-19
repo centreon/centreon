@@ -153,7 +153,7 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
         preg_match_all('/^INSERT INTO `topology` \(([^)]+)\) VALUES \((.+)\);$/m', $script, $inserts, \PREG_SET_ORDER);
         foreach ($inserts as [, $columns, $values]) {
             $row = array_combine(
-                array_map(static fn (string $column): string => trim($column, " `"), explode(',', $columns)),
+                array_map(static fn (string $column): string => trim($column, ' `'), explode(',', $columns)),
                 array_map(
                     static fn (?string $value): ?string => $value === null || mb_strtoupper(trim($value)) === 'NULL' ? null : trim($value),
                     str_getcsv($values, ',', "'", ''),

@@ -47,6 +47,7 @@ final readonly class SessionUser
         public ?\DateTimeImmutable $lastLdapSynchronization,
     ) {
     }
+
     /**
      * Only a user who logs in through LDAP has data to read again from the directory.
      *

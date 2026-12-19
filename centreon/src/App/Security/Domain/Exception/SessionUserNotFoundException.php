@@ -33,6 +33,6 @@ final class SessionUserNotFoundException extends AggregateNotFoundException
      */
     public function __construct(?UserId $userId)
     {
-        parent::__construct($userId === null ? [] : ['id' => [$userId->value]], 'User not found');
+        parent::__construct($userId instanceof UserId ? ['id' => [$userId->value]] : [], 'User not found');
     }
 }
