@@ -101,6 +101,17 @@ export default () => {
       ).toHaveAttribute('href', '/main.php?p=60301&o=w&contact_id=2');
     });
 
+    it('shows the user as plain text to a viewer who may not open the contact forms', async () => {
+      initialize({ allowedPages: [] });
+      await waitForRequest('@getSessions');
+
+      await screen.findByText('192.0.2.11');
+      expect(
+        within(rowOf('192.0.2.11')).getByText('directory-user')
+      ).toBeVisible();
+      expect(screen.queryByRole('link', { name: 'directory-user' })).toBeNull();
+    });
+
     it('shows a user name as text, never as markup', async () => {
       await initializeListing();
 

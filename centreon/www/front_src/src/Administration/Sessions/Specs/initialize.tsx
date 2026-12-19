@@ -10,6 +10,7 @@ import { createStore, Provider } from 'jotai';
 import { initReactI18next } from 'react-i18next';
 import { BrowserRouter as Router } from 'react-router';
 
+import navigationAtom from '../../../Navigation/navigationAtoms';
 import Sessions from '..';
 import {
   getLdapSynchronizationEndpoint,
@@ -19,6 +20,8 @@ import {
 import { adminUserId, getSessionsResponse, ldapUserId } from './utils';
 
 export interface InitializeProps {
+  // The menu pages the user browsing the page may open.
+  allowedPages?: Array<string>;
   // Whether the user browsing the page has the read-write access to it.
   canWrite?: boolean;
   // Whether the user browsing the page is an administrator.
@@ -33,12 +36,16 @@ export interface InitializeProps {
   viewerId?: number;
 }
 
+// Configuration > Users > Contacts / Users, the contact forms.
+export const contactsPage = '60301';
+
 // The API's own words.
 export const logoutRefusedMessage =
   'You are not allowed to disconnect this user';
 export const ldapDisabledMessage = 'LDAP authentication is disabled';
 
 const initialize = ({
+  allowedPages = [contactsPage],
   canWrite = false,
   isAdmin = true,
   listFails = false,
@@ -55,6 +62,16 @@ const initialize = ({
     isAdmin,
     locale: 'en_US',
     timezone: 'Europe/Paris'
+  });
+
+  store.set(navigationAtom, {
+    result: allowedPages.map((page) => ({
+      is_react: false,
+      label: page,
+      page,
+      url: `./main.php?p=${page}`
+    })),
+    status: true
   });
 
   interceptAPIRequest({
