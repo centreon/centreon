@@ -28,6 +28,8 @@ interface Props {
    */
   isPageSelection: boolean;
   metrics: Array<PerformanceMetric>;
+  /** Said under the header, such as how many metrics of the service the view leaves out. */
+  notice?: string;
   /** "Back"; also called once `metrics` is empty, as when the page's selection is all deselected. */
   onBack: () => void;
   title: string;
@@ -42,6 +44,7 @@ const TrendsView = ({
   display,
   isPageSelection,
   metrics,
+  notice,
   onBack,
   title
 }: Props): ReactElement => {
@@ -76,6 +79,11 @@ const TrendsView = ({
         </div>
         {actions}
       </header>
+      {notice && (
+        <Typography color="text.secondary" variant="caption">
+          {notice}
+        </Typography>
+      )}
       {hasDropped && !isEveryMetricGone && (
         <Alert className="py-0" severity="info">
           {t(labelGraphMetricsLeftOut)}

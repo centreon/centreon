@@ -179,3 +179,5 @@ export const labelUnreadableAnswer =
   'The server could not be reached, or its answer could not be read';
 export const labelGraphMetricsMayBeCut =
   'This host has more metrics than are listed: this service may have more than the {{count}} drawn';
+export const labelCsvExportCut =
+  'This service has more metrics than the graph draws: the export holds only those drawn';

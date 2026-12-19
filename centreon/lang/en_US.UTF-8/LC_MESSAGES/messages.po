@@ -222,6 +222,10 @@ msgstr ""
 msgid "This host has more metrics than are listed: this service may have more than the {{count}} drawn"
 msgstr ""
 
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "This service has more metrics than the graph draws: the export holds only those drawn"
+msgstr ""
+
 #: centreon/www/front_src/src/Dashboards/SingleInstancePage/Dashboard/translatedLabels.ts
 msgid "You cannot edit this dashboard: the widget was not added"
 msgstr ""

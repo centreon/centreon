@@ -35,6 +35,7 @@ import {
 } from '../../Specs/utils';
 import {
   labelBack,
+  labelCsvExportCut,
   labelCsvExportFailed,
   labelExportToCsv,
   labelGraphMetricsCut,
@@ -116,6 +117,16 @@ const cardNames = (): Array<string | null> =>
       within(card).getByRole('button', { name: /^Analyze the trends of/ })
         .textContent
   );
+
+/** A service with more metrics than a graph draws. */
+const crowded: Service = {
+  metrics: Array.from(
+    { length: maxSelectedMetrics + 4 },
+    (_, index) => `m${index}`
+  ),
+  name: 'Crowded',
+  performanceServiceId: 400
+};
 
 /** The services of another host named as the host of the tests. */
 const homonymServices: Array<Service> = [
@@ -364,14 +375,6 @@ describe('Host graphs', () => {
     });
 
     it('says when a service has more metrics than a graph draws', async () => {
-      const crowded: Service = {
-        metrics: Array.from(
-          { length: maxSelectedMetrics + 4 },
-          (_, index) => `m${index}`
-        ),
-        name: 'Crowded',
-        performanceServiceId: 400
-      };
       initialize({ search: `?host_id=${hostId}`, services: [crowded] });
 
       expect(
@@ -1067,6 +1070,46 @@ describe('Host graphs', () => {
       });
     });
 
+    it.each([
+      [
+        'more metrics than a graph draws',
+        [crowded],
+        crowded.name,
+        interpolate(labelGraphMetricsCut, {
+          count: maxSelectedMetrics,
+          total: maxSelectedMetrics + 4
+        })
+      ],
+      [
+        'metrics past the cut of the host',
+        splitServices,
+        splitServices[66].name,
+        interpolate(labelGraphMetricsMayBeCut, { count: 20 })
+      ]
+    ])(
+      'says in the trends of a service with %s that some are left out',
+      async (_case, services, name, notice) => {
+        initialize({
+          search: `?host_id=${hostId}&service=${encodeURIComponent(name)}`,
+          services
+        });
+
+        expect(
+          await screen.findByRole(
+            'heading',
+            { name: trendsTitleOf(name) },
+            chartTimeout
+          )
+        ).toBeVisible();
+        // the card says it too, hidden under the trends view
+        expect(
+          screen
+            .getAllByText(notice)
+            .filter((element) => element.checkVisibility())
+        ).toHaveLength(1);
+      }
+    );
+
     it('draws the trends of a graph without a metric no longer available, and says so', async () => {
       const [user, system] = metricIdsOf(listedServices[0]);
       initialize({
@@ -1680,6 +1723,27 @@ describe('Host graphs', () => {
       await waitFor(() => {
         expect(exportButtonOf(card)).toBeEnabled();
       }, chartTimeout);
+    });
+
+    it('warns that the export of a graph leaving metrics out holds only those drawn', async () => {
+      const files = spyOnDownloads();
+      initialize({
+        search: `?host_id=${hostId}&${range}`,
+        services: splitServices
+      });
+      await waitFor(() => {
+        expect(graphCards()).toHaveLength(67);
+      }, chartTimeout);
+      const card = graphCard(splitServices[66].name);
+      card.scrollIntoView();
+      await waitFor(() => {
+        expect(exportButtonOf(card)).toBeEnabled();
+      }, chartTimeout);
+
+      await userEvent.click(exportButtonOf(card));
+
+      expect(await screen.findByText(labelCsvExportCut)).toBeVisible();
+      expect(files).toHaveLength(1);
     });
 
     it('gives the export button of each graph an id of its own', async () => {

@@ -11,6 +11,7 @@ import type { GraphDisplay } from '../Display/models';
 import { toHostLabel } from '../models';
 import type { Period } from '../period';
 import {
+  labelCsvExportCut,
   labelCsvExportFailed,
   labelExportToCsv,
   labelMetaServices,
@@ -47,7 +48,7 @@ const HostGraphCard = ({
   scrollRoot
 }: Props): ReactElement => {
   const { t } = useTranslation();
-  const { showErrorMessage } = useSnackbar();
+  const { showErrorMessage, showWarningMessage } = useSnackbar();
   const titleId = useId();
   const [element, setElement] = useState<HTMLElement | null>(null);
   const isInView = useIsInView({ element, root: scrollRoot });
@@ -78,6 +79,9 @@ const HostGraphCard = ({
         }),
         type: 'text/csv;charset=utf-8'
       });
+      if (cutNotice) {
+        showWarningMessage(t(labelCsvExportCut));
+      }
     } catch (error) {
       // biome-ignore lint/suspicious/noConsole: logged for whoever reports the failure
       console.error(error);

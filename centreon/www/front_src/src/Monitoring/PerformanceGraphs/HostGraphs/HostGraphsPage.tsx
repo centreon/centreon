@@ -35,6 +35,7 @@ import HostGraphsLoading from './HostGraphsLoading';
 import HostGraphsMessage from './HostGraphsMessage';
 import HostGraphsView from './HostGraphsView';
 import { findGraph, type HostGraph } from './models';
+import useCutNotice from './useCutNotice';
 import useHostGraphs from './useHostGraphs';
 import useHostGraphsLink from './useHostGraphsLink';
 
@@ -73,6 +74,7 @@ const HostGraphsPage = (): ReactElement => {
     : undefined;
   const isAmbiguous = uniq(graphs.map(({ hostId }) => hostId)).length > 1;
   const trendsGraph = findGraph({ graphs, serviceName: link.serviceName });
+  const trendsNotice = useCutNotice(trendsGraph);
   // one warning covers a hidden service and a missing one, so as not to tell them apart
   const isServiceUnknown =
     link.serviceName !== null && !isLoading && !error && !trendsGraph;
@@ -152,6 +154,7 @@ const HostGraphsPage = (): ReactElement => {
             isPageSelection={false}
             key={trendsGraph.performanceServiceId}
             metrics={trendsGraph.metrics}
+            notice={trendsNotice}
             onBack={closeTrends}
             title={`${hostLabel} · ${trendsGraph.serviceName}`}
           />
