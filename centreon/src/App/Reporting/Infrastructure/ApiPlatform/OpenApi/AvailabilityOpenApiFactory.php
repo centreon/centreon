@@ -44,7 +44,6 @@ use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 final readonly class AvailabilityOpenApiFactory implements OpenApiFactoryInterface
 {
     public const TAG = 'Availability reporting';
-
     private const PATH_PREFIX = '/reporting/availability/';
     private const MEMBER_LISTING_SUFFIXES = ['/hosts', '/services'];
     private const PATH_PARAMETERS = [
@@ -84,6 +83,9 @@ final readonly class AvailabilityOpenApiFactory implements OpenApiFactoryInterfa
             $paths->addPath($path, $pathItem->withGet($operation->withParameters($parameters)));
         }
 
+        /** @var list<Tag> $tags */
+        $tags = $openApi->getTags();
+
         return $openApi->withTags(array_map(
             static fn (Tag $tag): Tag => $tag->getName() === self::TAG
                 ? $tag->withDescription(
@@ -92,7 +94,7 @@ final readonly class AvailabilityOpenApiFactory implements OpenApiFactoryInterfa
                     . 'their access only; a group counts the members they may see only.',
                 )
                 : $tag,
-            $openApi->getTags(),
+            $tags,
         ));
     }
 
