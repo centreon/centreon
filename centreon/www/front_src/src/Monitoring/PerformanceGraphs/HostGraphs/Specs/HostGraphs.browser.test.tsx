@@ -229,6 +229,19 @@ const waitForGraphsDrawn = async (count: number): Promise<void> => {
   }, chartTimeout);
 };
 
+/** The scroll position of the element once it has not moved for a while. */
+const waitForScrollSettled = async (element: HTMLElement): Promise<number> => {
+  let previous = Number.NaN;
+  while (element.scrollTop !== previous) {
+    previous = element.scrollTop;
+    await new Promise((resolve) => {
+      window.setTimeout(resolve, 200);
+    });
+  }
+
+  return previous;
+};
+
 /** The element the graphs scroll in. */
 const scrollContainerOf = (element: HTMLElement): HTMLElement => {
   let current = element.parentElement;
@@ -744,7 +757,8 @@ describe('Host graphs', () => {
           ).getByText(lower.name)
         ).toBeInTheDocument();
       }, chartTimeout);
-      const scrollTop = container.scrollTop;
+      // the graphs around grow as their status bars come, and the browser keeps the view in place: wait for it to stop
+      const scrollTop = await waitForScrollSettled(container);
       expect(scrollTop).toBeGreaterThan(0);
       // the requests of the page, apart from those of the trends, which are over other periods
       const period = store.get(periodAtom);
@@ -769,13 +783,13 @@ describe('Host graphs', () => {
       await waitFor(() => {
         expect(lowerCard).toBeVisible();
       });
-      expect(container.scrollTop).toBe(scrollTop);
+      expect(container.scrollTop, 'restored on Back').toBe(scrollTop);
       // time for a graph that would draw again to ask for its series
       await new Promise((resolve) => {
         window.setTimeout(resolve, 500);
       });
       expect(pageRequests()).toBe(requestsBefore);
-      expect(container.scrollTop).toBe(scrollTop);
+      expect(container.scrollTop, 'kept after Back').toBe(scrollTop);
     });
 
     it('opens the trends of a graph from a click on its chart, a slip of the pointer included', async () => {
