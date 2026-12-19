@@ -22,3 +22,5 @@ export const labelSessionsLoadFailed = 'The sessions could not be loaded';
 export const labelCannotLogOutYourself = 'You cannot log yourself out';
 export const labelCannotSynchronizeYourself =
   'You cannot request your own LDAP synchronization';
+export const labelLogoutConfirmation =
+  '{{name}} will be logged out of every browser, and will have to log in again.';

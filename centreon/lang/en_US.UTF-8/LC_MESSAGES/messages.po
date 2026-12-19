@@ -20452,3 +20452,7 @@ msgstr ""
 #: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
 msgid "You cannot request your own LDAP synchronization"
 msgstr ""
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "{{name}} will be logged out of every browser, and will have to log in again."
+msgstr ""

@@ -22,7 +22,7 @@ import initialize, {
   listWithoutLdapUser,
   logoutRefusedMessage
 } from './initialize';
-import { ldapUserId, rowOf } from './utils';
+import { ldapUserId, rowOf, xssName } from './utils';
 
 const initializeListing = async (
   props: InitializeProps = {}
@@ -45,6 +45,14 @@ const expectRefusal = async (
   expect(button).toBeDisabled();
   await userEvent.hover(button.parentElement as HTMLElement);
   expect(await screen.findByRole('tooltip')).toHaveTextContent(reason);
+};
+
+const openLogoutDialog = async (ipAddress: string): Promise<HTMLElement> => {
+  await userEvent.click(
+    within(rowOf(ipAddress)).getByRole('button', { name: labelDisconnectUser })
+  );
+
+  return screen.findByRole('dialog');
 };
 
 const openLdapDialog = async (): Promise<HTMLElement> => {
@@ -131,13 +139,52 @@ export default () => {
       ).toBeEnabled();
     });
 
-    it('logs the user out of every browser at once, then lists the sessions again', async () => {
+    it('asks for confirmation, naming the user, before logging them out', async () => {
       await initializeListing();
 
+      const dialog = await openLogoutDialog('192.0.2.12');
+
+      expect(
+        within(dialog).getByText(
+          'directory-user will be logged out of every browser, and will have to log in again.'
+        )
+      ).toBeVisible();
+      expect(getRequestCalls('@logoutUser')).toHaveLength(0);
+    });
+
+    it('names a user as text in the confirmation, never as markup', async () => {
+      await initializeListing();
+
+      const dialog = await openLogoutDialog('2001:db8::13');
+
+      expect(
+        within(dialog).getByText(
+          `${xssName} will be logged out of every browser, and will have to log in again.`
+        )
+      ).toBeVisible();
+      expect(document.querySelector('img[src="x"]')).toBeNull();
+    });
+
+    it('logs nobody out when the confirmation is cancelled', async () => {
+      await initializeListing();
+
+      const dialog = await openLogoutDialog('192.0.2.12');
       await userEvent.click(
-        within(rowOf('192.0.2.12')).getByRole('button', {
-          name: labelDisconnectUser
-        })
+        within(dialog).getByRole('button', { name: labelCancel })
+      );
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+      expect(getRequestCalls('@logoutUser')).toHaveLength(0);
+    });
+
+    it('logs the user out of every browser once confirmed, then lists the sessions again', async () => {
+      await initializeListing();
+
+      const dialog = await openLogoutDialog('192.0.2.12');
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelConfirm })
       );
 
       const { request } = await waitForRequest('@logoutUser');
@@ -147,22 +194,24 @@ export default () => {
       );
       expect(await screen.findByText(labelUserDisconnected)).toBeVisible();
       await waitForRequest('@getSessions');
-      expect(screen.queryByRole('dialog')).toBeNull();
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
     });
 
-    it('tells why a logout is refused', async () => {
+    it('keeps the confirmation open and tells why a logout is refused', async () => {
       const consoleError = silenceRefusals();
       await initializeListing({ logoutRefused: true });
 
+      const dialog = await openLogoutDialog('2001:db8::13');
       await userEvent.click(
-        within(rowOf('2001:db8::13')).getByRole('button', {
-          name: labelDisconnectUser
-        })
+        within(dialog).getByRole('button', { name: labelConfirm })
       );
 
       await waitForRequest('@logoutUser');
       expect(await screen.findByText(logoutRefusedMessage)).toBeVisible();
       expect(screen.queryByText(labelUserDisconnected)).toBeNull();
+      expect(screen.getByRole('dialog')).toBeVisible();
       expect(consoleError).toHaveBeenCalled();
     });
 

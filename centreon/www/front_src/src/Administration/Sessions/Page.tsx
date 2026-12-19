@@ -8,6 +8,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import LdapSynchronizationDialog from './Dialogs/LdapSynchronizationDialog';
+import LogoutDialog from './Dialogs/LogoutDialog';
 import { useSessions } from './hooks/useSessions';
 import Listing from './Listing/Listing';
 import LoadFailure from './Listing/LoadFailure';
@@ -56,6 +57,7 @@ const Page = (): ReactElement => {
         <DataTable variant="listing">{renderBody()}</DataTable>
       </PageLayout.Body>
       <LdapSynchronizationDialog />
+      <LogoutDialog />
     </PageLayout>
   );
 };
