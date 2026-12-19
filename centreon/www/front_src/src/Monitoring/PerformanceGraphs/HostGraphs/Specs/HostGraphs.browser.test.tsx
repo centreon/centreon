@@ -608,6 +608,28 @@ describe('Host graphs', () => {
       expect(window.history.length).toBe(lengthBefore + 1);
     });
 
+    it('does not open the trends from the axes of a graph, nor from the error shown in place of one', async () => {
+      initialize({
+        failingMetricIds: metricIdsOf(listedServices[1]),
+        search: `?host_id=${hostId}`
+      });
+      const disk = await screen.findByRole('article', { name: 'Disk /' });
+      await within(disk).findByText(seriesFailureMessage, {}, chartTimeout);
+      await waitForGraphsDrawn(listedServices.length - 1);
+      // the icon of the alert, and the time axis visx draws: svg, with no role
+      const errorIcon = disk.querySelector('.MuiAlert-icon svg') as SVGElement;
+      const axisTick = graphCard('Cpu').querySelector(
+        '.visx-axis-bottom text'
+      ) as SVGElement;
+
+      await userEvent.click(errorIcon);
+      await userEvent.click(within(disk).getByText(seriesFailureMessage));
+      await userEvent.click(axisTick);
+
+      expect(searchParameter('service')).toBeNull();
+      expect(screen.queryByRole('heading', { name: /^Trends/ })).toBeNull();
+    });
+
     it('opens on the trends of the graph the link names, and Back stays on the host', async () => {
       initialize({ search: `?host=${hostName}&service=cpu` });
 

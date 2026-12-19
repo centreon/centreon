@@ -23,6 +23,9 @@ import type { HostGraphData } from './useHostGraphData';
 /** Pixels the pointer may move between press and release and still click: LineChart would zoom on any move. */
 const clickTolerance = 4;
 
+/** The overlay LineChart (@centreon/ui) draws over its plot to zoom and show the tooltip: the part a click opens from. */
+const plotSelector = '[data-testid="graph-interaction-zone"]';
+
 interface Props {
   /** The series of the graph, which its card fetches. */
   chart: HostGraphData;
@@ -70,12 +73,14 @@ const HostGraphChart = ({
     }
   };
 
-  // the chart's own drawing only: its legend is HTML, the status bar is outside
+  // the plot of a chart drawn only: not its axes or legend, nor the error shown in its place
   const click = ({ target }: MouseEvent): void => {
     if (
       !hasDraggedRef.current &&
+      !error &&
+      chartData &&
       target instanceof Element &&
-      target.closest('svg')
+      target.closest(plotSelector)
     ) {
       onOpenTrends();
     }
