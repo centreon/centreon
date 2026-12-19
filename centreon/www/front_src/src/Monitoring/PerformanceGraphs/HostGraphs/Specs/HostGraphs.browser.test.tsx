@@ -1000,6 +1000,10 @@ describe('Host graphs', () => {
       ]);
       const [blob] = createObjectURL.mock.calls[0] as [Blob];
       expect(blob.type).toBe('text/csv;charset=utf-8');
+      // a UTF-8 byte order mark first, which Blob.text() reads past
+      expect([...new Uint8Array(await blob.arrayBuffer()).slice(0, 3)]).toEqual(
+        [0xef, 0xbb, 0xbf]
+      );
       // the fixture's values: (index × metric id) mod 97, over one point an hour
       expect(await blob.text()).toBe(
         [

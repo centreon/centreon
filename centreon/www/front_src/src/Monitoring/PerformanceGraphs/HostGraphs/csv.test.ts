@@ -1,6 +1,12 @@
 import type { LineChartData } from '@centreon/ui';
 
-import { toCsv, toCsvFileName, toNumberCell, toTextCell } from './csv';
+import {
+  byteOrderMark,
+  toCsv,
+  toCsvFileName,
+  toNumberCell,
+  toTextCell
+} from './csv';
 
 const series = ({
   data,
@@ -84,12 +90,12 @@ describe('toCsv', () => {
     );
 
     expect(csv).toBe(
-      [
+      `${byteOrderMark}${[
         "Time;traffic_in (b/s);'=out",
         '2026-12-10T08:00:00.000Z;1.5;-2',
         '2026-12-10T08:00:00.000Z;;3000',
         ''
-      ].join('\r\n')
+      ].join('\r\n')}`
     );
   });
 
@@ -102,19 +108,31 @@ describe('toCsv', () => {
         )
       )
     ).toBe(
-      [
+      `${byteOrderMark}${[
         'Time;rta (ms)',
         '2026-12-10T08:00:00.000Z;1',
         '2026-12-10T10:00:00.000Z;3',
         ''
-      ].join('\r\n')
+      ].join('\r\n')}`
     );
+  });
+
+  it('starts with a UTF-8 byte order mark, for Excel to read accented names and units', () => {
+    const csv = toCsv(
+      chart([series({ data: [], legend: 'température', unit: '°C' })], [])
+    );
+
+    expect(csv.charCodeAt(0)).toBe(0xfeff);
+    expect([...new TextEncoder().encode(csv).slice(0, 3)]).toEqual([
+      0xef, 0xbb, 0xbf
+    ]);
+    expect(csv.slice(1)).toBe('Time;température (°C)\r\n');
   });
 
   it('writes the header alone when there is no time', () => {
     expect(
       toCsv(chart([series({ data: [], legend: 'rta', unit: 'ms' })], []))
-    ).toBe('Time;rta (ms)\r\n');
+    ).toBe(`${byteOrderMark}Time;rta (ms)\r\n`);
   });
 });
 

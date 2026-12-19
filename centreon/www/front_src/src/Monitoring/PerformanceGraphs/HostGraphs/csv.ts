@@ -1,11 +1,13 @@
 /**
  * The CSV export of a chart, built from the series it draws: `;`-separated as the legacy Centreon exports, quoted as
- * RFC 4180 says, one row per time.
+ * RFC 4180 says, one row per time, after a UTF-8 byte order mark.
  */
 import type { LineChartData } from '@centreon/ui';
 
 const separator = ';';
 const lineBreak = '\r\n';
+/** Without it, Excel reads the file in the legacy code page of the system: "°C" or accented names come out garbled. */
+export const byteOrderMark = '\uFEFF';
 
 /**
  * What a spreadsheet may read as the start of a formula: at the start of the cell, or after a "," or ";" it may split
@@ -37,7 +39,7 @@ const toColumnName = ({
 }): string => (unit ? `${legend} (${unit})` : legend);
 
 /**
- * "Time", then one column per series in the order of the chart; one row per time, in ISO 8601 UTC, written as is since
+ * The byte order mark, "Time", then one column per series in the order of the chart; one row per time, in ISO 8601 UTC, written as is since
  * it holds no formula start. A time that cannot be read leaves its row out rather than failing the export.
  */
 export const toCsv = ({ metrics, times }: LineChartData): string => {
@@ -55,7 +57,7 @@ export const toCsv = ({ metrics, times }: LineChartData): string => {
         ];
   });
 
-  return `${[header, ...rows].map((row) => row.join(separator)).join(lineBreak)}${lineBreak}`;
+  return `${byteOrderMark}${[header, ...rows].map((row) => row.join(separator)).join(lineBreak)}${lineBreak}`;
 };
 
 /** Letters and digits of any script, dots and dashes; anything else becomes a dash. */
