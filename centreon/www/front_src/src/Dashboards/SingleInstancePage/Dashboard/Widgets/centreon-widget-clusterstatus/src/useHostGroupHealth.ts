@@ -11,6 +11,7 @@ import type { HostGroupHealth, PanelOptions } from './models';
 interface UseHostGroupHealthProps {
   globalRefreshInterval: GlobalRefreshInterval;
   hostGroupIds: Array<number>;
+  ignoreHandledProblems: boolean;
   isEnabled: boolean;
   panelOptions: PanelOptions;
   refreshCount: number;
@@ -20,11 +21,13 @@ interface UseHostGroupHealthProps {
 interface UseHostGroupHealthState {
   hasError: boolean;
   hostGroups?: Array<HostGroupHealth>;
+  isLoading: boolean;
 }
 
 export const useHostGroupHealth = ({
   globalRefreshInterval,
   hostGroupIds,
+  ignoreHandledProblems,
   isEnabled,
   panelOptions,
   refreshCount,
@@ -36,14 +39,16 @@ export const useHostGroupHealth = ({
     refreshIntervalCustom: panelOptions.refreshIntervalCustom
   });
 
-  const { data, error } = useFetchQuery<Array<HostGroupHealth>>({
+  const { data, error, isLoading } = useFetchQuery<Array<HostGroupHealth>>({
     baseEndpoint: hostGroupHealthBaseEndpoint,
     decoder: hostGroupHealthListDecoder,
-    getEndpoint: () => buildHostGroupHealthEndpoint({ hostGroupIds }),
+    getEndpoint: () =>
+      buildHostGroupHealthEndpoint({ hostGroupIds, ignoreHandledProblems }),
     getQueryKey: () => [
       widgetPrefixQuery,
       'clusterstatus',
       hostGroupIds,
+      ignoreHandledProblems,
       refreshCount
     ],
     queryOptions: {
@@ -56,6 +61,7 @@ export const useHostGroupHealth = ({
 
   return {
     hasError: error !== null,
-    hostGroups: data
+    hostGroups: data,
+    isLoading
   };
 };

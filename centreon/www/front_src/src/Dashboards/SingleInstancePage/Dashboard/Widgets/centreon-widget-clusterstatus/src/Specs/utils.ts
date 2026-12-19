@@ -36,10 +36,11 @@ const services = (
 };
 
 // Linux: web-01 down, db-01 with 1 critical service out of 40, app-01 with a
-// critical acknowledged, web-02 ok; two more hosts the limit left out.
+// critical acknowledged, web-02 ok; two more hosts the limit left out, ok.
 export const linuxGroup = {
   '@id': '/api/monitoring/host_groups/3/health',
   '@type': 'HostGroupHealth',
+  host_counts: { critical: 2, ok: 4, pending: 0, unknown: 0, warning: 0 },
   hosts: [
     {
       id: 11,
@@ -100,6 +101,7 @@ export const linuxGroup = {
 export const emptyGroup = {
   '@id': '/api/monitoring/host_groups/5/health',
   '@type': 'HostGroupHealth',
+  host_counts: { critical: 0, ok: 0, pending: 0, unknown: 0, warning: 0 },
   hosts: [],
   id: 5,
   name: 'Empty',

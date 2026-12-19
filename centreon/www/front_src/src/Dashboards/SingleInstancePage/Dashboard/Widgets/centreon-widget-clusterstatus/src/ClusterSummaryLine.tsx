@@ -11,7 +11,6 @@ import {
   labelStatusCount
 } from './translatedLabels';
 
-// The order of the statuses in the line, healthy first.
 const severities: Array<Severity> = [
   'ok',
   'warning',

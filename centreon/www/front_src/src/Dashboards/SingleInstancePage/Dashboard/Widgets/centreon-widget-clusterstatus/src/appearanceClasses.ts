@@ -62,6 +62,6 @@ export const clusterStateDotClasses: Record<ClusterState, string> = {
   healthy: 'bg-status-background-success'
 };
 
-// Many squares fit better at 20 px than at 24 px.
+// 20 px rather than 24 px once there are many hosts, to keep more in view.
 export const getSquareSize = (hostCount: number): string =>
   hostCount > 300 ? 'size-5' : 'size-6';

@@ -11,7 +11,6 @@ interface Props {
   isFromPreview?: boolean;
 }
 
-// The hosts the limit left out, in Resources Status.
 const MoreHostsLink = ({
   count,
   hostGroup,

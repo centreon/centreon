@@ -4,6 +4,7 @@ import type {
   ClusterState,
   ClusterSummary,
   HostAppearance,
+  HostGroupHealth,
   HostHealth,
   Intensity,
   ProblemCount,
@@ -160,9 +161,7 @@ export const sortHosts = ({
 interface GetClusterSummaryProps {
   criticalThreshold?: number;
   degradedThreshold?: number;
-  hosts: Array<HostHealth>;
-  ignoreHandledProblems: boolean;
-  totalHosts: number;
+  hostGroup: HostGroupHealth;
 }
 
 const toPercentage = clamp(0, 100);
@@ -170,8 +169,7 @@ const toPercentage = clamp(0, 100);
 // The state of a cluster from the share of its hosts in problem: critical
 // above the critical threshold, degraded above the degraded one, healthy
 // otherwise. The thresholds are percentages; given in the wrong order, the
-// lower one is the degraded threshold. The hosts the limit left out are the
-// healthiest, and count as not in problem.
+// lower one is the degraded threshold.
 export const getClusterState = ({
   problemHosts,
   totalHosts,
@@ -200,36 +198,24 @@ export const getClusterState = ({
   return share > degraded ? 'degraded' : 'healthy';
 };
 
+// From the counts the API makes over every visible host of the group, the
+// hosts the limit leaves out included.
 export const getClusterSummary = ({
-  hosts,
-  totalHosts,
-  ignoreHandledProblems,
+  hostGroup,
   degradedThreshold,
   criticalThreshold
 }: GetClusterSummaryProps): ClusterSummary => {
-  const counts: Record<Severity, number> = {
-    critical: 0,
-    ok: 0,
-    pending: 0,
-    unknown: 0,
-    warning: 0
-  };
-
-  hosts.forEach((host) => {
-    counts[getHostAppearance({ host, ignoreHandledProblems }).severity] += 1;
-  });
-
-  const problemHosts = counts.critical + counts.warning + counts.unknown;
+  const counts = hostGroup.hostCounts;
 
   return {
     counts,
-    notShown: Math.max(totalHosts - hosts.length, 0),
+    notShown: Math.max(hostGroup.totalHosts - hostGroup.hosts.length, 0),
     state: getClusterState({
       criticalThreshold,
       degradedThreshold,
-      problemHosts,
-      totalHosts
+      problemHosts: counts.critical + counts.warning + counts.unknown,
+      totalHosts: hostGroup.totalHosts
     }),
-    total: totalHosts
+    total: hostGroup.totalHosts
   };
 };

@@ -42,11 +42,10 @@ export interface HostHealth {
 }
 
 export interface HostGroupHealth {
-  // The hosts listed, the most severe first, up to the host limit.
+  hostCounts: Record<Severity, number>;
   hosts: Array<HostHealth>;
   id: number;
   name: string;
-  // The hosts of the group the user may see, listed or not.
   totalHosts: number;
 }
 
@@ -72,7 +71,6 @@ export type ClusterState = 'healthy' | 'degraded' | 'critical' | 'empty';
 
 export interface ClusterSummary {
   counts: Record<Severity, number>;
-  // The visible hosts the host limit left out.
   notShown: number;
   state: ClusterState;
   total: number;

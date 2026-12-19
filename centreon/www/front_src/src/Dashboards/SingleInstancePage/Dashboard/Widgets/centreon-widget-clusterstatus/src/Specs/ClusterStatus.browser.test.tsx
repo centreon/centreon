@@ -52,6 +52,9 @@ describe('Cluster status widget', () => {
         '3',
         '5'
       ]);
+      expect(request.url.searchParams.get('ignore_handled_problems')).toBe(
+        'true'
+      );
       expect(await findCluster('Linux')).toBeVisible();
     });
 
@@ -81,7 +84,8 @@ describe('Cluster status widget', () => {
       // 2 hosts in problem (web-01 down, db-01 critical) out of 6: 33 %
       expect(within(linux).getByText('Degraded')).toBeVisible();
       expect(within(linux).getByText('Hosts: 6')).toBeVisible();
-      expect(within(linux).getByText('OK: 2')).toBeVisible();
+      // the counts of the API cover the hosts the limit left out
+      expect(within(linux).getByText('OK: 4')).toBeVisible();
       expect(within(linux).getByText('Critical: 2')).toBeVisible();
       expect(within(linux).getByText('Not shown: 2')).toBeVisible();
 
@@ -124,6 +128,40 @@ describe('Cluster status widget', () => {
         await screen.findByText('Host groups not available to you: 1')
       ).toBeVisible();
       expect(screen.queryByText(/Hidden group/)).not.toBeInTheDocument();
+    });
+
+    it('displays the first 20 selected host groups only, and says so', async () => {
+      const groups = Array.from({ length: 21 }, (_, index) => ({
+        id: index + 1,
+        name: `Group ${index + 1}`
+      }));
+      initialize({ resources: selectedHostGroups(groups) });
+
+      const { request } = await waitForRequest('@getHostGroupHealth');
+
+      expect(request.url.searchParams.getAll('host_group_id[]')).toEqual(
+        groups.slice(0, 20).map(({ id }) => String(id))
+      );
+      expect(
+        await screen.findByText(
+          'Only the first 20 selected host groups are displayed.'
+        )
+      ).toBeVisible();
+    });
+
+    it('ignores a host group no longer selected', async () => {
+      initialize({
+        resources: selectedHostGroups([{ id: 3, name: 'Linux' }]),
+        response: healthResponse([emptyGroup, linuxGroup])
+      });
+
+      expect(await findCluster('Linux')).toBeVisible();
+      expect(
+        screen.queryByRole('region', { name: 'Empty' })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(/Host groups not available/)
+      ).not.toBeInTheDocument();
     });
 
     it('tells when none of the selected host groups is available', async () => {
@@ -183,7 +221,26 @@ describe('Cluster status widget', () => {
     });
 
     it('counts the handled problems when the option says so', async () => {
-      initialize({ panelOptions: { ignoreHandledProblems: false } });
+      initialize({
+        panelOptions: { ignoreHandledProblems: false },
+        response: healthResponse([
+          {
+            ...linuxGroup,
+            host_counts: {
+              critical: 3,
+              ok: 3,
+              pending: 0,
+              unknown: 0,
+              warning: 0
+            }
+          }
+        ])
+      });
+
+      const { request } = await waitForRequest('@getHostGroupHealth');
+      expect(request.url.searchParams.get('ignore_handled_problems')).toBe(
+        'false'
+      );
 
       const linux = await findCluster('Linux');
 

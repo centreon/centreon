@@ -36,14 +36,8 @@ const Cluster = ({
 
   const summary = useMemo(
     () =>
-      getClusterSummary({
-        criticalThreshold,
-        degradedThreshold,
-        hosts: hostGroup.hosts,
-        ignoreHandledProblems,
-        totalHosts: hostGroup.totalHosts
-      }),
-    [hostGroup, ignoreHandledProblems, degradedThreshold, criticalThreshold]
+      getClusterSummary({ criticalThreshold, degradedThreshold, hostGroup }),
+    [hostGroup, degradedThreshold, criticalThreshold]
   );
 
   const hosts = useMemo(

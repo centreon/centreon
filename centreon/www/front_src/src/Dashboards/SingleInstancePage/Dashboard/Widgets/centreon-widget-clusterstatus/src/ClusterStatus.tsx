@@ -38,9 +38,16 @@ const ClusterStatus = ({
   const selectedHostGroupIds = getSelectedHostGroupIds(panelData.resources);
   const hostGroupIds = selectedHostGroupIds.slice(0, maxHostGroups);
 
-  const { hostGroups, hasError } = useHostGroupHealth({
+  const ignoreHandledProblems = panelOptions.ignoreHandledProblems ?? true;
+
+  const {
+    hostGroups: fetchedHostGroups,
+    hasError,
+    isLoading
+  } = useHostGroupHealth({
     globalRefreshInterval,
     hostGroupIds,
+    ignoreHandledProblems,
     isEnabled: !isOnPublicPage && (isInViewport ?? true),
     panelOptions,
     refreshCount,
@@ -51,6 +58,11 @@ const ClusterStatus = ({
     return <NoResourcesFound label={labelNotAvailableOnPublicPage} />;
   }
 
+  // The data of a previous selection stays until the new one is read.
+  const hostGroups = fetchedHostGroups?.filter(({ id }) =>
+    hostGroupIds.includes(id)
+  );
+
   if (isNil(hostGroups)) {
     return hasError ? (
       <NoResourcesFound label={labelClusterStatusError} />
@@ -60,11 +72,15 @@ const ClusterStatus = ({
   }
 
   if (hostGroups.length === 0) {
-    return <NoResourcesFound label={labelNoHostGroupAvailable} />;
+    return isLoading ? (
+      <LoadingSkeleton />
+    ) : (
+      <NoResourcesFound label={labelNoHostGroupAvailable} />
+    );
   }
 
   // Never which ones: their names would tell what the user may not see.
-  const unavailableCount = hostGroupIds.length - hostGroups.length;
+  const unavailableCount = Math.max(hostGroupIds.length - hostGroups.length, 0);
   const squareSizeClassName = getSquareSize(
     hostGroups.reduce((count, { hosts }) => count + hosts.length, 0)
   );
@@ -81,7 +97,7 @@ const ClusterStatus = ({
           criticalThreshold={panelOptions.criticalThreshold}
           degradedThreshold={panelOptions.degradedThreshold}
           hostGroup={hostGroup}
-          ignoreHandledProblems={panelOptions.ignoreHandledProblems ?? true}
+          ignoreHandledProblems={ignoreHandledProblems}
           isFromPreview={isFromPreview}
           key={hostGroup.id}
           sortBy={panelOptions.sortBy ?? 'severity'}

@@ -7,7 +7,8 @@ import type {
   ProblemCount,
   ProblemStatus,
   ServiceCounts,
-  ServiceProblem
+  ServiceProblem,
+  Severity
 } from '../models';
 
 const problemCountDecoder = JsonDecoder.object<ProblemCount>(
@@ -74,15 +75,27 @@ const hostHealthDecoder = JsonDecoder.object<HostHealth>(
   { isAcknowledged: 'is_acknowledged', isInDowntime: 'is_in_downtime' }
 );
 
+const hostCountsDecoder = JsonDecoder.object<Record<Severity, number>>(
+  {
+    critical: JsonDecoder.number,
+    ok: JsonDecoder.number,
+    pending: JsonDecoder.number,
+    unknown: JsonDecoder.number,
+    warning: JsonDecoder.number
+  },
+  'HostCounts'
+);
+
 const hostGroupHealthDecoder = JsonDecoder.object<HostGroupHealth>(
   {
+    hostCounts: hostCountsDecoder,
     hosts: JsonDecoder.array(hostHealthDecoder, 'HostHealths'),
     id: JsonDecoder.number,
     name: JsonDecoder.string,
     totalHosts: JsonDecoder.number
   },
   'HostGroupHealth',
-  { totalHosts: 'total_hosts' }
+  { hostCounts: 'host_counts', totalHosts: 'total_hosts' }
 );
 
 // The JSON-LD collection, not paginated: its members only.

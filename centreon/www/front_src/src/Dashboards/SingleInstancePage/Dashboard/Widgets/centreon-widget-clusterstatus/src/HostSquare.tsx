@@ -51,7 +51,7 @@ const HostSquare = ({
 
   const className = `relative block rounded-sm border border-solid ${sizeClassName} ${getSquareClasses(appearance)} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-main focus-visible:outline-solid`;
 
-  // A problem acknowledged or in downtime: a dot in the corner.
+  // A dot rather than a colour: the colour already tells the problems that count.
   const marker = appearance.hasHandledProblem ? (
     <span
       aria-hidden

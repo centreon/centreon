@@ -393,56 +393,51 @@ describe('getClusterState', () => {
 });
 
 describe('getClusterSummary', () => {
-  const hosts = [
-    buildHost({ id: 1, status: 'down' }),
-    buildHost({
-      id: 2,
-      services: buildServices({
-        critical: { handled: 1, unhandled: 0 },
-        ok: 3
-      })
-    }),
-    buildHost({
-      id: 3,
-      services: buildServices({
-        ok: 3,
-        warning: { handled: 0, unhandled: 1 }
-      })
-    }),
-    buildHost({ id: 4, services: buildServices(), status: 'pending' }),
-    buildHost({ id: 5 })
-  ];
+  const hostGroup = {
+    // the counts the API makes over every visible host, listed or not
+    hostCounts: { critical: 1, ok: 4, pending: 1, unknown: 0, warning: 1 },
+    hosts: [buildHost({ id: 1, status: 'down' }), buildHost({ id: 2 })],
+    id: 3,
+    name: 'Linux',
+    totalHosts: 7
+  };
 
-  it('counts the hosts by colour and those the limit left out', () => {
-    expect(
-      getClusterSummary({ hosts, ignoreHandledProblems: true, totalHosts: 8 })
-    ).toEqual({
-      counts: { critical: 1, ok: 2, pending: 1, unknown: 0, warning: 1 },
-      notShown: 3,
-      // 2 hosts in problem out of 8: 25 %, above the 20 % of the default
+  it('takes the counts of the API, the hosts the limit left out included', () => {
+    expect(getClusterSummary({ hostGroup })).toEqual({
+      counts: { critical: 1, ok: 4, pending: 1, unknown: 0, warning: 1 },
+      notShown: 5,
+      // 2 hosts in problem out of 7: 29 %, above the 20 % of the default
       state: 'degraded',
-      total: 8
-    });
-  });
-
-  it('follows the handled problems option', () => {
-    expect(
-      getClusterSummary({ hosts, ignoreHandledProblems: false, totalHosts: 5 })
-    ).toMatchObject({
-      counts: { critical: 2, ok: 1, pending: 1, unknown: 0, warning: 1 },
-      state: 'critical'
+      total: 7
     });
   });
 
   it('passes the thresholds on to the cluster state', () => {
     expect(
       getClusterSummary({
-        criticalThreshold: 90,
-        degradedThreshold: 30,
-        hosts,
-        ignoreHandledProblems: true,
-        totalHosts: 5
+        criticalThreshold: 25,
+        degradedThreshold: 10,
+        hostGroup
       }).state
-    ).toBe('degraded');
+    ).toBe('critical');
+  });
+
+  it('is empty without host', () => {
+    expect(
+      getClusterSummary({
+        hostGroup: {
+          ...hostGroup,
+          hostCounts: {
+            critical: 0,
+            ok: 0,
+            pending: 0,
+            unknown: 0,
+            warning: 0
+          },
+          hosts: [],
+          totalHosts: 0
+        }
+      })
+    ).toMatchObject({ notShown: 0, state: 'empty', total: 0 });
   });
 });
