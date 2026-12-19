@@ -4,9 +4,13 @@
  */
 import routeMap from '../../reactRoutes/routeMap';
 import { maxPeriodDays } from './models';
+import { findRelativePeriod, type Period, type Range } from './period';
 
 /** The route of the page, also used to check that the user may open it before linking to it. */
 export const performanceGraphsPath = routeMap.performanceGraphs;
+
+/** The route of every graph of one host, under the page: the same menu right opens it. */
+export const hostGraphsPath = routeMap.performanceGraphsHost;
 
 /** A host, every service of it, or one service of it. */
 export interface ResourceName {
@@ -17,7 +21,7 @@ export interface ResourceName {
 /** What a link asks the page to draw. */
 export interface DeepLink {
   /** A fixed range to draw, if the link names a valid one. */
-  period: { end: Date; start: Date } | null;
+  period: Range | null;
   resources: Array<ResourceName>;
 }
 
@@ -51,6 +55,23 @@ const fromSvcId = (value: string): ResourceName | null => {
   return hostName === '' || serviceName === ''
     ? null
     : { hostName, serviceName };
+};
+
+/**
+ * The range of `start` and `end`, or null when the API would refuse it: reversed, before 1970 or longer than
+ * maxPeriodDays.
+ */
+const toRange = (parameters: URLSearchParams): Range | null => {
+  const start = toDate(parameters.get('start'));
+  const end = toDate(parameters.get('end'));
+  const isValid =
+    start &&
+    end &&
+    start.getTime() >= 0 &&
+    end > start &&
+    end.getTime() - start.getTime() <= maxPeriodDays * 86_400_000;
+
+  return isValid ? { end, start } : null;
 };
 
 const isSame = (first: ResourceName, second: ResourceName): boolean =>
@@ -90,19 +111,7 @@ export const parseDeepLink = (search: string): DeepLink => {
     )
     .slice(0, maxLinkedResources);
 
-  const start = toDate(parameters.get('start'));
-  const end = toDate(parameters.get('end'));
-  const isValidRange =
-    start &&
-    end &&
-    start.getTime() >= 0 &&
-    end > start &&
-    end.getTime() - start.getTime() <= maxPeriodDays * 86_400_000;
-
-  return {
-    period: isValidRange ? { end, start } : null,
-    resources
-  };
+  return { period: toRange(parameters), resources };
 };
 
 /** The canonical link to this page drawing one service over a range, as the graph tab of Resource Status opens it. */
@@ -125,3 +134,86 @@ export const toResourceFilter = ({
   serviceName
 }: ResourceName): string =>
   serviceName ? `${hostName};${serviceName}` : hostName;
+
+/**
+ * Compares names as the database collation does, ignoring case, accents and trailing spaces, so that a resource the
+ * API matched is not taken for another because a link spelled it differently.
+ */
+export const isSameName = (first: string, second: string): boolean =>
+  first.trimEnd().localeCompare(second.trimEnd(), undefined, {
+    sensitivity: 'base'
+  }) === 0;
+
+/** The host whose graphs a link shows: by its id, or by its exact name. */
+export type HostReference = { id: number } | { name: string };
+
+/** What a link to the graphs of a host asks for. */
+export interface HostGraphsLink {
+  host: HostReference | null;
+  /** A relative period id of `relativePeriods`; null when the link names none, or one this version does not know. */
+  periodId: string | null;
+  /** A fixed range, which wins over `periodId`. */
+  range: Range | null;
+  /** The service whose graph opens in the trends view; null for every graph. */
+  serviceName: string | null;
+}
+
+const positiveInteger = /^[1-9]\d*$/;
+
+/**
+ * Reads a link to the graphs of a host:
+ * `<hostGraphsPath>?host_id=<id>` or `?host=<name>`, then optionally `&period=<relative period id>` or
+ * `&start=<date>&end=<date>` (ISO 8601 or Unix seconds, a range winning over a period), and `&service=<name>` to open
+ * the trends of that service's graph.
+ *
+ * The host is named by two parameters rather than one guessed from its shape, since a host may be named with digits
+ * only: `host_id` is an id, `host` a name, matched exactly. When both are given, a valid `host_id` wins; one that is
+ * not a positive integer is ignored. Neither tells whether the host exists or may be seen: the API answers that.
+ */
+export const parseHostGraphsLink = (search: string): HostGraphsLink => {
+  const parameters = new URLSearchParams(search);
+  const hostId = parameters.get('host_id') ?? '';
+  const hostName = parameters.get('host') ?? '';
+  const periodId = parameters.get('period');
+
+  return {
+    host: positiveInteger.test(hostId)
+      ? { id: Number(hostId) }
+      : hostName === ''
+        ? null
+        : { name: hostName },
+    periodId: findRelativePeriod(periodId) ? periodId : null,
+    range: toRange(parameters),
+    serviceName: parameters.get('service') || null
+  };
+};
+
+/**
+ * The link to the graphs of a host, as parseHostGraphsLink reads it: over a period of the page if given (a relative
+ * one by its id, so that it is resolved again when opened; a fixed range by its dates), on the trends of one service
+ * if named.
+ */
+export const buildHostGraphsUrl = ({
+  host,
+  period,
+  serviceName
+}: {
+  host: HostReference;
+  period?: Period | null;
+  serviceName?: string | null;
+}): string => {
+  const parameters = new URLSearchParams(
+    'id' in host ? { host_id: String(host.id) } : { host: host.name }
+  );
+  if (period?.id) {
+    parameters.set('period', period.id);
+  } else if (period) {
+    parameters.set('start', period.start);
+    parameters.set('end', period.end);
+  }
+  if (serviceName) {
+    parameters.set('service', serviceName);
+  }
+
+  return `${hostGraphsPath}?${parameters.toString()}`;
+};

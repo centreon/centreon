@@ -14,7 +14,12 @@ import {
   clearSelectionDerivedAtom,
   replaceSelectionDerivedAtom
 } from './atoms';
-import { type DeepLink, type ResourceName, toResourceFilter } from './deepLink';
+import {
+  type DeepLink,
+  isSameName,
+  type ResourceName,
+  toResourceFilter
+} from './deepLink';
 import {
   maxSelectedMetrics,
   metaServicesHostName,
@@ -25,15 +30,6 @@ import {
   labelLinkPartlyFound,
   labelLinkTooManyMetrics
 } from './translatedLabels';
-
-/**
- * Compares names as the database collation does, ignoring case, accents and trailing spaces, so that a resource the
- * API matched is not reported as not found because the link spelled it differently.
- */
-const isSameName = (first: string, second: string): boolean =>
-  first.trimEnd().localeCompare(second.trimEnd(), undefined, {
-    sensitivity: 'base'
-  }) === 0;
 
 /** The resources a link names that none of the metrics found belongs to, to tell the user which were not found. */
 export const getUnresolvedResources = (

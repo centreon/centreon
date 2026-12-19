@@ -1,6 +1,9 @@
 import {
+  buildHostGraphsUrl,
   getPerformanceGraphsUrl,
+  isSameName,
   parseDeepLink,
+  parseHostGraphsLink,
   toResourceFilter
 } from './deepLink';
 
@@ -118,5 +121,111 @@ describe('toResourceFilter', () => {
     expect(
       toResourceFilter({ hostName: 'db-01', serviceName: 'Disk;C:' })
     ).toBe('db-01;Disk;C:');
+  });
+});
+
+describe('parseHostGraphsLink', () => {
+  it('takes a host by its id or by its name', () => {
+    expect(parseHostGraphsLink('?host_id=12').host).toEqual({ id: 12 });
+    expect(parseHostGraphsLink('?host=central').host).toEqual({
+      name: 'central'
+    });
+  });
+
+  it('takes a name made of digits as a name, never as an id', () => {
+    expect(parseHostGraphsLink('?host=1234').host).toEqual({ name: '1234' });
+  });
+
+  it('prefers a valid id to a name, and ignores an id that is not one', () => {
+    expect(parseHostGraphsLink('?host=central&host_id=12').host).toEqual({
+      id: 12
+    });
+    expect(parseHostGraphsLink('?host=central&host_id=12a').host).toEqual({
+      name: 'central'
+    });
+    expect(parseHostGraphsLink('?host_id=0').host).toBeNull();
+    expect(parseHostGraphsLink('?host_id=-3').host).toBeNull();
+    expect(parseHostGraphsLink('?host=').host).toBeNull();
+    expect(parseHostGraphsLink('').host).toBeNull();
+  });
+
+  it('takes a relative period it knows, and a range it can draw', () => {
+    expect(parseHostGraphsLink('?host_id=1&period=last_7_days').periodId).toBe(
+      'last_7_days'
+    );
+    expect(
+      parseHostGraphsLink('?host_id=1&period=last_decade').periodId
+    ).toBeNull();
+    expect(
+      parseHostGraphsLink(
+        '?host_id=1&start=2026-12-10T08:00:00.000Z&end=2026-12-10T10:00:00.000Z'
+      ).range
+    ).toEqual({
+      end: new Date('2026-12-10T10:00:00.000Z'),
+      start: new Date('2026-12-10T08:00:00.000Z')
+    });
+    expect(
+      parseHostGraphsLink(
+        '?host_id=1&start=2026-12-10T10:00:00.000Z&end=2026-12-10T08:00:00.000Z'
+      ).range
+    ).toBeNull();
+  });
+
+  it('takes the service whose trends to open', () => {
+    expect(parseHostGraphsLink('?host_id=1&service=Ping').serviceName).toBe(
+      'Ping'
+    );
+    expect(parseHostGraphsLink('?host_id=1&service=').serviceName).toBeNull();
+  });
+});
+
+describe('buildHostGraphsUrl', () => {
+  it('names the host by id or by name, under the page route', () => {
+    expect(buildHostGraphsUrl({ host: { id: 12 } })).toBe(
+      '/monitoring/performances/graphs/host?host_id=12'
+    );
+    expect(buildHostGraphsUrl({ host: { name: 'web 01' } })).toBe(
+      '/monitoring/performances/graphs/host?host=web+01'
+    );
+  });
+
+  it('keeps a relative period by its id and a range by its dates', () => {
+    expect(
+      buildHostGraphsUrl({
+        host: { id: 12 },
+        period: {
+          end: '2026-12-10T10:00:00.000Z',
+          id: 'last_24_h',
+          start: '2026-12-09T10:00:00.000Z'
+        }
+      })
+    ).toBe('/monitoring/performances/graphs/host?host_id=12&period=last_24_h');
+
+    const url = buildHostGraphsUrl({
+      host: { name: 'central' },
+      period: {
+        end: '2026-12-10T10:00:00.000Z',
+        id: null,
+        start: '2026-12-10T08:00:00.000Z'
+      },
+      serviceName: 'Disk;C:'
+    });
+    expect(parseHostGraphsLink(url.slice(url.indexOf('?')))).toEqual({
+      host: { name: 'central' },
+      periodId: null,
+      range: {
+        end: new Date('2026-12-10T10:00:00.000Z'),
+        start: new Date('2026-12-10T08:00:00.000Z')
+      },
+      serviceName: 'Disk;C:'
+    });
+  });
+});
+
+describe('isSameName', () => {
+  it('compares names as the database does', () => {
+    expect(isSameName('Ping ', 'ping')).toBe(true);
+    expect(isSameName('Mémoire', 'memoire')).toBe(true);
+    expect(isSameName('Ping', 'Pong')).toBe(false);
   });
 });
