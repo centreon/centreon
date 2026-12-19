@@ -52,7 +52,12 @@ final readonly class SessionResourceTransformer implements TransformerInterface
 
         return new SessionResource(
             id: $session->id,
-            user: new SessionUserOutput(id: $user->id->value, name: $user->name, isAdmin: $user->isAdmin),
+            user: new SessionUserOutput(
+                id: $user->id->value,
+                name: $user->name,
+                isAdmin: $user->isAdmin,
+                isEnabled: $user->isEnabled,
+            ),
             ipAddress: $from['withConnectionDetails'] ? $session->ipAddress : null,
             position: $position instanceof SessionPosition ? $this->position($position) : null,
             lastRequest: $session->lastRequest,

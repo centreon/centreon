@@ -1,6 +1,6 @@
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
-import { Link } from '@mui/material';
+import { Chip, Link } from '@mui/material';
 
 import type { ComponentColumnProps } from '@centreon/ui';
 
@@ -8,14 +8,19 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router';
 
-import { labelAdministrator, labelUser } from '../translatedLabels';
+import {
+  labelAdministrator,
+  labelDisabled,
+  labelUser
+} from '../translatedLabels';
 import { toSession } from './toSession';
 
 // The legacy form of the contact, opened read only.
 export const getContactUrl = ({ userId }: { userId: number }): string =>
   `/main.php?p=60301&o=w&contact_id=${userId}`;
 
-// Whether the user is an administrator, and their name linking to their form.
+// Whether the user is an administrator, their name linking to their form, and
+// whether they are disabled: a disabled user keeps the sessions opened before.
 const UserCell = ({ row }: ComponentColumnProps): ReactElement => {
   const { t } = useTranslation();
   const { user } = toSession(row);
@@ -36,6 +41,9 @@ const UserCell = ({ row }: ComponentColumnProps): ReactElement => {
       >
         {user.name}
       </Link>
+      {!user.isEnabled && (
+        <Chip label={t(labelDisabled)} size="small" variant="outlined" />
+      )}
     </span>
   );
 };

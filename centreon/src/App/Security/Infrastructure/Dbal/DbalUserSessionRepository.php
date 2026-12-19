@@ -67,6 +67,7 @@ final readonly class DbalUserSessionRepository extends DbalRepository implements
                 'c.contact_id',
                 'c.contact_name',
                 'c.contact_admin',
+                'c.contact_activate',
                 'c.contact_auth_type',
                 'c.contact_ldap_last_sync',
             )

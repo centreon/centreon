@@ -28,11 +28,13 @@ final readonly class SessionUserOutput
     /**
      * @param string $name render it as plain text
      * @param bool $isAdmin whether the user is a Centreon administrator
+     * @param bool $isEnabled false for a disabled user, whose open sessions are still listed
      */
     public function __construct(
         public int $id,
         public string $name,
         public bool $isAdmin,
+        public bool $isEnabled,
     ) {
     }
 }

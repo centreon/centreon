@@ -26,3 +26,4 @@ export const labelLogoutConfirmation =
   '{{name}} will be logged out of every browser, and will have to log in again.';
 export const labelAdministratorSessionsProtected =
   'Only an administrator can act on the sessions of an administrator';
+export const labelDisabled = 'Disabled';

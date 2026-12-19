@@ -18,10 +18,11 @@ const userDecoder = JsonDecoder.object<SessionUser>(
   {
     id: JsonDecoder.number,
     isAdmin: JsonDecoder.boolean,
+    isEnabled: JsonDecoder.boolean,
     name: JsonDecoder.string
   },
   'Session user',
-  { isAdmin: 'is_admin' }
+  { isAdmin: 'is_admin', isEnabled: 'is_enabled' }
 );
 
 const positionDecoder = JsonDecoder.object<SessionPosition>(

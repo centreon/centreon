@@ -32,6 +32,7 @@ final readonly class SessionUser
 {
     /**
      * @param bool $isAdmin whether the user is a Centreon administrator
+     * @param bool $isEnabled whether the user may log in: a disabled user keeps the sessions they opened before
      * @param bool $isLdap whether the user logs in through an LDAP directory
      * @param ?\DateTimeImmutable $lastLdapSynchronization when the user's data was last read from the directory;
      *                                                     null when never
@@ -40,6 +41,7 @@ final readonly class SessionUser
         public UserId $id,
         public string $name,
         public bool $isAdmin,
+        public bool $isEnabled,
         public bool $isLdap,
         public ?\DateTimeImmutable $lastLdapSynchronization,
     ) {

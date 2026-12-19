@@ -29,7 +29,7 @@ use Tests\App\Shared\ApiTestCase;
 
 /**
  * @phpstan-type MemberTypeAlias = array{
- *     user: array{id: int, name: string, is_admin: bool},
+ *     user: array{id: int, name: string, is_admin: bool, is_enabled: bool},
  *     ip_address: ?string,
  *     last_request: ?string,
  *     position: ?array<string, string>,
@@ -163,6 +163,20 @@ final class ListSessionsProviderTest extends ApiTestCase
             self::assertNull($member['ip_address']);
             self::assertNull($member['position']);
         }
+    }
+
+    public function testItListsTheSessionsOfADisabledUser(): void
+    {
+        $adminId = $this->createContact('disabling-admin', admin: true);
+        $adminSession = $this->createWebSession($adminId);
+        $disabledId = $this->createContact('disabled-user', enabled: false);
+        $this->createWebSession($disabledId);
+
+        $members = $this->membersByUser($this->requestAs($adminSession, 'GET', self::ENDPOINT)->toArray());
+
+        self::assertResponseIsSuccessful();
+        self::assertFalse($members[$disabledId]['user']['is_enabled']);
+        self::assertTrue($members[$adminId]['user']['is_enabled']);
     }
 
     public function testItGivesAnAdministratorTheAddressAndThePosition(): void

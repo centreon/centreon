@@ -79,6 +79,7 @@ final class SessionResourceTransformerTest extends TestCase
         self::assertSame(3, $resource->user->id);
         self::assertSame('jane', $resource->user->name);
         self::assertTrue($resource->user->isAdmin);
+        self::assertFalse($resource->user->isEnabled);
         self::assertSame('192.0.2.7', $resource->ipAddress);
         self::assertSame($session->lastRequest, $resource->lastRequest);
         self::assertNull($resource->position);
@@ -138,6 +139,7 @@ final class SessionResourceTransformerTest extends TestCase
                 id: new UserId(3),
                 name: 'jane',
                 isAdmin: true,
+                isEnabled: false,
                 isLdap: $isLdap,
                 lastLdapSynchronization: new \DateTimeImmutable('@1690000000'),
             ),

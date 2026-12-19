@@ -32,6 +32,7 @@ use App\Shared\Infrastructure\TransformerInterface;
  *     contact_id: int|string,
  *     contact_name: ?string,
  *     contact_admin: ?string,
+ *     contact_activate: ?string,
  *     contact_auth_type: ?string,
  *     contact_ldap_last_sync: int|string|null,
  * }
@@ -50,6 +51,7 @@ final readonly class SessionUserTransformer implements TransformerInterface
             id: new UserId((int) $from['contact_id']),
             name: $from['contact_name'] ?? '',
             isAdmin: $from['contact_admin'] === '1',
+            isEnabled: $from['contact_activate'] === '1',
             isLdap: $from['contact_auth_type'] === self::LDAP_AUTH_TYPE,
             // 0 is how a user never synchronized is stored
             lastLdapSynchronization: $lastLdapSync > 0 ? new \DateTimeImmutable('@' . $lastLdapSync) : null,

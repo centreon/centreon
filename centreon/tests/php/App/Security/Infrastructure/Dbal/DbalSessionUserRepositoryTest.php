@@ -55,8 +55,16 @@ final class DbalSessionUserRepositoryTest extends KernelTestCase
         self::assertSame($userId, $user->id->value);
         self::assertSame('directory-user', $user->name);
         self::assertFalse($user->isAdmin);
+        self::assertTrue($user->isEnabled);
         self::assertTrue($user->isLdap);
         self::assertSame(1_690_000_000, $user->lastLdapSynchronization?->getTimestamp());
+    }
+
+    public function testItFindsADisabledUser(): void
+    {
+        $userId = $this->createContact('disabled-user', enabled: false);
+
+        self::assertFalse($this->repository->find(new UserId($userId))?->isEnabled);
     }
 
     public function testItFindsNoUnknownUser(): void

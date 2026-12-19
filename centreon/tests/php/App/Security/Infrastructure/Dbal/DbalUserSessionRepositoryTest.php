@@ -84,6 +84,7 @@ final class DbalUserSessionRepositoryTest extends KernelTestCase
         self::assertSame(1_700_000_000, $session->lastRequest?->getTimestamp());
         self::assertSame('ldap-reader', $session->user->name);
         self::assertTrue($session->user->isAdmin);
+        self::assertTrue($session->user->isEnabled);
         self::assertTrue($session->user->isLdap);
         self::assertSame(1_690_000_000, $session->user->lastLdapSynchronization?->getTimestamp());
         self::assertNotNull($session->position);
@@ -119,6 +120,17 @@ final class DbalUserSessionRepositoryTest extends KernelTestCase
         self::assertNull($noPage->position);
         self::assertFalse($unknownPage->user->isLdap);
         self::assertNull($unknownPage->user->lastLdapSynchronization);
+    }
+
+    public function testItKeepsTheSessionsOfADisabledUser(): void
+    {
+        $userId = $this->createContact('disabled-user', enabled: false);
+        $this->createWebSession($userId);
+
+        $sessions = $this->repository->findAll()->toArray();
+
+        self::assertCount(1, $sessions);
+        self::assertFalse($sessions[0]->user->isEnabled);
     }
 
     public function testItIgnoresASessionLeftByADeletedUser(): void

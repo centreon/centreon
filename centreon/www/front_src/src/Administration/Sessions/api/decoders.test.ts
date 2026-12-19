@@ -17,7 +17,13 @@ const ldapUserSession = {
     name: 'Contacts / Users',
     url: '/main.php?p=60301'
   },
-  user: { '@type': 'SessionUserOutput', id: 7, is_admin: false, name: 'jane' }
+  user: {
+    '@type': 'SessionUserOutput',
+    id: 7,
+    is_admin: false,
+    is_enabled: false,
+    name: 'jane'
+  }
 };
 
 describe('Sessions decoders', () => {
@@ -31,7 +37,7 @@ describe('Sessions decoders', () => {
       lastRequest: '2026-12-19T09:30:00+00:00',
       ldap: { lastSynchronization: null },
       position: { name: 'Contacts / Users', url: '/main.php?p=60301' },
-      user: { id: 7, isAdmin: false, name: 'jane' }
+      user: { id: 7, isAdmin: false, isEnabled: false, name: 'jane' }
     });
   });
 
@@ -40,7 +46,7 @@ describe('Sessions decoders', () => {
       id: 4,
       ip_address: null,
       ldap: null,
-      user: { id: 1, is_admin: true, name: 'admin' }
+      user: { id: 1, is_admin: true, is_enabled: true, name: 'admin' }
     });
 
     expect(decoded.isOk() && decoded.value).toEqual({
@@ -50,7 +56,7 @@ describe('Sessions decoders', () => {
       lastRequest: null,
       ldap: null,
       position: null,
-      user: { id: 1, isAdmin: true, name: 'admin' }
+      user: { id: 1, isAdmin: true, isEnabled: true, name: 'admin' }
     });
   });
 

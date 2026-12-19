@@ -142,7 +142,7 @@ final class SessionActionVoterTest extends TestCase
 
     private function user(int $id, bool $isAdmin = false): SessionUser
     {
-        return new SessionUser(id: new UserId($id), name: "user-{$id}", isAdmin: $isAdmin, isLdap: true, lastLdapSynchronization: null);
+        return new SessionUser(id: new UserId($id), name: "user-{$id}", isAdmin: $isAdmin, isEnabled: true, isLdap: true, lastLdapSynchronization: null);
     }
 
     /**

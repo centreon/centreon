@@ -43,6 +43,7 @@ trait WebSessionFixtures
         bool $admin = false,
         string $authType = 'local',
         int $ldapLastSync = 0,
+        bool $enabled = true,
     ): int {
         $this->connection->insert('contact', [
             'contact_name' => $name,
@@ -51,7 +52,7 @@ trait WebSessionFixtures
             'contact_auth_type' => $authType,
             'contact_ldap_last_sync' => $ldapLastSync,
             'contact_register' => '1',
-            'contact_activate' => '1',
+            'contact_activate' => $enabled ? '1' : '0',
             'contact_email' => "{$name}@example.com",
         ]);
 

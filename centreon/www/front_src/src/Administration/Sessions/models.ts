@@ -2,6 +2,8 @@ export interface SessionUser {
   id: number;
   // Whether the user is a Centreon administrator.
   isAdmin: boolean;
+  // A disabled user cannot log in, but keeps the sessions opened before.
+  isEnabled: boolean;
   name: string;
 }
 

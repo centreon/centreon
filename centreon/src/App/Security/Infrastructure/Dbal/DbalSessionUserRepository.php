@@ -51,7 +51,7 @@ final readonly class DbalSessionUserRepository extends DbalRepository implements
     {
         /** @var SessionUserRowTypeAlias|false $row */
         $row = $this->connection->createQueryBuilder()
-            ->select('contact_id', 'contact_name', 'contact_admin', 'contact_auth_type', 'contact_ldap_last_sync')
+            ->select('contact_id', 'contact_name', 'contact_admin', 'contact_activate', 'contact_auth_type', 'contact_ldap_last_sync')
             ->from('contact')
             ->where('contact_id = :userId')
             ->setParameter('userId', $userId->value)

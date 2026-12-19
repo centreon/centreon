@@ -35,6 +35,7 @@ final class SessionFixtures
             id: new UserId($id),
             name: "user-{$id}",
             isAdmin: $isAdmin,
+            isEnabled: true,
             isLdap: $isLdap,
             lastLdapSynchronization: null,
         );

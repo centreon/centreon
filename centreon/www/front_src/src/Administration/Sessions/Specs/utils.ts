@@ -2,10 +2,11 @@ import { screen } from '@testing-library/react';
 
 // What the API answers, in the shape it answers it: JSON-LD, snake_case keys,
 // every nested object with its type, null values sent as null.
-const user = (id: number, name: string, isAdmin = false) => ({
+const user = (id: number, name: string, isAdmin = false, isEnabled = true) => ({
   '@type': 'SessionUserOutput',
   id,
   is_admin: isAdmin,
+  is_enabled: isEnabled,
   name
 });
 
@@ -92,7 +93,8 @@ const neverSyncedSession = session({
   lastRequest: '2026-12-19T07:00:00+00:00',
   ldap: ldap(null),
   position: null,
-  user: user(neverSyncedUserId, 'new-directory-user')
+  // disabled since they logged in
+  user: user(neverSyncedUserId, 'new-directory-user', false, false)
 });
 
 const toCollection = (member: Array<object>) => ({

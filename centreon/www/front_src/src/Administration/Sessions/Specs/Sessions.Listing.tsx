@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 
 import {
   labelAdministrator,
+  labelDisabled,
   labelIpAddress,
   labelLastRequest,
   labelPosition,
@@ -79,6 +80,15 @@ export default () => {
       expect(
         within(rowOf('192.0.2.11')).getByRole('img', { name: labelUser })
       ).toBeVisible();
+    });
+
+    it('keeps listing a disabled user, with a badge', async () => {
+      await initializeListing();
+
+      expect(
+        within(rowOf('192.0.2.14')).getByText(labelDisabled)
+      ).toBeVisible();
+      expect(screen.getAllByText(labelDisabled)).toHaveLength(1);
     });
 
     it('links the user to their contact form', async () => {
