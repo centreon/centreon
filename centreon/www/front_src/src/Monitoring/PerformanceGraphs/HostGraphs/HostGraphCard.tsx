@@ -1,4 +1,3 @@
-import QueryStatsIcon from '@mui/icons-material/QueryStats';
 import { Link, Paper, Skeleton, Typography } from '@mui/material';
 
 import { type ReactElement, useId, useState } from 'react';
@@ -70,7 +69,7 @@ const HostGraphCard = ({
           interpolation: { escapeValue: false },
           name: graph.serviceName
         })}
-        className="flex w-fit max-w-full items-center gap-1 text-left"
+        className="flex w-fit max-w-full text-left"
         component="button"
         onClick={openTrends}
         underline="hover"
@@ -79,7 +78,6 @@ const HostGraphCard = ({
         <span className="truncate" id={titleId}>
           {graph.serviceName}
         </span>
-        <QueryStatsIcon className="print:hidden" fontSize="small" />
       </Link>
       {graph.metricCount > graph.metrics.length && (
         <Typography color="text.secondary" variant="caption">
