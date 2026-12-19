@@ -111,7 +111,7 @@ const MetricsChart = ({
         : undefined,
     [data, showThresholds, t]
   );
-  // LineChart shows both when left undefined: turning them off is said explicitly
+  // LineChart enables both when they are undefined
   const interaction = onIntervalChange
     ? { enable: true, getInterval: onIntervalChange }
     : { enable: false };

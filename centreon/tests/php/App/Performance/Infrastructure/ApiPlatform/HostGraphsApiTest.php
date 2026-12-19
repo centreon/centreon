@@ -26,14 +26,8 @@ namespace Tests\App\Performance\Infrastructure\ApiPlatform;
 use Webmozart\Assert\Assert;
 
 /**
- * The requests the graphs of one host are drawn from (Monitoring > Performances > Graphs > host), as the page sends
- * them: every page of the metrics of the host, by its id or its name, then the series and the status bar of each of
- * its services. Each caller only gets the services and metrics they may see, hidden ones never, and a host they may
- * not see answers exactly as one that does not exist.
- *
- * On top of the shared fixtures: host A has a "secret" service whose only metric is hidden; host C and host D are
- * named alike but for case and a trailing space, which the database ignores when comparing names; host E has an
- * accented name.
+ * The requests behind the graphs of a host: a caller gets only what they may see, a hidden host answers as unknown.
+ * Added fixtures: host A's "secret" service has only a hidden metric, hosts C and D are named alike, host E accented.
  */
 final class HostGraphsApiTest extends PerformanceApiTestCase
 {
@@ -93,9 +87,8 @@ final class HostGraphsApiTest extends PerformanceApiTestCase
     }
 
     /**
-     * The user is granted ping and secret on host A, not disk, and ping on the hidden host: host A shows the graph of
-     * ping only, by its id as by its name, with a total that counts nothing else; the series and the status bar of
-     * the others cannot be drawn.
+     * Granted ping and secret on host A and ping on the hidden host, the user gets the graph of ping alone, by id as by
+     * name and in the total, and is refused the series and status bars of the others.
      */
     public function testARestrictedUserGetsOnlyTheGraphsOfTheServicesTheyMaySee(): void
     {
@@ -127,7 +120,7 @@ final class HostGraphsApiTest extends PerformanceApiTestCase
             $this->request('GET', self::DATA, ['query' => $this->dataQuery($this->metricIds[$metric])]);
             self::assertResponseStatusCodeSame(422, $metric);
         }
-        // secret and the hidden service are granted, but have no metric to graph: no status bar either
+        // no status bar for secret, whose only metric is hidden, for the hidden service, or for disk, not granted
         foreach (['a-secret', 'a-disk', 'hidden'] as $service) {
             $this->request('GET', self::STATUS_HISTORY, ['query' => $this->statusQuery($this->serviceIds[$service])]);
             self::assertResponseStatusCodeSame(422, $service);
@@ -135,9 +128,8 @@ final class HostGraphsApiTest extends PerformanceApiTestCase
     }
 
     /**
-     * Host B is only granted through a row for the host alone, which grants none of its services; host C has no row
-     * at all. By id or by name, each answers exactly as a host that does not exist, and its series and status bars as
-     * ones that do not exist: nothing tells that it exists.
+     * Host B, granted by a host-alone row that grants none of its services, and host C, not granted at all, answer by id
+     * and by name, and for their series and status bars, exactly as unknown ones.
      */
     public function testAHostTheUserMayNotSeeAnswersExactlyAsAnUnknownOne(): void
     {
@@ -206,8 +198,7 @@ final class HostGraphsApiTest extends PerformanceApiTestCase
     }
 
     /**
-     * As in the picker: the host meta services are attached to shows the meta services the user may see, while
-     * business activities are never graphs.
+     * As in the picker, the host of the meta services lists their metrics, while business activities never have graphs.
      */
     public function testTheMetaServicesHostIsShownAndBusinessActivitiesAreNot(): void
     {

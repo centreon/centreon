@@ -117,9 +117,8 @@ const useDisplayedChartData = ({
     start
   });
 
-  // A metric deleted, or no longer granted, since it was listed: it is left out and the others are drawn. Lines and
-  // bars may both report missing metrics: they are merged so that the user is told once. Keyed on a string so that a
-  // new array with the same ids does not report them again.
+  // lines and bars may both report a metric deleted, or no longer granted: merged, it is reported once, and keyed on
+  // a string so that a new array of the same ids does not report it again
   const missingKey = [
     ...new Set([...lines.missingMetricIds, ...bars.missingMetricIds])
   ].join(',');

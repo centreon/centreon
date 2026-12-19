@@ -13,10 +13,7 @@ export interface HostGraph {
   serviceName: string;
 }
 
-/**
- * The most metrics of a host listed, a page of the API at a time: past it, the graphs of the first ones are drawn and
- * the user is told.
- */
+/** The most metrics of a host listed, to bound the requests: past it, the first ones are drawn and the user told. */
 export const maxHostGraphMetrics = 2000;
 
 /**

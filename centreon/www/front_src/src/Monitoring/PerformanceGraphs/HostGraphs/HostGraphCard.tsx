@@ -34,10 +34,8 @@ interface Props {
 }
 
 /**
- * One graph of the host, under its service name, which opens its trends view.
- *
- * The chart is only drawn once the card has come near the visible area, and then only follows the period while it is
- * there: a period chosen with dozens of graphs on the page redraws those in sight, the others as they are scrolled to.
+ * One graph of the host under its service name. It fetches once near the visible area, then follows the period only
+ * while there, so that a new period over dozens of graphs redraws those in sight first.
  */
 const HostGraphCard = ({
   display,

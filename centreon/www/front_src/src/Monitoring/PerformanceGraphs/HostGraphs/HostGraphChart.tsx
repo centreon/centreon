@@ -20,11 +20,7 @@ import {
 } from '../translatedLabels';
 import type { HostGraphData } from './useHostGraphData';
 
-/**
- * Past this many pixels between pressing and releasing, the pointer dragged rather than clicked: below it, the zoom
- * LineChart applies on any move is ignored and the click opens the trends view; above it, the zoom applies and the
- * click does nothing.
- */
+/** Pixels the pointer may move between press and release and still click: LineChart would zoom on any move. */
 const clickTolerance = 4;
 
 interface Props {
@@ -37,11 +33,8 @@ interface Props {
 }
 
 /**
- * The chart of one graph of the host and its status bar. Dragging over the chart zooms every graph, clicking it opens
- * the trends view; the zones that shift the period are left out, as they would take the click.
- *
- * A metric the API no longer draws for the user, deleted or no longer granted since the graphs were listed, is left
- * out and the others drawn again, with a notice: the API answers such a request with an error for the whole chart.
+ * The chart of one graph and its status bar: a drag zooms every graph, a click opens the trends view. No time shift
+ * zones, as they would take the click.
  */
 const HostGraphChart = ({
   chart: { chartData, data, error, hasDroppedMetrics, isLoading, metrics },

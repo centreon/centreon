@@ -188,7 +188,7 @@ describe('Performance graphs', () => {
     });
     await waitForChartsDrawn(1);
 
-    // the ticks are svg text, found by their text only
+    // the ticks are svg text with no role: read through the bottom axis visx draws
     const ticks = (): Array<string> =>
       [
         ...(plots()[0]

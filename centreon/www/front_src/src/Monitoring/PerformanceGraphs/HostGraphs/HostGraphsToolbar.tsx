@@ -19,7 +19,6 @@ interface Props {
   period: Period;
 }
 
-/** Above the graphs of a host: their shared period, the thresholds and the columns. */
 const HostGraphsToolbar = ({ onResetZoom, period }: Props): ReactElement => {
   const { t } = useTranslation();
   const [showThresholds, setShowThresholds] = useAtom(

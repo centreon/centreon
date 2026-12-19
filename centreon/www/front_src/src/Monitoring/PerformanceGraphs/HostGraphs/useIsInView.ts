@@ -4,10 +4,8 @@ import { useEffect, useState } from 'react';
 const preloadMargin = '400px 0px';
 
 /**
- * Whether the element is in the visible area of its scroll container, or close to it, kept up to date as the
- * container scrolls. The margin only reaches past the edges of the root it is given: with the viewport as root, an
- * element below the bottom of a scrolling container would be clipped by it and never be seen as close. The elements
- * are given rather than refs, so that observing starts once they are rendered.
+ * Whether the element is in, or near, the visible area of its scroll container, the root since a margin on the viewport
+ * stops at the container's clipping. Elements rather than refs, so that observing starts once they are rendered.
  */
 const useIsInView = ({
   element,

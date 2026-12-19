@@ -13,7 +13,7 @@ import {
   labelTwoColumns
 } from '../translatedLabels';
 
-/** Draws the graphs of the host one under the other, or two by two. */
+/** Switches the graphs of the host between one column and two. */
 const ColumnsToggle = (): ReactElement => {
   const { t } = useTranslation();
   const [columns, setColumns] = useAtom(hostGraphsColumnsAtom);

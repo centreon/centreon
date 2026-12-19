@@ -8,7 +8,7 @@ interface Props {
   title: string;
 }
 
-/** Said in place of the graphs when there are none to draw. */
+/** Said in place of the graphs when none can be drawn: no host in the link, none found, or several answering. */
 const HostGraphsMessage = ({
   action,
   description,

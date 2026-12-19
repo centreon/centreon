@@ -39,12 +39,8 @@ import useHostGraphs from './useHostGraphs';
 import useHostGraphsLink from './useHostGraphsLink';
 
 /**
- * Monitoring > Performances > Graphs > every graph of one host: one graph per service, each with its status bar, over
- * a shared period, without the picker since the link has chosen. A graph opens the trends view of its service.
- *
- * The host is named by the link (see parseHostGraphsLink). A host that does not exist, that the user may not see, or
- * that has no metric they may see, answers alike, with no graph and nothing that would tell them apart. A name several
- * hosts the user may see answer to asks for the host id instead, rather than mixing their graphs.
+ * Every graph of the host a link names, over one period. A host unknown, hidden or without visible metrics answers
+ * alike so that none can be told apart; a name several hosts answer to asks for the id rather than mix their graphs.
  */
 const HostGraphsPage = (): ReactElement => {
   const { t } = useTranslation();
@@ -77,7 +73,7 @@ const HostGraphsPage = (): ReactElement => {
     : undefined;
   const isAmbiguous = uniq(graphs.map(({ hostId }) => hostId)).length > 1;
   const trendsGraph = findGraph({ graphs, serviceName: link.serviceName });
-  // Said without telling why: a service hidden from the user and one that does not exist are alike.
+  // one warning covers a hidden service and a missing one, so as not to tell them apart
   const isServiceUnknown =
     link.serviceName !== null && !isLoading && !error && !trendsGraph;
 

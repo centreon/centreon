@@ -154,8 +154,8 @@ export const getMetricsPageEndpoint = ({
   ])}`;
 
 /**
- * One page of the metrics of a host, by its id or its exact name: the host view lists them all to draw one graph per
- * service. The API leaves out what the user may not see, so a host they may not see answers as an unknown one.
+ * One page of the metrics of a host, by its id or by its name (case, accents and trailing spaces ignored, wildcards
+ * literal). The API leaves out what the user may not see, so a host they may not see answers as an unknown one.
  */
 export const getHostMetricsEndpoint = ({
   host,

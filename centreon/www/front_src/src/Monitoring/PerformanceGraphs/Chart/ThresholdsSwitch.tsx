@@ -12,7 +12,6 @@ interface Props {
   onChange: (checked: boolean) => void;
 }
 
-/** Shows or hides the threshold lines of the charts it sits above. */
 const ThresholdsSwitch = ({ checked, onChange }: Props): ReactElement => {
   const { t } = useTranslation();
 

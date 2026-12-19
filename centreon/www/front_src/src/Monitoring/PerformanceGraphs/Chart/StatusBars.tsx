@@ -69,8 +69,8 @@ interface Props {
 
 /**
  * Under the chart, the hard states of each service of its metrics over the same period, one bar per service, drawn
- * by the Timeline of @centreon/ui, to relate a change of the curves to a change of state. A 422 (for instance too
- * many state changes over the period) or a server error is said in place of the bars, not in a snackbar.
+ * by the Timeline of @centreon/ui, to relate a change of the curves to a change of state. The errors of
+ * errorsShownInPlace are said in place of the bars, not in a snackbar.
  */
 const StatusBars = ({
   start,

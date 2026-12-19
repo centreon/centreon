@@ -8,10 +8,8 @@ interface Props {
 }
 
 /**
- * Gives the LineChart inside a Jotai store of its own. Its hover, tooltip and zoom state are module atoms of
- * @centreon/ui: with several charts in one store, hovering one draws its tooltip on all the others, and a zoom
- * dragged on one is applied by each of them with its own scale. The user, which the chart reads to format dates in
- * the user's locale and time zone, is copied in and kept up to date.
+ * A Jotai store per LineChart, whose hover and zoom atoms would otherwise be shared by every chart on the page; the
+ * user is copied in, for dates in their locale and time zone.
  */
 const ChartScope = ({ children }: Props): ReactElement => {
   const user = useAtomValue(userAtom);

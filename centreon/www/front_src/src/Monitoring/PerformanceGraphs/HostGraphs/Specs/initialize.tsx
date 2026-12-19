@@ -22,7 +22,7 @@ import {
 import HostGraphsPage from '..';
 
 interface Props {
-  /** Metrics of another host answering to the same name, as the database compares names. */
+  /** The services of another host answering to the same name, as the database compares names. */
   homonymServices?: Array<Service>;
   /** Pages of the metrics listing that answer a 500 the first time they are asked for. */
   failingPages?: Array<number>;

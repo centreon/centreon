@@ -24,12 +24,8 @@ interface HostGraphsLinkState {
 }
 
 /**
- * The state of the graphs of a host kept in the URL, so that a link, a reload and the browser's Back and Forward all
- * show the same thing: the host, the period, and the graph opened in the trends view.
- *
- * ReactRouter renders pages with a location made of the pathname alone, and does not render them again when only the
- * query string changes: the link is read from window.location, then again on each popstate. The period follows
- * periodAtom, replacing the current entry rather than adding one per zoom.
+ * Keeps the host, the given period and the trends opened in the URL, for links, reloads and Back. The router does not
+ * render again when only the query string changes: the link is read from window.location, and again on each popstate.
  */
 const useHostGraphsLink = ({
   period
@@ -41,13 +37,13 @@ const useHostGraphsLink = ({
   const [link, setLink] = useState(() =>
     parseHostGraphsLink(window.location.search)
   );
-  // Whether this page has pushed a trends entry. The only trends entry it did not push is the one it was opened on:
-  // "Back" replaces that one, rather than leaving the page, and goes back in history from the others.
+  // whether this page pushed a trends entry since it was mounted: "Back" then goes back in history; otherwise, as on
+  // the entry the page was opened or reloaded on, it replaces the entry rather than leaving the page
   const hasOpenedTrendsRef = useRef(false);
 
   useEffect(() => {
-    // A popstate to another page is for the router: reading its query string here would show this page without a
-    // host until it unmounts, and the period kept below would overwrite the entry of the other page.
+    // a popstate to another page is for the router: reading its query string here would show this page without a
+    // host until it unmounts, and the period kept below would overwrite the entry of the other page
     const readLink = (): void => {
       if (isOnHostGraphs()) {
         setLink(parseHostGraphsLink(window.location.search));

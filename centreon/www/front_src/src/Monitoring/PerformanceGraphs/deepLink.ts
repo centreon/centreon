@@ -144,7 +144,7 @@ export const isSameName = (first: string, second: string): boolean =>
     sensitivity: 'base'
   }) === 0;
 
-/** The host whose graphs a link shows: by its id, or by its exact name. */
+/** The host whose graphs a link shows: by its id, or by its name, compared as isSameName does, wildcards literal. */
 export type HostReference = { id: number } | { name: string };
 
 /** What a link to the graphs of a host asks for. */
@@ -163,16 +163,8 @@ export interface HostGraphsLink {
 const positiveInteger = /^[1-9]\d*$/;
 
 /**
- * Reads a link to the graphs of a host:
- * `<hostGraphsPath>?host_id=<id>` or `?host=<name>`, then optionally `&period=<relative period id>` or
- * `&start=<date>&end=<date>` (ISO 8601 or Unix seconds, a range winning over a period), and `&service=<name>` to open
- * the trends of that service's graph.
- *
- * The host is named by two parameters rather than one guessed from its shape, since a host may be named with digits
- * only: `host_id` is an id, `host` a name, compared as the database compares names (case, accents and trailing spaces
- * aside), so that several hosts may answer to one name. When both are given, a valid `host_id` wins; one that is not
- * a positive integer is ignored. A name holding ";" is refused, since the API reads it as "<host>;<service>". Neither
- * tells whether the host exists or may be seen: the API answers that.
+ * Reads `?host_id=<id>` or `?host=<name>`, two parameters since a host may be named with digits only, then `period` or
+ * `start` and `end`, and `service`. A name holding ";" is refused: the API would read it as "<host>;<service>".
  */
 export const parseHostGraphsLink = (search: string): HostGraphsLink => {
   const parameters = new URLSearchParams(search);

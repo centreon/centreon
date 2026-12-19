@@ -21,25 +21,18 @@ interface Pages {
 }
 
 interface HostGraphs {
-  /** Why the graphs could not be listed. */
   error?: string;
   graphs: Array<HostGraph>;
   /** Until every page is listed: the graphs are drawn once their list is complete. */
   isLoading: boolean;
-  /** Asks again for the page that failed. */
   retry: () => void;
   /** How many metrics the host has, past maxHostGraphMetrics included. */
   total: number;
 }
 
 /**
- * One graph per service of the host, from every page of its metrics, asked for one after the other: the API pages
- * hold at most maxItemsPerPage metrics, and the pages are light next to the series the graphs then draw. The API
- * lists only what the user may see, leaving hidden metrics out: a service none of whose metrics the user may see has
- * no graph, and a host they may not see answers as an unknown one, with no graph.
- *
- * useFetchQuery keeps returning the last data it received while the next page is pending: a page is only stored once
- * its own request has succeeded, as useInfiniteList does.
+ * One graph per service of the host, from every page of its metrics, asked for in turn since a page holds at most
+ * maxItemsPerPage. A page is stored once its own request succeeds: useFetchQuery keeps the previous data meanwhile.
  */
 const useHostGraphs = (host: HostReference | null): HostGraphs => {
   const key = JSON.stringify(host);
