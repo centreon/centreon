@@ -35,6 +35,8 @@ interface Props {
   search: string;
   /** The services the API lists for the host; none for a host the user may not see. */
   services?: Array<Service>;
+  /** The time zone of the user, UTC by default. */
+  timezone?: string;
   /** A total past the metrics listed, as for a host with more metrics than the page lists. */
   totalItems?: number;
 }
@@ -60,6 +62,7 @@ const initialize = ({
   pageSize = 100,
   search,
   services = listedServices,
+  timezone = 'UTC',
   totalItems
 }: Props): RenderResult & { store: ReturnType<typeof createStore> } => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
@@ -71,7 +74,7 @@ const initialize = ({
     alias: 'admin',
     locale: 'en',
     name: 'admin',
-    timezone: 'UTC'
+    timezone
   } as unknown as User);
 
   const pagesLeftToFail = new Set(failingPages);

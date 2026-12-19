@@ -186,6 +186,43 @@ const dragOver = async ({
   ]);
 };
 
+/** A date as the CSV file name writes it: 20261210T080000Z. */
+const toFileNameDate = (date: string): string =>
+  new Date(date)
+    .toISOString()
+    .replace(/\.\d{3}Z$/, 'Z')
+    .replace(/[-:]/g, '');
+
+/** The values the fixture draws for a metric: (index × metric id) mod 97. */
+const fixtureValue = (metricId: number, index: number): number =>
+  (index * metricId) % 97;
+
+/** Spies on the downloads the page starts, and gives back the files it saved, by name. */
+const spyOnDownloads = (): Array<{
+  content: Promise<string>;
+  name: string;
+}> => {
+  const files: Array<{ content: Promise<string>; name: string }> = [];
+  const blobs = new Map<string, Blob>();
+  rs.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+    const url = `blob:${blobs.size}`;
+    blobs.set(url, blob as Blob);
+
+    return url;
+  });
+  rs.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+  rs.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement
+  ) {
+    files.push({
+      content: (blobs.get(this.href) as Blob).text(),
+      name: this.download
+    });
+  });
+
+  return files;
+};
+
 const waitForGraphsDrawn = async (count: number): Promise<void> => {
   await waitFor(() => {
     expect(screen.getAllByTestId('graph-interaction-zone')).toHaveLength(count);
@@ -1204,6 +1241,93 @@ describe('Host graphs', () => {
 
       expect(await screen.findByText(labelCsvExportFailed)).toBeVisible();
       expect(log).toHaveBeenCalledWith(failure);
+    });
+
+    it('exports only the metrics a graph still draws', async () => {
+      const files = spyOnDownloads();
+      const [user, system] = metricIdsOf(listedServices[0]);
+      initialize({
+        missingMetricIds: [system],
+        search: `?host_id=${hostId}&${range}`
+      });
+
+      const card = await screen.findByRole('article', { name: 'Cpu' });
+      await within(card).findByText(labelGraphMetricsLeftOut, {}, chartTimeout);
+      await waitFor(() => {
+        expect(exportButtonOf(card)).toBeEnabled();
+      }, chartTimeout);
+      await userEvent.click(exportButtonOf(card));
+
+      expect((await files[0].content).split('\r\n')).toEqual([
+        'Time;user (%)',
+        ...Array.from(
+          { length: 12 },
+          (_, index) =>
+            `${new Date(Date.UTC(2026, 11, 10, index)).toISOString()};${fixtureValue(user, index)}`
+        ),
+        ''
+      ]);
+    });
+
+    it('exports a zoomed graph over the zoomed period, and names the file after it', async () => {
+      const files = spyOnDownloads();
+      const { store } = initialize({ search: `?host_id=${hostId}&${range}` });
+      await waitForGraphsDrawn(listedServices.length);
+      const before = store.get(periodAtom);
+
+      await dragOver({ by: 200, card: graphCard('Cpu'), from: 0.2 });
+
+      await waitFor(() => {
+        expect(store.get(periodAtom)).not.toBe(before);
+      });
+      const zoomed = store.get(periodAtom);
+      const start = zoomed?.start as string;
+      const end = zoomed?.end as string;
+      await waitFor(() => {
+        expect(seriesOver(`${start}/${end}`)).toContainEqual(
+          metricIdsOf(listedServices[0])
+        );
+      }, chartTimeout);
+      await waitFor(() => {
+        expect(exportButtonOf(graphCard('Cpu'))).toBeEnabled();
+      }, chartTimeout);
+      await userEvent.click(exportButtonOf(graphCard('Cpu')));
+
+      expect(files.map(({ name }) => name)).toEqual([
+        `central_Cpu_${toFileNameDate(start)}_${toFileNameDate(end)}.csv`
+      ]);
+      expect(toFileNameDate(start)).not.toBe('20261210T000000Z');
+      const [header, ...rows] = (await files[0].content)
+        .split('\r\n')
+        .filter((line) => line !== '');
+      expect(header).toBe('Time;user (%);system (%)');
+      expect(rows.length).toBeGreaterThan(0);
+      rows.forEach((row) => {
+        const time = Date.parse(row.split(';')[0]);
+        expect(time).toBeGreaterThanOrEqual(Date.parse(start));
+        expect(time).toBeLessThanOrEqual(Date.parse(end));
+      });
+    });
+
+    it('writes the times in UTC, whatever the time zone of the user', async () => {
+      const files = spyOnDownloads();
+      initialize({
+        search: `?host_id=${hostId}&${range}`,
+        timezone: 'Asia/Tokyo'
+      });
+
+      const card = await screen.findByRole('article', { name: 'Cpu' });
+      await waitFor(() => {
+        expect(exportButtonOf(card)).toBeEnabled();
+      }, chartTimeout);
+      await userEvent.click(exportButtonOf(card));
+
+      expect(files.map(({ name }) => name)).toEqual([
+        'central_Cpu_20261210T000000Z_20261210T110000Z.csv'
+      ]);
+      const rows = (await files[0].content).split('\r\n');
+      expect(rows[1]).toBe('2026-12-10T00:00:00.000Z;0;0');
+      expect(rows[12]).toBe('2026-12-10T11:00:00.000Z;52;63');
     });
 
     it('cannot export a graph while its series load', async () => {
