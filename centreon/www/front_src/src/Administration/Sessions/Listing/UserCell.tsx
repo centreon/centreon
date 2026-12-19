@@ -15,17 +15,10 @@ import {
   labelUser
 } from '../translatedLabels';
 import { toSession } from './toSession';
+import { contactsPage, getContactUrl } from './utils';
 
-// Configuration > Users > Contacts / Users, whose form the link opens.
-const contactsPage = '60301';
-
-// The legacy form of the contact, opened read only.
-export const getContactUrl = ({ userId }: { userId: number }): string =>
-  `/main.php?p=60301&o=w&contact_id=${userId}`;
-
-// Whether the user is an administrator, their name linking to their form when
-// the viewer may open it, and
-// whether they are disabled: a disabled user keeps the sessions opened before.
+// Whether the user is an administrator, their name linking to their contact
+// form when the viewer may open it, and whether they are disabled.
 const UserCell = ({ row }: ComponentColumnProps): ReactElement => {
   const { t } = useTranslation();
   const { user } = toSession(row);

@@ -6,9 +6,7 @@ import {
 import type { ReactElement } from 'react';
 
 import { toSession } from './toSession';
-
-// As the legacy page put it.
-export const neverSynchronized = '-';
+import { neverSynchronized } from './utils';
 
 // For an LDAP user, when their data was last read from the directory, or a
 // dash when never. Empty for the other users.
