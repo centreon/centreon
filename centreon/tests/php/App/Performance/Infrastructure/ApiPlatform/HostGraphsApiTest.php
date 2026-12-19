@@ -27,7 +27,8 @@ use Webmozart\Assert\Assert;
 
 /**
  * The requests behind the graphs of a host: a caller gets only what they may see, a hidden host answers as unknown.
- * Added fixtures: host A's "secret" service has only a hidden metric, hosts C and D are named alike, host E accented.
+ * Fixtures on top of the parent's: host A's "secret" service has only a hidden metric, hosts C and D are named alike,
+ * host E accented.
  */
 final class HostGraphsApiTest extends PerformanceApiTestCase
 {
@@ -63,7 +64,7 @@ final class HostGraphsApiTest extends PerformanceApiTestCase
         self::assertSame($expected, $this->graphsOf(['resource' => ['in' => ["perf-a-{$this->tag}"]]]));
         self::assertSame(3, $this->listingOf(['host_id' => ['in' => [self::HOST_A]]])['totalItems']);
 
-        // a service hidden from graphs draws nothing, by the id of its host or by its name
+        // a service hidden from graphs draws nothing, by its host's id or name
         self::assertSame([], $this->graphsOf(['host_id' => ['in' => [self::HOST_HIDDEN]]]));
         self::assertSame([], $this->graphsOf(['resource' => ['in' => ["perf-hidden-{$this->tag}"]]]));
     }
@@ -266,7 +267,7 @@ final class HostGraphsApiTest extends PerformanceApiTestCase
     }
 
     /**
-     * The metrics of the host as the page groups them into graphs, one per performance service.
+     * One row per metric listed for the host, with the fields the page groups graphs by.
      *
      * @param array<string, mixed> $hostFilter
      *

@@ -23,7 +23,7 @@ export const listedServices: Array<Service> = [
   { metrics: ['rta', 'pl'], name: 'Ping', performanceServiceId: 103 }
 ];
 
-/** A host with many services, to check graphs are drawn as they scroll into view. */
+/** Twelve services, to check graphs are drawn as they scroll into view. */
 export const manyServices: Array<Service> = Array.from(
   { length: 12 },
   (_, index) => ({

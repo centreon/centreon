@@ -1,6 +1,6 @@
 /**
  * URLs that open the Performance graphs page on given resources and dates: parsed by the page, built by other pages
- * such as the graph tab of Resource Status.
+ * such as the graph tab of Resource Status. Also parses and builds the links to the graphs of one host.
  */
 import routeMap from '../../reactRoutes/routeMap';
 import { maxPeriodDays } from './models';
@@ -58,8 +58,8 @@ const fromSvcId = (value: string): ResourceName | null => {
 };
 
 /**
- * The range of `start` and `end`, or null when the API would refuse it: reversed, before 1970 or longer than
- * maxPeriodDays.
+ * The range of `start` and `end`; null when either is missing or invalid, or when the API would refuse the range:
+ * reversed, before 1970 or longer than maxPeriodDays.
  */
 const toRange = (parameters: URLSearchParams): Range | null => {
   const start = toDate(parameters.get('start'));
@@ -144,13 +144,16 @@ export const isSameName = (first: string, second: string): boolean =>
     sensitivity: 'base'
   }) === 0;
 
-/** The host whose graphs a link shows: by its id, or by its name, compared as isSameName does, wildcards literal. */
+/**
+ * The host whose graphs a link shows: by its id, or by its name, which the API matches (case, accents and trailing
+ * spaces ignored, wildcards literal); isSameName only mirrors that match.
+ */
 export type HostReference = { id: number } | { name: string };
 
 /** What a link to the graphs of a host asks for. */
 export interface HostGraphsLink {
   host: HostReference | null;
-  /** Whether the link names a period or a range, none of which can be drawn: the current period is kept instead. */
+  /** Whether the link names a period or range that cannot be used: the page opens on the current period instead. */
   isPeriodIgnored: boolean;
   /** A relative period id of `relativePeriods`; null when the link names none, or one this version does not know. */
   periodId: string | null;

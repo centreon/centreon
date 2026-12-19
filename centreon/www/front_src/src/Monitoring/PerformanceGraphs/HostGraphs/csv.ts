@@ -80,7 +80,10 @@ export const canExportCsv = ({
   metrics.length > 0 &&
   (chartData?.times.length ?? 0) > 0;
 
-/** Letters and digits of any script, dots and dashes; anything else becomes a dash. */
+/**
+ * Letters and digits of any script, dots and dashes; any other run becomes one dash, and leading or trailing dots and
+ * dashes are trimmed.
+ */
 const toFileNamePart = (value: string): string =>
   value
     .normalize('NFKC')

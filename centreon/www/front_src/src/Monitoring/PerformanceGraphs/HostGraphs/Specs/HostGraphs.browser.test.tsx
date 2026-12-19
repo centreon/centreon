@@ -137,6 +137,12 @@ const seriesOver = (period: string): Array<Array<number>> =>
       request.url.searchParams.getAll('metric_id[]').map(Number)
     );
 
+/** The performance service ids of every status history request sent so far. */
+const requestedStatuses = (): Array<Array<number>> =>
+  getRequestCalls('getStatusHistory').map(({ request }) =>
+    request.url.searchParams.getAll('performance_service_id[]').map(Number)
+  );
+
 const requestedPages = (): Array<string | null> =>
   getRequestCalls('getHostMetrics').map(({ request }) =>
     request.url.searchParams.get('page')
@@ -353,7 +359,7 @@ describe('Host graphs', () => {
           )
         );
       }, chartTimeout);
-      // settled: the status bars of the cards near the view have answered, those further down are still waiting
+      // settled: the cards near the view have their status bars, while the last card has asked for nothing yet
       await waitFor(() => {
         nearView.forEach((card) => {
           expect(
@@ -365,6 +371,9 @@ describe('Host graphs', () => {
       }, chartTimeout);
       const last = manyServices[manyServices.length - 1];
       expect(requestedSeries()).not.toContainEqual(metricIdsOf(last));
+      expect(requestedStatuses()).not.toContainEqual([
+        last.performanceServiceId
+      ]);
 
       graphCards()[manyServices.length - 1].scrollIntoView();
 

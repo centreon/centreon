@@ -120,7 +120,7 @@ interface Props {
    */
   isPageSelection: boolean;
   metrics: Array<PerformanceMetric>;
-  /** "Back", also called when no metric is left to compare. */
+  /** "Back"; also called once `metrics` is empty, as when the page's selection is all deselected. */
   onBack: () => void;
   title: string;
 }
@@ -139,10 +139,10 @@ const TrendsView = ({
 }: Props): ReactElement => {
   const { t } = useTranslation();
   const { drop, hasDropped, metrics: kept } = useDroppedMetrics(metrics);
-  // the selection of the page goes back instead, once empty
+  // metrics left out here stay in `metrics`: the view says they are gone rather than going back
   const isEveryMetricGone = !isPageSelection && kept.length === 0;
 
-  // nothing left to compare: back to where the view was opened from
+  // the caller emptied `metrics`: back to where the view was opened from
   useEffect(() => {
     if (metrics.length === 0) {
       onBack();

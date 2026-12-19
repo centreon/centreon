@@ -46,7 +46,9 @@ interface Props {
   /** Whether the zones on both sides of the chart shift the period; only with `onIntervalChange`. */
   hasTimeShiftZones?: boolean;
   isLoading: boolean;
-  /** Dragging over the chart zooms, the side zones shift the period: both call this. Without it, neither is shown. */
+  /**
+   * Dragging over the chart zooms, the side zones shift the period: both call this. Without it, neither is enabled.
+   */
   onIntervalChange?: (interval: ChartInterval) => void;
   showThresholds: boolean;
   start: string;

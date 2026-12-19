@@ -55,7 +55,8 @@ interface DisplayedChartData {
  * The series of the chart, each sampled as its style asks, ready for LineChart. Lines and areas use the display
  * interval, as stored by default; bars always need a fixed interval, since one bar per stored point would be too thin
  * to read. When both intervals differ, lines and bars are two requests, merged onto the time axis of the lines because
- * LineChart draws every curve on one axis. Metrics the API no longer serves are reported once, as the props say.
+ * LineChart draws every curve on one axis. Metrics the API no longer serves go to `onMissingMetrics` and, with
+ * `reportsMissingMetrics`, are deselected and told once.
  */
 const useDisplayedChartData = ({
   display,
@@ -117,8 +118,8 @@ const useDisplayedChartData = ({
     start
   });
 
-  // lines and bars may both report a metric deleted, or no longer granted: merged, it is reported once, and keyed on
-  // a string so that a new array of the same ids does not report it again
+  // lines and bars may both report a missing metric: merged and keyed on a string, it is reported once, not on each
+  // new array
   const missingKey = [
     ...new Set([...lines.missingMetricIds, ...bars.missingMetricIds])
   ].join(',');

@@ -44,7 +44,7 @@ describe('endpoints', () => {
     );
   });
 
-  it('lists the metrics of a host by its id, or by its exact name', () => {
+  it('lists the metrics of a host by its id, or by its name, as given', () => {
     expect(
       decodeURIComponent(getHostMetricsEndpoint({ host: { id: 12 }, page: 3 }))
     ).toBe(
