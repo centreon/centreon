@@ -2,6 +2,7 @@ import type { LineChartData } from '@centreon/ui';
 
 import {
   byteOrderMark,
+  canExportCsv,
   toCsv,
   toCsvFileName,
   toNumberCell,
@@ -133,6 +134,36 @@ describe('toCsv', () => {
     expect(
       toCsv(chart([series({ data: [], legend: 'rta', unit: 'ms' })], []))
     ).toBe(`${byteOrderMark}Time;rta (ms)\r\n`);
+  });
+});
+
+describe('canExportCsv', () => {
+  const drawn = {
+    chartData: chart(
+      [series({ data: [1], legend: 'rta', unit: 'ms' })],
+      ['2026-12-10T08:00:00.000Z']
+    ),
+    isLoading: false,
+    metrics: [{ id: 1 }]
+  };
+
+  it('allows the export of a chart drawn over at least one time', () => {
+    expect(canExportCsv(drawn)).toBe(true);
+  });
+
+  it.each([
+    ['while it loads', { isLoading: true }],
+    ['when it could not be drawn', { error: 'Bad gateway' }],
+    ['when none of its metrics is left', { metrics: [] }],
+    ['before it has data', { chartData: undefined }],
+    [
+      'when it has no time over the period',
+      {
+        chartData: chart([series({ data: [], legend: 'rta', unit: 'ms' })], [])
+      }
+    ]
+  ])('refuses the export %s', (_case, change) => {
+    expect(canExportCsv({ ...drawn, ...change })).toBe(false);
   });
 });
 

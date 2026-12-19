@@ -17,7 +17,7 @@ import {
   labelMetaServices,
   labelOpenTrendsOf
 } from '../translatedLabels';
-import { toCsv, toCsvFileName } from './csv';
+import { canExportCsv, toCsv, toCsvFileName } from './csv';
 import downloadFile from './downloadFile';
 import HostGraphChart from './HostGraphChart';
 import type { HostGraph } from './models';
@@ -58,11 +58,7 @@ const HostGraphCard = ({
   }
   const chart = useHostGraphData({ display, graph, period: shownPeriod });
   const { chartData } = chart;
-  const canExport =
-    Boolean(chartData) &&
-    !chart.isLoading &&
-    !chart.error &&
-    chart.metrics.length > 0;
+  const canExport = canExportCsv(chart);
 
   const openTrends = (): void => onOpenTrends(graph);
 

@@ -60,6 +60,26 @@ export const toCsv = ({ metrics, times }: LineChartData): string => {
   return `${byteOrderMark}${[header, ...rows].map((row) => row.join(separator)).join(lineBreak)}${lineBreak}`;
 };
 
+/**
+ * Whether a chart has something to export: drawn, and over at least one time, since a file of a header alone would
+ * read as an export that lost the data.
+ */
+export const canExportCsv = ({
+  chartData,
+  error,
+  isLoading,
+  metrics
+}: {
+  chartData?: LineChartData;
+  error?: string;
+  isLoading: boolean;
+  metrics: Array<unknown>;
+}): boolean =>
+  !isLoading &&
+  !error &&
+  metrics.length > 0 &&
+  (chartData?.times.length ?? 0) > 0;
+
 /** Letters and digits of any script, dots and dashes; anything else becomes a dash. */
 const toFileNamePart = (value: string): string =>
   value

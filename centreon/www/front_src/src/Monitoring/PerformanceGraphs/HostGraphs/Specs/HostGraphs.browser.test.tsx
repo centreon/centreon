@@ -1,7 +1,15 @@
-import { getRequestCalls, waitForRequest } from '@test-setup/api';
+import { Method } from '@centreon/ui';
+
+import {
+  getRequestCalls,
+  interceptRequest,
+  waitForRequest
+} from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 
+import { dataEndpoint } from '../../api/endpoints';
 import {
   displayAtom,
   hostGraphsShowThresholdsAtom,
@@ -19,7 +27,8 @@ import {
   pagedServices,
   type Service,
   seriesFailureMessage,
-  statusFailureMessage
+  statusFailureMessage,
+  toPerformanceData
 } from '../../Specs/utils';
 import {
   labelBack,
@@ -1054,6 +1063,60 @@ describe('Host graphs', () => {
 
       expect(await screen.findByText(labelCsvExportFailed)).toBeVisible();
       expect(log).toHaveBeenCalledWith(failure);
+    });
+
+    it('cannot export a graph while its series load', async () => {
+      const cpu = metricIdsOf(listedServices[0]);
+      let answer: () => void = () => undefined;
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      initialize({ search: `?host_id=${hostId}&${range}` });
+      // the series of Cpu answer once the test says so, the others at once
+      interceptRequest(
+        Method.GET,
+        `**${dataEndpoint}?**`,
+        async ({ request }) => {
+          const metricIds = request.url.searchParams
+            .getAll('metric_id[]')
+            .map(Number);
+          if (metricIds.join() === cpu.join()) {
+            await answered;
+          }
+
+          return HttpResponse.json(
+            toPerformanceData({
+              end: request.url.searchParams.get('end') ?? '',
+              metricIds,
+              services: listedServices,
+              start: request.url.searchParams.get('start') ?? ''
+            })
+          );
+        },
+        'getSeries'
+      );
+
+      const card = await screen.findByRole('article', { name: 'Cpu' });
+      await waitFor(() => {
+        expect(
+          getRequestCalls('getSeries').some(
+            ({ request }) =>
+              request.url.searchParams.getAll('metric_id[]').join() ===
+              cpu.join()
+          )
+        ).toBe(true);
+      }, chartTimeout);
+      // the other graphs are drawn and exportable meanwhile
+      await waitFor(() => {
+        expect(exportButtonOf(graphCard('Ping'))).toBeEnabled();
+      }, chartTimeout);
+      expect(exportButtonOf(card)).toBeDisabled();
+
+      answer();
+
+      await waitFor(() => {
+        expect(exportButtonOf(card)).toBeEnabled();
+      }, chartTimeout);
     });
 
     it('cannot export a graph that could not be drawn', async () => {
