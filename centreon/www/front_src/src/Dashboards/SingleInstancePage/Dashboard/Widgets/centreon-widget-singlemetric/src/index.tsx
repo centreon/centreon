@@ -1,16 +1,17 @@
 import { ReactElement } from 'react';
 
-import { CommonWidgetProps, Data } from '../../models';
+import { CommonWidgetProps, Data, FormTimePeriod } from '../../models';
 import Graph from './Graph';
-import { FormThreshold, ValueFormat } from './models';
+import { FormThreshold, SingleMetricGraphType, ValueFormat } from './models';
 
 interface Props extends CommonWidgetProps<object> {
   panelData: Data;
   panelOptions: {
-    displayType: 'text' | 'gauge' | 'bar';
+    displayType: SingleMetricGraphType;
     refreshInterval: 'default' | 'custom';
     refreshIntervalCustom?: number;
     threshold: FormThreshold;
+    timeperiod?: FormTimePeriod;
     valueFormat: ValueFormat;
   };
 }

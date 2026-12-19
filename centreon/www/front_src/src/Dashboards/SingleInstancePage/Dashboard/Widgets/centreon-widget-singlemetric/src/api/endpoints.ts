@@ -35,3 +35,8 @@ export const selectEndpoint = ({
     ? getMetricsMetaServiceEndpoint({ metaServiceId: idForService, metricName })
     : getMetricsEndpoint({ hostId, metricName, serviceId: idForService });
 };
+
+// The time series of the Metrics graph widget, read by the `sparkline` display
+// to draw the recent values of the metric.
+export const metricHistoryEndpoint =
+  './api/latest/monitoring/dashboard/metrics/performances/data';

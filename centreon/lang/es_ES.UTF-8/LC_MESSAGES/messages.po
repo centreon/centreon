@@ -4234,6 +4234,10 @@ msgid "DEF Type"
 msgstr "Tipo DEF"
 
 #: centreon/www/install/front_translate.php
+msgid "Displays the value of a single metric as a text, a gauge, a bar chart or a text over the graph of its recent values."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "DNS/IP"
 msgstr ""
 
@@ -11872,6 +11876,10 @@ msgstr "MB"
 msgid "MBI reporting widgets"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "Metric history"
+msgstr ""
+
 #: centreon/www/install/menu_translation.php
 msgid "MIBs"
 msgstr "MIBs"
@@ -18083,6 +18091,10 @@ msgstr "Registro de syslog"
 #: centreon/www/install/menu_translation.php
 msgid "System Logs"
 msgstr "Eventos relacionados con la recopilación de datos."
+
+#: centreon/www/install/front_translate.php
+msgid "Text with graph"
+msgstr ""
 
 #: centreon/www/include/Administration/parameters/ldap/form.php
 #: centreon/www/install/front_translate.php

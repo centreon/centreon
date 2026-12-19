@@ -5,3 +5,4 @@ export const labelValueDefinedByMetric =
 export const labelCustomValue = 'Custom value';
 export const labelWarning = 'Warning';
 export const labelCritical = 'Critical';
+export const labelMetricHistory = 'Metric history';

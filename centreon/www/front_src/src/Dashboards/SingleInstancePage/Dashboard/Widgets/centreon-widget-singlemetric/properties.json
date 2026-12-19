@@ -1,6 +1,6 @@
 {
   "title": "Single metric",
-  "description": "Displays the value of a single metric as a text, a gauge or a bar chart.",
+  "description": "Displays the value of a single metric as a text, a gauge, a bar chart or a text over the graph of its recent values.",
   "icon": "<path d=\"M10.5 28.03h15v10h-15c-2.21 0-4-1.79-4-4v-2c0-2.21 1.79-4 4-4zM36.5 28.03h13c2.21 0 4 1.79 4 4v2c0 2.21-1.79 4-4 4h-13v-10z\"></path><path d=\"M27.5 17.92l-8.08 2.51v-5.51l14.13-5.06h.73v34.17H27.5V17.92z\"></path",
   "options": {
     "displayType": {
@@ -20,9 +20,28 @@
           "icon": "<svg viewBox=\"0 0 24 24\" data-testid=\"BarChartIcon\" transform=\"rotate(90)\"><path d=\"M4 9h4v11H4zm12 4h4v7h-4zm-6-9h4v16h-4z\"></path></svg>",
           "label": "Bar",
           "id": "bar"
+        },
+        {
+          "icon": "<svg viewBox=\"0 0 24 24\" data-testid=\"TextWithGraphIcon\"><path opacity=\".4\" d=\"M2 21v-5l5-4 4 3 5-6 6 4v8z\"></path><path d=\"m2 16 5-4 4 3 5-6 6 4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"></path><path d=\"M8 2v2h3v7h2V4h3V2z\"></path></svg>",
+          "label": "Text with graph",
+          "id": "sparkline"
         }
       ],
       "defaultValue": "text"
+    },
+    "timeperiod": {
+      "type": "time-period",
+      "defaultValue": {
+        "start": null,
+        "end": null,
+        "timePeriodType": 1
+      },
+      "hiddenCondition": {
+        "target": "options",
+        "method": "includes",
+        "when": "options.displayType",
+        "matches": ["text", "gauge", "bar"]
+      }
     },
     "threshold": {
       "type": "threshold",

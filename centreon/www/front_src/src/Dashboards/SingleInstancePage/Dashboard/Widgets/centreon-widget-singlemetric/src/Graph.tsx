@@ -11,7 +11,12 @@ import { useAtomValue } from 'jotai';
 import { equals, isNil, last } from 'ramda';
 import { type ReactElement } from 'react';
 
-import type { GlobalRefreshInterval, Metric, Resource } from '../../models';
+import type {
+  FormTimePeriod,
+  GlobalRefreshInterval,
+  Metric,
+  Resource
+} from '../../models';
 import NoResources from '../../NoResources';
 import useThresholds from '../../useThresholds';
 import {
@@ -26,6 +31,7 @@ import type {
   ValueFormat
 } from './models';
 import SingleMetricRenderer from './SingleMetricRenderer';
+import useMetricHistory from './useMetricHistory';
 
 interface Props {
   dashboardId: number | string;
@@ -40,6 +46,7 @@ interface Props {
   refreshIntervalCustom?: number;
   resources: Array<Resource>;
   threshold: FormThreshold;
+  timeperiod?: FormTimePeriod;
   valueFormat: ValueFormat;
   widgetPrefixQuery: string;
   isInViewport: boolean;
@@ -49,6 +56,7 @@ const Graph = ({
   metrics,
   displayType,
   threshold,
+  timeperiod,
   refreshInterval,
   refreshIntervalCustom,
   globalRefreshInterval,
@@ -121,6 +129,23 @@ const Graph = ({
     resources
   });
 
+  // The public endpoint of a widget only serves the current value: on a
+  // public page, the value is shown without its graph.
+  const { history } = useMetricHistory({
+    isEnabled:
+      equals(displayType, 'sparkline') &&
+      !isOnPublicPage &&
+      (isInViewport ?? true) &&
+      Boolean(hostId && (getServiceId() || isMetaServiceSelected)),
+    isMetaServiceSelected,
+    metrics,
+    prefix: widgetPrefixQuery,
+    refreshCount,
+    refreshInterval: refreshIntervalToUse,
+    resources,
+    timePeriod: timeperiod
+  });
+
   const displayAsRaw = equals('raw')(valueFormat);
 
   const formattedGraphData = graphData
@@ -176,6 +201,7 @@ const Graph = ({
     >
       <SingleMetricRenderer
         graphProps={props}
+        history={history}
         singleMetricGraphType={displayType}
       />
     </ContentWithCircularLoading>

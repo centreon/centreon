@@ -2,14 +2,22 @@
 // TODO: re-enable type-check after fixing this file
 import { Box } from '@mui/material';
 
-import { Gauge, GraphText, SingleBar, Thresholds } from '@centreon/ui';
+import {
+  Gauge,
+  GraphText,
+  type LineChartData,
+  SingleBar,
+  Thresholds
+} from '@centreon/ui';
 
 import { always, cond, equals, T } from 'ramda';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { labelCritical, labelWarning } from '../../translatedLabels';
 import { useGraphStyles } from './Graph.styles';
 import { SingleMetricGraphType } from './models';
+import TextWithGraph from './TextWithGraph/TextWithGraph';
 
 interface Props {
   graphProps: {
@@ -18,13 +26,16 @@ interface Props {
     displayAsRaw?: boolean;
     thresholds: Thresholds;
   };
+  // The recent values of the metric, read for the `sparkline` display only.
+  history?: LineChartData;
   singleMetricGraphType: SingleMetricGraphType;
 }
 
 const SingleMetricRenderer = ({
   singleMetricGraphType,
-  graphProps
-}: Props): JSX.Element => {
+  graphProps,
+  history
+}: Props): ReactElement => {
   const { classes: graphClasses } = useGraphStyles();
 
   const { t } = useTranslation();
@@ -39,6 +50,10 @@ const SingleMetricRenderer = ({
         {cond([
           [equals('gauge'), always(<Gauge {...graphProps} />)],
           [equals('bar'), always(<SingleBar {...graphProps} />)],
+          [
+            equals('sparkline'),
+            always(<TextWithGraph {...graphProps} history={history} />)
+          ],
           [
             T,
             always(
