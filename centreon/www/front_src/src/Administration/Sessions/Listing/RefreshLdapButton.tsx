@@ -8,6 +8,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ldapSynchronizationUserAtom } from '../atoms';
+import { useIsBusy } from '../hooks/useIsBusy';
 import {
   labelAdministratorSessionsProtected,
   labelCannotSynchronizeYourself,
@@ -21,6 +22,7 @@ const RefreshLdapButton = ({
 }: ComponentColumnProps): ReactElement | null => {
   const { t } = useTranslation();
   const { id: viewerId } = useAtomValue(userAtom);
+  const isBusy = useIsBusy();
   const askConfirmation = useSetAtom(ldapSynchronizationUserAtom);
   const { actions, ldap, user } = toSession(row);
 
@@ -42,7 +44,7 @@ const RefreshLdapButton = ({
   return (
     <IconButton
       ariaLabel={t(labelSynchronizeLdap)}
-      disabled={!actions?.requestLdapSynchronization}
+      disabled={isBusy || !actions?.requestLdapSynchronization}
       onClick={() => askConfirmation(user)}
       size="small"
       title={t(getTitle())}

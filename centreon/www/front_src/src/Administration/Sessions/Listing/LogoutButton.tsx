@@ -8,6 +8,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { logoutUserAtom } from '../atoms';
+import { useIsBusy } from '../hooks/useIsBusy';
 import {
   labelAdministratorSessionsProtected,
   labelCannotLogOutYourself,
@@ -19,6 +20,7 @@ import { toSession } from './toSession';
 const LogoutButton = ({ row }: ComponentColumnProps): ReactElement => {
   const { t } = useTranslation();
   const { id: viewerId } = useAtomValue(userAtom);
+  const isBusy = useIsBusy();
   const askConfirmation = useSetAtom(logoutUserAtom);
   const { actions, user } = toSession(row);
 
@@ -36,7 +38,7 @@ const LogoutButton = ({ row }: ComponentColumnProps): ReactElement => {
   return (
     <IconButton
       ariaLabel={t(labelDisconnectUser)}
-      disabled={!actions?.logOut}
+      disabled={isBusy || !actions?.logOut}
       onClick={() => askConfirmation(user)}
       size="small"
       title={t(getTitle())}

@@ -3,10 +3,12 @@ import { Alert } from '@mui/material';
 import { LoadingSkeleton } from '@centreon/ui';
 import { DataTable, PageHeader, PageLayout } from '@centreon/ui/components';
 
+import { useSetAtom } from 'jotai';
 import { isNil } from 'ramda';
-import type { ReactElement } from 'react';
+import { type ReactElement, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ldapSynchronizationUserAtom, logoutUserAtom } from './atoms';
 import LdapSynchronizationDialog from './Dialogs/LdapSynchronizationDialog';
 import LogoutDialog from './Dialogs/LogoutDialog';
 import { useSessions } from './hooks/useSessions';
@@ -19,6 +21,18 @@ import { labelSessions, labelSessionsLoadFailed } from './translatedLabels';
 const Page = (): ReactElement => {
   const { t } = useTranslation();
   const { data, hasFailed, isFetching, isLoading } = useSessions();
+  const setLdapSynchronizationUser = useSetAtom(ldapSynchronizationUserAtom);
+  const setLogoutUser = useSetAtom(logoutUserAtom);
+
+  // The atoms outlive the page: a dialog left open must not come back on the
+  // next visit.
+  useEffect(
+    () => (): void => {
+      setLdapSynchronizationUser(null);
+      setLogoutUser(null);
+    },
+    []
+  );
 
   const renderBody = (): ReactElement => {
     if (isNil(data) && isLoading) {
@@ -29,7 +43,7 @@ const Page = (): ReactElement => {
       return <LoadFailure isFetching={isFetching} />;
     }
 
-    return <Listing isLoading={isLoading} sessions={data.result} />;
+    return <Listing isFetching={isFetching} sessions={data.result} />;
   };
 
   return (

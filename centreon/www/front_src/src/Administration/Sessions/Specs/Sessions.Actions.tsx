@@ -319,5 +319,54 @@ export default () => {
         await waitForRequest('@getSessions');
       });
     });
+
+    it('disables the actions while the sessions load again, so an action is not sent twice', async () => {
+      await initializeListing();
+
+      const dialog = await openLogoutDialog('192.0.2.12');
+      listWithoutLdapUser(1000);
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelConfirm })
+      );
+
+      await waitForRequest('@logoutUser');
+      await waitFor(() => {
+        expect(
+          within(rowOf('192.0.2.12')).getByRole('button', {
+            name: labelDisconnectUser
+          })
+        ).toBeDisabled();
+      });
+      expect(
+        within(rowOf('192.0.2.14')).getByRole('button', {
+          name: labelSynchronizeLdap
+        })
+      ).toBeDisabled();
+      expect(screen.getByRole('progressbar')).toBeVisible();
+
+      await waitForRequest('@getSessions');
+      await waitFor(() => {
+        expect(screen.queryByText('192.0.2.12')).toBeNull();
+      });
+      expect(
+        within(rowOf('192.0.2.14')).getByRole('button', {
+          name: labelSynchronizeLdap
+        })
+      ).toBeEnabled();
+    });
+
+    it('does not open a dialog left open again on the next visit', async () => {
+      const { renderPage, unmount } = initialize();
+      await waitForRequest('@getSessions');
+      await screen.findByText('192.0.2.11');
+      await openLdapDialog();
+
+      unmount();
+      renderPage();
+
+      await waitForRequest('@getSessions');
+      await screen.findByText('192.0.2.11');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
   });
 };

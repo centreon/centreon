@@ -6,13 +6,14 @@ import type { Session } from '../models';
 import { useColumns } from './useColumns';
 
 interface Props {
-  isLoading: boolean;
+  // The sessions load again: the rows shown may be out of date.
+  isFetching: boolean;
   sessions: Array<Session>;
 }
 
 // Every session on one page, in the API's order, as the legacy page listed
 // them: no pagination, no sort, no selection.
-const Listing = ({ isLoading, sessions }: Props): ReactElement => {
+const Listing = ({ isFetching, sessions }: Props): ReactElement => {
   // The viewer's own session is always listed: a viewer who may act has at
   // least that row with its actions.
   const columns = useColumns({
@@ -23,7 +24,7 @@ const Listing = ({ isLoading, sessions }: Props): ReactElement => {
     <ListingComponent<Session>
       columns={columns}
       isActionBarVisible={false}
-      loading={isLoading}
+      loading={isFetching}
       paginated={false}
       rows={sessions}
       totalRows={sessions.length}

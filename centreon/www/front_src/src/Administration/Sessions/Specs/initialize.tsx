@@ -14,7 +14,6 @@ import navigationAtom from '../../../Navigation/navigationAtoms';
 import Sessions from '..';
 import {
   getLdapSynchronizationEndpoint,
-  getUserSessionsEndpoint,
   sessionsEndpoint
 } from '../api/endpoints';
 import { adminUserId, getSessionsResponse, ldapUserId } from './utils';
@@ -52,7 +51,7 @@ const initialize = ({
   logoutRefused = false,
   ldapSynchronizationRefused = false,
   viewerId = adminUserId
-}: InitializeProps = {}): RenderResult => {
+}: InitializeProps = {}): RenderResult & { renderPage: () => RenderResult } => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
   const store = createStore();
@@ -104,30 +103,37 @@ const initialize = ({
     statusCode: ldapSynchronizationRefused ? 409 : 204
   });
 
-  // A client of its own, so no cache leaks from one test to the next.
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { gcTime: 0, retry: false } }
-  });
+  // The page alone, over the store the app keeps across pages.
+  const renderPage = (): RenderResult => {
+    // A client of its own, so no cache leaks from one test to the next.
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { gcTime: 0, retry: false } }
+    });
 
-  return render(
-    <Router>
-      <SnackbarProvider>
-        <QueryClientProvider client={queryClient}>
-          <Provider store={store}>
-            <div className="h-screen">
-              <Sessions />
-            </div>
-          </Provider>
-        </QueryClientProvider>
-      </SnackbarProvider>
-    </Router>
-  );
+    return render(
+      <Router>
+        <SnackbarProvider>
+          <QueryClientProvider client={queryClient}>
+            <Provider store={store}>
+              <div className="h-screen">
+                <Sessions />
+              </div>
+            </Provider>
+          </QueryClientProvider>
+        </SnackbarProvider>
+      </Router>
+    );
+  };
+
+  return { ...renderPage(), renderPage };
 };
 
-// Once the LDAP user's sessions ended, the listing answers without them.
-export const listWithoutLdapUser = (): void => {
+// Once the LDAP user's sessions ended, the listing answers without them,
+// after the given delay.
+export const listWithoutLdapUser = (delay?: number): void => {
   interceptAPIRequest({
     alias: 'getSessions',
+    delay,
     method: Method.GET,
     path: `**${sessionsEndpoint}`,
     response: getSessionsResponse({
@@ -138,9 +144,6 @@ export const listWithoutLdapUser = (): void => {
     })
   });
 };
-
-export const userSessionsPath = (userId: number): string =>
-  getUserSessionsEndpoint({ userId });
 
 // Answers the API never gives, as a proxy or a crashed PHP may send.
 export const unconfirmedAnswers: Record<string, () => Response> = {
