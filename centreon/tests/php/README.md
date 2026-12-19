@@ -29,9 +29,12 @@ A path replaces the suite's folder list and its exclusions: `composer test:new -
 
 ## Linux
 
-Every suite but `composer test` boots a Symfony kernel, which writes to fixed paths: `/var/cache/centreon/symfony`, `/var/cache/centreon/symfony.new` and `/var/log/centreon`. They must exist and be writable by the user running the tests, which needs root to set up. On macOS, or without root, run these suites in CI.
+Every suite but `composer test` boots a Symfony kernel:
 
-`config/centreon.config.php` must exist: copy it from `config/centreon.config.php.template`.
+- `composer test:new` and `composer test:new:integration` boot `App\Shared\Infrastructure\Symfony\Kernel`, which writes to fixed paths: `/var/cache/centreon/symfony.new` and `/var/log/centreon`. They must exist and be writable by the user running the tests, which needs root to set up. On macOS, or without root, run these suites in CI.
+- `composer test:core` boots `App\Kernel`, which takes its cache and log folders from `_CENTREON_CACHEDIR_` and `_CENTREON_LOG_`. `phpunit.core-integration.xml` sets them under `/tmp`.
+
+`config/centreon.config.php` must exist: copy it from `config/centreon.config.php.template`. A plain copy is enough for `composer test:new`. For `composer test:core`, also set `_CENTREON_ETC_`: see [DB](#db).
 
 The CI jobs `backend-unit-test` and `backend-integration-test` of [`.github/workflows/web.yml`](../../../.github/workflows/web.yml) are the reference setup.
 
@@ -45,6 +48,10 @@ The integration suites need a MySQL 8.4 or MariaDB 11.8 server. The connection i
 
 [`integration-bootstrap.php`](integration-bootstrap.php) creates the `db` and `dbcstg` databases, grants them to `user`, and loads `www/install/*.sql` when they are empty. Each test rolls back its writes.
 
-`composer test:core` also reads the connection from `centreon.conf.php` under `_CENTREON_ETC_`; CI writes it from `www/install/var/configFileTemplate`.
+`composer test:core` also reads the connection from `centreon.conf.php`, in the folder that `_CENTREON_ETC_` names in `config/centreon.config.php`. Replace the `@CENTREON_ETC@` placeholder with that folder: left as is, the file is not found and the legacy database code fails on an undefined `hostCentreon`. CI writes `config/centreon.conf.php` from `www/install/var/configFileTemplate` and points `_CENTREON_ETC_` to `config/`:
+
+```bash
+sed -i "s|'@CENTREON_ETC@'|realpath(__DIR__) . '/'|" config/centreon.config.php
+```
 
 To start from a clean schema, drop both databases; the next run recreates them.

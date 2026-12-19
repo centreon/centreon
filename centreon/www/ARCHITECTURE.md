@@ -12,6 +12,7 @@ plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
 | `www/include/<menu>/`                                   | Pages (Smarty `*.ihtml` templates, HTML_QuickForm forms)                             |
 | `www/class/`                                            | Legacy classes (`CentreonDB`, `Centreon*.class.php`)                                 |
 | `www/api/`                                              | Legacy REST API v1 (`index.php`; webservices in `www/api/class/`)                    |
+| `www/class/centreon-clapi/`                             | CLAPI (`bin/centreon`): no business validation, can leave objects invalid            |
 | `www/widgets/`                                          | Dashboard widgets                                                                    |
 | `www/install/php/`                                      | Install and upgrade scripts (`Update-<version>.php`)                                 |
 | `lib/`                                                  | Legacy library classes                                                               |
@@ -28,10 +29,14 @@ plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
 - Symfony routes: `config/routes/Centreon/*.yaml` → controllers in `src/Centreon/Application/Controller/`,
   under `/api/{version}`.
 
+## Rules
+
+- A new `json_encode()` / `json_decode()` call passes `JSON_THROW_ON_ERROR`; an existing call gets the flag only once
+  its callers no longer rely on a `false` or `null` result (enforced in review only).
+
 ## Guides
 
-<!-- Work in progress: the guides are being reworked; this list is incomplete. -->
-
+- [Database access](../doc/php/guide/database.md#2-legacy-code): applying the database ADRs in legacy code.
 - [HTML escaping](../doc/php/guide/html-escaping.md): escaping values in `www/` output, per context.
 - [Logging](../doc/php/guide/logging.md): which logger, channel and level; upgrade scripts.
 - [Logging pipeline](../doc/php/guide/logging-pipeline.md): the `Adaptation\Log` bridge.
