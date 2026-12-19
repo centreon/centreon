@@ -165,14 +165,23 @@ export interface HostGraphsLink {
 
 const positiveInteger = /^[1-9]\d*$/;
 
+/** The host of a link: by `host_id` when present, even if it is not an id, rather than fall back on `host`. */
+const toHostReference = (parameters: URLSearchParams): HostReference | null => {
+  const hostId = parameters.get('host_id');
+  if (hostId !== null) {
+    return positiveInteger.test(hostId) ? { id: Number(hostId) } : null;
+  }
+  const hostName = parameters.get('host') ?? '';
+
+  return hostName === '' || hostName.includes(';') ? null : { name: hostName };
+};
+
 /**
  * Reads `?host_id=<id>` or `?host=<name>`, two parameters since a host may be named with digits only, then `period` or
  * `start` and `end`, and `service`. A name holding ";" is refused: the API would read it as "<host>;<service>".
  */
 export const parseHostGraphsLink = (search: string): HostGraphsLink => {
   const parameters = new URLSearchParams(search);
-  const hostId = parameters.get('host_id') ?? '';
-  const hostName = parameters.get('host') ?? '';
   const periodId = parameters.get('period');
   const range = toRange(parameters);
   const hasPeriod =
@@ -182,11 +191,7 @@ export const parseHostGraphsLink = (search: string): HostGraphsLink => {
   const isPeriodUsed = range !== null || Boolean(findRelativePeriod(periodId));
 
   return {
-    host: positiveInteger.test(hostId)
-      ? { id: Number(hostId) }
-      : hostName === '' || hostName.includes(';')
-        ? null
-        : { name: hostName },
+    host: toHostReference(parameters),
     isPeriodIgnored: hasPeriod && !isPeriodUsed,
     periodId: findRelativePeriod(periodId) ? periodId : null,
     range,

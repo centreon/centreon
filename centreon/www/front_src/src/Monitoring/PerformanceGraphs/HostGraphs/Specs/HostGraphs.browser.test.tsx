@@ -782,6 +782,7 @@ describe('Host graphs', () => {
 
     it.each([
       ['an id that is not one', '?host_id=abc'],
+      ['an id that is not one beside a name', `?host_id=abc&host=${hostName}`],
       ['a name holding a service', `?host=${hostName};Cpu`]
     ])(
       'says that the link names no host, for %s, without asking the API',

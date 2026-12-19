@@ -136,13 +136,13 @@ describe('parseHostGraphsLink', () => {
     expect(parseHostGraphsLink('?host=1234').host).toEqual({ name: '1234' });
   });
 
-  it('prefers a valid id to a name, and ignores an id that is not one', () => {
+  it('takes the id over a name, and no host for an id that is not one', () => {
     expect(parseHostGraphsLink('?host=central&host_id=12').host).toEqual({
       id: 12
     });
-    expect(parseHostGraphsLink('?host=central&host_id=12a').host).toEqual({
-      name: 'central'
-    });
+    // rather than the graphs of another host than the link meant
+    expect(parseHostGraphsLink('?host=central&host_id=12a').host).toBeNull();
+    expect(parseHostGraphsLink('?host=central&host_id=').host).toBeNull();
     expect(parseHostGraphsLink('?host_id=0').host).toBeNull();
     expect(parseHostGraphsLink('?host_id=-3').host).toBeNull();
     expect(parseHostGraphsLink('?host=').host).toBeNull();
