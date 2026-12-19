@@ -149,16 +149,21 @@ export const toStatusHistory = ({
 export const seriesFailureMessage =
   'The stored performance data could not be read.';
 
+export const statusFailureMessage = 'The status history could not be read.';
+
 /**
  * Answers the series and the status bars of the given services, as the API does: the metrics in
- * `missingMetricIds` as deleted or no longer granted (a 422 naming them), those in `failingMetricIds` with a 500.
+ * `missingMetricIds` as deleted or no longer granted (a 422 naming them), those in `failingMetricIds` with a 500, and
+ * the status bars of `failingServiceIds` with a 500.
  */
 export const interceptSeriesAndStatus = ({
   services,
   missingMetricIds = [],
-  failingMetricIds = []
+  failingMetricIds = [],
+  failingServiceIds = []
 }: {
   failingMetricIds?: Array<number>;
+  failingServiceIds?: Array<number>;
   missingMetricIds?: Array<number>;
   services: Array<Service>;
 }): void => {
@@ -201,17 +206,26 @@ export const interceptSeriesAndStatus = ({
   interceptRequest(
     Method.GET,
     `**${statusHistoryEndpoint}?**`,
-    ({ request }) =>
-      HttpResponse.json(
+    ({ request }) => {
+      const serviceIds = request.url.searchParams
+        .getAll('performance_service_id[]')
+        .map(Number);
+      if (serviceIds.some((id) => failingServiceIds.includes(id))) {
+        return HttpResponse.json(
+          { code: 500, message: statusFailureMessage },
+          { status: 500 }
+        );
+      }
+
+      return HttpResponse.json(
         toStatusHistory({
           end: request.url.searchParams.get('end') ?? '',
-          serviceIds: request.url.searchParams
-            .getAll('performance_service_id[]')
-            .map(Number),
+          serviceIds,
           services,
           start: request.url.searchParams.get('start') ?? ''
         })
-      ),
+      );
+    },
     'getStatusHistory'
   );
 };

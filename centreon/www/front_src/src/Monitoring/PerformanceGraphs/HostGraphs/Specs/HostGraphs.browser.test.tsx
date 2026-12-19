@@ -8,7 +8,7 @@ import {
   periodAtom
 } from '../../atoms';
 import { defaultDisplay } from '../../Display/models';
-import { performanceGraphsPath } from '../../deepLink';
+import { hostGraphsPath, performanceGraphsPath } from '../../deepLink';
 import { maxSelectedMetrics } from '../../models';
 import {
   hostId,
@@ -18,7 +18,8 @@ import {
   metricIdsOf,
   pagedServices,
   type Service,
-  seriesFailureMessage
+  seriesFailureMessage,
+  statusFailureMessage
 } from '../../Specs/utils';
 import {
   labelBack,
@@ -47,11 +48,13 @@ import {
   labelSeveralHostsMatch,
   labelShowThresholds,
   labelStatus,
+  labelStatusUnavailable,
   labelTrends,
   labelTwoColumns
 } from '../../translatedLabels';
 import { maxHostGraphMetrics } from '../models';
 import initialize, {
+  homonymHostId,
   metricsFailureMessage,
   restoreLocation
 } from './initialize';
@@ -87,6 +90,19 @@ const graphCard = (name: string): HTMLElement =>
 
 /** The graph cards, in the order of the page. */
 const graphCards = (): Array<HTMLElement> => screen.queryAllByRole('article');
+
+/** The service names the graph cards are titled with, in the order of the page. */
+const cardNames = (): Array<string | null> =>
+  graphCards().map(
+    (card) =>
+      within(card).getByRole('button', { name: /^Analyze the trends of/ })
+        .textContent
+  );
+
+/** The services of another host named as the host of the tests. */
+const homonymServices: Array<Service> = [
+  { metrics: ['load'], name: 'Load', performanceServiceId: 901 }
+];
 
 /** The overlay LineChart (@centreon/ui) draws over the plot of a chart, which has no role of its own. */
 const plotOf = (card: HTMLElement): HTMLElement =>
@@ -167,11 +183,6 @@ const scrollContainerOf = (element: HTMLElement): HTMLElement => {
   return current as HTMLElement;
 };
 
-const pause = (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-
 describe('Host graphs', () => {
   beforeEach(() => {
     expect.hasAssertions();
@@ -194,16 +205,8 @@ describe('Host graphs', () => {
         expect(pageTitle()).toHaveTextContent(titleOf(hostName));
       });
       await waitFor(() => {
-        expect(graphCards()).toHaveLength(listedServices.length);
+        expect(cardNames()).toEqual(listedServices.map(({ name }) => name));
       });
-      expect(
-        graphCards().map(
-          (card) =>
-            within(card).getByRole('button', {
-              name: /^Analyze the trends of/
-            }).textContent
-        )
-      ).toEqual(listedServices.map(({ name }) => name));
 
       await waitForGraphsDrawn(listedServices.length);
       // each graph draws the metrics of its own service
@@ -233,12 +236,7 @@ describe('Host graphs', () => {
     });
 
     it('asks for the host id when several hosts the user may see answer to the name', async () => {
-      initialize({
-        homonymServices: [
-          { metrics: ['load'], name: 'Load', performanceServiceId: 901 }
-        ],
-        search: `?host=${hostName}`
-      });
+      initialize({ homonymServices, search: `?host=${hostName}` });
 
       expect(
         await screen.findByText(labelSeveralHostsMatch)
@@ -329,8 +327,16 @@ describe('Host graphs', () => {
           )
         );
       }, chartTimeout);
-      // settled: the cards further down are still waiting
-      await pause(500);
+      // settled: the status bars of the cards near the view have answered, those further down are still waiting
+      await waitFor(() => {
+        nearView.forEach((card) => {
+          expect(
+            within(
+              within(card).getByRole('region', { name: labelStatus })
+            ).getByText(serviceOf(card).name)
+          ).toBeInTheDocument();
+        });
+      }, chartTimeout);
       const last = manyServices[manyServices.length - 1];
       expect(requestedSeries()).not.toContainEqual(metricIdsOf(last));
 
@@ -359,6 +365,62 @@ describe('Host graphs', () => {
       await waitFor(() => {
         expect(plotOf(graphCard('Cpu'))).toBeVisible();
       }, chartTimeout);
+    });
+
+    it('says when no metric of a graph is left, without asking for an empty series', async () => {
+      initialize({
+        missingMetricIds: metricIdsOf(listedServices[0]),
+        search: `?host_id=${hostId}`
+      });
+
+      const card = await screen.findByRole('article', { name: 'Cpu' });
+      expect(
+        await within(card).findByText(labelGraphMetricsGone, {}, chartTimeout)
+      ).toBeVisible();
+      expect(within(card).queryByText(labelGraphMetricsLeftOut)).toBeNull();
+      await waitForGraphsDrawn(listedServices.length - 1);
+      expect(requestedSeries()).not.toContainEqual([]);
+    });
+
+    it('says in its card why a graph could not be drawn, draws the others, and shows no snackbar', async () => {
+      initialize({
+        failingMetricIds: metricIdsOf(listedServices[1]),
+        search: `?host_id=${hostId}`
+      });
+
+      const card = await screen.findByRole('article', { name: 'Disk /' });
+      expect(
+        await within(card).findByText(seriesFailureMessage, {}, chartTimeout)
+      ).toBeVisible();
+      await waitForGraphsDrawn(listedServices.length - 1);
+      expect(plotOf(graphCard('Cpu'))).toBeVisible();
+      expect(plotOf(graphCard('Ping'))).toBeVisible();
+      expect(screen.getAllByText(seriesFailureMessage)).toHaveLength(1);
+    });
+
+    it('says in place why a status bar could not be loaded, and shows no snackbar', async () => {
+      initialize({
+        failingServiceIds: [listedServices[1].performanceServiceId],
+        search: `?host_id=${hostId}`
+      });
+
+      const card = await screen.findByRole('article', { name: 'Disk /' });
+      const statusBar = await within(card).findByRole(
+        'region',
+        { name: labelStatus },
+        chartTimeout
+      );
+      expect(
+        await within(statusBar).findByText(
+          interpolate(labelStatusUnavailable, { reason: statusFailureMessage }),
+          {},
+          chartTimeout
+        )
+      ).toBeVisible();
+      await waitForGraphsDrawn(listedServices.length);
+      expect(
+        screen.getAllByText(statusFailureMessage, { exact: false })
+      ).toHaveLength(1);
     });
   });
 
@@ -450,12 +512,19 @@ describe('Host graphs', () => {
       expect(searchParameter('service')).toBe('Ping');
       // an entry of its own, for the browser's Back
       expect(window.history.length).toBe(lengthBefore + 1);
+      // each period of the trends asks for the series of the graph
       await waitFor(() => {
         expect(
-          requestedSeries().filter(
-            (ids) => ids.join() === metricIdsOf(listedServices[2]).join()
-          ).length
-        ).toBeGreaterThanOrEqual(5);
+          new Set(
+            getRequestCalls('getData')
+              .filter(
+                ({ request }) =>
+                  request.url.searchParams.getAll('metric_id[]').join() ===
+                  metricIdsOf(listedServices[2]).join()
+              )
+              .map(({ request }) => request.url.searchParams.get('start'))
+          ).size
+        ).toBeGreaterThanOrEqual(trendPeriodLabels.length);
       });
 
       await userEvent.click(screen.getByRole('button', { name: labelBack }));
@@ -510,12 +579,22 @@ describe('Host graphs', () => {
         // the bar Timeline (@centreon/ui) draws has no role
         .querySelector('svg') as SVGElement;
 
+      const lengthBefore = window.history.length;
+
       await userEvent.click(within(card).getByText('system'));
       await userEvent.click(statusBar);
-      await pause(300);
-
-      expect(screen.queryByText(trendsTitleOf('Cpu'))).toBeNull();
       expect(searchParameter('service')).toBeNull();
+      // the title opens the trends, in a single new history entry: the clicks before opened nothing
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: interpolate(labelOpenTrendsOf, { name: 'Cpu' })
+        })
+      );
+
+      expect(
+        await screen.findByRole('heading', { name: trendsTitleOf('Cpu') })
+      ).toBeInTheDocument();
+      expect(window.history.length).toBe(lengthBefore + 1);
     });
 
     it('opens on the trends of the graph the link names, and Back stays on the host', async () => {
@@ -681,6 +760,38 @@ describe('Host graphs', () => {
       expect(screen.queryByText(labelLinkPeriodIgnored)).toBeNull();
     });
 
+    it('does not warn about a link whose period is used, whatever else is invalid', async () => {
+      initialize({
+        search: `?host_id=${hostId}&period=last_7_days&start=garbage`
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.getByRole('button', { name: labelLast7Days })
+        ).toHaveAttribute('aria-pressed', 'true');
+      });
+      expect(screen.queryByText(labelLinkPeriodIgnored)).toBeNull();
+    });
+
+    it('draws the graphs over the range of the link', async () => {
+      const start = '2026-12-10T00:00:00.000Z';
+      const end = '2026-12-10T11:00:00.000Z';
+      initialize({ search: `?host_id=${hostId}&start=${start}&end=${end}` });
+
+      await waitForGraphsDrawn(listedServices.length);
+      await waitFor(() => {
+        expect(seriesOver(`${start}/${end}`)).toEqual(
+          expect.arrayContaining(listedServices.map(metricIdsOf))
+        );
+      });
+      expect(requestedSeries()).toHaveLength(
+        seriesOver(`${start}/${end}`).length
+      );
+      expect(searchParameter('start')).toBe(start);
+      expect(searchParameter('end')).toBe(end);
+      expect(screen.queryByText(labelLinkPeriodIgnored)).toBeNull();
+    });
+
     it('says when the period of the link cannot be drawn', async () => {
       initialize({ search: `?host_id=${hostId}&period=last_decade` });
 
@@ -690,31 +801,35 @@ describe('Host graphs', () => {
     });
 
     it('follows the browser between the links of two hosts', async () => {
-      initialize({ search: `?host_id=${hostId}` });
+      initialize({ homonymServices, search: `?host_id=${hostId}` });
+      const listedNames = listedServices.map(({ name }) => name);
       await waitFor(() => {
-        expect(graphCards()).toHaveLength(listedServices.length);
+        expect(cardNames()).toEqual(listedNames);
       });
 
       window.history.pushState(
         {},
         '',
-        `${window.location.pathname}?host_id=13`
+        `${window.location.pathname}?host_id=${homonymHostId}`
       );
       window.dispatchEvent(new PopStateEvent('popstate'));
 
       await waitFor(() => {
-        expect(requestedHostIds()).toContain('13');
+        expect(cardNames()).toEqual(['Load']);
       });
+      expect(requestedHostIds()).toContain(String(homonymHostId));
 
       window.history.back();
 
       await waitFor(() => {
-        expect(requestedHostIds().at(-1)).toBe(String(hostId));
+        expect(cardNames()).toEqual(listedNames);
       });
+      expect(requestedHostIds().at(-1)).toBe(String(hostId));
+      await waitForGraphsDrawn(listedServices.length);
     });
 
     it('leaves a history entry of another page to the router', async () => {
-      initialize({ search: `?host_id=${hostId}` });
+      initialize({ homonymServices, search: `?host_id=${hostId}` });
       await waitFor(() => {
         expect(graphCards()).toHaveLength(listedServices.length);
       });
@@ -722,13 +837,34 @@ describe('Host graphs', () => {
 
       window.history.pushState({}, '', explorerUrl);
       window.dispatchEvent(new PopStateEvent('popstate'));
-      await pause(300);
-
-      expect(screen.queryByText(labelNoHostInLink)).toBeNull();
-      expect(graphCards()).toHaveLength(listedServices.length);
-      expect(`${window.location.pathname}${window.location.search}`).toBe(
-        explorerUrl
+      // a task apart, so that React renders this popstate on its own rather than batched with the next one
+      await new Promise((resolve) => {
+        window.setTimeout(resolve);
+      });
+      // then back on this page for another host, which shows once every popstate before has been rendered
+      window.history.pushState(
+        {},
+        '',
+        `${hostGraphsPath}?host_id=${homonymHostId}`
       );
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      await waitFor(() => {
+        expect(cardNames()).toEqual(['Load']);
+      });
+      await waitForGraphsDrawn(1);
+
+      // the explorer's link was not read as a host to show, and its entry was not overwritten
+      expect(
+        getRequestCalls('getHostMetrics').filter(({ request }) =>
+          request.url.searchParams.has('resource[in][]')
+        )
+      ).toHaveLength(0);
+      window.history.back();
+      await waitFor(() => {
+        expect(`${window.location.pathname}${window.location.search}`).toBe(
+          explorerUrl
+        );
+      });
     });
   });
 

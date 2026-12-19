@@ -12,7 +12,7 @@ import { initReactI18next } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
 
 import { metricsEndpoint } from '../../api/endpoints';
-import { hostGraphsPath } from '../../deepLink';
+import { hostGraphsPath, isSameName } from '../../deepLink';
 import {
   interceptSeriesAndStatus,
   listedServices,
@@ -27,6 +27,7 @@ interface Props {
   /** Pages of the metrics listing that answer a 500 the first time they are asked for. */
   failingPages?: Array<number>;
   failingMetricIds?: Array<number>;
+  failingServiceIds?: Array<number>;
   missingMetricIds?: Array<number>;
   /** The query string of the link the page is opened with. */
   search: string;
@@ -37,6 +38,9 @@ interface Props {
 }
 
 export const metricsFailureMessage = 'The metric catalog could not be read';
+
+/** The id of the host of `homonymServices`, named as the host of the tests. */
+export const homonymHostId = 13;
 
 const pageSize = 100;
 
@@ -51,6 +55,7 @@ const initialize = ({
   homonymServices = [],
   failingPages = [],
   failingMetricIds,
+  failingServiceIds,
   missingMetricIds,
   search,
   services = listedServices,
@@ -73,7 +78,8 @@ const initialize = ({
     Method.GET,
     `**${metricsEndpoint}?**`,
     ({ request }) => {
-      const page = Number(request.url.searchParams.get('page'));
+      const { searchParams } = request.url;
+      const page = Number(searchParams.get('page'));
       if (pagesLeftToFail.has(page)) {
         pagesLeftToFail.delete(page);
 
@@ -82,10 +88,18 @@ const initialize = ({
           { status: 500 }
         );
       }
+      // filtered as the API filters on the host: by its id, or by its name
+      const hostIds = searchParams.getAll('host_id[in][]').map(Number);
+      const names = searchParams.getAll('resource[in][]');
       const members = [
         ...toMetricMembers(services),
-        ...toMetricMembers(homonymServices, 13)
-      ];
+        ...toMetricMembers(homonymServices, homonymHostId)
+      ].filter(
+        ({ host_id, host_name }) =>
+          (hostIds.length === 0 || hostIds.includes(host_id as number)) &&
+          (names.length === 0 ||
+            names.some((name) => isSameName(name, host_name as string)))
+      );
 
       return HttpResponse.json({
         member: members.slice((page - 1) * pageSize, page * pageSize),
@@ -96,6 +110,7 @@ const initialize = ({
   );
   interceptSeriesAndStatus({
     failingMetricIds,
+    failingServiceIds,
     missingMetricIds,
     services: [...services, ...homonymServices]
   });
