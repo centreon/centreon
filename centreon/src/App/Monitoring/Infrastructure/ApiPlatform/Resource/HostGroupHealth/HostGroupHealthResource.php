@@ -42,12 +42,16 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\ListHostGrou
                 tags: ['Host Group Health'],
                 summary: 'Read the health of host groups',
                 description: 'Lists the requested host groups the user may see, ordered by name, each with the '
-                    . 'counts of its hosts by colour and its hosts the most severe first, and per host the counts of '
-                    . 'its services by status and its first services in problem. The colour of a host is critical '
-                    . 'when it is down or unreachable, otherwise the status of its worst service in problem '
-                    . '(critical, warning, unknown), otherwise pending when the host is pending, otherwise ok. Only '
-                    . 'the hosts and services the user may see are listed and counted. A requested host group the '
-                    . 'user may not see, or that does not exist, is left out; a host group without host has none.',
+                    . 'counts of its hosts by colour and its hosts the most severe first, and per host its colour, '
+                    . 'the counts of its services by status and its first services in problem. The colour of a host '
+                    . 'is critical when it is down or unreachable, otherwise the status of its worst service in '
+                    . 'problem (critical, warning, unknown), otherwise pending when the host is pending, otherwise '
+                    . 'ok. With "ignore_handled_problems", a problem acknowledged or in downtime, of the host or of a '
+                    . 'service, does not count in the colour. The most severe host comes first: by colour, a host '
+                    . 'down before a host whose services are critical, then by the share and the number of its '
+                    . 'services that count in the colour, then by name. Only the hosts and services the user may see '
+                    . 'are listed and counted. A requested host group the user may not see, or that does not exist, '
+                    . 'is left out; a host group without host has none.',
                 parameters: [
                     new Model\Parameter(
                         name: 'host_group_id[]',

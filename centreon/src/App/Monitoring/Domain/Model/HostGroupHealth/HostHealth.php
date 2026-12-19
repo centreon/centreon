@@ -28,7 +28,8 @@ use Webmozart\Assert\Assert;
 
 /**
  * The state of one host and a summary of the state of its services: how many are in each status, and the first
- * services in problem, the most severe first.
+ * services in problem, the most severe first. Its colour, whether it is down, and how many services count in the
+ * colour, follow the choice of the request about handled problems.
  */
 final readonly class HostHealth
 {
@@ -48,9 +49,17 @@ final readonly class HostHealth
         public bool $isInDowntime,
         public ServiceCounts $services,
         public Collection $problems,
+        public HostColorEnum $color,
+        public bool $isHostDown,
+        public int $affectedServices,
     ) {
         Assert::stringNotEmpty($name);
         Assert::lessThanEq(count($problems), self::MAX_LISTED_PROBLEMS);
         Assert::lessThanEq(count($problems), $services->problems(), 'A host cannot list more services in problem than it counts.');
+        Assert::range($affectedServices, 0, $services->problems(), 'A host cannot have more services in its colour than in problem.');
+        Assert::true(
+            ! $isHostDown || ($color === HostColorEnum::Critical && in_array($status, [HostStatusEnum::Down, HostStatusEnum::Unreachable], true)),
+            'A host counted down is down or unreachable, and critical.',
+        );
     }
 }

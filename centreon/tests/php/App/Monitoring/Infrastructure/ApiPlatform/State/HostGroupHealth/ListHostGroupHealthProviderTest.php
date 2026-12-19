@@ -140,6 +140,9 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
         self::assertSame('down', $hosts[0]['status']);
         self::assertFalse($hosts[0]['is_acknowledged']);
         self::assertFalse($hosts[0]['is_in_downtime']);
+        self::assertSame('critical', $hosts[0]['color']);
+        self::assertTrue($hosts[0]['is_host_down']);
+        self::assertSame(0, $hosts[0]['affected_services']);
         self::assertSame(
             [
                 'total' => 0,
@@ -226,10 +229,17 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
                 'query' => ['host_group_id' => [(string) $groupId], 'ignore_handled_problems' => $ignore],
             ]);
 
-            /** @var list<array{host_counts: array<string, mixed>}> $member */
+            /** @var list<array{host_counts: array<string, mixed>, hosts: mixed}> $member */
             $member = $response->toArray()['member'];
             $counts = $this->withoutJsonLdKeys($member[0]['host_counts']);
             self::assertSame($expected, ['critical' => $counts['critical'], 'ok' => $counts['ok']], "ignore_handled_problems={$ignore}");
+            /** @var list<array<string, mixed>> $hosts */
+            $hosts = $member[0]['hosts'];
+            self::assertSame(
+                $ignore === 'false' ? ['critical', false, 1] : ['ok', false, 0],
+                [$hosts[0]['color'], $hosts[0]['is_host_down'], $hosts[0]['affected_services']],
+                "ignore_handled_problems={$ignore}",
+            );
         }
     }
 

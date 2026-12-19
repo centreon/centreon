@@ -38,9 +38,9 @@ const HostSquare = ({
       name: host.name,
       severity: t(severityLabels[appearance.severity])
     }),
-    appearance.affectedServices > 0
+    host.affectedServices > 0
       ? t(labelAffectedServices, {
-          count: appearance.affectedServices,
+          count: host.affectedServices,
           total: host.services.total
         })
       : null,

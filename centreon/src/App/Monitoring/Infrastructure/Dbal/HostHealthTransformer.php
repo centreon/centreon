@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Monitoring\Infrastructure\Dbal;
 
+use App\Monitoring\Domain\Model\HostGroupHealth\HostColorEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostId;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
@@ -54,12 +55,26 @@ use App\Shared\Infrastructure\TransformerInterface;
  *     critical_handled: int|string,
  *     unknown_unhandled: int|string,
  *     unknown_handled: int|string,
+ *     severity: int|string,
+ *     is_host_down: int|string,
+ *     affected_services: int|string,
  * }
  *
  * @implements TransformerInterface<array{row: HostHealthRowTypeAlias, problems: list<ServiceProblem>}, HostHealth>
  */
 final readonly class HostHealthTransformer implements TransformerInterface
 {
+    /**
+     * The colour of a host by its rank in the ranking query: the higher, the more severe.
+     */
+    public const COLOR_RANKS = [
+        4 => HostColorEnum::Critical,
+        3 => HostColorEnum::Warning,
+        2 => HostColorEnum::Unknown,
+        1 => HostColorEnum::Pending,
+        0 => HostColorEnum::Ok,
+    ];
+
     public function transform(mixed $from): HostHealth
     {
         $row = $from['row'];
@@ -82,6 +97,11 @@ final readonly class HostHealthTransformer implements TransformerInterface
                 array_slice($from['problems'], 0, min(HostHealth::MAX_LISTED_PROBLEMS, $services->problems())),
                 ServiceProblem::class,
             ),
+            color: self::COLOR_RANKS[(int) $row['severity']] ?? throw new \UnexpectedValueException(
+                sprintf('Unknown host colour rank %s.', $row['severity'])
+            ),
+            isHostDown: (int) $row['is_host_down'] === 1,
+            affectedServices: (int) $row['affected_services'],
         );
     }
 

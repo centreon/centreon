@@ -82,6 +82,9 @@ final readonly class HostGroupHealthResourceTransformer implements TransformerIn
                 ),
                 $host->problems->toArray(),
             )),
+            color: $host->color,
+            isHostDown: $host->isHostDown,
+            affectedServices: $host->affectedServices,
         );
     }
 

@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Monitoring\Infrastructure\Dbal;
 
+use App\Monitoring\Domain\Model\HostGroupHealth\HostColorEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupId;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
@@ -68,15 +69,6 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
     private const HOST_GROUP_TAG_TYPE = 1;
     private const HOST_RESOURCE_TYPE = 1;
     private const SERVICE_RESOURCE_TYPE = 0;
-
-    /**
-     * The colour of a host, as a rank: the higher, the more severe.
-     */
-    private const CRITICAL = 4;
-    private const WARNING = 3;
-    private const UNKNOWN = 2;
-    private const PENDING = 1;
-    private const OK = 0;
 
     /**
      * @param TransformerInterface<HostGroupHealthSourceTypeAlias, HostGroupHealth> $groupTransformer
@@ -178,6 +170,8 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
      */
     private function findHostRowsByGroup(array $hostGroupIds, int $hostLimit, bool $ignoreHandledProblems, AccessScope $aclScope): array
     {
+        $rank = array_flip(array_map(static fn (HostColorEnum $color): string => $color->value, HostHealthTransformer::COLOR_RANKS));
+
         // every parameter is bound on $qb, which runs the query: the subqueries only lend it their SQL
         $qb = $this->realTimeConnection->createQueryBuilder();
         $hostType = $qb->createNamedParameter(self::HOST_RESOURCE_TYPE, ParameterType::INTEGER);
@@ -241,15 +235,15 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
                 'CASE WHEN %s THEN %d WHEN %s > 0 THEN %d WHEN %s > 0 THEN %d WHEN %s > 0 THEN %d'
                     . ' WHEN agg.status IS NULL OR agg.status = 4 THEN %d ELSE %d END AS severity',
                 $isHostDown,
-                self::CRITICAL,
+                $rank['critical'],
                 $counted('critical'),
-                self::CRITICAL,
+                $rank['critical'],
                 $counted('warning'),
-                self::WARNING,
+                $rank['warning'],
                 $counted('unknown'),
-                self::UNKNOWN,
-                self::PENDING,
-                self::OK,
+                $rank['unknown'],
+                $rank['pending'],
+                $rank['ok'],
             ),
         )
             ->from('(' . $aggregated->getSQL() . ')', 'agg');
@@ -261,11 +255,11 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
             'ROW_NUMBER() OVER (PARTITION BY c.host_group_id ORDER BY c.severity DESC, c.is_host_down DESC,'
                 . ' COALESCE(c.affected_services / NULLIF(c.service_count, 0), 0) DESC, c.affected_services DESC,'
                 . ' c.name ASC, c.host_id ASC) AS position',
-            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS critical_hosts', self::CRITICAL, $perGroup),
-            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS warning_hosts', self::WARNING, $perGroup),
-            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS unknown_hosts', self::UNKNOWN, $perGroup),
-            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS pending_hosts', self::PENDING, $perGroup),
-            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS ok_hosts', self::OK, $perGroup),
+            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS critical_hosts', $rank['critical'], $perGroup),
+            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS warning_hosts', $rank['warning'], $perGroup),
+            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS unknown_hosts', $rank['unknown'], $perGroup),
+            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS pending_hosts', $rank['pending'], $perGroup),
+            sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS ok_hosts', $rank['ok'], $perGroup),
         )
             ->from('(' . $classified->getSQL() . ')', 'c');
 

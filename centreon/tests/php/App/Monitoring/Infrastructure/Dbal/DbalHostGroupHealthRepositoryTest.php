@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Monitoring\Infrastructure\Dbal;
 
+use App\Monitoring\Domain\Model\HostGroupHealth\HostColorEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
@@ -209,6 +210,17 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         );
         self::assertSame(HostStatusEnum::Pending, $this->hosts($all[0])[4]->status);
         self::assertEquals(new HostCounts(critical: 2, warning: 1, unknown: 1, pending: 1, okCount: 1), $all[0]->hostCounts);
+        self::assertSame(
+            [
+                ['f-unreachable', HostColorEnum::Critical, true, 0],
+                ['e-critical-handled', HostColorEnum::Critical, false, 1],
+                ['d-warning', HostColorEnum::Warning, false, 1],
+                ['c-unknown', HostColorEnum::Unknown, false, 1],
+                ['b-pending', HostColorEnum::Pending, false, 0],
+                ['a-ok', HostColorEnum::Ok, false, 0],
+            ],
+            $this->colors($all[0]),
+        );
     }
 
     public function testItRanksTheHostsTheMostSevereFirstWhenHandledProblemsAreIgnored(): void
@@ -223,6 +235,7 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
             $this->hostNames($all[0]),
         );
         self::assertEquals(new HostCounts(critical: 1, warning: 1, unknown: 1, pending: 1, okCount: 2), $all[0]->hostCounts);
+        self::assertSame(['e-critical-handled', HostColorEnum::Ok, false, 0], $this->colors($all[0])[5]);
     }
 
     public function testAHostDownAndHandledIsOkWhenHandledProblemsAreIgnored(): void
@@ -230,9 +243,13 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         $downId = $this->insertHost('down-acknowledged', $this->pollerId, status: 1, acknowledged: true);
         $groupId = $this->insertHostGroup('Linux', $downId);
 
-        self::assertEquals(
-            new HostCounts(critical: 0, warning: 0, unknown: 0, pending: 0, okCount: 1),
-            $this->find(TestActingUsers::unrestricted(), [$groupId], ignoreHandledProblems: true)[0]->hostCounts,
+        $group = $this->find(TestActingUsers::unrestricted(), [$groupId], ignoreHandledProblems: true)[0];
+
+        self::assertEquals(new HostCounts(critical: 0, warning: 0, unknown: 0, pending: 0, okCount: 1), $group->hostCounts);
+        self::assertSame([['down-acknowledged', HostColorEnum::Ok, false, 0]], $this->colors($group));
+        self::assertSame(
+            [['down-acknowledged', HostColorEnum::Critical, true, 0]],
+            $this->colors($this->find(TestActingUsers::unrestricted(), [$groupId])[0]),
         );
     }
 
@@ -434,6 +451,19 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
     private function hosts(HostGroupHealth $group): array
     {
         return array_values($group->hosts->toArray());
+    }
+
+    /**
+     * The name, colour, whether down, and services in the colour of each host, in their order.
+     *
+     * @return list<array{string, HostColorEnum, bool, int}>
+     */
+    private function colors(HostGroupHealth $group): array
+    {
+        return array_map(
+            static fn (HostHealth $host): array => [$host->name, $host->color, $host->isHostDown, $host->affectedServices],
+            $this->hosts($group),
+        );
     }
 
     /**

@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Monitoring\Infrastructure\Dbal;
 
+use App\Monitoring\Domain\Model\HostGroupHealth\HostColorEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\ProblemCount;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceCounts;
@@ -78,6 +79,7 @@ final class HostHealthTransformerTest extends TestCase
             'critical_handled' => 0,
             'unknown_unhandled' => 0,
             'unknown_handled' => 0,
+            'affected_services' => 1,
         ];
 
         $host = (new HostHealthTransformer())->transform(['row' => $row, 'problems' => $listed]);
@@ -95,6 +97,8 @@ final class HostHealthTransformerTest extends TestCase
             'critical_handled' => 0,
             'unknown_unhandled' => 0,
             'unknown_handled' => 0,
+            'severity' => 0,
+            'affected_services' => 0,
         ];
 
         $host = (new HostHealthTransformer())->transform([
@@ -129,6 +133,45 @@ final class HostHealthTransformerTest extends TestCase
         yield 'never checked' => [null, HostStatusEnum::Pending];
     }
 
+    #[DataProvider('colors')]
+    public function testItMapsTheColourRank(int|string $rank, HostColorEnum $color): void
+    {
+        $host = (new HostHealthTransformer())->transform(['row' => [...$this->row(), 'severity' => $rank], 'problems' => []]);
+
+        self::assertSame($color, $host->color);
+    }
+
+    /**
+     * @return iterable<string, array{int|string, HostColorEnum}>
+     */
+    public static function colors(): iterable
+    {
+        yield 'critical' => ['4', HostColorEnum::Critical];
+
+        yield 'warning' => [3, HostColorEnum::Warning];
+
+        yield 'unknown' => [2, HostColorEnum::Unknown];
+
+        yield 'pending' => [1, HostColorEnum::Pending];
+
+        yield 'ok' => [0, HostColorEnum::Ok];
+    }
+
+    public function testItTellsAHostDownAndTheServicesInItsColour(): void
+    {
+        $host = (new HostHealthTransformer())->transform(['row' => [...$this->row(), 'is_host_down' => '1'], 'problems' => []]);
+
+        self::assertTrue($host->isHostDown);
+        self::assertSame(12, $host->affectedServices);
+    }
+
+    public function testItRefusesAnUnknownColourRank(): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+
+        (new HostHealthTransformer())->transform(['row' => [...$this->row(), 'severity' => 5], 'problems' => []]);
+    }
+
     public function testItRefusesAnUnknownHostStatus(): void
     {
         $this->expectException(\UnexpectedValueException::class);
@@ -155,6 +198,9 @@ final class HostHealthTransformerTest extends TestCase
             'critical_handled' => 5,
             'unknown_unhandled' => '6',
             'unknown_handled' => 7,
+            'severity' => '4',
+            'is_host_down' => 0,
+            'affected_services' => '12',
         ];
     }
 }

@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth;
 
 use ApiPlatform\Metadata\ApiProperty;
+use App\Monitoring\Domain\Model\HostGroupHealth\HostColorEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
 
@@ -45,6 +46,12 @@ final readonly class HostHealthOutput
             genId: false,
         )]
         public array $problems,
+        #[ApiProperty(description: 'The colour of the host, as the description of the operation defines it')]
+        public HostColorEnum $color,
+        #[ApiProperty(description: 'Whether the host itself is down or unreachable, and that problem counts in its colour')]
+        public bool $isHostDown,
+        #[ApiProperty(description: 'How many services of the host count in its colour')]
+        public int $affectedServices,
     ) {
     }
 }

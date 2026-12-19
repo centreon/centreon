@@ -29,8 +29,11 @@ const buildServices = (counts: Partial<ServiceCounts> = {}): ServiceCounts => {
 };
 
 const buildHost = (host: Partial<HostHealth> = {}): HostHealth => ({
+  affectedServices: 0,
+  color: 'ok',
   id: 1,
   isAcknowledged: false,
+  isHostDown: false,
   isInDowntime: false,
   name: 'web-01',
   problems: [],
@@ -39,227 +42,68 @@ const buildHost = (host: Partial<HostHealth> = {}): HostHealth => ({
   ...host
 });
 
-const appearance = (
-  host: Partial<HostHealth>,
-  ignoreHandledProblems = true
-): ReturnType<typeof getHostAppearance> =>
-  getHostAppearance({ host: buildHost(host), ignoreHandledProblems });
-
 describe('getHostAppearance', () => {
-  describe('a host down or unreachable', () => {
-    it.each(['down', 'unreachable'] as const)(
-      'is critical at full intensity when %s, whatever its services',
-      (status) => {
-        expect(
-          appearance({ services: buildServices({ ok: 40 }), status })
-        ).toEqual({
-          affectedServices: 0,
-          hasHandledProblem: false,
-          intensity: 4,
-          isHostDown: true,
-          severity: 'critical'
-        });
-      }
-    );
-
-    it('is not critical when acknowledged and handled problems are ignored, but is marked', () => {
-      expect(
-        appearance({ isAcknowledged: true, status: 'down' })
-      ).toMatchObject({
-        hasHandledProblem: true,
-        isHostDown: false,
-        severity: 'ok'
-      });
-    });
-
-    it('takes its unhandled services when in downtime and handled problems are ignored', () => {
-      expect(
-        appearance({
-          isInDowntime: true,
+  it('takes the colour of the API', () => {
+    expect(
+      getHostAppearance(
+        buildHost({
+          affectedServices: 1,
+          color: 'warning',
           services: buildServices({
-            ok: 1,
-            warning: { handled: 0, unhandled: 3 }
-          }),
-          status: 'unreachable'
-        })
-      ).toMatchObject({ hasHandledProblem: true, severity: 'warning' });
-    });
-
-    it('stays critical when acknowledged and handled problems count, and is marked', () => {
-      expect(
-        appearance({ isAcknowledged: true, status: 'down' }, false)
-      ).toMatchObject({
-        hasHandledProblem: true,
-        intensity: 4,
-        isHostDown: true,
-        severity: 'critical'
-      });
-    });
-  });
-
-  describe('a host up', () => {
-    it('is ok without service problem', () => {
-      expect(appearance({})).toEqual({
-        affectedServices: 0,
-        hasHandledProblem: false,
-        intensity: 4,
-        isHostDown: false,
-        severity: 'ok'
-      });
-    });
-
-    it('is ok without any service', () => {
-      expect(appearance({ services: buildServices() })).toMatchObject({
-        severity: 'ok'
-      });
-    });
-
-    it('ignores pending services', () => {
-      expect(
-        appearance({ services: buildServices({ ok: 1, pending: 5 }) })
-      ).toMatchObject({ severity: 'ok' });
-    });
-
-    it.each([
-      [
-        'critical before warning and unknown',
-        {
-          critical: { handled: 0, unhandled: 1 },
-          unknown: { handled: 0, unhandled: 1 },
-          warning: { handled: 0, unhandled: 1 }
-        },
-        'critical'
-      ],
-      [
-        'warning before unknown',
-        {
-          unknown: { handled: 0, unhandled: 2 },
-          warning: { handled: 0, unhandled: 1 }
-        },
-        'warning'
-      ],
-      [
-        'unknown before ok',
-        { unknown: { handled: 0, unhandled: 1 } },
-        'unknown'
-      ]
-    ])('takes the colour of its worst service: %s', (_, counts, severity) => {
-      expect(
-        appearance({ services: buildServices({ ok: 20, ...counts }) })
-      ).toMatchObject({ severity });
-    });
-
-    it('counts every service in problem, not only the worst ones, in the intensity', () => {
-      expect(
-        appearance({
-          services: buildServices({
-            critical: { handled: 0, unhandled: 1 },
-            ok: 4,
-            warning: { handled: 0, unhandled: 5 }
-          })
-        })
-      ).toEqual({
-        affectedServices: 6,
-        hasHandledProblem: false,
-        intensity: 4,
-        isHostDown: false,
-        severity: 'critical'
-      });
-    });
-
-    it.each([
-      [1, 40, 1],
-      [4, 40, 2],
-      [10, 40, 3],
-      [20, 40, 4],
-      [30, 40, 4]
-    ] as const)(
-      'with %i critical services out of %i, has intensity %i',
-      (criticals, total, intensity) => {
-        expect(
-          appearance({
-            services: buildServices({
-              critical: { handled: 0, unhandled: criticals },
-              ok: total - criticals
-            })
-          })
-        ).toMatchObject({ intensity, severity: 'critical' });
-      }
-    );
-
-    describe('with problems acknowledged or in downtime', () => {
-      const services = buildServices({
-        critical: { handled: 2, unhandled: 0 },
-        ok: 6,
-        warning: { handled: 0, unhandled: 2 }
-      });
-
-      it('leaves them out of the colour and the intensity when they are ignored, and is marked', () => {
-        expect(appearance({ services })).toEqual({
-          affectedServices: 2,
-          hasHandledProblem: true,
-          intensity: 2,
-          isHostDown: false,
-          severity: 'warning'
-        });
-      });
-
-      it('counts them like the others when they are not ignored, and is still marked', () => {
-        expect(appearance({ services }, false)).toEqual({
-          affectedServices: 4,
-          hasHandledProblem: true,
-          intensity: 3,
-          isHostDown: false,
-          severity: 'critical'
-        });
-      });
-
-      it('is ok and marked when every problem is handled and ignored', () => {
-        expect(
-          appearance({
-            services: buildServices({
-              ok: 3,
-              unknown: { handled: 1, unhandled: 0 }
-            })
-          })
-        ).toMatchObject({ hasHandledProblem: true, severity: 'ok' });
-      });
-    });
-  });
-
-  describe('a host pending', () => {
-    it('is pending without service problem', () => {
-      expect(
-        appearance({ services: buildServices(), status: 'pending' })
-      ).toEqual({
-        affectedServices: 0,
-        hasHandledProblem: false,
-        intensity: 4,
-        isHostDown: false,
-        severity: 'pending'
-      });
-    });
-
-    it('takes the colour of its worst service when one is in problem', () => {
-      expect(
-        appearance({
-          services: buildServices({
-            ok: 1,
+            ok: 9,
             warning: { handled: 0, unhandled: 1 }
-          }),
-          status: 'pending'
+          })
         })
-      ).toMatchObject({ intensity: 4, severity: 'warning' });
+      ).severity
+    ).toBe('warning');
+  });
+
+  it('gives the intensity from the share of the services whose problem counts', () => {
+    const services = buildServices({
+      critical: { handled: 0, unhandled: 3 },
+      ok: 7
     });
 
-    it('stays pending when its only problem is handled and ignored', () => {
-      expect(
-        appearance({
-          services: buildServices({ critical: { handled: 1, unhandled: 0 } }),
-          status: 'pending'
+    expect(
+      getHostAppearance(
+        buildHost({ affectedServices: 3, color: 'critical', services })
+      ).intensity
+    ).toBe(3);
+  });
+
+  it.each([
+    ['a host down', { color: 'critical', isHostDown: true, status: 'down' }],
+    ['an ok host', { color: 'ok' }],
+    ['a pending host', { color: 'pending', status: 'pending' }]
+  ] as const)('paints %s at full intensity', (_, host) => {
+    expect(getHostAppearance(buildHost(host)).intensity).toBe(4);
+  });
+
+  it('marks a host down and handled', () => {
+    expect(
+      getHostAppearance(
+        buildHost({ isAcknowledged: true, status: 'unreachable' })
+      ).hasHandledProblem
+    ).toBe(true);
+  });
+
+  it('does not mark a host up that is only acknowledged', () => {
+    expect(
+      getHostAppearance(buildHost({ isAcknowledged: true })).hasHandledProblem
+    ).toBe(false);
+  });
+
+  it('marks a host whose service problem is handled', () => {
+    expect(
+      getHostAppearance(
+        buildHost({
+          services: buildServices({
+            ok: 3,
+            unknown: { handled: 1, unhandled: 0 }
+          })
         })
-      ).toMatchObject({ hasHandledProblem: true, severity: 'pending' });
-    });
+      ).hasHandledProblem
+    ).toBe(true);
   });
 });
 
@@ -279,65 +123,91 @@ describe('getIntensity', () => {
 });
 
 describe('sortHosts', () => {
+  const warning = (
+    id: number,
+    name: string,
+    affectedServices: number,
+    total: number
+  ): HostHealth =>
+    buildHost({
+      affectedServices,
+      color: 'warning',
+      id,
+      name,
+      services: buildServices({
+        ok: total - affectedServices,
+        warning: { handled: 0, unhandled: affectedServices }
+      })
+    });
+
   const hosts = [
     buildHost({ id: 1, name: 'web-10' }),
-    buildHost({
-      id: 2,
-      name: 'web-2',
-      services: buildServices({
-        ok: 39,
-        warning: { handled: 0, unhandled: 1 }
-      })
-    }),
-    buildHost({ id: 3, name: 'db-1', status: 'down' }),
-    buildHost({
-      id: 4,
-      name: 'web-3',
-      services: buildServices({
-        ok: 1,
-        warning: { handled: 0, unhandled: 3 }
-      })
-    }),
-    buildHost({
-      id: 5,
-      name: 'app-1',
-      services: buildServices(),
-      status: 'pending'
-    }),
-    buildHost({
-      id: 6,
-      name: 'web-1',
-      services: buildServices({ critical: { handled: 1, unhandled: 0 }, ok: 1 })
-    })
+    warning(2, 'web-2', 1, 40),
+    buildHost({ color: 'pending', id: 5, name: 'app-1', status: 'pending' }),
+    buildHost({ color: 'critical', id: 3, name: 'db-1', status: 'down' })
   ];
 
   const names = (sorted: Array<HostHealth>): Array<string> =>
     sorted.map(({ name }) => name);
 
-  it('puts the most severe first, then the most intense, then by name', () => {
-    expect(
-      names(
-        sortHosts({ hosts, ignoreHandledProblems: true, sortBy: 'severity' })
-      )
-    ).toEqual(['db-1', 'web-3', 'web-2', 'app-1', 'web-1', 'web-10']);
+  it('puts the most severe colour first', () => {
+    expect(names(sortHosts({ hosts, sortBy: 'severity' }))).toEqual([
+      'db-1',
+      'web-2',
+      'app-1',
+      'web-10'
+    ]);
   });
 
-  it('weighs handled problems when they count', () => {
+  it('puts a host down before a host whose services are critical, whatever the names', () => {
+    const criticalServices = buildHost({
+      affectedServices: 10,
+      color: 'critical',
+      id: 6,
+      name: 'a-services',
+      services: buildServices({ critical: { handled: 0, unhandled: 10 } })
+    });
+    const down = buildHost({
+      color: 'critical',
+      id: 7,
+      isHostDown: true,
+      name: 'z-down',
+      status: 'down'
+    });
+
     expect(
-      names(
-        sortHosts({ hosts, ignoreHandledProblems: false, sortBy: 'severity' })
-      )
-    ).toEqual(['db-1', 'web-1', 'web-3', 'web-2', 'app-1', 'web-10']);
+      names(sortHosts({ hosts: [criticalServices, down], sortBy: 'severity' }))
+    ).toEqual(['z-down', 'a-services']);
+  });
+
+  it('then puts the larger share, then the more services in problem, whatever the names', () => {
+    const sorted = sortHosts({
+      hosts: [
+        warning(8, 'a-few', 1, 10),
+        warning(9, 'b-same-share-fewer', 2, 4),
+        warning(10, 'c-same-share-more', 4, 8)
+      ],
+      sortBy: 'severity'
+    });
+
+    expect(names(sorted)).toEqual([
+      'c-same-share-more',
+      'b-same-share-fewer',
+      'a-few'
+    ]);
   });
 
   it('sorts by name, numbers in their natural order', () => {
-    expect(
-      names(sortHosts({ hosts, ignoreHandledProblems: true, sortBy: 'name' }))
-    ).toEqual(['app-1', 'db-1', 'web-1', 'web-2', 'web-3', 'web-10']);
+    expect(names(sortHosts({ hosts, sortBy: 'name' }))).toEqual([
+      'app-1',
+      'db-1',
+      'web-2',
+      'web-10'
+    ]);
   });
 
   it('does not change the given list', () => {
-    sortHosts({ hosts, ignoreHandledProblems: true, sortBy: 'name' });
+    sortHosts({ hosts, sortBy: 'name' });
 
     expect(hosts[0].name).toBe('web-10');
   });

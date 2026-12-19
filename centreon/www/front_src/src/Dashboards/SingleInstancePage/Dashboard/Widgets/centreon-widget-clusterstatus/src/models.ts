@@ -30,8 +30,11 @@ export interface ServiceProblem {
 }
 
 export interface HostHealth {
+  affectedServices: number;
+  color: Severity;
   id: number;
   isAcknowledged: boolean;
+  isHostDown: boolean;
   isInDowntime: boolean;
   name: string;
   // The first services in problem, the most severe first; the counts cover
@@ -49,21 +52,18 @@ export interface HostGroupHealth {
   totalHosts: number;
 }
 
-// The hue of a square, from the worst problem that counts.
+// The colour of a host, as the API sends it.
 export type Severity = 'critical' | 'warning' | 'unknown' | 'pending' | 'ok';
 
-// How strong the hue is, from 1 (few services affected) to 4 (most of them,
-// or the host itself).
+// How strong the hue is, from 1 to 4: 4 is half or more of the services in
+// problem, the host itself down, or no problem.
 export type Intensity = 1 | 2 | 3 | 4;
 
 export interface HostAppearance {
-  // The services whose problem counts in the colour.
-  affectedServices: number;
-  // A problem acknowledged or in downtime exists on the host or its services.
+  // The host counts when down or unreachable and handled; a service, when its
+  // problem is handled.
   hasHandledProblem: boolean;
   intensity: Intensity;
-  // The host itself is down or unreachable, and the problem counts.
-  isHostDown: boolean;
   severity: Severity;
 }
 

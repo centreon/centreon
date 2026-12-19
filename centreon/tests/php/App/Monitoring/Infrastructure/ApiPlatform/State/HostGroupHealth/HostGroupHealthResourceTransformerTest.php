@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth;
 
+use App\Monitoring\Domain\Model\HostGroupHealth\HostColorEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupId;
@@ -66,6 +67,9 @@ final class HostGroupHealthResourceTransformerTest extends TestCase
                         unknown: ProblemCount::none(),
                     ),
                     problems: new Collection([new ServiceProblem('Disk', ServiceProblemStatusEnum::Critical, true, false)], ServiceProblem::class),
+                    color: HostColorEnum::Warning,
+                    isHostDown: false,
+                    affectedServices: 1,
                 ),
             ], HostHealth::class),
         );
@@ -92,6 +96,9 @@ final class HostGroupHealthResourceTransformerTest extends TestCase
                             unknown: new ProblemCountOutput(unhandled: 0, handled: 0),
                         ),
                         problems: [new ServiceProblemOutput('Disk', ServiceProblemStatusEnum::Critical, true, false)],
+                        color: HostColorEnum::Warning,
+                        isHostDown: false,
+                        affectedServices: 1,
                     ),
                 ],
             ),

@@ -7,14 +7,12 @@ import type {
   HostGroupHealth,
   HostHealth,
   Intensity,
-  ProblemCount,
   Severity,
   SortBy
 } from './models';
 
 // The share of a host's services in problem from which each intensity applies,
-// the strongest first: 50 % or more is step 4, 25 % step 3, 10 % step 2,
-// anything less step 1.
+// the strongest first.
 export const intensitySteps: Array<{ from: number; intensity: Intensity }> = [
   { from: 0.5, intensity: 4 },
   { from: 0.25, intensity: 3 },
@@ -32,11 +30,6 @@ const severityRanks: Record<Severity, number> = {
   warning: 3
 };
 
-const problemSeverities: Array<Severity> = ['critical', 'warning', 'unknown'];
-
-export const isProblemSeverity = (severity: Severity): boolean =>
-  problemSeverities.includes(severity);
-
 const isHandled = ({
   isAcknowledged,
   isInDowntime
@@ -51,112 +44,55 @@ const isHostProblem = (host: HostHealth): boolean =>
 export const getIntensity = (share: number): Intensity =>
   intensitySteps.find(({ from }) => share >= from)?.intensity ?? 1;
 
-interface GetHostAppearanceProps {
-  host: HostHealth;
-  // Problems acknowledged or in downtime do not count in the colour.
-  ignoreHandledProblems: boolean;
-}
+const getShare = ({ affectedServices, services }: HostHealth): number =>
+  services.total === 0 ? 0 : affectedServices / services.total;
 
-// The colour of a host square:
-// 1. a host down or unreachable is critical, at full intensity, whatever its
-//    services;
-// 2. otherwise its worst service problem gives the hue, critical before
-//    warning before unknown, and the share of its services in problem the
-//    intensity;
-// 3. a pending host without service problem is pending;
-// 4. with `ignoreHandledProblems`, a problem acknowledged or in downtime, of
-//    the host or of a service, does not count; the square is still marked.
-export const getHostAppearance = ({
-  host,
-  ignoreHandledProblems
-}: GetHostAppearanceProps): HostAppearance => {
-  const { critical, warning, unknown, total } = host.services;
-  const count = ({ handled, unhandled }: ProblemCount): number =>
-    ignoreHandledProblems ? unhandled : unhandled + handled;
-
-  const hasHandledProblem =
-    (isHostProblem(host) && isHandled(host)) ||
-    [critical, warning, unknown].some(({ handled }) => handled > 0);
-
-  const affectedServices = count(critical) + count(warning) + count(unknown);
-
-  if (isHostProblem(host) && !(ignoreHandledProblems && isHandled(host))) {
-    return {
-      affectedServices,
-      hasHandledProblem,
-      intensity: 4,
-      isHostDown: true,
-      severity: 'critical'
-    };
-  }
-
-  if (affectedServices === 0) {
-    return {
-      affectedServices,
-      hasHandledProblem,
-      intensity: 4,
-      isHostDown: false,
-      severity: host.status === 'pending' ? 'pending' : 'ok'
-    };
-  }
-
-  const worst: Severity =
-    count(critical) > 0
-      ? 'critical'
-      : count(warning) > 0
-        ? 'warning'
-        : 'unknown';
+// How a host square looks: the colour comes from the API; the intensity, from
+// the share of the host's services whose problem counts, is full for a host
+// down, ok or pending.
+export const getHostAppearance = (host: HostHealth): HostAppearance => {
+  const { color, isHostDown, services } = host;
 
   return {
-    affectedServices,
-    hasHandledProblem,
-    intensity: getIntensity(affectedServices / total),
-    isHostDown: false,
-    severity: worst
+    hasHandledProblem:
+      (isHostProblem(host) && isHandled(host)) ||
+      [services.critical, services.warning, services.unknown].some(
+        ({ handled }) => handled > 0
+      ),
+    intensity:
+      isHostDown || color === 'ok' || color === 'pending'
+        ? 4
+        : getIntensity(getShare(host)),
+    severity: color
   };
 };
 
 interface SortHostsProps {
   hosts: Array<HostHealth>;
-  ignoreHandledProblems: boolean;
   sortBy: SortBy;
 }
 
 const compareNames = (a: HostHealth, b: HostHealth): number =>
   a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id - b.id;
 
-// By name, or the most severe first: by hue, a host down or unreachable before
-// a host whose services are critical, then by intensity, then by the number of
-// services in problem, then by name.
+// By name, or the most severe first, as the API ranks them: by colour, a host
+// down before a host whose services are critical, then by the share and the
+// number of services in problem, then by name.
 export const sortHosts = ({
   hosts,
-  ignoreHandledProblems,
   sortBy
-}: SortHostsProps): Array<HostHealth> => {
-  if (sortBy === 'name') {
-    return sort(compareNames, hosts);
-  }
-
-  const appearances = new Map(
-    hosts.map((host) => [
-      host,
-      getHostAppearance({ host, ignoreHandledProblems })
-    ])
+}: SortHostsProps): Array<HostHealth> =>
+  sort(
+    sortBy === 'name'
+      ? compareNames
+      : (a, b) =>
+          severityRanks[b.color] - severityRanks[a.color] ||
+          Number(b.isHostDown) - Number(a.isHostDown) ||
+          getShare(b) - getShare(a) ||
+          b.affectedServices - a.affectedServices ||
+          compareNames(a, b),
+    hosts
   );
-
-  return sort((a, b) => {
-    const first = appearances.get(a) as HostAppearance;
-    const second = appearances.get(b) as HostAppearance;
-
-    return (
-      severityRanks[second.severity] - severityRanks[first.severity] ||
-      Number(second.isHostDown) - Number(first.isHostDown) ||
-      second.intensity - first.intensity ||
-      second.affectedServices - first.affectedServices ||
-      compareNames(a, b)
-    );
-  }, hosts);
-};
 
 interface GetClusterSummaryProps {
   criticalThreshold?: number;

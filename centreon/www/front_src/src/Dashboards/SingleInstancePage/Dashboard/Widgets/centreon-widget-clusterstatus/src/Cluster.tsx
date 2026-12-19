@@ -17,7 +17,6 @@ interface Props {
   criticalThreshold?: number;
   degradedThreshold?: number;
   hostGroup: HostGroupHealth;
-  ignoreHandledProblems: boolean;
   isFromPreview?: boolean;
   sortBy: SortBy;
   squareSizeClassName: string;
@@ -25,7 +24,6 @@ interface Props {
 
 const Cluster = ({
   hostGroup,
-  ignoreHandledProblems,
   sortBy,
   degradedThreshold,
   criticalThreshold,
@@ -42,13 +40,11 @@ const Cluster = ({
 
   const hosts = useMemo(
     () =>
-      sortHosts({ hosts: hostGroup.hosts, ignoreHandledProblems, sortBy }).map(
-        (host) => ({
-          appearance: getHostAppearance({ host, ignoreHandledProblems }),
-          host
-        })
-      ),
-    [hostGroup, ignoreHandledProblems, sortBy]
+      sortHosts({ hosts: hostGroup.hosts, sortBy }).map((host) => ({
+        appearance: getHostAppearance(host),
+        host
+      })),
+    [hostGroup, sortBy]
   );
 
   return (

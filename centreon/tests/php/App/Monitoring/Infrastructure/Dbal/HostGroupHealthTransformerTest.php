@@ -96,6 +96,9 @@ final class HostGroupHealthTransformerTest extends TestCase
             'critical_handled' => 0,
             'unknown_unhandled' => 0,
             'unknown_handled' => 0,
+            'severity' => $critical > 0 ? 4 : 0,
+            'is_host_down' => 0,
+            'affected_services' => $critical,
         ];
     }
 }

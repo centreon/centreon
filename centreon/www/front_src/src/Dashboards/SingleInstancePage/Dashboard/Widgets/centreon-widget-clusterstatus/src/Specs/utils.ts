@@ -37,14 +37,18 @@ const services = (
 
 // Linux: web-01 down, db-01 with 1 critical service out of 40, app-01 with a
 // critical acknowledged, web-02 ok; two more hosts the limit left out, ok.
+// The colours are the API's with the handled problems ignored.
 export const linuxGroup = {
   '@id': '/api/monitoring/host_groups/3/health',
   '@type': 'HostGroupHealth',
   host_counts: { critical: 2, ok: 4, pending: 0, unknown: 0, warning: 0 },
   hosts: [
     {
+      affected_services: 0,
+      color: 'critical',
       id: 11,
       is_acknowledged: false,
+      is_host_down: true,
       is_in_downtime: false,
       name: 'web-01',
       problems: [],
@@ -52,8 +56,11 @@ export const linuxGroup = {
       status: 'down'
     },
     {
+      affected_services: 1,
+      color: 'critical',
       id: 12,
       is_acknowledged: false,
+      is_host_down: false,
       is_in_downtime: false,
       name: 'db-01',
       problems: [
@@ -68,8 +75,11 @@ export const linuxGroup = {
       status: 'up'
     },
     {
+      affected_services: 0,
+      color: 'ok',
       id: 13,
       is_acknowledged: false,
+      is_host_down: false,
       is_in_downtime: false,
       name: 'app-01',
       problems: [
@@ -84,8 +94,11 @@ export const linuxGroup = {
       status: 'up'
     },
     {
+      affected_services: 0,
+      color: 'ok',
       id: 14,
       is_acknowledged: false,
+      is_host_down: false,
       is_in_downtime: false,
       name: 'web-02',
       problems: [],

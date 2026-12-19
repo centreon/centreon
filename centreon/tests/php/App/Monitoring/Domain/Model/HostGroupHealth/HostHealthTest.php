@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Monitoring\Domain\Model\HostGroupHealth;
 
+use App\Monitoring\Domain\Model\HostGroupHealth\HostColorEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostId;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
@@ -45,6 +46,36 @@ final class HostHealthTest extends TestCase
         self::assertSame('web-01', $host->name);
         self::assertSame(HostStatusEnum::Up, $host->status);
         self::assertSame([$problem], $host->problems->toArray());
+    }
+
+    public function testItHoldsItsColour(): void
+    {
+        $host = $this->host(
+            services: $this->countsWithCriticals(2),
+            problems: [],
+            status: HostStatusEnum::Down,
+            color: HostColorEnum::Critical,
+            isHostDown: true,
+            affectedServices: 2,
+        );
+
+        self::assertSame(HostColorEnum::Critical, $host->color);
+        self::assertTrue($host->isHostDown);
+        self::assertSame(2, $host->affectedServices);
+    }
+
+    public function testItCannotCountMoreServicesInItsColourThanInProblem(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->host(services: $this->countsWithCriticals(1), problems: [], color: HostColorEnum::Critical, affectedServices: 2);
+    }
+
+    public function testAHostCountedDownIsDownAndCritical(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->host(services: ServiceCounts::none(), problems: [], status: HostStatusEnum::Up, color: HostColorEnum::Critical, isHostDown: true);
     }
 
     public function testItListsAtMostTheMaximumOfProblems(): void
@@ -70,22 +101,31 @@ final class HostHealthTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new HostHealth(new HostId(1), '', HostStatusEnum::Up, false, false, ServiceCounts::none(), new Collection([], ServiceProblem::class));
+        new HostHealth(new HostId(1), '', HostStatusEnum::Up, false, false, ServiceCounts::none(), new Collection([], ServiceProblem::class), HostColorEnum::Ok, false, 0);
     }
 
     /**
      * @param list<ServiceProblem> $problems
      */
-    private function host(ServiceCounts $services, array $problems): HostHealth
-    {
+    private function host(
+        ServiceCounts $services,
+        array $problems,
+        HostStatusEnum $status = HostStatusEnum::Up,
+        HostColorEnum $color = HostColorEnum::Ok,
+        bool $isHostDown = false,
+        int $affectedServices = 0,
+    ): HostHealth {
         return new HostHealth(
             hostId: new HostId(12),
             name: 'web-01',
-            status: HostStatusEnum::Up,
+            status: $status,
             isAcknowledged: false,
             isInDowntime: false,
             services: $services,
             problems: new Collection($problems, ServiceProblem::class),
+            color: $color,
+            isHostDown: $isHostDown,
+            affectedServices: $affectedServices,
         );
     }
 

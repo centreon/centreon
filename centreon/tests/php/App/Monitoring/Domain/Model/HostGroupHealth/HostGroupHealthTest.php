@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Monitoring\Domain\Model\HostGroupHealth;
 
+use App\Monitoring\Domain\Model\HostGroupHealth\HostColorEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupId;
@@ -91,6 +92,9 @@ final class HostGroupHealthTest extends TestCase
             false,
             ServiceCounts::none(),
             new Collection([], ServiceProblem::class),
+            HostColorEnum::Ok,
+            false,
+            0,
         );
     }
 }

@@ -58,6 +58,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *     critical_handled: int|string,
  *     unknown_unhandled: int|string,
  *     unknown_handled: int|string,
+ *     severity: int|string,
+ *     is_host_down: int|string,
+ *     affected_services: int|string,
  * }
  * @phpstan-type HostGroupHealthSourceTypeAlias = array{
  *     id: int,

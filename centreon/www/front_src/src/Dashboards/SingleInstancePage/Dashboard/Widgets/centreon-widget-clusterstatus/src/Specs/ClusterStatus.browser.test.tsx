@@ -232,7 +232,13 @@ describe('Cluster status widget', () => {
               pending: 0,
               unknown: 0,
               warning: 0
-            }
+            },
+            // the API counts the acknowledged critical of app-01
+            hosts: linuxGroup.hosts.map((host) =>
+              host.name === 'app-01'
+                ? { ...host, affected_services: 1, color: 'critical' }
+                : host
+            )
           }
         ])
       });

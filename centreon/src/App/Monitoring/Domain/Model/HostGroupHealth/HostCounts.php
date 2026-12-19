@@ -26,10 +26,7 @@ namespace App\Monitoring\Domain\Model\HostGroupHealth;
 use Webmozart\Assert\Assert;
 
 /**
- * How many hosts of a host group are of each colour: the colour of a host is critical when it is down or
- * unreachable, otherwise the status of its worst service in problem (critical, warning, unknown), otherwise
- * pending when the host is pending, otherwise ok. Whether a problem acknowledged or in downtime counts is the
- * caller's choice.
+ * How many hosts of a host group are of each {@see HostColorEnum colour}.
  */
 final readonly class HostCounts
 {

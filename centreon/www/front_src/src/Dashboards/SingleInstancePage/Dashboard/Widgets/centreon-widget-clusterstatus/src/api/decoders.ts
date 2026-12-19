@@ -61,10 +61,24 @@ const serviceProblemDecoder = JsonDecoder.object<ServiceProblem>(
   { isAcknowledged: 'is_acknowledged', isInDowntime: 'is_in_downtime' }
 );
 
+const severityDecoder = JsonDecoder.oneOf<Severity>(
+  [
+    JsonDecoder.isExactly('critical'),
+    JsonDecoder.isExactly('warning'),
+    JsonDecoder.isExactly('unknown'),
+    JsonDecoder.isExactly('pending'),
+    JsonDecoder.isExactly('ok')
+  ],
+  'Severity'
+);
+
 const hostHealthDecoder = JsonDecoder.object<HostHealth>(
   {
+    affectedServices: JsonDecoder.number,
+    color: severityDecoder,
     id: JsonDecoder.number,
     isAcknowledged: JsonDecoder.boolean,
+    isHostDown: JsonDecoder.boolean,
     isInDowntime: JsonDecoder.boolean,
     name: JsonDecoder.string,
     problems: JsonDecoder.array(serviceProblemDecoder, 'ServiceProblems'),
@@ -72,7 +86,12 @@ const hostHealthDecoder = JsonDecoder.object<HostHealth>(
     status: hostStatusDecoder
   },
   'HostHealth',
-  { isAcknowledged: 'is_acknowledged', isInDowntime: 'is_in_downtime' }
+  {
+    affectedServices: 'affected_services',
+    isAcknowledged: 'is_acknowledged',
+    isHostDown: 'is_host_down',
+    isInDowntime: 'is_in_downtime'
+  }
 );
 
 const hostCountsDecoder = JsonDecoder.object<Record<Severity, number>>(

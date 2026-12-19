@@ -97,7 +97,6 @@ const ClusterStatus = ({
           criticalThreshold={panelOptions.criticalThreshold}
           degradedThreshold={panelOptions.degradedThreshold}
           hostGroup={hostGroup}
-          ignoreHandledProblems={ignoreHandledProblems}
           isFromPreview={isFromPreview}
           key={hostGroup.id}
           sortBy={panelOptions.sortBy ?? 'severity'}
