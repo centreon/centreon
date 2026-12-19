@@ -29,6 +29,7 @@ use App\MonitoringConfiguration\Domain\Security\CommandPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ConnectorPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ContactGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\GlobalMacroPermissionEnum;
+use App\MonitoringConfiguration\Domain\Security\GraphCurvePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostPermissionEnum;
@@ -97,6 +98,8 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_CONFIGURATION_USERS_CONTACTS__USERS_RW' => NotificationContactPermissionEnum::CanReadAndWrite->value,
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_R' => TimePeriodPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_RW' => TimePeriodPermissionEnum::CanReadAndWrite->value,
+        'ROLE_MONITORING_PERFORMANCES_CURVES_R' => GraphCurvePermissionEnum::CanRead->value,
+        'ROLE_MONITORING_PERFORMANCES_CURVES_RW' => GraphCurvePermissionEnum::CanReadAndWrite->value,
         'ROLE_ADMINISTRATION_LOGS_R' => ActivityLogPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_LOGS_RW' => ActivityLogPermissionEnum::CanRead->value,
     ];

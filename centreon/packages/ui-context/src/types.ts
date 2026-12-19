@@ -158,4 +158,5 @@ export interface UserPermissions {
   see_miscellaneous_commands: boolean;
   manage_miscellaneous_commands: boolean;
   create_edit_poller_cfg: boolean;
+  monitoring_performance_curve_write?: boolean;
 }

@@ -24113,3 +24113,254 @@ msgstr "período de tempo"
 #: unknown
 msgid "topology_name"
 msgstr "Nome da Topologia"
+
+#: unknown
+msgid "How each metric is drawn in every performance graph"
+msgstr ""
+
+#: unknown
+msgid "Welcome to the Curves page"
+msgstr ""
+
+#: unknown
+msgid "A curve sets the colour, the filling and the legend of a metric in every performance graph, from Resource Status to dashboards. Metrics no curve matches are drawn with the default curve."
+msgstr ""
+
+#: unknown
+msgid "Add a curve"
+msgstr ""
+
+#: unknown
+msgid "Style"
+msgstr ""
+
+#: unknown
+msgid "All services"
+msgstr ""
+
+#: unknown
+msgid "Random colour"
+msgstr ""
+
+#: unknown
+msgid "Filled"
+msgstr ""
+
+#: unknown
+msgid "Stacked, order {{order}}"
+msgstr ""
+
+#: unknown
+msgid "Inverted"
+msgstr ""
+
+#: unknown
+msgid "Wildcard: matches any characters"
+msgstr ""
+
+#: unknown
+msgid "Make default"
+msgstr ""
+
+#: unknown
+msgid "Default curve changed"
+msgstr ""
+
+#: unknown
+msgid "Appearance"
+msgstr ""
+
+#: unknown
+msgid "* matches any characters, as in traffic_*"
+msgstr ""
+
+#: unknown
+msgid "Applies to"
+msgstr ""
+
+#: unknown
+msgid "One service"
+msgstr ""
+
+#: unknown
+msgid "On the metrics of this service, it takes precedence over a curve for all services"
+msgstr ""
+
+#: unknown
+msgid "Default curve"
+msgstr ""
+
+#: unknown
+msgid "Styles every metric no other curve matches. It has no legend: the metric name is shown."
+msgstr ""
+
+#: unknown
+msgid "Make another curve the default to change this one."
+msgstr ""
+
+#: unknown
+msgid "Colour"
+msgstr ""
+
+#: unknown
+msgid "A colour is picked for each metric the first time it is drawn, then kept."
+msgstr ""
+
+#: unknown
+msgid "Line colour"
+msgstr ""
+
+#: unknown
+msgid "Fill the area under the curve"
+msgstr ""
+
+#: unknown
+msgid "Area colour"
+msgstr ""
+
+#: unknown
+msgid "Same as the line colour"
+msgstr ""
+
+#: unknown
+msgid "Stack on the other stacked curves"
+msgstr ""
+
+#: unknown
+msgid "Draw below the axis"
+msgstr ""
+
+#: unknown
+msgid "Pick a colour: {{label}}"
+msgstr ""
+
+#: unknown
+msgid "Preview"
+msgstr ""
+
+#: unknown
+msgid "Legend name"
+msgstr ""
+
+#: unknown
+msgid "Shown in the graph legend instead of the metric name"
+msgstr ""
+
+#: unknown
+msgid "The default curve has no legend name: the metric name is shown."
+msgstr ""
+
+#: unknown
+msgid "Values shown in the legend"
+msgstr ""
+
+#: unknown
+msgid "Round the minimum and maximum"
+msgstr ""
+
+#: unknown
+msgid "Must be a hexadecimal colour, as #1A2B3C"
+msgstr ""
+
+#: unknown
+msgid "At most {{max}} characters"
+msgstr ""
+
+msgid "Must not contain <, > nor control characters"
+msgstr ""
+
+#: unknown
+msgid "Between {{min}} and {{max}}"
+msgstr ""
+
+#: unknown
+msgid "Must be a whole number"
+msgstr ""
+
+#: unknown
+msgid "View a curve"
+msgstr ""
+
+#: unknown
+msgid "Modify a curve"
+msgstr ""
+
+#: unknown
+msgid "Curve created"
+msgstr ""
+
+#: unknown
+msgid "Curve updated"
+msgstr ""
+
+#: unknown
+msgid "Delete curve"
+msgstr ""
+
+#: unknown
+msgid "Delete curves"
+msgstr ""
+
+#: unknown
+msgid "Curve deleted"
+msgstr ""
+
+#: unknown
+msgid "Curves deleted"
+msgstr ""
+
+#: unknown
+msgid "Failed to delete the curves"
+msgstr ""
+
+#: unknown
+msgid "You are about to delete the <strong>{{ name }}</strong> curve. This action cannot be undone. Do you want to delete it?"
+msgstr ""
+
+#: unknown
+msgid "You are about to delete <strong>{{ count }} curves.</strong> This action cannot be undone. Do you want to delete them?"
+msgstr ""
+
+#: unknown
+msgid "Duplicate curve"
+msgstr ""
+
+#: unknown
+msgid "Duplicate curves"
+msgstr ""
+
+#: unknown
+msgid "Curve duplicated"
+msgstr ""
+
+#: unknown
+msgid "Curves duplicated"
+msgstr ""
+
+#: unknown
+msgid "Failed to duplicate the curve"
+msgstr ""
+
+#: unknown
+msgid "Failed to duplicate the curves"
+msgstr ""
+
+#: unknown
+msgid "You are about to duplicate the <strong>{{ name }}</strong> curve. How many duplications would you like to make?"
+msgstr ""
+
+#: unknown
+msgid "You are about to duplicate <strong>{{ count }} curves.</strong> How many duplications would you like to make?"
+msgstr ""
+
+#: unknown
+msgid "At most {{max}} bytes"
+msgstr ""
+
+#: unknown
+msgid "Read as a regular expression by the graphs: escape its special characters with \\"
+msgstr ""
+
+#: unknown
+msgid "{{ count }} could not be duplicated"
+msgstr ""

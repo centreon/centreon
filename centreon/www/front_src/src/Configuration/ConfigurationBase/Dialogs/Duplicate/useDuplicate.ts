@@ -2,7 +2,7 @@
 // TODO: re-enable type-check after fixing this file
 import { capitalize } from '@mui/material';
 
-import { ResponseError, truncate, useBulkResponse } from '@centreon/ui';
+import { ResponseError, truncate, useSnackbar } from '@centreon/ui';
 
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import pluralize from 'pluralize';
@@ -23,9 +23,11 @@ import {
   labelFailedToDuplicateResources,
   labelFailedToDuplicateSomeResources,
   labelResourceDuplicated,
+  labelResourcesNotDuplicated,
   labelSingleDuplicateResourceConfirmation,
   labelSingleDuplicateResourcesConfirmation
 } from '../../translatedLabels';
+import { getDuplicateFeedback } from './duplicateFeedback';
 
 interface UseDuplicateState {
   confirm: () => void;
@@ -41,7 +43,8 @@ interface UseDuplicateState {
 
 const useDuplicate = (): UseDuplicateState => {
   const { t } = useTranslation();
-  const handleBulkResponse = useBulkResponse();
+  const { showErrorMessage, showSuccessMessage, showWarningMessage } =
+    useSnackbar();
 
   const [duplicatesCount, setDuplicatesCount] = useState(1);
   const [resourcesToDuplicate, setResourcesToDuplicate] = useAtom(
@@ -85,19 +88,28 @@ const useDuplicate = (): UseDuplicateState => {
   );
 
   const handleApiResponse = (response) => {
-    const { isError, results } = response as ResponseError;
-
-    if (isError) {
+    if ((response as ResponseError).isError) {
       return;
     }
 
-    handleBulkResponse({
-      data: results,
+    const { message, severity } = getDuplicateFeedback({
       items: resourcesToDuplicate,
-      labelFailed: t(labelFailedToDuplicateResources(labelResourceType)),
-      labelSuccess: t(labelResourceDuplicated(capitalize(labelResourceType))),
-      labelWarning: t(labelFailedToDuplicateSomeResources)
+      labels: {
+        failedAll: t(labelFailedToDuplicateResources(labelResourceType)),
+        failedSome: t(labelFailedToDuplicateSomeResources),
+        notCopied: (notCopiedCount) =>
+          t(labelResourcesNotDuplicated, { count: notCopiedCount }),
+        success: t(labelResourceDuplicated(capitalize(labelResourceType)))
+      },
+      response
     });
+
+    const show = {
+      error: showErrorMessage,
+      success: showSuccessMessage,
+      warning: showWarningMessage
+    }[severity];
+    show(message);
 
     resetSelections();
   };
