@@ -1,7 +1,7 @@
 import SaveAltIcon from '@mui/icons-material/SaveAlt';
 import { Link, Paper, Skeleton, Typography } from '@mui/material';
 
-import { IconButton } from '@centreon/ui';
+import { IconButton, useSnackbar } from '@centreon/ui';
 
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import type { GraphDisplay } from '../Display/models';
 import { toHostLabel } from '../models';
 import type { Period } from '../period';
 import {
+  labelCsvExportFailed,
   labelExportToCsv,
   labelGraphMetricsCut,
   labelMetaServices,
@@ -46,6 +47,7 @@ const HostGraphCard = ({
   scrollRoot
 }: Props): ReactElement => {
   const { t } = useTranslation();
+  const { showErrorMessage } = useSnackbar();
   const titleId = useId();
   const [element, setElement] = useState<HTMLElement | null>(null);
   const isInView = useIsInView({ element, root: scrollRoot });
@@ -68,16 +70,22 @@ const HostGraphCard = ({
     if (!chartData || !shownPeriod) {
       return;
     }
-    downloadFile({
-      content: toCsv(chartData),
-      fileName: toCsvFileName({
-        end: shownPeriod.end,
-        hostName: toHostLabel(graph.hostName, t(labelMetaServices)),
-        serviceName: graph.serviceName,
-        start: shownPeriod.start
-      }),
-      type: 'text/csv;charset=utf-8'
-    });
+    try {
+      downloadFile({
+        content: toCsv(chartData),
+        fileName: toCsvFileName({
+          end: shownPeriod.end,
+          hostName: toHostLabel(graph.hostName, t(labelMetaServices)),
+          serviceName: graph.serviceName,
+          start: shownPeriod.start
+        }),
+        type: 'text/csv;charset=utf-8'
+      });
+    } catch (error) {
+      // biome-ignore lint/suspicious/noConsole: logged for whoever reports the failure
+      console.error(error);
+      showErrorMessage(t(labelCsvExportFailed));
+    }
   };
 
   return (

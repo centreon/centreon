@@ -211,6 +211,10 @@ msgstr "La période du lien n'a pas pu être utilisée : les graphiques sont tra
 msgid "The graph the link opens is not among the graphs of this host: every graph is shown"
 msgstr "Le graphique que le lien ouvre ne fait pas partie des graphiques de cet hôte : tous les graphiques sont affichés"
 
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The CSV export failed"
+msgstr "L'export CSV a échoué"
+
 #: centreon/www/front_src/src/Dashboards/SingleInstancePage/Dashboard/translatedLabels.ts
 msgid "You cannot edit this dashboard: the widget was not added"
 msgstr "Vous ne pouvez pas modifier ce tableau de bord : le widget n'a pas été ajouté"

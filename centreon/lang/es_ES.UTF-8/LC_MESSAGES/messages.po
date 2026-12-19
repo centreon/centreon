@@ -209,6 +209,10 @@ msgstr ""
 msgid "The graph the link opens is not among the graphs of this host: every graph is shown"
 msgstr ""
 
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The CSV export failed"
+msgstr ""
+
 #: centreon/www/front_src/src/Dashboards/SingleInstancePage/Dashboard/translatedLabels.ts
 msgid "You cannot edit this dashboard: the widget was not added"
 msgstr ""

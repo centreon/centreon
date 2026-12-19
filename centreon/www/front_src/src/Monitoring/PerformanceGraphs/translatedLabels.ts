@@ -159,6 +159,7 @@ export const labelColumns = 'Columns';
 export const labelOneColumn = 'One column';
 export const labelTwoColumns = 'Two columns';
 export const labelExportToCsv = 'Export to CSV';
+export const labelCsvExportFailed = 'The CSV export failed';
 export const labelHostMetricsCut =
   'This host has {{total}} metrics: the graphs of the first {{count}} are shown';
 export const labelGraphMetricsLeftOut =

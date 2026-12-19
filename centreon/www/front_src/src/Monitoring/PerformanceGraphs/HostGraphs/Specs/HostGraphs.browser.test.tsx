@@ -23,6 +23,7 @@ import {
 } from '../../Specs/utils';
 import {
   labelBack,
+  labelCsvExportFailed,
   labelExportToCsv,
   labelGraphMetricsCut,
   labelGraphMetricsGone,
@@ -1033,6 +1034,26 @@ describe('Host graphs', () => {
       expect(objectUrlLifetime).toBe(60_000);
       revoke();
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:cpu');
+    });
+
+    it('says when the export fails, and logs why', async () => {
+      const failure = new Error('Blob URLs are not allowed');
+      rs.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+        throw failure;
+      });
+      const log = rs
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      initialize({ search: `?host_id=${hostId}&${range}` });
+
+      const card = await screen.findByRole('article', { name: 'Cpu' });
+      await waitFor(() => {
+        expect(exportButtonOf(card)).toBeEnabled();
+      }, chartTimeout);
+      await userEvent.click(exportButtonOf(card));
+
+      expect(await screen.findByText(labelCsvExportFailed)).toBeVisible();
+      expect(log).toHaveBeenCalledWith(failure);
     });
 
     it('cannot export a graph that could not be drawn', async () => {
