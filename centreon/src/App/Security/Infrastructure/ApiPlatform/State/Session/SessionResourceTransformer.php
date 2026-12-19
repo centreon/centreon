@@ -25,6 +25,7 @@ namespace App\Security\Infrastructure\ApiPlatform\State\Session;
 
 use App\Security\Domain\Model\Session\SessionPosition;
 use App\Security\Domain\Model\Session\UserSession;
+use App\Security\Infrastructure\ApiPlatform\Resource\Session\SessionActionsOutput;
 use App\Security\Infrastructure\ApiPlatform\Resource\Session\SessionLdapOutput;
 use App\Security\Infrastructure\ApiPlatform\Resource\Session\SessionPositionOutput;
 use App\Security\Infrastructure\ApiPlatform\Resource\Session\SessionResource;
@@ -32,7 +33,12 @@ use App\Security\Infrastructure\ApiPlatform\Resource\Session\SessionUserOutput;
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
- * @phpstan-type SessionToTransformTypeAlias = array{session: UserSession, withConnectionDetails: bool, withLdap: bool}
+ * @phpstan-type SessionToTransformTypeAlias = array{
+ *     session: UserSession,
+ *     withConnectionDetails: bool,
+ *     withLdap: bool,
+ *     actions: array{logOut: bool, requestLdapSynchronization: bool}|null,
+ * }
  *
  * @implements TransformerInterface<SessionToTransformTypeAlias, SessionResource>
  */
@@ -51,6 +57,10 @@ final readonly class SessionResourceTransformer implements TransformerInterface
             position: $position instanceof SessionPosition ? $this->position($position) : null,
             lastRequest: $session->lastRequest,
             ldap: $from['withLdap'] && $user->isLdap ? new SessionLdapOutput($user->lastLdapSynchronization) : null,
+            actions: $from['actions'] === null ? null : new SessionActionsOutput(
+                logOut: $from['actions']['logOut'],
+                requestLdapSynchronization: $from['actions']['requestLdapSynchronization'],
+            ),
         );
     }
 

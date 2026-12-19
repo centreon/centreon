@@ -34,6 +34,7 @@ use Tests\App\Shared\ApiTestCase;
  *     last_request: ?string,
  *     position: ?array<string, string>,
  *     ldap: ?array<string, ?string>,
+ *     actions: ?array<string, bool|string>,
  * }
  */
 final class ListSessionsProviderTest extends ApiTestCase
@@ -131,6 +132,8 @@ final class ListSessionsProviderTest extends ApiTestCase
             self::assertNull($member['position']);
             // the LDAP details go with the synchronization, which a read-only user cannot request
             self::assertNull($member['ldap']);
+            // a read-only user takes no action
+            self::assertNull($member['actions']);
         }
     }
 
@@ -157,6 +160,26 @@ final class ListSessionsProviderTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame('192.0.2.40', $members[$adminId]['ip_address']);
         self::assertNotNull($members[$adminId]['position']);
+    }
+
+    public function testItTellsAnAdministratorTheActionsOnEveryUserButThemselves(): void
+    {
+        $adminId = $this->createContact('acting-admin', admin: true);
+        $adminSession = $this->createWebSession($adminId);
+        $userId = $this->createContact('acted-on-user', authType: 'ldap');
+        $this->createWebSession($userId);
+
+        $members = $this->membersByUser($this->requestAs($adminSession, 'GET', self::ENDPOINT)->toArray());
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            ['@type' => 'SessionActionsOutput', 'log_out' => false, 'request_ldap_synchronization' => false],
+            $members[$adminId]['actions'],
+        );
+        self::assertSame(
+            ['@type' => 'SessionActionsOutput', 'log_out' => true, 'request_ldap_synchronization' => true],
+            $members[$userId]['actions'],
+        );
     }
 
     public function testItGivesAnAdministratorTheLdapDetails(): void

@@ -23,16 +23,20 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Security;
 
+use App\Security\Domain\Model\Session\SessionUser;
 use App\Security\Domain\Security\SessionActionEnum;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
 /**
- * Only administrators act on the sessions, as on the legacy page: no menu access right grants it. From the web
- * interface only: an API token never does.
+ * Only administrators act on the sessions: no menu access right grants it. From the web interface only: an API
+ * token never does.
  *
- * @extends Voter<value-of<SessionActionEnum>, mixed>
+ * Given the user acted on as subject, it also refuses acting on one's own sessions: logging oneself out, or ending
+ * one's sessions for an LDAP synchronization, would end the very session the request comes from.
+ *
+ * @extends Voter<value-of<SessionActionEnum>, ?SessionUser>
  */
 final class SessionActionVoter extends Voter
 {
@@ -43,7 +47,7 @@ final class SessionActionVoter extends Voter
 
     protected function supports(string $attribute, mixed $subject): bool
     {
-        return SessionActionEnum::tryFrom($attribute) !== null;
+        return SessionActionEnum::tryFrom($attribute) !== null && ($subject === null || $subject instanceof SessionUser);
     }
 
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
@@ -63,6 +67,12 @@ final class SessionActionVoter extends Voter
 
         if (! $user->credential->isSuperAdmin()) {
             $vote?->addReason('The user is not an administrator.');
+
+            return false;
+        }
+
+        if ($subject instanceof SessionUser && $subject->id->value === $user->credential->userId->value) {
+            $vote?->addReason('The user may not act on their own sessions.');
 
             return false;
         }

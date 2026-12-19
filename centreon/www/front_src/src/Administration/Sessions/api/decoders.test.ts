@@ -3,6 +3,11 @@ import { sessionDecoder, sessionsListDecoder } from './decoders';
 const ldapUserSession = {
   '@id': '/centreon/api/administration/sessions/3',
   '@type': 'Session',
+  actions: {
+    '@type': 'SessionActionsOutput',
+    log_out: true,
+    request_ldap_synchronization: false
+  },
   id: 3,
   ip_address: '192.0.2.3',
   last_request: '2026-12-19T09:30:00+00:00',
@@ -20,6 +25,7 @@ describe('Sessions decoders', () => {
     const decoded = sessionDecoder.decode(ldapUserSession);
 
     expect(decoded.isOk() && decoded.value).toEqual({
+      actions: { logOut: true, requestLdapSynchronization: false },
       id: 3,
       ipAddress: '192.0.2.3',
       lastRequest: '2026-12-19T09:30:00+00:00',
@@ -38,6 +44,7 @@ describe('Sessions decoders', () => {
     });
 
     expect(decoded.isOk() && decoded.value).toEqual({
+      actions: null,
       id: 4,
       ipAddress: null,
       lastRequest: null,

@@ -100,6 +100,7 @@ final readonly class SessionResource
      * @param ?SessionPositionOutput $position the page the user last loaded, absent when unknown
      * @param ?\DateTimeImmutable $lastRequest when the user last loaded a page
      * @param ?SessionLdapOutput $ldap present for an LDAP user, to the users who may request a synchronization
+     * @param ?SessionActionsOutput $actions null to a user who may take no action
      */
     public function __construct(
         #[ApiProperty(identifier: true)]
@@ -112,6 +113,8 @@ final readonly class SessionResource
         public ?\DateTimeImmutable $lastRequest,
         #[ApiProperty(genId: false)]
         public ?SessionLdapOutput $ldap,
+        #[ApiProperty(genId: false)]
+        public ?SessionActionsOutput $actions,
     ) {
     }
 }

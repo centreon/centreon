@@ -57,8 +57,8 @@ final readonly class ListSessionsProvider implements ProviderInterface
      */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
-        // the LDAP details go with the synchronization: to the users who may request it only
-        $withLdap = $this->security->isGranted(SessionActionEnum::RequestLdapSynchronization->value);
+        $mayLogOut = $this->security->isGranted(SessionActionEnum::CloseUserSessions->value);
+        $mayRequestLdapSynchronization = $this->security->isGranted(SessionActionEnum::RequestLdapSynchronization->value);
         // withheld, not hidden by the page: sent as null
         $withConnectionDetails = $this->security->isGranted(SessionPermissionEnum::CanReadConnectionDetails->value);
 
@@ -66,7 +66,14 @@ final readonly class ListSessionsProvider implements ProviderInterface
             fn (UserSession $session): SessionResource => $this->transformer->transform([
                 'session' => $session,
                 'withConnectionDetails' => $withConnectionDetails,
-                'withLdap' => $withLdap,
+                // the LDAP details go with the synchronization: to the users who may request it only
+                'withLdap' => $mayRequestLdapSynchronization,
+                'actions' => $mayLogOut || $mayRequestLdapSynchronization ? [
+                    // the voter decides for each user, as it does for the action itself
+                    'logOut' => $mayLogOut && $this->security->isGranted(SessionActionEnum::CloseUserSessions->value, $session->user),
+                    'requestLdapSynchronization' => $mayRequestLdapSynchronization
+                        && $this->security->isGranted(SessionActionEnum::RequestLdapSynchronization->value, $session->user),
+                ] : null,
             ]),
             $this->repository->findAll()->toArray(),
         ));

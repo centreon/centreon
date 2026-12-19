@@ -60,6 +60,19 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
         self::assertSame(1, $this->sessionCount($otherId));
     }
 
+    public function testAnAdministratorCannotRequestTheirOwnSynchronization(): void
+    {
+        $adminId = $this->createContact('ldap-self-admin', admin: true, authType: 'ldap');
+        $adminSession = $this->createWebSession($adminId);
+
+        $this->requestAs($adminSession, 'POST', $this->ldapSynchronizationUrl($adminId));
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertJsonContains(['message' => 'You are not allowed to request an LDAP synchronization of this user']);
+        self::assertSame('0', $this->requiredSync($adminId));
+        self::assertSame(1, $this->sessionCount($adminId));
+    }
+
     public function testItRefusesWhenLdapAuthenticationIsDisabled(): void
     {
         $this->enableLdapAuthentication(false);

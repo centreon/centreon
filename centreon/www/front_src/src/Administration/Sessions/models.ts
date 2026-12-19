@@ -19,7 +19,15 @@ export interface SessionLdap {
   lastSynchronization: string | null;
 }
 
+// What the user browsing the page may do to the user of the session.
+export interface SessionActions {
+  logOut: boolean;
+  requestLdapSynchronization: boolean;
+}
+
 export interface Session {
+  // Null when the user browsing the page may take no action.
+  actions: SessionActions | null;
   id: number;
   ipAddress: string | null;
   lastRequest: string | null;

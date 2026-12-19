@@ -24780,3 +24780,11 @@ msgstr "Ouvrir le panneau"
 #: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
 msgid "The sessions could not be loaded"
 msgstr "Les sessions n'ont pas pu être chargées"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "You cannot log yourself out"
+msgstr "Vous ne pouvez pas vous déconnecter vous-même"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "You cannot request your own LDAP synchronization"
+msgstr "Vous ne pouvez pas demander votre propre synchronisation LDAP"

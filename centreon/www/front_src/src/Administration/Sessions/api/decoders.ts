@@ -4,6 +4,7 @@ import { JsonDecoder } from 'ts.data.json';
 
 import type {
   Session,
+  SessionActions,
   SessionLdap,
   SessionPosition,
   SessionUser
@@ -34,6 +35,18 @@ const ldapDecoder = JsonDecoder.object<SessionLdap>(
   { lastSynchronization: 'last_synchronization' }
 );
 
+const actionsDecoder = JsonDecoder.object<SessionActions>(
+  {
+    logOut: JsonDecoder.boolean,
+    requestLdapSynchronization: JsonDecoder.boolean
+  },
+  'Session actions',
+  {
+    logOut: 'log_out',
+    requestLdapSynchronization: 'request_ldap_synchronization'
+  }
+);
+
 const nullable = <T>(
   decoder: JsonDecoder.Decoder<T>
 ): JsonDecoder.Decoder<T | null> =>
@@ -43,6 +56,7 @@ const nullable = <T>(
 
 export const sessionDecoder = JsonDecoder.object<Session>(
   {
+    actions: nullable(actionsDecoder),
     id: JsonDecoder.number,
     ipAddress: nullableString,
     lastRequest: nullableString,

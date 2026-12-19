@@ -75,15 +75,19 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
         self::assertResponseIsSuccessful();
     }
 
-    public function testAnAdministratorMayLogThemselvesOut(): void
+    public function testAnAdministratorCannotLogThemselvesOut(): void
     {
         $adminId = $this->createContact('self-kicking-admin', admin: true);
         $adminSession = $this->createWebSession($adminId);
+        $this->createWebSession($adminId);
 
         $this->requestAs($adminSession, 'DELETE', $this->closeSessionsUrl($adminId));
 
-        self::assertResponseStatusCodeSame(204);
-        self::assertSame(0, $this->sessionCount($adminId));
+        self::assertResponseStatusCodeSame(403);
+        self::assertJsonContains(['message' => 'You are not allowed to disconnect this user']);
+        self::assertSame(2, $this->sessionCount($adminId));
+        $this->requestAs($adminSession, 'GET', self::ENDPOINT);
+        self::assertResponseIsSuccessful();
     }
 
     public function testItAcceptsAUserWithoutSession(): void

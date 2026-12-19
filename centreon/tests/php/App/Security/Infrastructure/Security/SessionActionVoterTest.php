@@ -28,6 +28,7 @@ use App\Security\Domain\Aggregate\CredentialIdentifier;
 use App\Security\Domain\Aggregate\Permission;
 use App\Security\Domain\Aggregate\Role;
 use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Model\Session\SessionUser;
 use App\Security\Domain\Security\SessionActionEnum;
 use App\Security\Domain\Security\SessionPermissionEnum;
 use App\Security\Infrastructure\Security\CredentialUser;
@@ -84,6 +85,26 @@ final class SessionActionVoterTest extends TestCase
         );
     }
 
+    #[DataProvider('provideActions')]
+    public function testItGrantsAnAdministratorTheActionOnAnotherUser(SessionActionEnum $action): void
+    {
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $this->vote($this->administrator(), $action->value, subject: $this->user(2)));
+    }
+
+    #[DataProvider('provideActions')]
+    public function testItDeniesAnAdministratorTheActionOnThemselves(SessionActionEnum $action): void
+    {
+        self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($this->administrator(), $action->value, subject: $this->user(1)));
+    }
+
+    public function testItAbstainsOnAnotherSubject(): void
+    {
+        self::assertSame(
+            VoterInterface::ACCESS_ABSTAIN,
+            $this->vote($this->administrator(), SessionActionEnum::CloseUserSessions->value, subject: '1'),
+        );
+    }
+
     public function testItDeniesWhenNotAuthenticatedAsACredentialUser(): void
     {
         self::assertSame(
@@ -95,9 +116,14 @@ final class SessionActionVoterTest extends TestCase
     /**
      * @param array<string, string> $server
      */
-    private function vote(Credential $credential, string $attribute, array $server = []): int
+    private function vote(Credential $credential, string $attribute, array $server = [], mixed $subject = null): int
     {
-        return $this->voter($server)->vote(new UsernamePasswordToken(new CredentialUser($credential), 'api'), null, [$attribute]);
+        return $this->voter($server)->vote(new UsernamePasswordToken(new CredentialUser($credential), 'api'), $subject, [$attribute]);
+    }
+
+    private function user(int $id, bool $isAdmin = false): SessionUser
+    {
+        return new SessionUser(id: new UserId($id), name: "user-{$id}", isAdmin: $isAdmin, isLdap: true, lastLdapSynchronization: null);
     }
 
     /**

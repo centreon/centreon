@@ -103,31 +103,58 @@ const toCollection = (member: Array<object>) => ({
   totalItems: member.length
 });
 
-// As an administrator receives them: with the LDAP details.
-export const adminSessionsResponse = toCollection([
-  adminSession,
-  ...ldapSessions,
-  localSession,
-  neverSyncedSession
-]);
+interface Viewer {
+  // Whether the user browsing the page is an administrator.
+  isAdmin: boolean;
+  // The user browsing the page.
+  viewerId: number;
+}
 
-// As any other user receives them: without the address, the position nor the
-// LDAP details.
-export const readerSessionsResponse = toCollection(
-  adminSessionsResponse.member.map((member) => ({
-    ...member,
-    ip_address: null,
-    ldap: null,
-    position: null
-  }))
-);
+interface SessionsResponseProps extends Viewer {
+  // Once the LDAP user is logged out, the listing comes without them.
+  withoutLdapUser?: boolean;
+}
 
-// Once the LDAP user is logged out.
-export const withoutLdapUserResponse = toCollection([
-  adminSession,
-  localSession,
-  neverSyncedSession
-]);
+// As the API answers the viewer: an administrator gets everything, and may act
+// on every user but themselves; any other user gets neither where the users
+// are nor any action.
+export const getSessionsResponse = ({
+  isAdmin,
+  viewerId,
+  withoutLdapUser = false
+}: SessionsResponseProps) => {
+  const sessions = [
+    adminSession,
+    ...(withoutLdapUser ? [] : ldapSessions),
+    localSession,
+    neverSyncedSession
+  ];
+
+  return toCollection(
+    sessions.map((member) => {
+      if (!isAdmin) {
+        return {
+          ...member,
+          actions: null,
+          ip_address: null,
+          ldap: null,
+          position: null
+        };
+      }
+
+      const isViewer = member.user.id === viewerId;
+
+      return {
+        ...member,
+        actions: {
+          '@type': 'SessionActionsOutput',
+          log_out: !isViewer,
+          request_ldap_synchronization: !isViewer
+        }
+      };
+    })
+  );
+};
 
 // The row of a session, found by its IP address, the one value no two rows
 // share.

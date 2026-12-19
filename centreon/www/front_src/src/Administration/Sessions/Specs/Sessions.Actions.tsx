@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event';
 
 import {
   labelCancel,
+  labelCannotLogOutYourself,
+  labelCannotSynchronizeYourself,
   labelConfirm,
   labelDisconnectUser,
   labelLastLdapSync,
@@ -20,7 +22,7 @@ import initialize, {
   listWithoutLdapUser,
   logoutRefusedMessage
 } from './initialize';
-import { rowOf } from './utils';
+import { ldapUserId, rowOf } from './utils';
 
 const initializeListing = async (
   props: InitializeProps = {}
@@ -34,6 +36,16 @@ const initializeListing = async (
 // The API client logs every refused request.
 const silenceRefusals = () =>
   rs.spyOn(console, 'error').mockImplementation(() => undefined);
+
+// A disabled button takes no pointer event: its tooltip opens over its wrapper.
+const expectRefusal = async (
+  button: HTMLElement,
+  reason: string
+): Promise<void> => {
+  expect(button).toBeDisabled();
+  await userEvent.hover(button.parentElement as HTMLElement);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(reason);
+};
 
 const openLdapDialog = async (): Promise<HTMLElement> => {
   await userEvent.click(
@@ -85,6 +97,38 @@ export default () => {
       expect(
         screen.getAllByRole('button', { name: labelDisconnectUser })
       ).toHaveLength(5);
+    });
+
+    it('does not let an administrator log themselves out, and tells why', async () => {
+      await initializeListing();
+
+      await expectRefusal(
+        within(rowOf('192.0.2.10')).getByRole('button', {
+          name: labelDisconnectUser
+        }),
+        labelCannotLogOutYourself
+      );
+      expect(
+        within(rowOf('192.0.2.11')).getByRole('button', {
+          name: labelDisconnectUser
+        })
+      ).toBeEnabled();
+    });
+
+    it('does not let an LDAP user request their own synchronization, and tells why', async () => {
+      await initializeListing({ viewerId: ldapUserId });
+
+      await expectRefusal(
+        within(rowOf('192.0.2.11')).getByRole('button', {
+          name: labelSynchronizeLdap
+        }),
+        labelCannotSynchronizeYourself
+      );
+      expect(
+        within(rowOf('192.0.2.14')).getByRole('button', {
+          name: labelSynchronizeLdap
+        })
+      ).toBeEnabled();
     });
 
     it('logs the user out of every browser at once, then lists the sessions again', async () => {

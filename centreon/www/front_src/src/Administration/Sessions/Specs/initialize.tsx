@@ -16,12 +16,7 @@ import {
   getUserSessionsEndpoint,
   sessionsEndpoint
 } from '../api/endpoints';
-import {
-  adminSessionsResponse,
-  ldapUserId,
-  readerSessionsResponse,
-  withoutLdapUserResponse
-} from './utils';
+import { adminUserId, getSessionsResponse, ldapUserId } from './utils';
 
 export interface InitializeProps {
   // Whether the user browsing the page is an administrator.
@@ -32,6 +27,8 @@ export interface InitializeProps {
   logoutRefused?: boolean;
   // The LDAP synchronization answers 409: LDAP authentication is disabled.
   ldapSynchronizationRefused?: boolean;
+  // The user browsing the page.
+  viewerId?: number;
 }
 
 // The API's own words.
@@ -43,13 +40,15 @@ const initialize = ({
   isAdmin = true,
   listFails = false,
   logoutRefused = false,
-  ldapSynchronizationRefused = false
+  ldapSynchronizationRefused = false,
+  viewerId = adminUserId
 }: InitializeProps = {}): RenderResult => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
   const store = createStore();
   store.set(userAtom, {
     ...store.get(userAtom),
+    id: viewerId,
     isAdmin,
     locale: 'en_US',
     timezone: 'Europe/Paris'
@@ -61,9 +60,7 @@ const initialize = ({
     path: `**${sessionsEndpoint}`,
     response: listFails
       ? { code: 500, message: 'Internal error' }
-      : isAdmin
-        ? adminSessionsResponse
-        : readerSessionsResponse,
+      : getSessionsResponse({ isAdmin, viewerId }),
     statusCode: listFails ? 500 : 200
   });
 
@@ -113,7 +110,11 @@ export const listWithoutLdapUser = (): void => {
     alias: 'getSessions',
     method: Method.GET,
     path: `**${sessionsEndpoint}`,
-    response: withoutLdapUserResponse
+    response: getSessionsResponse({
+      isAdmin: true,
+      viewerId: adminUserId,
+      withoutLdapUser: true
+    })
   });
 };
 

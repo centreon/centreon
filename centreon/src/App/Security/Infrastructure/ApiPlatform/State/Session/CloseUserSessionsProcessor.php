@@ -23,29 +23,53 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\ApiPlatform\State\Session;
 
+use ApiPlatform\Metadata\Exception\AccessDeniedException;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Security\Application\Command\CloseUserSessionsCommand;
 use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Exception\SessionUserNotFoundException;
+use App\Security\Domain\Model\Session\SessionUser;
+use App\Security\Domain\Repository\SessionUserRepository;
+use App\Security\Domain\Security\SessionActionEnum;
 use App\Shared\Application\Command\CommandBus;
+use Symfony\Bundle\SecurityBundle\Security;
 use Webmozart\Assert\Assert;
 
 /**
+ * The operation grants the action; the voter then decides it for the user acted on, who must be loaded first.
+ *
  * @implements ProcessorInterface<mixed, void>
  */
 final readonly class CloseUserSessionsProcessor implements ProcessorInterface
 {
     public function __construct(
         private CommandBus $commandBus,
+        private SessionUserRepository $users,
+        private Security $security,
     ) {
     }
 
+    /**
+     * @throws SessionUserNotFoundException
+     * @throws AccessDeniedException
+     */
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): void
     {
         // the route only matches a positive integer
         $userId = filter_var($uriVariables['userId'] ?? null, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         Assert::positiveInteger($userId);
+        $userId = new UserId($userId);
 
-        $this->commandBus->execute(new CloseUserSessionsCommand(new UserId($userId)));
+        $user = $this->users->find($userId);
+        if (! $user instanceof SessionUser) {
+            throw new SessionUserNotFoundException($userId);
+        }
+
+        if (! $this->security->isGranted(SessionActionEnum::CloseUserSessions->value, $user)) {
+            throw new AccessDeniedException('You are not allowed to disconnect this user');
+        }
+
+        $this->commandBus->execute(new CloseUserSessionsCommand($userId));
     }
 }
