@@ -17,10 +17,12 @@ import {
   manyServices,
   metricIdsOf,
   pagedServices,
-  type Service
+  type Service,
+  seriesFailureMessage
 } from '../../Specs/utils';
 import {
   labelBack,
+  labelExportToCsv,
   labelGraphMetricsCut,
   labelGraphMetricsGone,
   labelGraphMetricsLeftOut,
@@ -824,6 +826,82 @@ describe('Host graphs', () => {
       });
       expect(document.querySelector('[data-metric="used"]')).toBeNull();
       expect(document.querySelector('[data-metric="rta"]')).toBeNull();
+    });
+  });
+
+  describe('CSV export', () => {
+    const range = 'start=2026-12-10T00:00:00.000Z&end=2026-12-10T11:00:00.000Z';
+
+    const exportButtonOf = (card: HTMLElement): HTMLElement =>
+      within(card).getByRole('button', { name: labelExportToCsv });
+
+    it('downloads the series a graph draws, over its period', async () => {
+      const createObjectURL = rs
+        .spyOn(URL, 'createObjectURL')
+        .mockReturnValue('blob:cpu');
+      const revokeObjectURL = rs
+        .spyOn(URL, 'revokeObjectURL')
+        .mockImplementation(() => undefined);
+      const downloads: Array<{ download: string; href: string }> = [];
+      rs.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+        function (this: HTMLAnchorElement) {
+          downloads.push({ download: this.download, href: this.href });
+        }
+      );
+      initialize({ search: `?host_id=${hostId}&${range}` });
+
+      const card = await screen.findByRole('article', { name: 'Cpu' });
+      await waitFor(() => {
+        expect(exportButtonOf(card)).toBeEnabled();
+      }, chartTimeout);
+      await userEvent.click(exportButtonOf(card));
+
+      expect(downloads).toEqual([
+        {
+          download: 'central_Cpu_20261210T000000Z_20261210T110000Z.csv',
+          href: 'blob:cpu'
+        }
+      ]);
+      const [blob] = createObjectURL.mock.calls[0] as [Blob];
+      expect(blob.type).toBe('text/csv;charset=utf-8');
+      // the fixture's values: (index × metric id) mod 97, over one point an hour
+      expect(await blob.text()).toBe(
+        [
+          'Time;user (%);system (%)',
+          '2026-12-10T00:00:00.000Z;0;0',
+          '2026-12-10T01:00:00.000Z;40;41',
+          '2026-12-10T02:00:00.000Z;80;82',
+          '2026-12-10T03:00:00.000Z;23;26',
+          '2026-12-10T04:00:00.000Z;63;67',
+          '2026-12-10T05:00:00.000Z;6;11',
+          '2026-12-10T06:00:00.000Z;46;52',
+          '2026-12-10T07:00:00.000Z;86;93',
+          '2026-12-10T08:00:00.000Z;29;37',
+          '2026-12-10T09:00:00.000Z;69;78',
+          '2026-12-10T10:00:00.000Z;12;22',
+          '2026-12-10T11:00:00.000Z;52;63',
+          ''
+        ].join('\r\n')
+      );
+      await waitFor(() => {
+        expect(revokeObjectURL).toHaveBeenCalledWith('blob:cpu');
+      });
+    });
+
+    it('cannot export a graph that could not be drawn', async () => {
+      initialize({
+        failingMetricIds: metricIdsOf(listedServices[1]),
+        search: `?host_id=${hostId}`
+      });
+
+      const disk = await screen.findByRole('article', { name: 'Disk /' });
+      expect(
+        await within(disk).findByText(seriesFailureMessage, {}, chartTimeout)
+      ).toBeVisible();
+      expect(exportButtonOf(disk)).toBeDisabled();
+      await waitFor(() => {
+        expect(exportButtonOf(graphCard('Cpu'))).toBeEnabled();
+      }, chartTimeout);
     });
   });
 });

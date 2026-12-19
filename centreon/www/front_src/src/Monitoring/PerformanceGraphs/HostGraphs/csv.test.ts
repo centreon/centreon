@@ -1,0 +1,109 @@
+import type { LineChartData } from '@centreon/ui';
+
+import { toCsv, toCsvFileName, toNumberCell, toTextCell } from './csv';
+
+const series = ({
+  data,
+  legend,
+  unit
+}: {
+  data: Array<number | null>;
+  legend: string;
+  unit: string;
+}): LineChartData['metrics'][number] =>
+  ({ data, legend, unit }) as LineChartData['metrics'][number];
+
+const chart = (
+  metrics: Array<LineChartData['metrics'][number]>,
+  times: Array<string>
+): LineChartData => ({ global: { base: 1000, title: '' }, metrics, times });
+
+describe('toTextCell', () => {
+  it('leaves plain text as it is', () => {
+    expect(toTextCell('traffic_in (b/s)')).toBe('traffic_in (b/s)');
+  });
+
+  it('quotes a cell holding the separator, a quote or a line break, doubling its quotes', () => {
+    expect(toTextCell('a;b')).toBe('"a;b"');
+    expect(toTextCell('say "hi"')).toBe('"say ""hi"""');
+    expect(toTextCell('two\nlines')).toBe('"two\nlines"');
+  });
+
+  it.each(['=1+1', '+1', '-1', '@SUM(A1)', '\tcmd'])(
+    'keeps %j from being read as a formula',
+    (value) => {
+      expect(toTextCell(value)).toBe(`'${value}`);
+    }
+  );
+
+  it('neutralizes a leading carriage return, then quotes it', () => {
+    expect(toTextCell('\r=1')).toBe(`"'\r=1"`);
+  });
+});
+
+describe('toNumberCell', () => {
+  it('writes numbers with a dot, no thousands separator and no prefix', () => {
+    expect(toNumberCell(1234567.5)).toBe('1234567.5');
+    expect(toNumberCell(-3.25)).toBe('-3.25');
+    expect(toNumberCell(0)).toBe('0');
+  });
+
+  it('leaves a missing value empty', () => {
+    expect(toNumberCell(null)).toBe('');
+    expect(toNumberCell(undefined)).toBe('');
+    expect(toNumberCell(Number.NaN)).toBe('');
+  });
+});
+
+describe('toCsv', () => {
+  it('writes the time, then one column per series in the order of the chart, with its unit', () => {
+    const csv = toCsv(
+      chart(
+        [
+          series({ data: [1.5, null], legend: 'traffic_in', unit: 'b/s' }),
+          series({ data: [-2, 3000], legend: '=out', unit: '' })
+        ],
+        ['2026-12-10T08:00:00.000Z', '2026-12-10T09:00:00+01:00']
+      )
+    );
+
+    expect(csv).toBe(
+      [
+        "Time;traffic_in (b/s);'=out",
+        '2026-12-10T08:00:00.000Z;1.5;-2',
+        '2026-12-10T08:00:00.000Z;;3000',
+        ''
+      ].join('\r\n')
+    );
+  });
+
+  it('writes the header alone when there is no time', () => {
+    expect(
+      toCsv(chart([series({ data: [], legend: 'rta', unit: 'ms' })], []))
+    ).toBe('Time;rta (ms)\r\n');
+  });
+});
+
+describe('toCsvFileName', () => {
+  it('names the file after the host, the service and the period, in safe characters', () => {
+    expect(
+      toCsvFileName({
+        end: '2026-12-10T08:00:00.000Z',
+        hostName: 'web-01',
+        serviceName: 'Disk C:\\ /data',
+        start: '2026-12-09T08:00:00.000Z'
+      })
+    ).toBe('web-01_Disk-C-data_20261209T080000Z_20261210T080000Z.csv');
+  });
+
+  it('keeps letters of any script, and never starts with a dot', () => {
+    expect(
+      toCsvFileName({
+        end: '2026-12-10T08:00:00.000Z',
+        hostName: '../hôte',
+        serviceName: '***',
+        start: '2026-12-09T08:00:00.000Z'
+      })
+    ).toBe('hôte_service_20261209T080000Z_20261210T080000Z.csv');
+  });
+});

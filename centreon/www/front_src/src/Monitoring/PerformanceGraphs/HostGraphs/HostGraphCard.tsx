@@ -1,14 +1,26 @@
+import SaveAltIcon from '@mui/icons-material/SaveAlt';
 import { Link, Paper, Skeleton, Typography } from '@mui/material';
+
+import { IconButton } from '@centreon/ui';
 
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { ChartInterval } from '../Chart/MetricsChart';
 import type { GraphDisplay } from '../Display/models';
+import { toHostLabel } from '../models';
 import type { Period } from '../period';
-import { labelGraphMetricsCut, labelOpenTrendsOf } from '../translatedLabels';
+import {
+  labelExportToCsv,
+  labelGraphMetricsCut,
+  labelMetaServices,
+  labelOpenTrendsOf
+} from '../translatedLabels';
+import { toCsv, toCsvFileName } from './csv';
+import downloadFile from './downloadFile';
 import HostGraphChart from './HostGraphChart';
 import type { HostGraph } from './models';
+import useHostGraphData from './useHostGraphData';
 import useIsInView from './useIsInView';
 
 interface Props {
@@ -44,8 +56,31 @@ const HostGraphCard = ({
   if (isInView && shownPeriod !== period) {
     setShownPeriod(period);
   }
+  const chart = useHostGraphData({ display, graph, period: shownPeriod });
+  const { chartData } = chart;
+  const canExport =
+    Boolean(chartData) &&
+    !chart.isLoading &&
+    !chart.error &&
+    chart.metrics.length > 0;
 
   const openTrends = (): void => onOpenTrends(graph);
+
+  const exportCsv = (): void => {
+    if (!chartData || !shownPeriod) {
+      return;
+    }
+    downloadFile({
+      content: toCsv(chartData),
+      fileName: toCsvFileName({
+        end: shownPeriod.end,
+        hostName: toHostLabel(graph.hostName, t(labelMetaServices)),
+        serviceName: graph.serviceName,
+        start: shownPeriod.start
+      }),
+      type: 'text/csv;charset=utf-8'
+    });
+  };
 
   return (
     <Paper
@@ -55,22 +90,33 @@ const HostGraphCard = ({
       ref={setElement}
       variant="outlined"
     >
-      <Link
-        aria-label={t(labelOpenTrendsOf, {
-          // React escapes the attribute: i18next escaping it too would show "&#x2F;" for a "/" in the name
-          interpolation: { escapeValue: false },
-          name: graph.serviceName
-        })}
-        className="flex w-fit max-w-full text-left"
-        component="button"
-        onClick={openTrends}
-        underline="hover"
-        variant="subtitle1"
-      >
-        <span className="truncate" id={titleId}>
-          {graph.serviceName}
-        </span>
-      </Link>
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          aria-label={t(labelOpenTrendsOf, {
+            // React escapes the attribute: i18next escaping it too would show "&#x2F;" for a "/" in the name
+            interpolation: { escapeValue: false },
+            name: graph.serviceName
+          })}
+          className="flex min-w-0 text-left"
+          component="button"
+          onClick={openTrends}
+          underline="hover"
+          variant="subtitle1"
+        >
+          <span className="truncate" id={titleId}>
+            {graph.serviceName}
+          </span>
+        </Link>
+        <IconButton
+          ariaLabel={t(labelExportToCsv)}
+          disabled={!canExport}
+          onClick={exportCsv}
+          size="small"
+          title={t(labelExportToCsv)}
+        >
+          <SaveAltIcon fontSize="small" />
+        </IconButton>
+      </div>
       {graph.metricCount > graph.metrics.length && (
         <Typography color="text.secondary" variant="caption">
           {t(labelGraphMetricsCut, {
@@ -81,8 +127,8 @@ const HostGraphCard = ({
       )}
       {shownPeriod ? (
         <HostGraphChart
+          chart={chart}
           display={display}
-          graph={graph}
           onOpenTrends={openTrends}
           onZoom={onZoom}
           period={shownPeriod}

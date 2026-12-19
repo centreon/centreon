@@ -4,7 +4,6 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactElement,
-  useMemo,
   useRef,
   useState
 } from 'react';
@@ -12,8 +11,6 @@ import { useTranslation } from 'react-i18next';
 
 import MetricsChart, { type ChartInterval } from '../Chart/MetricsChart';
 import StatusBars from '../Chart/StatusBars';
-import useDisplayedChartData from '../Chart/useDisplayedChartData';
-import useDroppedMetrics from '../Chart/useDroppedMetrics';
 import usePlotInsets from '../Chart/usePlotInsets';
 import type { GraphDisplay } from '../Display/models';
 import type { Period } from '../period';
@@ -21,7 +18,7 @@ import {
   labelGraphMetricsGone,
   labelGraphMetricsLeftOut
 } from '../translatedLabels';
-import type { HostGraph } from './models';
+import type { HostGraphData } from './useHostGraphData';
 
 /**
  * Past this many pixels between pressing and releasing, the pointer dragged rather than clicked: below it, the zoom
@@ -31,8 +28,9 @@ import type { HostGraph } from './models';
 const clickTolerance = 4;
 
 interface Props {
+  /** The series of the graph, which its card fetches. */
+  chart: HostGraphData;
   display: GraphDisplay;
-  graph: HostGraph;
   onOpenTrends: () => void;
   onZoom: (interval: ChartInterval) => void;
   period: Period;
@@ -46,28 +44,18 @@ interface Props {
  * out and the others drawn again, with a notice: the API answers such a request with an error for the whole chart.
  */
 const HostGraphChart = ({
+  chart: { chartData, data, error, hasDroppedMetrics, isLoading, metrics },
   display,
-  graph,
   onOpenTrends,
   onZoom,
   period
 }: Props): ReactElement => {
   const { t } = useTranslation();
-  const { drop, hasDropped, metrics } = useDroppedMetrics(graph.metrics);
-  const metricIds = useMemo(() => metrics.map(({ id }) => id), [metrics]);
   const [chartElement, setChartElement] = useState<HTMLDivElement | null>(null);
   const plotInsets = usePlotInsets(chartElement);
   const pressedAtRef = useRef<{ x: number; y: number } | null>(null);
   // a release without a press seen counts as a drag: nothing is opened, a zoom applies
   const hasDraggedRef = useRef(true);
-  const { chartData, data, error, isLoading } = useDisplayedChartData({
-    display,
-    end: period.end,
-    metricIds,
-    onMissingMetrics: drop,
-    reportsMissingMetrics: false,
-    start: period.start
-  });
 
   const press = ({ clientX, clientY }: PointerEvent): void => {
     pressedAtRef.current = { x: clientX, y: clientY };
@@ -100,7 +88,7 @@ const HostGraphChart = ({
     }
   };
 
-  if (metricIds.length === 0) {
+  if (metrics.length === 0) {
     return (
       <div className="flex h-80 items-center justify-center">
         <Typography color="text.secondary" variant="body2">
@@ -112,7 +100,7 @@ const HostGraphChart = ({
 
   return (
     <>
-      {hasDropped && (
+      {hasDroppedMetrics && (
         <Alert className="py-0" severity="info">
           {t(labelGraphMetricsLeftOut)}
         </Alert>
@@ -141,7 +129,7 @@ const HostGraphChart = ({
       </div>
       <StatusBars
         end={period.end}
-        metrics={graph.metrics}
+        metrics={metrics}
         plotInsets={plotInsets}
         start={period.start}
       />

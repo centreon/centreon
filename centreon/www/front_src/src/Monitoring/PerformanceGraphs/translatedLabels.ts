@@ -158,6 +158,7 @@ export const labelResetZoom = 'Reset zoom';
 export const labelColumns = 'Columns';
 export const labelOneColumn = 'One column';
 export const labelTwoColumns = 'Two columns';
+export const labelExportToCsv = 'Export to CSV';
 export const labelHostMetricsCut =
   'This host has {{total}} metrics: the graphs of the first {{count}} are shown';
 export const labelGraphMetricsLeftOut =
