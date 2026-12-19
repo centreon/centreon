@@ -64,7 +64,9 @@ const HostGraphsView = ({
   const columns = useAtomValue(hostGraphsColumnsAtom);
   const [zoom, setZoom] = useState<Zoom | null>(null);
   const print = usePrintExport({ graphCount: graphs.length });
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
+    null
+  );
   const scrollTopRef = useRef(0);
 
   const zoomTo = useCallback(
@@ -85,10 +87,10 @@ const HostGraphsView = ({
 
   // a hidden element loses its scroll position: it is put back on return from the trends view
   useLayoutEffect(() => {
-    if (!hidden && scrollRef.current) {
-      scrollRef.current.scrollTop = scrollTopRef.current;
+    if (!hidden && scrollElement) {
+      scrollElement.scrollTop = scrollTopRef.current;
     }
-  }, [hidden]);
+  }, [hidden, scrollElement]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4" hidden={hidden}>
@@ -113,14 +115,18 @@ const HostGraphsView = ({
         onScroll={({ currentTarget }): void => {
           scrollTopRef.current = currentTarget.scrollTop;
         }}
-        ref={scrollRef}
+        ref={setScrollElement}
       >
-        {/* laid out at the width of a printed page while preparing, so that each chart is drawn at its printed size */}
+        {/* at the width of a printed page while preparing: each chart is drawn at its printed size */}
         <div
           {...{ [printRootAttribute]: '' }}
           className={print.isPreparing ? 'max-w-4xl' : undefined}
         >
-          <PrintHeader hostLabel={hostLabel} period={period} />
+          <PrintHeader
+            hostLabel={hostLabel}
+            isExporting={print.isPreparing}
+            period={period}
+          />
           <div
             className={`grid gap-4 ${columns === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}
           >
@@ -134,6 +140,7 @@ const HostGraphsView = ({
                 onOpenTrends={onOpenTrends}
                 onZoom={zoomTo}
                 period={period}
+                scrollRoot={scrollElement}
               />
             ))}
           </div>
@@ -141,7 +148,7 @@ const HostGraphsView = ({
       </div>
       {print.isPreparing && (
         <ExportProgress
-          count={print.admittedCount}
+          count={print.drawnCount}
           onCancel={print.cancel}
           total={graphs.length}
         />

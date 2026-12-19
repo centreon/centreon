@@ -8,12 +8,10 @@ import {
   maxItemsPerPage,
   performanceBaseEndpoint
 } from '../api/endpoints';
+import { errorsShownInPlace } from '../Chart/useChartData';
 import type { HostReference } from '../deepLink';
 import type { PerformanceMetric } from '../models';
 import { type HostGraph, maxHostGraphMetrics, toHostGraphs } from './models';
-
-/** Shown in place of the graphs, with a retry, rather than in a snackbar. */
-const errorsShownInPlace = [400, 403, 404, 422, 500, 502, 503, 504];
 
 interface Pages {
   /** The host the pages belong to, so that another host starts over. */

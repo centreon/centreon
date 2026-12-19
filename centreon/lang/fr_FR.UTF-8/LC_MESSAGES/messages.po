@@ -156,8 +156,8 @@ msgid "No host to show"
 msgstr "Aucun hôte à afficher"
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "The link names no host: open this page from a link to the graphs of a host."
-msgstr "Le lien ne désigne aucun hôte : ouvrez cette page depuis un lien vers les graphiques d'un hôte."
+msgid "The link does not name a host as this page expects: open it from a link to the graphs of a host."
+msgstr "Le lien ne désigne pas un hôte comme cette page l'attend : ouvrez-la depuis un lien vers les graphiques d'un hôte."
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "No graph to show"
@@ -184,8 +184,8 @@ msgid "Export to PDF"
 msgstr "Exporter en PDF"
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "Preparing the export: {{count}} of {{total}} graphs"
-msgstr "Préparation de l'export : {{count}} graphiques sur {{total}}"
+msgid "Preparing the export: {{count}} of {{total}} graphs drawn"
+msgstr "Préparation de l'export : {{count}} graphiques tracés sur {{total}}"
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "Exported on {{date}}"
@@ -194,6 +194,38 @@ msgstr "Exporté le {{date}}"
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "This host has {{total}} metrics: the graphs of the first {{count}} are shown"
 msgstr "Cet hôte a {{total}} métriques : les graphiques des {{count}} premières sont affichés"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Some metrics of this graph are no longer available to you: they are left out"
+msgstr "Certaines métriques de ce graphique ne vous sont plus accessibles : elles sont omises"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The metrics of this graph are no longer available to you"
+msgstr "Les métriques de ce graphique ne vous sont plus accessibles"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "This service has {{total}} metrics: the first {{count}} are drawn"
+msgstr "Ce service a {{total}} métriques : les {{count}} premières sont tracées"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Several hosts answer to this name"
+msgstr "Plusieurs hôtes répondent à ce nom"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Open the graphs of the host from a link naming it by its id."
+msgstr "Ouvrez les graphiques de l'hôte depuis un lien qui le désigne par son identifiant."
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The period of the link could not be used: the graphs are drawn over the current period"
+msgstr "La période du lien n'a pas pu être utilisée : les graphiques sont tracés sur la période en cours"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The graph the link opens is not among the graphs of this host: every graph is shown"
+msgstr "Le graphique que le lien ouvre ne fait pas partie des graphiques de cet hôte : tous les graphiques sont affichés"
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Only the graphs drawn on screen are printed: use \"Export to PDF\" to print every graph"
+msgstr "Seuls les graphiques tracés à l'écran sont imprimés : utilisez « Exporter en PDF » pour imprimer tous les graphiques"
 
 #: centreon/www/front_src/src/Dashboards/SingleInstancePage/Dashboard/translatedLabels.ts
 msgid "You cannot edit this dashboard: the widget was not added"

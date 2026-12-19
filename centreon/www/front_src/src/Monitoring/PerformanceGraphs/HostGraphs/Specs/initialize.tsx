@@ -11,28 +11,30 @@ import { HttpResponse } from 'msw';
 import { initReactI18next } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
 
+import { metricsEndpoint } from '../../api/endpoints';
+import { hostGraphsPath } from '../../deepLink';
 import {
-  dataEndpoint,
-  metricsEndpoint,
-  statusHistoryEndpoint
-} from '../../api/endpoints';
-import HostGraphsPage from '..';
-import {
+  interceptSeriesAndStatus,
   listedServices,
-  toMetricMembers,
-  toPerformanceData,
-  toStatusHistory
-} from './utils';
-
-type Services = typeof listedServices;
+  type Service,
+  toMetricMembers
+} from '../../Specs/utils';
+import HostGraphsPage from '..';
 
 interface Props {
+  /** Metrics of another host answering to the same name, as the database compares names. */
+  homonymServices?: Array<Service>;
+  /** Pages of the metrics listing that answer a 500 the first time they are asked for. */
+  failingPages?: Array<number>;
+  failingMetricIds?: Array<number>;
+  missingMetricIds?: Array<number>;
   /** The query string of the link the page is opened with. */
   search: string;
+  seriesDelay?: number;
   /** The services the API lists for the host; none for a host the user may not see. */
-  services?: Services;
-  /** How many times the metrics listing fails, with a 500, before answering. */
-  metricsFailures?: number;
+  services?: Array<Service>;
+  /** A total past the metrics listed, as for a host with more metrics than the page lists. */
+  totalItems?: number;
 }
 
 export const metricsFailureMessage = 'The metric catalog could not be read';
@@ -47,12 +49,18 @@ export const restoreLocation = (): void => {
 };
 
 const initialize = ({
+  homonymServices = [],
+  failingPages = [],
+  failingMetricIds,
+  missingMetricIds,
   search,
+  seriesDelay,
   services = listedServices,
-  metricsFailures = 0
+  totalItems
 }: Props): RenderResult & { store: ReturnType<typeof createStore> } => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
-  window.history.replaceState({}, '', `${runnerPath}${search}`);
+  // the page is opened on its own route, as the router serves it
+  window.history.replaceState({}, '', `${hostGraphsPath}${search}`);
 
   const store = createStore();
   store.set(userAtom, {
@@ -62,61 +70,38 @@ const initialize = ({
     timezone: 'UTC'
   } as unknown as User);
 
-  let failuresLeft = metricsFailures;
+  const pagesLeftToFail = new Set(failingPages);
   interceptRequest(
     Method.GET,
     `**${metricsEndpoint}?**`,
     ({ request }) => {
-      if (failuresLeft > 0) {
-        failuresLeft -= 1;
+      const page = Number(request.url.searchParams.get('page'));
+      if (pagesLeftToFail.has(page)) {
+        pagesLeftToFail.delete(page);
 
         return HttpResponse.json(
           { code: 500, message: metricsFailureMessage },
           { status: 500 }
         );
       }
-      const page = Number(request.url.searchParams.get('page'));
-      const members = toMetricMembers(services);
+      const members = [
+        ...toMetricMembers(services),
+        ...toMetricMembers(homonymServices, 13)
+      ];
 
       return HttpResponse.json({
         member: members.slice((page - 1) * pageSize, page * pageSize),
-        totalItems: members.length
+        totalItems: totalItems ?? members.length
       });
     },
     'getHostMetrics'
   );
-
-  interceptRequest(
-    Method.GET,
-    `**${dataEndpoint}?**`,
-    ({ request }) =>
-      HttpResponse.json(
-        toPerformanceData({
-          end: request.url.searchParams.get('end') ?? '',
-          metricIds: request.url.searchParams.getAll('metric_id[]').map(Number),
-          services,
-          start: request.url.searchParams.get('start') ?? ''
-        })
-      ),
-    'getData'
-  );
-
-  interceptRequest(
-    Method.GET,
-    `**${statusHistoryEndpoint}?**`,
-    ({ request }) =>
-      HttpResponse.json(
-        toStatusHistory({
-          end: request.url.searchParams.get('end') ?? '',
-          serviceIds: request.url.searchParams
-            .getAll('performance_service_id[]')
-            .map(Number),
-          services,
-          start: request.url.searchParams.get('start') ?? ''
-        })
-      ),
-    'getStatusHistory'
-  );
+  interceptSeriesAndStatus({
+    failingMetricIds,
+    missingMetricIds,
+    seriesDelay,
+    services: [...services, ...homonymServices]
+  });
 
   const queryClient = new QueryClient({
     defaultOptions: { queries: { gcTime: 0, retry: false } }

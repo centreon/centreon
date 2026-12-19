@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react';
 
-/** How far below and above the viewport a graph starts loading, so that scrolling finds it drawn. */
+/** How far below and above the visible area a graph starts loading, so that scrolling finds it drawn. */
 const preloadMargin = '400px 0px';
 
 /**
- * Whether the element is in the viewport, or close to it, kept up to date as the page scrolls. The element is given
- * rather than a ref, so that observing starts once it is rendered.
+ * Whether the element is in the visible area of its scroll container, or close to it, kept up to date as the
+ * container scrolls. The margin only reaches past the edges of the root it is given: with the viewport as root, an
+ * element below the bottom of a scrolling container would be clipped by it and never be seen as close. The elements
+ * are given rather than refs, so that observing starts once they are rendered.
  */
-const useIsInView = (element: Element | null): boolean => {
+const useIsInView = ({
+  element,
+  root
+}: {
+  element: Element | null;
+  /** The scroll container; null for the viewport. */
+  root: Element | null;
+}): boolean => {
   const [isInView, setIsInView] = useState(false);
 
   useEffect(() => {
@@ -16,12 +25,12 @@ const useIsInView = (element: Element | null): boolean => {
     }
     const observer = new IntersectionObserver(
       ([entry]) => setIsInView(entry.isIntersecting),
-      { rootMargin: preloadMargin }
+      { root, rootMargin: preloadMargin }
     );
     observer.observe(element);
 
     return (): void => observer.disconnect();
-  }, [element]);
+  }, [element, root]);
 
   return isInView;
 };

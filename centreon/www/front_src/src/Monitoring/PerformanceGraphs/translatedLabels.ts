@@ -146,7 +146,7 @@ export const labelHostGraphsDescription =
   'Every graph of the host, over the same period';
 export const labelNoHostInLink = 'No host to show';
 export const labelNoHostInLinkDescription =
-  'The link names no host: open this page from a link to the graphs of a host.';
+  'The link does not name a host as this page expects: open it from a link to the graphs of a host.';
 export const labelHostNotFound = 'No graph to show';
 export const labelHostNotFoundDescription =
   'This host does not exist, has no performance data, or you are not allowed to see it.';
@@ -160,7 +160,22 @@ export const labelOneColumn = 'One column';
 export const labelTwoColumns = 'Two columns';
 export const labelExportToPdf = 'Export to PDF';
 export const labelPreparingExport =
-  'Preparing the export: {{count}} of {{total}} graphs';
+  'Preparing the export: {{count}} of {{total}} graphs drawn';
 export const labelExportedOn = 'Exported on {{date}}';
 export const labelHostMetricsCut =
   'This host has {{total}} metrics: the graphs of the first {{count}} are shown';
+export const labelGraphMetricsLeftOut =
+  'Some metrics of this graph are no longer available to you: they are left out';
+export const labelGraphMetricsGone =
+  'The metrics of this graph are no longer available to you';
+export const labelGraphMetricsCut =
+  'This service has {{total}} metrics: the first {{count}} are drawn';
+export const labelSeveralHostsMatch = 'Several hosts answer to this name';
+export const labelSeveralHostsMatchDescription =
+  'Open the graphs of the host from a link naming it by its id.';
+export const labelLinkPeriodIgnored =
+  'The period of the link could not be used: the graphs are drawn over the current period';
+export const labelLinkGraphNotFound =
+  'The graph the link opens is not among the graphs of this host: every graph is shown';
+export const labelPrintedAsShown =
+  'Only the graphs drawn on screen are printed: use "Export to PDF" to print every graph';

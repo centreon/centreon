@@ -151,7 +151,7 @@ msgid "No host to show"
 msgstr ""
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "The link names no host: open this page from a link to the graphs of a host."
+msgid "The link does not name a host as this page expects: open it from a link to the graphs of a host."
 msgstr ""
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
@@ -179,7 +179,7 @@ msgid "Export to PDF"
 msgstr ""
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "Preparing the export: {{count}} of {{total}} graphs"
+msgid "Preparing the export: {{count}} of {{total}} graphs drawn"
 msgstr ""
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
@@ -188,6 +188,38 @@ msgstr ""
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "This host has {{total}} metrics: the graphs of the first {{count}} are shown"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Some metrics of this graph are no longer available to you: they are left out"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The metrics of this graph are no longer available to you"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "This service has {{total}} metrics: the first {{count}} are drawn"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Several hosts answer to this name"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Open the graphs of the host from a link naming it by its id."
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The period of the link could not be used: the graphs are drawn over the current period"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "The graph the link opens is not among the graphs of this host: every graph is shown"
+msgstr ""
+
+#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
+msgid "Only the graphs drawn on screen are printed: use \"Export to PDF\" to print every graph"
 msgstr ""
 
 #: centreon/www/front_src/src/Dashboards/SingleInstancePage/Dashboard/translatedLabels.ts

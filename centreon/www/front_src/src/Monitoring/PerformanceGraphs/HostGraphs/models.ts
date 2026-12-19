@@ -1,10 +1,12 @@
 import { isSameName } from '../deepLink';
 import { maxSelectedMetrics, type PerformanceMetric } from '../models';
 
-/** The graph of one service of the host: every metric of the service the user may see. */
+/** The graph of one service of the host: the metrics of the service the user may see, up to maxSelectedMetrics. */
 export interface HostGraph {
   hostId: number;
   hostName: string;
+  /** How many metrics of the service the user may see, those past maxSelectedMetrics included. */
+  metricCount: number;
   metrics: Array<PerformanceMetric>;
   /** The performance service id: the host and service pair. */
   performanceServiceId: number;
@@ -35,6 +37,7 @@ export const toHostGraphs = (
   metrics.forEach((metric) => {
     const graph = graphs.get(metric.performanceServiceId);
     if (graph) {
+      graph.metricCount += 1;
       if (graph.metrics.length < maxSelectedMetrics) {
         graph.metrics.push(metric);
       }
@@ -44,6 +47,7 @@ export const toHostGraphs = (
     graphs.set(metric.performanceServiceId, {
       hostId: metric.hostId,
       hostName: metric.hostName,
+      metricCount: 1,
       metrics: [metric],
       performanceServiceId: metric.performanceServiceId,
       serviceName: metric.serviceName

@@ -150,6 +150,8 @@ export type HostReference = { id: number } | { name: string };
 /** What a link to the graphs of a host asks for. */
 export interface HostGraphsLink {
   host: HostReference | null;
+  /** Whether the link names a period, or a range, this page cannot draw: the usual period is drawn instead. */
+  isPeriodIgnored: boolean;
   /** A relative period id of `relativePeriods`; null when the link names none, or one this version does not know. */
   periodId: string | null;
   /** A fixed range, which wins over `periodId`. */
@@ -167,23 +169,30 @@ const positiveInteger = /^[1-9]\d*$/;
  * the trends of that service's graph.
  *
  * The host is named by two parameters rather than one guessed from its shape, since a host may be named with digits
- * only: `host_id` is an id, `host` a name, matched exactly. When both are given, a valid `host_id` wins; one that is
- * not a positive integer is ignored. Neither tells whether the host exists or may be seen: the API answers that.
+ * only: `host_id` is an id, `host` a name, compared as the database compares names (case, accents and trailing spaces
+ * aside), so that several hosts may answer to one name. When both are given, a valid `host_id` wins; one that is not
+ * a positive integer is ignored. A name holding ";" is refused, since the API reads it as "<host>;<service>". Neither
+ * tells whether the host exists or may be seen: the API answers that.
  */
 export const parseHostGraphsLink = (search: string): HostGraphsLink => {
   const parameters = new URLSearchParams(search);
   const hostId = parameters.get('host_id') ?? '';
   const hostName = parameters.get('host') ?? '';
   const periodId = parameters.get('period');
+  const range = toRange(parameters);
+  const hasRange = parameters.has('start') || parameters.has('end');
 
   return {
     host: positiveInteger.test(hostId)
       ? { id: Number(hostId) }
-      : hostName === ''
+      : hostName === '' || hostName.includes(';')
         ? null
         : { name: hostName },
+    isPeriodIgnored:
+      (hasRange && !range) ||
+      (!range && periodId !== null && !findRelativePeriod(periodId)),
     periodId: findRelativePeriod(periodId) ? periodId : null,
-    range: toRange(parameters),
+    range,
     serviceName: parameters.get('service') || null
   };
 };

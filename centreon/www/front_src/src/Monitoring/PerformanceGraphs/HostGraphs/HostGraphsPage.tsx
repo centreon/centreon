@@ -1,9 +1,11 @@
 import { Alert, AlertTitle, Paper } from '@mui/material';
 
+import { useSnackbar } from '@centreon/ui';
 import { Button, PageHeader, PageLayout } from '@centreon/ui/components';
 
 import { useAtom, useAtomValue } from 'jotai';
-import { type ReactElement, useCallback, useMemo } from 'react';
+import { uniq } from 'ramda';
+import { type ReactElement, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { hostGraphsShowThresholdsAtom, periodAtom } from '../atoms';
@@ -19,10 +21,14 @@ import {
   labelHostGraphsUnavailable,
   labelHostNotFound,
   labelHostNotFoundDescription,
+  labelLinkGraphNotFound,
+  labelLinkPeriodIgnored,
   labelMetaServices,
   labelNoHostInLink,
   labelNoHostInLinkDescription,
-  labelRetry
+  labelRetry,
+  labelSeveralHostsMatch,
+  labelSeveralHostsMatchDescription
 } from '../translatedLabels';
 import useOpeningPeriod from '../useOpeningPeriod';
 import HostGraphsLoading from './HostGraphsLoading';
@@ -37,10 +43,12 @@ import useHostGraphsLink from './useHostGraphsLink';
  * a shared period, without the picker since the link has chosen. A graph opens the trends view of its service.
  *
  * The host is named by the link (see parseHostGraphsLink). A host that does not exist, that the user may not see, or
- * that has no metric they may see, answers alike, with no graph and nothing that would tell them apart.
+ * that has no metric they may see, answers alike, with no graph and nothing that would tell them apart. A name several
+ * hosts the user may see answer to asks for the host id instead, rather than mixing their graphs.
  */
 const HostGraphsPage = (): ReactElement => {
   const { t } = useTranslation();
+  const { showWarningMessage } = useSnackbar();
   // the period of the link is read once, when the page opens: the link then follows the page, see useHostGraphsLink
   const openingLink = useMemo(
     () => parseHostGraphsLink(window.location.search),
@@ -51,7 +59,7 @@ const HostGraphsPage = (): ReactElement => {
     range: openingLink.range
   });
   const period = useAtomValue(periodAtom);
-  const { link, openTrends, closeTrends } = useHostGraphsLink({
+  const { link, openTrends, closeTrends, forgetService } = useHostGraphsLink({
     period: isPeriodSettled ? period : null
   });
   const { graphs, error, isLoading, retry, total } = useHostGraphs(link.host);
@@ -67,7 +75,24 @@ const HostGraphsPage = (): ReactElement => {
   const hostLabel = graphs[0]
     ? toHostLabel(graphs[0].hostName, t(labelMetaServices))
     : undefined;
+  const isAmbiguous = uniq(graphs.map(({ hostId }) => hostId)).length > 1;
   const trendsGraph = findGraph({ graphs, serviceName: link.serviceName });
+  // Said without telling why: a service hidden from the user and one that does not exist are alike.
+  const isServiceUnknown =
+    link.serviceName !== null && !isLoading && !error && !trendsGraph;
+
+  useEffect(() => {
+    if (openingLink.isPeriodIgnored) {
+      showWarningMessage(t(labelLinkPeriodIgnored));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isServiceUnknown && graphs.length > 0 && !isAmbiguous) {
+      showWarningMessage(t(labelLinkGraphNotFound));
+      forgetService();
+    }
+  }, [isServiceUnknown]);
   const openGraphTrends = useCallback(
     ({ serviceName }: HostGraph): void => openTrends(serviceName),
     [openTrends]
@@ -105,6 +130,14 @@ const HostGraphsPage = (): ReactElement => {
         <HostGraphsMessage
           description={t(labelHostNotFoundDescription)}
           title={t(labelHostNotFound)}
+        />
+      );
+    }
+    if (isAmbiguous) {
+      return (
+        <HostGraphsMessage
+          description={t(labelSeveralHostsMatchDescription)}
+          title={t(labelSeveralHostsMatch)}
         />
       );
     }
@@ -148,8 +181,11 @@ const HostGraphsPage = (): ReactElement => {
               description={t(labelHostGraphsDescription)}
               descriptionPosition="inline"
               title={
-                hostLabel
-                  ? t(labelHostGraphsTitle, { host: hostLabel })
+                hostLabel && !isAmbiguous
+                  ? t(labelHostGraphsTitle, {
+                      host: hostLabel,
+                      interpolation: { escapeValue: false }
+                    })
                   : t(labelHostGraphs)
               }
             />

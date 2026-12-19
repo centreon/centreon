@@ -1,9 +1,15 @@
-import type { PerformanceDataMetric } from '../../models';
+import { Method } from '@centreon/ui';
+
+import { interceptRequest } from '@test-setup/api';
+import { HttpResponse, delay as wait } from 'msw';
+
+import { dataEndpoint, statusHistoryEndpoint } from '../api/endpoints';
+import type { PerformanceDataMetric } from '../models';
 
 export const hostId = 12;
 export const hostName = 'central';
 
-interface Service {
+export interface Service {
   /** The metric names the API lists for the service: only those the user may see, hidden ones left out. */
   metrics: Array<string>;
   name: string;
@@ -27,18 +33,29 @@ export const manyServices: Array<Service> = Array.from(
   })
 );
 
+/** 150 metrics over 15 services: more than one page of the metrics listing. */
+export const pagedServices: Array<Service> = Array.from(
+  { length: 15 },
+  (_, index) => ({
+    metrics: Array.from({ length: 10 }, (_name, metric) => `if${metric}`),
+    name: `Port ${String(index + 1).padStart(2, '0')}`,
+    performanceServiceId: 300 + index
+  })
+);
+
 const metricId = (service: Service, index: number): number =>
   service.performanceServiceId * 10 + index;
 
 /** The metrics of the services, as /monitoring/performance/metrics lists them (JSON-LD, snake_case). */
 export const toMetricMembers = (
-  services: Array<Service>
+  services: Array<Service>,
+  host = hostId
 ): Array<Record<string, unknown>> =>
   services.flatMap((service) =>
     service.metrics.map((name, index) => ({
       '@id': `/api/monitoring/performance/metrics/${metricId(service, index)}`,
       '@type': 'PerformanceMetric',
-      host_id: hostId,
+      host_id: host,
       host_name: hostName,
       id: metricId(service, index),
       name,
@@ -91,7 +108,9 @@ export const toPerformanceData = ({
       metric_id: id,
       service_id: service.performanceServiceId + 1000,
       service_name: service.name,
-      unit: '%'
+      unit: '%',
+      // drawn as a dashed line once thresholds are shown
+      warning_high_threshold: 80
     };
   });
 
@@ -126,3 +145,79 @@ export const toStatusHistory = ({
         ?.name ?? ''
   }))
 });
+
+export const seriesFailureMessage =
+  'The stored performance data could not be read.';
+
+/**
+ * Answers the series and the status bars of the given services, as the API does: the metrics in
+ * `missingMetricIds` as deleted or no longer granted (a 422 naming them), those in `failingMetricIds` with a 500.
+ */
+export const interceptSeriesAndStatus = ({
+  services,
+  missingMetricIds = [],
+  failingMetricIds = [],
+  seriesDelay = 0
+}: {
+  failingMetricIds?: Array<number>;
+  missingMetricIds?: Array<number>;
+  /** How long each series request waits before answering, in milliseconds. */
+  seriesDelay?: number;
+  services: Array<Service>;
+}): void => {
+  interceptRequest(
+    Method.GET,
+    `**${dataEndpoint}?**`,
+    async ({ request }) => {
+      const metricIds = request.url.searchParams
+        .getAll('metric_id[]')
+        .map(Number);
+      if (seriesDelay > 0) {
+        await wait(seriesDelay);
+      }
+      const missing = metricIds.filter((id) => missingMetricIds.includes(id));
+      if (missing.length > 0) {
+        return HttpResponse.json(
+          {
+            code: 422,
+            message: `[metric_id] Metrics not found: ${missing.join(', ')}.\n`
+          },
+          { status: 422 }
+        );
+      }
+      if (metricIds.some((id) => failingMetricIds.includes(id))) {
+        return HttpResponse.json(
+          { code: 500, message: seriesFailureMessage },
+          { status: 500 }
+        );
+      }
+
+      return HttpResponse.json(
+        toPerformanceData({
+          end: request.url.searchParams.get('end') ?? '',
+          metricIds,
+          services,
+          start: request.url.searchParams.get('start') ?? ''
+        })
+      );
+    },
+    'getData'
+  );
+
+  interceptRequest(
+    Method.GET,
+    `**${statusHistoryEndpoint}?**`,
+    ({ request }) =>
+      HttpResponse.json(
+        toStatusHistory({
+          end: request.url.searchParams.get('end') ?? '',
+          serviceIds: request.url.searchParams
+            .getAll('performance_service_id[]')
+            .map(Number),
+          services,
+          start: request.url.searchParams.get('start') ?? ''
+        })
+      ),
+    'getStatusHistory'
+  );
+};

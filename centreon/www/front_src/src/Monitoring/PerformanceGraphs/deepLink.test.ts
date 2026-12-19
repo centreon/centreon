@@ -146,6 +146,8 @@ describe('parseHostGraphsLink', () => {
     expect(parseHostGraphsLink('?host_id=0').host).toBeNull();
     expect(parseHostGraphsLink('?host_id=-3').host).toBeNull();
     expect(parseHostGraphsLink('?host=').host).toBeNull();
+    // the API would read it as a host and one of its services
+    expect(parseHostGraphsLink('?host=central;Ping').host).toBeNull();
     expect(parseHostGraphsLink('').host).toBeNull();
   });
 
@@ -169,6 +171,25 @@ describe('parseHostGraphsLink', () => {
         '?host_id=1&start=2026-12-10T10:00:00.000Z&end=2026-12-10T08:00:00.000Z'
       ).range
     ).toBeNull();
+  });
+
+  it('tells when the period of the link cannot be drawn', () => {
+    expect(
+      parseHostGraphsLink('?host_id=1&period=last_7_days').isPeriodIgnored
+    ).toBe(false);
+    expect(parseHostGraphsLink('?host_id=1').isPeriodIgnored).toBe(false);
+    expect(
+      parseHostGraphsLink('?host_id=1&period=last_decade').isPeriodIgnored
+    ).toBe(true);
+    expect(
+      parseHostGraphsLink('?host_id=1&start=2026-12-10T08:00:00.000Z')
+        .isPeriodIgnored
+    ).toBe(true);
+    expect(
+      parseHostGraphsLink(
+        '?host_id=1&period=last_decade&start=2026-12-10T08:00:00.000Z&end=2026-12-10T10:00:00.000Z'
+      ).isPeriodIgnored
+    ).toBe(false);
   });
 
   it('takes the service whose trends to open', () => {
@@ -212,6 +233,7 @@ describe('buildHostGraphsUrl', () => {
     });
     expect(parseHostGraphsLink(url.slice(url.indexOf('?')))).toEqual({
       host: { name: 'central' },
+      isPeriodIgnored: false,
       periodId: null,
       range: {
         end: new Date('2026-12-10T10:00:00.000Z'),

@@ -17,6 +17,8 @@ interface PrintExport {
   /** How many graphs, in order, are let to draw while preparing: those further down wait for their turn. */
   admittedCount: number;
   cancel: () => void;
+  /** How many of the graphs let in have answered, drawn or failed: the progress of the preparation. */
+  drawnCount: number;
   /** From "Export" to the end of printing: every graph is to be drawn, at the width of a printed page. */
   isPreparing: boolean;
   start: () => void;
@@ -35,12 +37,14 @@ const usePrintExport = ({
   const queryClient = useQueryClient();
   const [isPreparing, setIsPreparing] = useState(false);
   const [admittedCount, setAdmittedCount] = useState(0);
+  const [drawnCount, setDrawnCount] = useState(0);
   // only read to run the effect again as the requests answer
   const fetchingCount = useIsFetching(graphQueries);
 
   const cancel = useCallback((): void => {
     setIsPreparing(false);
     setAdmittedCount(0);
+    setDrawnCount(0);
   }, []);
 
   useEffect(() => {
@@ -52,6 +56,7 @@ const usePrintExport = ({
     if (queryClient.isFetching(graphQueries) > 0) {
       return undefined;
     }
+    setDrawnCount(admittedCount);
     if (admittedCount < graphCount) {
       setAdmittedCount(
         getNextAdmittedCount({ admitted: admittedCount, total: graphCount })
@@ -73,6 +78,7 @@ const usePrintExport = ({
   return {
     admittedCount,
     cancel,
+    drawnCount,
     isPreparing,
     start: (): void => setIsPreparing(true)
   };

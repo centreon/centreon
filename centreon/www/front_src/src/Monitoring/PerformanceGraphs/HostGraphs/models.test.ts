@@ -58,6 +58,7 @@ describe('toHostGraphs', () => {
       metric({ id: index + 1, serviceId: 1, serviceName: 'Interfaces' })
     );
     expect(toHostGraphs(many)[0].metrics).toHaveLength(maxSelectedMetrics);
+    expect(toHostGraphs(many)[0].metricCount).toBe(maxSelectedMetrics + 5);
   });
 });
 
