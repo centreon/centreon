@@ -63,7 +63,7 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
 
     public function findFileInfo(MediaDirectory $directory, MediaName $name): ?MediaFileInfo
     {
-        if (! $name->isPlainFileName()) {
+        if (! $name->isPlainFileName() || ! $directory->isManageable()) {
             return null;
         }
 
@@ -337,7 +337,12 @@ final readonly class MediaFileStorage implements MediaFileStorageInterface
 
     private function directoryPath(MediaDirectory $directory): string
     {
-        // MediaDirectory only holds letters, digits, "_" and "-": no way out of the media root.
+        // A directory legacy stored under a name no folder may have now is only shown, never touched.
+        if (! $directory->isManageable()) {
+            throw new MediaStorageFailedException(sprintf('The directory "%s" cannot be used for a file operation.', $directory->value));
+        }
+
+        // Only letters, digits, "_" and "-" are left: no way out of the media root.
         return $this->rootPath . '/' . $directory->value;
     }
 

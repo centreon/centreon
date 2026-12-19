@@ -525,6 +525,29 @@ final class MediaFileStorageTest extends TestCase
         self::assertFileExists($this->mediaPath('logos', 'x.png'));
     }
 
+    public function testAStoredDirectoryNoFolderMayHaveNowIsRefused(): void
+    {
+        $this->writeMediaFile('cisco.v2', 'router.png', 'content');
+        $directory = MediaDirectory::stored('cisco.v2');
+
+        foreach ([
+            fn () => $this->storage->write($directory, new MediaName('new.png'), 'content'),
+            fn () => $this->storage->delete($directory, new MediaName('router.png')),
+            fn (): MediaDirectoryStateEnum => $this->storage->inspectDirectory($directory),
+        ] as $operation) {
+            try {
+                $operation();
+                self::fail('A directory no folder may have now must not reach the disk.');
+            } catch (MediaStorageFailedException $exception) {
+                self::assertStringNotContainsString((string) $this->mediaRoot, $exception->getMessage());
+            }
+        }
+
+        self::assertFileExists($this->mediaPath('cisco.v2', 'router.png'));
+        self::assertFileDoesNotExist($this->mediaPath('cisco.v2', 'new.png'));
+        self::assertNull($this->storage->findFileInfo($directory, new MediaName('router.png')));
+    }
+
     private function skipAsRoot(): void
     {
         if (function_exists('posix_geteuid') && posix_geteuid() === 0) {

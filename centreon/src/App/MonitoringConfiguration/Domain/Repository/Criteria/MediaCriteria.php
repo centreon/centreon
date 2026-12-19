@@ -44,6 +44,8 @@ final class MediaCriteria implements PaginableCriteria, SortableCriteria
 
     private bool $userFoldersOnly = false;
 
+    private bool $imageManagement = false;
+
     public function withName(string $name): self
     {
         // notEmpty() relies on empty(), which would wrongly reject a legitimate name of "0"
@@ -106,6 +108,24 @@ final class MediaCriteria implements PaginableCriteria, SortableCriteria
     public function isInUserFoldersOnly(): bool
     {
         return $this->userFoldersOnly;
+    }
+
+    /**
+     * The media as the image management works on them: only those it can name on disk, a file name kept as stored
+     * in a folder whose directory a folder may have now, with the directory legacy serves their files from. Without
+     * it, every media linked to a folder, as the icon lookups and selectors always read them.
+     */
+    public function forImageManagement(): self
+    {
+        $new = clone $this;
+        $new->imageManagement = true;
+
+        return $new;
+    }
+
+    public function isForImageManagement(): bool
+    {
+        return $this->imageManagement;
     }
 
     /**

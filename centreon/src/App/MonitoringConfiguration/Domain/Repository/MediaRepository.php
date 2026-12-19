@@ -37,13 +37,17 @@ interface MediaRepository
     public function existsOne(MediaId $id): bool;
 
     /**
+     * Every media linked to a folder, or only those the image management works on, see
+     * {@see MediaCriteria::forImageManagement()}.
+     *
      * @return \IteratorAggregate<int, Media>&\Countable
      */
     public function findAll(MediaCriteria $criteria): \IteratorAggregate&\Countable;
 
     /**
      * Every requested id's media, for bulk display purposes (e.g. a sibling aggregate that only
-     * references a media by id, such as a host's icon). An id absent from the result no longer exists.
+     * references a media by id, such as a host's icon), read as {@see findAll()} reads it without
+     * {@see MediaCriteria::forImageManagement()}. An id absent from the result no longer exists, or names no file.
      *
      * @param Collection<MediaId> $ids
      *

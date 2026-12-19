@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Domain\Aggregate\Media;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class MediaDirectoryTest extends TestCase
@@ -87,6 +88,57 @@ final class MediaDirectoryTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         new MediaDirectory('foo bar');
+    }
+
+    public function testRejectsADot(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new MediaDirectory('cisco.v2');
+    }
+
+    public function testAStoredDirectoryKeepsANameLegacyAcceptedButIsNotManageable(): void
+    {
+        foreach (['cisco.v2', 'my icons', 'Réseau'] as $value) {
+            $directory = MediaDirectory::stored($value);
+
+            self::assertSame($value, $directory->value);
+            self::assertFalse($directory->isManageable(), "\"{$value}\" must not reach a file operation.");
+        }
+    }
+
+    public function testAStoredDirectoryOfAValidNameIsManageable(): void
+    {
+        self::assertTrue(MediaDirectory::stored('logos')->isManageable());
+        self::assertTrue((new MediaDirectory('logos'))->isManageable());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideValuesThatAreNoSinglePathSegment(): iterable
+    {
+        yield 'empty' => [''];
+
+        yield 'slash' => ['foo/bar'];
+
+        yield 'backslash' => ['foo\bar'];
+
+        yield 'null byte' => ["foo\0bar"];
+
+        yield 'current directory' => ['.'];
+
+        yield 'parent directory' => ['..'];
+
+        yield 'over the max length' => [str_repeat('a', MediaDirectory::MAX_LENGTH + 1)];
+    }
+
+    #[DataProvider('provideValuesThatAreNoSinglePathSegment')]
+    public function testAStoredDirectoryIsStillASinglePathSegment(string $value): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        MediaDirectory::stored($value);
     }
 
     public function testASystemFolderIsMatchedExactly(): void

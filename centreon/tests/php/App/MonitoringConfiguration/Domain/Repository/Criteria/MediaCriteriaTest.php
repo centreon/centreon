@@ -105,6 +105,17 @@ final class MediaCriteriaTest extends TestCase
         self::assertTrue($userFoldersOnly->isInUserFoldersOnly());
     }
 
+    public function testForImageManagementReturnsANewInstanceAndLeavesTheOriginalUnchanged(): void
+    {
+        $criteria = MediaCriteria::unscoped();
+
+        $forImageManagement = $criteria->forImageManagement();
+
+        self::assertNotSame($criteria, $forImageManagement);
+        self::assertFalse($criteria->isForImageManagement());
+        self::assertTrue($forImageManagement->isForImageManagement());
+    }
+
     public function testTheSortableFieldsMapToTheirColumns(): void
     {
         self::assertSame(['name' => 'img.img_path', 'folder' => 'dir.dir_name'], MediaCriteria::unscoped()->getFieldMapping());

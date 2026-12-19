@@ -168,8 +168,16 @@ trait MediaQueryTrait
      */
     private static function onlyUsableFileNames(QueryBuilder $qb, string $alias): void
     {
-        $qb->andWhere("TRIM({$alias}.img_path) <> ''")
-            ->andWhere("CAST({$alias}.img_path AS BINARY) = CAST(TRIM({$alias}.img_path) AS BINARY)");
+        self::onlyNamedFiles($qb, $alias);
+        $qb->andWhere("CAST({$alias}.img_path AS BINARY) = CAST(TRIM({$alias}.img_path) AS BINARY)");
+    }
+
+    /**
+     * Leaves out the images whose stored name is blank: they name no file, and no media can be built from them.
+     */
+    private static function onlyNamedFiles(QueryBuilder $qb, string $alias): void
+    {
+        $qb->andWhere("TRIM({$alias}.img_path) <> ''");
     }
 
     private static function bindDirectoryPattern(QueryBuilder $qb): void

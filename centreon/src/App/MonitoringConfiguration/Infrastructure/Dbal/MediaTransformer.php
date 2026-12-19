@@ -45,10 +45,11 @@ final readonly class MediaTransformer implements TransformerInterface
         return new Media(
             id: new MediaId((int) $from['id']),
             name: new MediaName($from['name']),
-            directory: new MediaDirectory($from['directory']),
+            // as stored: the icon lookups read folders the image management leaves out, see MediaCriteria
+            directory: MediaDirectory::stored($from['directory']),
             directoryId: new MediaDirectoryId((int) $from['directory_id']),
             comment: $from['comment'],
-            folderName: new MediaDirectory($from['folder_name'] ?? $from['directory']),
+            folderName: MediaDirectory::stored($from['folder_name'] ?? $from['directory']),
         );
     }
 }

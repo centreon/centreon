@@ -44,4 +44,21 @@ final class MediaTransformerTest extends TestCase
         self::assertSame(7, $media->directoryId->value);
         self::assertSame('Company logo', $media->comment);
     }
+
+    public function testTransformKeepsADirectoryAndANameLegacyStored(): void
+    {
+        $media = (new MediaTransformer())->transform([
+            'id' => 43,
+            'name' => ' router.png ',
+            'comment' => null,
+            'directory_id' => 8,
+            'directory' => 'cisco.v2',
+        ]);
+
+        self::assertSame('cisco.v2', $media->directory->value);
+        self::assertFalse($media->directory->isManageable());
+        self::assertSame('cisco.v2', $media->folderName->value);
+        // trimmed, as the icon lookups always did
+        self::assertSame('router.png', $media->name->value);
+    }
 }

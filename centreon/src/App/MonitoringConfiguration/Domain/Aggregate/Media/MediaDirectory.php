@@ -45,12 +45,41 @@ final readonly class MediaDirectory
      */
     public const SYSTEM_NAMES = ['centreon-map', 'dashboards', 'ppm'];
 
+    /**
+     * @param bool $stored whether the value is read back as legacy stored it, see {@see stored()}
+     */
     public function __construct(
         public string $value,
+        bool $stored = false,
     ) {
         Assert::stringNotEmpty($value);
         Assert::maxLength($value, self::MAX_LENGTH);
-        Assert::regex($value, self::PATTERN);
+        if (! $stored) {
+            Assert::regex($value, self::PATTERN);
+
+            return;
+        }
+
+        // one path segment all the same, so that the URL of its images stays under the media folder
+        Assert::false(strpbrk($value, "/\\\0") !== false || in_array($value, ['.', '..'], true), 'A directory must be a single path segment.');
+    }
+
+    /**
+     * A directory as read back from the database, which legacy may have given a name no folder may have now
+     * ("cisco.v2", "my icons"): it still composes the URL of its images, but no file operation accepts it,
+     * see {@see isManageable()}.
+     */
+    public static function stored(string $value): self
+    {
+        return new self($value, stored: true);
+    }
+
+    /**
+     * Whether a folder may have it now, which the file operations require: a stored directory may not.
+     */
+    public function isManageable(): bool
+    {
+        return preg_match(self::PATTERN, $this->value) === 1;
     }
 
     /**

@@ -108,6 +108,29 @@ final class ListMediasProviderTest extends ApiTestCase
         );
     }
 
+    public function testItListsTheMediaLegacyStoredInADottedFolderOrUnderASpacedName(): void
+    {
+        // names the image management leaves out: the icon selectors list them as they always did
+        $this->insertMedia("router-{$this->tag}.png", $this->insertFolder("cisco.v2-{$this->tag}"));
+        $this->insertMedia(" spaced-{$this->tag}.png ", $this->insertFolder("dir-{$this->tag}"));
+
+        $this->login();
+
+        $response = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['name' => ['lk' => $this->tag]]]);
+        self::assertResponseIsSuccessful();
+
+        /** @var list<array{name: string, url: string}> $member */
+        $member = $response->toArray()['member'];
+        self::assertSame(
+            [
+                // the stored name is trimmed, as before the image management
+                ["spaced-{$this->tag}.png", "/img/media/dir-{$this->tag}/spaced-{$this->tag}.png"],
+                ["router-{$this->tag}.png", "/img/media/cisco.v2-{$this->tag}/router-{$this->tag}.png"],
+            ],
+            array_map(static fn (array $media): array => [$media['name'], $media['url']], $member),
+        );
+    }
+
     public function testItFiltersMediaByNameUsingLikeOperator(): void
     {
         $dirId = $this->insertFolder("dir-{$this->tag}");

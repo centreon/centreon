@@ -64,7 +64,7 @@ final readonly class ListMediaImagesProvider implements ProviderInterface
         $credentialUser = $this->security->getUser();
         Assert::isInstanceOf($credentialUser, CredentialUser::class);
 
-        $criteria = MediaCriteria::forActor($credentialUser->credential->actingUser())->inUserFoldersOnly();
+        $criteria = MediaCriteria::forActor($credentialUser->credential->actingUser())->inUserFoldersOnly()->forImageManagement();
         if (($pagination = $this->paginationResolver->resolve($operation, $context)) instanceof Pagination) {
             $criteria = $criteria->withPagination($pagination);
         }

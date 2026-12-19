@@ -96,7 +96,7 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
             return $this->emptyResult($criteria, Media::class);
         }
 
-        $qb = $this->selectMedia();
+        $qb = $criteria->isForImageManagement() ? $this->selectMedia() : $this->selectLinkedMedia();
 
         if (! $scope->isUnrestricted()) {
             $qb->andWhere($qb->expr()->in(
@@ -140,7 +140,7 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
             return new Collection([], Media::class);
         }
 
-        $qb = $this->selectMedia();
+        $qb = $this->selectLinkedMedia();
         $qb->andWhere($qb->expr()->in('img.img_id', $qb->createNamedParameter(array_values($idValues), ArrayParameterType::INTEGER)));
 
         /** @var array<RowTypeAlias> $rows */
@@ -309,7 +309,8 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
     }
 
     /**
-     * The media that can be built: a file name, in a folder whose directory a folder may have.
+     * The media the image management works on: a file name kept as stored, in a folder whose directory a folder may
+     * have now, read with the directory legacy serves its files from and the name its folder is shown under.
      */
     private function selectMedia(): QueryBuilder
     {
@@ -327,6 +328,30 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
             ->innerJoin('rel', self::DIR_TABLE_NAME, 'dir', 'dir.dir_id = rel.dir_dir_parent_id');
         self::onlyUsableFileNames($qb, 'img');
         self::onlyValidDirectories($qb, 'dir');
+
+        return $qb;
+    }
+
+    /**
+     * Every media linked to a folder, read as the icon lookups and selectors always read it: from the folder it is
+     * named after, under its stored name trimmed. Legacy let a folder be named so that the image management leaves
+     * it out ("cisco.v2"), and a name hold surrounding spaces: what references such a media keeps its image. Only a
+     * blank name, which names no file, is left out.
+     */
+    private function selectLinkedMedia(): QueryBuilder
+    {
+        $qb = $this->connection->createQueryBuilder()
+            ->select(
+                'img.img_id AS id',
+                'img.img_path AS name',
+                'img.img_comment AS comment',
+                'dir.dir_id AS directory_id',
+                'dir.dir_name AS directory',
+            )
+            ->from(self::TABLE_NAME, 'img')
+            ->innerJoin('img', self::DIR_RELATION_TABLE_NAME, 'rel', 'rel.img_img_id = img.img_id')
+            ->innerJoin('rel', self::DIR_TABLE_NAME, 'dir', 'dir.dir_id = rel.dir_dir_parent_id');
+        self::onlyNamedFiles($qb, 'img');
 
         return $qb;
     }
@@ -361,6 +386,7 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
             if ($field === 'folder') {
                 // on the name shown, then the folder, so that two folders shown alike never interleave their images
                 $qb->addOrderBy(self::folderNameColumn('dir'), $direction->value)->addOrderBy('dir.dir_id', $direction->value);
+                self::bindDirectoryPattern($qb);
             } elseif (isset($mapping[$field])) {
                 $qb->addOrderBy($mapping[$field], $direction->value);
             }

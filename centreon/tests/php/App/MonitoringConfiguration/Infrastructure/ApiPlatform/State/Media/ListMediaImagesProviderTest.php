@@ -119,11 +119,12 @@ final class ListMediaImagesProviderTest extends ApiTestCase
     public function testLegacyRowsThatCannotBeShownAreLeftOutWithoutBreakingTheListing(): void
     {
         $this->connection->insert('view_img_dir', ['dir_name' => 'cisco.v2', 'dir_alias' => 'cisco.v2']);
-        $this->insertImage((int) $this->connection->lastInsertId(), 'router.png', 'r');
+        $routerId = $this->insertImage((int) $this->connection->lastInsertId(), 'router.png', 'r');
         $this->connection->insert('view_img_dir', ['dir_name' => 'my icons', 'dir_alias' => 'my_icons']);
         $this->insertImage((int) $this->connection->lastInsertId(), 'switch.png', 's');
         $logosId = $this->insertFolder('logos');
         $this->insertImage($logosId, '../logos/escape.png', null);
+        $spacedId = $this->insertImage($logosId, ' spaced.png ', 's');
         $this->insertImage($logosId, 'logo.png', 'l');
         $this->login();
 
@@ -131,11 +132,20 @@ final class ListMediaImagesProviderTest extends ApiTestCase
         $members = $this->members($this->request('GET', self::URI));
 
         self::assertResponseIsSuccessful();
+        // the image in a folder whose directory no folder may have now, and the one whose stored name, once
+        // trimmed, would name another file, are left out: no file operation could be offered on them
         self::assertSame(
             ['logos/../logos/escape.png', 'logos/logo.png', 'my_icons/switch.png'],
             array_map(static fn (array $image): string => $image['folder']['name'] . '/' . $image['path'], $members),
         );
         self::assertArrayNotHasKey('size', $members[0], 'A name holding a path names no file: no size is read for it.');
+        foreach ([$routerId, $spacedId] as $hiddenId) {
+            $this->request('GET', self::URI . "/{$hiddenId}");
+            self::assertResponseStatusCodeSame(404);
+        }
+        // left as legacy stored them
+        self::assertSame(' spaced.png ', $this->imageRow($spacedId)['img_path'] ?? null);
+        self::assertSame('router.png', $this->imageRow($routerId)['img_path'] ?? null);
     }
 
     public function testAnImageWhoseFileIsMissingHasNoSizeNorTime(): void

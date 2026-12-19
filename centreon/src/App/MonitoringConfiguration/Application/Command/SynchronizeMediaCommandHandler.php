@@ -84,7 +84,7 @@ final readonly class SynchronizeMediaCommandHandler
         /** @var array<string, MediaDirectoryStateEnum> $directoryStates */
         $directoryStates = [];
         $imagesRemoved = 0;
-        foreach ($this->mediaRepository->findAll(MediaCriteria::unscoped()) as $media) {
+        foreach ($this->mediaRepository->findAll(MediaCriteria::unscoped()->forImageManagement()) as $media) {
             $registered[$media->directory->value][$media->name->value] = true;
             $directoryStates[$media->directory->value] ??= $this->storage->inspectDirectory($media->directory);
             if ($this->isGone($media, $directoryStates[$media->directory->value])) {

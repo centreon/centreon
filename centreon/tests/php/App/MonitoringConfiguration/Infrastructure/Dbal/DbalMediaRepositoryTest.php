@@ -240,28 +240,51 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         self::assertSame("Brand-{$this->tag}", $media->folderName->value);
     }
 
-    public function testTheMediaOfALegacyFolderOfAnInvalidDirectoryOrOfABlankNameAreLeftOut(): void
+    public function testTheImageManagementLeavesOutTheMediaOfALegacyFolderOfAnInvalidDirectoryOrOfAnUnusableName(): void
     {
-        $this->connection->insert('view_img_dir', ['dir_name' => "cisco.v2-{$this->tag}", 'dir_alias' => "cisco.v2-{$this->tag}"]);
-        $invalidDirId = (int) $this->connection->lastInsertId();
-        $this->connection->insert('view_img_dir', ['dir_name' => "my icons {$this->tag}", 'dir_alias' => "my_icons-{$this->tag}"]);
-        $renamedDirId = (int) $this->connection->lastInsertId();
-        $hiddenId = $this->insertMedia("in-invalid-{$this->tag}.png", $invalidDirId);
-        $shownId = $this->insertMedia("in-renamed-{$this->tag}.png", $renamedDirId);
-        $validId = $this->insertMedia("in-valid-{$this->tag}.png", $this->defaultDirId);
-        $this->connection->insert('view_img', ['img_name' => 'blank', 'img_path' => '  ']);
-        $blankId = (int) $this->connection->lastInsertId();
-        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $this->defaultDirId, 'img_img_id' => $blankId]);
+        $legacy = $this->insertLegacyMedia();
 
-        $names = $this->names($this->repository->findAll(MediaCriteria::unscoped()->withSearch($this->tag)));
-        $byIds = $this->repository->findByIds(new Collection([new MediaId($hiddenId), new MediaId($shownId), new MediaId($validId), new MediaId($blankId)], MediaId::class))->toArray();
+        $names = $this->names($this->repository->findAll(MediaCriteria::unscoped()->withSearch($this->tag)->forImageManagement()));
 
         self::assertSame(["in-renamed-{$this->tag}.png", "in-valid-{$this->tag}.png"], $names);
-        $ids = array_keys($byIds);
-        sort($ids);
-        self::assertSame([$shownId, $validId], $ids);
-        self::assertSame("my_icons-{$this->tag}", $byIds[$shownId]->folderName->value);
-        self::assertNull($this->repository->findOneInUserFolders(new MediaId($hiddenId), TestActingUsers::unrestricted()));
+        $renamed = $this->repository->findOneInUserFolders(new MediaId($legacy['renamed']), TestActingUsers::unrestricted());
+        self::assertSame("my_icons-{$this->tag}", $renamed?->directory->value);
+        self::assertSame("my_icons-{$this->tag}", $renamed->folderName->value);
+        foreach (['dotted', 'spaced', 'blank'] as $hidden) {
+            self::assertNull($this->repository->findOneInUserFolders(new MediaId($legacy[$hidden]), TestActingUsers::unrestricted()), "The {$hidden} media is left out.");
+        }
+    }
+
+    public function testTheIconLookupsReturnEveryLinkedMediaFromTheFolderItIsNamedAfter(): void
+    {
+        $legacy = $this->insertLegacyMedia();
+        $expected = [
+            $legacy['dotted'] => "cisco.v2-{$this->tag}/in-dotted-{$this->tag}.png",
+            // the folder's name, not its directory, as these lookups always gave
+            $legacy['renamed'] => "my icons {$this->tag}/in-renamed-{$this->tag}.png",
+            // trimmed, as these lookups always did
+            $legacy['spaced'] => "dir-{$this->tag}/in-spaced-{$this->tag}.png",
+            $legacy['valid'] => "dir-{$this->tag}/in-valid-{$this->tag}.png",
+        ];
+        $paths = static function (iterable $medias): array {
+            $paths = [];
+            foreach ($medias as $media) {
+                Assert::isInstanceOf($media, Media::class);
+                $paths[$media->id()->value] = $media->directory->value . '/' . $media->name->value;
+            }
+            ksort($paths);
+
+            return $paths;
+        };
+
+        $byIds = $this->repository->findByIds(new Collection(array_map(static fn (int $id): MediaId => new MediaId($id), array_values($legacy)), MediaId::class));
+        $all = $this->repository->findAll(MediaCriteria::unscoped()->withName($this->tag));
+        $allForAnActor = $this->repository->findAll(MediaCriteria::forActor(TestActingUsers::unrestricted())->withName($this->tag));
+
+        ksort($expected);
+        self::assertSame($expected, $paths($byIds->toArray()), 'A blank name, which names no file, is the only one left out.');
+        self::assertSame($expected, $paths($all));
+        self::assertSame($expected, $paths($allForAnActor));
     }
 
     public function testAFolderWithoutAliasKeepsItsNameAsDirectory(): void
@@ -551,6 +574,28 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         ]);
 
         return $imgId;
+    }
+
+    /**
+     * Media as legacy let them be stored: in a folder named with a dot, in a folder whose name differs from its
+     * directory, under a name with surrounding spaces, and under a blank name; beside a media of a valid name.
+     *
+     * @return array{dotted: int, renamed: int, spaced: int, valid: int, blank: int}
+     */
+    private function insertLegacyMedia(): array
+    {
+        $this->connection->insert('view_img_dir', ['dir_name' => "cisco.v2-{$this->tag}", 'dir_alias' => "cisco.v2-{$this->tag}"]);
+        $dottedDirId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('view_img_dir', ['dir_name' => "my icons {$this->tag}", 'dir_alias' => "my_icons-{$this->tag}"]);
+        $renamedDirId = (int) $this->connection->lastInsertId();
+
+        return [
+            'dotted' => $this->insertMedia("in-dotted-{$this->tag}.png", $dottedDirId),
+            'renamed' => $this->insertMedia("in-renamed-{$this->tag}.png", $renamedDirId),
+            'spaced' => $this->insertMedia(" in-spaced-{$this->tag}.png ", $this->defaultDirId),
+            'valid' => $this->insertMedia("in-valid-{$this->tag}.png", $this->defaultDirId),
+            'blank' => $this->insertMedia('  ', $this->defaultDirId),
+        ];
     }
 
     /**
