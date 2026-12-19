@@ -8,7 +8,7 @@ import {
 } from '@centreon/ui';
 
 import { uniqBy } from 'ramda';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { statusHistoryDecoder } from '../api/decoders';
@@ -77,7 +77,7 @@ const StatusBars = ({
   end,
   metrics,
   plotInsets
-}: Props): JSX.Element | null => {
+}: Props): ReactElement | null => {
   const { t } = useTranslation();
   const theme = useTheme();
 
