@@ -91,6 +91,13 @@ describe('useHostGraphs', () => {
     lastData = undefined;
   });
 
+  it('waits for the first page, with nothing stored yet', () => {
+    const { result } = renderHook(() => useHostGraphs({ id: 1 }));
+
+    expect(result.current.graphs).toEqual([]);
+    expect(result.current.isLoading).toBe(true);
+  });
+
   it('does not store the page before as the next one when the next one has no content', () => {
     const host = { id: 1 };
     const first = [1, 2, 3].map((id) => metric(id, 1));

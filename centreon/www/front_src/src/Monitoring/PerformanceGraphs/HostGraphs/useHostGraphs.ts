@@ -83,9 +83,11 @@ const useHostGraphs = (host: HostReference | null): HostGraphs => {
     // that is the page stored last, which is not stored as another one. The same page asked for again, as on coming
     // back to a host, is stored again.
     const stored = storedRef.current;
-    const isStoredElsewhere =
-      answer === stored?.answer && (stored.key !== key || stored.page !== page);
-    if (!answer || isStoredElsewhere) {
+    if (
+      !answer ||
+      (answer === stored?.answer &&
+        (stored.key !== key || stored.page !== page))
+    ) {
       return;
     }
     storedRef.current = { answer, key, page };
