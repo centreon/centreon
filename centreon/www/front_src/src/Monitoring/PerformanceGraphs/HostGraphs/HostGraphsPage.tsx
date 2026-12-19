@@ -163,7 +163,6 @@ const HostGraphsPage = (): ReactElement => {
           display={display}
           graphs={graphs}
           hidden={Boolean(trendsGraph)}
-          hostLabel={hostLabel ?? ''}
           metricTotal={total}
           onOpenTrends={openGraphTrends}
           period={period}

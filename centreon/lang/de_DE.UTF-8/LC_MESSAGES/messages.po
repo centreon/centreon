@@ -175,18 +175,6 @@ msgid "Reset zoom"
 msgstr ""
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "Export to PDF"
-msgstr ""
-
-#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "Preparing the export: {{count}} of {{total}} graphs drawn"
-msgstr ""
-
-#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "Exported on {{date}}"
-msgstr ""
-
-#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "This host has {{total}} metrics: the graphs of the first {{count}} are shown"
 msgstr ""
 
@@ -216,10 +204,6 @@ msgstr ""
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "The graph the link opens is not among the graphs of this host: every graph is shown"
-msgstr ""
-
-#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "Only the graphs drawn on screen are printed: use \"Export to PDF\" to print every graph"
 msgstr ""
 
 #: centreon/www/front_src/src/Dashboards/SingleInstancePage/Dashboard/translatedLabels.ts

@@ -30,7 +30,6 @@ interface Props {
   missingMetricIds?: Array<number>;
   /** The query string of the link the page is opened with. */
   search: string;
-  seriesDelay?: number;
   /** The services the API lists for the host; none for a host the user may not see. */
   services?: Array<Service>;
   /** A total past the metrics listed, as for a host with more metrics than the page lists. */
@@ -54,7 +53,6 @@ const initialize = ({
   failingMetricIds,
   missingMetricIds,
   search,
-  seriesDelay,
   services = listedServices,
   totalItems
 }: Props): RenderResult & { store: ReturnType<typeof createStore> } => {
@@ -99,7 +97,6 @@ const initialize = ({
   interceptSeriesAndStatus({
     failingMetricIds,
     missingMetricIds,
-    seriesDelay,
     services: [...services, ...homonymServices]
   });
 

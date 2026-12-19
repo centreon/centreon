@@ -21,24 +21,15 @@ import {
   zoomInto
 } from '../period';
 import { labelHostMetricsCut } from '../translatedLabels';
-import ExportProgress from './ExportProgress';
 import HostGraphCard from './HostGraphCard';
 import HostGraphsToolbar from './HostGraphsToolbar';
-import {
-  type HostGraph,
-  maxHostGraphMetrics,
-  printRootAttribute
-} from './models';
-import PrintHeader from './PrintHeader';
-import PrintStyles from './PrintStyles';
-import usePrintExport from './usePrintExport';
+import { type HostGraph, maxHostGraphMetrics } from './models';
 
 interface Props {
   display: GraphDisplay;
   graphs: Array<HostGraph>;
   /** While the trends view of one graph is shown: the graphs stay drawn, and scrolled where they were, for "Back". */
   hidden: boolean;
-  hostLabel: string;
   /** How many metrics the host has, to tell when some were left out. */
   metricTotal: number;
   onOpenTrends: (graph: HostGraph) => void;
@@ -47,14 +38,12 @@ interface Props {
 
 /**
  * Every graph of the host, one under the other or two by two, over one period: zooming into any of them zooms them
- * all, and "Reset zoom" returns to the period before the first zoom. "Export to PDF" prints them, with a header saying
- * which host and period.
+ * all, and "Reset zoom" returns to the period before the first zoom.
  */
 const HostGraphsView = ({
   display,
   graphs,
   hidden,
-  hostLabel,
   metricTotal,
   onOpenTrends,
   period
@@ -63,7 +52,6 @@ const HostGraphsView = ({
   const [, setPeriod] = useAtom(periodAtom);
   const columns = useAtomValue(hostGraphsColumnsAtom);
   const [zoom, setZoom] = useState<Zoom | null>(null);
-  const print = usePrintExport({ graphCount: graphs.length });
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
     null
   );
@@ -94,11 +82,7 @@ const HostGraphsView = ({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4" hidden={hidden}>
-      {/* the trends view prints as any page: these rules would leave it blank */}
-      {!hidden && <PrintStyles />}
       <HostGraphsToolbar
-        isExporting={print.isPreparing}
-        onExport={print.start}
         onResetZoom={isZoomed({ period, zoom }) ? reset : undefined}
         period={period}
       />
@@ -117,42 +101,22 @@ const HostGraphsView = ({
         }}
         ref={setScrollElement}
       >
-        {/* at the width of a printed page while preparing: each chart is drawn at its printed size */}
         <div
-          {...{ [printRootAttribute]: '' }}
-          className={print.isPreparing ? 'max-w-4xl' : undefined}
+          className={`grid gap-4 ${columns === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}
         >
-          <PrintHeader
-            hostLabel={hostLabel}
-            isExporting={print.isPreparing}
-            period={period}
-          />
-          <div
-            className={`grid gap-4 ${columns === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}
-          >
-            {graphs.map((graph, index) => (
-              <HostGraphCard
-                display={display}
-                graph={graph}
-                isAdmitted={print.isPreparing && index < print.admittedCount}
-                isPrinting={print.isPreparing}
-                key={graph.performanceServiceId}
-                onOpenTrends={onOpenTrends}
-                onZoom={zoomTo}
-                period={period}
-                scrollRoot={scrollElement}
-              />
-            ))}
-          </div>
+          {graphs.map((graph) => (
+            <HostGraphCard
+              display={display}
+              graph={graph}
+              key={graph.performanceServiceId}
+              onOpenTrends={onOpenTrends}
+              onZoom={zoomTo}
+              period={period}
+              scrollRoot={scrollElement}
+            />
+          ))}
         </div>
       </div>
-      {print.isPreparing && (
-        <ExportProgress
-          count={print.drawnCount}
-          onCancel={print.cancel}
-          total={graphs.length}
-        />
-      )}
     </div>
   );
 };

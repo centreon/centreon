@@ -19,12 +19,6 @@ export interface HostGraph {
  */
 export const maxHostGraphMetrics = 2000;
 
-/** How many graphs printing draws at a time: the next ones are asked for once these have answered. */
-export const printBatchSize = 4;
-
-/** The attribute of the element printing keeps: everything else on the page is left out of the print. */
-export const printRootAttribute = 'data-print-root';
-
 /**
  * One graph per service, in the order of the metrics, which the API sorts by service name. A graph draws at most
  * maxSelectedMetrics metrics, the most the data endpoint accepts.
@@ -68,12 +62,3 @@ export const findGraph = ({
   serviceName === null
     ? undefined
     : graphs.find((graph) => isSameName(graph.serviceName, serviceName));
-
-/** How many graphs may be drawn while printing: the next batch is let in once the previous one has answered. */
-export const getNextAdmittedCount = ({
-  admitted,
-  total
-}: {
-  admitted: number;
-  total: number;
-}): number => Math.min(total, admitted + printBatchSize);

@@ -21,8 +21,6 @@ import {
 } from '../../Specs/utils';
 import {
   labelBack,
-  labelCancel,
-  labelExportToPdf,
   labelGraphMetricsCut,
   labelGraphMetricsLeftOut,
   labelHostGraphs,
@@ -40,7 +38,6 @@ import {
   labelNoHostInLink,
   labelOneColumn,
   labelOpenTrendsOf,
-  labelPrintedAsShown,
   labelResetZoom,
   labelRetry,
   labelSeveralHostsMatch,
@@ -49,7 +46,7 @@ import {
   labelTrends,
   labelTwoColumns
 } from '../../translatedLabels';
-import { maxHostGraphMetrics, printRootAttribute } from '../models';
+import { maxHostGraphMetrics } from '../models';
 import initialize, {
   metricsFailureMessage,
   restoreLocation
@@ -158,12 +155,6 @@ const scrollContainerOf = (element: HTMLElement): HTMLElement => {
 
   return current as HTMLElement;
 };
-
-/** Every rule of a style sheet, those nested in layers included. */
-const flattenRules = (rules: CSSRuleList): Array<CSSRule> =>
-  [...rules].flatMap((rule) =>
-    rule instanceof CSSLayerBlockRule ? flattenRules(rule.cssRules) : [rule]
-  );
 
 const pause = (ms: number): Promise<void> =>
   new Promise((resolve) => {
@@ -776,141 +767,6 @@ describe('Host graphs', () => {
       });
       expect(document.querySelector('[data-metric="used"]')).toBeNull();
       expect(document.querySelector('[data-metric="rta"]')).toBeNull();
-    });
-  });
-
-  describe('Export', () => {
-    it('draws every graph, then prints them', async () => {
-      const print = rs
-        .spyOn(window, 'print')
-        .mockImplementation(() => undefined);
-      initialize({ search: `?host_id=${hostId}`, services: manyServices });
-      await waitFor(() => {
-        expect(graphCards()).toHaveLength(manyServices.length);
-      });
-
-      await userEvent.click(
-        screen.getByRole('button', { name: labelExportToPdf })
-      );
-
-      expect(await screen.findByRole('dialog')).toBeVisible();
-      await waitFor(
-        () => {
-          expect(print).toHaveBeenCalledTimes(1);
-        },
-        { timeout: 15_000 }
-      );
-      // every graph was drawn before printing, the ones out of view included
-      manyServices.forEach((service) => {
-        expect(requestedSeries()).toContainEqual(metricIdsOf(service));
-      });
-      expect(screen.getAllByTestId('graph-interaction-zone')).toHaveLength(
-        manyServices.length
-      );
-
-      window.dispatchEvent(new Event('afterprint'));
-
-      await waitFor(() => {
-        expect(screen.queryByRole('dialog')).toBeNull();
-      });
-    });
-
-    it('can be cancelled before printing, and is not started twice', async () => {
-      const print = rs
-        .spyOn(window, 'print')
-        .mockImplementation(() => undefined);
-      initialize({
-        search: `?host_id=${hostId}`,
-        seriesDelay: 1500,
-        services: manyServices
-      });
-      await waitFor(() => {
-        expect(graphCards()).toHaveLength(manyServices.length);
-      });
-
-      await userEvent.click(
-        screen.getByRole('button', { name: labelExportToPdf })
-      );
-      const dialog = await screen.findByRole('dialog');
-      // behind the dialog, which hides the page from assistive technologies
-      expect(
-        screen.getByRole('button', { hidden: true, name: labelExportToPdf })
-      ).toBeDisabled();
-
-      await userEvent.click(
-        within(dialog).getByRole('button', { name: labelCancel })
-      );
-
-      await waitFor(() => {
-        expect(screen.queryByRole('dialog')).toBeNull();
-      });
-      await pause(4000);
-      expect(print).not.toHaveBeenCalled();
-    });
-
-    it('prints even when a graph could not be drawn', async () => {
-      const print = rs
-        .spyOn(window, 'print')
-        .mockImplementation(() => undefined);
-      initialize({
-        failingMetricIds: metricIdsOf(listedServices[1]),
-        search: `?host_id=${hostId}`
-      });
-      await waitFor(() => {
-        expect(graphCards()).toHaveLength(listedServices.length);
-      });
-
-      await userEvent.click(
-        screen.getByRole('button', { name: labelExportToPdf })
-      );
-
-      await waitFor(() => {
-        expect(print).toHaveBeenCalledTimes(1);
-      }, chartTimeout);
-    });
-
-    it('prints the graphs with their host and period, and none of the page around them', async () => {
-      initialize({ search: `?host_id=${hostId}` });
-      await waitFor(() => {
-        expect(graphCards()).toHaveLength(listedServices.length);
-      });
-
-      const printRules = [...document.styleSheets]
-        .flatMap((sheet) => flattenRules(sheet.cssRules))
-        .filter(
-          (rule): rule is CSSMediaRule =>
-            rule instanceof CSSMediaRule &&
-            rule.media.mediaText === 'print' &&
-            rule.cssText.includes(printRootAttribute)
-        )
-        .flatMap((rule) => [...rule.cssRules])
-        .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule);
-      const isHidden = (element: Element): boolean =>
-        printRules.some(
-          (rule) =>
-            rule.style.getPropertyValue('display') === 'none' &&
-            element.matches(rule.selectorText)
-        );
-
-      expect(printRules.length).toBeGreaterThan(0);
-      // the toolbar, the page header and its buttons are left out
-      expect(
-        isHidden(screen.getByRole('button', { name: labelExportToPdf }))
-      ).toBe(true);
-      expect(isHidden(pageTitle())).toBe(true);
-      // the graphs, and the header only printing shows, are kept
-      graphCards().forEach((card) => {
-        expect(isHidden(card)).toBe(false);
-      });
-      const printHeader = screen.getByRole('heading', {
-        hidden: true,
-        level: 1,
-        name: titleOf(hostName)
-      });
-      expect(isHidden(printHeader)).toBe(false);
-      expect(printHeader).not.toBeVisible();
-      // printed from the browser rather than exported, it says that only the graphs drawn are in it
-      expect(screen.getByText(labelPrintedAsShown)).not.toBeVisible();
     });
   });
 });

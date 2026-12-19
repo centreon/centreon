@@ -34,8 +34,6 @@ const clickTolerance = 4;
 interface Props {
   display: GraphDisplay;
   graph: HostGraph;
-  /** Draws the chart even out of the viewport. */
-  isPrinting: boolean;
   onOpenTrends: () => void;
   onZoom: (interval: ChartInterval) => void;
   period: Period;
@@ -51,7 +49,6 @@ interface Props {
 const HostGraphChart = ({
   display,
   graph,
-  isPrinting,
   onOpenTrends,
   onZoom,
   period
@@ -157,7 +154,6 @@ const HostGraphChart = ({
           isLoading={isLoading}
           onIntervalChange={zoom}
           showThresholds={display.showThresholds}
-          skipIntersectionObserver={isPrinting}
           start={period.start}
         />
       </div>

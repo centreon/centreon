@@ -49,11 +49,6 @@ interface Props {
   /** Dragging over the chart zooms, the side zones shift the period: both call this. Without it, neither is shown. */
   onIntervalChange?: (interval: ChartInterval) => void;
   showThresholds: boolean;
-  /**
-   * Draws the chart even out of the viewport, where LineChart otherwise draws a placeholder: printing needs every
-   * chart drawn.
-   */
-  skipIntersectionObserver?: boolean;
   start: string;
 }
 
@@ -74,8 +69,7 @@ const MetricsChart = ({
   hasTimeShiftZones = true,
   isLoading,
   showThresholds,
-  onIntervalChange,
-  skipIntersectionObserver
+  onIntervalChange
 }: Props): JSX.Element => {
   const { t } = useTranslation();
   const [seriesMenu, setSeriesMenu] = useState<{
@@ -165,7 +159,6 @@ const MetricsChart = ({
             displayed?.lineStyle ?? { curve: 'natural', lineWidth: 1.5 }
           }
           loading={isLoading}
-          skipIntersectionObserver={skipIntersectionObserver}
           start={chartStart}
           thresholds={thresholds}
           thresholdUnit={chartData?.metrics[0]?.unit}

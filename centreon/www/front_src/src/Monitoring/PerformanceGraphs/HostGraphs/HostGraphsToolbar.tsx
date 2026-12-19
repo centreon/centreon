@@ -1,4 +1,3 @@
-import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined';
 import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 
 import { Button } from '@centreon/ui/components';
@@ -11,24 +10,17 @@ import { hostGraphsShowThresholdsAtom } from '../atoms';
 import ThresholdsSwitch from '../Chart/ThresholdsSwitch';
 import PeriodSelector from '../PeriodSelector';
 import type { Period } from '../period';
-import { labelExportToPdf, labelResetZoom } from '../translatedLabels';
+import { labelResetZoom } from '../translatedLabels';
 import ColumnsToggle from './ColumnsToggle';
 
 interface Props {
-  isExporting: boolean;
-  onExport: () => void;
   /** Back to the period before zooming; absent when the period is not a zoom. */
   onResetZoom?: () => void;
   period: Period;
 }
 
-/** Above the graphs of a host: their shared period, the thresholds, the columns and the export. */
-const HostGraphsToolbar = ({
-  isExporting,
-  onExport,
-  onResetZoom,
-  period
-}: Props): ReactElement => {
+/** Above the graphs of a host: their shared period, the thresholds and the columns. */
+const HostGraphsToolbar = ({ onResetZoom, period }: Props): ReactElement => {
   const { t } = useTranslation();
   const [showThresholds, setShowThresholds] = useAtom(
     hostGraphsShowThresholdsAtom
@@ -56,16 +48,6 @@ const HostGraphsToolbar = ({
           onChange={setShowThresholds}
         />
         <ColumnsToggle />
-        <Button
-          disabled={isExporting}
-          icon={<PictureAsPdfOutlinedIcon />}
-          iconVariant="start"
-          onClick={onExport}
-          size="small"
-          variant="secondary"
-        >
-          {t(labelExportToPdf)}
-        </Button>
       </div>
     </div>
   );

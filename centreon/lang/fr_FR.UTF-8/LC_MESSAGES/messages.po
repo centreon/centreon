@@ -180,18 +180,6 @@ msgid "Reset zoom"
 msgstr "Réinitialiser le zoom"
 
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "Export to PDF"
-msgstr "Exporter en PDF"
-
-#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "Preparing the export: {{count}} of {{total}} graphs drawn"
-msgstr "Préparation de l'export : {{count}} graphiques tracés sur {{total}}"
-
-#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "Exported on {{date}}"
-msgstr "Exporté le {{date}}"
-
-#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "This host has {{total}} metrics: the graphs of the first {{count}} are shown"
 msgstr "Cet hôte a {{total}} métriques : les graphiques des {{count}} premières sont affichés"
 
@@ -222,10 +210,6 @@ msgstr "La période du lien n'a pas pu être utilisée : les graphiques sont tra
 #: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
 msgid "The graph the link opens is not among the graphs of this host: every graph is shown"
 msgstr "Le graphique que le lien ouvre ne fait pas partie des graphiques de cet hôte : tous les graphiques sont affichés"
-
-#: centreon/www/front_src/src/Monitoring/PerformanceGraphs/translatedLabels.ts
-msgid "Only the graphs drawn on screen are printed: use \"Export to PDF\" to print every graph"
-msgstr "Seuls les graphiques tracés à l'écran sont imprimés : utilisez « Exporter en PDF » pour imprimer tous les graphiques"
 
 #: centreon/www/front_src/src/Dashboards/SingleInstancePage/Dashboard/translatedLabels.ts
 msgid "You cannot edit this dashboard: the widget was not added"

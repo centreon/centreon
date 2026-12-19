@@ -14,9 +14,6 @@ import useIsInView from './useIsInView';
 interface Props {
   display: GraphDisplay;
   graph: HostGraph;
-  /** Whether printing lets this graph draw, wherever it is on the page. */
-  isAdmitted: boolean;
-  isPrinting: boolean;
   onOpenTrends: (graph: HostGraph) => void;
   onZoom: (interval: ChartInterval) => void;
   period: Period;
@@ -27,15 +24,12 @@ interface Props {
 /**
  * One graph of the host, under its service name, which opens its trends view.
  *
- * The chart is only drawn once the card has come near the visible area, or printing lets it in, and then only follows
- * the period while it is there: a period chosen with dozens of graphs on the page redraws those in sight, the others
- * as they are scrolled to.
+ * The chart is only drawn once the card has come near the visible area, and then only follows the period while it is
+ * there: a period chosen with dozens of graphs on the page redraws those in sight, the others as they are scrolled to.
  */
 const HostGraphCard = ({
   display,
   graph,
-  isAdmitted,
-  isPrinting,
   onOpenTrends,
   onZoom,
   period,
@@ -46,10 +40,8 @@ const HostGraphCard = ({
   const [element, setElement] = useState<HTMLElement | null>(null);
   const isInView = useIsInView({ element, root: scrollRoot });
 
-  // stored during render, rather than in an effect, so that the chart sends its request in the same commit: printing
-  // counts the pending requests right after letting graphs in
   const [shownPeriod, setShownPeriod] = useState<Period | null>(null);
-  if ((isInView || isAdmitted) && shownPeriod !== period) {
+  if (isInView && shownPeriod !== period) {
     setShownPeriod(period);
   }
 
@@ -58,7 +50,7 @@ const HostGraphCard = ({
   return (
     <Paper
       aria-labelledby={titleId}
-      className="flex min-w-0 flex-col gap-2 p-3 break-inside-avoid"
+      className="flex min-w-0 flex-col gap-2 p-3"
       component="article"
       ref={setElement}
       variant="outlined"
@@ -91,7 +83,6 @@ const HostGraphCard = ({
         <HostGraphChart
           display={display}
           graph={graph}
-          isPrinting={isPrinting}
           onOpenTrends={openTrends}
           onZoom={onZoom}
           period={shownPeriod}

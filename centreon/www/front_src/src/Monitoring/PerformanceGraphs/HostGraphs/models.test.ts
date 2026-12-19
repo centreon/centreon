@@ -1,10 +1,5 @@
 import { maxSelectedMetrics, type PerformanceMetric } from '../models';
-import {
-  findGraph,
-  getNextAdmittedCount,
-  printBatchSize,
-  toHostGraphs
-} from './models';
+import { findGraph, toHostGraphs } from './models';
 
 const metric = ({
   id,
@@ -74,15 +69,5 @@ describe('findGraph', () => {
     ).toBe(2);
     expect(findGraph({ graphs, serviceName: 'Memory' })).toBeUndefined();
     expect(findGraph({ graphs, serviceName: null })).toBeUndefined();
-  });
-});
-
-describe('getNextAdmittedCount', () => {
-  it('lets the next batch of graphs draw, never past the last one', () => {
-    expect(getNextAdmittedCount({ admitted: 0, total: 10 })).toBe(
-      printBatchSize
-    );
-    expect(getNextAdmittedCount({ admitted: 8, total: 10 })).toBe(10);
-    expect(getNextAdmittedCount({ admitted: 10, total: 10 })).toBe(10);
   });
 });

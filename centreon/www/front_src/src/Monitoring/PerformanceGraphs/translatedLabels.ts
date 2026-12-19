@@ -158,10 +158,6 @@ export const labelResetZoom = 'Reset zoom';
 export const labelColumns = 'Columns';
 export const labelOneColumn = 'One column';
 export const labelTwoColumns = 'Two columns';
-export const labelExportToPdf = 'Export to PDF';
-export const labelPreparingExport =
-  'Preparing the export: {{count}} of {{total}} graphs drawn';
-export const labelExportedOn = 'Exported on {{date}}';
 export const labelHostMetricsCut =
   'This host has {{total}} metrics: the graphs of the first {{count}} are shown';
 export const labelGraphMetricsLeftOut =
@@ -177,5 +173,3 @@ export const labelLinkPeriodIgnored =
   'The period of the link could not be used: the graphs are drawn over the current period';
 export const labelLinkGraphNotFound =
   'The graph the link opens is not among the graphs of this host: every graph is shown';
-export const labelPrintedAsShown =
-  'Only the graphs drawn on screen are printed: use "Export to PDF" to print every graph';

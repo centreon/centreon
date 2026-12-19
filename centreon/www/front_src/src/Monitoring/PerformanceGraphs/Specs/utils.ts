@@ -1,7 +1,7 @@
 import { Method } from '@centreon/ui';
 
 import { interceptRequest } from '@test-setup/api';
-import { HttpResponse, delay as wait } from 'msw';
+import { HttpResponse } from 'msw';
 
 import { dataEndpoint, statusHistoryEndpoint } from '../api/endpoints';
 import type { PerformanceDataMetric } from '../models';
@@ -156,25 +156,19 @@ export const seriesFailureMessage =
 export const interceptSeriesAndStatus = ({
   services,
   missingMetricIds = [],
-  failingMetricIds = [],
-  seriesDelay = 0
+  failingMetricIds = []
 }: {
   failingMetricIds?: Array<number>;
   missingMetricIds?: Array<number>;
-  /** How long each series request waits before answering, in milliseconds. */
-  seriesDelay?: number;
   services: Array<Service>;
 }): void => {
   interceptRequest(
     Method.GET,
     `**${dataEndpoint}?**`,
-    async ({ request }) => {
+    ({ request }) => {
       const metricIds = request.url.searchParams
         .getAll('metric_id[]')
         .map(Number);
-      if (seriesDelay > 0) {
-        await wait(seriesDelay);
-      }
       const missing = metricIds.filter((id) => missingMetricIds.includes(id));
       if (missing.length > 0) {
         return HttpResponse.json(
