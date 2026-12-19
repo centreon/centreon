@@ -73,6 +73,17 @@ const HostGraphsView = ({
     setZoom(null);
   };
 
+  // read when the trends open too: the scroll event of the last move may not have been dispatched yet
+  const openTrends = useCallback(
+    (graph: HostGraph): void => {
+      if (scrollElement) {
+        scrollTopRef.current = scrollElement.scrollTop;
+      }
+      onOpenTrends(graph);
+    },
+    [onOpenTrends, scrollElement]
+  );
+
   // a hidden element loses its scroll position: it is put back on return from the trends view
   useLayoutEffect(() => {
     if (!hidden && scrollElement) {
@@ -96,8 +107,11 @@ const HostGraphsView = ({
       )}
       <div
         className="min-h-0 flex-1 overflow-y-auto pr-2"
+        // a scroll event dispatched once hidden reads 0, which would overwrite the position to put back
         onScroll={({ currentTarget }): void => {
-          scrollTopRef.current = currentTarget.scrollTop;
+          if (!hidden) {
+            scrollTopRef.current = currentTarget.scrollTop;
+          }
         }}
         ref={setScrollElement}
       >
@@ -109,7 +123,7 @@ const HostGraphsView = ({
               display={display}
               graph={graph}
               key={graph.performanceServiceId}
-              onOpenTrends={onOpenTrends}
+              onOpenTrends={openTrends}
               onZoom={zoomTo}
               period={period}
               scrollRoot={scrollElement}
