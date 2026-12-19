@@ -12,6 +12,8 @@ import { initReactI18next } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
 
 import { metricsEndpoint } from '../../api/endpoints';
+import { displayAtom } from '../../atoms';
+import type { GraphDisplay } from '../../Display/models';
 import { hostGraphsPath, isSameName } from '../../deepLink';
 import {
   interceptSeriesAndStatus,
@@ -22,6 +24,13 @@ import {
 import HostGraphsPage from '..';
 
 interface Props {
+  /** Awaited before a page of the metrics listing is answered, to hold it. */
+  beforeListing?: (request: {
+    hostIds: Array<number>;
+    page: number;
+  }) => Promise<void> | undefined;
+  /** The display of the explorer, which the host graphs do not follow. */
+  display?: GraphDisplay;
   /** The services of another host answering to the same name, as the database compares names. */
   homonymServices?: Array<Service>;
   /** Pages of the metrics listing that answer a 500 the first time they are asked for. */
@@ -67,6 +76,8 @@ export const restoreLocation = (): void => {
 };
 
 const initialize = ({
+  beforeListing,
+  display,
   homonymServices = [],
   failingPages = [],
   failingMetricIds,
@@ -78,7 +89,10 @@ const initialize = ({
   services = listedServices,
   timezone = 'UTC',
   totalItems
-}: Props): RenderResult & { store: ReturnType<typeof createStore> } => {
+}: Props): RenderResult & {
+  queryClient: QueryClient;
+  store: ReturnType<typeof createStore>;
+} => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
   // the page is opened on its own route, as the router serves it
   window.history.replaceState({}, '', `${hostGraphsPath}${search}`);
@@ -90,14 +104,19 @@ const initialize = ({
     name: 'admin',
     timezone
   } as unknown as User);
+  if (display) {
+    store.set(displayAtom, display);
+  }
 
   const pagesLeftToFail = new Set(failingPages);
   interceptRequest(
     Method.GET,
     `**${metricsEndpoint}?**`,
-    ({ request }) => {
+    async ({ request }) => {
       const { searchParams } = request.url;
       const page = Number(searchParams.get('page'));
+      const hostIds = searchParams.getAll('host_id[in][]').map(Number);
+      await beforeListing?.({ hostIds, page });
       if (loginPages.includes(page)) {
         return loginPageResponse();
       }
@@ -109,9 +128,8 @@ const initialize = ({
           { status: 500 }
         );
       }
-      // filtered as the API filters on the host: by its id, or by its name
-      const hostIds = searchParams.getAll('host_id[in][]').map(Number);
       const names = searchParams.getAll('resource[in][]');
+      // filtered as the API filters on the host: by its id, or by its name
       const members = [
         ...toMetricMembers(services),
         ...toMetricMembers(homonymServices, homonymHostId)
@@ -154,6 +172,7 @@ const initialize = ({
         </QueryClientProvider>
       </Provider>
     ),
+    queryClient,
     store
   };
 };

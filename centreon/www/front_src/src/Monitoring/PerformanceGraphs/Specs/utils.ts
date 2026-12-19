@@ -43,6 +43,16 @@ export const pagedServices: Array<Service> = Array.from(
   })
 );
 
+/** 2100 metrics over 21 services of 100: the host lists the first 2000, the first 20 services. */
+export const switchServices: Array<Service> = Array.from(
+  { length: 21 },
+  (_, index) => ({
+    metrics: Array.from({ length: 100 }, (_name, metric) => `port${metric}`),
+    name: `Switch ${String(index + 1).padStart(2, '0')}`,
+    performanceServiceId: 2000 + index * 10
+  })
+);
+
 /** 2100 metrics over 70 services of 30: the host lists the first 2000, which end within the 67th service. */
 export const splitServices: Array<Service> = Array.from(
   { length: 70 },

@@ -16,7 +16,7 @@ import {
   periodAtom,
   selectedMetricsAtom
 } from '../../atoms';
-import { defaultDisplay } from '../../Display/models';
+import { defaultDisplay, type GraphDisplay } from '../../Display/models';
 import { hostGraphsPath, performanceGraphsPath } from '../../deepLink';
 import { maxSelectedMetrics, type PerformanceMetric } from '../../models';
 import {
@@ -30,6 +30,7 @@ import {
   seriesFailureMessage,
   splitServices,
   statusFailureMessage,
+  switchServices,
   toPerformanceData,
   toStatusHistory
 } from '../../Specs/utils';
@@ -360,6 +361,28 @@ describe('Host graphs', () => {
       // the third page comes back empty: the listing stops there rather than asking up to maxHostGraphMetrics
       expect(requestedPages()).toEqual(['1', '2', '3']);
       expect(graphCards()).toHaveLength(pagedServices.length);
+    });
+
+    it('lists at most maxHostGraphMetrics metrics of a host', async () => {
+      initialize({ search: `?host_id=${hostId}`, services: switchServices });
+
+      // 20 services of 100 metrics
+      await waitFor(() => {
+        expect(cardNames()).toEqual(
+          switchServices.slice(0, 20).map(({ name }) => name)
+        );
+      }, chartTimeout);
+      expect(requestedPages()).toEqual(
+        Array.from({ length: 20 }, (_, index) => String(index + 1))
+      );
+      expect(
+        screen.getByText(
+          interpolate(labelHostMetricsCut, {
+            count: maxHostGraphMetrics,
+            total: 2100
+          })
+        )
+      ).toBeVisible();
     });
 
     it('lists every metric of the host when the API holds fewer in a page than asked for', async () => {
@@ -1036,6 +1059,53 @@ describe('Host graphs', () => {
       expect(screen.queryByRole('heading', { name: /^Trends/ })).toBeNull();
     });
 
+    it('opens the trends from a click at the edge of a plot, where no time shift zone takes it', async () => {
+      const { store } = initialize({ search: `?host_id=${hostId}` });
+      await waitForGraphsDrawn(listedServices.length);
+      const period = store.get(periodAtom);
+      const plot = plotOf(graphCard('Ping'));
+      const { left, top } = plot.getBoundingClientRect();
+      const edge = { clientX: left + 2, clientY: top + 40 };
+
+      await userEvent.pointer([
+        { coords: edge, target: plot },
+        { coords: edge, keys: '[MouseLeft]', target: plot }
+      ]);
+
+      expect(
+        await screen.findByRole('heading', { name: trendsTitleOf('Ping') })
+      ).toBeInTheDocument();
+      expect(store.get(periodAtom)).toBe(period);
+    });
+
+    it('neither zooms nor styles the curves from a trends chart', async () => {
+      const { store } = initialize({
+        search: `?host_id=${hostId}&service=Cpu`
+      });
+      const trendPeriod = await screen.findByRole(
+        'region',
+        { name: labelLast6Hours },
+        chartTimeout
+      );
+      await waitFor(() => {
+        expect(plotOf(trendPeriod)).toBeVisible();
+      }, chartTimeout);
+      const period = store.get(periodAtom);
+
+      await dragOver({ by: 200, card: trendPeriod, from: 0.2 });
+      await userEvent.pointer({
+        keys: '[MouseRight]',
+        target: within(trendPeriod).getByText('user')
+      });
+
+      expect(store.get(periodAtom)).toBe(period);
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(store.get(displayAtom)).toEqual(defaultDisplay);
+      expect(
+        screen.getByRole('heading', { name: trendsTitleOf('Cpu') })
+      ).toBeVisible();
+    });
+
     it('opens on the trends of the graph the link names, and Back stays on the host', async () => {
       initialize({ search: `?host=${hostName}&service=cpu` });
 
@@ -1358,6 +1428,42 @@ describe('Host graphs', () => {
       await waitForGraphsDrawn(listedServices.length);
     });
 
+    it('shows only the graphs of the host switched to while the other one was listed', async () => {
+      let release: () => void = () => undefined;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { queryClient } = initialize({
+        // the second page of the first host waits for the test
+        beforeListing: ({ hostIds, page }) =>
+          hostIds.includes(hostId) && page === 2 ? released : undefined,
+        homonymServices,
+        search: `?host_id=${hostId}`,
+        services: pagedServices
+      });
+      await waitFor(() => {
+        expect(requestedPages()).toEqual(['1', '2']);
+      });
+
+      window.history.pushState(
+        {},
+        '',
+        `${window.location.pathname}?host_id=${homonymHostId}`
+      );
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      await waitFor(() => {
+        expect(cardNames()).toEqual(['Load']);
+      });
+      release();
+
+      // the page of the first host has answered
+      await waitFor(() => {
+        expect(queryClient.isFetching()).toBe(0);
+      }, chartTimeout);
+      expect(cardNames()).toEqual(['Load']);
+      expect(pageTitle()).toHaveTextContent(titleOf(hostName));
+    });
+
     it('leaves a history entry of another page to the router', async () => {
       initialize({ homonymServices, search: `?host_id=${hostId}` });
       await waitFor(() => {
@@ -1460,6 +1566,33 @@ describe('Host graphs', () => {
         }, chartTimeout);
       }
       expect(store.get(displayAtom)).toEqual(defaultDisplay);
+    });
+
+    it('draws the graphs as stored, whatever the display of the explorer', async () => {
+      const explorerDisplay: GraphDisplay = {
+        ...defaultDisplay,
+        aggregation: 'max',
+        interval: '1h',
+        type: 'bar'
+      };
+      const { store } = initialize({
+        display: explorerDisplay,
+        search: `?host_id=${hostId}`
+      });
+
+      await waitForGraphsDrawn(listedServices.length);
+
+      // each graph asks for all its metrics at once, with no sampling: bars would be asked for apart, and sampled
+      expect(requestedSeries()).toEqual(
+        expect.arrayContaining(listedServices.map(metricIdsOf))
+      );
+      requestedSeries().forEach((ids) => {
+        expect(listedServices.map(metricIdsOf)).toContainEqual(ids);
+      });
+      getRequestCalls('getData').forEach(({ request }) => {
+        expect(request.url.searchParams.has('interval')).toBe(false);
+      });
+      expect(store.get(displayAtom)).toBe(explorerDisplay);
     });
 
     it('does not style the curves of a graph from its legend', async () => {

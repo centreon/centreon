@@ -50,6 +50,23 @@ const waitForChartsDrawn = async (count: number): Promise<void> => {
   }, chartTimeout);
 };
 
+/** Presses on a plot, moves over a fifth of it, and releases, as a pointer dragging does. */
+const dragOver = async (plot: HTMLElement): Promise<void> => {
+  const { left, top, width } = plot.getBoundingClientRect();
+  const at = (share: number): { clientX: number; clientY: number } => ({
+    clientX: left + width * share,
+    clientY: top + 40
+  });
+
+  await userEvent.pointer([
+    { coords: at(0.2), target: plot },
+    { coords: at(0.2), keys: '[MouseLeft>]', target: plot },
+    { coords: at(0.3), target: plot },
+    { coords: at(0.4), target: plot },
+    { coords: at(0.4), keys: '[/MouseLeft]', target: plot }
+  ]);
+};
+
 const linkTo = (service: string): string =>
   `?host=${hostName}&service=${encodeURIComponent(service)}`;
 
@@ -134,6 +151,35 @@ describe('Performance graphs', () => {
     expect(
       screen.getByRole('button', { name: labelAnalyzeTrends })
     ).toBeVisible();
+  });
+
+  it('styles a curve of the trends from a right-click in its legend, and does not zoom from a trends chart', async () => {
+    const { store } = initialize({ search: linkTo('Cpu') });
+    await waitForChartsDrawn(1);
+    await userEvent.click(
+      screen.getByRole('button', { name: labelAnalyzeTrends })
+    );
+    const trendPeriod = await screen.findByRole('region', {
+      name: labelLast6Hours
+    });
+    await waitFor(() => {
+      expect(
+        within(trendPeriod).getByTestId('graph-interaction-zone')
+      ).toBeVisible();
+    }, chartTimeout);
+    const period = store.get(periodAtom);
+
+    await dragOver(within(trendPeriod).getByTestId('graph-interaction-zone'));
+
+    expect(store.get(periodAtom)).toBe(period);
+
+    await userEvent.pointer({
+      keys: '[MouseRight]',
+      target: within(trendPeriod).getByText('user')
+    });
+
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByText(labelChartType)).toBeVisible();
   });
 
   it('deselects a metric no longer available and says so', async () => {
