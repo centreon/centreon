@@ -1,0 +1,73 @@
+import { waitForRequest } from '@test-setup/api';
+import { fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { getYesterday } from '../Period/yesterday';
+import {
+  labelCustomPeriod,
+  labelFrom,
+  labelLastMonth,
+  labelReportingPeriod,
+  labelTo
+} from '../translatedLabels';
+import initialize from './initialize';
+import { hostId } from './utils';
+
+export default () => {
+  describe('Period: ', () => {
+    it('reports over a preset', async () => {
+      initialize({ page: 'hosts', query: `?host=${hostId}` });
+      await waitForRequest('@getReport');
+
+      await userEvent.click(
+        screen.getByRole('combobox', { name: labelReportingPeriod })
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: labelLastMonth })
+      );
+
+      const { request } = await waitForRequest('@getReport');
+      expect(request.url.search).toBe('?period=last_month');
+    });
+
+    it('reports over whole days, yesterday at the latest', async () => {
+      initialize({ page: 'hosts', query: `?host=${hostId}` });
+      await waitForRequest('@getReport');
+      const yesterday = getYesterday('Europe/Paris');
+
+      await userEvent.click(
+        screen.getByRole('combobox', { name: labelReportingPeriod })
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: labelCustomPeriod })
+      );
+
+      const { request } = await waitForRequest('@getReport');
+      expect(request.url.searchParams.get('start')).toBe(yesterday);
+      expect(request.url.searchParams.get('end')).toBe(yesterday);
+      expect(screen.getByLabelText(labelTo)).toHaveAttribute('max', yesterday);
+
+      fireEvent.change(screen.getByLabelText(labelFrom), {
+        target: { value: '2026-11-02' }
+      });
+      const { request: changed } = await waitForRequest('@getReport');
+      expect(changed.url.searchParams.get('start')).toBe('2026-11-02');
+      expect(changed.url.searchParams.get('period')).toBeNull();
+    });
+
+    it('opens at the days of the URL', async () => {
+      initialize({
+        page: 'hosts',
+        query: `?host=${hostId}&start=2026-11-02&end=2026-11-08`
+      });
+
+      const { request } = await waitForRequest('@getReport');
+      expect(request.url.search).toBe('?start=2026-11-02&end=2026-11-08');
+      expect(
+        screen.getByRole('combobox', { name: labelReportingPeriod })
+      ).toHaveTextContent(labelCustomPeriod);
+      expect(screen.getByLabelText(labelFrom)).toHaveValue('2026-11-02');
+      expect(screen.getByLabelText(labelTo)).toHaveValue('2026-11-08');
+    });
+  });
+};

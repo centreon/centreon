@@ -1,0 +1,51 @@
+import { PageHeader, PageLayout } from '@centreon/ui/components';
+
+import type { ReactElement, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import PeriodSelector from '../Period/PeriodSelector';
+
+interface Props {
+  children: ReactNode;
+  // the actions on the report shown, such as its export
+  actions?: ReactNode;
+  pickers: ReactNode;
+  title: string;
+}
+
+// A page of Reporting > Availability: what to report on and over which
+// period, then the report.
+const ReportLayout = ({
+  actions,
+  children,
+  pickers,
+  title
+}: Props): ReactElement => {
+  const { t } = useTranslation();
+
+  return (
+    <PageLayout>
+      <PageLayout.Header>
+        <PageHeader>
+          <PageHeader.Main>
+            <PageHeader.Title title={t(title)} />
+          </PageHeader.Main>
+        </PageHeader>
+      </PageLayout.Header>
+      <PageLayout.Body>
+        <div className="flex flex-col gap-4 pt-4 pb-4">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-wrap items-end gap-4">
+              {pickers}
+              <PeriodSelector />
+            </div>
+            {actions}
+          </div>
+          {children}
+        </div>
+      </PageLayout.Body>
+    </PageLayout>
+  );
+};
+
+export default ReportLayout;

@@ -1,0 +1,64 @@
+import { waitForRequest } from '@test-setup/api';
+import { screen, within } from '@testing-library/react';
+
+import {
+  labelDays,
+  labelExportCsv,
+  labelSelectAService,
+  labelService
+} from '../translatedLabels';
+import initialize from './initialize';
+import { hostId, serviceId } from './utils';
+
+export default () => {
+  describe('Services: ', () => {
+    it('asks for a host, then one of its services', async () => {
+      initialize({ page: 'services' });
+
+      expect(await screen.findByText(labelSelectAService)).toBeVisible();
+      expect(
+        screen.getByRole('combobox', { name: labelService })
+      ).toBeDisabled();
+    });
+
+    it('reports on the service of the host of the URL, with a way back to the host', async () => {
+      initialize({
+        page: 'services',
+        query: `?host=${hostId}&service=${serviceId}&period=this_week`
+      });
+
+      const { request } = await waitForRequest('@getReport');
+      expect(request.url.pathname).toMatch(/\/hosts\/14\/services\/26$/);
+      expect(request.url.search).toBe('?period=this_week');
+      expect(
+        await screen.findByRole('heading', { name: 'web-01 / Ping' })
+      ).toBeVisible();
+      expect(screen.getByRole('link', { name: /web-01$/ })).toHaveAttribute(
+        'href',
+        `/reporting/availability/hosts?host=${hostId}&period=this_week`
+      );
+      expect(
+        screen.getByRole('link', { name: labelExportCsv })
+      ).toHaveAttribute(
+        'href',
+        `./api/reporting/availability/hosts/${hostId}/services/${serviceId}/export?period=this_week`
+      );
+      expect(
+        await within(
+          screen.getByRole('region', { name: labelDays })
+        ).findAllByRole('img')
+      ).toHaveLength(2);
+    });
+
+    it('links back to the host only when the user may open its page', async () => {
+      initialize({
+        allowedPages: ['services'],
+        page: 'services',
+        query: `?host=${hostId}&service=${serviceId}`
+      });
+
+      await screen.findByRole('heading', { name: 'web-01 / Ping' });
+      expect(screen.queryByRole('link', { name: /web-01$/ })).toBeNull();
+    });
+  });
+};

@@ -20440,3 +20440,103 @@ msgstr "and"
 #: unknown
 msgid "the community"
 msgstr "the community"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Host availability"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Service availability"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Host group availability"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Service group availability"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Select a host to see its availability."
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Select a host, then one of its services, to see its availability."
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Select a host group to see its availability."
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Select a service group to see its availability."
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Custom period"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "{{start}} to {{end}}"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Days counted in the {{timezone}} time zone"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Export as CSV"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Share of the period"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Share of the known time"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Time spent in each status"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Average service"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "The average of the {{count}} services of the host"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "The average of {{count}} members"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "No member to report on"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Search by name"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Day by day"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "No reporting day archived over the period"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "The report could not be loaded."
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "This resource does not exist, or you are not allowed to report on it."
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Back to the host"
+msgstr ""
