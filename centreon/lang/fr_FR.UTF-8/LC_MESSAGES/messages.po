@@ -24776,3 +24776,7 @@ msgstr "Navigation principale"
 #: centreon/www/install/front_translate.php
 msgid "Open panel"
 msgstr "Ouvrir le panneau"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "The sessions could not be loaded"
+msgstr "Les sessions n'ont pas pu être chargées"

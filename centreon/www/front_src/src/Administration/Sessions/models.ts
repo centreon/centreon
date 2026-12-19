@@ -1,0 +1,29 @@
+export interface SessionUser {
+  id: number;
+  // Whether the user is a Centreon administrator.
+  isAdmin: boolean;
+  name: string;
+}
+
+// The menu page the session was last seen on.
+export interface SessionPosition {
+  // The menu name, untranslated.
+  name: string;
+  // Within the web interface: a React route or a legacy `/main.php` URL.
+  url: string;
+}
+
+// Sent for an LDAP user, to the administrators only.
+export interface SessionLdap {
+  // When the user's data was last read from the directory; null when never.
+  lastSynchronization: string | null;
+}
+
+export interface Session {
+  id: number;
+  ipAddress: string | null;
+  lastRequest: string | null;
+  ldap: SessionLdap | null;
+  position: SessionPosition | null;
+  user: SessionUser;
+}

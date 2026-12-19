@@ -1,0 +1,151 @@
+import { rs } from '@rstest/core';
+import { waitForRequest } from '@test-setup/api';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import {
+  labelAdministrator,
+  labelIpAddress,
+  labelLastRequest,
+  labelPosition,
+  labelRetry,
+  labelSessions,
+  labelSessionsLoadFailed,
+  labelUser,
+  labelUsers
+} from '../translatedLabels';
+import initialize from './initialize';
+import { rowOf, xssName } from './utils';
+
+const initializeListing = async (): Promise<void> => {
+  initialize();
+
+  const { request } = await waitForRequest('@getSessions');
+  expect(request.url.pathname).toMatch(/\/api\/administration\/sessions$/);
+  expect(request.url.search).toBe('');
+  await screen.findByText('192.0.2.10');
+};
+
+export default () => {
+  describe('Listing: ', () => {
+    it('lists every session under the legacy columns, a user once per session', async () => {
+      await initializeListing();
+
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+        labelSessions
+      );
+      [labelUsers, labelIpAddress, labelPosition, labelLastRequest].forEach(
+        (name) => {
+          expect(screen.getByText(name)).toBeVisible();
+        }
+      );
+      expect(
+        screen.getAllByRole('link', { name: 'directory-user' })
+      ).toHaveLength(2);
+      [
+        '192.0.2.10',
+        '192.0.2.11',
+        '192.0.2.12',
+        '2001:db8::13',
+        '192.0.2.14'
+      ].forEach((ipAddress) => {
+        expect(screen.getByText(ipAddress)).toBeVisible();
+      });
+    });
+
+    it('keeps the order the API sends', async () => {
+      await initializeListing();
+
+      const ipAddresses = screen
+        .getAllByText(/^(192\.0\.2\.\d+|2001:db8::13)$/)
+        .map((element) => element.textContent);
+      expect(ipAddresses).toEqual([
+        '192.0.2.10',
+        '192.0.2.11',
+        '192.0.2.12',
+        '2001:db8::13',
+        '192.0.2.14'
+      ]);
+    });
+
+    it('tells an administrator from another user', async () => {
+      await initializeListing();
+
+      expect(
+        within(rowOf('192.0.2.10')).getByRole('img', {
+          name: labelAdministrator
+        })
+      ).toBeVisible();
+      expect(
+        within(rowOf('192.0.2.11')).getByRole('img', { name: labelUser })
+      ).toBeVisible();
+    });
+
+    it('links the user to their contact form', async () => {
+      await initializeListing();
+
+      expect(
+        within(rowOf('192.0.2.11')).getByRole('link', {
+          name: 'directory-user'
+        })
+      ).toHaveAttribute('href', '/main.php?p=60301&o=w&contact_id=2');
+    });
+
+    it('shows a user name as text, never as markup', async () => {
+      await initializeListing();
+
+      expect(
+        within(rowOf('2001:db8::13')).getByRole('link', { name: xssName })
+      ).toBeVisible();
+      expect(document.querySelector('img[src="x"]')).toBeNull();
+    });
+
+    it('links the position to its page, React or legacy', async () => {
+      await initializeListing();
+
+      expect(
+        within(rowOf('192.0.2.10')).getByRole('link', { name: 'Sessions' })
+      ).toHaveAttribute('href', '/administration/sessions');
+      expect(
+        within(rowOf('2001:db8::13')).getByRole('link', {
+          name: 'Centreon UI'
+        })
+      ).toHaveAttribute('href', '/main.php?p=50110&o=general');
+      expect(within(rowOf('192.0.2.12')).queryAllByRole('link')).toHaveLength(
+        1
+      );
+    });
+
+    it('shows the time of the last request in the user time zone', async () => {
+      await initializeListing();
+
+      expect(within(rowOf('192.0.2.10')).getByText('10:30 AM')).toBeVisible();
+      // the next day in Paris
+      expect(within(rowOf('2001:db8::13')).getByText('12:59 AM')).toBeVisible();
+      // never recorded
+      expect(
+        within(rowOf('192.0.2.12')).queryByText(/^\d{1,2}:\d{2} [AP]M$/)
+      ).toBeNull();
+    });
+
+    it('offers to load the sessions again when they could not be', async () => {
+      // the API client logs every failed request
+      const consoleError = rs
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      initialize({ listFails: true });
+
+      await waitForRequest('@getSessions');
+
+      const alert = await screen.findByRole('alert');
+      expect(within(alert).getByText(labelSessionsLoadFailed)).toBeVisible();
+
+      await userEvent.click(
+        within(alert).getByRole('button', { name: labelRetry })
+      );
+
+      await waitForRequest('@getSessions');
+      expect(consoleError).toHaveBeenCalled();
+    });
+  });
+};

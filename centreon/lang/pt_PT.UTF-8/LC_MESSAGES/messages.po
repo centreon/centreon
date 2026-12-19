@@ -23986,3 +23986,7 @@ msgstr "período de tempo"
 #: unknown
 msgid "topology_name"
 msgstr "Nome da Topologia"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "The sessions could not be loaded"
+msgstr ""

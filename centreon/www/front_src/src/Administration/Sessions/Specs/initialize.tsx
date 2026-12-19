@@ -1,0 +1,123 @@
+import { SnackbarProvider } from '@centreon/ui';
+import { userAtom } from '@centreon/ui-context';
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { interceptAPIRequest, Method } from '@test-setup/api';
+import { render } from '@test-setup/render';
+import type { RenderResult } from '@testing-library/react';
+import i18next from 'i18next';
+import { createStore, Provider } from 'jotai';
+import { initReactI18next } from 'react-i18next';
+import { BrowserRouter as Router } from 'react-router';
+
+import Sessions from '..';
+import {
+  getLdapSynchronizationEndpoint,
+  getUserSessionsEndpoint,
+  sessionsEndpoint
+} from '../api/endpoints';
+import {
+  adminSessionsResponse,
+  ldapUserId,
+  readerSessionsResponse,
+  withoutLdapUserResponse
+} from './utils';
+
+export interface InitializeProps {
+  // Whether the user browsing the page is an administrator.
+  isAdmin?: boolean;
+  // The listing answers an error.
+  listFails?: boolean;
+  // The logout answers 403, as to a user who is not an administrator.
+  logoutRefused?: boolean;
+  // The LDAP synchronization answers 409: LDAP authentication is disabled.
+  ldapSynchronizationRefused?: boolean;
+}
+
+// The API's own words.
+export const logoutRefusedMessage =
+  'You are not allowed to disconnect this user';
+export const ldapDisabledMessage = 'LDAP authentication is disabled';
+
+const initialize = ({
+  isAdmin = true,
+  listFails = false,
+  logoutRefused = false,
+  ldapSynchronizationRefused = false
+}: InitializeProps = {}): RenderResult => {
+  i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
+
+  const store = createStore();
+  store.set(userAtom, {
+    ...store.get(userAtom),
+    isAdmin,
+    locale: 'en_US',
+    timezone: 'Europe/Paris'
+  });
+
+  interceptAPIRequest({
+    alias: 'getSessions',
+    method: Method.GET,
+    path: `**${sessionsEndpoint}`,
+    response: listFails
+      ? { code: 500, message: 'Internal error' }
+      : isAdmin
+        ? adminSessionsResponse
+        : readerSessionsResponse,
+    statusCode: listFails ? 500 : 200
+  });
+
+  interceptAPIRequest({
+    alias: 'logoutUser',
+    method: Method.DELETE,
+    path: `**${sessionsEndpoint}/users/*`,
+    response: logoutRefused
+      ? { code: 403, message: logoutRefusedMessage }
+      : undefined,
+    statusCode: logoutRefused ? 403 : 204
+  });
+
+  interceptAPIRequest({
+    alias: 'requestLdapSynchronization',
+    method: Method.POST,
+    path: `**${getLdapSynchronizationEndpoint({ userId: ldapUserId })}`,
+    response: ldapSynchronizationRefused
+      ? { code: 409, message: ldapDisabledMessage }
+      : undefined,
+    statusCode: ldapSynchronizationRefused ? 409 : 204
+  });
+
+  // A client of its own, so no cache leaks from one test to the next.
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { gcTime: 0, retry: false } }
+  });
+
+  return render(
+    <Router>
+      <SnackbarProvider>
+        <QueryClientProvider client={queryClient}>
+          <Provider store={store}>
+            <div className="h-screen">
+              <Sessions />
+            </div>
+          </Provider>
+        </QueryClientProvider>
+      </SnackbarProvider>
+    </Router>
+  );
+};
+
+// Once the LDAP user's sessions ended, the listing answers without them.
+export const listWithoutLdapUser = (): void => {
+  interceptAPIRequest({
+    alias: 'getSessions',
+    method: Method.GET,
+    path: `**${sessionsEndpoint}`,
+    response: withoutLdapUserResponse
+  });
+};
+
+export const userSessionsPath = (userId: number): string =>
+  getUserSessionsEndpoint({ userId });
+
+export default initialize;

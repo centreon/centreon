@@ -1,0 +1,189 @@
+import { rs } from '@rstest/core';
+import { getRequestCalls, waitForRequest } from '@test-setup/api';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import {
+  labelCancel,
+  labelConfirm,
+  labelDisconnectUser,
+  labelLastLdapSync,
+  labelLdapSynchronizationConfirmation,
+  labelLogoutUser,
+  labelRefreshLdap,
+  labelSynchronizeLdap,
+  labelUserDisconnected
+} from '../translatedLabels';
+import initialize, {
+  type InitializeProps,
+  ldapDisabledMessage,
+  listWithoutLdapUser,
+  logoutRefusedMessage
+} from './initialize';
+import { rowOf } from './utils';
+
+const initializeListing = async (
+  props: InitializeProps = {}
+): Promise<void> => {
+  initialize(props);
+
+  await waitForRequest('@getSessions');
+  await screen.findByText('192.0.2.10');
+};
+
+// The API client logs every refused request.
+const silenceRefusals = () =>
+  rs.spyOn(console, 'error').mockImplementation(() => undefined);
+
+const openLdapDialog = async (): Promise<HTMLElement> => {
+  await userEvent.click(
+    within(rowOf('192.0.2.11')).getByRole('button', {
+      name: labelSynchronizeLdap
+    })
+  );
+
+  return screen.findByRole('dialog');
+};
+
+export default () => {
+  describe('Actions: ', () => {
+    it('shows an administrator the LDAP and logout columns', async () => {
+      await initializeListing();
+
+      [labelLastLdapSync, labelRefreshLdap, labelLogoutUser].forEach((name) => {
+        expect(screen.getByText(name)).toBeVisible();
+      });
+    });
+
+    it('shows when an LDAP user was last synchronized, a dash when never, nothing for another user', async () => {
+      await initializeListing();
+
+      expect(
+        within(rowOf('192.0.2.11')).getByText('July 22, 2023 6:26 AM')
+      ).toBeVisible();
+      expect(within(rowOf('192.0.2.14')).getByText('-')).toBeVisible();
+      expect(within(rowOf('2001:db8::13')).queryByText('-')).toBeNull();
+    });
+
+    it('offers the LDAP synchronization of the LDAP users only, the logout of every user', async () => {
+      await initializeListing();
+
+      ['192.0.2.11', '192.0.2.12', '192.0.2.14'].forEach((ipAddress) => {
+        expect(
+          within(rowOf(ipAddress)).getByRole('button', {
+            name: labelSynchronizeLdap
+          })
+        ).toBeVisible();
+      });
+      ['192.0.2.10', '2001:db8::13'].forEach((ipAddress) => {
+        expect(
+          within(rowOf(ipAddress)).queryByRole('button', {
+            name: labelSynchronizeLdap
+          })
+        ).toBeNull();
+      });
+      expect(
+        screen.getAllByRole('button', { name: labelDisconnectUser })
+      ).toHaveLength(5);
+    });
+
+    it('logs the user out of every browser at once, then lists the sessions again', async () => {
+      await initializeListing();
+
+      await userEvent.click(
+        within(rowOf('192.0.2.12')).getByRole('button', {
+          name: labelDisconnectUser
+        })
+      );
+
+      const { request } = await waitForRequest('@logoutUser');
+      expect(request.method).toBe('DELETE');
+      expect(request.url.pathname).toMatch(
+        /\/api\/administration\/sessions\/users\/2$/
+      );
+      expect(await screen.findByText(labelUserDisconnected)).toBeVisible();
+      await waitForRequest('@getSessions');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('tells why a logout is refused', async () => {
+      const consoleError = silenceRefusals();
+      await initializeListing({ logoutRefused: true });
+
+      await userEvent.click(
+        within(rowOf('2001:db8::13')).getByRole('button', {
+          name: labelDisconnectUser
+        })
+      );
+
+      await waitForRequest('@logoutUser');
+      expect(await screen.findByText(logoutRefusedMessage)).toBeVisible();
+      expect(screen.queryByText(labelUserDisconnected)).toBeNull();
+      expect(consoleError).toHaveBeenCalled();
+    });
+
+    it('asks for confirmation before requesting an LDAP synchronization', async () => {
+      await initializeListing();
+
+      const dialog = await openLdapDialog();
+
+      expect(
+        within(dialog).getByText(labelLdapSynchronizationConfirmation)
+      ).toBeVisible();
+      expect(getRequestCalls('@requestLdapSynchronization')).toHaveLength(0);
+    });
+
+    it('requests nothing when the confirmation is cancelled', async () => {
+      await initializeListing();
+
+      const dialog = await openLdapDialog();
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelCancel })
+      );
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+      expect(getRequestCalls('@requestLdapSynchronization')).toHaveLength(0);
+    });
+
+    it('requests the LDAP synchronization once confirmed, then lists the sessions again', async () => {
+      await initializeListing();
+
+      const dialog = await openLdapDialog();
+      listWithoutLdapUser();
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelConfirm })
+      );
+
+      const { request } = await waitForRequest('@requestLdapSynchronization');
+      expect(request.method).toBe('POST');
+      expect(request.url.pathname).toMatch(
+        /\/api\/administration\/sessions\/users\/2\/ldap_synchronization$/
+      );
+      expect(request.body).toBeUndefined();
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+      await waitForRequest('@getSessions');
+      await waitFor(() => {
+        expect(screen.queryByText('192.0.2.11')).toBeNull();
+      });
+    });
+
+    it('keeps the confirmation open and tells why a synchronization is refused', async () => {
+      const consoleError = silenceRefusals();
+      await initializeListing({ ldapSynchronizationRefused: true });
+
+      const dialog = await openLdapDialog();
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelConfirm })
+      );
+
+      await waitForRequest('@requestLdapSynchronization');
+      expect(await screen.findByText(ldapDisabledMessage)).toBeVisible();
+      expect(screen.getByRole('dialog')).toBeVisible();
+      expect(consoleError).toHaveBeenCalled();
+    });
+  });
+};

@@ -21622,3 +21622,7 @@ msgstr "Standard"
 #: unknown
 msgid "it's required"
 msgstr "es ist erforderlich"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "The sessions could not be loaded"
+msgstr ""

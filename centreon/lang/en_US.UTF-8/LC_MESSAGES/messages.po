@@ -20440,3 +20440,7 @@ msgstr "and"
 #: unknown
 msgid "the community"
 msgstr "the community"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "The sessions could not be loaded"
+msgstr ""
