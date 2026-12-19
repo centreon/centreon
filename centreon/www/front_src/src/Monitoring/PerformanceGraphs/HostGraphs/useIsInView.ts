@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 const preloadMargin = '400px 0px';
 
 /**
- * Whether the element is in, or near, the visible area of its scroll container, the root since a margin on the viewport
- * stops at the container's clipping. Elements rather than refs, so that observing starts once they are rendered.
+ * Whether the element is in, or near, the visible area of its scroll container. The container is the observer's root
+ * because it would clip a margin set on the viewport. Takes elements rather than refs so that observing starts once
+ * they are rendered.
  */
 const useIsInView = ({
   element,
@@ -21,8 +22,9 @@ const useIsInView = ({
     if (!element) {
       return undefined;
     }
+    // entries queued for one element come oldest first: the last one is where it is now
     const observer = new IntersectionObserver(
-      ([entry]) => setIsInView(entry.isIntersecting),
+      (entries) => setIsInView(entries[entries.length - 1].isIntersecting),
       { root, rootMargin: preloadMargin }
     );
     observer.observe(element);
