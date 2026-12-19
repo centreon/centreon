@@ -81,7 +81,7 @@ class HypermediaCreator
      * [
      *   "configuration": "/centreon/main.php?p=60201&o=c&service_id=26",
      *   "logs": "/centreon/main.php?p=20301&svc=14_26",
-     *   "reporting": "/centreon/main.php?p=30702&period=yesterday&start=&end=&host_id=14&item=26"
+     *   "reporting": "/centreon/reporting/availability/services?host=14&service=26"
      * ].
      *
      * @param array<string, mixed> $parameters

@@ -431,7 +431,7 @@
                 {if isset($lcaTopo.307) || $admin == 1}
                 <tr class='list_one'>
                     <td class="ListColLeft ColPopup">
-                        <a href='./main.php?p=307&host={$host_id}'>{$lnk_host_reports}</a>
+                        <a href='./reporting/availability/hosts?host={$host_id}' target='_top'>{$lnk_host_reports}</a>
                     </td>
                 </tr>
                 {/if}
