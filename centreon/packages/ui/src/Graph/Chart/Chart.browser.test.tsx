@@ -606,10 +606,9 @@ describe('Line chart', () => {
       areas.forEach((area) => {
         expect(area).toHaveAttribute('stroke', 'none');
       });
-      expect(element('path.visx-linepath[data-metric="13536"]')).toHaveAttribute(
-        'stroke',
-        'rgb(102, 153, 204)'
-      );
+      expect(
+        element('path.visx-linepath[data-metric="13536"]')
+      ).toHaveAttribute('stroke', 'rgb(102, 153, 204)');
 
       await checkLegendInformation();
       expect(getNormalizedChart()).toMatchSnapshot();
