@@ -683,32 +683,32 @@ describe('Host graphs', () => {
   });
 
   describe('Display', () => {
-    it('lays the graphs out on one column, or two', async () => {
+    it('lays the graphs out two by two, or on one column', async () => {
       initialize({ search: `?host_id=${hostId}` });
       await waitFor(() => {
         expect(graphCards()).toHaveLength(listedServices.length);
       });
       const [first, second] = graphCards();
 
-      expect(first.getBoundingClientRect().top).toBeLessThan(
+      expect(first.getBoundingClientRect().top).toBe(
         second.getBoundingClientRect().top
       );
-      expect(
-        screen.getByRole('button', { name: labelOneColumn })
-      ).toHaveAttribute('aria-pressed', 'true');
-
-      await userEvent.click(
-        screen.getByRole('button', { name: labelTwoColumns })
-      );
-
-      await waitFor(() => {
-        expect(first.getBoundingClientRect().top).toBe(
-          second.getBoundingClientRect().top
-        );
-      });
       expect(first.getBoundingClientRect().left).toBeLessThan(
         second.getBoundingClientRect().left
       );
+      expect(
+        screen.getByRole('button', { name: labelTwoColumns })
+      ).toHaveAttribute('aria-pressed', 'true');
+
+      await userEvent.click(
+        screen.getByRole('button', { name: labelOneColumn })
+      );
+
+      await waitFor(() => {
+        expect(first.getBoundingClientRect().top).toBeLessThan(
+          second.getBoundingClientRect().top
+        );
+      });
     });
 
     it('shows thresholds on the graphs and their trends, without touching the display of the explorer', async () => {

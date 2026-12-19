@@ -203,7 +203,7 @@ export const replaceSelectionDerivedAtom = atom(
 );
 
 /** Whether the graphs of a host are drawn on one column or two; kept for the session, as the rest of the page. */
-export const hostGraphsColumnsAtom = atom<1 | 2>(1);
+export const hostGraphsColumnsAtom = atom<1 | 2>(2);
 
 /** The thresholds switch of the graphs of a host, which are otherwise drawn as their curve templates say. */
 export const hostGraphsShowThresholdsAtom = atom(false);
