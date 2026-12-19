@@ -1,9 +1,11 @@
 import { waitForRequest } from '@test-setup/api';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import {
   labelDays,
   labelExportCsv,
+  labelHost,
   labelSelectAService,
   labelService
 } from '../translatedLabels';
@@ -19,6 +21,28 @@ export default () => {
       expect(
         screen.getByRole('combobox', { name: labelService })
       ).toBeDisabled();
+    });
+
+    it('keeps the host picked while its services are picked', async () => {
+      initialize({ page: 'services' });
+
+      await userEvent.click(screen.getByRole('combobox', { name: labelHost }));
+      await waitForRequest('@getHostPicker');
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'web-01' })
+      );
+
+      const serviceCombobox = screen.getByRole('combobox', {
+        name: labelService
+      });
+      expect(serviceCombobox).toBeEnabled();
+      expect(screen.getByRole('combobox', { name: labelHost })).toHaveValue(
+        'web-01'
+      );
+      await userEvent.click(serviceCombobox);
+      const { request } = await waitForRequest('@getHostServices');
+      expect(request.url.searchParams.get('period')).toBe('yesterday');
+      expect(await screen.findByRole('option', { name: 'Ping' })).toBeVisible();
     });
 
     it('reports on the service of the host of the URL, with a way back to the host', async () => {

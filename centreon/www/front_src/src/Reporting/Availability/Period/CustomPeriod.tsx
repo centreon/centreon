@@ -1,7 +1,5 @@
 import { TextField } from '@centreon/ui';
-import { userAtom } from '@centreon/ui-context';
 
-import { useAtomValue } from 'jotai';
 import type { ChangeEvent, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -13,13 +11,19 @@ interface Props {
   change: (period: { end: string; start: string }) => void;
   end: string;
   start: string;
+  // the time zone the platform counts days in, the user's until known
+  timezone: string;
 }
 
 // The first and the last day of a custom period, both included: the browser
 // offers its own calendar, and a day after the other bound is refused.
-const CustomPeriod = ({ change, end, start }: Props): ReactElement => {
+const CustomPeriod = ({
+  change,
+  end,
+  start,
+  timezone
+}: Props): ReactElement => {
   const { t } = useTranslation();
-  const { timezone } = useAtomValue(userAtom);
   const yesterday = getYesterday(timezone);
 
   const changeStart = (event: ChangeEvent<HTMLInputElement>): void => {

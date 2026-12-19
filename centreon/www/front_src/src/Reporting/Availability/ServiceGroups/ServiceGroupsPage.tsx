@@ -55,6 +55,7 @@ const ServiceGroupsPage = (): ReactElement => {
           value={serviceGroupId === null ? null : (report.data ?? null)}
         />
       }
+      platformTimezone={report.data?.period.timezone}
       title={labelServiceGroupAvailability}
     >
       {endpoint === null ? (

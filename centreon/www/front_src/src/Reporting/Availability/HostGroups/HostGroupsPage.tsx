@@ -53,6 +53,7 @@ const HostGroupsPage = (): ReactElement => {
           value={hostGroupId === null ? null : (report.data ?? null)}
         />
       }
+      platformTimezone={report.data?.period.timezone}
       title={labelHostGroupAvailability}
     >
       {endpoint === null ? (

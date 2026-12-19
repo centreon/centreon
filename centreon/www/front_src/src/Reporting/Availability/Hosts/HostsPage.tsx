@@ -57,6 +57,7 @@ const HostsPage = (): ReactElement => {
           value={hostId === null ? null : (report.data ?? null)}
         />
       }
+      platformTimezone={report.data?.period.timezone}
       title={labelHostAvailability}
     >
       {hostId === null ? (

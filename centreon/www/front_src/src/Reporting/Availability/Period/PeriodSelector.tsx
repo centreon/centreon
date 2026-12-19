@@ -38,9 +38,15 @@ const custom = 'custom';
 
 // The legacy predefined periods, or whole days: kept in the URL, so that a
 // report can be linked to.
-const PeriodSelector = (): ReactElement => {
+const PeriodSelector = ({
+  platformTimezone
+}: {
+  platformTimezone?: string;
+}): ReactElement => {
   const { t } = useTranslation();
   const { timezone } = useAtomValue(userAtom);
+  // a day is over once over on the platform: its time zone when known
+  const dayTimezone = platformTimezone ?? timezone;
   const { period, setPeriod } = useReportSearchParams();
 
   const options = [
@@ -55,7 +61,7 @@ const PeriodSelector = (): ReactElement => {
   const select = (event: { target: { value: unknown } }): void => {
     const value = String(event.target.value);
     if (value === custom) {
-      const yesterday = getYesterday(timezone);
+      const yesterday = getYesterday(dayTimezone);
       setPeriod({ end: yesterday, start: yesterday });
 
       return;
@@ -75,11 +81,10 @@ const PeriodSelector = (): ReactElement => {
       />
       {isCustomPeriod(period) && (
         <CustomPeriod
-          change={(days) => {
-            setPeriod(days);
-          }}
+          change={setPeriod}
           end={period.end}
           start={period.start}
+          timezone={dayTimezone}
         />
       )}
     </div>

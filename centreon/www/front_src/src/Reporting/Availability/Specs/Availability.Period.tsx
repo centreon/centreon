@@ -55,6 +55,29 @@ export default () => {
       expect(changed.url.searchParams.get('period')).toBeNull();
     });
 
+    it('ends a custom period on the last day over on the platform', async () => {
+      // the report names the platform time zone, ahead of the user's
+      initialize({
+        page: 'hosts',
+        platformTimezone: 'Pacific/Kiritimati',
+        query: `?host=${hostId}`
+      });
+      await waitForRequest('@getReport');
+      await screen.findByRole('heading', { name: 'web-01' });
+      const yesterday = getYesterday('Pacific/Kiritimati');
+
+      await userEvent.click(
+        screen.getByRole('combobox', { name: labelReportingPeriod })
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: labelCustomPeriod })
+      );
+
+      const { request } = await waitForRequest('@getReport');
+      expect(request.url.searchParams.get('end')).toBe(yesterday);
+      expect(screen.getByLabelText(labelTo)).toHaveAttribute('max', yesterday);
+    });
+
     it('opens at the days of the URL', async () => {
       initialize({
         page: 'hosts',

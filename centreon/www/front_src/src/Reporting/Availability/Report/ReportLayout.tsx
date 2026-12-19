@@ -10,6 +10,8 @@ interface Props {
   // the actions on the report shown, such as its export
   actions?: ReactNode;
   pickers: ReactNode;
+  // the time zone the platform counts days in, once a report named it
+  platformTimezone?: string;
   title: string;
 }
 
@@ -19,6 +21,7 @@ const ReportLayout = ({
   actions,
   children,
   pickers,
+  platformTimezone,
   title
 }: Props): ReactElement => {
   const { t } = useTranslation();
@@ -37,7 +40,7 @@ const ReportLayout = ({
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex flex-wrap items-end gap-4">
               {pickers}
-              <PeriodSelector />
+              <PeriodSelector platformTimezone={platformTimezone} />
             </div>
             {actions}
           </div>

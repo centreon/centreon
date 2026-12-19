@@ -57,6 +57,8 @@ export interface InitializeProps {
   reportStatus?: 200 | 404 | 500;
   // the pages of Reporting > Availability the menu holds for the user
   allowedPages?: Array<PageName>;
+  // the time zone the reports name
+  platformTimezone?: string;
 }
 
 // The API's own words.
@@ -76,6 +78,7 @@ const report = (path: string, response: object, statusCode: number): void => {
 const initialize = ({
   allowedPages = ['hosts', 'services', 'hostGroups', 'serviceGroups'],
   page,
+  platformTimezone = 'UTC',
   query = '',
   reportStatus = 200
 }: InitializeProps): RenderResult => {
@@ -102,7 +105,8 @@ const initialize = ({
   });
 
   const base = '**/api/reporting/availability';
-  report(`${base}/hosts/${hostId}`, hostReport, reportStatus);
+  const period = { ...hostReport.period, timezone: platformTimezone };
+  report(`${base}/hosts/${hostId}`, { ...hostReport, period }, reportStatus);
   report(
     `${base}/hosts/${hostId}/services/${serviceId}`,
     serviceReport,

@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -13,6 +13,7 @@ import DaysStrip from '../Days/DaysStrip';
 import { useReport } from '../hooks/useReport';
 import { useReportLinks } from '../hooks/useReportLinks';
 import { useReportSearchParams } from '../hooks/useReportSearchParams';
+import type { NamedResource } from '../models';
 import ExportButton from '../Report/ExportButton';
 import Message from '../Report/Message';
 import PeriodDescription from '../Report/PeriodDescription';
@@ -40,6 +41,11 @@ const ServicesPage = (): ReactElement => {
       ? null
       : getServiceEndpoint({ hostId, serviceId });
   const report = useReport({ endpoint, period });
+  // the host picked, shown until a service report names it
+  const [pickedHost, setPickedHost] = useState<NamedResource | null>(null);
+  const shownHost =
+    report.data?.host ??
+    (pickedHost !== null && pickedHost.id === hostId ? pickedHost : null);
   const { getLink } = useReportLinks(period);
   const hostLink =
     hostId === null ? null : getLink('availabilityHosts', { host: hostId });
@@ -56,9 +62,12 @@ const ServicesPage = (): ReactElement => {
           <ResourcePicker
             getEndpoint={getPickerEndpoint(hostsEndpoint)}
             label={labelHost}
-            pick={(host) => setIds({ host: host?.id ?? null, service: null })}
+            pick={(host) => {
+              setPickedHost(host);
+              setIds({ host: host?.id ?? null, service: null });
+            }}
             queryKey="availability-host-picker"
-            value={hostId === null ? null : (report.data?.host ?? null)}
+            value={hostId === null ? null : shownHost}
           />
           <ResourcePicker
             disabled={hostId === null}
@@ -73,6 +82,7 @@ const ServicesPage = (): ReactElement => {
           />
         </>
       }
+      platformTimezone={report.data?.period.timezone}
       title={labelServiceAvailability}
     >
       {endpoint === null ? (
