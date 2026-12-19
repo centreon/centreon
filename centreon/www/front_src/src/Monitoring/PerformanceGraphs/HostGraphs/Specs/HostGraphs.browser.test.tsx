@@ -723,6 +723,61 @@ describe('Host graphs', () => {
       expect(screen.queryByText(trendsTitleOf('Cpu'))).toBeNull();
     });
 
+    it('comes back from the trends of a graph further down scrolled where it was, without asking for the graphs again', async () => {
+      const { store } = initialize({
+        search: `?host_id=${hostId}`,
+        services: manyServices
+      });
+      await waitFor(() => {
+        expect(graphCards()).toHaveLength(manyServices.length);
+      });
+      const container = scrollContainerOf(graphCards()[0]);
+      const lower = manyServices[8];
+      const lowerCard = graphCard(lower.name);
+
+      lowerCard.scrollIntoView();
+
+      await waitFor(() => {
+        expect(
+          within(
+            within(lowerCard).getByRole('region', { name: labelStatus })
+          ).getByText(lower.name)
+        ).toBeInTheDocument();
+      }, chartTimeout);
+      const scrollTop = container.scrollTop;
+      expect(scrollTop).toBeGreaterThan(0);
+      // the requests of the page, apart from those of the trends, which are over other periods
+      const period = store.get(periodAtom);
+      const pageRequests = (): number =>
+        [
+          ...getRequestCalls('getData'),
+          ...getRequestCalls('getStatusHistory')
+        ].filter(
+          ({ request }) =>
+            request.url.searchParams.get('start') === period?.start
+        ).length;
+
+      await userEvent.click(
+        within(lowerCard).getByRole('button', {
+          name: interpolate(labelOpenTrendsOf, { name: lower.name })
+        })
+      );
+      await screen.findByRole('heading', { name: trendsTitleOf(lower.name) });
+      const requestsBefore = pageRequests();
+      await userEvent.click(screen.getByRole('button', { name: labelBack }));
+
+      await waitFor(() => {
+        expect(lowerCard).toBeVisible();
+      });
+      expect(container.scrollTop).toBe(scrollTop);
+      // time for a graph that would draw again to ask for its series
+      await new Promise((resolve) => {
+        window.setTimeout(resolve, 500);
+      });
+      expect(pageRequests()).toBe(requestsBefore);
+      expect(container.scrollTop).toBe(scrollTop);
+    });
+
     it('opens the trends of a graph from a click on its chart, a slip of the pointer included', async () => {
       const { store } = initialize({ search: `?host_id=${hostId}` });
       await waitForGraphsDrawn(listedServices.length);
@@ -886,7 +941,8 @@ describe('Host graphs', () => {
       expect(screen.queryByText(trendsTitleOf('Cpu'))).toBeNull();
       const zoomed = store.get(periodAtom);
       const zoomedPeriod = `${zoomed?.start}/${zoomed?.end}`;
-      // the graphs in view redraw at once, the others when scrolled to: all over the zoomed period
+      // every graph near the view redraws over the zoomed period; the next test checks one further down waits until
+      // it is scrolled to
       graphCard('Ping').scrollIntoView();
       await waitFor(() => {
         expect(seriesOver(zoomedPeriod)).toEqual(
@@ -912,6 +968,55 @@ describe('Host graphs', () => {
       ).toHaveAttribute('aria-pressed', 'true');
       expect(screen.queryByRole('button', { name: labelResetZoom })).toBeNull();
       expect(window.history.length).toBe(lengthBefore);
+    });
+  });
+
+  describe('Zoom further down', () => {
+    it('redraws a graph out of view over the zoomed period only once it is scrolled to', async () => {
+      const { store } = initialize({
+        search: `?host_id=${hostId}`,
+        services: manyServices
+      });
+      await waitFor(() => {
+        expect(graphCards()).toHaveLength(manyServices.length);
+      });
+      const container = scrollContainerOf(graphCards()[0]);
+      const [first] = manyServices;
+      const last = manyServices[manyServices.length - 1];
+      const period = store.get(periodAtom);
+      // the last graph is drawn over the period of the page, then scrolled out of view
+      graphCard(last.name).scrollIntoView();
+      await waitFor(() => {
+        expect(seriesOver(`${period?.start}/${period?.end}`)).toContainEqual(
+          metricIdsOf(last)
+        );
+      }, chartTimeout);
+      container.scrollTop = 0;
+      await waitFor(() => {
+        expect(plotOf(graphCard(first.name))).toBeVisible();
+      }, chartTimeout);
+      // time for the observer to tell the last graph it left the view
+      await new Promise((resolve) => {
+        window.setTimeout(resolve, 300);
+      });
+
+      await dragOver({ by: 200, card: graphCard(first.name), from: 0.2 });
+
+      await waitFor(() => {
+        expect(store.get(periodAtom)?.id).toBeNull();
+      });
+      const zoomed = store.get(periodAtom);
+      const zoomedPeriod = `${zoomed?.start}/${zoomed?.end}`;
+      await waitFor(() => {
+        expect(seriesOver(zoomedPeriod)).toContainEqual(metricIdsOf(first));
+      }, chartTimeout);
+      expect(seriesOver(zoomedPeriod)).not.toContainEqual(metricIdsOf(last));
+
+      graphCard(last.name).scrollIntoView();
+
+      await waitFor(() => {
+        expect(seriesOver(zoomedPeriod)).toContainEqual(metricIdsOf(last));
+      }, chartTimeout);
     });
   });
 
