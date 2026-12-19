@@ -25,7 +25,9 @@ namespace Tests\App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth;
 
 use App\Monitoring\Domain\Model\HostGroupHealth\HostCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupHealth;
+use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupId;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
+use App\Monitoring\Domain\Model\HostGroupHealth\HostId;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\ProblemCount;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceCounts;
@@ -38,8 +40,6 @@ use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\ProblemCo
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\ServiceCountsOutput;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\ServiceProblemOutput;
 use App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\HostGroupHealthResourceTransformer;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
-use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
 use App\Shared\Domain\Collection;
 use PHPUnit\Framework\TestCase;
 

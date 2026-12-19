@@ -23,8 +23,8 @@ declare(strict_types=1);
 
 namespace Tests\App\Monitoring\Domain\Repository\Criteria;
 
+use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupId;
 use App\Monitoring\Domain\Repository\Criteria\HostGroupHealthCriteria;
-use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
 use App\Security\Domain\Aggregate\AccessScope;
 use App\Security\Domain\Aggregate\ActingUser;
 use PHPUnit\Framework\Attributes\DataProvider;

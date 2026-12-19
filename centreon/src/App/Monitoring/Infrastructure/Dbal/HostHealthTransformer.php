@@ -24,11 +24,11 @@ declare(strict_types=1);
 namespace App\Monitoring\Infrastructure\Dbal;
 
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
+use App\Monitoring\Domain\Model\HostGroupHealth\HostId;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\ProblemCount;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\Shared\Domain\Collection;
 use App\Shared\Infrastructure\TransformerInterface;
 

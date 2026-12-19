@@ -24,13 +24,14 @@ declare(strict_types=1);
 namespace App\Monitoring\Infrastructure\Dbal;
 
 use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupHealth;
+use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupId;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
 use App\Monitoring\Domain\Repository\Criteria\HostGroupHealthCriteria;
 use App\Monitoring\Domain\Repository\HostGroupHealthRepository;
-use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
 use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\AccessScope;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Domain\Collection;
 use App\Shared\Infrastructure\TransformerInterface;
@@ -96,7 +97,10 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
 
     public function find(HostGroupHealthCriteria $criteria): Collection
     {
-        $groupScope = $criteria->accessScope($this->accessScopes->hostGroups(...), HostGroupId::class);
+        $groupScope = $criteria->accessScope(
+            fn (ActingUser $actor): AccessScope => $this->accessScopes->hostGroups($actor)->as(HostGroupId::class),
+            HostGroupId::class,
+        );
         $aclScope = $criteria->accessScope($this->accessScopes->serviceAccessGroups(...), AccessGroupId::class);
         if ($criteria->getHostGroupIds() === [] || $groupScope->allowsNothing() || $aclScope->allowsNothing()) {
             return new Collection([], HostGroupHealth::class);

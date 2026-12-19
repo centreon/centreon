@@ -24,12 +24,12 @@ declare(strict_types=1);
 namespace Tests\App\Monitoring\Domain\Model\HostGroupHealth;
 
 use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
+use App\Monitoring\Domain\Model\HostGroupHealth\HostId;
 use App\Monitoring\Domain\Model\HostGroupHealth\HostStatusEnum;
 use App\Monitoring\Domain\Model\HostGroupHealth\ProblemCount;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceCounts;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblem;
 use App\Monitoring\Domain\Model\HostGroupHealth\ServiceProblemStatusEnum;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\Shared\Domain\Collection;
 use PHPUnit\Framework\TestCase;
 use Webmozart\Assert\InvalidArgumentException;

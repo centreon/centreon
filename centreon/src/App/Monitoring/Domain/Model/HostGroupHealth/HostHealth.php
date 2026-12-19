@@ -23,7 +23,6 @@ declare(strict_types=1);
 
 namespace App\Monitoring\Domain\Model\HostGroupHealth;
 
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\Shared\Domain\Collection;
 use Webmozart\Assert\Assert;
 
