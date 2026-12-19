@@ -97,6 +97,28 @@ export default () => {
       ).toBeVisible();
     });
 
+    it('scrolls down to the end of a report longer than the page', async () => {
+      await openHostReport();
+
+      const days = await screen.findByRole('region', { name: labelDays });
+      const scrollable = (element: HTMLElement | null): HTMLElement | null => {
+        if (element === null) {
+          return null;
+        }
+        const { overflowY } = window.getComputedStyle(element);
+
+        return ['auto', 'scroll'].includes(overflowY)
+          ? element
+          : scrollable(element.parentElement);
+      };
+      const container = scrollable(days);
+
+      expect(container).not.toBeNull();
+      expect(container?.scrollHeight).toBeGreaterThan(
+        container?.clientHeight ?? 0
+      );
+    });
+
     it('averages the services of the host', async () => {
       await openHostReport();
 
