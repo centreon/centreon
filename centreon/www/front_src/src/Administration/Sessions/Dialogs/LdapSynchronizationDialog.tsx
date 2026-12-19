@@ -39,7 +39,13 @@ const LdapSynchronizationDialog = (): ReactElement => {
     <Modal onClose={close} open={user !== null} size="small">
       <Modal.Header>{t(labelRefreshLdap)}</Modal.Header>
       <Modal.Body>
-        <Typography>{t(labelLdapSynchronizationConfirmation)}</Typography>
+        <Typography>
+          {/* React escapes the name: i18next must not escape it again. */}
+          {t(labelLdapSynchronizationConfirmation, {
+            interpolation: { escapeValue: false },
+            name: user?.name
+          })}
+        </Typography>
       </Modal.Body>
       <Modal.Actions
         disabled={isMutating}

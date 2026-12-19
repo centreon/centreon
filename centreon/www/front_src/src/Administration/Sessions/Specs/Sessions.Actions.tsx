@@ -10,7 +10,6 @@ import {
   labelConfirm,
   labelDisconnectUser,
   labelLastLdapSync,
-  labelLdapSynchronizationConfirmation,
   labelLogoutUser,
   labelRefreshLdap,
   labelSynchronizeLdap,
@@ -215,13 +214,15 @@ export default () => {
       expect(consoleError).toHaveBeenCalled();
     });
 
-    it('asks for confirmation before requesting an LDAP synchronization', async () => {
+    it('asks for confirmation, warning that the user will be logged out, before requesting an LDAP synchronization', async () => {
       await initializeListing();
 
       const dialog = await openLdapDialog();
 
       expect(
-        within(dialog).getByText(labelLdapSynchronizationConfirmation)
+        within(dialog).getByText(
+          'directory-user will be logged out of every browser: their data is read again from the LDAP directory when they log in again.'
+        )
       ).toBeVisible();
       expect(getRequestCalls('@requestLdapSynchronization')).toHaveLength(0);
     });
