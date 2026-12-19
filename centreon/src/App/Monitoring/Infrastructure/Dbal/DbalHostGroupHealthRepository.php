@@ -195,7 +195,49 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
         $serviceAcl = $this->serviceAclCondition($qb, $aclScope);
         $unhandled = 's.acknowledged = 0 AND s.in_downtime = 0';
         $handled = '(s.acknowledged = 1 OR s.in_downtime = 1)';
+        $groupType = $qb->createNamedParameter(self::HOST_GROUP_TAG_TYPE, ParameterType::INTEGER);
+        $groupIds = $qb->createNamedParameter($hostGroupIds, ArrayParameterType::INTEGER);
 
+        // the visible hosts of the requested groups, once each, to aggregate only their services
+        $groupHosts = $this->realTimeConnection->createQueryBuilder();
+        $groupHosts->select('DISTINCT gh.id')
+            ->from('tags', 'gt')
+            ->innerJoin('gt', 'resources_tags', 'grt', 'grt.tag_id = gt.tag_id')
+            ->innerJoin('grt', 'resources', 'gh', "gh.resource_id = grt.resource_id AND gh.type = {$hostType} AND gh.enabled = 1 AND gh.is_module = 0")
+            ->where("gt.type = {$groupType}")
+            ->andWhere("gt.id IN ({$groupIds})");
+        $hostAcl = null;
+        if (! $aclScope->isUnrestricted()) {
+            $hostAcl = sprintf(
+                'EXISTS (SELECT 1 FROM centreon_acl acl WHERE acl.host_id = %%s.id AND acl.group_id IN (%s))',
+                $qb->createNamedParameter($aclScope->allowedIdValues(), ArrayParameterType::INTEGER),
+            );
+            $groupHosts->andWhere(sprintf($hostAcl, 'gh'));
+        }
+
+        // the counts of the visible services of each host, aggregated once per host before joining the hosts
+        $services = $this->realTimeConnection->createQueryBuilder();
+        $services->select(
+            's.parent_id',
+            'COUNT(*) AS service_count',
+            'SUM(CASE WHEN s.status = 0 THEN 1 ELSE 0 END) AS ok_count',
+            'SUM(CASE WHEN s.status = 4 OR s.status IS NULL THEN 1 ELSE 0 END) AS pending_count',
+            "SUM(CASE WHEN s.status = 1 AND {$unhandled} THEN 1 ELSE 0 END) AS warning_unhandled",
+            "SUM(CASE WHEN s.status = 1 AND {$handled} THEN 1 ELSE 0 END) AS warning_handled",
+            "SUM(CASE WHEN s.status = 2 AND {$unhandled} THEN 1 ELSE 0 END) AS critical_unhandled",
+            "SUM(CASE WHEN s.status = 2 AND {$handled} THEN 1 ELSE 0 END) AS critical_handled",
+            "SUM(CASE WHEN s.status = 3 AND {$unhandled} THEN 1 ELSE 0 END) AS unknown_unhandled",
+            "SUM(CASE WHEN s.status = 3 AND {$handled} THEN 1 ELSE 0 END) AS unknown_handled",
+        )
+            ->from('(' . $groupHosts->getSQL() . ')', 'vh')
+            ->innerJoin('vh', 'resources', 's', "s.parent_id = vh.id AND s.type = {$serviceType} AND s.enabled = 1 AND s.is_module = 0")
+            ->groupBy('s.parent_id');
+        if ($serviceAcl !== null) {
+            $services->where($serviceAcl);
+        }
+
+        $counts = ['service_count', 'ok_count', 'pending_count', 'warning_unhandled', 'warning_handled', 'critical_unhandled',
+            'critical_handled', 'unknown_unhandled', 'unknown_handled'];
         $aggregated = $this->realTimeConnection->createQueryBuilder();
         $aggregated->select(
             't.id AS host_group_id',
@@ -204,35 +246,17 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
             'h.status',
             'h.acknowledged',
             'h.in_downtime',
-            'COUNT(s.resource_id) AS service_count',
-            'COALESCE(SUM(CASE WHEN s.status = 0 THEN 1 ELSE 0 END), 0) AS ok_count',
-            'COALESCE(SUM(CASE WHEN s.status = 4 OR (s.resource_id IS NOT NULL AND s.status IS NULL) THEN 1 ELSE 0 END), 0) AS pending_count',
-            "COALESCE(SUM(CASE WHEN s.status = 1 AND {$unhandled} THEN 1 ELSE 0 END), 0) AS warning_unhandled",
-            "COALESCE(SUM(CASE WHEN s.status = 1 AND {$handled} THEN 1 ELSE 0 END), 0) AS warning_handled",
-            "COALESCE(SUM(CASE WHEN s.status = 2 AND {$unhandled} THEN 1 ELSE 0 END), 0) AS critical_unhandled",
-            "COALESCE(SUM(CASE WHEN s.status = 2 AND {$handled} THEN 1 ELSE 0 END), 0) AS critical_handled",
-            "COALESCE(SUM(CASE WHEN s.status = 3 AND {$unhandled} THEN 1 ELSE 0 END), 0) AS unknown_unhandled",
-            "COALESCE(SUM(CASE WHEN s.status = 3 AND {$handled} THEN 1 ELSE 0 END), 0) AS unknown_handled",
+            ...array_map(static fn (string $count): string => "COALESCE(sc.{$count}, 0) AS {$count}", $counts),
         )
             ->from('tags', 't')
             ->innerJoin('t', 'resources_tags', 'rt', 'rt.tag_id = t.tag_id')
             ->innerJoin('rt', 'resources', 'h', "h.resource_id = rt.resource_id AND h.type = {$hostType} AND h.enabled = 1 AND h.is_module = 0")
             ->innerJoin('h', 'instances', 'i', 'i.instance_id = h.poller_id')
-            ->leftJoin(
-                'h',
-                'resources',
-                's',
-                "s.parent_id = h.id AND s.type = {$serviceType} AND s.enabled = 1 AND s.is_module = 0"
-                    . ($serviceAcl !== null ? " AND {$serviceAcl}" : ''),
-            )
-            ->where($qb->expr()->eq('t.type', $qb->createNamedParameter(self::HOST_GROUP_TAG_TYPE, ParameterType::INTEGER)))
-            ->andWhere($qb->expr()->in('t.id', $qb->createNamedParameter($hostGroupIds, ArrayParameterType::INTEGER)))
-            ->groupBy('t.id', 'h.resource_id', 'h.id', 'h.name', 'h.status', 'h.acknowledged', 'h.in_downtime');
-        if (! $aclScope->isUnrestricted()) {
-            $aggregated->andWhere(sprintf(
-                'EXISTS (SELECT 1 FROM centreon_acl acl WHERE acl.host_id = h.id AND acl.group_id IN (%s))',
-                $qb->createNamedParameter($aclScope->allowedIdValues(), ArrayParameterType::INTEGER),
-            ));
+            ->leftJoin('h', '(' . $services->getSQL() . ')', 'sc', 'sc.parent_id = h.id')
+            ->where("t.type = {$groupType}")
+            ->andWhere("t.id IN ({$groupIds})");
+        if ($hostAcl !== null) {
+            $aggregated->andWhere(sprintf($hostAcl, 'h'));
         }
 
         // the problems that count in the colour
@@ -264,7 +288,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
         )
             ->from('(' . $aggregated->getSQL() . ')', 'agg');
 
-        $perGroup = 'OVER (PARTITION BY c.host_group_id)';
+        $perGroup = 'OVER per_group';
         $ranked = $this->realTimeConnection->createQueryBuilder();
         $ranked->select(
             'c.*',
@@ -279,8 +303,9 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
         )
             ->from('(' . $classified->getSQL() . ')', 'c');
 
+        // one named window, so that the five counts share one pass over each group
         $qb->select('ranked.*')
-            ->from('(' . $ranked->getSQL() . ')', 'ranked')
+            ->from('(' . $ranked->getSQL() . ' WINDOW per_group AS (PARTITION BY c.host_group_id))', 'ranked')
             ->where($qb->expr()->lte('ranked.position', $qb->createNamedParameter($hostLimit, ParameterType::INTEGER)))
             ->orderBy('ranked.host_group_id')
             ->addOrderBy('ranked.position');

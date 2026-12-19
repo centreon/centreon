@@ -388,6 +388,33 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         self::assertEquals(new HostCounts(critical: 0, warning: 1, unknown: 0, pending: 0, okCount: 0), $group->hostCounts);
     }
 
+    public function testAHostSharedByTwoGroupsCountsItsVisibleServicesInEach(): void
+    {
+        $sharedId = $this->insertHost('shared', $this->pollerId);
+        $pingId = $this->insertService($sharedId, 'Ping');
+        $cpuId = $this->insertService($sharedId, 'Cpu', status: 1);
+        $this->insertService($sharedId, 'Hidden disk', status: 2);
+        $linuxId = $this->insertHostGroup('Linux', $sharedId);
+        $webId = $this->insertHostGroup('Web', $sharedId);
+        $this->grantInAclCache(self::ACCESS_GROUP_ID, $sharedId);
+        $this->grantInAclCache(self::ACCESS_GROUP_ID, $sharedId, $pingId);
+        $this->grantInAclCache(self::ACCESS_GROUP_ID, $sharedId, $cpuId);
+
+        $groups = $this->find(TestActingUsers::restricted(7), [$linuxId, $webId]);
+
+        $expected = new ServiceCounts(
+            okCount: 1,
+            pending: 0,
+            warning: new ProblemCount(unhandled: 1, handled: 0),
+            critical: ProblemCount::none(),
+            unknown: ProblemCount::none(),
+        );
+        self::assertSame(['Linux', 'Web'], $this->names($groups));
+        self::assertEquals($expected, $this->hosts($groups[0])[0]->services);
+        self::assertEquals($expected, $this->hosts($groups[1])[0]->services);
+        self::assertSame([['shared', HostColorEnum::Warning, false, 1]], $this->colors($groups[1]));
+    }
+
     public function testTheHiddenServicesNeverTakeThePlaceOfAVisibleOneInTheList(): void
     {
         $webId = $this->insertHost('web-01', $this->pollerId);
