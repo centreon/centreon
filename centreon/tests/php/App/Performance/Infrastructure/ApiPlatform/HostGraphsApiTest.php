@@ -27,50 +27,32 @@ use Webmozart\Assert\Assert;
 
 /**
  * The requests the graphs of one host are drawn from (Monitoring > Performances > Graphs > host), as the page sends
- * them: every page of the metrics of the host, by its id or its exact name, then the series and the status bar of
- * each of its services. Each caller only gets the services and metrics they may see, hidden ones never, and a host
- * they may not see answers exactly as one that does not exist.
+ * them: every page of the metrics of the host, by its id or its name, then the series and the status bar of each of
+ * its services. Each caller only gets the services and metrics they may see, hidden ones never, and a host they may
+ * not see answers exactly as one that does not exist.
  *
- * On top of the shared fixtures, host A has a "secret" service whose only metric is hidden, and two virtual metrics
- * on its ping service, one of them hidden.
+ * On top of the shared fixtures: host A has a "secret" service whose only metric is hidden; host C and host D are
+ * named alike but for case and a trailing space, which the database ignores when comparing names; host E has an
+ * accented name.
  */
 final class HostGraphsApiTest extends PerformanceApiTestCase
 {
     private const STATUS_HISTORY = '/api/monitoring/performance/status_history';
+    private const HOST_C = 990106;
+    private const HOST_D = 990107;
+    private const HOST_E = 990108;
     private const SERVICE_SECRET = 990205;
     private const UNKNOWN_HOST_ID = 990199;
+    private const UNKNOWN_ID = 999999999;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->realTimeConnection->insert('index_data', [
-            'host_id' => self::HOST_A,
-            'host_name' => "perf-a-{$this->tag}",
-            'service_id' => self::SERVICE_SECRET,
-            'service_description' => 'secret',
-            'hidden' => '0',
-        ]);
-        $this->serviceIds['a-secret'] = (int) $this->realTimeConnection->lastInsertId();
-        $this->realTimeConnection->insert('metrics', [
-            'index_id' => $this->serviceIds['a-secret'],
-            'metric_name' => 'token',
-            'unit_name' => '',
-            'hidden' => '1',
-        ]);
-        $this->metricIds['a-secret-token'] = (int) $this->realTimeConnection->lastInsertId();
-
-        foreach (['0' => 'rta_avg', '1' => 'rta_hidden'] as $hidden => $name) {
-            $this->connection->insert('virtual_metrics', [
-                'index_id' => $this->serviceIds['a-ping'],
-                'vmetric_name' => $name,
-                'def_type' => '0',
-                'rpn_function' => 'rta,2,/',
-                'unit_name' => 'ms',
-                'hidden' => (string) $hidden,
-                'vmetric_activate' => '1',
-            ]);
-        }
+        $this->seedService('a-secret', self::HOST_A, "perf-a-{$this->tag}", self::SERVICE_SECRET, 'secret', ['token' => '1']);
+        $this->seedService('c-ping', self::HOST_C, "perf-c-{$this->tag}", self::SERVICE_PING, 'ping', ['rta' => '0']);
+        $this->seedService('d-ping', self::HOST_D, mb_strtoupper("perf-c-{$this->tag}") . ' ', self::SERVICE_PING, 'ping', ['rta' => '0']);
+        $this->seedService('e-ping', self::HOST_E, "hôte-{$this->tag}", self::SERVICE_PING, 'ping', ['rta' => '0']);
     }
 
     public function testAnAdminGetsOneGraphPerServiceOfTheHostWithoutHiddenMetrics(): void
@@ -82,12 +64,14 @@ final class HostGraphsApiTest extends PerformanceApiTestCase
             [self::HOST_A, $this->serviceIds['a-ping'], 'ping', 'rta'],
         ];
 
-        // the secret service has no metric left: it has no graph; nor do the hidden ping metric and virtual metrics
+        // neither the hidden metric of ping nor the secret service, whose only metric is hidden, is listed
         self::assertSame($expected, $this->graphsOf(['host_id' => ['in' => [self::HOST_A]]]));
         self::assertSame($expected, $this->graphsOf(['resource' => ['in' => ["perf-a-{$this->tag}"]]]));
+        self::assertSame(3, $this->listingOf(['host_id' => ['in' => [self::HOST_A]]])['totalItems']);
 
-        // a hidden service draws nothing, as an unknown host
+        // a service hidden from graphs draws nothing, by the id of its host or by its name
         self::assertSame([], $this->graphsOf(['host_id' => ['in' => [self::HOST_HIDDEN]]]));
+        self::assertSame([], $this->graphsOf(['resource' => ['in' => ["perf-hidden-{$this->tag}"]]]));
     }
 
     public function testTheMetricsOfAHostAreListedPageByPageWithTheTotalOfAllPages(): void
@@ -109,12 +93,16 @@ final class HostGraphsApiTest extends PerformanceApiTestCase
     }
 
     /**
-     * The user is granted ping on host A, not disk: host A shows the graph of ping only, by its id as by its name, and
-     * neither the series nor the status bar of disk can be drawn.
+     * The user is granted ping and secret on host A, not disk, and ping on the hidden host: host A shows the graph of
+     * ping only, by its id as by its name, with a total that counts nothing else; the series and the status bar of
+     * the others cannot be drawn.
      */
     public function testARestrictedUserGetsOnlyTheGraphsOfTheServicesTheyMaySee(): void
     {
-        $this->loginAsUser(withGraphsMenu: true, grantedPairs: [[self::HOST_A, self::SERVICE_PING], [self::HOST_A, self::SERVICE_SECRET]]);
+        $this->loginAsUser(
+            withGraphsMenu: true,
+            grantedPairs: [[self::HOST_A, self::SERVICE_PING], [self::HOST_A, self::SERVICE_SECRET], [self::HOST_HIDDEN, self::SERVICE_PING]],
+        );
         $expected = [
             [self::HOST_A, $this->serviceIds['a-ping'], 'ping', 'pl'],
             [self::HOST_A, $this->serviceIds['a-ping'], 'ping', 'rta'],
@@ -122,24 +110,34 @@ final class HostGraphsApiTest extends PerformanceApiTestCase
 
         self::assertSame($expected, $this->graphsOf(['host_id' => ['in' => [self::HOST_A]]]));
         self::assertSame($expected, $this->graphsOf(['resource' => ['in' => ["perf-a-{$this->tag}"]]]));
+        self::assertSame(2, $this->listingOf(['host_id' => ['in' => [self::HOST_A]]])['totalItems']);
+        self::assertSame(2, $this->listingOf(['resource' => ['in' => ["perf-a-{$this->tag}"]]])['totalItems']);
 
-        $this->request('GET', self::DATA, ['query' => $this->dataQuery([$this->metricIds['a-ping-rta'], $this->metricIds['a-ping-pl']])]);
+        // granted, hidden from graphs all the same
+        $empty = ['member' => [], 'totalItems' => 0];
+        self::assertSame($empty, $this->listingOf(['host_id' => ['in' => [self::HOST_HIDDEN]]]));
+        self::assertSame($empty, $this->listingOf(['resource' => ['in' => ["perf-hidden-{$this->tag}"]]]));
+
+        $this->request('GET', self::DATA, ['query' => $this->dataQuery($this->metricIds['a-ping-rta'])]);
         self::assertResponseIsSuccessful();
         $this->request('GET', self::STATUS_HISTORY, ['query' => $this->statusQuery($this->serviceIds['a-ping'])]);
         self::assertResponseIsSuccessful();
 
-        // granted, the secret service still has no metric to draw
-        $this->request('GET', self::DATA, ['query' => $this->dataQuery([$this->metricIds['a-secret-token']])]);
-        self::assertResponseStatusCodeSame(422);
-        $this->request('GET', self::DATA, ['query' => $this->dataQuery([$this->metricIds['a-disk-used']])]);
-        self::assertResponseStatusCodeSame(422);
-        $this->request('GET', self::STATUS_HISTORY, ['query' => $this->statusQuery($this->serviceIds['a-disk'])]);
-        self::assertResponseStatusCodeSame(422);
+        foreach (['a-ping-secret', 'a-secret-token', 'a-disk-used', 'hidden-rta'] as $metric) {
+            $this->request('GET', self::DATA, ['query' => $this->dataQuery($this->metricIds[$metric])]);
+            self::assertResponseStatusCodeSame(422, $metric);
+        }
+        // secret and the hidden service are granted, but have no metric to graph: no status bar either
+        foreach (['a-secret', 'a-disk', 'hidden'] as $service) {
+            $this->request('GET', self::STATUS_HISTORY, ['query' => $this->statusQuery($this->serviceIds[$service])]);
+            self::assertResponseStatusCodeSame(422, $service);
+        }
     }
 
     /**
-     * Host B is only granted through a row for the host alone, which grants none of its services: by its id or by its
-     * name, it answers exactly as a host that does not exist, telling nothing of its existence.
+     * Host B is only granted through a row for the host alone, which grants none of its services; host C has no row
+     * at all. By id or by name, each answers exactly as a host that does not exist, and its series and status bars as
+     * ones that do not exist: nothing tells that it exists.
      */
     public function testAHostTheUserMayNotSeeAnswersExactlyAsAnUnknownOne(): void
     {
@@ -147,10 +145,118 @@ final class HostGraphsApiTest extends PerformanceApiTestCase
 
         $unknown = $this->listingOf(['host_id' => ['in' => [self::UNKNOWN_HOST_ID]]]);
         self::assertSame(['member' => [], 'totalItems' => 0], $unknown);
-
-        self::assertSame($unknown, $this->listingOf(['host_id' => ['in' => [self::HOST_B]]]));
-        self::assertSame($unknown, $this->listingOf(['resource' => ['in' => ["perf-b-{$this->tag}"]]]));
         self::assertSame($unknown, $this->listingOf(['resource' => ['in' => ["unknown-{$this->tag}"]]]));
+
+        foreach ([[self::HOST_B, "perf-b-{$this->tag}"], [self::HOST_C, "perf-c-{$this->tag}"]] as [$hostId, $hostName]) {
+            self::assertSame($unknown, $this->listingOf(['host_id' => ['in' => [$hostId]]]), (string) $hostId);
+            self::assertSame($unknown, $this->listingOf(['resource' => ['in' => [$hostName]]]), $hostName);
+        }
+
+        $unknownSeries = $this->refusal(self::DATA, $this->dataQuery(self::UNKNOWN_ID), self::UNKNOWN_ID);
+        $unknownStatus = $this->refusal(self::STATUS_HISTORY, $this->statusQuery(self::UNKNOWN_ID), self::UNKNOWN_ID);
+        foreach (['b-ping-rta', 'c-ping-rta'] as $metric) {
+            $metricId = $this->metricIds[$metric];
+            self::assertSame($unknownSeries, $this->refusal(self::DATA, $this->dataQuery($metricId), $metricId), $metric);
+        }
+        foreach (['b-ping', 'c-ping'] as $service) {
+            $serviceId = $this->serviceIds[$service];
+            self::assertSame($unknownStatus, $this->refusal(self::STATUS_HISTORY, $this->statusQuery($serviceId), $serviceId), $service);
+        }
+    }
+
+    /**
+     * A user in no access group has no menu right: every request is refused alike, whatever the host.
+     */
+    public function testAUserInNoAccessGroupIsRefusedAlikeWhateverTheHost(): void
+    {
+        $username = bin2hex(random_bytes(8));
+        self::createApiUser($this->connection, $username, admin: false);
+        $this->login($username);
+
+        $filters = [
+            ['host_id' => ['in' => [self::HOST_A]]],
+            ['host_id' => ['in' => [self::UNKNOWN_HOST_ID]]],
+            ['resource' => ['in' => ["perf-a-{$this->tag}"]]],
+            ['resource' => ['in' => ["unknown-{$this->tag}"]]],
+        ];
+        $refusals = [];
+        foreach ($filters as $filter) {
+            $response = $this->request('GET', self::METRICS, ['query' => $filter + ['page' => 1, 'itemsPerPage' => 100]]);
+            self::assertResponseStatusCodeSame(403);
+            $refusals[] = $response->toArray(false);
+        }
+
+        self::assertCount(1, array_unique(array_map(serialize(...), $refusals)));
+    }
+
+    /**
+     * Names are compared as the database collation does: wildcards are taken literally, while case, accents and
+     * trailing spaces are ignored. Two hosts may therefore answer to one name: the page then asks for the host id.
+     */
+    public function testHostNamesAreComparedAsTheDatabaseDoes(): void
+    {
+        $this->login();
+
+        self::assertSame([], $this->hostsNamed('perf-a-%'));
+        self::assertSame([], $this->hostsNamed(str_replace('-', '_', "perf-a-{$this->tag}")));
+        self::assertSame([self::HOST_A], $this->hostsNamed(mb_strtoupper("perf-a-{$this->tag}")));
+        self::assertSame([self::HOST_A], $this->hostsNamed("perf-a-{$this->tag}  "));
+        self::assertSame([self::HOST_E], $this->hostsNamed("hote-{$this->tag}"));
+        self::assertSame([self::HOST_C, self::HOST_D], $this->hostsNamed("perf-c-{$this->tag}"));
+    }
+
+    /**
+     * As in the picker: the host meta services are attached to shows the meta services the user may see, while
+     * business activities are never graphs.
+     */
+    public function testTheMetaServicesHostIsShownAndBusinessActivitiesAreNot(): void
+    {
+        $this->login();
+
+        self::assertContains(
+            $this->metricIds['meta-value'],
+            array_column($this->members(self::METRICS, ['resource' => ['in' => ['_Module_Meta']], 'page' => 1, 'itemsPerPage' => 100]), 'id'),
+        );
+        self::assertSame([], $this->graphsOf(['resource' => ['in' => ['_Module_BAM_1']]]));
+        self::assertSame([], $this->graphsOf(['host_id' => ['in' => [self::HOST_BAM]]]));
+    }
+
+    /**
+     * @param array<string, string> $metrics metric names, each with its hidden flag
+     */
+    private function seedService(string $key, int $hostId, string $hostName, int $serviceId, string $description, array $metrics): void
+    {
+        $this->realTimeConnection->insert('index_data', [
+            'host_id' => $hostId,
+            'host_name' => $hostName,
+            'service_id' => $serviceId,
+            'service_description' => $description,
+            'hidden' => '0',
+        ]);
+        $this->serviceIds[$key] = (int) $this->realTimeConnection->lastInsertId();
+
+        foreach ($metrics as $name => $hidden) {
+            $this->realTimeConnection->insert('metrics', [
+                'index_id' => $this->serviceIds[$key],
+                'metric_name' => $name,
+                'unit_name' => '',
+                'hidden' => $hidden,
+            ]);
+            $this->metricIds["{$key}-{$name}"] = (int) $this->realTimeConnection->lastInsertId();
+        }
+    }
+
+    /**
+     * The ids of the hosts whose metrics a name finds, in the order of the API.
+     *
+     * @return list<mixed>
+     */
+    private function hostsNamed(string $name): array
+    {
+        return array_values(array_unique(array_column(
+            $this->members(self::METRICS, ['resource' => ['in' => [$name]], 'page' => 1, 'itemsPerPage' => 100]),
+            'host_id',
+        )));
     }
 
     /**
@@ -188,13 +294,32 @@ final class HostGraphsApiTest extends PerformanceApiTestCase
     }
 
     /**
-     * @param list<int> $metricIds
+     * The body of a refused request, the id it names replaced so that refusals of different ids can be compared.
      *
+     * @param array<string, mixed> $query
+     *
+     * @return array<mixed>
+     */
+    private function refusal(string $endpoint, array $query, int $id): array
+    {
+        $response = $this->request('GET', $endpoint, ['query' => $query]);
+        self::assertResponseStatusCodeSame(422);
+        $body = $response->toArray(false);
+        array_walk_recursive($body, static function (mixed &$value) use ($id): void {
+            if (is_string($value)) {
+                $value = str_replace((string) $id, 'ID', $value);
+            }
+        });
+
+        return $body;
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    private function dataQuery(array $metricIds): array
+    private function dataQuery(int $metricId): array
     {
-        return ['metric_id' => $metricIds, 'start' => self::START, 'end' => self::END];
+        return ['metric_id' => [$metricId], 'start' => self::START, 'end' => self::END];
     }
 
     /**
