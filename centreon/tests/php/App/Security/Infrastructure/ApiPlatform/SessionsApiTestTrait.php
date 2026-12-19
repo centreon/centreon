@@ -23,6 +23,10 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Infrastructure\ApiPlatform;
 
+use Monolog\Handler\TestHandler;
+use Monolog\Level;
+use Monolog\Logger;
+use Monolog\LogRecord;
 use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Tests\App\Security\Infrastructure\WebSessionFixtures;
@@ -83,6 +87,31 @@ trait SessionsApiTestTrait
                 'access_right' => $accessRight,
             ]);
         }
+    }
+
+    /**
+     * Records what the authentication channel logs: call it before the first request of the test, as the client
+     * reboots the kernel before the next ones.
+     */
+    private function captureAuthenticationLog(): TestHandler
+    {
+        $logger = self::getContainer()->get('monolog.logger.authentication');
+        \assert($logger instanceof Logger);
+        $handler = new TestHandler();
+        $logger->pushHandler($handler);
+
+        return $handler;
+    }
+
+    /**
+     * @return list<array<string, mixed>> the context of every notice
+     */
+    private function notices(TestHandler $handler): array
+    {
+        return array_values(array_map(
+            static fn (LogRecord $record): array => $record->context,
+            array_filter($handler->getRecords(), static fn (LogRecord $record): bool => $record->level === Level::Notice),
+        ));
     }
 
     private function closeSessionsUrl(int $contactId): string

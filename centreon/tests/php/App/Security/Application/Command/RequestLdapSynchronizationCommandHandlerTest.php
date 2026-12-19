@@ -64,7 +64,7 @@ final class RequestLdapSynchronizationCommandHandlerTest extends TestCase
         $this->sessions->add(SessionFixtures::session(10, $user));
         $this->sessions->add(SessionFixtures::session(11, SessionFixtures::user(2, isLdap: true)));
 
-        ($this->handler)(new RequestLdapSynchronizationCommand(new UserId(1)));
+        self::assertSame(1, ($this->handler)(new RequestLdapSynchronizationCommand(new UserId(1))));
 
         self::assertSame(
             ['require LDAP synchronization of 1', 'delete the sessions of 1'],

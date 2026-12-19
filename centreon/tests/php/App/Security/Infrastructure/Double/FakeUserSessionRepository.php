@@ -47,12 +47,15 @@ final class FakeUserSessionRepository implements UserSessionRepository
         return new Collection($this->sessions, UserSession::class);
     }
 
-    public function deleteByUser(UserId $userId): void
+    public function deleteByUser(UserId $userId): int
     {
+        $count = count($this->sessions);
         $this->sessions = array_values(array_filter(
             $this->sessions,
             static fn (UserSession $session): bool => $session->user->id->value !== $userId->value,
         ));
         $this->journal?->record("delete the sessions of {$userId->value}");
+
+        return $count - count($this->sessions);
     }
 }

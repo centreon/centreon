@@ -87,7 +87,7 @@ final readonly class DbalUserSessionRepository extends DbalRepository implements
         );
     }
 
-    public function deleteByUser(UserId $userId): void
+    public function deleteByUser(UserId $userId): int
     {
         $parameters = ['userId' => $userId->value];
 
@@ -117,6 +117,6 @@ final readonly class DbalUserSessionRepository extends DbalRepository implements
             $parameters,
         );
         // the legacy pages and the legacy API look the session up here
-        $this->connection->executeStatement('DELETE FROM `session` WHERE `user_id` = :userId', $parameters);
+        return (int) $this->connection->executeStatement('DELETE FROM `session` WHERE `user_id` = :userId', $parameters);
     }
 }

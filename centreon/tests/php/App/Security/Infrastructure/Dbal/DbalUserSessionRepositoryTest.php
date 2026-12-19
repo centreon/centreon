@@ -153,7 +153,7 @@ final class DbalUserSessionRepositoryTest extends KernelTestCase
         $otherId = $this->createContact('bystander');
         $otherSessionId = $this->createWebSession($otherId);
 
-        $this->repository->deleteByUser(new UserId($userId));
+        self::assertSame(2, $this->repository->deleteByUser(new UserId($userId)));
 
         self::assertSame(0, $this->sessionCount($userId));
         foreach ([$sessionId, $refreshedSessionId] as $deletedSessionId) {

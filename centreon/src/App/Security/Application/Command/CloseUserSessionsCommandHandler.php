@@ -43,13 +43,15 @@ final readonly class CloseUserSessionsCommandHandler
 
     /**
      * @throws SessionUserNotFoundException
+     *
+     * @return int the number of sessions ended
      */
-    public function __invoke(CloseUserSessionsCommand $command): void
+    public function __invoke(CloseUserSessionsCommand $command): int
     {
         if (! $this->users->find($command->userId) instanceof SessionUser) {
             throw new SessionUserNotFoundException($command->userId);
         }
 
-        $this->sessions->deleteByUser($command->userId);
+        return $this->sessions->deleteByUser($command->userId);
     }
 }

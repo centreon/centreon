@@ -46,8 +46,10 @@ final readonly class RequestLdapSynchronizationCommandHandler
      * @throws LdapAuthenticationDisabledException
      * @throws SessionUserNotFoundException
      * @throws NotAnLdapUserException
+     *
+     * @return int the number of sessions ended
      */
-    public function __invoke(RequestLdapSynchronizationCommand $command): void
+    public function __invoke(RequestLdapSynchronizationCommand $command): int
     {
         // without LDAP authentication, nobody logs in through the directory: there is nothing to synchronize
         if (! $this->ldapSettings->isAuthenticationEnabled()) {
@@ -65,6 +67,6 @@ final readonly class RequestLdapSynchronizationCommandHandler
 
         $this->users->requireLdapSynchronization($command->userId);
         // the data is read at login only: the user logs in again to get it
-        $this->sessions->deleteByUser($command->userId);
+        return $this->sessions->deleteByUser($command->userId);
     }
 }

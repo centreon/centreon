@@ -60,6 +60,24 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
         self::assertSame(1, $this->sessionCount($otherId));
     }
 
+    public function testItLogsTheRequestWithIdsOnly(): void
+    {
+        $adminId = $this->createContact('logging-admin', admin: true);
+        $adminSession = $this->createWebSession($adminId);
+        $ldapId = $this->createContact('logged-ldap-user', authType: 'ldap');
+        $this->createWebSession($ldapId);
+        $log = $this->captureAuthenticationLog();
+
+        $this->requestAs($adminSession, 'POST', $this->ldapSynchronizationUrl($ldapId));
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame(
+            [['actor_id' => $adminId, 'user_id' => $ldapId, 'ended_sessions' => 1]],
+            $this->notices($log),
+        );
+        self::assertStringNotContainsString('logged-ldap-user', json_encode($log->getRecords(), \JSON_THROW_ON_ERROR));
+    }
+
     public function testAnAdministratorCannotRequestTheirOwnSynchronization(): void
     {
         $adminId = $this->createContact('ldap-self-admin', admin: true, authType: 'ldap');

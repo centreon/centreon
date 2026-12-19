@@ -32,8 +32,11 @@ use App\Security\Domain\Exception\SessionUserNotFoundException;
 use App\Security\Domain\Model\Session\SessionUser;
 use App\Security\Domain\Repository\SessionUserRepository;
 use App\Security\Domain\Security\SessionActionEnum;
+use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Application\Command\CommandBus;
+use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
 /**
@@ -47,6 +50,9 @@ final readonly class RequestLdapSynchronizationProcessor implements ProcessorInt
         private CommandBus $commandBus,
         private SessionUserRepository $users,
         private Security $security,
+        // kept in production (access.log), with the logins and logouts
+        #[Autowire(service: 'monolog.logger.authentication')]
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -70,6 +76,16 @@ final readonly class RequestLdapSynchronizationProcessor implements ProcessorInt
             throw new AccessDeniedException('You are not allowed to request an LDAP synchronization of this user');
         }
 
-        $this->commandBus->execute(new RequestLdapSynchronizationCommand($userId));
+        $endedSessions = $this->commandBus->execute(new RequestLdapSynchronizationCommand($userId));
+        Assert::integer($endedSessions);
+
+        $actor = $this->security->getUser();
+        Assert::isInstanceOf($actor, CredentialUser::class);
+        // ids only: no name reaches the logs
+        $this->logger->notice('The LDAP synchronization of a user was requested: their sessions ended', [
+            'actor_id' => $actor->credential->userId->value,
+            'user_id' => $userId->value,
+            'ended_sessions' => $endedSessions,
+        ]);
     }
 }

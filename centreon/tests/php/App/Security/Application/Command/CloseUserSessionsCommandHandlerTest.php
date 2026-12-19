@@ -59,7 +59,7 @@ final class CloseUserSessionsCommandHandlerTest extends TestCase
         $this->sessions->add(SessionFixtures::session(11, $other));
         $this->sessions->add(SessionFixtures::session(12, $user));
 
-        ($this->handler)(new CloseUserSessionsCommand(new UserId(1)));
+        self::assertSame(2, ($this->handler)(new CloseUserSessionsCommand(new UserId(1))));
 
         self::assertSame([11], array_map(static fn (UserSession $session): int => $session->id, $this->sessions->sessions));
     }
@@ -68,7 +68,7 @@ final class CloseUserSessionsCommandHandlerTest extends TestCase
     {
         $this->users->add(SessionFixtures::user(1));
 
-        ($this->handler)(new CloseUserSessionsCommand(new UserId(1)));
+        self::assertSame(0, ($this->handler)(new CloseUserSessionsCommand(new UserId(1))));
 
         self::assertSame([], $this->sessions->sessions);
     }

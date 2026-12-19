@@ -38,6 +38,8 @@ interface UserSessionRepository
 
     /**
      * Ends every session of the user: none of them authenticates a request any more.
+     *
+     * @return int the number of sessions ended
      */
-    public function deleteByUser(UserId $userId): void;
+    public function deleteByUser(UserId $userId): int;
 }
