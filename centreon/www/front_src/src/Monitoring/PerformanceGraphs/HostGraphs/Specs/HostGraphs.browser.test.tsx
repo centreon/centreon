@@ -71,6 +71,7 @@ import {
 } from '../../translatedLabels';
 import { objectUrlLifetime } from '../downloadFile';
 import { maxHostGraphMetrics } from '../models';
+import { preloadMargin } from '../useIsInView';
 import initialize, {
   homonymHostId,
   loginPageResponse,
@@ -414,11 +415,11 @@ describe('Host graphs', () => {
         manyServices.find(({ name }) =>
           card.textContent?.startsWith(name)
         ) as Service;
-      // the cards in view, and those within the preload margin (400px) below it
+      // the cards in view, and those within the preload margin below it
       const nearView = graphCards().filter(
         (card) =>
           card.getBoundingClientRect().top <
-          container.getBoundingClientRect().bottom + 400
+          container.getBoundingClientRect().bottom + parseInt(preloadMargin, 10)
       );
       const belowView = graphCards().filter(
         (card) =>

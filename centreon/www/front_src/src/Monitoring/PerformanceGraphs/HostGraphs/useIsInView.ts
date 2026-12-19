@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 /** How far below and above the visible area a graph starts loading, so that scrolling finds it drawn. */
-const preloadMargin = '400px 0px';
+export const preloadMargin = '400px 0px';
 
 /**
  * Whether the element is in, or near, the visible area of its scroll container. The container is the observer's root
