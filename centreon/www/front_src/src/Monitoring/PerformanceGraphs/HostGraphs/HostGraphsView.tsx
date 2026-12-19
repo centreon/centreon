@@ -1,6 +1,6 @@
 import { Alert } from '@mui/material';
 
-import { useAtom, useAtomValue } from 'jotai';
+import { useAtomValue, useSetAtom } from 'jotai';
 import {
   type ReactElement,
   useCallback,
@@ -49,7 +49,7 @@ const HostGraphsView = ({
   period
 }: Props): ReactElement => {
   const { t } = useTranslation();
-  const [, setPeriod] = useAtom(periodAtom);
+  const setPeriod = useSetAtom(periodAtom);
   const columns = useAtomValue(hostGraphsColumnsAtom);
   const [zoom, setZoom] = useState<Zoom | null>(null);
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
