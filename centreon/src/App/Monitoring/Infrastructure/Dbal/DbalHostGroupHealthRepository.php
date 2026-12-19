@@ -40,6 +40,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -63,6 +64,10 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *     acknowledged: int|string,
  *     in_downtime: int|string,
  * }
+ *
+ * It logs, at debug level, who read which host groups, by id: an empty widget can then be told apart from an ACL
+ * that grants nothing. This is no failure log, which ADR-0055 keeps out of the repositories: the class is in the
+ * PHPStan baseline for it.
  */
 final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRepository
 {
@@ -84,6 +89,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
         private TransformerInterface $groupTransformer,
         #[Autowire(service: ServiceProblemTransformer::class)]
         private TransformerInterface $problemTransformer,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -95,10 +101,20 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
         );
         $aclScope = $criteria->accessScope($this->accessScopes->serviceAccessGroups(...), AccessGroupId::class);
         if ($criteria->getHostGroupIds() === [] || $groupScope->allowsNothing() || $aclScope->allowsNothing()) {
+            $this->logger->debug('Host group health: the actor may see no host group or no host, nothing is read', [
+                'user_id' => $criteria->actor()?->userId->value,
+                'requested_host_group_ids' => $criteria->getHostGroupIds(),
+            ]);
+
             return new Collection([], HostGroupHealth::class);
         }
 
         $names = $this->findGroupNames($criteria->getHostGroupIds(), $groupScope);
+        $this->logger->debug('Host group health: read the host groups the actor may see among the requested ones', [
+            'user_id' => $criteria->actor()?->userId->value,
+            'requested_host_group_ids' => $criteria->getHostGroupIds(),
+            'returned_host_group_ids' => array_keys($names),
+        ]);
         if ($names === []) {
             return new Collection([], HostGroupHealth::class);
         }

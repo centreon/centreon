@@ -13,6 +13,12 @@ parameters:
 			path: src/App/ActivityLogging/Domain/Aggregate/ActivityLog.php
 
 		-
+			message: '#^The class App\\Monitoring\\Infrastructure\\Dbal\\DbalHostGroupHealthRepository must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
+			identifier: logger.layer
+			count: 1
+			path: src/App/Monitoring/Infrastructure/Dbal/DbalHostGroupHealthRepository.php
+
+		-
 			message: '#^The class App\\MonitoringConfiguration\\Application\\Command\\CreateHostTemplateCommandHandler must not depend on a logger\: log from the Infrastructure layer, and let a repository failure propagate\.$#'
 			identifier: logger.layer
 			count: 1
