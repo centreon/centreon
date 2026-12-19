@@ -54,7 +54,11 @@ const selected = (id: number): PerformanceMetric => ({
 });
 
 const render = (
-  display = defaultDisplay
+  display = defaultDisplay,
+  props: Pick<
+    Parameters<typeof useDisplayedChartData>[0],
+    'onMissingMetrics' | 'reportsMissingMetrics'
+  > = {}
 ): {
   result: { current: ReturnType<typeof useDisplayedChartData> };
   store: ReturnType<typeof createStore>;
@@ -70,7 +74,8 @@ const render = (
         display,
         end: '2026-12-11T00:00:00.000Z',
         metricIds: [1, 2],
-        start: '2026-12-10T00:00:00.000Z'
+        start: '2026-12-10T00:00:00.000Z',
+        ...props
       }),
     { wrapper }
   );
@@ -126,5 +131,32 @@ describe('useDisplayedChartData', () => {
     expect(store.get(selectedMetricsAtom).map(({ id }) => id)).toEqual([1]);
     expect(showWarningMessage).toHaveBeenCalledTimes(1);
     expect(showWarningMessage).toHaveBeenCalledWith(labelMetricsRemoved);
+  });
+
+  it('hands the missing metrics of lines and bars, merged, to a chart that is not the selection, and leaves the selection alone', () => {
+    // each request is refused for the metrics it asked for
+    answer = (endpoint) => ({
+      error: {
+        message: `[metric_id] Metrics not found: ${[
+          ...decodeURIComponent(endpoint).matchAll(/metric_id\[\]=(\d+)/g)
+        ]
+          .map(([, id]) => id)
+          .join(', ')}.\n`,
+        statusCode: 422
+      }
+    });
+    const onMissingMetrics = jest.fn();
+
+    // metric 2 as bars: lines ask for 1, bars for 2
+    const { result, store } = render(
+      withSeriesStyle(defaultDisplay, 2, { type: 'bar' }),
+      { onMissingMetrics, reportsMissingMetrics: false }
+    );
+
+    expect(result.current.error).toBeUndefined();
+    expect(onMissingMetrics).toHaveBeenCalledTimes(1);
+    expect(onMissingMetrics).toHaveBeenCalledWith([1, 2]);
+    expect(store.get(selectedMetricsAtom).map(({ id }) => id)).toEqual([1, 2]);
+    expect(showWarningMessage).not.toHaveBeenCalled();
   });
 });

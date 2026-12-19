@@ -13,10 +13,16 @@ import {
   labelLastWeek,
   labelMetricsRemoved,
   labelShowThresholds,
-  labelStatus
+  labelStatus,
+  labelTrends
 } from '../translatedLabels';
 import initialize, { restoreLocation } from './initialize';
-import { hostName, listedServices, metricIdsOf } from './utils';
+import {
+  hostName,
+  interceptSeriesAndStatus,
+  listedServices,
+  metricIdsOf
+} from './utils';
 
 /** Long enough for a few charts to fetch, measure and draw. */
 const chartTimeout = { timeout: 10_000 };
@@ -146,6 +152,40 @@ describe('Performance graphs', () => {
     await waitFor(() => {
       expect(requestedSeries()).toContainEqual([user]);
     });
+  });
+
+  it('deselects a metric no longer available from the trends once, and says so once', async () => {
+    const [user, system] = metricIdsOf(listedServices[0]);
+    const { store } = initialize({
+      maxSnackbars: trendPeriodLabels.length,
+      search: linkTo('Cpu')
+    });
+    await waitForChartsDrawn(1);
+    // from now on, the API no longer serves system: each period of the trends is refused
+    interceptSeriesAndStatus({
+      missingMetricIds: [system],
+      services: listedServices
+    });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: labelAnalyzeTrends })
+    );
+
+    await waitFor(() => {
+      expect(store.get(selectedMetricsAtom).map(({ id }) => id)).toEqual([
+        user
+      ]);
+    });
+    // the four periods are drawn again without it
+    await waitFor(() => {
+      expect(
+        requestedSeries().filter((ids) => ids.join() === String(user)).length
+      ).toBeGreaterThanOrEqual(trendPeriodLabels.length);
+    }, chartTimeout);
+    expect(screen.getAllByText(labelMetricsRemoved)).toHaveLength(1);
+    expect(
+      screen.getByRole('heading', { name: new RegExp(`^${labelTrends}`) })
+    ).toBeVisible();
   });
 
   it('zooms into the range dragged over the chart', async () => {

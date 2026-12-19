@@ -28,6 +28,8 @@ import {
 } from './utils';
 
 interface Props {
+  /** How many snackbars show at once: more than one, to count the snackbars a test expects once. */
+  maxSnackbars?: number;
   missingMetricIds?: Array<number>;
   /** The query string of the link the page is opened with. */
   search?: string;
@@ -46,6 +48,7 @@ const listing = (
 ): Record<string, unknown> => ({ member, totalItems: member.length });
 
 const initialize = ({
+  maxSnackbars,
   missingMetricIds,
   search = '',
   timezone = 'UTC'
@@ -122,7 +125,7 @@ const initialize = ({
     ...render(
       <Provider store={store}>
         <QueryClientProvider client={queryClient}>
-          <SnackbarProvider>
+          <SnackbarProvider maxSnackbars={maxSnackbars}>
             <BrowserRouter>
               <div className="h-screen">
                 <PerformanceGraphsPage />

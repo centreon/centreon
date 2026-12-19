@@ -13,11 +13,12 @@ import { dataEndpoint, statusHistoryEndpoint } from '../../api/endpoints';
 import {
   displayAtom,
   hostGraphsShowThresholdsAtom,
-  periodAtom
+  periodAtom,
+  selectedMetricsAtom
 } from '../../atoms';
 import { defaultDisplay } from '../../Display/models';
 import { hostGraphsPath, performanceGraphsPath } from '../../deepLink';
-import { maxSelectedMetrics } from '../../models';
+import { maxSelectedMetrics, type PerformanceMetric } from '../../models';
 import {
   hostId,
   hostName,
@@ -50,6 +51,7 @@ import {
   labelLastWeek,
   labelLinkGraphNotFound,
   labelLinkPeriodIgnored,
+  labelMetricsRemoved,
   labelNoHostInLink,
   labelOneColumn,
   labelOpenTrendsOf,
@@ -400,6 +402,54 @@ describe('Host graphs', () => {
       await waitFor(() => {
         expect(plotOf(graphCard('Cpu'))).toBeVisible();
       }, chartTimeout);
+    });
+
+    it('leaves the selection of the explorer alone when a graph or its trends leave a metric out', async () => {
+      const cpu = listedServices[0];
+      const [user, system] = metricIdsOf(cpu);
+      const { store } = initialize({
+        missingMetricIds: [system],
+        search: `?host_id=${hostId}`
+      });
+      // what the explorer had selected, the metric left out here included
+      const selection: Array<PerformanceMetric> = [user, system].map(
+        (id, index) => ({
+          hostId,
+          hostName,
+          id,
+          name: cpu.metrics[index],
+          performanceServiceId: cpu.performanceServiceId,
+          serviceId: cpu.performanceServiceId + 1000,
+          serviceName: cpu.name,
+          unit: '%'
+        })
+      );
+      store.set(selectedMetricsAtom, selection);
+
+      const card = await screen.findByRole('article', { name: cpu.name });
+      await within(card).findByText(labelGraphMetricsLeftOut, {}, chartTimeout);
+      await userEvent.click(
+        within(card).getByRole('button', {
+          name: interpolate(labelOpenTrendsOf, { name: cpu.name })
+        })
+      );
+      await screen.findByRole('heading', { name: trendsTitleOf(cpu.name) });
+      // the graph, then each period of the trends, asked for both metrics, was refused, and asked for the other alone
+      const requestsOf = (ids: Array<number>): number =>
+        requestedSeries().filter((asked) => asked.join() === ids.join()).length;
+      await waitFor(() => {
+        expect(requestsOf([user, system])).toBeGreaterThanOrEqual(
+          1 + trendPeriodLabels.length
+        );
+      }, chartTimeout);
+      await waitFor(() => {
+        expect(requestsOf([user])).toBeGreaterThanOrEqual(
+          trendPeriodLabels.length
+        );
+      }, chartTimeout);
+
+      expect(store.get(selectedMetricsAtom)).toBe(selection);
+      expect(screen.queryByText(labelMetricsRemoved)).toBeNull();
     });
 
     it('says when no metric of a graph is left, without asking for an empty series', async () => {
