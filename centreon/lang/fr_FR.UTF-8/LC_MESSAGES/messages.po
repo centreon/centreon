@@ -3806,10 +3806,6 @@ msgid "Host groups not available to you: {{count}}"
 msgstr "Groupes d'hôtes qui ne vous sont pas accessibles : {{count}}"
 
 #: centreon/www/install/front_translate.php
-msgid "Host: {{status}}"
-msgstr "Hôte : {{status}}"
-
-#: centreon/www/install/front_translate.php
 msgid "Hosts: {{count}}"
 msgstr "Hôtes : {{count}}"
 
@@ -3846,12 +3842,20 @@ msgid "Services in problem"
 msgstr "Services en problème"
 
 #: centreon/www/install/front_translate.php
-msgid "Services in problem: {{count}} of {{total}}"
-msgstr "Services en problème : {{count}} sur {{total}}"
+msgid "{{count}} handled"
+msgstr "{{count}} pris en charge"
 
 #: centreon/www/install/front_translate.php
-msgid "Services: {{count}}"
-msgstr "Services : {{count}}"
+msgid "Acknowledged or in downtime"
+msgstr "Acquitté ou en maintenance"
+
+#: centreon/www/install/front_translate.php
+msgid "Click to open in Resources Status"
+msgstr "Cliquer pour ouvrir dans Statut des ressources"
+
+#: centreon/www/install/front_translate.php
+msgid "Services in problem: {{count}} of {{total}}"
+msgstr "Services en problème : {{count}} sur {{total}}"
 
 #: centreon/www/install/front_translate.php
 msgid "Show the {{count}} other hosts of {{name}} in Resources Status"
@@ -3872,10 +3876,6 @@ msgstr "Ce widget n'est pas disponible sur les pages publiques."
 #: centreon/www/install/front_translate.php
 msgid "{{name}}: {{severity}}"
 msgstr "{{name}} : {{severity}}"
-
-#: centreon/www/install/front_translate.php
-msgid "{{name}}: {{status}}"
-msgstr "{{name}} : {{status}}"
 
 msgid "{{status}} — {{unhandled}} unhandled out of {{total}}"
 msgstr "{{status}} — {{unhandled}} non traité(s) sur {{total}}"
@@ -20308,10 +20308,6 @@ msgstr "{{name}} ({{level}})"
 #: centreon/www/install/front_translate.php
 msgid "{{status}}: {{count}}"
 msgstr "{{status}} : {{count}}"
-
-#: centreon/www/install/front_translate.php
-msgid "{{status}}: {{count}} ({{handled}} acknowledged or in downtime)"
-msgstr "{{status}} : {{count}} (dont {{handled}} acquittés ou en maintenance)"
 
 #: centreon/www/install/front_translate.php
 msgid "{{total}} element(s) found"

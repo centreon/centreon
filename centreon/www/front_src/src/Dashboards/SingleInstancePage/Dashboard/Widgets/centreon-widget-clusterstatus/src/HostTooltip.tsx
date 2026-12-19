@@ -1,34 +1,32 @@
-import { Typography } from '@mui/material';
+import { Divider, Typography } from '@mui/material';
 
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { HostAppearance, HostHealth, ProblemCount } from './models';
-import { hostStatusLabels, severityLabels } from './statusLabels';
+import { getSquareClasses, hostStatusDotClasses } from './appearanceClasses';
+import HandledStateIcons from './HandledStateIcons';
+import type { HostAppearance, HostHealth } from './models';
+import ServiceBreakdown from './ServiceBreakdown';
+import ServiceProblemRow from './ServiceProblemRow';
+import { hostStatusLabels } from './statusLabels';
 import {
-  labelAcknowledged,
-  labelCritical,
-  labelHostStatus,
-  labelInDowntime,
   labelKnownProblem,
   labelMoreProblems,
-  labelOk,
-  labelPending,
-  labelServiceCount,
-  labelServiceProblem,
-  labelServicesInProblem,
-  labelStatusCount,
-  labelStatusCountWithHandled,
-  labelUnknown,
-  labelWarning
+  labelOpenInResourcesStatus,
+  labelServicesInProblem
 } from './translatedLabels';
 
 interface Props {
   appearance: HostAppearance;
   host: HostHealth;
+  isFromPreview?: boolean;
 }
 
-const HostTooltip = ({ host, appearance }: Props): ReactElement => {
+const HostTooltip = ({
+  host,
+  appearance,
+  isFromPreview
+}: Props): ReactElement => {
   const { t } = useTranslation();
 
   const { services, problems } = host;
@@ -40,99 +38,82 @@ const HostTooltip = ({ host, appearance }: Props): ReactElement => {
     services.unknown.handled +
     services.unknown.unhandled;
 
-  const formatProblemCount = (
-    status: string,
-    { handled, unhandled }: ProblemCount
-  ): string =>
-    handled > 0
-      ? t(labelStatusCountWithHandled, {
-          count: handled + unhandled,
-          handled,
-          status: t(status)
-        })
-      : t(labelStatusCount, { count: unhandled, status: t(status) });
-
-  const hostStates = [
-    t(hostStatusLabels[host.status]),
-    host.isAcknowledged ? t(labelAcknowledged) : null,
-    host.isInDowntime ? t(labelInDowntime) : null
-  ].filter(Boolean);
-
   return (
-    <div className="flex flex-col gap-1">
-      <Typography className="font-bold" variant="body2">
-        {host.name}
-      </Typography>
-      <Typography variant="caption">
-        {t(labelHostStatus, { status: hostStates.join(', ') })}
-      </Typography>
-      <Typography variant="caption">
-        {t(labelServiceCount, { count: services.total })}
-      </Typography>
-      <ul className="m-0 pl-4">
-        <li>
-          <Typography variant="caption">
-            {formatProblemCount(labelCritical, services.critical)}
+    <div className="flex w-64 flex-col">
+      <header className="flex items-center gap-2 px-3 py-2">
+        <span
+          aria-hidden
+          className={`size-3 shrink-0 rounded-sm border border-solid ${getSquareClasses(appearance)}`}
+        />
+        <Typography
+          className="min-w-0 flex-1 truncate font-bold"
+          variant="body2"
+        >
+          {host.name}
+        </Typography>
+        <HandledStateIcons
+          isAcknowledged={host.isAcknowledged}
+          isInDowntime={host.isInDowntime}
+        />
+        <span className="flex shrink-0 items-center gap-1 rounded-full bg-action-hover px-2 py-0.5">
+          <span
+            aria-hidden
+            className={`size-2 rounded-full ${hostStatusDotClasses[host.status]}`}
+          />
+          <Typography className="font-medium" variant="caption">
+            {t(hostStatusLabels[host.status])}
           </Typography>
-        </li>
-        <li>
-          <Typography variant="caption">
-            {formatProblemCount(labelWarning, services.warning)}
-          </Typography>
-        </li>
-        <li>
-          <Typography variant="caption">
-            {formatProblemCount(labelUnknown, services.unknown)}
-          </Typography>
-        </li>
-        <li>
-          <Typography variant="caption">
-            {t(labelStatusCount, {
-              count: services.pending,
-              status: t(labelPending)
-            })}
-          </Typography>
-        </li>
-        <li>
-          <Typography variant="caption">
-            {t(labelStatusCount, { count: services.ok, status: t(labelOk) })}
-          </Typography>
-        </li>
-      </ul>
-      {problems.length > 0 && (
-        <>
-          <Typography className="font-bold" variant="caption">
-            {t(labelServicesInProblem)}
-          </Typography>
-          <ul className="m-0 pl-4">
-            {problems.map((problem) => (
-              <li key={problem.name}>
-                <Typography variant="caption">
-                  {t(labelServiceProblem, {
-                    // React escapes the text: i18next must not escape it too
-                    interpolation: { escapeValue: false },
-                    name: problem.name,
-                    status: [
-                      t(severityLabels[problem.status]),
-                      problem.isAcknowledged ? t(labelAcknowledged) : null,
-                      problem.isInDowntime ? t(labelInDowntime) : null
-                    ]
-                      .filter(Boolean)
-                      .join(', ')
-                  })}
-                </Typography>
-              </li>
-            ))}
-          </ul>
-          {problemCount > problems.length && (
-            <Typography variant="caption">
-              {t(labelMoreProblems, { count: problemCount - problems.length })}
+        </span>
+      </header>
+      <Divider />
+      <div className="flex flex-col gap-3 px-3 py-2">
+        <ServiceBreakdown services={services} />
+        {problems.length > 0 && (
+          <section className="flex flex-col gap-1">
+            <Typography className="text-text-secondary" variant="overline">
+              {t(labelServicesInProblem)}
             </Typography>
-          )}
+            <ul
+              aria-label={t(labelServicesInProblem)}
+              className="m-0 flex list-none flex-col gap-0.5 p-0"
+            >
+              {problems.map((problem) => (
+                <ServiceProblemRow key={problem.name} problem={problem} />
+              ))}
+            </ul>
+            {problemCount > problems.length && (
+              <Typography className="text-text-secondary" variant="caption">
+                {t(labelMoreProblems, {
+                  count: problemCount - problems.length
+                })}
+              </Typography>
+            )}
+          </section>
+        )}
+      </div>
+      {(appearance.hasHandledProblem || !isFromPreview) && (
+        <>
+          <Divider />
+          <footer className="flex flex-col gap-0.5 px-3 py-1.5">
+            {appearance.hasHandledProblem && (
+              <Typography
+                className="flex items-center gap-1.5 text-text-secondary"
+                variant="caption"
+              >
+                <span
+                  aria-hidden
+                  className="size-2 shrink-0 rounded-full bg-text-secondary"
+                />
+                {t(labelKnownProblem)}
+              </Typography>
+            )}
+            {!isFromPreview && (
+              <Typography className="text-text-secondary" variant="caption">
+                {t(labelOpenInResourcesStatus)}
+              </Typography>
+            )}
+          </footer>
         </>
-      )}
-      {appearance.hasHandledProblem && (
-        <Typography variant="caption">{t(labelKnownProblem)}</Typography>
       )}
     </div>
   );

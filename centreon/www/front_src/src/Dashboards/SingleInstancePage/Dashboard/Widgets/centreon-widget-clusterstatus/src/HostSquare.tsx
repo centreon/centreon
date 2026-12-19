@@ -67,8 +67,20 @@ const HostSquare = ({
     >
       <Tooltip
         followCursor={false}
-        label={<HostTooltip appearance={appearance} host={host} />}
+        label={
+          <HostTooltip
+            appearance={appearance}
+            host={host}
+            isFromPreview={isFromPreview}
+          />
+        }
         position="top"
+        slotProps={{
+          tooltip: {
+            className:
+              'max-w-none rounded-md border border-divider border-solid bg-background-paper p-0 text-text-primary shadow-lg'
+          }
+        }}
       >
         {isFromPreview ? (
           <span aria-label={label} className={className} role="img">

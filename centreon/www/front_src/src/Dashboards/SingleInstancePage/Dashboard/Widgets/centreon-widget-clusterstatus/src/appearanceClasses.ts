@@ -1,4 +1,4 @@
-import type { ClusterState, Intensity, Severity } from './models';
+import type { ClusterState, HostStatus, Intensity, Severity } from './models';
 
 // The fill of a square by hue and intensity: the status colour of the theme,
 // at 40 %, 60 %, 80 % and 100 % opacity, so that both themes keep it. Written
@@ -65,3 +65,19 @@ export const clusterStateDotClasses: Record<ClusterState, string> = {
 // 20 px rather than 24 px once there are many hosts, to keep more in view.
 export const getSquareSize = (hostCount: number): string =>
   hostCount > 300 ? 'size-5' : 'size-6';
+
+// A plain dot of each hue, for the legends and lists of the tooltip.
+export const severityDotClasses: Record<Severity, string> = {
+  critical: 'bg-status-background-error',
+  ok: 'bg-status-background-success',
+  pending: 'bg-status-background-pending',
+  unknown: 'bg-stauts-background-unknown',
+  warning: 'bg-status-background-warning'
+};
+
+export const hostStatusDotClasses: Record<HostStatus, string> = {
+  down: 'bg-status-background-error',
+  pending: 'bg-status-background-pending',
+  unreachable: 'bg-stauts-background-unknown',
+  up: 'bg-status-background-success'
+};

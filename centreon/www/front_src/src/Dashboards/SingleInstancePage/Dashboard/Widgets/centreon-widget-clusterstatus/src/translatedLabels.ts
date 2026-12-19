@@ -14,14 +14,13 @@ export const labelInDowntime = 'In downtime';
 
 export const labelHostCount = 'Hosts: {{count}}';
 export const labelStatusCount = '{{status}}: {{count}}';
-export const labelStatusCountWithHandled =
-  '{{status}}: {{count}} ({{handled}} acknowledged or in downtime)';
 export const labelNotShownCount = 'Not shown: {{count}}';
 export const labelClusterState = 'Cluster state: {{state}}';
-export const labelHostStatus = 'Host: {{status}}';
-export const labelServiceCount = 'Services: {{count}}';
 export const labelServicesInProblem = 'Services in problem';
-export const labelServiceProblem = '{{name}}: {{status}}';
+export const labelServices = 'Services';
+export const labelHandledCount = '{{count}} handled';
+export const labelHandledHint = 'Acknowledged or in downtime';
+export const labelOpenInResourcesStatus = 'Click to open in Resources Status';
 export const labelMoreProblems = 'And {{count}} more';
 export const labelKnownProblem = 'Known problem: acknowledged or in downtime';
 export const labelHostSquare = '{{name}}: {{severity}}';

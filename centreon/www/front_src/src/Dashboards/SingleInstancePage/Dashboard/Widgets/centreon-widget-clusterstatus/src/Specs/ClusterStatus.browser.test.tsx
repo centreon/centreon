@@ -282,11 +282,23 @@ describe('Cluster status widget', () => {
 
       const tooltip = await screen.findByRole('tooltip');
       expect(within(tooltip).getByText('db-01')).toBeVisible();
-      expect(within(tooltip).getByText('Host: Up')).toBeVisible();
-      expect(within(tooltip).getByText('Services: 40')).toBeVisible();
-      expect(within(tooltip).getByText('Critical: 1')).toBeVisible();
-      expect(within(tooltip).getByText('OK: 39')).toBeVisible();
-      expect(within(tooltip).getByText('Disk /var: Critical')).toBeVisible();
+      expect(within(tooltip).getByText('Up')).toBeVisible();
+
+      const breakdown = within(tooltip).getByRole('list', { name: 'Services' });
+      const statuses = within(breakdown).getAllByRole('listitem');
+      expect(statuses).toHaveLength(2);
+      expect(statuses[0]).toHaveTextContent('Critical1');
+      expect(statuses[1]).toHaveTextContent('OK39');
+
+      const problems = within(tooltip).getByRole('list', {
+        name: 'Services in problem'
+      });
+      expect(within(problems).getByRole('listitem')).toHaveTextContent(
+        'Disk /varCritical'
+      );
+      expect(
+        within(tooltip).getByText('Click to open in Resources Status')
+      ).toBeVisible();
     });
 
     it('details the host in a tooltip on keyboard focus', async () => {
@@ -296,7 +308,8 @@ describe('Cluster status widget', () => {
       await userEvent.tab();
 
       const tooltip = await screen.findByRole('tooltip');
-      expect(within(tooltip).getByText('Host: Down')).toBeVisible();
+      expect(within(tooltip).getByText('web-01')).toBeVisible();
+      expect(within(tooltip).getByText('Down')).toBeVisible();
     });
 
     it('tells the handled problems apart in the tooltip', async () => {
@@ -305,11 +318,19 @@ describe('Cluster status widget', () => {
       await userEvent.hover(getSquare(await findCluster('Linux'), 'app-01'));
 
       const tooltip = await screen.findByRole('tooltip');
+      const breakdown = within(tooltip).getByRole('list', { name: 'Services' });
+      expect(within(breakdown).getAllByRole('listitem')[0]).toHaveTextContent(
+        'Critical11 handled'
+      );
+
+      const problems = within(tooltip).getByRole('list', {
+        name: 'Services in problem'
+      });
       expect(
-        within(tooltip).getByText('Critical: 1 (1 acknowledged or in downtime)')
+        within(problems).getByRole('img', { name: 'Acknowledged' })
       ).toBeVisible();
       expect(
-        within(tooltip).getByText('Memory: Critical, Acknowledged')
+        within(tooltip).getByText('Known problem: acknowledged or in downtime')
       ).toBeVisible();
     });
 
