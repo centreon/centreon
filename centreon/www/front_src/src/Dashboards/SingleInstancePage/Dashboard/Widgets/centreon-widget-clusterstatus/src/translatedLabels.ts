@@ -1,0 +1,41 @@
+export const labelHealthy = 'Healthy';
+export const labelDegraded = 'Degraded';
+export const labelCritical = 'Critical';
+export const labelWarning = 'Warning';
+export const labelUnknown = 'Unknown';
+export const labelPending = 'Pending';
+export const labelOk = 'OK';
+export const labelUp = 'Up';
+export const labelDown = 'Down';
+export const labelUnreachable = 'Unreachable';
+export const labelNoHost = 'No host';
+export const labelAcknowledged = 'Acknowledged';
+export const labelInDowntime = 'In downtime';
+
+export const labelHostCount = 'Hosts: {{count}}';
+export const labelStatusCount = '{{status}}: {{count}}';
+export const labelStatusCountWithHandled =
+  '{{status}}: {{count}} ({{handled}} acknowledged or in downtime)';
+export const labelNotShownCount = 'Not shown: {{count}}';
+export const labelClusterState = 'Cluster state: {{state}}';
+export const labelHostStatus = 'Host: {{status}}';
+export const labelServiceCount = 'Services: {{count}}';
+export const labelServicesInProblem = 'Services in problem';
+export const labelServiceProblem = '{{name}}: {{status}}';
+export const labelMoreProblems = 'And {{count}} more';
+export const labelKnownProblem = 'Known problem: acknowledged or in downtime';
+export const labelHostSquare = '{{name}}: {{severity}}';
+export const labelAffectedServices =
+  'Services in problem: {{count}} of {{total}}';
+export const labelShowOtherHosts =
+  'Show the {{count}} other hosts of {{name}} in Resources Status';
+export const labelNoHostToDisplay = 'No host to display';
+export const labelNoHostGroupAvailable =
+  'None of the selected host groups is available: they no longer exist, or you are not allowed to see them.';
+export const labelUnavailableHostGroups =
+  'Host groups not available to you: {{count}}';
+export const labelTooManyHostGroups =
+  'Only the first {{count}} selected host groups are displayed.';
+export const labelClusterStatusError = 'The cluster status cannot be loaded.';
+export const labelNotAvailableOnPublicPage =
+  'This widget is not available on public pages.';

@@ -1,0 +1,129 @@
+import type { HostGroupHealth } from '../models';
+
+interface ServiceCountsResponse {
+  critical: { handled: number; unhandled: number };
+  ok: number;
+  pending: number;
+  total: number;
+  unknown: { handled: number; unhandled: number };
+  warning: { handled: number; unhandled: number };
+}
+
+const none = { handled: 0, unhandled: 0 };
+
+const services = (
+  counts: Partial<Omit<ServiceCountsResponse, 'total'>>
+): ServiceCountsResponse => {
+  const all = {
+    critical: none,
+    ok: 0,
+    pending: 0,
+    unknown: none,
+    warning: none,
+    ...counts
+  };
+
+  return {
+    ...all,
+    total:
+      all.ok +
+      all.pending +
+      [all.critical, all.warning, all.unknown].reduce(
+        (total, { handled, unhandled }) => total + handled + unhandled,
+        0
+      )
+  };
+};
+
+// Linux: web-01 down, db-01 with 1 critical service out of 40, app-01 with a
+// critical acknowledged, web-02 ok; two more hosts the limit left out.
+export const linuxGroup = {
+  '@id': '/api/monitoring/host_groups/3/health',
+  '@type': 'HostGroupHealth',
+  hosts: [
+    {
+      id: 11,
+      is_acknowledged: false,
+      is_in_downtime: false,
+      name: 'web-01',
+      problems: [],
+      services: services({ ok: 10 }),
+      status: 'down'
+    },
+    {
+      id: 12,
+      is_acknowledged: false,
+      is_in_downtime: false,
+      name: 'db-01',
+      problems: [
+        {
+          is_acknowledged: false,
+          is_in_downtime: false,
+          name: 'Disk /var',
+          status: 'critical'
+        }
+      ],
+      services: services({ critical: { handled: 0, unhandled: 1 }, ok: 39 }),
+      status: 'up'
+    },
+    {
+      id: 13,
+      is_acknowledged: false,
+      is_in_downtime: false,
+      name: 'app-01',
+      problems: [
+        {
+          is_acknowledged: true,
+          is_in_downtime: false,
+          name: 'Memory',
+          status: 'critical'
+        }
+      ],
+      services: services({ critical: { handled: 1, unhandled: 0 }, ok: 3 }),
+      status: 'up'
+    },
+    {
+      id: 14,
+      is_acknowledged: false,
+      is_in_downtime: false,
+      name: 'web-02',
+      problems: [],
+      services: services({ ok: 5 }),
+      status: 'up'
+    }
+  ],
+  id: 3,
+  name: 'Linux',
+  total_hosts: 6
+};
+
+export const emptyGroup = {
+  '@id': '/api/monitoring/host_groups/5/health',
+  '@type': 'HostGroupHealth',
+  hosts: [],
+  id: 5,
+  name: 'Empty',
+  total_hosts: 0
+};
+
+export const healthResponse = (
+  member: Array<unknown> = [emptyGroup, linuxGroup]
+): Record<string, unknown> => ({
+  '@context': '/api/contexts/HostGroupHealth',
+  '@id': '/api/monitoring/host_groups/health',
+  '@type': 'Collection',
+  member,
+  totalItems: member.length
+});
+
+export const selectedHostGroups = (
+  groups: Array<Pick<HostGroupHealth, 'id' | 'name'>>
+): Array<{
+  resourceType: string;
+  resources: Array<{ id: number; name: string }>;
+}> => [
+  {
+    resources: groups.map(({ id, name }) => ({ id, name })),
+    resourceType: 'host-group'
+  }
+];
