@@ -9,7 +9,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 
-import { dataEndpoint } from '../../api/endpoints';
+import { dataEndpoint, statusHistoryEndpoint } from '../../api/endpoints';
 import {
   displayAtom,
   hostGraphsShowThresholdsAtom,
@@ -448,6 +448,51 @@ describe('Host graphs', () => {
         screen.getAllByText(statusFailureMessage, { exact: false })
       ).toHaveLength(1);
     });
+
+    it.each([
+      [
+        'an expired session',
+        'Invalid session',
+        () =>
+          HttpResponse.json(
+            { code: 401, message: 'Invalid session' },
+            { status: 401 }
+          )
+      ],
+      ['a network failure', 'Failed to fetch', () => HttpResponse.error()]
+    ])(
+      'says in place of each chart and status bar that %s stopped them, and shows no snackbar',
+      async (_case, message, respond) => {
+        initialize({ search: `?host_id=${hostId}` });
+        interceptRequest(
+          Method.GET,
+          `**${dataEndpoint}?**`,
+          respond,
+          'getData'
+        );
+        interceptRequest(
+          Method.GET,
+          `**${statusHistoryEndpoint}?**`,
+          respond,
+          'getStatusHistory'
+        );
+
+        await waitFor(() => {
+          listedServices.forEach(({ name }) => {
+            expect(within(graphCard(name)).getByText(message)).toBeVisible();
+            expect(
+              within(graphCard(name)).getByText(
+                interpolate(labelStatusUnavailable, { reason: message })
+              )
+            ).toBeVisible();
+          });
+        }, chartTimeout);
+        // two per card, none in a snackbar
+        expect(screen.getAllByText(message, { exact: false })).toHaveLength(
+          2 * listedServices.length
+        );
+      }
+    );
   });
 
   describe('Empty states', () => {

@@ -38,9 +38,13 @@ interface ChartData {
 
 /**
  * The errors shown in place of what failed rather than in the default snackbar: a page of graphs would otherwise
- * queue one snackbar per graph. 422 is also how missing metrics come back, which the caller reports itself.
+ * queue a snackbar per chart and status bar. That includes a network failure (0), an expired session (401, which the
+ * keep-alive of the app reports once) and a timeout or rate limit (408, 429). On the series, 422 is also how missing
+ * metrics come back, which the caller reports itself.
  */
-export const errorsShownInPlace = [400, 403, 404, 422, 500, 502, 503, 504];
+export const errorsShownInPlace = [
+  0, 400, 401, 403, 404, 408, 422, 429, 500, 502, 503, 504
+];
 
 /**
  * The series of the given metrics over a period, sampled as asked; nothing is requested without a metric or a period.
