@@ -89,6 +89,9 @@ final class FakeSessionDatabase extends CentreonDB
 
     /**
      * Only the session expiration option is read.
+     *
+     * @param mixed $queryString
+     * @param null|mixed $parameters
      */
     public function query($queryString, $parameters = null, ...$parametersArgs): CentreonDBStatement|false
     {

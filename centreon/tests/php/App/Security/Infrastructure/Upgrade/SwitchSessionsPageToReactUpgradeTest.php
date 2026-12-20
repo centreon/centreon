@@ -275,7 +275,7 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
     }
 
     /**
-     * @return array<int, string>
+     * @return array<string>
      */
     private function callOf(string $pattern): array
     {

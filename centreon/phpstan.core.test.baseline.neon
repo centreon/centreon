@@ -2169,7 +2169,7 @@ parameters:
 		-
 			message: '#^Call to protected method createMock\(\) of class PHPUnit\\Framework\\TestCase\.$#'
 			identifier: method.protected
-			count: 17
+			count: 20
 			path: tests/php/Core/Security/Authentication/Application/UseCase/Login/LoginTest.php
 
 		-

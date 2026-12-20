@@ -91,7 +91,7 @@ final class SessionActionVoter extends Voter
             return true;
         }
 
-        if ($vote !== null) {
+        if ($vote instanceof Vote) {
             $vote->addReason(match ($refusal) {
                 SessionActionRefusalEnum::OwnSessions => 'The user may not act on their own sessions.',
                 SessionActionRefusalEnum::AdministratorSessions => 'Only an administrator may act on the sessions of an administrator.',

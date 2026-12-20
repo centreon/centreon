@@ -201,6 +201,7 @@ final class SessionActionVoterTest extends TestCase
     {
         $credential = $this->credential();
         $credential->grantPermission(new Permission(SessionPermissionEnum::CanRead->value));
+
         $vote = new Vote();
 
         $this->voter([])->vote(new UsernamePasswordToken(new CredentialUser($credential), 'api'), SessionFixtures::user(1), [SessionActionEnum::CloseUserSessions->value], $vote);
