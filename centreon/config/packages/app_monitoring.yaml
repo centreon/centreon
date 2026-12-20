@@ -1,6 +1,5 @@
-# The cluster status widget on public playlist pages. The IT Edition module serves the data of a public widget
-# through the providers tagged below, in this legacy container. This one reads through App\Monitoring and
-# App\Security, which only the new kernel loads: the services of that read path are registered here, no more.
+# Public playlist pages: the IT Edition module reads widget data from the providers tagged below, in this legacy container.
+# App\Monitoring and App\Security are loaded by the new kernel only, so just this provider's read path is registered here.
 services:
     _defaults:
         autowire: true

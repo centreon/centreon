@@ -24,8 +24,8 @@ declare(strict_types=1);
 namespace App\Monitoring\Domain\Model\HostGroupHealth;
 
 /**
- * The colour of a host in the health of its host group, the most severe first. The rule is in the description of
- * GET /monitoring/host_groups/health.
+ * The colour of a host in the health of its host group, the most severe first. The rule is in the operation
+ * description of HostGroupHealthResource.
  */
 enum HostColorEnum: string
 {

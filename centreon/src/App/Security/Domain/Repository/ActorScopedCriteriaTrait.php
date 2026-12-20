@@ -57,7 +57,7 @@ trait ActorScopedCriteriaTrait
     }
 
     /**
-     * The acting user, null for an {@see unscoped()} criteria. For a log only: the scope decides what they may see.
+     * The acting user, null for an {@see unscoped()} criteria. For logging only: authorization goes through accessScope().
      */
     public function actor(): ?ActingUser
     {

@@ -97,7 +97,7 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         $this->insertService($webId, 'Http', status: 2, inDowntime: true);
         $this->insertService($webId, 'Ntp', status: 3, acknowledged: true);
         $this->insertService($webId, 'Disabled', status: 2, enabled: false);
-        $dbId = $this->insertHost('db-01', $this->pollerId, status: 1, acknowledged: true, inDowntime: true);
+        $dbId = $this->insertHost('z-down', $this->pollerId, status: 1, acknowledged: true, inDowntime: true);
         $linuxId = $this->insertHostGroup('Linux', $webId, $dbId);
         $unrequestedId = $this->insertHostGroup('Unrequested', $webId);
 
@@ -109,8 +109,8 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         $linux = $groups[0];
         self::assertSame($linuxId, $linux->hostGroupId->value);
         self::assertEquals(new HostCounts(critical: 2, warning: 0, unknown: 0, pending: 0, okCount: 0), $linux->hostCounts);
-        // a host down comes first, whatever its services
-        self::assertSame(['db-01', 'web-01'], $this->hostNames($linux));
+        // a host down comes first, whatever its services, though it sorts last by name
+        self::assertSame(['z-down', 'web-01'], $this->hostNames($linux));
         $db = $this->hosts($linux)[0];
         self::assertSame(HostStatusEnum::Down, $db->status);
         self::assertTrue($db->isAcknowledged);

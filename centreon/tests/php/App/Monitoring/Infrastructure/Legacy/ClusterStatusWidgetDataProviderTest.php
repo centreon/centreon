@@ -301,7 +301,7 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
     }
 
     /**
-     * @internal the repository double reports the criteria it was given here
+     * Called by the repository double, which records the criteria it receives.
      *
      * @return Collection<HostGroupHealth>
      */

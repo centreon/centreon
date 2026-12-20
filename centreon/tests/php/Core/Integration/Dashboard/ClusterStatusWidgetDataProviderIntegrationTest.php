@@ -48,7 +48,7 @@ final class ClusterStatusWidgetDataProviderIntegrationTest extends KernelTestCas
     // Home > Dashboards > Viewer: the pages whose hierarchy builds ROLE_HOME_DASHBOARDS_VIEWER_RW
     private const DASHBOARD_VIEWER_TOPOLOGY_PAGES = [1, 104, 10401];
 
-    // DbalCredentialRepository::MENU_ACCESS_READ_WRITE
+    // Mirrors DbalCredentialRepository::MENU_ACCESS_READ_WRITE
     private const MENU_ACCESS_READ_WRITE = 1;
 
     private ClusterStatusWidgetDataProvider $provider;

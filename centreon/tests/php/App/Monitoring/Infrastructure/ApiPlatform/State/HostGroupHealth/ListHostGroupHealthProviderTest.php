@@ -36,7 +36,7 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
     // Home > Dashboards > Viewer: the pages whose hierarchy builds ROLE_HOME_DASHBOARDS_VIEWER_RW
     private const DASHBOARD_VIEWER_TOPOLOGY_PAGES = [1, 104, 10401];
 
-    // DbalCredentialRepository::MENU_ACCESS_READ_WRITE
+    // Mirrors DbalCredentialRepository::MENU_ACCESS_READ_WRITE
     private const ACL_ACCESS_READ_WRITE = 1;
 
     private Connection $connection;
@@ -181,8 +181,7 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
     }
 
     /**
-     * A dashboard shared by a user who sees more: the viewer only ever reads what their own ACL grants, and nothing
-     * they may not see shows in the response, neither listed nor counted.
+     * A restricted viewer reads only what their own ACL grants: nothing else is listed or counted.
      */
     public function testARestrictedViewerReadsOnlyWhatItsAclGrants(): void
     {
@@ -395,7 +394,8 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
     }
 
     /**
-     * The object without its JSON-LD keys, those starting with an at sign, nested objects included.
+     * The object without its JSON-LD keys, those starting with an at sign, nested objects included but not those inside
+     * lists.
      *
      * @return array<string, mixed>
      */

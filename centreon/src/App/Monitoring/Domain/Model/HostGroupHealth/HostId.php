@@ -26,7 +26,7 @@ namespace App\Monitoring\Domain\Model\HostGroupHealth;
 use App\Shared\Domain\Aggregate\AggregateRootId;
 
 /**
- * The id of a host, as the health of host groups knows it.
+ * Monitoring's own host id: this context may not depend on MonitoringConfiguration's.
  */
 final readonly class HostId extends AggregateRootId
 {

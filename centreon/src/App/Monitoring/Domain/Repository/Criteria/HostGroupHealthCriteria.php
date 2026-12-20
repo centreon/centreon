@@ -39,7 +39,7 @@ final class HostGroupHealthCriteria
     public const MAX_HOST_GROUPS = 20;
 
     /**
-     * At most this many hosts are listed per host group, the most severe first; the count covers them all.
+     * At most this many hosts are listed per host group, the most severe first; the counts cover them all.
      */
     public const MAX_HOSTS_PER_GROUP = 500;
 
@@ -90,8 +90,8 @@ final class HostGroupHealthCriteria
     }
 
     /**
-     * Whether a problem acknowledged or in downtime is left out of the colour of its host, hence out of the
-     * ranking of the hosts and of the counts of each colour.
+     * Leaves acknowledged and in-downtime problems out of host colours, hence out of the ranking and the per-colour
+     * counts.
      */
     public function withIgnoreHandledProblems(bool $ignoreHandledProblems): self
     {

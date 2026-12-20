@@ -27,9 +27,8 @@ use App\Shared\Domain\Collection;
 use Webmozart\Assert\Assert;
 
 /**
- * The state of one host and a summary of the state of its services: how many are in each status, and the first
- * services in problem, the most severe first. Its colour, whether it is down, and how many services count in the
- * colour, follow the choice of the request about handled problems.
+ * One host with its service counts and first service problems. Its colour, isHostDown and affectedServices depend
+ * on whether the request ignores handled problems.
  */
 final readonly class HostHealth
 {

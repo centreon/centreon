@@ -165,8 +165,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
     }
 
     /**
-     * Ranked by colour, the most severe first, as the API description sets it out, so that a host `$hostLimit`
-     * leaves out is never of a more severe colour than a host listed.
+     * Ranked most severe first, so the hosts `$hostLimit` cuts are never more severe than those listed.
      *
      * @param list<int> $hostGroupIds
      * @param AccessScope<AccessGroupId> $aclScope
@@ -295,7 +294,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
         )
             ->from('(' . $classified->getSQL() . ')', 'c');
 
-        // one named window, so that the five counts share one pass over each group
+        // one named window for the per-group counts
         $qb->select('ranked.*')
             ->from('(' . $ranked->getSQL() . ' WINDOW per_group AS (PARTITION BY c.host_group_id))', 'ranked')
             ->where($qb->expr()->lte('ranked.position', $qb->createNamedParameter($hostLimit, ParameterType::INTEGER)))
@@ -313,8 +312,8 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
     }
 
     /**
-     * The first visible services in problem of each host, the most severe first, an unhandled problem before a
-     * handled one of the same status, then by name.
+     * The first visible services in problem of each host, up to HostHealth::MAX_LISTED_PROBLEMS, the most severe
+     * first, an unhandled problem before a handled one of the same status, then by name.
      *
      * @param list<int> $hostIds
      * @param AccessScope<AccessGroupId> $aclScope

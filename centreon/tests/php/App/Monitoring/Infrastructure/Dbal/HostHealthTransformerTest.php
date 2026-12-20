@@ -63,7 +63,7 @@ final class HostHealthTransformerTest extends TestCase
     }
 
     /**
-     * The counts and the problems are two reads: a service whose problem ended between them is still in the list.
+     * The counts and the problems are two reads: a problem that ended in between may still be listed, so the list is cut to the count.
      */
     public function testItCutsTheProblemsListedToTheProblemsCounted(): void
     {

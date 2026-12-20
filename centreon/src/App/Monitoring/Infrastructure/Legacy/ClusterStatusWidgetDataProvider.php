@@ -46,7 +46,8 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 /**
  * Serves the cluster status widget of a public playlist page, which the IT Edition module reads through the
  * providers of the legacy container: the health of the host groups the panel is set up with, as the publisher of
- * the playlist may see it, in the shape of GET /api/monitoring/host_groups/health.
+ * the playlist may see it. It returns the `member` list of GET /api/monitoring/host_groups/health without its
+ * JSON-LD keys.
  */
 final readonly class ClusterStatusWidgetDataProvider implements WidgetDataProviderInterface
 {
