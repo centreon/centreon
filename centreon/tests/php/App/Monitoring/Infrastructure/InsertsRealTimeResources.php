@@ -39,10 +39,18 @@ trait InsertsRealTimeResources
 
     private Connection $configurationConnection;
 
-    private function insertPoller(): int
+    /**
+     * A poller as the broker records it, running and alive now unless told otherwise.
+     */
+    private function insertPoller(bool $running = true, int $silentForSeconds = 0): int
     {
         $pollerId = random_int(100_000_000, 2_000_000_000);
-        $this->realTimeConnection->insert('instances', ['instance_id' => $pollerId, 'name' => "poller-{$pollerId}"]);
+        $this->realTimeConnection->insert('instances', [
+            'instance_id' => $pollerId,
+            'name' => "poller-{$pollerId}",
+            'running' => $running ? 1 : 0,
+            'last_alive' => time() - $silentForSeconds,
+        ]);
 
         return $pollerId;
     }

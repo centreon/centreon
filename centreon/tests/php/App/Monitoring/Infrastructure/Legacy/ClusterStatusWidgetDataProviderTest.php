@@ -190,8 +190,10 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
                         color: HostColorEnum::Critical,
                         isHostDown: false,
                         affectedServices: 1,
+                        isPollerRunning: false,
                     ),
                 ], HostHealth::class),
+                hostsOnStoppedPoller: 1,
             ),
         ];
 
@@ -221,7 +223,9 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
                     'color' => 'critical',
                     'is_host_down' => false,
                     'affected_services' => 1,
+                    'is_poller_running' => false,
                 ]],
+                'hosts_on_stopped_poller' => 1,
             ]]],
             $data,
         );
@@ -229,7 +233,7 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
 
     public function testItLogsWhoReadWhichHostGroupsByIdOnly(): void
     {
-        $this->found = [new HostGroupHealth(new HostGroupId(3), 'secret-granted', HostCounts::none(), new Collection([], HostHealth::class))];
+        $this->found = [new HostGroupHealth(new HostGroupId(3), 'secret-granted', HostCounts::none(), new Collection([], HostHealth::class), 0)];
 
         $this->provider()->getData($this->panel(['data' => [
             'resources' => [['resourceType' => 'host-group', 'resources' => [['id' => 3, 'name' => 'secret-granted'], ['id' => 5, 'name' => 'secret-other']]]],

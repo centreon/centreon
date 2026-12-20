@@ -71,6 +71,11 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
     private const SERVICE_RESOURCE_TYPE = 0;
 
     /**
+     * A poller silent for this many seconds counts as not running, as the poller status of the header shows it.
+     */
+    private const POLLER_ALIVE_TIMEOUT = 600;
+
+    /**
      * @param TransformerInterface<HostGroupHealthSourceTypeAlias, HostGroupHealth> $groupTransformer
      * @param TransformerInterface<ServiceProblemRowTypeAlias, ServiceProblem> $problemTransformer
      */
@@ -223,6 +228,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
         $counts = ['service_count', 'ok_count', 'pending_count', 'warning_unhandled', 'warning_handled', 'critical_unhandled',
             'critical_handled', 'unknown_unhandled', 'unknown_handled'];
         $aggregated = $this->realTimeConnection->createQueryBuilder();
+        $aliveTimeout = $qb->createNamedParameter(self::POLLER_ALIVE_TIMEOUT, ParameterType::INTEGER);
         $aggregated->select(
             't.id AS host_group_id',
             'h.id AS host_id',
@@ -230,6 +236,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
             'h.status',
             'h.acknowledged',
             'h.in_downtime',
+            "CASE WHEN i.running = 1 AND i.deleted = 0 AND i.last_alive >= UNIX_TIMESTAMP() - {$aliveTimeout} THEN 1 ELSE 0 END AS poller_running",
             ...array_map(static fn (string $count): string => "COALESCE(sc.{$count}, 0) AS {$count}", $counts),
         )
             ->from('tags', 't')
@@ -284,6 +291,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
             sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS unknown_hosts', $rank['unknown'], $perGroup),
             sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS pending_hosts', $rank['pending'], $perGroup),
             sprintf('SUM(CASE WHEN c.severity = %d THEN 1 ELSE 0 END) %s AS ok_hosts', $rank['ok'], $perGroup),
+            "SUM(CASE WHEN c.poller_running = 0 THEN 1 ELSE 0 END) {$perGroup} AS stopped_poller_hosts",
         )
             ->from('(' . $classified->getSQL() . ')', 'c');
 

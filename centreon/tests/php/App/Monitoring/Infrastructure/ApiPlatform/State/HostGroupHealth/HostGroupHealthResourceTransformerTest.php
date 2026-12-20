@@ -70,8 +70,10 @@ final class HostGroupHealthResourceTransformerTest extends TestCase
                     color: HostColorEnum::Warning,
                     isHostDown: false,
                     affectedServices: 1,
+                    isPollerRunning: false,
                 ),
             ], HostHealth::class),
+            hostsOnStoppedPoller: 4,
         );
 
         self::assertEquals(
@@ -99,8 +101,10 @@ final class HostGroupHealthResourceTransformerTest extends TestCase
                         color: HostColorEnum::Warning,
                         isHostDown: false,
                         affectedServices: 1,
+                        isPollerRunning: false,
                     ),
                 ],
+                hostsOnStoppedPoller: 4,
             ),
             (new HostGroupHealthResourceTransformer())->transform($health),
         );

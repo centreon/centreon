@@ -165,6 +165,12 @@ final class HostHealthTransformerTest extends TestCase
         self::assertSame(12, $host->affectedServices);
     }
 
+    public function testItTellsAHostOnAStoppedPoller(): void
+    {
+        self::assertTrue((new HostHealthTransformer())->transform(['row' => $this->row(), 'problems' => []])->isPollerRunning);
+        self::assertFalse((new HostHealthTransformer())->transform(['row' => [...$this->row(), 'poller_running' => 0], 'problems' => []])->isPollerRunning);
+    }
+
     public function testItRefusesAnUnknownColourRank(): void
     {
         $this->expectException(\UnexpectedValueException::class);
@@ -201,6 +207,7 @@ final class HostHealthTransformerTest extends TestCase
             'severity' => '4',
             'is_host_down' => 0,
             'affected_services' => '12',
+            'poller_running' => '1',
         ];
     }
 }

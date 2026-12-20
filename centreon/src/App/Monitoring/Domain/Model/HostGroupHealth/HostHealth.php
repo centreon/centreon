@@ -40,6 +40,7 @@ final readonly class HostHealth
 
     /**
      * @param Collection<ServiceProblem> $problems
+     * @param bool $isPollerRunning false when its poller is stopped or silent: its statuses may be out of date
      */
     public function __construct(
         public HostId $hostId,
@@ -52,6 +53,7 @@ final readonly class HostHealth
         public HostColorEnum $color,
         public bool $isHostDown,
         public int $affectedServices,
+        public bool $isPollerRunning,
     ) {
         Assert::stringNotEmpty($name);
         Assert::lessThanEq(count($problems), self::MAX_LISTED_PROBLEMS);

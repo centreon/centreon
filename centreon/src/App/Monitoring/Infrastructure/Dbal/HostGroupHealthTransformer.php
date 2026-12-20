@@ -34,7 +34,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Builds the health of a host group from its name, its ranked host rows and the services in problem of those hosts.
- * Each row repeats the counts of the group's hosts by colour.
+ * Each row repeats the counts of the group's hosts by colour and on a stopped poller.
  *
  * @phpstan-import-type HostHealthRowTypeAlias from HostHealthTransformer
  *
@@ -45,6 +45,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *     unknown_hosts: int|string,
  *     pending_hosts: int|string,
  *     ok_hosts: int|string,
+ *     stopped_poller_hosts: int|string,
  *     host_id: int|string,
  *     name: string,
  *     status: int|string|null,
@@ -61,6 +62,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *     severity: int|string,
  *     is_host_down: int|string,
  *     affected_services: int|string,
+ *     poller_running: int|string,
  * }
  * @phpstan-type HostGroupHealthSourceTypeAlias = array{
  *     id: int,
@@ -106,6 +108,7 @@ final readonly class HostGroupHealthTransformer implements TransformerInterface
                 ),
                 HostHealth::class,
             ),
+            hostsOnStoppedPoller: $rows === [] ? 0 : (int) $rows[0]['stopped_poller_hosts'],
         );
     }
 }

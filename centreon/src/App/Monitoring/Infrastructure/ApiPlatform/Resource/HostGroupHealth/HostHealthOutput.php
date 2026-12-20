@@ -52,6 +52,8 @@ final readonly class HostHealthOutput
         public bool $isHostDown,
         #[ApiProperty(description: 'How many services of the host count in its colour')]
         public int $affectedServices,
+        #[ApiProperty(description: 'Whether the poller of the host is running; when it is not, the statuses may be out of date')]
+        public bool $isPollerRunning,
     ) {
     }
 }

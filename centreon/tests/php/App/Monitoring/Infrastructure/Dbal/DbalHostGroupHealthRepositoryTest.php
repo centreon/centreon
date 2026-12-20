@@ -460,6 +460,27 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         self::assertSame([], $this->find(TestActingUsers::restricted(7), [$groupId]));
     }
 
+    public function testAHostOnAStoppedOrSilentPollerKeepsItsColourAndIsCountedApart(): void
+    {
+        $runningId = $this->insertHost('a-running', $this->pollerId, status: 1);
+        $stoppedId = $this->insertHost('b-stopped', $this->insertPoller(running: false), status: 1);
+        $silentId = $this->insertHost('c-silent', $this->insertPoller(silentForSeconds: 660));
+        $this->insertService($silentId, 'Cpu', status: 1);
+        $recentId = $this->insertHost('d-recent', $this->insertPoller(silentForSeconds: 60));
+        $groupId = $this->insertHostGroup('Linux', $runningId, $stoppedId, $silentId, $recentId);
+
+        $group = $this->find(TestActingUsers::unrestricted(), [$groupId], hostLimit: 1)[0];
+
+        self::assertSame(2, $group->hostsOnStoppedPoller);
+        self::assertEquals(new HostCounts(critical: 2, warning: 1, unknown: 0, pending: 0, okCount: 1), $group->hostCounts);
+
+        $all = $this->hosts($this->find(TestActingUsers::unrestricted(), [$groupId])[0]);
+        self::assertSame(
+            [['a-running', HostColorEnum::Critical, true], ['b-stopped', HostColorEnum::Critical, false], ['c-silent', HostColorEnum::Warning, false], ['d-recent', HostColorEnum::Ok, true]],
+            array_map(static fn (HostHealth $host): array => [$host->name, $host->color, $host->isPollerRunning], $all),
+        );
+    }
+
     /**
      * A host of each colour, two critical ones (unreachable, and with an acknowledged critical service), named in
      * alphabetical order from the healthiest when handled problems count.

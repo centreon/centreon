@@ -57,6 +57,7 @@ use App\Shared\Infrastructure\TransformerInterface;
  *     severity: int|string,
  *     is_host_down: int|string,
  *     affected_services: int|string,
+ *     poller_running: int|string,
  * }
  *
  * @implements TransformerInterface<array{row: HostHealthRowTypeAlias, problems: list<ServiceProblem>}, HostHealth>
@@ -101,6 +102,7 @@ final readonly class HostHealthTransformer implements TransformerInterface
             ),
             isHostDown: (int) $row['is_host_down'] === 1,
             affectedServices: (int) $row['affected_services'],
+            isPollerRunning: (int) $row['poller_running'] === 1,
         );
     }
 

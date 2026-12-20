@@ -147,6 +147,8 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
         self::assertSame('critical', $hosts[0]['color']);
         self::assertTrue($hosts[0]['is_host_down']);
         self::assertSame(0, $hosts[0]['affected_services']);
+        self::assertTrue($hosts[0]['is_poller_running']);
+        self::assertSame(0, $member[0]['hosts_on_stopped_poller']);
         self::assertSame(
             [
                 'total' => 0,
@@ -245,6 +247,22 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
                 "ignore_handled_problems={$ignore}",
             );
         }
+    }
+
+    public function testItTellsTheHostsOnAStoppedPoller(): void
+    {
+        $stoppedId = $this->insertHost('web-01', $this->insertPoller(running: false), status: 1);
+        $groupId = $this->insertHostGroup('Linux', $stoppedId);
+        $this->login();
+
+        $response = $this->request('GET', self::ENDPOINT, ['query' => ['host_group_id' => [(string) $groupId]]]);
+
+        self::assertResponseIsSuccessful();
+        /** @var list<array{hosts_on_stopped_poller: int, hosts: list<array<string, mixed>>}> $member */
+        $member = $response->toArray()['member'];
+        self::assertSame(1, $member[0]['hosts_on_stopped_poller']);
+        // it keeps its last colour
+        self::assertSame(['critical', false], [$member[0]['hosts'][0]['color'], $member[0]['hosts'][0]['is_poller_running']]);
     }
 
     public function testARepeatedHostGroupIsReadOnce(): void

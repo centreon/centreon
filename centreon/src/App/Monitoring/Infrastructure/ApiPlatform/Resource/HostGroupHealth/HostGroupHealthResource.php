@@ -51,7 +51,8 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\ListHostGrou
                     . 'down before a host whose services are critical, then by the share and the number of its '
                     . 'services that count in the colour, then by name. Only the hosts and services the user may see '
                     . 'are listed and counted. A requested host group the user may not see, or that does not exist, '
-                    . 'is left out; a host group without host has none.',
+                    . 'is left out; a host group without host has none. A host whose poller is stopped, or silent for '
+                    . '10 minutes, keeps its last colour; "is_poller_running" tells it apart.',
                 parameters: [
                     new Model\Parameter(
                         name: 'host_group_id[]',
@@ -104,6 +105,8 @@ final readonly class HostGroupHealthResource
         public HostCountsOutput $hostCounts,
         #[ApiProperty(description: 'The hosts of the group, the most severe first, up to the host limit', genId: false)]
         public array $hosts,
+        #[ApiProperty(description: 'How many hosts of the group the user may see are on a poller that is not running, listed or not')]
+        public int $hostsOnStoppedPoller,
     ) {
     }
 }

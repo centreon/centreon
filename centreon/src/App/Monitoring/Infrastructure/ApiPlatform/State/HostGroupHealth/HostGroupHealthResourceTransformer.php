@@ -54,6 +54,7 @@ final readonly class HostGroupHealthResourceTransformer implements TransformerIn
                 okCount: $from->hostCounts->okCount,
             ),
             hosts: array_values(array_map($this->host(...), $from->hosts->toArray())),
+            hostsOnStoppedPoller: $from->hostsOnStoppedPoller,
         );
     }
 
@@ -85,6 +86,7 @@ final readonly class HostGroupHealthResourceTransformer implements TransformerIn
             color: $host->color,
             isHostDown: $host->isHostDown,
             affectedServices: $host->affectedServices,
+            isPollerRunning: $host->isPollerRunning,
         );
     }
 

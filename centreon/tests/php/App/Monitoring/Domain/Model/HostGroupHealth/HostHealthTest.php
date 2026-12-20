@@ -101,7 +101,7 @@ final class HostHealthTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new HostHealth(new HostId(1), '', HostStatusEnum::Up, false, false, ServiceCounts::none(), new Collection([], ServiceProblem::class), HostColorEnum::Ok, false, 0);
+        new HostHealth(new HostId(1), '', HostStatusEnum::Up, false, false, ServiceCounts::none(), new Collection([], ServiceProblem::class), HostColorEnum::Ok, false, 0, true);
     }
 
     /**
@@ -126,6 +126,7 @@ final class HostHealthTest extends TestCase
             color: $color,
             isHostDown: $isHostDown,
             affectedServices: $affectedServices,
+            isPollerRunning: true,
         );
     }
 

@@ -28,7 +28,7 @@ use Webmozart\Assert\Assert;
 
 /**
  * The health of a host group: how many of its hosts are of each colour, and its hosts the most severe first, up
- * to a limit.
+ * to a limit. A host on a poller that is not running keeps its last colour, and is counted apart as well.
  */
 final readonly class HostGroupHealth
 {
@@ -40,9 +40,11 @@ final readonly class HostGroupHealth
         public string $name,
         public HostCounts $hostCounts,
         public Collection $hosts,
+        public int $hostsOnStoppedPoller,
     ) {
         Assert::stringNotEmpty($name);
         Assert::greaterThanEq($hostCounts->total(), count($hosts), 'A host group cannot list more hosts than it has.');
+        Assert::range($hostsOnStoppedPoller, 0, $hostCounts->total(), 'A host group cannot have more hosts on a stopped poller than it has.');
     }
 
     public function totalHosts(): int

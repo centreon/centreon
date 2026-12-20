@@ -40,16 +40,17 @@ final class HostGroupHealthTest extends TestCase
 {
     public function testItMayListFewerHostsThanItCounts(): void
     {
-        $health = new HostGroupHealth(new HostGroupId(3), 'Linux', $this->counts(okCount: 40), $this->hosts($this->host()));
+        $health = new HostGroupHealth(new HostGroupId(3), 'Linux', $this->counts(okCount: 40), $this->hosts($this->host()), 2);
 
         self::assertSame(3, $health->hostGroupId->value);
+        self::assertSame(2, $health->hostsOnStoppedPoller);
         self::assertSame(40, $health->totalHosts());
         self::assertCount(1, $health->hosts);
     }
 
     public function testAGroupWithoutVisibleHostListsNone(): void
     {
-        $health = new HostGroupHealth(new HostGroupId(3), 'Linux', HostCounts::none(), $this->hosts());
+        $health = new HostGroupHealth(new HostGroupId(3), 'Linux', HostCounts::none(), $this->hosts(), 0);
 
         self::assertSame(0, $health->totalHosts());
         self::assertCount(0, $health->hosts);
@@ -59,14 +60,21 @@ final class HostGroupHealthTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new HostGroupHealth(new HostGroupId(3), 'Linux', HostCounts::none(), $this->hosts($this->host()));
+        new HostGroupHealth(new HostGroupId(3), 'Linux', HostCounts::none(), $this->hosts($this->host()), 0);
     }
 
     public function testItRejectsAnEmptyName(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new HostGroupHealth(new HostGroupId(3), '', HostCounts::none(), $this->hosts());
+        new HostGroupHealth(new HostGroupId(3), '', HostCounts::none(), $this->hosts(), 0);
+    }
+
+    public function testItCannotHaveMoreHostsOnAStoppedPollerThanItCounts(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new HostGroupHealth(new HostGroupId(3), 'Linux', $this->counts(okCount: 1), $this->hosts(), 2);
     }
 
     private function counts(int $okCount): HostCounts
@@ -95,6 +103,7 @@ final class HostGroupHealthTest extends TestCase
             HostColorEnum::Ok,
             false,
             0,
+            true,
         );
     }
 }

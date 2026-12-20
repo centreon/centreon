@@ -57,7 +57,7 @@ final class ListHostGroupHealthProviderTraceTest extends TestCase
 
     public function testItLogsWhoReadWhichHostGroupsByIdOnly(): void
     {
-        $this->found = [new HostGroupHealth(new HostGroupId(3), 'secret-granted', HostCounts::none(), new Collection([], HostHealth::class))];
+        $this->found = [new HostGroupHealth(new HostGroupId(3), 'secret-granted', HostCounts::none(), new Collection([], HostHealth::class), 0)];
 
         $this->provide(['host_group_id' => ['3', '5']]);
 

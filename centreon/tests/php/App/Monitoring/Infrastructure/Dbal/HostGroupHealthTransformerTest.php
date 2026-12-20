@@ -54,6 +54,8 @@ final class HostGroupHealthTransformerTest extends TestCase
         $hosts = array_values($group->hosts->toArray());
         self::assertSame([$disk], $hosts[0]->problems->toArray());
         self::assertCount(0, $hosts[1]->problems);
+        self::assertSame(6, $group->hostsOnStoppedPoller);
+        self::assertSame([true, false], [$hosts[0]->isPollerRunning, $hosts[1]->isPollerRunning]);
     }
 
     public function testAGroupWithoutHostRowHasNone(): void
@@ -67,10 +69,11 @@ final class HostGroupHealthTransformerTest extends TestCase
 
         self::assertEquals(HostCounts::none(), $group->hostCounts);
         self::assertCount(0, $group->hosts);
+        self::assertSame(0, $group->hostsOnStoppedPoller);
     }
 
     /**
-     * A row of the ranked hosts, which repeats the counts of the group's hosts by colour: 15 hosts.
+     * A row of the ranked hosts, which repeats the counts of the group's hosts by colour, 15 hosts, and on a stopped poller.
      *
      * @return RankedHostRowTypeAlias
      */
@@ -83,6 +86,7 @@ final class HostGroupHealthTransformerTest extends TestCase
             'unknown_hosts' => '3',
             'pending_hosts' => '4',
             'ok_hosts' => '5',
+            'stopped_poller_hosts' => '6',
             'host_id' => (string) $hostId,
             'name' => $name,
             'status' => 0,
@@ -99,6 +103,7 @@ final class HostGroupHealthTransformerTest extends TestCase
             'severity' => $critical > 0 ? 4 : 0,
             'is_host_down' => 0,
             'affected_services' => $critical,
+            'poller_running' => $hostId === 13 ? '0' : '1',
         ];
     }
 }
