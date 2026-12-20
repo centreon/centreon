@@ -22,6 +22,7 @@ import {
   labelClusterStatusStale,
   labelClusterStatusUnreachable,
   labelNoHostGroupAvailable,
+  labelNoValidHostGroup,
   labelTooManyHostGroups,
   labelUnavailableHostGroups
 } from './translatedLabels';
@@ -69,7 +70,8 @@ const ClusterStatus = ({
     globalRefreshInterval,
     hostGroupIds,
     ignoreHandledProblems,
-    isEnabled: isInViewport ?? true,
+    // a regex selection names no host group: nothing to ask for
+    isEnabled: (isInViewport ?? true) && hostGroupIds.length > 0,
     isOnPublicPage,
     panelOptions,
     playlistHash,
@@ -79,6 +81,10 @@ const ClusterStatus = ({
   });
 
   const hasError = error !== null;
+
+  if (hostGroupIds.length === 0) {
+    return <NoResourcesFound label={labelNoValidHostGroup} />;
+  }
 
   // Only the selected host groups, whatever the response holds.
   const hostGroups = fetchedHostGroups?.filter(({ id }) =>

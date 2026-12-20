@@ -769,5 +769,29 @@ describe('Cluster status widget', () => {
 
       expect(await screen.findByText(labelPreviewRemainsEmpty)).toBeVisible();
     });
+
+    it('tells a selection naming no host group apart, without reading anything', async () => {
+      const requested: Array<string> = [];
+      interceptRequest(
+        Method.GET,
+        `**${hostGroupHealthEndpoint}`,
+        ({ request }) => {
+          requested.push(request.url.toString());
+
+          return HttpResponse.json(healthResponse());
+        },
+        'getHostGroupHealth'
+      );
+      initialize({
+        isMocked: false,
+        resources: [{ resources: 'Lin.*', resourceType: 'host-group' }] as never
+      });
+
+      expect(
+        await screen.findByText('No valid host group selected')
+      ).toBeVisible();
+      await delay(300);
+      expect(requested).toEqual([]);
+    });
   });
 });

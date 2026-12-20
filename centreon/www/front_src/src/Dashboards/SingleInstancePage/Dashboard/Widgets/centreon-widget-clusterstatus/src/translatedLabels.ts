@@ -33,6 +33,7 @@ export const labelAffectedServices =
 export const labelShowOtherHosts =
   'Show the {{count}} other hosts of {{name}} in Resources Status';
 export const labelNoHostToDisplay = 'No host to display';
+export const labelNoValidHostGroup = 'No valid host group selected';
 export const labelNoHostGroupAvailable =
   'None of the selected host groups is available: they no longer exist, or you are not allowed to see them.';
 export const labelUnavailableHostGroups =

@@ -3838,6 +3838,10 @@ msgid "No host to display"
 msgstr "Aucun hôte à afficher"
 
 #: centreon/www/install/front_translate.php
+msgid "No valid host group selected"
+msgstr "Aucun groupe d'hôtes valide sélectionné"
+
+#: centreon/www/install/front_translate.php
 msgid "None of the selected host groups is available: they no longer exist, or you are not allowed to see them."
 msgstr "Aucun des groupes d'hôtes sélectionnés n'est disponible : ils n'existent plus, ou vous n'êtes pas autorisé à les voir."
 

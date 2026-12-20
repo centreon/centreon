@@ -12339,6 +12339,10 @@ msgstr ""
 msgid "No top level platform found to link the child platforms"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "No valid host group selected"
+msgstr ""
+
 #: centreon/src/Core/Security/Vault/Application/Exceptions/VaultException.php
 msgid "No vault configured"
 msgstr ""
