@@ -45,7 +45,10 @@ export const labelTooManyHostGroups =
 export const labelClusterStatusError = 'The cluster status cannot be loaded.';
 export const labelClusterStatusForbidden =
   'You are not allowed to see the cluster status';
-export const labelClusterStatusUnreachable = 'Centreon cannot be reached';
+export const labelClusterStatusPublisherForbidden =
+  'The publisher of this playlist can no longer see these host groups';
+export const labelClusterStatusUnreachable =
+  'Centreon cannot be reached or answered unexpectedly';
 export const labelClusterStatusStale =
   'The cluster status could not be refreshed. Last loaded at {{time}}.';
 export const labelUpdatedAt = 'Updated at {{time}}';

@@ -13,6 +13,7 @@ import { hostGroupHealthEndpoint } from '../api/endpoints';
 import {
   labelClusterStatusError,
   labelClusterStatusForbidden,
+  labelClusterStatusPublisherForbidden,
   labelClusterStatusUnreachable,
   labelNoHostGroupAvailable,
   labelNoHostToDisplay
@@ -29,13 +30,14 @@ const failure = { code: 500, message: 'Boom' };
 
 // Answers the requests in turn, the last answer for any later request.
 const respondInTurn = (
-  answers: Array<{ body: unknown; delay?: number; status?: number }>
+  answers: Array<{ body: unknown; delay?: number; status?: number }>,
+  path = `**${hostGroupHealthEndpoint}`
 ): void => {
   let call = 0;
 
   interceptRequest(
     Method.GET,
-    `**${hostGroupHealthEndpoint}`,
+    path,
     async () => {
       const answer = answers[Math.min(call, answers.length - 1)];
       call += 1;
@@ -133,6 +135,24 @@ describe('Cluster status widget', () => {
         await screen.findByText(labelClusterStatusUnreachable)
       ).toBeVisible();
     });
+
+    it('says the same when Centreon answers something that cannot be read', async () => {
+      interceptRequest(
+        Method.GET,
+        `**${hostGroupHealthEndpoint}`,
+        () =>
+          new HttpResponse('<html>Proxy error</html>', {
+            headers: { 'Content-Type': 'application/json' },
+            status: 502
+          }),
+        'getHostGroupHealth'
+      );
+      initialize({ isMocked: false });
+
+      expect(
+        await screen.findByText(labelClusterStatusUnreachable)
+      ).toBeVisible();
+    });
   });
 
   describe('failed loads', () => {
@@ -151,8 +171,9 @@ describe('Cluster status widget', () => {
       update({ refreshCount: 1 });
 
       const alert = await screen.findByRole('alert');
+      // with the cause, here the generic one
       expect(alert).toHaveTextContent(
-        /^The cluster status could not be refreshed\. Last loaded at \d{1,2}:\d{2}( [AP]M)?\.$/
+        /^The cluster status could not be refreshed\. Last loaded at \d{1,2}:\d{2}( [AP]M)?\. The cluster status cannot be loaded\.$/
       );
       const linux = await findCluster('Linux');
       expect(linux).toBeVisible();
@@ -204,6 +225,23 @@ describe('Cluster status widget', () => {
         /^The cluster status could not be refreshed\. Last loaded at \d{1,2}:\d{2}( [AP]M)?\.$/
       );
       expect(linux.closest('[data-stale="true"]')).toHaveClass('opacity-60');
+    });
+
+    it('tells in the stale banner why a refresh failed', async () => {
+      respondInTurn([
+        { body: healthResponse() },
+        { body: { code: 403, message: 'Forbidden' }, status: 403 }
+      ]);
+      const { update } = initialize({ isMocked: false });
+
+      await findCluster('Linux');
+      update({ refreshCount: 1 });
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(
+        /^The cluster status could not be refreshed\. Last loaded at .+\. You are not allowed to see the cluster status$/
+      );
+      expect(await findCluster('Linux')).toBeVisible();
     });
 
     it('tells a failed load apart from host groups not available when the selection changes', async () => {
@@ -910,7 +948,7 @@ describe('Cluster status widget', () => {
         alias: 'getPublicWidget',
         method: Method.GET,
         path: publicWidgetPath,
-        response: { code: 403, message: 'The publisher is disabled' },
+        response: { code: 403, message: 'Not allowed' },
         statusCode: 403
       });
       initialize({
@@ -919,9 +957,36 @@ describe('Cluster status widget', () => {
         playlistHash: 'abc123'
       });
 
+      // the viewer is anonymous: the publisher is the one refused
       expect(
-        await screen.findByText(labelClusterStatusForbidden)
+        await screen.findByText(labelClusterStatusPublisherForbidden)
       ).toBeVisible();
+      expect(
+        screen.queryByText(labelClusterStatusForbidden)
+      ).not.toBeInTheDocument();
+    });
+
+    it('tells in the stale banner that the publisher may no longer share the cluster status', async () => {
+      respondInTurn(
+        [
+          { body: publicResponse },
+          { body: { code: 403, message: 'Not allowed' }, status: 403 }
+        ],
+        publicWidgetPath
+      );
+      const { update } = initialize({
+        isMocked: false,
+        isOnPublicPage: true,
+        playlistHash: 'abc123'
+      });
+
+      await findCluster('Linux');
+      update({ refreshCount: 1 });
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(
+        /^The cluster status could not be refreshed\. Last loaded at .+\. The publisher of this playlist can no longer see these host groups$/
+      );
     });
 
     it('does not offer to open Resources Status in the tooltip', async () => {

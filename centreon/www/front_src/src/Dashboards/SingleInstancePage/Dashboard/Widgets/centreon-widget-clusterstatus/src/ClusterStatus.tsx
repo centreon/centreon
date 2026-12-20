@@ -20,6 +20,7 @@ import { getSelectedHostGroupIds } from './selection';
 import {
   labelClusterStatusError,
   labelClusterStatusForbidden,
+  labelClusterStatusPublisherForbidden,
   labelClusterStatusStale,
   labelClusterStatusUnreachable,
   labelNoHostGroupAvailable,
@@ -33,15 +34,29 @@ import { useHostGroupHealth } from './useHostGroupHealth';
 import { useIsOverdue } from './useIsOverdue';
 import { useNow } from './useNow';
 
-// The cause in words when the widget can tell it, the generic text otherwise;
-// 0 is a request that never reached Centreon.
+// The cause in words when the widget can tell it, the generic text otherwise.
+// 0 is a request that never reached Centreon, or whose answer could not be
+// read. On a public page the viewer is anonymous: a 403 is the publisher's.
 const errorLabels: Record<number, string> = {
   0: labelClusterStatusUnreachable,
   403: labelClusterStatusForbidden
 };
 
-const getErrorLabel = (statusCode?: number): string =>
-  (statusCode === undefined ? undefined : errorLabels[statusCode]) ??
+const publicErrorLabels: Record<number, string> = {
+  ...errorLabels,
+  403: labelClusterStatusPublisherForbidden
+};
+
+const getErrorLabel = ({
+  isOnPublicPage,
+  statusCode
+}: {
+  isOnPublicPage: boolean;
+  statusCode?: number;
+}): string =>
+  (statusCode === undefined
+    ? undefined
+    : (isOnPublicPage ? publicErrorLabels : errorLabels)[statusCode]) ??
   labelClusterStatusError;
 
 const ClusterStatus = ({
@@ -110,7 +125,9 @@ const ClusterStatus = ({
 
   if (isNil(hostGroups) || (hostGroups.length === 0 && hasError)) {
     return hasError ? (
-      <NoResourcesFound label={getErrorLabel(error?.statusCode)} />
+      <NoResourcesFound
+        label={getErrorLabel({ isOnPublicPage, statusCode: error?.statusCode })}
+      />
     ) : (
       <LoadingSkeleton />
     );
@@ -153,6 +170,8 @@ const ClusterStatus = ({
             interpolation: { escapeValue: false },
             time: loadedAt
           })}
+          {hasError &&
+            ` ${t(getErrorLabel({ isOnPublicPage, statusCode: error?.statusCode }))}`}
         </Typography>
       )}
       <div

@@ -2180,7 +2180,7 @@ msgid "CA Common Name (CN)"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
-msgid "Centreon cannot be reached"
+msgid "Centreon cannot be reached or answered unexpectedly"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -14437,6 +14437,10 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "The degraded threshold is above the critical threshold: the lower one is used as the degraded threshold."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "The publisher of this playlist can no longer see these host groups"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
