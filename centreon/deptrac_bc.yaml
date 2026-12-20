@@ -92,6 +92,7 @@ parameters:
             - Core\Common\Application\VaultEligibilityService
         App\Security\Infrastructure\Security\Legacy\LegacyTokenApiAuthenticatorWrapper:
             - Security\TokenAPIAuthenticator
+        # temporary: removed with the legacy playlist provider (removal ticket pending)
         App\Monitoring\Infrastructure\Legacy\ClusterStatusWidgetDataProvider:
             - Centreon\Domain\Contact\Interfaces\ContactInterface
             - Core\Application\Common\UseCase\ErrorResponse
