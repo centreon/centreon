@@ -39,6 +39,9 @@ interface UseHostGroupHealthState {
   hostGroups?: Array<HostGroupHealth>;
   isLoading: boolean;
   lastLoadedAt?: Date;
+  // In milliseconds; false when no refresh is expected: refreshed by hand
+  // only, or not read at all (out of view).
+  refreshInterval: number | false;
 }
 
 interface LastSuccess {
@@ -132,6 +135,7 @@ export const useHostGroupHealth = ({
       : null,
     hostGroups: answer?.data,
     isLoading,
-    lastLoadedAt: answer ? new Date(answer.loadedAt) : undefined
+    lastLoadedAt: answer ? new Date(answer.loadedAt) : undefined,
+    refreshInterval: isEnabled ? refetchInterval : false
   };
 };

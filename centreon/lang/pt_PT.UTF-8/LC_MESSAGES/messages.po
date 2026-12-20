@@ -14870,6 +14870,10 @@ msgid "The degraded threshold is above the critical threshold: the lower one is 
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Updated at {{time}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "You are not allowed to see the cluster status"
 msgstr ""
 

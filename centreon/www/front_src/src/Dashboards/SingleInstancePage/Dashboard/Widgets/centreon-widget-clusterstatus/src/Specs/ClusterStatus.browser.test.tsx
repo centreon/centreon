@@ -4,7 +4,7 @@ import {
   Method,
   waitForRequest
 } from '@test-setup/api';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, HttpResponse, type JsonBodyType } from 'msw';
 
@@ -163,8 +163,9 @@ describe('Cluster status widget', () => {
     });
 
     it('shows the date of a last load on another day as it is, unescaped', async () => {
-      // Date only: the timers stay real for the requests and waitFor
-      rs.useFakeTimers({ toFake: ['Date'] });
+      // The clock and the widget's minute tick only: the requests and
+      // waitFor keep their real timers
+      rs.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
       rs.setSystemTime(new Date('2026-12-19T10:00:00Z'));
       respondInTurn([
         { body: healthResponse() },
@@ -174,11 +175,35 @@ describe('Cluster status widget', () => {
 
       await findCluster('Linux');
       rs.setSystemTime(new Date('2026-12-20T10:00:00Z'));
+      act(() => {
+        rs.advanceTimersByTime(60_000);
+      });
       update({ refreshCount: 1 });
 
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent('Last loaded at 12/19/2026');
       expect(alert.textContent).not.toContain('&#x2F;');
+    });
+
+    it('marks the clusters stale when a refresh has not answered for two intervals', async () => {
+      respondInTurn([
+        { body: healthResponse() },
+        // the refresh hangs: it neither answers nor fails
+        { body: healthResponse(), delay: 60_000 }
+      ]);
+      initialize({
+        isMocked: false,
+        panelOptions: { refreshInterval: 'custom', refreshIntervalCustom: 1 }
+      });
+
+      const linux = await findCluster('Linux');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      const alert = await screen.findByRole('alert', {}, { timeout: 5000 });
+      expect(alert).toHaveTextContent(
+        /^The cluster status could not be refreshed\. Last loaded at \d{1,2}:\d{2}( [AP]M)?\.$/
+      );
+      expect(linux.closest('[data-stale="true"]')).toHaveClass('opacity-60');
     });
 
     it('tells a failed load apart from host groups not available when the selection changes', async () => {
@@ -223,6 +248,46 @@ describe('Cluster status widget', () => {
         ).not.toBeInTheDocument();
       });
       expect(await findCluster('Linux')).toBeVisible();
+    });
+  });
+
+  describe('update time', () => {
+    afterEach(() => {
+      rs.useRealTimers();
+    });
+
+    it('always tells when the clusters were loaded', async () => {
+      initialize();
+
+      await findCluster('Linux');
+
+      expect(screen.getByTestId('cluster-status-updated-at')).toHaveTextContent(
+        /^Updated at \d{1,2}:\d{2}( [AP]M)?$/
+      );
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('tells the date as well, unescaped, when they were loaded on another day', async () => {
+      // The clock and the widget's minute tick only: the requests and
+      // waitFor keep their real timers
+      rs.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      rs.setSystemTime(new Date('2026-12-19T10:00:00Z'));
+      initialize();
+
+      await findCluster('Linux');
+      expect(screen.getByTestId('cluster-status-updated-at')).toHaveTextContent(
+        'Updated at 10:00 AM'
+      );
+
+      // the next day, without any other load or render than the minute tick
+      rs.setSystemTime(new Date('2026-12-20T10:00:00Z'));
+      act(() => {
+        rs.advanceTimersByTime(60_000);
+      });
+
+      expect(screen.getByTestId('cluster-status-updated-at')).toHaveTextContent(
+        'Updated at 12/19/2026 10:00 AM'
+      );
     });
   });
 

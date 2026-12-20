@@ -48,3 +48,4 @@ export const labelClusterStatusForbidden =
 export const labelClusterStatusUnreachable = 'Centreon cannot be reached';
 export const labelClusterStatusStale =
   'The cluster status could not be refreshed. Last loaded at {{time}}.';
+export const labelUpdatedAt = 'Updated at {{time}}';

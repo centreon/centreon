@@ -26,9 +26,12 @@ import {
   labelNoValidHostGroup,
   labelThresholdsInverted,
   labelTooManyHostGroups,
-  labelUnavailableHostGroups
+  labelUnavailableHostGroups,
+  labelUpdatedAt
 } from './translatedLabels';
 import { useHostGroupHealth } from './useHostGroupHealth';
+import { useIsOverdue } from './useIsOverdue';
+import { useNow } from './useNow';
 
 // The cause in words when the widget can tell it, the generic text otherwise;
 // 0 is a request that never reached Centreon.
@@ -66,7 +69,8 @@ const ClusterStatus = ({
     hostGroups: fetchedHostGroups,
     error,
     isLoading,
-    lastLoadedAt
+    lastLoadedAt,
+    refreshInterval
   } = useHostGroupHealth({
     dashboardId,
     globalRefreshInterval,
@@ -83,6 +87,15 @@ const ClusterStatus = ({
   });
 
   const hasError = error !== null;
+  // A failed refresh, or one that has not answered for two intervals: the
+  // data shown may be out of date.
+  const isOverdue = useIsOverdue({
+    loadedAt: lastLoadedAt?.getTime(),
+    refreshInterval
+  });
+  const isStale = hasError || isOverdue;
+  // Renewed every minute, so that a load of yesterday is told with its date.
+  const now = useNow();
 
   if (hostGroupIds.length === 0) {
     return <NoResourcesFound label={labelNoValidHostGroup} />;
@@ -113,32 +126,38 @@ const ClusterStatus = ({
 
   // How many, never which: their names would tell what the user may not see.
   const unavailableCount =
-    isLoading || hasError
+    isLoading || isStale
       ? 0
       : Math.max(hostGroupIds.length - hostGroups.length, 0);
   const squareSizeClassName = getSquareSize(
     hostGroups.reduce((count, { hosts }) => count + hosts.length, 0)
   );
 
+  const loadedAt =
+    lastLoadedAt &&
+    formatLoadedAt({
+      date: lastLoadedAt,
+      // never before the load, which may be newer than the last tick
+      now: new Date(Math.max(now, lastLoadedAt.getTime())),
+      toDate,
+      toDateTime,
+      toTime
+    });
+
   return (
     <div className="flex h-full flex-col gap-2 overflow-auto">
-      {hasError && lastLoadedAt && (
+      {isStale && loadedAt && (
         <Typography className="text-error-main" role="alert" variant="caption">
           {t(labelClusterStatusStale, {
             // React escapes the text: i18next must not escape the date too
             interpolation: { escapeValue: false },
-            time: formatLoadedAt({
-              date: lastLoadedAt,
-              toDate,
-              toDateTime,
-              toTime
-            })
+            time: loadedAt
           })}
         </Typography>
       )}
       <div
-        className={`flex flex-col gap-2 ${hasError ? 'opacity-60' : ''}`}
-        data-stale={hasError}
+        className={`flex flex-col gap-2 ${isStale ? 'opacity-60' : ''}`}
+        data-stale={isStale}
       >
         {hostGroups.map((hostGroup) => (
           <Cluster
@@ -169,6 +188,18 @@ const ClusterStatus = ({
       {selectedHostGroupIds.length > maxHostGroups && (
         <Typography className="text-text-secondary" variant="caption">
           {t(labelTooManyHostGroups, { count: maxHostGroups })}
+        </Typography>
+      )}
+      {loadedAt && (
+        <Typography
+          className="text-text-secondary"
+          data-testid="cluster-status-updated-at"
+          variant="caption"
+        >
+          {t(labelUpdatedAt, {
+            interpolation: { escapeValue: false },
+            time: loadedAt
+          })}
         </Typography>
       )}
     </div>

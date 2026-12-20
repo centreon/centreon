@@ -3866,6 +3866,10 @@ msgid "The degraded threshold is above the critical threshold: the lower one is 
 msgstr "Le seuil dégradé est au-dessus du seuil critique : le plus bas des deux sert de seuil dégradé."
 
 #: centreon/www/install/front_translate.php
+msgid "Updated at {{time}}"
+msgstr "Mis à jour à {{time}}"
+
+#: centreon/www/install/front_translate.php
 msgid "You are not allowed to see the cluster status"
 msgstr "Vous n'êtes pas autorisé à voir le statut des clusters"
 
