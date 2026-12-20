@@ -136,6 +136,8 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
         yield 'not ignored' => [['ignoreHandledProblems' => false], false];
 
         yield 'ignored' => [['ignoreHandledProblems' => true], true];
+
+        yield 'the default of the widget, when saved as a string' => [['ignoreHandledProblems' => 'false'], true];
     }
 
     public function testItReadsAtMostTheHostGroupsTheEndpointAccepts(): void
@@ -162,8 +164,8 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
         self::assertSame('No host group selected', $response->getMessage());
         self::assertNull($this->criteria);
         self::assertSame(
-            ['level' => 'notice', 'message' => 'Cluster status widget: the panel selects no usable host group', 'context' => ['user_id' => self::PUBLISHER_ID, 'panel_id' => 1, 'widget' => 'centreon-widget-clusterstatus']],
-            $this->logger->lastRecord(),
+            [['level' => 'error', 'message' => 'Cluster status widget: the panel selects no usable host group', 'context' => ['user_id' => self::PUBLISHER_ID, 'panel_id' => 1, 'widget' => 'centreon-widget-clusterstatus']]],
+            $this->logger->records(),
         );
     }
 
@@ -203,6 +205,17 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
         $this->publisher = null;
 
         $this->assertRefused('The publisher no longer exists');
+    }
+
+    /**
+     * Disabled and without the permission at once: one record, whose reason does not depend on the order of the
+     * permissions.
+     */
+    public function testItTellsADisabledPublisherWithoutThePermissionAsDisabled(): void
+    {
+        $this->publisher = new Credential(new CredentialIdentifier('publisher'), new UserId(self::PUBLISHER_ID), false);
+
+        $this->assertRefused('The publisher is disabled');
     }
 
     public function testItLooksThePublisherUpByIdNotByAlias(): void
@@ -290,12 +303,12 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
         ]]), $this->contact());
 
         self::assertSame(
-            [
+            [[
                 'level' => 'debug',
                 'message' => 'Host group health: read the host groups the publisher may see among the selected ones',
                 'context' => ['user_id' => self::PUBLISHER_ID, 'panel_id' => 1, 'requested_host_group_ids' => [3, 5], 'returned_host_group_ids' => [3]],
-            ],
-            $this->logger->lastRecord(),
+            ]],
+            $this->logger->records(),
         );
         self::assertStringNotContainsString('secret', json_encode($this->logger->records(), flags: JSON_THROW_ON_ERROR));
     }
@@ -368,16 +381,17 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
     {
         $data = $this->provider()->getData($this->panel(['data' => $this->linux()]), $this->contact());
 
+        // the viewer of a public page learns nothing of the publisher's account: the reason is in the log only
         self::assertInstanceOf(ForbiddenResponse::class, $data);
-        self::assertSame($reason, $data->getMessage());
+        self::assertSame('Not allowed', $data->getMessage());
         self::assertNull($this->criteria);
         self::assertSame(
-            [
-                'level' => 'warning',
+            [[
+                'level' => 'error',
                 'message' => 'Cluster status widget: the publisher is refused',
                 'context' => ['reason' => $reason, 'user_id' => self::PUBLISHER_ID, 'panel_id' => 1, 'widget' => 'centreon-widget-clusterstatus'],
-            ],
-            $this->logger->lastRecord(),
+            ]],
+            $this->logger->records(),
         );
     }
 

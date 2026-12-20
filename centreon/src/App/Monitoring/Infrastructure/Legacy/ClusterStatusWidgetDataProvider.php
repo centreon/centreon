@@ -53,6 +53,7 @@ final readonly class ClusterStatusWidgetDataProvider implements WidgetDataProvid
 {
     public const WIDGET_NAME = 'centreon-widget-clusterstatus';
     private const HOST_GROUP_RESOURCE_TYPE = 'host-group';
+    private const REFUSAL_MESSAGE = 'Not allowed';
 
     /**
      * The default of the widget option, in its properties.json.
@@ -98,7 +99,7 @@ final readonly class ClusterStatusWidgetDataProvider implements WidgetDataProvid
         $settings = $panel->getWidgetSettings();
         $hostGroupIds = $this->hostGroupIds($settings);
         if ($hostGroupIds === []) {
-            $this->logger->notice('Cluster status widget: the panel selects no usable host group', [
+            $this->logger->error('Cluster status widget: the panel selects no usable host group', [
                 'user_id' => $user->getId(),
                 'panel_id' => $panel->getId(),
                 'widget' => $panel->getWidgetType(),
@@ -127,16 +128,20 @@ final readonly class ClusterStatusWidgetDataProvider implements WidgetDataProvid
         return ['member' => $member];
     }
 
+    /**
+     * The reason goes to the log only: the viewer of a public page is anonymous, and need not learn the state of the
+     * publisher's account. At error level, as the production log keeps nothing below it unless a request fails.
+     */
     private function refuse(DashboardPanel $panel, ContactInterface $user, string $reason): ForbiddenResponse
     {
-        $this->logger->warning('Cluster status widget: the publisher is refused', [
+        $this->logger->error('Cluster status widget: the publisher is refused', [
             'reason' => $reason,
             'user_id' => $user->getId(),
             'panel_id' => $panel->getId(),
             'widget' => $panel->getWidgetType(),
         ]);
 
-        return new ForbiddenResponse($reason);
+        return new ForbiddenResponse(self::REFUSAL_MESSAGE);
     }
 
     /**

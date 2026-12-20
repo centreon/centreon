@@ -148,7 +148,7 @@ final class ClusterStatusWidgetDataProviderIntegrationTest extends KernelTestCas
         $data = $this->provider->getData($this->panel([$groupId]), (new Contact())->setId($contactId)->setAlias($alias)->setAdmin(false));
 
         self::assertInstanceOf(ForbiddenResponse::class, $data);
-        self::assertSame('The publisher is not allowed to read the health of host groups', $data->getMessage());
+        self::assertSame('Not allowed', $data->getMessage());
     }
 
     public function testAnAdminPublisherReadsEverything(): void
