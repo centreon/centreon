@@ -92,7 +92,7 @@ const ClusterStatus = ({
     globalRefreshInterval,
     hostGroupIds,
     ignoreHandledProblems,
-    // a regex selection names no host group: nothing to ask for
+    // no host group id (a regex selection names none): nothing to ask for
     isEnabled: (isInViewport ?? true) && hostGroupIds.length > 0,
     isOnPublicPage,
     panelOptions,

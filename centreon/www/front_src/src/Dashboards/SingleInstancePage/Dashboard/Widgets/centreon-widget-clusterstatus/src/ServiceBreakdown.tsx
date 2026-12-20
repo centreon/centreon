@@ -63,7 +63,7 @@ const ServiceBreakdown = ({ services }: Props): ReactElement => {
           aria-hidden
           className="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-action-disabled-background"
         >
-          {/* A width from a runtime count, which no utility expresses: MUI's prop, per front ADR-0005. */}
+          {/* A flex-grow from a runtime count, which no Tailwind utility expresses: MUI's prop, per front ADR-0005. */}
           {shares.map(({ severity, count }) => (
             <Box
               className={severityDotClasses[severity]}

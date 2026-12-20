@@ -53,7 +53,7 @@ const ClusterSummaryLine = ({
           </Fragment>
         ))}
       </Typography>
-      {/* Their last colour still counts above: this line tells it may be out of date. */}
+      {/* Hosts on a stopped poller still count above under their last colour: this line says it may be out of date. */}
       {summary.hostsOnStoppedPoller > 0 && (
         <Typography
           className="flex items-center gap-1.5 text-text-primary"

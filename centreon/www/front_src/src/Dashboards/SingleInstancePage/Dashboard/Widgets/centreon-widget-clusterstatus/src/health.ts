@@ -102,7 +102,8 @@ interface GetClusterSummaryProps {
 
 const toPercentage = clamp(0, 100);
 
-// The options form cannot compare two of its fields: the widget tells it.
+// The options form cannot validate one field against another, so the widget
+// warns about inverted thresholds itself.
 export const areThresholdsInverted = ({
   degradedThreshold = defaultDegradedThreshold,
   criticalThreshold = defaultCriticalThreshold

@@ -124,7 +124,8 @@ const hostGroupHealthDecoder = JsonDecoder.object<HostGroupHealth>(
   }
 );
 
-// The JSON-LD collection, not paginated: its members only.
+// The unpaginated JSON-LD collection, or the public page's bare member list:
+// its members either way.
 export const hostGroupHealthListDecoder = JsonDecoder.object<{
   member: Array<HostGroupHealth>;
 }>(
