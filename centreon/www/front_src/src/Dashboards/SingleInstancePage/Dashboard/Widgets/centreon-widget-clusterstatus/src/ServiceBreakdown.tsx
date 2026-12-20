@@ -1,4 +1,4 @@
-import { Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -63,11 +63,13 @@ const ServiceBreakdown = ({ services }: Props): ReactElement => {
           aria-hidden
           className="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-action-disabled-background"
         >
+          {/* A width from a runtime count, which no utility expresses: MUI's prop, per front ADR-0005. */}
           {shares.map(({ severity, count }) => (
-            <span
+            <Box
               className={severityDotClasses[severity]}
+              component="span"
+              flexGrow={count}
               key={severity}
-              style={{ flexGrow: count }}
             />
           ))}
         </div>
