@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Security\Infrastructure\ApiPlatform\State\Session;
 
 use Doctrine\DBAL\Connection;
+use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\Security\Infrastructure\ApiPlatform\SessionsApiTestTrait;
 use Tests\App\Shared\ApiTestCase;
@@ -92,6 +93,27 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
             $this->notices($log),
         );
         self::assertStringNotContainsString('logged-user', json_encode($log->getRecords(), \JSON_THROW_ON_ERROR));
+    }
+
+    public function testItTellsTheLogoutDoneWhenItsAuditRecordIsLost(): void
+    {
+        $adminId = $this->createContact('unaudited-admin', admin: true);
+        $adminSession = $this->createWebSession($adminId);
+        $targetId = $this->createContact('unaudited-user');
+        $this->createWebSession($targetId);
+        $this->breakAuthenticationLog();
+        $log = $this->captureApplicationLog();
+
+        $this->requestAs($adminSession, 'DELETE', $this->closeSessionsUrl($targetId));
+
+        // the logout is committed: the request tells it, the default channel tells the record lost
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame(0, $this->sessionCount($targetId));
+        self::assertSame(
+            [['actor_id' => $adminId, 'user_id' => $targetId, 'ended_sessions' => 1]],
+            $this->contextsAt($log, Level::Critical),
+        );
+        self::assertTrue($log->hasCriticalThatContains('Action committed, audit record lost'));
     }
 
     public function testAnAdministratorCannotLogThemselvesOut(): void

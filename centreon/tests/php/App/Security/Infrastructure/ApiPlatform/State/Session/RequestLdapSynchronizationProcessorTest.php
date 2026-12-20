@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Security\Infrastructure\ApiPlatform\State\Session;
 
 use Doctrine\DBAL\Connection;
+use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\Security\Infrastructure\ApiPlatform\SessionsApiTestTrait;
 use Tests\App\Shared\ApiTestCase;
@@ -80,6 +81,28 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
             $this->notices($log),
         );
         self::assertStringNotContainsString('logged-ldap-user', json_encode($log->getRecords(), \JSON_THROW_ON_ERROR));
+    }
+
+    public function testItTellsTheRequestDoneWhenItsAuditRecordIsLost(): void
+    {
+        $adminId = $this->createContact('unaudited-admin', admin: true);
+        $adminSession = $this->createWebSession($adminId);
+        $ldapId = $this->createContact('unaudited-ldap-user', authType: 'ldap');
+        $this->createWebSession($ldapId);
+        $this->breakAuthenticationLog();
+        $log = $this->captureApplicationLog();
+
+        $this->requestAs($adminSession, 'POST', $this->ldapSynchronizationUrl($ldapId));
+
+        // the request is committed: the response tells it, the default channel tells the record lost
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame('1', $this->requiredSync($ldapId));
+        self::assertSame(0, $this->sessionCount($ldapId));
+        self::assertSame(
+            [['actor_id' => $adminId, 'user_id' => $ldapId, 'ended_sessions' => 1]],
+            $this->contextsAt($log, Level::Critical),
+        );
+        self::assertTrue($log->hasCriticalThatContains('Action committed, audit record lost'));
     }
 
     public function testAnAdministratorCannotRequestTheirOwnSynchronization(): void

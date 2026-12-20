@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Infrastructure\ApiPlatform;
 
+use Monolog\Handler\AbstractProcessingHandler;
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use Monolog\Logger;
@@ -125,6 +126,46 @@ trait SessionsApiTestTrait
         $logger->pushHandler($handler);
 
         return $handler;
+    }
+
+    /**
+     * Makes the authentication channel fail on every record, as a full disk or a log file it may not write does: call
+     * it before the first request of the test.
+     */
+    private function breakAuthenticationLog(): void
+    {
+        $logger = self::getContainer()->get('monolog.logger.authentication');
+        self::assertInstanceOf(Logger::class, $logger);
+        $logger->pushHandler(new class () extends AbstractProcessingHandler {
+            protected function write(LogRecord $record): void
+            {
+                throw new \RuntimeException('The authentication log cannot be written');
+            }
+        });
+    }
+
+    /**
+     * Records what the default channel logs: call it before the first request of the test.
+     */
+    private function captureApplicationLog(): TestHandler
+    {
+        $logger = self::getContainer()->get('logger');
+        self::assertInstanceOf(Logger::class, $logger);
+        $handler = new TestHandler();
+        $logger->pushHandler($handler);
+
+        return $handler;
+    }
+
+    /**
+     * @return list<array<array-key, mixed>> the context of every record of the level, its exception left out
+     */
+    private function contextsAt(TestHandler $handler, Level $level): array
+    {
+        return array_values(array_map(
+            static fn (LogRecord $record): array => array_diff_key($record->context, ['exception' => true]),
+            array_filter($handler->getRecords(), static fn (LogRecord $record): bool => $record->level === $level),
+        ));
     }
 
     /**

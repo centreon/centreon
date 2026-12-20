@@ -34,9 +34,7 @@ use App\Security\Domain\Repository\SessionUserRepository;
 use App\Security\Domain\Security\SessionActionEnum;
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Application\Command\CommandBus;
-use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
 /**
@@ -51,9 +49,7 @@ final readonly class RequestLdapSynchronizationProcessor implements ProcessorInt
         private CommandBus $commandBus,
         private SessionUserRepository $users,
         private Security $security,
-        // kept in production (access.log), with the logins and logouts
-        #[Autowire(service: 'monolog.logger.authentication')]
-        private LoggerInterface $logger,
+        private SessionActionAudit $audit,
     ) {
     }
 
@@ -85,11 +81,6 @@ final readonly class RequestLdapSynchronizationProcessor implements ProcessorInt
         $endedSessions = $this->commandBus->execute(new RequestLdapSynchronizationCommand($userId, $actor->credential->actingUser()));
         Assert::integer($endedSessions);
 
-        // ids only: no name reaches the logs
-        $this->logger->notice('The LDAP synchronization of a user was requested: their sessions ended', [
-            'actor_id' => $actor->credential->userId->value,
-            'user_id' => $userId->value,
-            'ended_sessions' => $endedSessions,
-        ]);
+        $this->audit->committed('The LDAP synchronization of a user was requested: their sessions ended', $actor->credential->userId, $userId, $endedSessions);
     }
 }
