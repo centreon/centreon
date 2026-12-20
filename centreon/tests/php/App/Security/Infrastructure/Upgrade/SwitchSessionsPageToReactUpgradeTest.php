@@ -25,6 +25,7 @@ namespace Tests\App\Security\Infrastructure\Upgrade;
 
 use Adaptation\Database\Connection\Adapter\Dbal\DbalConnectionAdapter;
 use Adaptation\Database\Connection\Model\ConnectionConfig;
+use Adaptation\Log\LoggerUpgrade;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -128,15 +129,21 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
         self::assertSame($route[1], $calledUrl);
     }
 
-    public function testAMissingMenuIsLeftMissing(): void
+    public function testAMissingMenuIsLeftMissingAndTheUpgradeTellsThePageUnreachable(): void
     {
         $this->connection->delete('topology', ['topology_page' => self::SESSIONS_PAGE]);
         [$calledPage, $calledUrl, $label] = $this->switchCallOf(self::SESSIONS_PAGE);
+        $logFile = LoggerUpgrade::logFile();
+        clearstatcache(true, $logFile);
+        $logged = is_file($logFile) ? (int) filesize($logFile) : 0;
 
         $this->declaredClosure('switchPageToReact')($calledPage, $calledUrl, $label);
         $this->declaredClosure('offerReadOnlyMenuAccess')(...$this->readOnlyCallOf(self::SESSIONS_PAGE));
 
         self::assertFalse($this->connection->fetchOne('SELECT 1 FROM topology WHERE topology_page = 504'));
+        // the upgrade goes on, and warns
+        $log = (string) file_get_contents($logFile, offset: $logged);
+        self::assertStringContainsString("The {$label} menu entry is missing: the {$label} page will not be reachable", $log);
     }
 
     /**

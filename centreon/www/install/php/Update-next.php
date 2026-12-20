@@ -151,7 +151,10 @@ $switchPageToReact = function (int $page, string $url, string $label) use ($pear
     if ($isMenuPresent) {
         LoggerUpgrade::create()->info($version, "The {$label} menu is already served by its React page");
     } else {
-        LoggerUpgrade::create()->warning($version, "The {$label} menu is missing: it was not switched to its React page");
+        LoggerUpgrade::create()->warning(
+            $version,
+            "The {$label} menu entry is missing: the {$label} page will not be reachable"
+        );
     }
 };
 
@@ -177,7 +180,10 @@ $offerReadOnlyMenuAccess = function (int $page, string $label) use ($pearDB, &$e
     );
 
     if ($menu === false) {
-        LoggerUpgrade::create()->warning($version, "The {$label} menu is missing: no read-only access was offered");
+        LoggerUpgrade::create()->warning(
+            $version,
+            "The {$label} menu entry is missing: no read-only access was offered to the {$label} page"
+        );
 
         return;
     }
