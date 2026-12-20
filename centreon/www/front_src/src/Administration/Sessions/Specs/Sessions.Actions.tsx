@@ -11,6 +11,7 @@ import {
   labelConfirm,
   labelDisconnectUser,
   labelLastLdapSync,
+  labelLdapAuthenticationDisabled,
   labelLogoutUser,
   labelRefreshLdap,
   labelSynchronizeLdap,
@@ -138,6 +139,22 @@ export default () => {
       expect(
         within(rowOf('192.0.2.14')).getByRole('button', {
           name: labelSynchronizeLdap
+        })
+      ).toBeEnabled();
+    });
+
+    it('does not offer an LDAP synchronization while LDAP authentication is disabled, and tells why', async () => {
+      await initializeListing({ isLdapAuthenticationDisabled: true });
+
+      await expectRefusal(
+        within(rowOf('192.0.2.11')).getByRole('button', {
+          name: labelSynchronizeLdap
+        }),
+        labelLdapAuthenticationDisabled
+      );
+      expect(
+        within(rowOf('192.0.2.11')).getByRole('button', {
+          name: labelDisconnectUser
         })
       ).toBeEnabled();
     });

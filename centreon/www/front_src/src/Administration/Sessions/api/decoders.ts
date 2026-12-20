@@ -2,12 +2,13 @@ import { buildListingDecoder } from '@centreon/ui';
 
 import { JsonDecoder } from 'ts.data.json';
 
-import type {
-  Session,
-  SessionActions,
-  SessionLdap,
-  SessionPosition,
-  SessionUser
+import {
+  type Session,
+  SessionActionRefusal,
+  type SessionActions,
+  type SessionLdap,
+  type SessionPosition,
+  type SessionUser
 } from '../models';
 
 const nullableString = JsonDecoder.optional(
@@ -36,24 +37,35 @@ const ldapDecoder = JsonDecoder.object<SessionLdap>(
   { lastSynchronization: 'last_synchronization' }
 );
 
-const actionsDecoder = JsonDecoder.object<SessionActions>(
-  {
-    logOut: JsonDecoder.boolean,
-    requestLdapSynchronization: JsonDecoder.boolean
-  },
-  'Session actions',
-  {
-    logOut: 'log_out',
-    requestLdapSynchronization: 'request_ldap_synchronization'
-  }
-);
-
 const nullable = <T>(
   decoder: JsonDecoder.Decoder<T>
 ): JsonDecoder.Decoder<T | null> =>
   JsonDecoder.optional(JsonDecoder.nullable(decoder)).map(
     (value) => value ?? null
   );
+
+const refusalDecoder = nullable(
+  JsonDecoder.enumeration<SessionActionRefusal>(
+    SessionActionRefusal,
+    'Session action refusal'
+  )
+);
+
+const actionsDecoder = JsonDecoder.object<SessionActions>(
+  {
+    logOut: JsonDecoder.boolean,
+    logOutRefusal: refusalDecoder,
+    requestLdapSynchronization: JsonDecoder.boolean,
+    requestLdapSynchronizationRefusal: refusalDecoder
+  },
+  'Session actions',
+  {
+    logOut: 'log_out',
+    logOutRefusal: 'log_out_refusal',
+    requestLdapSynchronization: 'request_ldap_synchronization',
+    requestLdapSynchronizationRefusal: 'request_ldap_synchronization_refusal'
+  }
+);
 
 export const sessionDecoder = JsonDecoder.object<Session>(
   {

@@ -102,5 +102,31 @@ export default () => {
         })
       ).toBeVisible();
     });
+
+    it('does not let a user with the read-write access request the LDAP synchronization of an administrator, and tells why', async () => {
+      initialize({
+        canWrite: true,
+        isAdmin: false,
+        viewerId: neverSyncedUserId,
+        withLdapAdministrator: true
+      });
+
+      await waitForRequest('@getSessions');
+      await screen.findByText('directory-admin');
+
+      const adminSynchronization = within(
+        rowOfUser('directory-admin')
+      ).getByRole('button', { name: labelSynchronizeLdap });
+      expect(adminSynchronization).toBeDisabled();
+      await userEvent.hover(adminSynchronization.parentElement as HTMLElement);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        labelAdministratorSessionsProtected
+      );
+      expect(
+        within(rowOfUser('directory-user')).getByRole('button', {
+          name: labelSynchronizeLdap
+        })
+      ).toBeEnabled();
+    });
   });
 };

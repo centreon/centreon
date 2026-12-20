@@ -1,3 +1,4 @@
+import { SessionActionRefusal } from '../models';
 import { sessionDecoder, sessionsListDecoder } from './decoders';
 
 const ldapUserSession = {
@@ -6,7 +7,9 @@ const ldapUserSession = {
   actions: {
     '@type': 'SessionActionsOutput',
     log_out: true,
-    request_ldap_synchronization: false
+    log_out_refusal: null,
+    request_ldap_synchronization: false,
+    request_ldap_synchronization_refusal: 'ldap_authentication_disabled'
   },
   id: 3,
   ip_address: '192.0.2.3',
@@ -31,7 +34,13 @@ describe('Sessions decoders', () => {
     const decoded = sessionDecoder.decode(ldapUserSession);
 
     expect(decoded.isOk() && decoded.value).toEqual({
-      actions: { logOut: true, requestLdapSynchronization: false },
+      actions: {
+        logOut: true,
+        logOutRefusal: null,
+        requestLdapSynchronization: false,
+        requestLdapSynchronizationRefusal:
+          SessionActionRefusal.LdapAuthenticationDisabled
+      },
       id: 3,
       ipAddress: '192.0.2.3',
       lastRequest: '2026-12-19T09:30:00+00:00',
@@ -58,6 +67,21 @@ describe('Sessions decoders', () => {
       position: null,
       user: { id: 1, isAdmin: true, isEnabled: true, name: 'admin' }
     });
+  });
+
+  it('refuses a refusal the page cannot tell', () => {
+    expect(
+      sessionDecoder
+        .decode({
+          ...ldapUserSession,
+          actions: {
+            ...ldapUserSession.actions,
+            log_out: false,
+            log_out_refusal: 'unknown'
+          }
+        })
+        .isOk()
+    ).toBe(false);
   });
 
   it('refuses a session without its user', () => {

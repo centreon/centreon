@@ -24141,3 +24141,7 @@ msgstr ""
 #: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
 msgid "The server did not confirm the action: check the sessions listed"
 msgstr ""
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "LDAP authentication is disabled"
+msgstr ""

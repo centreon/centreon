@@ -25,14 +25,20 @@ export interface InitializeProps {
   canWrite?: boolean;
   // Whether the user browsing the page is an administrator.
   isAdmin?: boolean;
+  // LDAP authentication is disabled: the listing grants no LDAP
+  // synchronization.
+  isLdapAuthenticationDisabled?: boolean;
   // The listing answers an error.
   listFails?: boolean;
-  // The logout answers 403, as to a user who is not an administrator.
+  // The logout answers 403, as when a non-administrator targets an
+  // administrator.
   logoutRefused?: boolean;
   // The LDAP synchronization answers 409: LDAP authentication is disabled.
   ldapSynchronizationRefused?: boolean;
   // The user browsing the page.
   viewerId?: number;
+  // The listing also has an administrator who logs in through LDAP.
+  withLdapAdministrator?: boolean;
 }
 
 // Configuration > Users > Contacts / Users, the contact forms.
@@ -47,10 +53,12 @@ const initialize = ({
   allowedPages = [contactsPage],
   canWrite = false,
   isAdmin = true,
+  isLdapAuthenticationDisabled = false,
   listFails = false,
   logoutRefused = false,
   ldapSynchronizationRefused = false,
-  viewerId = adminUserId
+  viewerId = adminUserId,
+  withLdapAdministrator = false
 }: InitializeProps = {}): RenderResult & { renderPage: () => RenderResult } => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
@@ -79,7 +87,13 @@ const initialize = ({
     path: `**${sessionsEndpoint}`,
     response: listFails
       ? { code: 500, message: 'Internal error' }
-      : getSessionsResponse({ canWrite, isAdmin, viewerId }),
+      : getSessionsResponse({
+          canWrite,
+          isAdmin,
+          isLdapAuthenticationDisabled,
+          viewerId,
+          withLdapAdministrator
+        }),
     statusCode: listFails ? 500 : 200
   });
 

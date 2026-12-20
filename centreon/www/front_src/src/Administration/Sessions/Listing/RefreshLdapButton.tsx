@@ -1,40 +1,46 @@
 import SyncIcon from '@mui/icons-material/Sync';
 
 import { type ComponentColumnProps, IconButton } from '@centreon/ui';
-import { userAtom } from '@centreon/ui-context';
 
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useSetAtom } from 'jotai';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ldapSynchronizationUserAtom } from '../atoms';
 import { useIsBusy } from '../hooks/useIsBusy';
+import { SessionActionRefusal } from '../models';
 import {
   labelAdministratorSessionsProtected,
   labelCannotSynchronizeYourself,
+  labelLdapAuthenticationDisabled,
   labelSynchronizeLdap
 } from '../translatedLabels';
 import { toSession } from './toSession';
+
+const refusalLabels: Partial<Record<SessionActionRefusal, string>> = {
+  [SessionActionRefusal.AdministratorSessions]:
+    labelAdministratorSessionsProtected,
+  [SessionActionRefusal.LdapAuthenticationDisabled]:
+    labelLdapAuthenticationDisabled,
+  [SessionActionRefusal.OwnSessions]: labelCannotSynchronizeYourself
+};
 
 // For an LDAP user only: asks for confirmation first.
 const RefreshLdapButton = ({
   row
 }: ComponentColumnProps): ReactElement | null => {
   const { t } = useTranslation();
-  const { id: viewerId } = useAtomValue(userAtom);
   const isBusy = useIsBusy();
   const askConfirmation = useSetAtom(ldapSynchronizationUserAtom);
   const { actions, ldap, user } = toSession(row);
 
-  // The API refuses what it does not offer: say why.
+  // Tell why the action is disabled: the user is the viewer, or an
+  // administrator whom only an administrator may act on, or LDAP
+  // authentication is disabled. The API tells which.
   const getTitle = (): string => {
-    if (user.id === viewerId) {
-      return labelCannotSynchronizeYourself;
-    }
+    const refusal = actions?.requestLdapSynchronizationRefusal;
 
-    return actions?.requestLdapSynchronization
-      ? labelSynchronizeLdap
-      : labelAdministratorSessionsProtected;
+    return (refusal && refusalLabels[refusal]) || labelSynchronizeLdap;
   };
 
   if (ldap === null) {

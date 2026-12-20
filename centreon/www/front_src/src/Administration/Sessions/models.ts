@@ -21,10 +21,21 @@ export interface SessionLdap {
   lastSynchronization: string | null;
 }
 
-// What the user browsing the page may do to the user of the session.
+// Why the API refuses an action on the user of the session.
+export enum SessionActionRefusal {
+  AdministratorSessions = 'administrator_sessions',
+  LdapAuthenticationDisabled = 'ldap_authentication_disabled',
+  NotAnLdapUser = 'not_an_ldap_user',
+  OwnSessions = 'own_sessions'
+}
+
+// What the user browsing the page may do to the user of the session, and
+// why not when the refusal is about that user.
 export interface SessionActions {
   logOut: boolean;
+  logOutRefusal: SessionActionRefusal | null;
   requestLdapSynchronization: boolean;
+  requestLdapSynchronizationRefusal: SessionActionRefusal | null;
 }
 
 export interface Session {

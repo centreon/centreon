@@ -47,6 +47,7 @@ export const adminUserId = 1;
 export const ldapUserId = 2;
 export const localUserId = 3;
 export const neverSyncedUserId = 4;
+export const ldapAdminUserId = 5;
 
 // The administrator browsing the page.
 const adminSession = session({
@@ -97,6 +98,16 @@ const neverSyncedSession = session({
   user: user(neverSyncedUserId, 'new-directory-user', false, false)
 });
 
+// An administrator who logs in through LDAP.
+const ldapAdminSession = session({
+  id: 15,
+  ipAddress: '192.0.2.15',
+  lastRequest: '2026-12-19T06:00:00+00:00',
+  ldap: ldap('2023-07-22T04:26:40+00:00'),
+  position: null,
+  user: user(ldapAdminUserId, 'directory-admin', true)
+});
+
 const toCollection = (member: Array<object>) => ({
   '@context': '/centreon/api/contexts/Session',
   '@id': '/centreon/api/administration/sessions',
@@ -115,6 +126,10 @@ interface Viewer {
 }
 
 interface SessionsResponseProps extends Viewer {
+  // LDAP authentication is disabled: no LDAP synchronization is granted.
+  isLdapAuthenticationDisabled?: boolean;
+  // The listing also has an administrator who logs in through LDAP.
+  withLdapAdministrator?: boolean;
   // Once the LDAP user is logged out, the listing comes without them.
   withoutLdapUser?: boolean;
 }
@@ -123,33 +138,56 @@ interface SessionsResponseProps extends Viewer {
 // - the address and the position go to an administrator only;
 // - the LDAP details and the actions to whoever may act: an administrator, or
 //   a user with the read-write access;
-// - never an action on oneself, nor on an administrator but by one.
+// - never an action on oneself, nor on an administrator but by one, nor an
+//   LDAP synchronization but of an LDAP user while LDAP authentication is
+//   enabled; with the reason of a refusal about the user.
 export const getSessionsResponse = ({
   canWrite,
   isAdmin,
+  isLdapAuthenticationDisabled = false,
   viewerId,
+  withLdapAdministrator = false,
   withoutLdapUser = false
 }: SessionsResponseProps) => {
   const sessions = [
     adminSession,
     ...(withoutLdapUser ? [] : ldapSessions),
     localSession,
-    neverSyncedSession
+    neverSyncedSession,
+    ...(withLdapAdministrator ? [ldapAdminSession] : [])
   ];
   const mayAct = isAdmin || canWrite;
 
+  const getUserRefusal = (member: (typeof sessions)[number]): string | null => {
+    if (member.user.id === viewerId) {
+      return 'own_sessions';
+    }
+
+    return member.user.is_admin && !isAdmin ? 'administrator_sessions' : null;
+  };
+
+  const getLdapRefusal = (member: (typeof sessions)[number]): string | null => {
+    if (member.ldap === null) {
+      return 'not_an_ldap_user';
+    }
+
+    return isLdapAuthenticationDisabled ? 'ldap_authentication_disabled' : null;
+  };
+
   return toCollection(
     sessions.map((member) => {
-      const mayActOnUser =
-        member.user.id !== viewerId && (isAdmin || !member.user.is_admin);
+      const userRefusal = getUserRefusal(member);
+      const ldapRefusal = userRefusal ?? getLdapRefusal(member);
 
       return {
         ...member,
         actions: mayAct
           ? {
               '@type': 'SessionActionsOutput',
-              log_out: mayActOnUser,
-              request_ldap_synchronization: mayActOnUser
+              log_out: userRefusal === null,
+              log_out_refusal: userRefusal,
+              request_ldap_synchronization: ldapRefusal === null,
+              request_ldap_synchronization_refusal: ldapRefusal
             }
           : null,
         ip_address: isAdmin ? member.ip_address : null,
