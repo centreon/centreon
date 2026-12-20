@@ -43,9 +43,11 @@ use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\CredentialIdentifier;
 use App\Security\Domain\Aggregate\Permission;
 use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Exception\CredentialNotFoundException;
 use App\Security\Domain\Repository\CredentialRepository;
 use App\Shared\Domain\Collection;
 use Centreon\Domain\Contact\Contact;
+use Core\Application\Common\UseCase\ErrorResponse;
 use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Dashboard\Domain\Model\DashboardPanel;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -61,14 +63,15 @@ use Tests\App\Shared\Infrastructure\Legacy\Double\RecordingLogger;
 
 final class ClusterStatusWidgetDataProviderTest extends TestCase
 {
-    private const PUBLISHER_ID = 7;
+    public const PUBLISHER_ID = 7;
 
     private ?HostGroupHealthCriteria $criteria = null;
 
     /** @var list<HostGroupHealth> */
     private array $found = [];
 
-    private Credential $publisher;
+    /** The publisher as the credential repository knows it, null once deleted */
+    private ?Credential $publisher;
 
     private RecordingLogger $logger;
 
@@ -147,22 +150,69 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
         self::assertSame(range(1, HostGroupHealthCriteria::MAX_HOST_GROUPS), $this->criteria?->getHostGroupIds());
     }
 
-    public function testItReadsNothingWithoutHostGroupSelected(): void
+    /**
+     * @param array<string, mixed> $data
+     */
+    #[DataProvider('settingsWithoutUsableHostGroup')]
+    public function testItAnswersApartThatNoHostGroupIsSelected(array $data): void
     {
-        $data = $this->provider()->getData($this->panel(['data' => ['resources' => []]]), $this->contact());
+        $response = $this->provider()->getData($this->panel(['data' => $data]), $this->contact());
 
-        self::assertSame(['member' => []], $data);
+        self::assertInstanceOf(ErrorResponse::class, $response);
+        self::assertSame('No host group selected', $response->getMessage());
         self::assertNull($this->criteria);
+        self::assertSame(
+            ['level' => 'notice', 'message' => 'Cluster status widget: the panel selects no usable host group', 'context' => ['user_id' => self::PUBLISHER_ID, 'panel_id' => 1, 'widget' => 'centreon-widget-clusterstatus']],
+            $this->logger->lastRecord(),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function settingsWithoutUsableHostGroup(): iterable
+    {
+        yield 'no resource' => [['resources' => []]];
+
+        yield 'no data' => [[]];
+
+        yield 'a regex selection' => [['resources' => [['resourceType' => 'host-group', 'resources' => 'Lin.*']]]];
+
+        yield 'invalid ids only' => [['resources' => [['resourceType' => 'host-group', 'resources' => [['id' => 0], ['id' => 'web'], 'web']]]]];
+
+        yield 'hosts only' => [['resources' => [['resourceType' => 'host', 'resources' => [['id' => 9, 'name' => 'web-01']]]]]];
     }
 
     public function testItRefusesAPublisherWhoMayNotReadTheHealthOfHostGroups(): void
     {
         $this->publisher = new Credential(new CredentialIdentifier('publisher'), new UserId(self::PUBLISHER_ID), true);
 
-        $data = $this->provider()->getData($this->panel(['data' => $this->linux()]), $this->contact());
+        $this->assertRefused('The publisher is not allowed to read the health of host groups');
+    }
 
-        self::assertInstanceOf(ForbiddenResponse::class, $data);
-        self::assertNull($this->criteria);
+    public function testItRefusesADisabledPublisher(): void
+    {
+        $this->publisher = new Credential(new CredentialIdentifier('publisher'), new UserId(self::PUBLISHER_ID), false);
+        $this->publisher->grantPermission(new Permission(HostGroupHealthPermissionEnum::CanRead->value));
+
+        $this->assertRefused('The publisher is disabled');
+    }
+
+    public function testItRefusesADeletedPublisher(): void
+    {
+        $this->publisher = null;
+
+        $this->assertRefused('The publisher no longer exists');
+    }
+
+    public function testItLooksThePublisherUpByIdNotByAlias(): void
+    {
+        $renamed = (new Contact())->setId(self::PUBLISHER_ID)->setAlias('renamed')->setAdmin(false);
+
+        $data = $this->provider()->getData($this->panel(['data' => $this->linux()]), $renamed);
+
+        self::assertSame(['member' => []], $data);
+        self::assertSame(self::PUBLISHER_ID, $this->criteria?->actor()?->userId->value);
     }
 
     public function testItAnswersInTheShapeOfTheEndpointWithoutJsonLd(): void
@@ -276,7 +326,7 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
             }
         };
         $credentials = new class ($this->publisher) implements CredentialRepository {
-            public function __construct(private Credential $credential)
+            public function __construct(private ?Credential $credential)
             {
             }
 
@@ -292,7 +342,16 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
 
             public function getByUsername(string $username): Credential
             {
-                return $username === 'publisher' ? $this->credential : throw new \LogicException("Unexpected user {$username}.");
+                throw new \LogicException('Not used: an alias may have changed since the playlist was shared.');
+            }
+
+            public function getById(UserId $userId): Credential
+            {
+                if ($userId->value !== ClusterStatusWidgetDataProviderTest::PUBLISHER_ID) {
+                    throw new \LogicException("Unexpected user {$userId}.");
+                }
+
+                return $this->credential ?? throw new CredentialNotFoundException(['id' => $userId->value]);
             }
         };
         // the framework serializer as the legacy container configures it: snake_case, with the serializer attributes
@@ -303,6 +362,23 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
         ]);
 
         return new ClusterStatusWidgetDataProvider($repository, new HostGroupHealthResourceTransformer(), $credentials, $serializer, $this->logger);
+    }
+
+    private function assertRefused(string $reason): void
+    {
+        $data = $this->provider()->getData($this->panel(['data' => $this->linux()]), $this->contact());
+
+        self::assertInstanceOf(ForbiddenResponse::class, $data);
+        self::assertSame($reason, $data->getMessage());
+        self::assertNull($this->criteria);
+        self::assertSame(
+            [
+                'level' => 'warning',
+                'message' => 'Cluster status widget: the publisher is refused',
+                'context' => ['reason' => $reason, 'user_id' => self::PUBLISHER_ID, 'panel_id' => 1, 'widget' => 'centreon-widget-clusterstatus'],
+            ],
+            $this->logger->lastRecord(),
+        );
     }
 
     /**

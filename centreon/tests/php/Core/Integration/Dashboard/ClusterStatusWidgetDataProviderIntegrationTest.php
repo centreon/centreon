@@ -25,6 +25,7 @@ namespace Tests\Core\Integration\Dashboard;
 
 use App\Monitoring\Infrastructure\Legacy\ClusterStatusWidgetDataProvider;
 use Centreon\Domain\Contact\Contact;
+use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Dashboard\Domain\Model\DashboardPanel;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -118,6 +119,37 @@ final class ClusterStatusWidgetDataProviderIntegrationTest extends KernelTestCas
         }
     }
 
+    public function testAPublisherWithoutTheDashboardsIsRefused(): void
+    {
+        $groupId = $this->insertHostGroup('Linux', $this->insertHost('web-01', $this->pollerId));
+        $alias = 'publisher-' . bin2hex(random_bytes(4));
+        $contactId = $this->insertContact($alias, admin: false);
+
+        $data = $this->provider->getData($this->panel([$groupId]), (new Contact())->setId($contactId)->setAlias($alias)->setAdmin(false));
+
+        self::assertInstanceOf(ForbiddenResponse::class, $data);
+        self::assertSame('The publisher is not allowed to read the health of host groups', $data->getMessage());
+    }
+
+    public function testAnAdminPublisherReadsEverything(): void
+    {
+        $webId = $this->insertHost('web-01', $this->pollerId);
+        $this->insertService($webId, 'Disk', status: 2);
+        $groupId = $this->insertHostGroup('Linux', $webId);
+        $alias = 'publisher-' . bin2hex(random_bytes(4));
+        $contactId = $this->insertContact($alias, admin: true);
+
+        $data = $this->provider->getData($this->panel([$groupId]), (new Contact())->setId($contactId)->setAlias($alias)->setAdmin(true));
+
+        self::assertIsArray($data);
+        /** @var list<array{name: string, hosts: list<array<string, mixed>>}> $member */
+        $member = $data['member'];
+        self::assertSame(['Linux'], array_column($member, 'name'));
+        // no ACL cache row: an admin is not scoped
+        self::assertSame(['web-01'], array_column($member[0]['hosts'], 'name'));
+        self::assertSame('critical', $member[0]['hosts'][0]['color']);
+    }
+
     /**
      * @param list<int> $hostGroupIds
      */
@@ -147,15 +179,7 @@ final class ClusterStatusWidgetDataProviderIntegrationTest extends KernelTestCas
     private function createDashboardViewer(string $alias, int $hostGroupId): array
     {
         $connection = $this->configurationConnection;
-        $connection->insert('contact', [
-            'contact_name' => $alias,
-            'contact_alias' => $alias,
-            'contact_admin' => '0',
-            'contact_register' => '1',
-            'contact_activate' => '1',
-            'contact_email' => "{$alias}@example.com",
-        ]);
-        $contactId = (int) $connection->lastInsertId();
+        $contactId = $this->insertContact($alias, admin: false);
 
         $connection->insert('acl_groups', ['acl_group_name' => $alias, 'acl_group_alias' => $alias, 'acl_group_activate' => '1']);
         $accessGroupId = (int) $connection->lastInsertId();
@@ -180,5 +204,19 @@ final class ClusterStatusWidgetDataProviderIntegrationTest extends KernelTestCas
         $connection->insert('acl_resources_hg_relations', ['acl_res_id' => $aclResourceId, 'hg_hg_id' => $hostGroupId]);
 
         return [$contactId, $accessGroupId];
+    }
+
+    private function insertContact(string $alias, bool $admin): int
+    {
+        $this->configurationConnection->insert('contact', [
+            'contact_name' => $alias,
+            'contact_alias' => $alias,
+            'contact_admin' => $admin ? '1' : '0',
+            'contact_register' => '1',
+            'contact_activate' => '1',
+            'contact_email' => "{$alias}@example.com",
+        ]);
+
+        return (int) $this->configurationConnection->lastInsertId();
     }
 }

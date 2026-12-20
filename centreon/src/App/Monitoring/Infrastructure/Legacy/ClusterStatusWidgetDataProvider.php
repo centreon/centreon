@@ -30,9 +30,12 @@ use App\Monitoring\Domain\Security\HostGroupHealthPermissionEnum;
 use App\Monitoring\Infrastructure\ApiPlatform\Resource\HostGroupHealth\HostGroupHealthResource;
 use App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\HostGroupHealthResourceTransformer;
 use App\Security\Domain\Aggregate\Permission;
+use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Exception\CredentialNotFoundException;
 use App\Security\Domain\Repository\CredentialRepository;
 use App\Shared\Infrastructure\TransformerInterface;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
+use Core\Application\Common\UseCase\ErrorResponse;
 use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Dashboard\Application\Repository\WidgetDataProviderInterface;
 use Core\Dashboard\Domain\Model\DashboardPanel;
@@ -75,19 +78,32 @@ final readonly class ClusterStatusWidgetDataProvider implements WidgetDataProvid
     }
 
     /**
-     * @return array{member: list<mixed>}|ForbiddenResponse
+     * @return array{member: list<mixed>}|ForbiddenResponse|ErrorResponse
      */
-    public function getData(DashboardPanel $panel, ContactInterface $user): array|ForbiddenResponse
+    public function getData(DashboardPanel $panel, ContactInterface $user): array|ForbiddenResponse|ErrorResponse
     {
-        $credential = $this->credentials->getByUsername($user->getAlias());
+        try {
+            $credential = $this->credentials->getById(new UserId($user->getId()));
+        } catch (CredentialNotFoundException) {
+            return $this->refuse($panel, $user, 'The publisher no longer exists');
+        }
+        if (! $credential->active) {
+            return $this->refuse($panel, $user, 'The publisher is disabled');
+        }
         if (! $credential->isPermissionGranted(new Permission(HostGroupHealthPermissionEnum::CanRead->value))) {
-            return new ForbiddenResponse('The publisher is not allowed to read the health of host groups');
+            return $this->refuse($panel, $user, 'The publisher is not allowed to read the health of host groups');
         }
 
         $settings = $panel->getWidgetSettings();
         $hostGroupIds = $this->hostGroupIds($settings);
         if ($hostGroupIds === []) {
-            return ['member' => []];
+            $this->logger->notice('Cluster status widget: the panel selects no usable host group', [
+                'user_id' => $user->getId(),
+                'panel_id' => $panel->getId(),
+                'widget' => $panel->getWidgetType(),
+            ]);
+
+            return new ErrorResponse('No host group selected');
         }
 
         $criteria = HostGroupHealthCriteria::forActor($credential->actingUser())
@@ -108,6 +124,18 @@ final readonly class ClusterStatusWidgetDataProvider implements WidgetDataProvid
         $member = $this->normalizer->normalize($resources, 'json');
 
         return ['member' => $member];
+    }
+
+    private function refuse(DashboardPanel $panel, ContactInterface $user, string $reason): ForbiddenResponse
+    {
+        $this->logger->warning('Cluster status widget: the publisher is refused', [
+            'reason' => $reason,
+            'user_id' => $user->getId(),
+            'panel_id' => $panel->getId(),
+            'widget' => $panel->getWidgetType(),
+        ]);
+
+        return new ForbiddenResponse($reason);
     }
 
     /**

@@ -94,6 +94,7 @@ parameters:
             - Security\TokenAPIAuthenticator
         App\Monitoring\Infrastructure\Legacy\ClusterStatusWidgetDataProvider:
             - Centreon\Domain\Contact\Interfaces\ContactInterface
+            - Core\Application\Common\UseCase\ErrorResponse
             - Core\Application\Common\UseCase\ForbiddenResponse
             - Core\Dashboard\Application\Repository\WidgetDataProviderInterface
             - Core\Dashboard\Domain\Model\DashboardPanel
