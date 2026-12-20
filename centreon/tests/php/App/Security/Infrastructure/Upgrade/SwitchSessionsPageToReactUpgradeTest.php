@@ -61,6 +61,7 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
         // the row before the switch, given URL options for the switch to clear
         yield 'sessions' => [504, '/administration/sessions', './include/options/session/connected_user.php', '&o=k', '1'];
 
+        // a platform may hide the entry on purpose: it stays hidden
         yield 'sessions hidden from the menu' => [504, '/administration/sessions', './include/options/session/connected_user.php', '&o=k', '0'];
     }
 
@@ -85,11 +86,12 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
 
         self::assertSame($reactUrl, $calledUrl);
         $switched = $this->menu($page);
-        // the same row, so the menu access rights granted on its page still apply
+        // the same row, so the menu access rights granted on its page still apply, shown or hidden as it was
         self::assertSame(
-            [...$before, 'topology_url' => $reactUrl, 'topology_url_opt' => null, 'is_react' => '1', 'topology_show' => '1'],
+            [...$before, 'topology_url' => $reactUrl, 'topology_url_opt' => null, 'is_react' => '1'],
             $switched,
         );
+        self::assertSame($show, $switched['topology_show']);
 
         $switchPageToReact($calledPage, $calledUrl, $label);
 
@@ -117,7 +119,8 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
         self::assertSame($switched['topology_url'], $installed['topology_url']);
         self::assertNull($installed['topology_url_opt'] ?? null);
         self::assertSame($switched['is_react'], $installed['is_react']);
-        self::assertSame($switched['topology_show'], $installed['topology_show']);
+        // shown on a fresh install; an upgrade keeps whatever the platform chose
+        self::assertSame('1', $installed['topology_show']);
         // the menu access form offers No access, Read/Write and Read Only, not a single checkbox
         self::assertSame('0', $installed['readonly']);
         self::assertSame($switched['readonly'], $installed['readonly']);
