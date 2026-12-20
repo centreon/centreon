@@ -19,6 +19,10 @@
  *
  */
 
+use Adaptation\Log\Enum\LogChannelEnum;
+use Adaptation\Log\Logger;
+use Psr\Log\LoggerInterface;
+
 require_once _CENTREON_PATH_ . 'www/class/centreonSession.class.php';
 require_once __DIR__ . '/webService.class.php';
 
@@ -45,7 +49,8 @@ class CentreonKeepalive extends CentreonWebService
     public function getKeepAlive(): void
     {
         $session = new CentreonSession();
-        if (! $session->updateSession($this->pearDB, self::readCurrentPage($this->arguments))) {
+        $currentPage = self::readCurrentPage($this->arguments, Logger::create(LogChannelEnum::WEB));
+        if (! $session->updateSession($this->pearDB, $currentPage)) {
             // return 401 if session is not updated (session expired)
             throw new RestUnauthorizedException(_('Session is expired'));
         }
@@ -57,16 +62,29 @@ class CentreonKeepalive extends CentreonWebService
      *
      * @param array<array-key, mixed> $arguments
      */
-    public static function readCurrentPage(array $arguments): ?int
+    public static function readCurrentPage(array $arguments, LoggerInterface $logger): ?int
     {
-        // the bounds of the `session`.`current_page` column
+        // a legacy page sends none: its header records the page
+        if (! array_key_exists('page', $arguments)) {
+            return null;
+        }
+
+        // a topology page is positive; the maximum is that of the INT `session`.`current_page` column
         $page = filter_var(
-            $arguments['page'] ?? null,
+            $arguments['page'],
             FILTER_VALIDATE_INT,
             ['options' => ['min_range' => 1, 'max_range' => 2_147_483_647]]
         );
+        if ($page === false) {
+            $logger->warning('Keep-alive: the page sent is no topology page, the page last recorded is kept', [
+                // encoded, so a line break sent cannot forge a log line
+                'page' => mb_substr((string) json_encode($arguments['page']), 0, 64),
+            ]);
 
-        return $page === false ? null : $page;
+            return null;
+        }
+
+        return $page;
     }
 
     /**

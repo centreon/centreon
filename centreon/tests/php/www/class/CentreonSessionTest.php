@@ -27,7 +27,10 @@ use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use CentreonDB;
 use CentreonSession;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
+use Tests\www\class\Double\FakeSessionDatabase;
 
 require_once __DIR__ . '/../../../../www/class/centreonSession.class.php';
 
@@ -63,6 +66,47 @@ final class CentreonSessionTest extends TestCase
         self::assertStringNotContainsString('current_page', $query);
         self::assertArrayNotHasKey('currentPage', $parameters);
         self::assertSame('192.0.2.1', $parameters['ipAddress']);
+    }
+
+    /**
+     * The session starts in a process of its own: PHPUnit has already written to the output.
+     */
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testUpdateSessionRecordsTheActivityAndThePageOfAKnownSession(): void
+    {
+        $db = new FakeSessionDatabase();
+        $db->addSession('known-session', currentPage: 504);
+        $this->startSessionAs('known-session');
+
+        self::assertTrue((new CentreonSession())->updateSession($db, 50120));
+
+        self::assertSame(50120, $db->sessions['known-session']['current_page']);
+        self::assertSame('192.0.2.60', $db->sessions['known-session']['ip_address']);
+        self::assertNotNull($db->sessions['known-session']['last_reload']);
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testUpdateSessionWritesNothingForAnUnknownSession(): void
+    {
+        $db = new FakeSessionDatabase();
+        $db->addSession('another-session', currentPage: 504);
+        $this->startSessionAs('unknown-session');
+
+        self::assertFalse((new CentreonSession())->updateSession($db, 50120));
+
+        self::assertSame([], $db->writes);
+        self::assertSame(['last_reload' => null, 'ip_address' => null, 'current_page' => 504], $db->sessions['another-session']);
+    }
+
+    private function startSessionAs(string $sessionId): void
+    {
+        ini_set('session.use_cookies', '0');
+        ini_set('session.cache_limiter', '');
+        ini_set('session.save_path', sys_get_temp_dir());
+        session_id($sessionId);
+        $_SERVER['REMOTE_ADDR'] = '192.0.2.60';
     }
 
     /**

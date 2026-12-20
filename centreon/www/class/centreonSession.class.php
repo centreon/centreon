@@ -120,6 +120,7 @@ class CentreonSession
      * @param int|null $currentPage the topology page the browser is on, when the caller knows it
      *
      * @throws PDOException
+     * @throws ConnectionException
      * @return bool If the session is updated or not
      */
     public function updateSession($pearDB, ?int $currentPage = null): bool

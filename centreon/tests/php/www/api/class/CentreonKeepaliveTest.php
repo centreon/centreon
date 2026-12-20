@@ -25,41 +25,149 @@ namespace Tests\www\api\class;
 
 use CentreonKeepalive;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
+use RestUnauthorizedException;
+use Tests\www\class\Double\FakeSessionDatabase;
 
 require_once __DIR__ . '/../../../../../www/api/class/centreon_keepalive.class.php';
+require_once __DIR__ . '/../../../../../www/api/exceptions.php';
 
 final class CentreonKeepaliveTest extends TestCase
 {
+    private const SESSION_ID = 'keepalivesession';
+
     public function testItReadsThePageTheReactAppSends(): void
     {
-        self::assertSame(50120, CentreonKeepalive::readCurrentPage(['page' => '50120']));
+        $logger = $this->logger();
+
+        self::assertSame(50120, CentreonKeepalive::readCurrentPage(['page' => '50120'], $logger));
+        self::assertSame([], $logger->records);
     }
 
-    /**
-     * @return iterable<string, array{array<string, mixed>}>
-     */
-    public static function provideNoPage(): iterable
+    public function testItReadsNoPageFromALegacyPageAndLogsNothing(): void
     {
-        yield 'no page, as from a legacy page' => [[]];
+        $logger = $this->logger();
 
-        yield 'zero' => [['page' => '0']];
-
-        yield 'negative' => [['page' => '-504']];
-
-        yield 'not a number' => [['page' => 'abc']];
-
-        yield 'beyond the column' => [['page' => '2147483648']];
-
-        yield 'a list' => [['page' => ['504']]];
+        self::assertNull(CentreonKeepalive::readCurrentPage([], $logger));
+        self::assertSame([], $logger->records);
     }
 
     /**
+     * @return iterable<string, array{mixed, string}>
+     */
+    public static function provideInvalidPages(): iterable
+    {
+        yield 'zero' => ['0', '"0"'];
+
+        yield 'negative' => ['-504', '"-504"'];
+
+        yield 'not a number' => ['abc', '"abc"'];
+
+        yield 'beyond the column' => ['2147483648', '"2147483648"'];
+
+        yield 'a list' => [['504'], '["504"]'];
+
+        yield 'a line break' => ["504\nforged", '"504\nforged"'];
+    }
+
+    #[DataProvider('provideInvalidPages')]
+    public function testItKeepsThePageLastRecordedWithoutAValidPageAndLogsIt(mixed $page, string $loggedPage): void
+    {
+        $logger = $this->logger();
+
+        self::assertNull(CentreonKeepalive::readCurrentPage(['page' => $page], $logger));
+        self::assertCount(1, $logger->records);
+        self::assertSame('warning', $logger->records[0]['level']);
+        self::assertSame(['page' => $loggedPage], $logger->records[0]['context']);
+    }
+
+    /**
+     * The session starts in a process of its own: PHPUnit has already written to the output.
+     */
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testItKeepsTheSessionAliveAndRecordsThePageSent(): void
+    {
+        $db = new FakeSessionDatabase();
+        $db->addSession(self::SESSION_ID, currentPage: 504);
+        $before = time();
+
+        $this->keepalive($db, ['page' => '50120'])->getKeepAlive();
+
+        self::assertSame(50120, $db->sessions[self::SESSION_ID]['current_page']);
+        self::assertSame('192.0.2.50', $db->sessions[self::SESSION_ID]['ip_address']);
+        self::assertGreaterThanOrEqual($before, $db->sessions[self::SESSION_ID]['last_reload']);
+        // the session token is extended too
+        self::assertCount(2, $db->writes);
+        self::assertStringContainsString('UPDATE `security_token`', $db->writes[1]);
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testWithoutAPageItKeepsThePageLastRecorded(): void
+    {
+        $db = new FakeSessionDatabase();
+        $db->addSession(self::SESSION_ID, currentPage: 504);
+
+        $this->keepalive($db, [])->getKeepAlive();
+
+        self::assertSame(504, $db->sessions[self::SESSION_ID]['current_page']);
+        self::assertSame('192.0.2.50', $db->sessions[self::SESSION_ID]['ip_address']);
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testItRefusesAnUnknownSessionAndWritesNothing(): void
+    {
+        $db = new FakeSessionDatabase();
+        $db->addSession('another-session', currentPage: 504);
+
+        try {
+            $this->keepalive($db, ['page' => '50120'])->getKeepAlive();
+            self::fail('An unknown session must be refused.');
+        } catch (RestUnauthorizedException) {
+        }
+
+        self::assertSame([], $db->writes);
+        self::assertSame(504, $db->sessions['another-session']['current_page']);
+    }
+
+    /**
+     * The web service as the internal API runs it for the session's browser.
+     *
      * @param array<string, mixed> $arguments
      */
-    #[DataProvider('provideNoPage')]
-    public function testItKeepsThePageLastRecordedWithoutAValidPage(array $arguments): void
+    private function keepalive(FakeSessionDatabase $db, array $arguments): CentreonKeepalive
     {
-        self::assertNull(CentreonKeepalive::readCurrentPage($arguments));
+        ini_set('session.use_cookies', '0');
+        ini_set('session.cache_limiter', '');
+        ini_set('session.save_path', sys_get_temp_dir());
+        session_id(self::SESSION_ID);
+        $_SERVER['REMOTE_ADDR'] = '192.0.2.50';
+
+        $keepalive = (new \ReflectionClass(CentreonKeepalive::class))->newInstanceWithoutConstructor();
+        (new \ReflectionProperty(CentreonKeepalive::class, 'pearDB'))->setValue($keepalive, $db);
+        (new \ReflectionProperty(CentreonKeepalive::class, 'arguments'))->setValue($keepalive, $arguments);
+
+        return $keepalive;
+    }
+
+    /**
+     * @return AbstractLogger&object{records: list<array{level: string, context: array<array-key, mixed>}>}
+     */
+    private function logger(): AbstractLogger
+    {
+        return new class () extends AbstractLogger {
+            /** @var list<array{level: string, context: array<array-key, mixed>}> */
+            public array $records = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->records[] = ['level' => (string) $level, 'context' => $context];
+            }
+        };
     }
 }
