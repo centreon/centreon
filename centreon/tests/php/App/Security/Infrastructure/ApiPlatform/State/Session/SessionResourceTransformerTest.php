@@ -80,12 +80,23 @@ final class SessionResourceTransformerTest extends TestCase
         self::assertSame(3, $resource->user->id);
         self::assertSame('jane', $resource->user->name);
         self::assertTrue($resource->user->isAdmin);
+        self::assertFalse($resource->user->isCloudAdmin);
         self::assertFalse($resource->user->isEnabled);
         self::assertSame('192.0.2.7', $resource->ipAddress);
         self::assertSame($session->lastRequest, $resource->lastRequest);
         self::assertNull($resource->position);
         self::assertNull($resource->ldap);
         self::assertNull($resource->actions);
+    }
+
+    public function testItTellsACloudAdministrator(): void
+    {
+        $session = $this->session(null, isAdmin: false, isCloudAdmin: true);
+
+        $resource = (new SessionResourceTransformer())->transform(['session' => $session, 'withConnectionDetails' => false, 'withLdap' => false, 'actions' => null]);
+
+        self::assertFalse($resource->user->isAdmin);
+        self::assertTrue($resource->user->isCloudAdmin);
     }
 
     public function testItWithholdsTheAddressAndThePositionWhenNotAsked(): void
@@ -137,15 +148,15 @@ final class SessionResourceTransformerTest extends TestCase
         self::assertNull($resource->ldap);
     }
 
-    private function session(?SessionPosition $position, bool $isLdap = false): UserSession
+    private function session(?SessionPosition $position, bool $isLdap = false, bool $isAdmin = true, bool $isCloudAdmin = false): UserSession
     {
         return new UserSession(
             id: 7,
             user: new SessionUser(
                 id: new UserId(3),
                 name: 'jane',
-                isAdmin: true,
-                isCloudAdmin: false,
+                isAdmin: $isAdmin,
+                isCloudAdmin: $isCloudAdmin,
                 isEnabled: false,
                 isLdap: $isLdap,
                 lastLdapSynchronization: new \DateTimeImmutable('@1690000000'),

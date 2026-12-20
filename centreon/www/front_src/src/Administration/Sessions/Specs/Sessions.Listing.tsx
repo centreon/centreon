@@ -84,6 +84,18 @@ export default () => {
       ).toBeVisible();
     });
 
+    it('tells a Cloud administrator as an administrator', async () => {
+      initialize({ withCloudAdministrator: true });
+
+      await waitForRequest('@getSessions');
+      await screen.findByText('192.0.2.16');
+      expect(
+        within(rowOf('192.0.2.16')).getByRole('img', {
+          name: labelAdministrator
+        })
+      ).toBeVisible();
+    });
+
     it('keeps listing a disabled user, with a badge', async () => {
       await initializeListing();
 

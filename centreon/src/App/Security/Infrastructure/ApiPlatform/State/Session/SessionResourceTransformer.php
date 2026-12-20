@@ -58,6 +58,7 @@ final readonly class SessionResourceTransformer implements TransformerInterface
                 id: $user->id->value,
                 name: $user->name,
                 isAdmin: $user->isAdmin,
+                isCloudAdmin: $user->isCloudAdmin,
                 isEnabled: $user->isEnabled,
             ),
             ipAddress: $from['withConnectionDetails'] ? $session->ipAddress : null,

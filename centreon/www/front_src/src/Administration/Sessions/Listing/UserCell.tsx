@@ -24,7 +24,9 @@ const UserCell = ({ row }: ComponentColumnProps): ReactElement => {
   const { user } = toSession(row);
   // a link the menu access rights would refuse is plain text
   const mayOpenContact = useIsPageAllowed(contactsPage);
-  const Icon = user.isAdmin
+  // either kind, as the refusal to act on an administrator tells it
+  const isAdministrator = user.isAdmin || user.isCloudAdmin;
+  const Icon = isAdministrator
     ? AdminPanelSettingsOutlinedIcon
     : PersonOutlineIcon;
 
@@ -32,7 +34,7 @@ const UserCell = ({ row }: ComponentColumnProps): ReactElement => {
     <span className="flex items-center gap-1">
       <Icon
         fontSize="small"
-        titleAccess={t(user.isAdmin ? labelAdministrator : labelUser)}
+        titleAccess={t(isAdministrator ? labelAdministrator : labelUser)}
       />
       {mayOpenContact ? (
         <Link

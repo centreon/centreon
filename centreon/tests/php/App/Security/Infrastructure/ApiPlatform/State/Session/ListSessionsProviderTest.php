@@ -30,7 +30,7 @@ use Tests\App\Shared\ApiTestCase;
 
 /**
  * @phpstan-type MemberTypeAlias = array{
- *     user: array{id: int, name: string, is_admin: bool, is_enabled: bool},
+ *     user: array{id: int, name: string, is_admin: bool, is_cloud_admin: bool, is_enabled: bool},
  *     ip_address: ?string,
  *     last_request: ?string,
  *     position: ?array<string, string>,
@@ -133,6 +133,8 @@ final class ListSessionsProviderTest extends ApiTestCase
             ),
         );
         foreach ($members as $member) {
+            // no Cloud administrator on an on-premise platform
+            self::assertFalse($member['user']['is_cloud_admin']);
             self::assertNull($member['position']);
             // the LDAP details go with the synchronization, which a read-only user cannot request
             self::assertNull($member['ldap']);

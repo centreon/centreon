@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
+  labelAdministrator,
   labelAdministratorSessionsProtected,
   labelCannotLogOutYourself,
   labelDisconnectUser,
@@ -101,6 +102,31 @@ export default () => {
           name: labelCannotLogOutYourself
         })
       ).toBeVisible();
+    });
+
+    it('does not let a user with the read-write access log a Cloud administrator out, and tells why', async () => {
+      initialize({
+        canWrite: true,
+        isAdmin: false,
+        viewerId: neverSyncedUserId,
+        withCloudAdministrator: true
+      });
+
+      await waitForRequest('@getSessions');
+      await screen.findByText('cloud-admin');
+
+      const cloudAdminRow = rowOfUser('cloud-admin');
+      expect(
+        within(cloudAdminRow).getByRole('img', { name: labelAdministrator })
+      ).toBeVisible();
+      const cloudAdminLogout = within(cloudAdminRow).getByRole('button', {
+        name: labelDisconnectUser
+      });
+      expect(cloudAdminLogout).toBeDisabled();
+      await userEvent.hover(cloudAdminLogout.parentElement as HTMLElement);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        labelAdministratorSessionsProtected
+      );
     });
 
     it('does not let a user with the read-write access request the LDAP synchronization of an administrator, and tells why', async () => {

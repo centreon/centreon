@@ -38,6 +38,8 @@ export interface InitializeProps {
   ldapSynchronizationRefused?: boolean;
   // The user browsing the page.
   viewerId?: number;
+  // The listing also has a Cloud administrator.
+  withCloudAdministrator?: boolean;
   // The listing also has an administrator who logs in through LDAP.
   withLdapAdministrator?: boolean;
 }
@@ -60,6 +62,7 @@ const initialize = ({
   logoutRefused = false,
   ldapSynchronizationRefused = false,
   viewerId = adminUserId,
+  withCloudAdministrator = false,
   withLdapAdministrator = false
 }: InitializeProps = {}): RenderResult & { renderPage: () => RenderResult } => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
@@ -94,6 +97,7 @@ const initialize = ({
           isAdmin,
           isLdapAuthenticationDisabled,
           viewerId,
+          withCloudAdministrator,
           withLdapAdministrator
         }),
     statusCode: listFails ? 500 : 200

@@ -2,6 +2,8 @@ export interface SessionUser {
   id: number;
   // A Centreon administrator, not a Cloud administrator.
   isAdmin: boolean;
+  // A Cloud administrator, independent of isAdmin.
+  isCloudAdmin: boolean;
   // A disabled user cannot log in, but keeps the sessions opened before.
   isEnabled: boolean;
   name: string;
