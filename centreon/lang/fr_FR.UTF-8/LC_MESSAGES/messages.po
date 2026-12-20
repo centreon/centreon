@@ -24776,3 +24776,43 @@ msgstr "Navigation principale"
 #: centreon/www/install/front_translate.php
 msgid "Open panel"
 msgstr "Ouvrir le panneau"
+
+#: centreon/www/install/front_translate.php
+msgid "Something went wrong"
+msgstr "Une erreur est survenue"
+
+#: centreon/www/install/front_translate.php
+msgid "An unexpected error prevented this page from being displayed."
+msgstr "Une erreur inattendue a empêché l'affichage de cette page."
+
+#: centreon/www/install/front_translate.php
+msgid "Reload the page"
+msgstr "Recharger la page"
+
+#: centreon/www/install/front_translate.php
+msgid "Go to the home page"
+msgstr "Retour à l'accueil"
+
+#: centreon/www/install/front_translate.php
+msgid "Technical details"
+msgstr "Détails techniques"
+
+#: centreon/www/install/front_translate.php
+msgid "Copy the error details"
+msgstr "Copier les détails de l'erreur"
+
+#: centreon/www/install/front_translate.php
+msgid "Error details copied"
+msgstr "Détails de l'erreur copiés"
+
+#: centreon/www/install/front_translate.php
+msgid "Failed to copy the error details"
+msgstr "Échec de la copie des détails de l'erreur"
+
+#: centreon/www/install/front_translate.php
+msgid "A new version of Centreon is available"
+msgstr "Une nouvelle version de Centreon est disponible"
+
+#: centreon/www/install/front_translate.php
+msgid "Reload the page to use it. If this message persists, contact your administrator."
+msgstr "Rechargez la page pour l'utiliser. Si ce message persiste, contactez votre administrateur."

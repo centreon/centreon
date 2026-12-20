@@ -15,6 +15,7 @@ import { flatten, isNil, not } from 'ramda';
 import { lazy, Suspense } from 'react';
 import { Route, Routes, useLocation, useParams } from 'react-router';
 
+import PageErrorBoundary from '../../FallbackPages/ErrorPage/PageErrorBoundary';
 import { childrenComponentsMapping } from '../../federatedModules/childrenComponentsMapping';
 import { Remote } from '../../federatedModules/Load';
 import { FederatedModule } from '../../federatedModules/models';
@@ -234,12 +235,14 @@ const ReactRouter = (): JSX.Element => {
 
   return transitions((style, item) => (
     <animated.div style={style}>
-      <ReactRouterContent
-        allowedPages={allowedPages}
-        externalPagesFetched={externalPagesFetched}
-        federatedModules={federatedModules as Array<FederatedModule>}
-        pathname={item}
-      />
+      <PageErrorBoundary resetKey={item}>
+        <ReactRouterContent
+          allowedPages={allowedPages}
+          externalPagesFetched={externalPagesFetched}
+          federatedModules={federatedModules as Array<FederatedModule>}
+          pathname={item}
+        />
+      </PageErrorBoundary>
     </animated.div>
   ));
 };
