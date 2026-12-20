@@ -333,10 +333,10 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
     }
 
     /**
-     * Every media linked to a folder, read as the icon lookups and selectors always read it: from the folder it is
-     * named after, under its stored name trimmed. Legacy let a folder be named so that the image management leaves
-     * it out ("cisco.v2"), and a name hold surrounding spaces: what references such a media keeps its image. Only a
-     * blank name, which names no file, is left out.
+     * Every media linked to a folder, for the icon lookups and selectors: from the directory legacy serves its files
+     * from, under its stored name trimmed. Legacy let a folder be named so that the image management leaves it out
+     * ("cisco.v2"), and a name hold surrounding spaces: what references such a media keeps its image. Only a blank
+     * name, which names no file, is left out.
      */
     private function selectLinkedMedia(): QueryBuilder
     {
@@ -346,7 +346,7 @@ final readonly class DbalMediaRepository extends DbalRepository implements Media
                 'img.img_path AS name',
                 'img.img_comment AS comment',
                 'dir.dir_id AS directory_id',
-                'dir.dir_name AS directory',
+                self::directoryColumn('dir') . ' AS directory',
             )
             ->from(self::TABLE_NAME, 'img')
             ->innerJoin('img', self::DIR_RELATION_TABLE_NAME, 'rel', 'rel.img_img_id = img.img_id')

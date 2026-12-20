@@ -255,13 +255,13 @@ final class DbalMediaRepositoryTest extends KernelTestCase
         }
     }
 
-    public function testTheIconLookupsReturnEveryLinkedMediaFromTheFolderItIsNamedAfter(): void
+    public function testTheIconLookupsReturnEveryLinkedMediaFromTheDirectoryItIsServedFrom(): void
     {
         $legacy = $this->insertLegacyMedia();
         $expected = [
             $legacy['dotted'] => "cisco.v2-{$this->tag}/in-dotted-{$this->tag}.png",
-            // the folder's name, not its directory, as these lookups always gave
-            $legacy['renamed'] => "my icons {$this->tag}/in-renamed-{$this->tag}.png",
+            // the directory legacy serves the file from, not the name its folder is shown under
+            $legacy['renamed'] => "my_icons-{$this->tag}/in-renamed-{$this->tag}.png",
             // trimmed, as these lookups always did
             $legacy['spaced'] => "dir-{$this->tag}/in-spaced-{$this->tag}.png",
             $legacy['valid'] => "dir-{$this->tag}/in-valid-{$this->tag}.png",
