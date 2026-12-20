@@ -109,6 +109,25 @@ describe('Cluster status widget', () => {
       expect(await screen.findByText(labelClusterStatusError)).toBeVisible();
     });
 
+    it('shows the error, never a blank widget, when the answer is not the one expected', async () => {
+      initialize({
+        response: healthResponse([
+          {
+            ...linuxGroup,
+            // as from a server that predates the stopped pollers
+            hosts: linuxGroup.hosts.map(
+              ({ is_poller_running: _isPollerRunning, ...host }) => host
+            )
+          }
+        ])
+      });
+
+      expect(await screen.findByText(labelClusterStatusError)).toBeVisible();
+      expect(
+        screen.queryByRole('region', { name: 'Linux' })
+      ).not.toBeInTheDocument();
+    });
+
     it('says when the user is not allowed to see the cluster status', async () => {
       initialize({
         response: { code: 403, message: 'Forbidden' },
@@ -446,8 +465,72 @@ describe('Cluster status widget', () => {
         screen.queryByRole('region', { name: 'Empty' })
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByText(/Host groups not available/)
+        screen.queryByText(/not available to you/)
       ).not.toBeInTheDocument();
+    });
+
+    describe('pending hosts', () => {
+      const pendingHost = {
+        ...linuxGroup.hosts[3],
+        color: 'pending',
+        id: 21,
+        name: 'new-01',
+        services: {
+          critical: { handled: 0, unhandled: 0 },
+          ok: 0,
+          pending: 2,
+          total: 2,
+          unknown: { handled: 0, unhandled: 0 },
+          warning: { handled: 0, unhandled: 0 }
+        },
+        status: 'pending'
+      };
+      const pendingHosts = ['new-01', 'new-02', 'new-03', 'new-04'].map(
+        (name, index) => ({ ...pendingHost, id: 21 + index, name })
+      );
+      const counts = { critical: 0, ok: 0, pending: 0, unknown: 0, warning: 0 };
+
+      it('says a group whose hosts are all pending is not checked yet, never healthy', async () => {
+        initialize({
+          resources: selectedHostGroups([{ id: 3, name: 'Linux' }]),
+          response: healthResponse([
+            {
+              ...linuxGroup,
+              host_counts: { ...counts, pending: 4 },
+              hosts: pendingHosts,
+              total_hosts: 4
+            }
+          ])
+        });
+
+        const linux = await findCluster('Linux');
+
+        expect(within(linux).getByText('Not checked yet')).toBeVisible();
+        expect(within(linux).queryByText('Healthy')).not.toBeInTheDocument();
+      });
+
+      it('rates a mostly pending group on its checked hosts only, never healthy for its pending ones', async () => {
+        initialize({
+          resources: selectedHostGroups([{ id: 3, name: 'Linux' }]),
+          response: healthResponse([
+            {
+              ...linuxGroup,
+              // 1 host down out of 5: 20 %, healthy if the pending ones counted
+              host_counts: { ...counts, critical: 1, pending: 4 },
+              hosts: [linuxGroup.hosts[0], ...pendingHosts],
+              total_hosts: 5
+            }
+          ])
+        });
+
+        const linux = await findCluster('Linux');
+
+        expect(within(linux).getByText('Critical')).toBeVisible();
+        expect(within(linux).queryByText('Healthy')).not.toBeInTheDocument();
+        expect(
+          within(linux).queryByText('Not checked yet')
+        ).not.toBeInTheDocument();
+      });
     });
 
     it('tells when none of the selected host groups is available', async () => {
