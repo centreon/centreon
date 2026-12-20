@@ -29,7 +29,7 @@ use Doctrine\DBAL\Connection;
  * Users, and their web sessions as the login stores them: a `session` row whose id is also the token of a
  * `security_authentication_tokens` row, backed by a `security_token` row.
  *
- * Requires the using class to set `$this->connection`.
+ * Requires the using class to extend PHPUnit\Framework\TestCase and to set `$this->connection`.
  */
 trait WebSessionFixtures
 {
@@ -151,7 +151,7 @@ trait WebSessionFixtures
     private function fetchInt(string $query, array $parameters = []): int
     {
         $value = $this->connection->fetchOne($query, $parameters);
-        \assert(is_numeric($value));
+        self::assertIsNumeric($value, "no number from: {$query}");
 
         return (int) $value;
     }

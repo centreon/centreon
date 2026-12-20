@@ -137,12 +137,16 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
         $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
         $adminId = $this->createContact('protected-admin', admin: true);
         $this->createWebSession($adminId);
+        $editorSession = $this->createWebSession($editorId);
+        $log = $this->captureAuthenticationLog();
 
-        $this->requestAs($this->createWebSession($editorId), 'DELETE', $this->closeSessionsUrl($adminId));
+        $this->requestAs($editorSession, 'DELETE', $this->closeSessionsUrl($adminId));
 
         self::assertResponseStatusCodeSame(403);
         self::assertJsonContains(['message' => 'You are not allowed to disconnect this user']);
         self::assertSame(1, $this->sessionCount($adminId));
+        // nothing was done: the audit log tells nothing
+        self::assertSame([], $this->notices($log));
     }
 
     public function testAUserWithThePageInReadAndWriteModeCannotLogThemselvesOut(): void

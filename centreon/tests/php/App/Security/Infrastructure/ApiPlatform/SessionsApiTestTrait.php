@@ -75,7 +75,7 @@ trait SessionsApiTestTrait
     private function requestAs(?string $sessionId, string $method, string $url, array $headers = []): ResponseInterface
     {
         $cookieJar = self::getClient()?->getCookieJar();
-        \assert($cookieJar !== null);
+        self::assertNotNull($cookieJar, 'no client to send the request with');
         $cookieJar->clear();
         if ($sessionId !== null) {
             // the jar fills the request cookies, the header tells SessionAuthenticator a cookie was sent
@@ -98,7 +98,7 @@ trait SessionsApiTestTrait
         $this->connection->insert('acl_group_topology_relations', ['acl_group_id' => $aclGroupId, 'acl_topology_id' => $aclTopologyId]);
         foreach (self::SESSIONS_TOPOLOGY_PAGES as $page) {
             $topologyId = $this->connection->fetchOne('SELECT topology_id FROM topology WHERE topology_page = :page', ['page' => $page]);
-            \assert(is_numeric($topologyId));
+            self::assertIsNumeric($topologyId, "the topology page {$page} is missing from the fixtures");
             $this->connection->insert('acl_topology_relations', [
                 'topology_topology_id' => (int) $topologyId,
                 'acl_topo_id' => $aclTopologyId,
@@ -120,7 +120,7 @@ trait SessionsApiTestTrait
     private function captureAuthenticationLog(): TestHandler
     {
         $logger = self::getContainer()->get('monolog.logger.authentication');
-        \assert($logger instanceof Logger);
+        self::assertInstanceOf(Logger::class, $logger);
         $handler = new TestHandler();
         $logger->pushHandler($handler);
 

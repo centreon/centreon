@@ -75,7 +75,7 @@ final class DbalUserSessionRepositoryTest extends KernelTestCase
         $page = $this->connection->fetchAssociative(
             "SELECT topology_page, topology_name, topology_url_opt FROM topology WHERE is_react = '0' AND topology_url_opt IS NOT NULL ORDER BY topology_page LIMIT 1",
         );
-        \assert(is_array($page));
+        self::assertIsArray($page, 'no such page in the fixtures');
         $userId = $this->createContact('ldap-reader', admin: true, authType: 'ldap', ldapLastSync: 1_690_000_000);
         $this->createWebSession($userId, currentPage: $this->pageOf($page), ipAddress: '2001:db8::1', lastReload: 1_700_000_000);
 
@@ -100,7 +100,7 @@ final class DbalUserSessionRepositoryTest extends KernelTestCase
         $page = $this->connection->fetchAssociative(
             "SELECT topology_page, topology_url FROM topology WHERE is_react = '1' AND topology_page IS NOT NULL ORDER BY topology_page LIMIT 1",
         );
-        \assert(is_array($page));
+        self::assertIsArray($page, 'no such page in the fixtures');
         $this->createWebSession($this->createContact('react-user'), currentPage: $this->pageOf($page));
 
         $session = $this->repository->findAll()->toArray()[0];
@@ -218,7 +218,7 @@ final class DbalUserSessionRepositoryTest extends KernelTestCase
      */
     private function pageOf(array $page): int
     {
-        \assert(is_numeric($page['topology_page']));
+        self::assertIsNumeric($page['topology_page']);
 
         return (int) $page['topology_page'];
     }

@@ -48,6 +48,7 @@ use Core\Security\Authentication\Domain\Exception\PasswordExpiredException;
 use Core\Security\Authentication\Domain\Model\NewProviderToken;
 use Core\Security\Authentication\Infrastructure\Provider\AclUpdaterInterface;
 use Core\Security\Authentication\Infrastructure\Provider\OpenId;
+use Core\Security\Authentication\Infrastructure\Provider\SAML;
 use Core\Security\ProviderConfiguration\Domain\Model\Provider;
 use Security\Domain\Authentication\Exceptions\ProviderException;
 use Security\Domain\Authentication\Model\Session as WebSession;
@@ -386,6 +387,58 @@ it('should create one session, bound to the session id, for an OpenID login', fu
     ($this->useCase)(LoginRequest::createForOpenId('127.0.0.1', 'authorization-code'), $this->presenter);
 
     expect($session->get('openid_id_token'))->toBe('id-token');
+});
+
+it('should create the session of the third party login form, then the browser session, for a SAML login', function (): void {
+    // a login started from a third party form, such as the mobile application, which gets its token back
+    $_REQUEST['RelayState'] = 'https://mobile.example.com/';
+    $urlGenerator = $this->createMock(UrlGeneratorInterface::class);
+    $urlGenerator->method('generate')->willReturn('https://centreon.example.com/centreon/api/latest/saml/acs');
+    $thirdPartyLoginForm = new ThirdPartyLoginForm($urlGenerator);
+    $useCase = new Login(
+        $this->providerFactory,
+        $this->requestStack,
+        $this->dataStorageEngine,
+        $this->writeSessionRepository,
+        $this->readTokenRepository,
+        $this->writeTokenRepository,
+        $this->writeSessionTokenRepository,
+        $this->aclUpdater,
+        $this->menuService,
+        $this->defaultRedirectUri,
+        $thirdPartyLoginForm,
+    );
+
+    $provider = $this->createMock(SAML::class);
+    $provider->method('findUserOrFail')->willReturn($this->contact);
+    $provider->method('getProviderToken')->willReturn($this->createMock(NewProviderToken::class));
+    $this->providerFactory->method('create')->with(Provider::SAML)->willReturn($provider);
+    $this->writeSessionRepository->method('start')->willReturn(true);
+    $this->readTokenRepository->method('hasAuthenticationTokensByToken')->willReturn(false);
+
+    $sessionTokens = [];
+    $this->writeSessionTokenRepository
+        ->expects($this->exactly(2))
+        ->method('createSession')
+        ->willReturnCallback(static function (WebSession $webSession) use (&$sessionTokens): void {
+            $sessionTokens[] = $webSession->getToken();
+        });
+    $this->writeTokenRepository->expects($this->exactly(2))->method('createAuthenticationTokens');
+
+    try {
+        $useCase(LoginRequest::createForSAML('127.0.0.1'), $this->presenter);
+    } finally {
+        unset($_REQUEST['RelayState']);
+    }
+
+    // the token handed to the third party form is that of its own session, the browser keeps the session id
+    expect($sessionTokens)->toHaveCount(2)
+        ->and($sessionTokens[0])->not->toBe('session_abcd')
+        ->and($sessionTokens[1])->toBe('session_abcd');
+    $_REQUEST['RelayState'] = 'https://mobile.example.com/';
+    expect($thirdPartyLoginForm->getReturnUrlAfterAuth())
+        ->toBe('https://mobile.example.com/#/callback?' . http_build_query(['token' => $sessionTokens[0]]));
+    unset($_REQUEST['RelayState']);
 });
 
 it('should present the default page when user is correctly authenticated', function (): void {

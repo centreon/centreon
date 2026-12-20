@@ -298,9 +298,9 @@ final class ListSessionsProviderTest extends ApiTestCase
         $reactPage = $this->connection->fetchAssociative(
             "SELECT topology_page, topology_name, topology_url FROM topology WHERE is_react = '1' AND topology_page IS NOT NULL ORDER BY topology_page LIMIT 1",
         );
-        \assert(is_array($reactPage));
+        self::assertIsArray($reactPage, 'no React page in the fixtures');
         $reactUserId = $this->createContact('react-page-user');
-        \assert(is_numeric($reactPage['topology_page']));
+        self::assertIsNumeric($reactPage['topology_page']);
         $this->createWebSession($reactUserId, currentPage: (int) $reactPage['topology_page']);
         $optionsUserId = $this->createContact('options-page-user');
         $this->connection->update('topology', ['topology_url_opt' => '&o=c'], ['topology_page' => self::LEGACY_PAGE + 1]);
@@ -308,7 +308,8 @@ final class ListSessionsProviderTest extends ApiTestCase
         $lostUserId = $this->createContact('lost-user');
         $this->createWebSession($lostUserId, currentPage: 99_999);
         $legacyPage = $this->connection->fetchAssociative('SELECT topology_name, topology_url_opt FROM topology WHERE topology_page = :page', ['page' => self::LEGACY_PAGE]);
-        \assert(is_array($legacyPage) && is_string($legacyPage['topology_url_opt']));
+        self::assertIsArray($legacyPage, 'the legacy page is missing from the fixtures');
+        self::assertIsString($legacyPage['topology_url_opt']);
         $optionsName = $this->connection->fetchOne('SELECT topology_name FROM topology WHERE topology_page = :page', ['page' => self::LEGACY_PAGE + 1]);
 
         $members = $this->membersByUser($this->requestAs($adminSession, 'GET', self::ENDPOINT)->toArray());
@@ -388,7 +389,7 @@ final class ListSessionsProviderTest extends ApiTestCase
     private function members(array $body): array
     {
         $members = $body['member'] ?? null;
-        \assert(is_array($members));
+        self::assertIsArray($members, 'the listing has no member');
 
         /** @var list<MemberTypeAlias> $members */
         return $members;

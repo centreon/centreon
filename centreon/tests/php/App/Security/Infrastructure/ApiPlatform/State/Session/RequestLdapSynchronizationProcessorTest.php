@@ -101,6 +101,7 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
         $adminSession = $this->createWebSession($this->createContact('ldap-admin', admin: true));
         $ldapId = $this->createContact('ldap-user', authType: 'ldap');
         $this->createWebSession($ldapId);
+        $log = $this->captureAuthenticationLog();
 
         $this->requestAs($adminSession, 'POST', $this->ldapSynchronizationUrl($ldapId));
 
@@ -108,6 +109,33 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
         self::assertJsonContains(['message' => 'LDAP authentication is disabled']);
         self::assertSame('0', $this->requiredSync($ldapId));
         self::assertSame(1, $this->sessionCount($ldapId));
+        // nothing was done: the audit log tells nothing
+        self::assertSame([], $this->notices($log));
+    }
+
+    public function testItRefusesAnonymousRequests(): void
+    {
+        $ldapId = $this->createContact('ldap-user', authType: 'ldap');
+        $this->createWebSession($ldapId);
+
+        $this->requestAs(null, 'POST', $this->ldapSynchronizationUrl($ldapId));
+
+        self::assertResponseStatusCodeSame(401);
+        self::assertSame('0', $this->requiredSync($ldapId));
+        self::assertSame(1, $this->sessionCount($ldapId));
+    }
+
+    public function testAUserWithThePageInReadAndWriteModeCannotRequestTheirOwnSynchronization(): void
+    {
+        $editorId = $this->createContact('ldap-sessions-editor', authType: 'ldap');
+        $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
+
+        $this->requestAs($this->createWebSession($editorId), 'POST', $this->ldapSynchronizationUrl($editorId));
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertJsonContains(['message' => 'You are not allowed to request an LDAP synchronization of this user']);
+        self::assertSame('0', $this->requiredSync($editorId));
+        self::assertSame(1, $this->sessionCount($editorId));
     }
 
     public function testItRefusesAUserWhoDoesNotLogInThroughLdap(): void
@@ -235,7 +263,7 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
     private function requiredSync(int $contactId): string
     {
         $value = $this->connection->fetchOne('SELECT contact_ldap_required_sync FROM contact WHERE contact_id = :id', ['id' => $contactId]);
-        \assert(is_string($value));
+        self::assertIsString($value, "the contact {$contactId} is missing");
 
         return $value;
     }
