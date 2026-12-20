@@ -57,14 +57,6 @@ trait ActorScopedCriteriaTrait
     }
 
     /**
-     * The acting user, null for an {@see unscoped()} criteria. For logging only: authorization goes through accessScope().
-     */
-    public function actor(): ?ActingUser
-    {
-        return $this->actor;
-    }
-
-    /**
      * The scope the results are restricted to: what the actor may access, as `$resolve` tells, or every
      * resource for an {@see unscoped()} criteria.
      *

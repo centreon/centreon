@@ -39,6 +39,8 @@ use App\Monitoring\Domain\Repository\HostGroupHealthRepository;
 use App\Monitoring\Domain\Security\HostGroupHealthPermissionEnum;
 use App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\HostGroupHealthResourceTransformer;
 use App\Monitoring\Infrastructure\Legacy\ClusterStatusWidgetDataProvider;
+use App\Security\Domain\Aggregate\AccessScope;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\CredentialIdentifier;
 use App\Security\Domain\Aggregate\Permission;
@@ -109,10 +111,20 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
         self::assertSame([3, 5], $criteria->getHostGroupIds());
         self::assertFalse($criteria->ignoresHandledProblems());
         self::assertSame(HostGroupHealthCriteria::MAX_HOSTS_PER_GROUP, $criteria->getHostLimit());
-        $actor = $criteria->actor();
-        self::assertNotNull($actor);
+        $actor = $this->actorOf($criteria);
         self::assertSame(self::PUBLISHER_ID, $actor->userId->value);
         self::assertFalse($actor->hasUnrestrictedResourceAccess());
+    }
+
+    public function testTheAdminFlagComesFromTheStoredCredentialNotFromTheContact(): void
+    {
+        $admin = (new Contact())->setId(self::PUBLISHER_ID)->setAlias('publisher')->setAdmin(true);
+
+        $this->provider()->getData($this->panel(['data' => $this->linux()]), $admin);
+
+        $criteria = $this->criteria;
+        self::assertNotNull($criteria);
+        self::assertFalse($this->actorOf($criteria)->hasUnrestrictedResourceAccess());
     }
 
     /**
@@ -225,7 +237,9 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
         $data = $this->provider()->getData($this->panel(['data' => $this->linux()]), $renamed);
 
         self::assertSame(['member' => []], $data);
-        self::assertSame(self::PUBLISHER_ID, $this->criteria?->actor()?->userId->value);
+        $criteria = $this->criteria;
+        self::assertNotNull($criteria);
+        self::assertSame(self::PUBLISHER_ID, $this->actorOf($criteria)->userId->value);
     }
 
     public function testItAnswersInTheShapeOfTheEndpointWithoutJsonLd(): void
@@ -375,6 +389,25 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
         ]);
 
         return new ClusterStatusWidgetDataProvider($repository, new HostGroupHealthResourceTransformer(), $credentials, $serializer, $this->logger);
+    }
+
+    /**
+     * The actor the criteria resolves its access scopes for, as the repository sees it.
+     */
+    private function actorOf(HostGroupHealthCriteria $criteria): ActingUser
+    {
+        $actors = [];
+        $criteria->accessScope(
+            static function (ActingUser $actor) use (&$actors): AccessScope {
+                $actors[] = $actor;
+
+                return AccessScope::unrestricted(HostGroupId::class);
+            },
+            HostGroupId::class,
+        );
+        self::assertCount(1, $actors, 'The criteria is scoped to an actor.');
+
+        return $actors[0];
     }
 
     private function assertRefused(string $reason): void
