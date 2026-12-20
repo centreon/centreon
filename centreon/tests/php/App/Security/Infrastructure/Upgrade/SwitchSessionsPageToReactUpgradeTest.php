@@ -27,6 +27,7 @@ use Adaptation\Database\Connection\Adapter\Dbal\DbalConnectionAdapter;
 use Adaptation\Database\Connection\Model\ConnectionConfig;
 use Adaptation\Log\LoggerUpgrade;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -180,6 +181,46 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
     }
 
     /**
+     * @return iterable<string, array{\Closure(string, string): string}>
+     */
+    public static function provideCallsTheUpgradeDoesNotMake(): iterable
+    {
+        yield 'commented out with //' => [static fn (string $script, string $call): string => str_replace($call, "// {$call}", $script)];
+
+        yield 'commented out with #' => [static fn (string $script, string $call): string => str_replace($call, "# {$call}", $script)];
+
+        yield 'in a block comment' => [static fn (string $script, string $call): string => str_replace($call, "/* {$call} */", $script)];
+
+        yield 'outside the try block' => [
+            static fn (string $script, string $call): string => preg_replace('/^try \{$/m', "{$call}\ntry {", str_replace($call, '', $script), 1) ?? '',
+        ];
+    }
+
+    /**
+     * The tests run the steps the upgrade script calls: one it no longer calls must not pass for called.
+     *
+     * @param \Closure(string, string): string $edit
+     */
+    #[DataProvider('provideCallsTheUpgradeDoesNotMake')]
+    public function testACallTheUpgradeDoesNotMakeIsNotFound(\Closure $edit): void
+    {
+        $script = (string) file_get_contents(self::UPGRADE_SCRIPT);
+        [, $url, $label] = $this->switchCallOf(self::SESSIONS_PAGE);
+        $call = '$switchPageToReact(' . self::SESSIONS_PAGE . ", '{$url}', '{$label}');";
+        self::assertStringContainsString($call, $script, 'the call is written as the test edits it');
+        $edited = $edit($script, $call);
+        self::assertNotSame($script, $edited);
+
+        try {
+            $this->callOf('switchPageToReact', self::SESSIONS_PAGE, $edited);
+        } catch (AssertionFailedError) {
+            return;
+        }
+
+        self::fail('a call the upgrade script does not make was found');
+    }
+
+    /**
      * @param array<int, int> $accessRights the access right by topology page
      *
      * @return int the menu access (acl_topology) id
@@ -266,10 +307,13 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
      */
     private function switchCallOf(int $page): array
     {
-        // however the call is laid out, a trailing comma included
-        $matches = $this->callOf(sprintf('/\$switchPageToReact\(\s*%d\s*,\s*\'([^\']+)\'\s*,\s*\'([^\']+)\'\s*,?\s*\)\s*;/', $page));
+        $arguments = $this->callOf('switchPageToReact', $page);
+        self::assertCount(3, $arguments, 'the call to $switchPageToReact takes a page, a URL and a label');
+        [, $url, $label] = $arguments;
+        self::assertIsString($url);
+        self::assertIsString($label);
 
-        return [$page, $matches[1], $matches[2]];
+        return [$page, $url, $label];
     }
 
     /**
@@ -279,21 +323,114 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
      */
     private function readOnlyCallOf(int $page): array
     {
-        $matches = $this->callOf(sprintf('/\$offerReadOnlyMenuAccess\(\s*%d\s*,\s*\'([^\']+)\'\s*,?\s*\)\s*;/', $page));
+        $arguments = $this->callOf('offerReadOnlyMenuAccess', $page);
+        self::assertCount(2, $arguments, 'the call to $offerReadOnlyMenuAccess takes a page and a label');
+        [, $label] = $arguments;
+        self::assertIsString($label);
 
-        return [$page, $matches[1]];
+        return [$page, $label];
     }
 
     /**
-     * @return array<string>
+     * The literal arguments of the one call the upgrade script makes to the closure for the page, in the try block
+     * that runs its steps. Read from the script's tokens: a call commented out, or made outside the try block, is no
+     * call.
+     *
+     * @return list<int|string>
      */
-    private function callOf(string $pattern): array
+    private function callOf(string $closure, int $page, ?string $script = null): array
     {
-        $script = file_get_contents(self::UPGRADE_SCRIPT);
-        self::assertIsString($script);
-        self::assertSame(1, preg_match($pattern, $script, $matches), "the upgrade script makes no call matching {$pattern}");
+        $tokens = $this->tryBlockTokens($script ?? (string) file_get_contents(self::UPGRADE_SCRIPT));
+        $calls = [];
+        foreach ($tokens as $index => $token) {
+            if (! $token->is(\T_VARIABLE) || $token->text !== '$' . $closure || ($tokens[$index + 1]->text ?? null) !== '(') {
+                continue;
+            }
 
-        return $matches;
+            $arguments = [];
+            for ($next = $index + 2; ($tokens[$next]->text ?? ')') !== ')'; $next++) {
+                $argument = $tokens[$next];
+                if ($argument->text === ',') {
+                    continue;
+                }
+                $arguments[] = match (true) {
+                    $argument->is(\T_LNUMBER) => (int) $argument->text,
+                    // a single-quoted string: its only escapes are the quote and the backslash
+                    $argument->is(\T_CONSTANT_ENCAPSED_STRING) && str_starts_with($argument->text, "'") => str_replace(
+                        ["\\'", '\\\\'],
+                        ["'", '\\'],
+                        mb_substr($argument->text, 1, -1),
+                    ),
+                    default => self::fail("the call to \${$closure} takes a literal argument only, not {$argument->text}"),
+                };
+            }
+            self::assertSame(';', $tokens[$next + 1]->text ?? null, "the call to \${$closure} is no statement of its own");
+            if (($arguments[0] ?? null) === $page) {
+                $calls[] = $arguments;
+            }
+        }
+        self::assertCount(1, $calls, "the upgrade script must call \${$closure} once for the page {$page}, in its try block");
+
+        return $calls[0];
+    }
+
+    /**
+     * The tokens of the try block that runs the steps of the upgrade script, its comments and spaces left out.
+     *
+     * @return list<\PhpToken>
+     */
+    private function tryBlockTokens(string $script): array
+    {
+        $tokens = array_values(array_filter(
+            \PhpToken::tokenize($script),
+            static fn (\PhpToken $token): bool => ! $token->isIgnorable(),
+        ));
+
+        $depth = 0;
+        foreach ($tokens as $index => $token) {
+            // the try of the script itself, not one inside a closure it declares
+            if ($depth === 0 && $token->is(\T_TRY) && ($tokens[$index + 1]->text ?? null) === '{') {
+                return $this->blockAfter($tokens, $index + 1);
+            }
+
+            if (self::opensABlock($token)) {
+                $depth++;
+            } elseif ($token->text === '}') {
+                $depth--;
+            }
+        }
+
+        self::fail('the upgrade script has no try block running its steps');
+    }
+
+    /**
+     * @param list<\PhpToken> $tokens
+     *
+     * @return list<\PhpToken> the tokens between the brace at the index and the brace closing it
+     */
+    private function blockAfter(array $tokens, int $opening): array
+    {
+        $block = [];
+        $depth = 0;
+        for ($index = $opening + 1; isset($tokens[$index]); $index++) {
+            $token = $tokens[$index];
+            if (self::opensABlock($token)) {
+                $depth++;
+            } elseif ($token->text === '}') {
+                if ($depth === 0) {
+                    return $block;
+                }
+                $depth--;
+            }
+            $block[] = $token;
+        }
+
+        self::fail('the try block of the upgrade script is not closed');
+    }
+
+    private static function opensABlock(\PhpToken $token): bool
+    {
+        return $token->text === '{' || $token->is([\T_CURLY_OPEN, \T_DOLLAR_OPEN_CURLY_BRACES]);
     }
 
     /**
