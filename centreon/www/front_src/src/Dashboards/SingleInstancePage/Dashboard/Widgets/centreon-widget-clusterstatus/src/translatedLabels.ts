@@ -9,6 +9,7 @@ export const labelUp = 'Up';
 export const labelDown = 'Down';
 export const labelUnreachable = 'Unreachable';
 export const labelNoHost = 'No host';
+export const labelNotCheckedYet = 'Not checked yet';
 export const labelAcknowledged = 'Acknowledged';
 export const labelInDowntime = 'In downtime';
 

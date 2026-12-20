@@ -11974,6 +11974,10 @@ msgstr "Nicht zur Kenntnis genommen"
 msgid "Not a valid IP address"
 msgstr "Ungültige IP-Adresse"
 
+#: centreon/www/install/front_translate.php
+msgid "Not checked yet"
+msgstr ""
+
 #: centreon/src/Centreon/Infrastructure/Service/Traits/ServiceContainerTrait.php
 #, php-format
 msgid "Not found exporter with name: %d"

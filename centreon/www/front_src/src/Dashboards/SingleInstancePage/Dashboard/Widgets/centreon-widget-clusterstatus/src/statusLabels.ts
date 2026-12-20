@@ -5,6 +5,7 @@ import {
   labelDown,
   labelHealthy,
   labelNoHost,
+  labelNotCheckedYet,
   labelOk,
   labelPending,
   labelUnknown,
@@ -32,5 +33,6 @@ export const clusterStateLabels: Record<ClusterState, string> = {
   critical: labelCritical,
   degraded: labelDegraded,
   empty: labelNoHost,
-  healthy: labelHealthy
+  healthy: labelHealthy,
+  notChecked: labelNotCheckedYet
 };

@@ -3830,6 +3830,10 @@ msgid "None of the selected host groups is available: they no longer exist, or y
 msgstr "Aucun des groupes d'hôtes sélectionnés n'est disponible : ils n'existent plus, ou vous n'êtes pas autorisé à les voir."
 
 #: centreon/www/install/front_translate.php
+msgid "Not checked yet"
+msgstr "Pas encore vérifié"
+
+#: centreon/www/install/front_translate.php
 msgid "Not shown: {{count}}"
 msgstr "Non affichés : {{count}}"
 

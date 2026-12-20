@@ -102,18 +102,21 @@ interface GetClusterSummaryProps {
 
 const toPercentage = clamp(0, 100);
 
-// The state of a cluster from the share of its hosts in problem: critical
-// above the critical threshold, degraded above the degraded one, healthy
-// otherwise. The thresholds are percentages; given in the wrong order, the
-// lower one is the degraded threshold.
+// The state of a cluster from the share of its checked hosts in problem,
+// pending hosts left out: critical strictly above the critical threshold,
+// degraded strictly above the degraded one, healthy otherwise. Empty without
+// host; not checked yet when every host is pending. The thresholds are
+// percentages; given in the wrong order, the lower one is the degraded one.
 export const getClusterState = ({
   problemHosts,
+  pendingHosts = 0,
   totalHosts,
   degradedThreshold = defaultDegradedThreshold,
   criticalThreshold = defaultCriticalThreshold
 }: {
   criticalThreshold?: number;
   degradedThreshold?: number;
+  pendingHosts?: number;
   problemHosts: number;
   totalHosts: number;
 }): ClusterState => {
@@ -121,11 +124,17 @@ export const getClusterState = ({
     return 'empty';
   }
 
+  const checkedHosts = totalHosts - pendingHosts;
+
+  if (checkedHosts <= 0) {
+    return 'notChecked';
+  }
+
   const [degraded, critical] = sort(
     (a, b) => a - b,
     [toPercentage(degradedThreshold), toPercentage(criticalThreshold)]
   );
-  const share = (problemHosts / totalHosts) * 100;
+  const share = (problemHosts / checkedHosts) * 100;
 
   if (share > critical) {
     return 'critical';
@@ -149,6 +158,7 @@ export const getClusterSummary = ({
     state: getClusterState({
       criticalThreshold,
       degradedThreshold,
+      pendingHosts: counts.pending,
       problemHosts: counts.critical + counts.warning + counts.unknown,
       totalHosts: hostGroup.totalHosts
     }),

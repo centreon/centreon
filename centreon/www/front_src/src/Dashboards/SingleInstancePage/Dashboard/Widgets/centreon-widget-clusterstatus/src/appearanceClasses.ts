@@ -57,7 +57,8 @@ export const clusterStateDotClasses: Record<ClusterState, string> = {
   critical: 'bg-status-background-error',
   degraded: 'bg-status-background-warning',
   empty: 'bg-action-disabled',
-  healthy: 'bg-status-background-success'
+  healthy: 'bg-status-background-success',
+  notChecked: 'bg-status-background-pending'
 };
 
 // 20 px rather than 24 px once there are many hosts, to keep more in view.

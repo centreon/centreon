@@ -260,6 +260,31 @@ describe('getClusterState', () => {
   it('is empty without host', () => {
     expect(getClusterState({ problemHosts: 0, totalHosts: 0 })).toBe('empty');
   });
+
+  it('is not checked yet when every host is pending', () => {
+    expect(
+      getClusterState({ pendingHosts: 4, problemHosts: 0, totalHosts: 4 })
+    ).toBe('notChecked');
+  });
+
+  it('leaves the pending hosts out of the share', () => {
+    // 1 host in problem out of the 2 checked: 50 %, not 10 %
+    expect(
+      getClusterState({ pendingHosts: 8, problemHosts: 1, totalHosts: 10 })
+    ).toBe('degraded');
+    expect(
+      getClusterState({ pendingHosts: 8, problemHosts: 0, totalHosts: 10 })
+    ).toBe('healthy');
+  });
+
+  it('compares the share strictly with the thresholds', () => {
+    expect(getClusterState({ problemHosts: 2, totalHosts: 10 })).toBe(
+      'healthy'
+    );
+    expect(getClusterState({ problemHosts: 5, totalHosts: 10 })).toBe(
+      'degraded'
+    );
+  });
 });
 
 describe('getClusterSummary', () => {
@@ -276,7 +301,7 @@ describe('getClusterSummary', () => {
     expect(getClusterSummary({ hostGroup })).toEqual({
       counts: { critical: 1, ok: 4, pending: 1, unknown: 0, warning: 1 },
       notShown: 5,
-      // 2 hosts in problem out of 7: 29 %, above the 20 % of the default
+      // 2 hosts in problem out of the 6 checked: 33 %, above the 20 % default
       state: 'degraded',
       total: 7
     });
@@ -290,6 +315,28 @@ describe('getClusterSummary', () => {
         hostGroup
       }).state
     ).toBe('critical');
+  });
+
+  it('is not checked yet when every host is pending', () => {
+    expect(
+      getClusterSummary({
+        hostGroup: {
+          ...hostGroup,
+          hostCounts: { critical: 0, ok: 0, pending: 7, unknown: 0, warning: 0 }
+        }
+      }).state
+    ).toBe('notChecked');
+  });
+
+  it('judges a mostly pending group on its few checked hosts', () => {
+    expect(
+      getClusterSummary({
+        hostGroup: {
+          ...hostGroup,
+          hostCounts: { critical: 0, ok: 2, pending: 5, unknown: 0, warning: 0 }
+        }
+      }).state
+    ).toBe('healthy');
   });
 
   it('is empty without host', () => {

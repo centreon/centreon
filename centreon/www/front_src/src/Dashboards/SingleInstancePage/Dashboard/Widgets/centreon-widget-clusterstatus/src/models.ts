@@ -67,7 +67,12 @@ export interface HostAppearance {
   severity: Severity;
 }
 
-export type ClusterState = 'healthy' | 'degraded' | 'critical' | 'empty';
+export type ClusterState =
+  | 'healthy'
+  | 'degraded'
+  | 'critical'
+  | 'empty'
+  | 'notChecked';
 
 export interface ClusterSummary {
   counts: Record<Severity, number>;
