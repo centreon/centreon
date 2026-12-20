@@ -29,7 +29,6 @@ use App\Security\Domain\Model\Session\SessionUser;
 use App\Security\Domain\Model\Session\UserSession;
 use App\Security\Domain\Repository\UserSessionRepository;
 use App\Security\Domain\Security\SessionActionEnum;
-use App\Security\Domain\Security\SessionActionRefusalEnum;
 use App\Security\Domain\Security\SessionPermissionEnum;
 use App\Security\Infrastructure\ApiPlatform\Resource\Session\SessionResource;
 use App\Security\Infrastructure\Security\SessionActionVoter;
@@ -89,14 +88,10 @@ final readonly class ListSessionsProvider implements ProviderInterface
     private function decide(SessionActionEnum $action, SessionUser $user): array
     {
         $decision = $this->security->getAccessDecision($action->value, $user);
-        $refusal = null;
-        foreach ($decision->votes as $vote) {
-            $refusal ??= $vote->extraData[SessionActionVoter::REFUSAL] ?? null;
-        }
 
         return [
             'isGranted' => $decision->isGranted,
-            'refusal' => ! $decision->isGranted && $refusal instanceof SessionActionRefusalEnum ? $refusal : null,
+            'refusal' => SessionActionVoter::refusalOf($decision),
         ];
     }
 }

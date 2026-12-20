@@ -28,11 +28,16 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Security\Application\Command\RequestLdapSynchronizationCommand;
 use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Exception\LdapAuthenticationDisabledException;
+use App\Security\Domain\Exception\NotAnLdapUserException;
+use App\Security\Domain\Exception\OwnSessionsException;
 use App\Security\Domain\Exception\SessionUserNotFoundException;
 use App\Security\Domain\Model\Session\SessionUser;
 use App\Security\Domain\Repository\SessionUserRepository;
 use App\Security\Domain\Security\SessionActionEnum;
+use App\Security\Domain\Security\SessionActionRefusalEnum;
 use App\Security\Infrastructure\Security\CredentialUser;
+use App\Security\Infrastructure\Security\SessionActionVoter;
 use App\Shared\Application\Command\CommandBus;
 use Symfony\Bundle\SecurityBundle\Security;
 use Webmozart\Assert\Assert;
@@ -56,11 +61,15 @@ final readonly class RequestLdapSynchronizationProcessor implements ProcessorInt
     /**
      * @throws SessionUserNotFoundException
      * @throws AccessDeniedException
+     * @throws OwnSessionsException
+     * @throws NotAnLdapUserException
+     * @throws LdapAuthenticationDisabledException
      */
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): void
     {
         $actor = $this->security->getUser();
         Assert::isInstanceOf($actor, CredentialUser::class);
+        $actorId = $actor->credential->userId;
 
         // the route only matches a positive integer, which may still exceed the integer range
         $userId = filter_var($uriVariables['userId'] ?? null, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -74,13 +83,27 @@ final readonly class RequestLdapSynchronizationProcessor implements ProcessorInt
             throw new SessionUserNotFoundException($userId);
         }
 
-        if (! $this->security->isGranted(SessionActionEnum::RequestLdapSynchronization->value, $user)) {
+        $decision = $this->security->getAccessDecision(SessionActionEnum::RequestLdapSynchronization->value, $user);
+        if (! $decision->isGranted) {
+            $this->audit->refused(SessionActionEnum::RequestLdapSynchronization, $actorId, $userId, SessionActionVoter::refusalOf($decision));
+
             throw new AccessDeniedException('You are not allowed to request an LDAP synchronization of this user');
         }
 
-        $endedSessions = $this->commandBus->execute(new RequestLdapSynchronizationCommand($userId, $actor->credential->actingUser()));
+        try {
+            $endedSessions = $this->commandBus->execute(new RequestLdapSynchronizationCommand($userId, $actor->credential->actingUser()));
+        } catch (OwnSessionsException|NotAnLdapUserException|LdapAuthenticationDisabledException $exception) {
+            // the voter refuses them first: the handler checks them again, and LDAP authentication may be disabled since
+            $this->audit->refused(SessionActionEnum::RequestLdapSynchronization, $actorId, $userId, match (true) {
+                $exception instanceof OwnSessionsException => SessionActionRefusalEnum::OwnSessions,
+                $exception instanceof NotAnLdapUserException => SessionActionRefusalEnum::NotAnLdapUser,
+                default => SessionActionRefusalEnum::LdapAuthenticationDisabled,
+            });
+
+            throw $exception;
+        }
         Assert::integer($endedSessions);
 
-        $this->audit->committed('The LDAP synchronization of a user was requested: their sessions ended', $actor->credential->userId, $userId, $endedSessions);
+        $this->audit->committed('The LDAP synchronization of a user was requested: their sessions ended', $actorId, $userId, $endedSessions);
     }
 }

@@ -23,11 +23,21 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Infrastructure\ApiPlatform\State\Session;
 
+use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Exception\LdapAuthenticationDisabledException;
+use App\Security\Domain\Exception\NotAnLdapUserException;
+use App\Security\Domain\Exception\OwnSessionsException;
+use App\Security\Domain\Repository\SessionUserRepository;
+use App\Security\Infrastructure\ApiPlatform\State\Session\RequestLdapSynchronizationProcessor;
+use App\Security\Infrastructure\ApiPlatform\State\Session\SessionActionAudit;
+use App\Shared\Application\Command\CommandBus;
 use Doctrine\DBAL\Connection;
 use Monolog\Level;
+use Symfony\Bundle\SecurityBundle\Security;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\Security\Infrastructure\ApiPlatform\SessionsApiTestTrait;
 use Tests\App\Shared\ApiTestCase;
+use Tests\App\Shared\Double\CommandBusSpy;
 
 final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
 {
@@ -121,7 +131,8 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
     public function testItRefusesWhenLdapAuthenticationIsDisabled(): void
     {
         $this->enableLdapAuthentication(false);
-        $adminSession = $this->createWebSession($this->createContact('ldap-admin', admin: true));
+        $adminId = $this->createContact('ldap-admin', admin: true);
+        $adminSession = $this->createWebSession($adminId);
         $ldapId = $this->createContact('ldap-user', authType: 'ldap');
         $this->createWebSession($ldapId);
         $log = $this->captureAuthenticationLog();
@@ -133,7 +144,52 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
         self::assertJsonContains(['message' => 'You are not allowed to request an LDAP synchronization of this user']);
         self::assertSame('0', $this->requiredSync($ldapId));
         self::assertSame(1, $this->sessionCount($ldapId));
-        // nothing was done: the audit log tells nothing
+        // nothing was done: the audit log tells the attempt
+        self::assertSame([], $this->notices($log));
+        self::assertSame(
+            [['actor_id' => $adminId, 'user_id' => $ldapId, 'action' => 'sessions_request_ldap_synchronization', 'refusal' => 'ldap_authentication_disabled']],
+            $this->warnings($log),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(int): \Throwable, string}>
+     */
+    public static function provideHandlerRefusals(): iterable
+    {
+        yield 'their own sessions' => [static fn (int $userId): \Throwable => new OwnSessionsException(new UserId($userId)), 'own_sessions'];
+
+        yield 'a user who does not log in through LDAP' => [static fn (int $userId): \Throwable => new NotAnLdapUserException(new UserId($userId)), 'not_an_ldap_user'];
+
+        yield 'LDAP authentication disabled since' => [
+            static fn (int $userId): \Throwable => new LdapAuthenticationDisabledException(new UserId($userId)),
+            'ldap_authentication_disabled',
+        ];
+    }
+
+    /**
+     * @param \Closure(int): \Throwable $refusal
+     */
+    #[DataProvider('provideHandlerRefusals')]
+    public function testItAuditsARequestTheHandlerRefuses(\Closure $refusal, string $reason): void
+    {
+        $adminId = $this->createContact('raced-admin', admin: true);
+        $adminSession = $this->createWebSession($adminId);
+        $ldapId = $this->createContact('raced-ldap-user', authType: 'ldap');
+        $this->createWebSession($ldapId);
+        $bus = new CommandBusSpy();
+        $bus->exception = $refusal($ldapId);
+        $this->replaceCommandBus($bus);
+        $log = $this->captureAuthenticationLog();
+
+        $this->requestAs($adminSession, 'POST', $this->ldapSynchronizationUrl($ldapId));
+
+        // as when a check of the voter no longer holds once the handler runs
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(
+            [['actor_id' => $adminId, 'user_id' => $ldapId, 'action' => 'sessions_request_ldap_synchronization', 'refusal' => $reason]],
+            $this->warnings($log),
+        );
         self::assertSame([], $this->notices($log));
     }
 
@@ -164,9 +220,11 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
 
     public function testItRefusesAUserWhoDoesNotLogInThroughLdap(): void
     {
-        $adminSession = $this->createWebSession($this->createContact('ldap-admin', admin: true));
+        $adminId = $this->createContact('ldap-admin', admin: true);
+        $adminSession = $this->createWebSession($adminId);
         $localId = $this->createContact('local-user');
         $this->createWebSession($localId);
+        $log = $this->captureAuthenticationLog();
 
         $this->requestAs($adminSession, 'POST', $this->ldapSynchronizationUrl($localId));
 
@@ -175,6 +233,10 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
         self::assertJsonContains(['message' => 'You are not allowed to request an LDAP synchronization of this user']);
         self::assertSame('0', $this->requiredSync($localId));
         self::assertSame(1, $this->sessionCount($localId));
+        self::assertSame(
+            [['actor_id' => $adminId, 'user_id' => $localId, 'action' => 'sessions_request_ldap_synchronization', 'refusal' => 'not_an_ldap_user']],
+            $this->warnings($log),
+        );
     }
 
     public function testItAnswersNotFoundForAnUnknownUser(): void
@@ -290,5 +352,24 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
         self::assertIsString($value, "the contact {$contactId} is missing");
 
         return $value;
+    }
+
+    /**
+     * The processor as the container builds it, but for its command bus: call it before the first request of the test.
+     */
+    private function replaceCommandBus(CommandBus $commandBus): void
+    {
+        $container = self::getContainer();
+        $users = $container->get(SessionUserRepository::class);
+        self::assertInstanceOf(SessionUserRepository::class, $users);
+        $security = $container->get(Security::class);
+        self::assertInstanceOf(Security::class, $security);
+        $audit = $container->get(SessionActionAudit::class);
+        self::assertInstanceOf(SessionActionAudit::class, $audit);
+
+        $container->set(
+            RequestLdapSynchronizationProcessor::class,
+            new RequestLdapSynchronizationProcessor($commandBus, $users, $security, $audit),
+        );
     }
 }

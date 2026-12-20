@@ -23,11 +23,19 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Infrastructure\ApiPlatform\State\Session;
 
+use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Exception\OwnSessionsException;
+use App\Security\Domain\Repository\SessionUserRepository;
+use App\Security\Infrastructure\ApiPlatform\State\Session\CloseUserSessionsProcessor;
+use App\Security\Infrastructure\ApiPlatform\State\Session\SessionActionAudit;
+use App\Shared\Application\Command\CommandBus;
 use Doctrine\DBAL\Connection;
 use Monolog\Level;
+use Symfony\Bundle\SecurityBundle\Security;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\Security\Infrastructure\ApiPlatform\SessionsApiTestTrait;
 use Tests\App\Shared\ApiTestCase;
+use Tests\App\Shared\Double\CommandBusSpy;
 
 final class CloseUserSessionsProcessorTest extends ApiTestCase
 {
@@ -121,12 +129,17 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
         $adminId = $this->createContact('self-kicking-admin', admin: true);
         $adminSession = $this->createWebSession($adminId);
         $this->createWebSession($adminId);
+        $log = $this->captureAuthenticationLog();
 
         $this->requestAs($adminSession, 'DELETE', $this->closeSessionsUrl($adminId));
 
         self::assertResponseStatusCodeSame(403);
         self::assertJsonContains(['message' => 'You are not allowed to disconnect this user']);
         self::assertSame(2, $this->sessionCount($adminId));
+        self::assertSame(
+            [['actor_id' => $adminId, 'user_id' => $adminId, 'action' => 'sessions_close_user_sessions', 'refusal' => 'own_sessions']],
+            $this->warnings($log),
+        );
         $this->requestAs($adminSession, 'GET', self::ENDPOINT);
         self::assertResponseIsSuccessful();
     }
@@ -167,7 +180,34 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
         self::assertResponseStatusCodeSame(403);
         self::assertJsonContains(['message' => 'You are not allowed to disconnect this user']);
         self::assertSame(1, $this->sessionCount($adminId));
-        // nothing was done: the audit log tells nothing
+        // nothing was done: the audit log tells the attempt, with ids only
+        self::assertSame([], $this->notices($log));
+        self::assertSame(
+            [['actor_id' => $editorId, 'user_id' => $adminId, 'action' => 'sessions_close_user_sessions', 'refusal' => 'administrator_sessions']],
+            $this->warnings($log),
+        );
+        self::assertStringNotContainsString('protected-admin', json_encode($log->getRecords(), \JSON_THROW_ON_ERROR));
+    }
+
+    public function testItAuditsALogoutTheHandlerRefuses(): void
+    {
+        $adminId = $this->createContact('raced-admin', admin: true);
+        $adminSession = $this->createWebSession($adminId);
+        $targetId = $this->createContact('raced-user');
+        $this->createWebSession($targetId);
+        $bus = new CommandBusSpy();
+        $bus->exception = new OwnSessionsException(new UserId($targetId));
+        $this->replaceCommandBus($bus);
+        $log = $this->captureAuthenticationLog();
+
+        $this->requestAs($adminSession, 'DELETE', $this->closeSessionsUrl($targetId));
+
+        // as when a check of the voter no longer holds once the handler runs
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(
+            [['actor_id' => $adminId, 'user_id' => $targetId, 'action' => 'sessions_close_user_sessions', 'refusal' => 'own_sessions']],
+            $this->warnings($log),
+        );
         self::assertSame([], $this->notices($log));
     }
 
@@ -271,5 +311,21 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
         $this->requestAs($adminSession, 'DELETE', self::ENDPOINT . "/users/{$id}");
 
         self::assertResponseStatusCodeSame(404);
+    }
+
+    /**
+     * The processor as the container builds it, but for its command bus: call it before the first request of the test.
+     */
+    private function replaceCommandBus(CommandBus $commandBus): void
+    {
+        $container = self::getContainer();
+        $users = $container->get(SessionUserRepository::class);
+        self::assertInstanceOf(SessionUserRepository::class, $users);
+        $security = $container->get(Security::class);
+        self::assertInstanceOf(Security::class, $security);
+        $audit = $container->get(SessionActionAudit::class);
+        self::assertInstanceOf(SessionActionAudit::class, $audit);
+
+        $container->set(CloseUserSessionsProcessor::class, new CloseUserSessionsProcessor($commandBus, $users, $security, $audit));
     }
 }

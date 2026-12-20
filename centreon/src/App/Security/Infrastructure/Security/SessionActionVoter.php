@@ -31,6 +31,7 @@ use App\Security\Domain\Security\SessionActionEnum;
 use App\Security\Domain\Security\SessionActionRefusalEnum;
 use App\Security\Domain\Security\SessionPermissionEnum;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Component\Security\Core\Authorization\AccessDecision;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
@@ -57,6 +58,26 @@ final class SessionActionVoter extends Voter
         private readonly WebSessionRequest $webSessionRequest,
         private readonly LdapSettingsRepository $ldapSettings,
     ) {
+    }
+
+    /**
+     * Why the decision refuses an action on a user, as this voter told it; null when it grants it, or refuses it for
+     * another reason than the user.
+     */
+    public static function refusalOf(AccessDecision $decision): ?SessionActionRefusalEnum
+    {
+        if ($decision->isGranted) {
+            return null;
+        }
+
+        foreach ($decision->votes as $vote) {
+            $refusal = $vote->extraData[self::REFUSAL] ?? null;
+            if ($refusal instanceof SessionActionRefusalEnum) {
+                return $refusal;
+            }
+        }
+
+        return null;
     }
 
     protected function supports(string $attribute, mixed $subject): bool

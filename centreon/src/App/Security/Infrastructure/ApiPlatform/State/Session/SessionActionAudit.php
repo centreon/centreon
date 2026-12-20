@@ -24,6 +24,8 @@ declare(strict_types=1);
 namespace App\Security\Infrastructure\ApiPlatform\State\Session;
 
 use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Security\SessionActionEnum;
+use App\Security\Domain\Security\SessionActionRefusalEnum;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -38,6 +40,25 @@ final readonly class SessionActionAudit
         private LoggerInterface $auditLogger,
         private LoggerInterface $logger,
     ) {
+    }
+
+    /**
+     * An attempt refused before anything changed.
+     *
+     * @param ?SessionActionRefusalEnum $refusal null when the refusal is not about the user acted on
+     */
+    public function refused(
+        SessionActionEnum $action,
+        UserId $actorId,
+        UserId $userId,
+        ?SessionActionRefusalEnum $refusal,
+    ): void {
+        $this->auditLogger->warning('An action on the sessions of a user was refused', [
+            'actor_id' => $actorId->value,
+            'user_id' => $userId->value,
+            'action' => $action->value,
+            'refusal' => $refusal?->value,
+        ]);
     }
 
     /**

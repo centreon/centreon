@@ -179,6 +179,14 @@ trait SessionsApiTestTrait
         ));
     }
 
+    /**
+     * @return list<array<array-key, mixed>> the context of every warning, as the refused attempts are audited
+     */
+    private function warnings(TestHandler $handler): array
+    {
+        return $this->contextsAt($handler, Level::Warning);
+    }
+
     private function closeSessionsUrl(int $contactId): string
     {
         return self::ENDPOINT . "/users/{$contactId}";

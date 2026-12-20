@@ -28,11 +28,14 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Security\Application\Command\CloseUserSessionsCommand;
 use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Exception\OwnSessionsException;
 use App\Security\Domain\Exception\SessionUserNotFoundException;
 use App\Security\Domain\Model\Session\SessionUser;
 use App\Security\Domain\Repository\SessionUserRepository;
 use App\Security\Domain\Security\SessionActionEnum;
+use App\Security\Domain\Security\SessionActionRefusalEnum;
 use App\Security\Infrastructure\Security\CredentialUser;
+use App\Security\Infrastructure\Security\SessionActionVoter;
 use App\Shared\Application\Command\CommandBus;
 use Symfony\Bundle\SecurityBundle\Security;
 use Webmozart\Assert\Assert;
@@ -56,11 +59,13 @@ final readonly class CloseUserSessionsProcessor implements ProcessorInterface
     /**
      * @throws SessionUserNotFoundException
      * @throws AccessDeniedException
+     * @throws OwnSessionsException
      */
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): void
     {
         $actor = $this->security->getUser();
         Assert::isInstanceOf($actor, CredentialUser::class);
+        $actorId = $actor->credential->userId;
 
         // the route only matches a positive integer, which may still exceed the integer range
         $userId = filter_var($uriVariables['userId'] ?? null, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -74,13 +79,23 @@ final readonly class CloseUserSessionsProcessor implements ProcessorInterface
             throw new SessionUserNotFoundException($userId);
         }
 
-        if (! $this->security->isGranted(SessionActionEnum::CloseUserSessions->value, $user)) {
+        $decision = $this->security->getAccessDecision(SessionActionEnum::CloseUserSessions->value, $user);
+        if (! $decision->isGranted) {
+            $this->audit->refused(SessionActionEnum::CloseUserSessions, $actorId, $userId, SessionActionVoter::refusalOf($decision));
+
             throw new AccessDeniedException('You are not allowed to disconnect this user');
         }
 
-        $endedSessions = $this->commandBus->execute(new CloseUserSessionsCommand($userId, $actor->credential->actingUser()));
+        try {
+            $endedSessions = $this->commandBus->execute(new CloseUserSessionsCommand($userId, $actor->credential->actingUser()));
+        } catch (OwnSessionsException $exception) {
+            // the voter refuses it first: the handler checks it again
+            $this->audit->refused(SessionActionEnum::CloseUserSessions, $actorId, $userId, SessionActionRefusalEnum::OwnSessions);
+
+            throw $exception;
+        }
         Assert::integer($endedSessions);
 
-        $this->audit->committed('A user was logged out of every browser', $actor->credential->userId, $userId, $endedSessions);
+        $this->audit->committed('A user was logged out of every browser', $actorId, $userId, $endedSessions);
     }
 }
