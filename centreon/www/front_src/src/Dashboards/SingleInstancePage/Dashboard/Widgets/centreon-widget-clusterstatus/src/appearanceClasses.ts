@@ -72,10 +72,6 @@ export const clusterStateDotClasses: Record<ClusterState, string> = {
   notChecked: 'bg-status-background-pending'
 };
 
-// 20 px rather than 24 px once there are many hosts, to keep more in view.
-export const getSquareSize = (hostCount: number): string =>
-  hostCount > 300 ? 'size-5' : 'size-6';
-
 // Plain fill of each hue, for the tooltip's dots and breakdown bar.
 export const severityDotClasses: Record<Severity, string> = {
   critical: 'bg-status-background-error',

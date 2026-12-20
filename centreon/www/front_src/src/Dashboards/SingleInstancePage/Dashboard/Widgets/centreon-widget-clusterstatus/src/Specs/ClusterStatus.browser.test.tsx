@@ -1178,4 +1178,157 @@ describe('Cluster status widget', () => {
       expect(requested).toEqual([]);
     });
   });
+
+  describe('fitting the widget', () => {
+    const windowsGroup = {
+      ...linuxGroup,
+      '@id': '/api/monitoring/host_groups/7/health',
+      hosts: linuxGroup.hosts.map((host, index) => ({
+        ...host,
+        id: 70 + index,
+        name: `win-0${index + 1}`
+      })),
+      id: 7,
+      name: 'Windows'
+    };
+    const twoGroups = selectedHostGroups([
+      { id: 3, name: 'Linux' },
+      { id: 7, name: 'Windows' }
+    ]);
+
+    // A group of `count` hosts, all of them shown.
+    const largeGroup = (count: number): typeof linuxGroup => ({
+      ...linuxGroup,
+      hosts: Array.from({ length: count }, (_, index) => ({
+        ...linuxGroup.hosts[index % linuxGroup.hosts.length],
+        id: 1000 + index,
+        name: `host-${index}`
+      })),
+      total_hosts: count
+    });
+
+    const getGrid = (): HTMLElement =>
+      screen.getByTestId('cluster-status-grid');
+
+    const isInFrame = (element: HTMLElement): boolean =>
+      element.getBoundingClientRect().bottom <=
+      screen.getByTestId('widget-frame').getBoundingClientRect().bottom;
+
+    it('puts the clusters side by side when they would not fit one under the other', async () => {
+      initialize({
+        resources: twoGroups,
+        response: healthResponse([linuxGroup, windowsGroup]),
+        size: { height: 170, width: 500 }
+      });
+
+      await findCluster('Windows');
+
+      await waitFor(() => {
+        expect(getGrid()).toHaveAttribute('data-columns', '2');
+      });
+      expect(getGrid().scrollHeight).toBeLessThanOrEqual(
+        getGrid().clientHeight
+      );
+      expect(isInFrame(screen.getByTestId('cluster-status-updated-at'))).toBe(
+        true
+      );
+      expect(getGrid()).toHaveAttribute('data-hidden-below', 'false');
+    });
+
+    it('stretches the cards to the bottom of the widget', async () => {
+      initialize({
+        resources: twoGroups,
+        response: healthResponse([linuxGroup, windowsGroup]),
+        size: { height: 600, width: 400 }
+      });
+
+      const windows = await findCluster('Windows');
+
+      await waitFor(() => {
+        expect(
+          getGrid().getBoundingClientRect().bottom -
+            windows.getBoundingClientRect().bottom
+        ).toBeLessThan(1);
+      });
+      expect(getGrid()).toHaveAttribute('data-columns', '1');
+    });
+
+    it('takes the largest squares that fit', async () => {
+      initialize({
+        resources: twoGroups,
+        response: healthResponse([linuxGroup, windowsGroup]),
+        size: { height: 600, width: 400 }
+      });
+
+      const linux = await findCluster('Linux');
+
+      await waitFor(() => {
+        expect(getSquare(linux, 'web-01').getBoundingClientRect().width).toBe(
+          40
+        );
+      });
+    });
+
+    it('scrolls with the smallest squares when even they do not fit, the update time kept in view', async () => {
+      initialize({
+        resources: selectedHostGroups([{ id: 3, name: 'Linux' }]),
+        response: healthResponse([largeGroup(400)]),
+        size: { height: 200, width: 300 }
+      });
+
+      await findCluster('Linux');
+
+      await waitFor(() => {
+        expect(getGrid()).toHaveAttribute('data-square-size', '16');
+      });
+      expect(getGrid().scrollHeight).toBeGreaterThan(getGrid().clientHeight);
+      expect(
+        isInFrame(await screen.findByTestId('cluster-status-updated-at'))
+      ).toBe(true);
+    });
+
+    it('fades the bottom out while there is more to scroll to', async () => {
+      initialize({
+        resources: selectedHostGroups([{ id: 3, name: 'Linux' }]),
+        response: healthResponse([largeGroup(400)]),
+        size: { height: 200, width: 300 }
+      });
+
+      await findCluster('Linux');
+      await waitFor(() => {
+        expect(getGrid()).toHaveAttribute('data-hidden-below', 'true');
+      });
+
+      act(() => {
+        getGrid().scrollTop = getGrid().scrollHeight;
+        getGrid().dispatchEvent(new Event('scroll'));
+      });
+
+      await waitFor(() => {
+        expect(getGrid()).toHaveAttribute('data-hidden-below', 'false');
+      });
+    });
+
+    it('lays the clusters out again when the widget is resized', async () => {
+      const { update } = initialize({
+        resources: twoGroups,
+        response: healthResponse([linuxGroup, windowsGroup]),
+        size: { height: 600, width: 400 }
+      });
+
+      await findCluster('Windows');
+      await waitFor(() => {
+        expect(getGrid()).toHaveAttribute('data-columns', '1');
+      });
+
+      update({ size: { height: 170, width: 500 } });
+
+      await waitFor(() => {
+        expect(getGrid()).toHaveAttribute('data-columns', '2');
+      });
+      expect(getGrid().scrollHeight).toBeLessThanOrEqual(
+        getGrid().clientHeight
+      );
+    });
+  });
 });

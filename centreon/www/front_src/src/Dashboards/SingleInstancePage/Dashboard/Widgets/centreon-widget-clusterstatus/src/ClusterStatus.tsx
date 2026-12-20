@@ -10,8 +10,7 @@ import { useTranslation } from 'react-i18next';
 
 import { NoResourcesFound } from '../../NoResourcesFound';
 import { maxHostGroups } from './api/endpoints';
-import { getSquareSize } from './appearanceClasses';
-import Cluster from './Cluster';
+import ClusterGrid from './ClusterGrid';
 import { areThresholdsInverted } from './health';
 import LoadingSkeleton from './LoadingSkeleton';
 import { formatLoadedAt } from './loadedAt';
@@ -163,10 +162,6 @@ const ClusterStatus = ({
     isLoading || isStale || hasDashboardChanged
       ? 0
       : Math.max(hostGroupIds.length - hostGroups.length, 0);
-  const squareSizeClassName = getSquareSize(
-    hostGroups.reduce((count, { hosts }) => count + hosts.length, 0)
-  );
-
   const loadedAt =
     lastLoadedAt &&
     formatLoadedAt({
@@ -191,22 +186,14 @@ const ClusterStatus = ({
             ` ${t(getErrorLabel({ isOnPublicPage, statusCode: error?.statusCode }))}`}
         </Typography>
       )}
-      <div
-        className={`flex flex-col gap-2 ${isStale ? 'opacity-60' : ''}`}
-        data-stale={isStale}
-      >
-        {hostGroups.map((hostGroup) => (
-          <Cluster
-            criticalThreshold={panelOptions.criticalThreshold}
-            degradedThreshold={panelOptions.degradedThreshold}
-            hasLinks={!isFromPreview && !isOnPublicPage}
-            hostGroup={hostGroup}
-            key={hostGroup.id}
-            sortBy={panelOptions.sortBy ?? 'severity'}
-            squareSizeClassName={squareSizeClassName}
-          />
-        ))}
-      </div>
+      <ClusterGrid
+        criticalThreshold={panelOptions.criticalThreshold}
+        degradedThreshold={panelOptions.degradedThreshold}
+        hasLinks={!isFromPreview && !isOnPublicPage}
+        hostGroups={hostGroups}
+        isStale={isStale}
+        sortBy={panelOptions.sortBy ?? 'severity'}
+      />
       {hasDashboardChanged && !isLoading && !isStale && (
         <Typography
           className="text-text-secondary"

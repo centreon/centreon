@@ -20,6 +20,8 @@ interface WidgetSetup {
   panelOptions?: Partial<PanelOptions>;
   refreshCount?: number;
   resources?: ReturnType<typeof selectedHostGroups>;
+  // The space the dashboard gives the widget, in px.
+  size?: { height: number; width: number };
 }
 
 interface Props extends WidgetSetup {
@@ -52,6 +54,7 @@ const initialize = ({
   refreshCount = 0,
   resources = defaultResources,
   response = healthResponse(),
+  size,
   statusCode = 200
 }: Props = {}): InitializeResult => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
@@ -79,7 +82,13 @@ const initialize = ({
     <Router>
       <QueryClientProvider client={queryClient}>
         <Provider store={store}>
-          <div style={{ height: '600px', width: '800px' }}>
+          <div
+            data-testid="widget-frame"
+            style={{
+              height: `${setup.size?.height ?? 600}px`,
+              width: `${setup.size?.width ?? 800}px`
+            }}
+          >
             <Widget
               dashboardId={1}
               globalRefreshInterval={{ interval: null, type: 'manual' }}
@@ -102,7 +111,13 @@ const initialize = ({
     </Router>
   );
 
-  const initial = { isFromPreview, panelOptions, refreshCount, resources };
+  const initial = {
+    isFromPreview,
+    panelOptions,
+    refreshCount,
+    resources,
+    size
+  };
   let setSetup: (setup: WidgetSetup) => void = () => undefined;
 
   // Holds the props, so that an update renders the same tree again.
