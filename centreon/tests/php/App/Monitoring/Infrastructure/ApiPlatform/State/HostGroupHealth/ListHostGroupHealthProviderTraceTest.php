@@ -72,6 +72,16 @@ final class ListHostGroupHealthProviderTraceTest extends TestCase
         self::assertStringNotContainsString('secret', json_encode($this->logger->records(), flags: JSON_THROW_ON_ERROR));
     }
 
+    public function testItLogsARepeatedIdOnce(): void
+    {
+        $this->provide(['host_group_id' => ['3', '3', '5']]);
+
+        self::assertSame(
+            [['user_id' => self::USER_ID, 'requested_host_group_ids' => [3, 5], 'returned_host_group_ids' => []]],
+            array_column($this->logger->records(), 'context'),
+        );
+    }
+
     public function testItLogsAnEmptyReadWhenTheScopeAllowsNothing(): void
     {
         $this->provide(['host_group_id' => ['5']]);
