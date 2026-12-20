@@ -13,6 +13,7 @@ import { maxHostGroups } from './api/endpoints';
 import { getSquareSize } from './appearanceClasses';
 import Cluster from './Cluster';
 import LoadingSkeleton from './LoadingSkeleton';
+import { formatLoadedAt } from './loadedAt';
 import type { WidgetProps } from './models';
 import { getSelectedHostGroupIds } from './selection';
 import {
@@ -37,7 +38,7 @@ const ClusterStatus = ({
   isFromPreview
 }: WidgetProps): ReactElement => {
   const { t } = useTranslation();
-  const { toTime } = useLocaleDateTimeFormat();
+  const { toDate, toDateTime, toTime } = useLocaleDateTimeFormat();
   const isOnPublicPage = useAtomValue(isOnPublicPageAtom);
 
   const selectedHostGroupIds = getSelectedHostGroupIds(panelData.resources);
@@ -98,7 +99,14 @@ const ClusterStatus = ({
     <div className="flex h-full flex-col gap-2 overflow-auto">
       {hasError && lastLoadedAt && (
         <Typography className="text-error-main" role="alert" variant="caption">
-          {t(labelClusterStatusStale, { time: toTime(lastLoadedAt) })}
+          {t(labelClusterStatusStale, {
+            time: formatLoadedAt({
+              date: lastLoadedAt,
+              toDate,
+              toDateTime,
+              toTime
+            })
+          })}
         </Typography>
       )}
       <div

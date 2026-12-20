@@ -36,7 +36,8 @@ interface UseHostGroupHealthState {
 
 interface LastSuccess {
   data: Array<HostGroupHealth>;
-  loadedAt: Date;
+  // dataUpdatedAt of the answer, in milliseconds
+  loadedAt: number;
   request: [Array<number>, boolean];
 }
 
@@ -94,7 +95,8 @@ export const useHostGroupHealth = ({
   });
 
   // useFetchQuery keeps the last data of any request, and resolves an error
-  // as data: remember which request the data answers.
+  // as data: remember which request the data answers, and when. An identical
+  // refetch keeps the same data, so its time comes from dataUpdatedAt.
   const [lastSuccess, setLastSuccess] = useState<LastSuccess | undefined>();
   const request: [Array<number>, boolean] = [
     hostGroupIds,
@@ -105,8 +107,10 @@ export const useHostGroupHealth = ({
     isSuccess &&
     !hasError &&
     data !== undefined &&
-    (lastSuccess?.data !== data || !equals(lastSuccess.request, request))
-      ? { data, loadedAt: new Date(dataUpdatedAt), request }
+    (lastSuccess?.loadedAt !== dataUpdatedAt ||
+      lastSuccess.data !== data ||
+      !equals(lastSuccess.request, request))
+      ? { data, loadedAt: dataUpdatedAt, request }
       : lastSuccess;
 
   if (success !== lastSuccess) {
@@ -119,6 +123,6 @@ export const useHostGroupHealth = ({
     hasError,
     hostGroups: answer?.data,
     isLoading,
-    lastLoadedAt: answer?.loadedAt
+    lastLoadedAt: answer ? new Date(answer.loadedAt) : undefined
   };
 };
