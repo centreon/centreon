@@ -1877,38 +1877,200 @@ class CentreonDB extends PDO implements ConnectionInterface
     // --------------------------------------- OTHER METHODS -----------------------------------------
 
     /**
-     * Display error page
+     * Display the page shown when the database cannot be reached.
      *
-     * @param mixed $msg
+     * Self-contained (inline style, no request to the database or the API), in the colours and layout of the
+     * application's error page, light or dark after the browser's preference since the user's theme is in the
+     * database. Answered with a 503, so that a load balancer or a monitoring probe sees the outage.
+     *
+     * @param mixed $msg the technical detail, shown folded
      */
     protected function displayConnectionErrorPage($msg = null): void
     {
-        if (! $msg) {
-            $msg = _('Connection failed, please contact your administrator');
+        $retryDelay = 20;
+
+        if (! headers_sent()) {
+            http_response_code(503);
+            header('Retry-After: ' . $retryDelay);
+            header('Cache-Control: no-store');
+            header('Content-Type: text/html; charset=UTF-8');
         }
-        echo '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
-            "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-              <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en-US" lang="en-US">
-                <head>
-                <style type="text/css">
-                       div.Error{background-color:#fa6f6c;border:1px #AEAEAE solid;width: 500px;}
-                       div.Error{border-radius:4px;}
-                       div.Error{padding: 15px;}
-                       a, div.Error{font-family:"Bitstream Vera Sans", arial, Tahoma, "Sans serif",serif;font-weight: bold;}
-                </style>
-                <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+
+        $escape = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+
+        $details = $escape((string) ($msg ?: _('Connection failed, please contact your administrator')));
+        $title = $escape(_('Unable to reach the database'));
+        $message = $escape(_('Centreon cannot connect to its database. It usually comes back on its own once the database server is available again.'));
+        $retryLabel = $escape(_('Retry now'));
+        $technicalDetails = $escape(_('Technical details'));
+        // Filled in by the script; {seconds} is replaced there.
+        $countdownLabel = json_encode(
+            _('Automatic retry in {seconds} s'),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        );
+        $locale = (string) setlocale(LC_MESSAGES, '0');
+        $lang = preg_match('/^([a-z]{2})_/i', $locale, $matches) === 1 ? strtolower($matches[1]) : 'en';
+
+        echo <<<HTML
+            <!DOCTYPE html>
+            <html lang="{$lang}">
+              <head>
+                <meta charset="UTF-8" />
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
                 <title>Centreon</title>
+                <style>
+                  /* The design system's tokens (packages/ui ThemeProvider), light then dark. */
+                  :root {
+                    color-scheme: light dark;
+                    --color-primary-main: #131d5a;
+                    --color-primary-dark: #2a3575;
+                    --color-primary-contrast: #ffffff;
+                    --color-text-primary: #000000;
+                    --color-text-secondary: #666666;
+                    --color-background-paper: #ffffff;
+                    --color-divider: #e3e3e3;
+                  }
+                  @media (prefers-color-scheme: dark) {
+                    :root {
+                      --color-primary-main: #6eaff8;
+                      --color-primary-dark: #4974a5;
+                      --color-primary-contrast: #000000;
+                      --color-text-primary: #ffffff;
+                      --color-text-secondary: #cccccc;
+                      --color-background-paper: #212121;
+                      --color-divider: #666666;
+                    }
+                  }
+                  * { box-sizing: border-box; }
+                  body {
+                    margin: 0;
+                    min-height: 100vh;
+                    padding: 24px;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 24px;
+                    text-align: center;
+                    font-family: Roboto, Arial, sans-serif;
+                    background: var(--color-background-paper);
+                    color: var(--color-text-primary);
+                  }
+                  .logo { height: 44px; }
+                  .logo img { display: block; height: 100%; width: auto; }
+                  h1 {
+                    margin: 0;
+                    font-size: 3rem;
+                    font-weight: 700;
+                    line-height: 1.167;
+                    color: var(--color-primary-main);
+                  }
+                  .message {
+                    margin: 0;
+                    max-width: 672px;
+                    font-size: 1.5rem;
+                    line-height: 1.334;
+                  }
+                  .actions {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 16px;
+                  }
+                  .button {
+                    appearance: none;
+                    border: none;
+                    border-radius: 4px;
+                    padding: 6px 16px;
+                    cursor: pointer;
+                    font-family: inherit;
+                    font-size: 0.875rem;
+                    font-weight: 500;
+                    line-height: 1.75;
+                    background: var(--color-primary-main);
+                    color: var(--color-primary-contrast);
+                    box-shadow: 0 3px 1px -2px rgba(0, 0, 0, 0.2), 0 2px 2px 0 rgba(0, 0, 0, 0.14),
+                      0 1px 5px 0 rgba(0, 0, 0, 0.12);
+                  }
+                  .button:hover { background: var(--color-primary-dark); }
+                  .button:focus-visible { outline: 2px solid var(--color-primary-main); outline-offset: 2px; }
+                  .countdown {
+                    font-size: 0.875rem;
+                    color: var(--color-text-secondary);
+                    font-variant-numeric: tabular-nums;
+                  }
+                  details {
+                    width: 100%;
+                    max-width: 672px;
+                    text-align: left;
+                    border-bottom: 1px solid var(--color-divider);
+                  }
+                  summary {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    padding: 12px 16px;
+                    cursor: pointer;
+                    list-style: none;
+                    font-size: 1.25rem;
+                    color: var(--color-primary-main);
+                  }
+                  summary::-webkit-details-marker { display: none; }
+                  summary::after {
+                    content: '';
+                    width: 7px;
+                    height: 7px;
+                    margin-right: 4px;
+                    border-right: 2px solid currentColor;
+                    border-bottom: 2px solid currentColor;
+                    transform: rotate(45deg);
+                  }
+                  details[open] summary::after { transform: rotate(-135deg); }
+                  pre {
+                    margin: 0;
+                    padding: 0 16px 16px;
+                    font-size: 0.75rem;
+                    white-space: pre-wrap;
+                    word-break: break-all;
+                  }
+                </style>
               </head>
-                <body>
-                  <center>
-                  <div style="padding-top:150px;padding-bottom:50px;">
-                        <img src="./img/centreon.png" alt="Centreon"/><br/>
-                  </div>
-                  <div class="Error">' . $msg . '</div>
-                  <div style="padding: 50px;"><a href="#" onclick="location.reload();">Refresh Here</a></div>
-                  </center>
-                </body>
-              </html>';
+              <body>
+                <picture class="logo">
+                  <source media="(prefers-color-scheme: dark)" srcset="./img/logo-centreon-white.svg" />
+                  <img src="./img/logo-centreon-colors.svg" alt="Centreon" />
+                </picture>
+                <h1>{$title}</h1>
+                <p class="message">{$message}</p>
+                <div class="actions">
+                  <button type="button" class="button" onclick="location.reload();">{$retryLabel}</button>
+                  <span class="countdown" id="countdown" aria-live="off"></span>
+                </div>
+                <details>
+                  <summary>{$technicalDetails}</summary>
+                  <pre>{$details}</pre>
+                </details>
+                <script>
+                  (function () {
+                    var label = {$countdownLabel};
+                    var seconds = {$retryDelay};
+                    var countdown = document.getElementById('countdown');
+                    function tick() {
+                      if (seconds <= 0) {
+                        location.reload();
+                        return;
+                      }
+                      countdown.textContent = label.replace('{seconds}', String(seconds));
+                      seconds -= 1;
+                      setTimeout(tick, 1000);
+                    }
+                    tick();
+                  })();
+                </script>
+              </body>
+            </html>
+            HTML;
 
         exit;
     }

@@ -23986,3 +23986,23 @@ msgstr "período de tempo"
 #: unknown
 msgid "topology_name"
 msgstr "Nome da Topologia"
+
+#: centreon/www/class/centreonDB.class.php
+msgid "Unable to reach the database"
+msgstr ""
+
+#: centreon/www/class/centreonDB.class.php
+msgid "Centreon cannot connect to its database. It usually comes back on its own once the database server is available again."
+msgstr ""
+
+#: centreon/www/class/centreonDB.class.php
+msgid "Retry now"
+msgstr ""
+
+#: centreon/www/class/centreonDB.class.php
+msgid "Technical details"
+msgstr ""
+
+#: centreon/www/class/centreonDB.class.php
+msgid "Automatic retry in {seconds} s"
+msgstr ""
