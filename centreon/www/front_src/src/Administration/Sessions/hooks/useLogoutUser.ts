@@ -6,7 +6,10 @@ import {
   getUserSessionsEndpoint,
   sessionsBaseEndpoint
 } from '../api/endpoints';
-import { getActionOutcome } from '../api/getActionOutcome';
+import {
+  getActionOutcome,
+  unconfirmedStatusCodes
+} from '../api/getActionOutcome';
 import {
   labelActionUnconfirmed,
   labelUserDisconnected
@@ -30,6 +33,8 @@ export const useLogoutUser = (): LogoutUserState => {
   >({
     baseEndpoint: sessionsBaseEndpoint,
     getEndpoint: getUserSessionsEndpoint,
+    // told once, below
+    httpCodesBypassErrorSnackbar: unconfirmedStatusCodes,
     method: Method.DELETE
   });
 

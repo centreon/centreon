@@ -159,7 +159,8 @@ export const listWithoutLdapUser = (delay?: number): void => {
   });
 };
 
-// Answers the API never gives, as a proxy or a crashed PHP may send.
+// Answers after which the action may have been committed: a server error,
+// or an answer a proxy or a crashed PHP may send.
 export const unconfirmedAnswers: Record<string, () => Response> = {
   'a bad gateway': () =>
     new Response(JSON.stringify({ code: 502, message: 'Bad Gateway' }), {
@@ -167,12 +168,30 @@ export const unconfirmedAnswers: Record<string, () => Response> = {
       status: 502
     }),
   'an empty server error': () => new Response(null, { status: 500 }),
+  'an HTML error page': () =>
+    new Response('<html><body>Internal error</body></html>', {
+      headers: { 'Content-Type': 'text/html' },
+      status: 500
+    }),
   'an HTML page': () =>
     new Response('<html><body>Maintenance</body></html>', {
       headers: { 'Content-Type': 'text/html' },
       status: 200
+    }),
+  'an internal error': () =>
+    new Response(JSON.stringify({ code: 500, message: 'Internal error' }), {
+      headers: { 'Content-Type': 'application/json' },
+      status: 500
     })
 };
+
+// What the API client would show of those answers: the page shows none of
+// it, only that the action is unconfirmed.
+export const unconfirmedAnswerMessages = [
+  'Bad Gateway',
+  'Internal error',
+  'Something went wrong'
+];
 
 export const answerLogoutWith = (answer: () => Response): void => {
   interceptRequest(

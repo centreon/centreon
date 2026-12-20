@@ -25,6 +25,7 @@ import initialize, {
   ldapDisabledMessage,
   listWithoutLdapUser,
   logoutRefusedMessage,
+  unconfirmedAnswerMessages,
   unconfirmedAnswers
 } from './initialize';
 import { ldapUserId, rowOf, xssName } from './utils';
@@ -50,6 +51,13 @@ const expectRefusal = async (
   expect(button).toBeDisabled();
   await userEvent.hover(button.parentElement as HTMLElement);
   expect(await screen.findByRole('tooltip')).toHaveTextContent(reason);
+};
+
+// An unconfirmed action is told once, by the page.
+const expectNoMessageOfTheApiClient = (): void => {
+  unconfirmedAnswerMessages.forEach((message) => {
+    expect(screen.queryByText(message)).toBeNull();
+  });
 };
 
 const openLogoutDialog = async (ipAddress: string): Promise<HTMLElement> => {
@@ -319,6 +327,7 @@ export default () => {
         await waitForRequest('@logoutUser');
         expect(await screen.findByText(labelActionUnconfirmed)).toBeVisible();
         expect(screen.queryByText(labelUserDisconnected)).toBeNull();
+        expectNoMessageOfTheApiClient();
         expect(screen.getByRole('dialog')).toBeVisible();
         // the listing is loaded again all the same
         await waitForRequest('@getSessions');
@@ -339,6 +348,7 @@ export default () => {
         expect(
           screen.queryByText(labelLdapSynchronizationRequested)
         ).toBeNull();
+        expectNoMessageOfTheApiClient();
         expect(screen.getByRole('dialog')).toBeVisible();
         await waitForRequest('@getSessions');
       });

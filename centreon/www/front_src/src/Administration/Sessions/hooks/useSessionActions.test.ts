@@ -9,16 +9,21 @@ import { useLogoutUser } from './useLogoutUser';
 import { useRequestLdapSynchronization } from './useRequestLdapSynchronization';
 
 const mockMutateAsync = jest.fn();
+const mockUseMutationQuery = jest.fn();
 const mockReload = jest.fn();
 const mockShowErrorMessage = jest.fn();
 const mockShowSuccessMessage = jest.fn();
 
 jest.mock('@centreon/ui', () => ({
   Method: { DELETE: 'DELETE', POST: 'POST' },
-  useMutationQuery: () => ({
-    isMutating: false,
-    mutateAsync: mockMutateAsync
-  }),
+  useMutationQuery: (props: unknown) => {
+    mockUseMutationQuery(props);
+
+    return {
+      isMutating: false,
+      mutateAsync: mockMutateAsync
+    };
+  },
   useSnackbar: () => ({
     showErrorMessage: mockShowErrorMessage,
     showSuccessMessage: mockShowSuccessMessage
@@ -88,7 +93,36 @@ describe.each(actions)('the $name of a user', ({ render, successLabel }) => {
     expect(mockShowSuccessMessage).not.toHaveBeenCalled();
     expect(mockShowErrorMessage).not.toHaveBeenCalled();
     expect(mockReload).toHaveBeenCalledTimes(1);
+    // the mutation shows the refusal: it is not among the bypassed statuses
+    expect(
+      mockUseMutationQuery.mock.lastCall?.[0].httpCodesBypassErrorSnackbar
+    ).not.toContain(403);
   });
+
+  it.each([0, 500, 502, 503, 504])(
+    'tells an unconfirmed answer, %d, in one message: the mutation shows none',
+    async (statusCode) => {
+      mockMutateAsync.mockResolvedValue({
+        isError: true,
+        message: 'Failed',
+        statusCode
+      });
+
+      const run = render();
+      let isDone = true;
+      await act(async () => {
+        isDone = await run(2);
+      });
+
+      expect(isDone).toBe(false);
+      expect(mockShowErrorMessage).toHaveBeenCalledTimes(1);
+      expect(mockShowErrorMessage).toHaveBeenCalledWith(labelActionUnconfirmed);
+      expect(
+        mockUseMutationQuery.mock.lastCall?.[0].httpCodesBypassErrorSnackbar
+      ).toContain(statusCode);
+      expect(mockReload).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it('tells it unconfirmed when the request fails, logs why, then reloads the sessions', async () => {
     const failure = new Error('network down');

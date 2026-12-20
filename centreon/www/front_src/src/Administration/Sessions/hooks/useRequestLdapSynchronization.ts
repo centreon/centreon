@@ -6,7 +6,10 @@ import {
   getLdapSynchronizationEndpoint,
   sessionsBaseEndpoint
 } from '../api/endpoints';
-import { getActionOutcome } from '../api/getActionOutcome';
+import {
+  getActionOutcome,
+  unconfirmedStatusCodes
+} from '../api/getActionOutcome';
 import {
   labelActionUnconfirmed,
   labelLdapSynchronizationRequested
@@ -33,6 +36,8 @@ export const useRequestLdapSynchronization =
     >({
       baseEndpoint: sessionsBaseEndpoint,
       getEndpoint: getLdapSynchronizationEndpoint,
+      // told once, below
+      httpCodesBypassErrorSnackbar: unconfirmedStatusCodes,
       method: Method.POST
     });
 
