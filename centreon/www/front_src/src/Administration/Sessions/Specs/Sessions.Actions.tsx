@@ -208,6 +208,23 @@ export default () => {
       expect(getRequestCalls('@logoutUser')).toHaveLength(0);
     });
 
+    it('keeps naming the user while the logout confirmation closes', async () => {
+      await initializeListing();
+
+      const dialog = await openLogoutDialog('192.0.2.12');
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelCancel })
+      );
+
+      // the dialog fades out before it is removed
+      expect(dialog).toHaveTextContent(
+        'directory-user will be logged out of every browser'
+      );
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+    });
+
     it('logs the user out of every browser once confirmed, then lists the sessions again', async () => {
       await initializeListing();
 
@@ -271,6 +288,22 @@ export default () => {
       expect(getRequestCalls('@requestLdapSynchronization')).toHaveLength(0);
     });
 
+    it('keeps naming the user while the LDAP synchronization confirmation closes', async () => {
+      await initializeListing();
+
+      const dialog = await openLdapDialog();
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: labelCancel })
+      );
+
+      expect(dialog).toHaveTextContent(
+        'directory-user will be logged out of every browser'
+      );
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+    });
+
     it('requests the LDAP synchronization once confirmed, then lists the sessions again', async () => {
       await initializeListing();
 
@@ -308,7 +341,9 @@ export default () => {
       );
 
       await waitForRequest('@requestLdapSynchronization');
-      expect(await screen.findByText(ldapSynchronizationRefusedMessage)).toBeVisible();
+      expect(
+        await screen.findByText(ldapSynchronizationRefusedMessage)
+      ).toBeVisible();
       expect(screen.getByRole('dialog')).toBeVisible();
       expect(consoleError).toHaveBeenCalled();
     });

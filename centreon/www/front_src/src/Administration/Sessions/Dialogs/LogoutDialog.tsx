@@ -7,6 +7,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { logoutUserAtom } from '../atoms';
+import { useLastNonNull } from '../hooks/useLastNonNull';
 import { useLogoutUser } from '../hooks/useLogoutUser';
 import {
   labelCancel,
@@ -20,6 +21,8 @@ import {
 const LogoutDialog = (): ReactElement => {
   const { t } = useTranslation();
   const [user, setUser] = useAtom(logoutUserAtom);
+  // the name stays while the dialog fades out
+  const shownUser = useLastNonNull(user);
   const { isMutating, logoutUser } = useLogoutUser();
 
   const close = (): void => setUser(null);
@@ -42,7 +45,7 @@ const LogoutDialog = (): ReactElement => {
           {/* React escapes the name: i18next must not escape it again. */}
           {t(labelLogoutConfirmation, {
             interpolation: { escapeValue: false },
-            name: user?.name
+            name: shownUser?.name
           })}
         </Typography>
       </Modal.Body>

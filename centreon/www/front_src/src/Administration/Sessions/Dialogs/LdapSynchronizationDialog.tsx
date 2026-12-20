@@ -7,6 +7,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ldapSynchronizationUserAtom } from '../atoms';
+import { useLastNonNull } from '../hooks/useLastNonNull';
 import { useRequestLdapSynchronization } from '../hooks/useRequestLdapSynchronization';
 import {
   labelCancel,
@@ -20,6 +21,8 @@ import {
 const LdapSynchronizationDialog = (): ReactElement => {
   const { t } = useTranslation();
   const [user, setUser] = useAtom(ldapSynchronizationUserAtom);
+  // the name stays while the dialog fades out
+  const shownUser = useLastNonNull(user);
   const { isMutating, requestLdapSynchronization } =
     useRequestLdapSynchronization();
 
@@ -43,7 +46,7 @@ const LdapSynchronizationDialog = (): ReactElement => {
           {/* React escapes the name: i18next must not escape it again. */}
           {t(labelLdapSynchronizationConfirmation, {
             interpolation: { escapeValue: false },
-            name: user?.name
+            name: shownUser?.name
           })}
         </Typography>
       </Modal.Body>
