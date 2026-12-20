@@ -109,10 +109,30 @@ final class ClusterStatusWidgetDataProviderIntegrationTest extends KernelTestCas
         self::assertSame(['critical' => 0, 'warning' => 0, 'unknown' => 0, 'pending' => 0, 'ok' => 1], $member[0]['host_counts']);
         /** @var list<array<string, mixed>> $hosts */
         $hosts = $member[0]['hosts'];
-        self::assertSame(['visible-host'], array_column($hosts, 'name'));
-        self::assertSame(['ok', false, 0], [$hosts[0]['color'], $hosts[0]['is_host_down'], $hosts[0]['affected_services']]);
-        self::assertSame(1, $hosts[0]['services']['total'] ?? null);
-        self::assertSame([], $hosts[0]['problems']);
+        self::assertSame(0, $member[0]['hosts_on_stopped_poller']);
+        self::assertSame(
+            [[
+                'id' => $visibleId,
+                'name' => 'visible-host',
+                'status' => 'up',
+                'is_acknowledged' => false,
+                'is_in_downtime' => false,
+                'services' => [
+                    'total' => 1,
+                    'ok' => 1,
+                    'pending' => 0,
+                    'warning' => ['unhandled' => 0, 'handled' => 0],
+                    'critical' => ['unhandled' => 0, 'handled' => 0],
+                    'unknown' => ['unhandled' => 0, 'handled' => 0],
+                ],
+                'problems' => [],
+                'color' => 'ok',
+                'is_host_down' => false,
+                'affected_services' => 0,
+                'is_poller_running' => true,
+            ]],
+            $hosts,
+        );
         $body = (string) json_encode($data);
         foreach (['secret-host', 'secret-service', 'secret-group'] as $hiddenName) {
             self::assertStringNotContainsString($hiddenName, $body);

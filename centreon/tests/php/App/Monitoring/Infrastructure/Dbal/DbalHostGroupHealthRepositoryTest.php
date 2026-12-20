@@ -460,6 +460,158 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         self::assertSame([], $this->find(TestActingUsers::restricted(7), [$groupId]));
     }
 
+    public function testAHandledCriticalLeavesTheColourToAnUnhandledWarningWhenHandledProblemsAreIgnored(): void
+    {
+        $webId = $this->insertHost('web-01', $this->pollerId);
+        $this->insertService($webId, 'Disk', status: 2, acknowledged: true);
+        $this->insertService($webId, 'Cpu', status: 1);
+        $groupId = $this->insertHostGroup('Linux', $webId);
+
+        self::assertSame(
+            [['web-01', HostColorEnum::Warning, false, 1]],
+            $this->colors($this->find(TestActingUsers::unrestricted(), [$groupId], ignoreHandledProblems: true)[0]),
+        );
+        self::assertSame(
+            [['web-01', HostColorEnum::Critical, false, 2]],
+            $this->colors($this->find(TestActingUsers::unrestricted(), [$groupId])[0]),
+        );
+    }
+
+    public function testAHandledHostDownTakesTheColourOfItsUnhandledServicesWhenHandledProblemsAreIgnored(): void
+    {
+        $acknowledgedId = $this->insertHost('a-down-acknowledged', $this->pollerId, status: 1, acknowledged: true);
+        $this->insertService($acknowledgedId, 'Disk', status: 2);
+        $inDowntimeId = $this->insertHost('b-unreachable-in-downtime', $this->pollerId, status: 2, inDowntime: true);
+        $this->insertService($inDowntimeId, 'Disk', status: 2);
+        $warningOnlyId = $this->insertHost('c-down-acknowledged-warning', $this->pollerId, status: 1, acknowledged: true);
+        $this->insertService($warningOnlyId, 'Cpu', status: 1);
+        $groupId = $this->insertHostGroup('Linux', $acknowledgedId, $inDowntimeId, $warningOnlyId);
+
+        $group = $this->find(TestActingUsers::unrestricted(), [$groupId], ignoreHandledProblems: true)[0];
+
+        self::assertSame(
+            [
+                ['a-down-acknowledged', HostColorEnum::Critical, false, 1],
+                ['b-unreachable-in-downtime', HostColorEnum::Critical, false, 1],
+                ['c-down-acknowledged-warning', HostColorEnum::Warning, false, 1],
+            ],
+            $this->colors($group),
+        );
+    }
+
+    public function testAWarningRanksAboveAnUnknownOnTheSameHost(): void
+    {
+        $webId = $this->insertHost('web-01', $this->pollerId);
+        $this->insertService($webId, 'Ntp', status: 3);
+        $this->insertService($webId, 'Cpu', status: 1);
+        $groupId = $this->insertHostGroup('Linux', $webId);
+
+        $group = $this->find(TestActingUsers::unrestricted(), [$groupId])[0];
+
+        self::assertSame([['web-01', HostColorEnum::Warning, false, 2]], $this->colors($group));
+        self::assertSame(['Cpu', 'Ntp'], array_map(static fn (ServiceProblem $problem): string => $problem->name, $this->hosts($group)[0]->problems->toArray()));
+    }
+
+    public function testAPendingHostIsPendingUnlessAServiceIsInProblem(): void
+    {
+        $pendingId = $this->insertHost('a-pending', $this->pollerId, status: 4);
+        $this->insertService($pendingId, 'Ping', status: 4);
+        $pendingCriticalId = $this->insertHost('b-pending-critical', $this->pollerId, status: 4);
+        $this->insertService($pendingCriticalId, 'Disk', status: 2);
+        $groupId = $this->insertHostGroup('Linux', $pendingId, $pendingCriticalId);
+
+        $group = $this->find(TestActingUsers::unrestricted(), [$groupId])[0];
+
+        self::assertSame(
+            [['b-pending-critical', HostColorEnum::Critical, false, 1], ['a-pending', HostColorEnum::Pending, false, 0]],
+            $this->colors($group),
+        );
+        self::assertSame([HostStatusEnum::Pending, HostStatusEnum::Pending], array_map(static fn (HostHealth $host): HostStatusEnum => $host->status, $this->hosts($group)));
+    }
+
+    public function testARestrictedActorCountsAHostBeyondTheLimitWithItsVisibleServicesOnly(): void
+    {
+        $downId = $this->insertHost('a-down', $this->pollerId, status: 1);
+        $okId = $this->insertHost('b-ok', $this->pollerId);
+        $hiddenCriticalId = $this->insertHost('c-hidden-critical', $this->pollerId);
+        $this->insertService($hiddenCriticalId, 'Disk', status: 2);
+        $groupId = $this->insertHostGroup('Linux', $downId, $okId, $hiddenCriticalId);
+        foreach ([$downId, $okId, $hiddenCriticalId] as $hostId) {
+            $this->grantInAclCache(self::ACCESS_GROUP_ID, $hostId);
+        }
+
+        $group = $this->find(TestActingUsers::restricted(7), [$groupId], hostLimit: 1)[0];
+
+        self::assertSame(['a-down'], $this->hostNames($group));
+        // its only critical service is hidden: it counts as ok
+        self::assertEquals(new HostCounts(critical: 1, warning: 0, unknown: 0, pending: 0, okCount: 2), $group->hostCounts);
+    }
+
+    public function testTheCountsBeyondTheLimitLeaveOutHandledProblemsWhenAsked(): void
+    {
+        $downId = $this->insertHost('a-down', $this->pollerId, status: 1);
+        $downAcknowledgedId = $this->insertHost('b-down-acknowledged', $this->pollerId, status: 1, acknowledged: true);
+        $warningId = $this->insertHost('c-warning', $this->pollerId);
+        $this->insertService($warningId, 'Cpu', status: 1);
+        $warningInDowntimeId = $this->insertHost('d-warning-in-downtime', $this->pollerId);
+        $this->insertService($warningInDowntimeId, 'Cpu', status: 1, inDowntime: true);
+        $okId = $this->insertHost('e-ok', $this->pollerId);
+        $groupId = $this->insertHostGroup('Linux', $downId, $downAcknowledgedId, $warningId, $warningInDowntimeId, $okId);
+
+        $group = $this->find(TestActingUsers::unrestricted(), [$groupId], hostLimit: 1, ignoreHandledProblems: true)[0];
+
+        self::assertSame(['a-down'], $this->hostNames($group));
+        self::assertEquals(new HostCounts(critical: 1, warning: 1, unknown: 0, pending: 0, okCount: 3), $group->hostCounts);
+    }
+
+    public function testARestrictedHostWhoseServicesAreAllHiddenIsListedOkWithoutService(): void
+    {
+        $webId = $this->insertHost('web-01', $this->pollerId);
+        $this->insertService($webId, 'Disk', status: 2);
+        $this->insertService($webId, 'Cpu', status: 1);
+        $groupId = $this->insertHostGroup('Linux', $webId);
+        $this->grantInAclCache(self::ACCESS_GROUP_ID, $webId);
+
+        $group = $this->find(TestActingUsers::restricted(7), [$groupId])[0];
+
+        self::assertSame([['web-01', HostColorEnum::Ok, false, 0]], $this->colors($group));
+        self::assertEquals(ServiceCounts::none(), $this->hosts($group)[0]->services);
+        self::assertCount(0, $this->hosts($group)[0]->problems);
+    }
+
+    /**
+     * Matches Resources Status' buildAclExistsCondition: any ACL cache row of the host, a service row included.
+     */
+    public function testAHostGrantedThroughOneOfItsServicesOnlyIsVisible(): void
+    {
+        $webId = $this->insertHost('web-01', $this->pollerId);
+        $cpuId = $this->insertService($webId, 'Cpu', status: 1);
+        $this->insertService($webId, 'Disk', status: 2);
+        $groupId = $this->insertHostGroup('Linux', $webId);
+        $this->grantInAclCache(self::ACCESS_GROUP_ID, $webId, $cpuId);
+
+        $group = $this->find(TestActingUsers::restricted(7), [$groupId])[0];
+
+        self::assertSame([['web-01', HostColorEnum::Warning, false, 1]], $this->colors($group));
+    }
+
+    public function testItListsAtMostFiveServicesInProblemForEachHost(): void
+    {
+        $hostIds = [];
+        foreach (['web-01', 'web-02'] as $hostName) {
+            $hostIds[] = $hostId = $this->insertHost($hostName, $this->pollerId);
+            foreach (['a', 'b', 'c', 'd', 'e', 'f'] as $name) {
+                $this->insertService($hostId, "Critical {$name}", status: 2);
+            }
+        }
+        $groupId = $this->insertHostGroup('Linux', ...$hostIds);
+
+        $hosts = $this->hosts($this->find(TestActingUsers::unrestricted(), [$groupId])[0]);
+
+        self::assertSame([5, 5], array_map(static fn (HostHealth $host): int => count($host->problems), $hosts));
+        self::assertSame([6, 6], array_map(static fn (HostHealth $host): int => $host->services->critical->unhandled, $hosts));
+    }
+
     public function testAHostOnAStoppedOrSilentPollerKeepsItsColourAndIsCountedApart(): void
     {
         $runningId = $this->insertHost('a-running', $this->pollerId, status: 1);

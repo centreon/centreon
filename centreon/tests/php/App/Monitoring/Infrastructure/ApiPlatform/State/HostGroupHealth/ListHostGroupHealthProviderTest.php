@@ -114,6 +114,33 @@ final class ListHostGroupHealthProviderTest extends ApiTestCase
         yield 'an ignore_handled_problems that is not a boolean' => [['host_group_id' => ['1'], 'ignore_handled_problems' => 'maybe']];
     }
 
+    /**
+     * @param array<string, mixed> $query
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('validQueries')]
+    public function testItAcceptsTheParametersAtTheirLimits(array $query): void
+    {
+        $this->login();
+
+        $this->request('GET', self::ENDPOINT, ['query' => $query]);
+
+        self::assertResponseIsSuccessful();
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function validQueries(): iterable
+    {
+        yield 'a single host group id, not as a list' => [['host_group_id' => '1']];
+
+        yield 'exactly the maximum of host groups' => [['host_group_id' => array_map('strval', range(1, 20))]];
+
+        yield 'the maximum host limit' => [['host_group_id' => ['1'], 'host_limit' => '500']];
+
+        yield '21 values that are 20 host groups once repeated ones are read once' => [['host_group_id' => [...array_map('strval', range(1, 20)), '20']]];
+    }
+
     public function testAnAdminReadsTheHealthOfTheRequestedGroups(): void
     {
         $webId = $this->insertHost('web-01', $this->pollerId);
