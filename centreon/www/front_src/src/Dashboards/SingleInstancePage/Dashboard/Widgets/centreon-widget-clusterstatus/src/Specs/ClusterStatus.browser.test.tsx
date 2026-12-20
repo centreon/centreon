@@ -136,6 +136,10 @@ describe('Cluster status widget', () => {
   });
 
   describe('failed loads', () => {
+    afterEach(() => {
+      rs.useRealTimers();
+    });
+
     it('keeps the clusters when a refresh fails, marked stale with the time of the last load', async () => {
       respondInTurn([
         { body: healthResponse() },
@@ -156,6 +160,25 @@ describe('Cluster status widget', () => {
       expect(
         screen.queryByText(labelClusterStatusError)
       ).not.toBeInTheDocument();
+    });
+
+    it('shows the date of a last load on another day as it is, unescaped', async () => {
+      // Date only: the timers stay real for the requests and waitFor
+      rs.useFakeTimers({ toFake: ['Date'] });
+      rs.setSystemTime(new Date('2026-12-19T10:00:00Z'));
+      respondInTurn([
+        { body: healthResponse() },
+        { body: failure, status: 500 }
+      ]);
+      const { update } = initialize({ isMocked: false });
+
+      await findCluster('Linux');
+      rs.setSystemTime(new Date('2026-12-20T10:00:00Z'));
+      update({ refreshCount: 1 });
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('Last loaded at 12/19/2026');
+      expect(alert.textContent).not.toContain('&#x2F;');
     });
 
     it('tells a failed load apart from host groups not available when the selection changes', async () => {

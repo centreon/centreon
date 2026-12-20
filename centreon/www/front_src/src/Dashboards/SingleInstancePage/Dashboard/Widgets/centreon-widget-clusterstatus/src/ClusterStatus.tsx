@@ -125,6 +125,8 @@ const ClusterStatus = ({
       {hasError && lastLoadedAt && (
         <Typography className="text-error-main" role="alert" variant="caption">
           {t(labelClusterStatusStale, {
+            // React escapes the text: i18next must not escape the date too
+            interpolation: { escapeValue: false },
             time: formatLoadedAt({
               date: lastLoadedAt,
               toDate,
