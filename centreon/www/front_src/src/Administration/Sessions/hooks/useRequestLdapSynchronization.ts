@@ -7,7 +7,10 @@ import {
   sessionsBaseEndpoint
 } from '../api/endpoints';
 import { getActionOutcome } from '../api/getActionOutcome';
-import { labelActionUnconfirmed } from '../translatedLabels';
+import {
+  labelActionUnconfirmed,
+  labelLdapSynchronizationRequested
+} from '../translatedLabels';
 import { useReloadSessions } from './useReloadSessions';
 
 interface RequestLdapSynchronizationState {
@@ -21,7 +24,7 @@ interface RequestLdapSynchronizationState {
 export const useRequestLdapSynchronization =
   (): RequestLdapSynchronizationState => {
     const { t } = useTranslation();
-    const { showErrorMessage } = useSnackbar();
+    const { showErrorMessage, showSuccessMessage } = useSnackbar();
     const reload = useReloadSessions();
 
     const { isMutating, mutateAsync } = useMutationQuery<
@@ -36,24 +39,28 @@ export const useRequestLdapSynchronization =
     const requestLdapSynchronization = async (
       userId: number
     ): Promise<boolean> => {
+      let response: unknown = null;
+
       try {
-        const outcome = getActionOutcome(
-          await mutateAsync({ _meta: { userId } })
-        );
-
-        if (outcome === 'unconfirmed') {
-          showErrorMessage(t(labelActionUnconfirmed));
-        }
-
-        return outcome === 'done';
-      } catch {
-        showErrorMessage(t(labelActionUnconfirmed));
-
-        return false;
+        response = await mutateAsync({ _meta: { userId } });
+      } catch (error) {
+        // biome-ignore lint/suspicious/noConsole: the snackbar says the action is unconfirmed, the console tells why
+        console.error(error);
       } finally {
         // whatever the answer, the listing shows what the sessions now are
         reload();
       }
+
+      const outcome = getActionOutcome(response);
+
+      if (outcome === 'done') {
+        showSuccessMessage(t(labelLdapSynchronizationRequested));
+      }
+      if (outcome === 'unconfirmed') {
+        showErrorMessage(t(labelActionUnconfirmed));
+      }
+
+      return outcome === 'done';
     };
 
     return { isMutating, requestLdapSynchronization };

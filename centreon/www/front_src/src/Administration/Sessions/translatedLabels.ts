@@ -11,6 +11,8 @@ export const labelLogoutUser = 'Logout user';
 export const labelDisconnectUser = 'Disconnect user';
 export const labelSynchronizeLdap = 'Synchronize LDAP';
 export const labelUserDisconnected = 'User disconnected';
+export const labelLdapSynchronizationRequested =
+  'LDAP synchronization requested: the user was logged out';
 export const labelLdapSynchronizationConfirmation =
   '{{name}} will be logged out of every browser: their data is read again from the LDAP directory when they log in again.';
 export const labelAdministrator = 'Administrator';

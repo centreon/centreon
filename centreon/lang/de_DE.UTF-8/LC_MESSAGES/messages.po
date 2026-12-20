@@ -21654,3 +21654,7 @@ msgstr ""
 #: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
 msgid "LDAP authentication is disabled"
 msgstr ""
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "LDAP synchronization requested: the user was logged out"
+msgstr ""

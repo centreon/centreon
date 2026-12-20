@@ -5,10 +5,28 @@ describe('getActionOutcome', () => {
     expect(getActionOutcome({ isError: false, message: '' })).toBe('done');
   });
 
-  it('takes an error the API answered as refused', () => {
+  it.each([
+    [403, 'Forbidden'],
+    [409, 'LDAP authentication is disabled'],
+    [500, 'Internal error']
+  ])(
+    'takes an error the API answered, %d, as refused',
+    (statusCode, message) => {
+      expect(getActionOutcome({ isError: true, message, statusCode })).toBe(
+        'refused'
+      );
+    }
+  );
+
+  it.each([
+    ['no response at all', 0],
+    ['a bad gateway', 502],
+    ['an unavailable server', 503],
+    ['a gateway timeout', 504]
+  ])('takes %s as unconfirmed', (_, statusCode) => {
     expect(
-      getActionOutcome({ isError: true, message: 'Forbidden', statusCode: 403 })
-    ).toBe('refused');
+      getActionOutcome({ isError: true, message: 'Failed', statusCode })
+    ).toBe('unconfirmed');
   });
 
   it.each([

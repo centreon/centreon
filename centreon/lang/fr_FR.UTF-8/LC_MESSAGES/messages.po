@@ -24808,3 +24808,7 @@ msgstr "Le serveur n'a pas confirmé l'action : vérifiez les sessions listées"
 #: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
 msgid "LDAP authentication is disabled"
 msgstr "L'authentification LDAP est désactivée"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "LDAP synchronization requested: the user was logged out"
+msgstr "Synchronisation LDAP demandée : l'utilisateur a été déconnecté"

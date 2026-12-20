@@ -12,6 +12,7 @@ import {
   labelDisconnectUser,
   labelLastLdapSync,
   labelLdapAuthenticationDisabled,
+  labelLdapSynchronizationRequested,
   labelLogoutUser,
   labelRefreshLdap,
   labelSynchronizeLdap,
@@ -277,6 +278,9 @@ export default () => {
         /\/api\/administration\/sessions\/users\/2\/ldap_synchronization$/
       );
       expect(request.body).toBeUndefined();
+      expect(
+        await screen.findByText(labelLdapSynchronizationRequested)
+      ).toBeVisible();
       await waitFor(() => {
         expect(screen.queryByRole('dialog')).toBeNull();
       });
@@ -332,6 +336,9 @@ export default () => {
 
         await waitForRequest('@requestLdapSynchronization');
         expect(await screen.findByText(labelActionUnconfirmed)).toBeVisible();
+        expect(
+          screen.queryByText(labelLdapSynchronizationRequested)
+        ).toBeNull();
         expect(screen.getByRole('dialog')).toBeVisible();
         await waitForRequest('@getSessions');
       });

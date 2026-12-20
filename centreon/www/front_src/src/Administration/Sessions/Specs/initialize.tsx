@@ -161,6 +161,11 @@ export const listWithoutLdapUser = (delay?: number): void => {
 
 // Answers the API never gives, as a proxy or a crashed PHP may send.
 export const unconfirmedAnswers: Record<string, () => Response> = {
+  'a bad gateway': () =>
+    new Response(JSON.stringify({ code: 502, message: 'Bad Gateway' }), {
+      headers: { 'Content-Type': 'application/json' },
+      status: 502
+    }),
   'an empty server error': () => new Response(null, { status: 500 }),
   'an HTML page': () =>
     new Response('<html><body>Maintenance</body></html>', {
