@@ -1877,202 +1877,191 @@ class CentreonDB extends PDO implements ConnectionInterface
     // --------------------------------------- OTHER METHODS -----------------------------------------
 
     /**
-     * Display error page
+     * Display the page shown when the database cannot be reached.
      *
-     * @param mixed $msg
+     * Self-contained (inline style, no request to the database or the API), in the colours and layout of the
+     * application's error page, light or dark after the browser's preference since the user's theme is in the
+     * database. Answered with a 503, so that a load balancer or a monitoring probe sees the outage.
+     *
+     * @param mixed $msg the technical detail, shown folded
      */
     protected function displayConnectionErrorPage($msg = null): void
     {
-        if (! $msg) {
-            $msg = _('Connection failed, please contact your administrator');
+        $retryDelay = 20;
+
+        if (! headers_sent()) {
+            http_response_code(503);
+            header('Retry-After: ' . $retryDelay);
+            header('Cache-Control: no-store');
+            header('Content-Type: text/html; charset=UTF-8');
         }
-        $escapedMsg = htmlspecialchars((string) $msg, ENT_QUOTES, 'UTF-8');
-        $statusLabel = _('Connection lost');
-        $heading = _('Unable to reach the database');
-        $lede = _(
-            "Centreon can't establish a connection to the database right now. "
-            . 'This usually resolves on its own once the database server is back.'
+
+        $escape = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+
+        $details = $escape((string) ($msg ?: _('Connection failed, please contact your administrator')));
+        $title = $escape(_('Unable to reach the database'));
+        $message = $escape(_('Centreon cannot connect to its database. It usually comes back on its own once the database server is available again.'));
+        $retryLabel = $escape(_('Retry now'));
+        $technicalDetails = $escape(_('Technical details'));
+        // Filled in by the script; {seconds} is replaced there.
+        $countdownLabel = json_encode(
+            _('Automatic retry in {seconds} s'),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
         );
-        $retryLabel = _('Retry now');
+        $locale = (string) setlocale(LC_MESSAGES, '0');
+        $lang = preg_match('/^([a-z]{2})_/i', $locale, $matches) === 1 ? strtolower($matches[1]) : 'en';
 
         echo <<<HTML
             <!DOCTYPE html>
-            <html lang="en">
+            <html lang="{$lang}">
               <head>
                 <meta charset="UTF-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
                 <title>Centreon</title>
                 <style>
+                  /* The design system's tokens (packages/ui ThemeProvider), light then dark. */
                   :root {
-                    --ink: #16202c;
-                    --paper: #eef2f7;
-                    --surface: #ffffff;
-                    --border: #dce3eb;
-                    --muted: #62728a;
-                    --accent: #2e68aa;
-                    --accent-strong: #1f4c7e;
-                    --danger: #b83f27;
-                    --danger-bg: #fbece7;
-                    --shadow: 0 1px 2px rgba(22,32,44,.04), 0 12px 32px -12px rgba(22,32,44,.18);
+                    color-scheme: light dark;
+                    --color-primary-main: #131d5a;
+                    --color-primary-dark: #2a3575;
+                    --color-primary-contrast: #ffffff;
+                    --color-text-primary: #000000;
+                    --color-text-secondary: #666666;
+                    --color-background-paper: #ffffff;
+                    --color-divider: #e3e3e3;
                   }
                   @media (prefers-color-scheme: dark) {
                     :root {
-                      --ink: #e7ecf2;
-                      --paper: #0e131a;
-                      --surface: #171e28;
-                      --border: #2a3442;
-                      --muted: #8c9baf;
-                      --accent: #6099d6;
-                      --accent-strong: #85b3e6;
-                      --danger: #e2695a;
-                      --danger-bg: #2c1e1b;
-                      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px -12px rgba(0,0,0,.55);
+                      --color-primary-main: #6eaff8;
+                      --color-primary-dark: #4974a5;
+                      --color-primary-contrast: #000000;
+                      --color-text-primary: #ffffff;
+                      --color-text-secondary: #cccccc;
+                      --color-background-paper: #212121;
+                      --color-divider: #666666;
                     }
                   }
                   * { box-sizing: border-box; }
                   body {
                     margin: 0;
                     min-height: 100vh;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    background: var(--paper);
-                    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-                    color: var(--ink);
                     padding: 24px;
-                  }
-                  .card {
-                    width: 100%;
-                    max-width: 460px;
-                    background: var(--surface);
-                    border: 1px solid var(--border);
-                    border-radius: 10px;
-                    box-shadow: var(--shadow);
-                    overflow: hidden;
-                  }
-                  .card-accent {
-                    height: 3px;
-                    background: linear-gradient(90deg, var(--accent), var(--accent-strong));
-                  }
-                  .card-body {
-                    padding: 36px 36px 30px;
                     display: flex;
                     flex-direction: column;
-                    gap: 20px;
-                  }
-                  .brand {
-                    display: flex;
                     align-items: center;
-                    gap: 10px;
+                    justify-content: center;
+                    gap: 24px;
+                    text-align: center;
+                    font-family: Roboto, Arial, sans-serif;
+                    background: var(--color-background-paper);
+                    color: var(--color-text-primary);
                   }
-                  .brand img { display: block; height: 26px; width: auto; }
-                  .brand-word {
-                    font-size: 16px;
-                    font-weight: 600;
-                    letter-spacing: .01em;
-                  }
-                  .status-chip {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 8px;
-                    align-self: flex-start;
-                    padding: 5px 11px 5px 9px;
-                    border-radius: 100px;
-                    background: var(--danger-bg);
-                    color: var(--danger);
-                    font-size: 12.5px;
-                    font-weight: 600;
-                    letter-spacing: .01em;
-                  }
-                  .status-dot {
-                    width: 7px;
-                    height: 7px;
-                    border-radius: 50%;
-                    background: var(--danger);
-                    animation: pulse 1.8s ease-out infinite;
-                  }
-                  @keyframes pulse {
-                    0%   { box-shadow: 0 0 0 0 rgba(184,63,39,.45); }
-                    70%  { box-shadow: 0 0 0 8px rgba(184,63,39,0); }
-                    100% { box-shadow: 0 0 0 0 rgba(184,63,39,0); }
-                  }
-                  @media (prefers-reduced-motion: reduce) {
-                    .status-dot { animation: none; }
-                  }
+                  .logo { height: 44px; }
+                  .logo img { display: block; height: 100%; width: auto; }
                   h1 {
                     margin: 0;
-                    font-size: 20px;
-                    line-height: 1.35;
-                    font-weight: 600;
+                    font-size: 3rem;
+                    font-weight: 700;
+                    line-height: 1.167;
+                    color: var(--color-primary-main);
                   }
-                  .lede {
+                  .message {
                     margin: 0;
-                    font-size: 14px;
-                    line-height: 1.6;
-                    color: var(--muted);
-                  }
-                  .detail {
-                    padding: 10px 13px;
-                    border-radius: 7px;
-                    background: var(--paper);
-                    border: 1px solid var(--border);
-                    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-                    font-size: 12px;
-                    color: var(--ink);
-                    overflow-wrap: anywhere;
+                    max-width: 672px;
+                    font-size: 1.5rem;
+                    line-height: 1.334;
                   }
                   .actions {
                     display: flex;
+                    flex-wrap: wrap;
                     align-items: center;
-                    gap: 14px;
-                    margin-top: 4px;
+                    justify-content: center;
+                    gap: 16px;
                   }
-                  .btn {
+                  .button {
                     appearance: none;
                     border: none;
+                    border-radius: 4px;
+                    padding: 6px 16px;
                     cursor: pointer;
-                    padding: 10px 20px;
-                    border-radius: 7px;
-                    background: var(--accent);
-                    color: #fff;
-                    font-size: 14px;
-                    font-weight: 600;
                     font-family: inherit;
+                    font-size: 0.875rem;
+                    font-weight: 500;
+                    line-height: 1.75;
+                    background: var(--color-primary-main);
+                    color: var(--color-primary-contrast);
+                    box-shadow: 0 3px 1px -2px rgba(0, 0, 0, 0.2), 0 2px 2px 0 rgba(0, 0, 0, 0.14),
+                      0 1px 5px 0 rgba(0, 0, 0, 0.12);
                   }
-                  .btn:hover { background: var(--accent-strong); }
-                  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-                  .retry-caption {
-                    font-size: 12.5px;
-                    color: var(--muted);
+                  .button:hover { background: var(--color-primary-dark); }
+                  .button:focus-visible { outline: 2px solid var(--color-primary-main); outline-offset: 2px; }
+                  .countdown {
+                    font-size: 0.875rem;
+                    color: var(--color-text-secondary);
                     font-variant-numeric: tabular-nums;
+                  }
+                  details {
+                    width: 100%;
+                    max-width: 672px;
+                    text-align: left;
+                    border-bottom: 1px solid var(--color-divider);
+                  }
+                  summary {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    padding: 12px 16px;
+                    cursor: pointer;
+                    list-style: none;
+                    font-size: 1.25rem;
+                    color: var(--color-primary-main);
+                  }
+                  summary::-webkit-details-marker { display: none; }
+                  summary::after {
+                    content: '';
+                    width: 7px;
+                    height: 7px;
+                    margin-right: 4px;
+                    border-right: 2px solid currentColor;
+                    border-bottom: 2px solid currentColor;
+                    transform: rotate(45deg);
+                  }
+                  details[open] summary::after { transform: rotate(-135deg); }
+                  pre {
+                    margin: 0;
+                    padding: 0 16px 16px;
+                    font-size: 0.75rem;
+                    white-space: pre-wrap;
+                    word-break: break-all;
                   }
                 </style>
               </head>
               <body>
-                <div class="card">
-                  <div class="card-accent"></div>
-                  <div class="card-body">
-                    <div class="brand">
-                      <img src="./img/logo-centreon-colors.svg" alt="Centreon" />
-                    </div>
-                    <span class="status-chip"><span class="status-dot"></span>{$statusLabel}</span>
-                    <h1>{$heading}</h1>
-                    <p class="lede">{$lede}</p>
-                    <div class="detail">{$escapedMsg}</div>
-                    <div class="actions">
-                      <button type="button" class="btn" onclick="location.reload();">{$retryLabel}</button>
-                      <span class="retry-caption" id="cfDbErrCaption"></span>
-                    </div>
-                  </div>
+                <picture class="logo">
+                  <source media="(prefers-color-scheme: dark)" srcset="./img/logo-centreon-white.svg" />
+                  <img src="./img/logo-centreon-colors.svg" alt="Centreon" />
+                </picture>
+                <h1>{$title}</h1>
+                <p class="message">{$message}</p>
+                <div class="actions">
+                  <button type="button" class="button" onclick="location.reload();">{$retryLabel}</button>
+                  <span class="countdown" id="countdown" aria-live="off"></span>
                 </div>
+                <details>
+                  <summary>{$technicalDetails}</summary>
+                  <pre>{$details}</pre>
+                </details>
                 <script>
                   (function () {
-                    var seconds = 20;
-                    var caption = document.getElementById('cfDbErrCaption');
+                    var label = {$countdownLabel};
+                    var seconds = {$retryDelay};
+                    var countdown = document.getElementById('countdown');
                     function tick() {
-                      if (!caption) { return; }
-                      caption.textContent = seconds + 's before automatic retry…';
-                      if (seconds <= 0) { location.reload(); return; }
+                      if (seconds <= 0) {
+                        location.reload();
+                        return;
+                      }
+                      countdown.textContent = label.replace('{seconds}', String(seconds));
                       seconds -= 1;
                       setTimeout(tick, 1000);
                     }

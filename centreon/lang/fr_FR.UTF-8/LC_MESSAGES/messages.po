@@ -24776,3 +24776,23 @@ msgstr "Navigation principale"
 #: centreon/www/install/front_translate.php
 msgid "Open panel"
 msgstr "Ouvrir le panneau"
+
+#: centreon/www/class/centreonDB.class.php
+msgid "Unable to reach the database"
+msgstr "Impossible de joindre la base de données"
+
+#: centreon/www/class/centreonDB.class.php
+msgid "Centreon cannot connect to its database. It usually comes back on its own once the database server is available again."
+msgstr "Centreon ne parvient pas à se connecter à sa base de données. La connexion revient en général d'elle-même dès que le serveur de base de données est de nouveau disponible."
+
+#: centreon/www/class/centreonDB.class.php
+msgid "Retry now"
+msgstr "Réessayer maintenant"
+
+#: centreon/www/class/centreonDB.class.php
+msgid "Technical details"
+msgstr "Détails techniques"
+
+#: centreon/www/class/centreonDB.class.php
+msgid "Automatic retry in {seconds} s"
+msgstr "Nouvel essai automatique dans {seconds} s"
