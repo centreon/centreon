@@ -31,6 +31,7 @@ use App\Shared\Infrastructure\Logging\PayloadSanitizer;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\WrappedExceptionsInterface;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 use Symfony\Component\Messenger\Stamp\BusNameStamp;
@@ -96,17 +97,39 @@ final readonly class LoggingMiddleware implements MiddlewareInterface
      * (Centreon's AssertionException extends it) and maps to a 4xx response —
      * expected client input, logged as a warning. So does a missing aggregate
      * (404) or a conflict with its state (409): the request names something
-     * that is not there, or that cannot take the change. Anything else is an
-     * unexpected server-side failure (DB down, OOM, bug) and is critical,
-     * mirroring LegacyHttpExceptionListener's CRITICAL-vs-WARNING split.
+     * that is not there, or that cannot take the change.
+     *
+     * The bus hands this middleware what a handler throws wrapped, in a
+     * HandlerFailedException: the failure is a warning only when every
+     * exception it wraps, however deep, is one of those. Anything else, or a
+     * wrapper with nothing inside, is an unexpected server-side failure (DB
+     * down, OOM, bug) and is critical, mirroring LegacyHttpExceptionListener's
+     * CRITICAL-vs-WARNING split.
      */
     private function resolveFailureLevel(\Throwable $exception): string
     {
+        $failures = $exception instanceof WrappedExceptionsInterface
+            ? $exception->getWrappedExceptions(recursive: true)
+            : [$exception];
+
+        if ($failures === []) {
+            return LogLevel::CRITICAL;
+        }
+
+        foreach ($failures as $failure) {
+            if (! $this->isExpectedRefusal($failure)) {
+                return LogLevel::CRITICAL;
+            }
+        }
+
+        return LogLevel::WARNING;
+    }
+
+    private function isExpectedRefusal(\Throwable $exception): bool
+    {
         return $exception instanceof \InvalidArgumentException
             || $exception instanceof AggregateNotFoundException
-            || $exception instanceof AggregateConflictException
-            ? LogLevel::WARNING
-            : LogLevel::CRITICAL;
+            || $exception instanceof AggregateConflictException;
     }
 
     /**

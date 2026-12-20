@@ -34,6 +34,12 @@ use App\Shared\Infrastructure\Messenger\LoggingMiddleware;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
+use Symfony\Component\Messenger\Exception\WrappedExceptionsInterface;
+use Symfony\Component\Messenger\Handler\HandlerDescriptor;
+use Symfony\Component\Messenger\Handler\HandlersLocator;
+use Symfony\Component\Messenger\MessageBus;
+use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 use Symfony\Component\Messenger\Stamp\BusNameStamp;
@@ -159,6 +165,106 @@ final class LoggingMiddlewareTest extends TestCase
 
         self::assertCount(0, $this->logger->criticalMessages);
         self::assertCount(1, $this->logger->warningMessages);
+    }
+
+    #[DataProvider('provideExpectedRefusals')]
+    public function testAnExpectedRefusalAHandlerThrowsThroughTheBusLogsWarningNotCritical(\Throwable $exception): void
+    {
+        $bus = $this->busWithHandlers([static fn () => throw $exception]);
+
+        try {
+            $bus->dispatch(new \stdClass(), [new BusNameStamp('command.bus')]);
+            self::fail('Expected exception was not thrown.');
+        } catch (HandlerFailedException $caught) {
+            self::assertSame([$exception], array_values($caught->getWrappedExceptions()));
+        }
+
+        self::assertCount(0, $this->logger->criticalMessages);
+        self::assertCount(1, $this->logger->warningMessages);
+    }
+
+    public function testADomainValidationFailureAHandlerThrowsThroughTheBusLogsWarningNotCritical(): void
+    {
+        $bus = $this->busWithHandlers([static fn () => throw new \InvalidArgumentException('Name cannot be empty')]);
+
+        try {
+            $bus->dispatch(new \stdClass(), [new BusNameStamp('command.bus')]);
+            self::fail('Expected exception was not thrown.');
+        } catch (HandlerFailedException) {
+        }
+
+        self::assertCount(0, $this->logger->criticalMessages);
+        self::assertCount(1, $this->logger->warningMessages);
+    }
+
+    public function testAnUnexpectedFailureAHandlerThrowsThroughTheBusLogsCritical(): void
+    {
+        $bus = $this->busWithHandlers([static fn () => throw new \RuntimeException('Something broke')]);
+
+        try {
+            $bus->dispatch(new \stdClass(), [new BusNameStamp('command.bus')]);
+            self::fail('Expected exception was not thrown.');
+        } catch (HandlerFailedException) {
+        }
+
+        self::assertCount(0, $this->logger->warningMessages);
+        self::assertCount(1, $this->logger->criticalMessages);
+    }
+
+    public function testAnUnexpectedFailureAmongExpectedRefusalsLogsCritical(): void
+    {
+        $bus = $this->busWithHandlers([
+            static fn () => throw new class (['id' => [1]]) extends AggregateNotFoundException {},
+            static fn () => throw new \RuntimeException('Something broke'),
+        ]);
+
+        try {
+            $bus->dispatch(new \stdClass(), [new BusNameStamp('command.bus')]);
+            self::fail('Expected exception was not thrown.');
+        } catch (HandlerFailedException $caught) {
+            self::assertCount(2, $caught->getWrappedExceptions());
+        }
+
+        self::assertCount(0, $this->logger->warningMessages);
+        self::assertCount(1, $this->logger->criticalMessages);
+    }
+
+    public function testAnExpectedRefusalWrappedTwiceLogsWarning(): void
+    {
+        $refusal = new class (['id' => [1]]) extends AggregateConflictException {};
+        $envelope = new Envelope(new \stdClass(), [new BusNameStamp('command.bus')]);
+        // a handler that dispatches a nested command gets the nested failure wrapped once more
+        $nested = new HandlerFailedException($envelope, [new HandlerFailedException($envelope, [$refusal])]);
+
+        try {
+            $this->middleware->handle($envelope, $this->createFailingStack($nested));
+            self::fail('Expected exception was not thrown.');
+        } catch (HandlerFailedException $caught) {
+            self::assertSame($nested, $caught);
+        }
+
+        self::assertCount(0, $this->logger->criticalMessages);
+        self::assertCount(1, $this->logger->warningMessages);
+    }
+
+    public function testAWrapperWithNothingInsideLogsCritical(): void
+    {
+        $empty = new class ('nothing wrapped') extends \RuntimeException implements WrappedExceptionsInterface {
+            public function getWrappedExceptions(?string $class = null, bool $recursive = false): array
+            {
+                return [];
+            }
+        };
+        $envelope = new Envelope(new \stdClass(), [new BusNameStamp('command.bus')]);
+
+        try {
+            $this->middleware->handle($envelope, $this->createFailingStack($empty));
+            self::fail('Expected exception was not thrown.');
+        } catch (\RuntimeException) {
+        }
+
+        self::assertCount(0, $this->logger->warningMessages);
+        self::assertCount(1, $this->logger->criticalMessages);
     }
 
     public function testExceptionChainCapturesAllLevels(): void
@@ -381,6 +487,27 @@ final class LoggingMiddlewareTest extends TestCase
         self::assertCount(1, $this->logger->warningMessages);
         self::assertStringContainsString('Normalizer failed for', $this->logger->warningMessages[0]['message']);
         self::assertSame(['__class' => $message::class], $this->logger->infoMessages[0]['context']['payload']);
+    }
+
+    /**
+     * The middleware in a bus as the application runs it: handlers run by HandleMessageMiddleware, which wraps what
+     * they throw.
+     *
+     * @param list<callable> $handlers
+     */
+    private function busWithHandlers(array $handlers): MessageBus
+    {
+        // named apart: the bus keys what each handler throws by its name
+        $descriptors = array_map(
+            static fn (callable $handler, int $index): HandlerDescriptor => new HandlerDescriptor($handler, ['alias' => "handler-{$index}"]),
+            $handlers,
+            array_keys($handlers),
+        );
+
+        return new MessageBus([
+            $this->middleware,
+            new HandleMessageMiddleware(new HandlersLocator([\stdClass::class => $descriptors])),
+        ]);
     }
 
     private function createPassThroughStack(Envelope $envelope): StackInterface
