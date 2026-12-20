@@ -1,114 +1,64 @@
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import { Divider, Typography } from '@mui/material';
+import { Alert, Divider, Typography } from '@mui/material';
 
-import { useLocaleDateTimeFormat } from '@centreon/ui';
 import { Button } from '@centreon/ui/components';
 
-import dayjs from 'dayjs';
-import { useAtomValue, useSetAtom } from 'jotai';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, type ReactElement, type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import {
-  isTrendsViewAtom,
-  selectedMetricsAtom,
-  showThresholdsAtom
-} from '../atoms';
-import { ThresholdsSwitch } from '../Chart/ChartActions';
-import MetricsChart from '../Chart/MetricsChart';
-import StatusBars from '../Chart/StatusBars';
-import useChartTitle from '../Chart/useChartTitle';
-import useDisplayedChartData from '../Chart/useDisplayedChartData';
-import usePlotInsets from '../Chart/usePlotInsets';
+import useDroppedMetrics from '../Chart/useDroppedMetrics';
+import type { GraphDisplay } from '../Display/models';
+import type { PerformanceMetric } from '../models';
 import { trendPeriods } from '../period';
-import { labelBack, labelTrends } from '../translatedLabels';
+import {
+  labelBack,
+  labelGraphMetricsGone,
+  labelGraphMetricsLeftOut,
+  labelTrends
+} from '../translatedLabels';
+import TrendChart from './TrendChart';
 
-interface TrendChartProps {
-  amount: number;
-  largeName: string;
-  metricIds: Array<number>;
-  reportsMissingMetrics: boolean;
-  unit: dayjs.ManipulateType;
+interface Props {
+  /** Shown at the end of the header, such as the thresholds switch. */
+  actions?: ReactNode;
+  display: GraphDisplay;
+  /**
+   * Whether the metrics are the selection of the page: the metrics no longer available are then deselected and told,
+   * and the curves can be styled from their legend. Otherwise they are left out of this view, with a notice.
+   */
+  isPageSelection: boolean;
+  metrics: Array<PerformanceMetric>;
+  /** Said under the header, such as how many metrics of the service the view leaves out. */
+  notice?: string;
+  /** "Back"; also called once `metrics` is empty, as when the page's selection is all deselected. */
+  onBack: () => void;
+  title: string;
 }
 
-/** One period of the trends view: its own request, chart and status bars, read-only (no zoom, no time shift). */
-const TrendChart = ({
-  amount,
-  unit,
-  largeName,
-  metricIds,
-  reportsMissingMetrics
-}: TrendChartProps): JSX.Element => {
-  const { t } = useTranslation();
-  const { format } = useLocaleDateTimeFormat();
-  const showThresholds = useAtomValue(showThresholdsAtom);
-
-  // Resolved once, when the view opens: the four charts end at the same moment and do not move as time passes.
-  const { start, end } = useMemo(() => {
-    const now = dayjs();
-
-    return {
-      end: now.toISOString(),
-      start: now.subtract(amount, unit).toISOString()
-    };
-  }, [amount, unit]);
-
-  const [chartElement, setChartElement] = useState<HTMLDivElement | null>(null);
-  const plotInsets = usePlotInsets(chartElement);
-  const { chartData, data, error, isLoading } = useDisplayedChartData({
-    end,
-    metricIds,
-    reportsMissingMetrics,
-    start
-  });
-
-  return (
-    <section aria-label={t(largeName)} className="flex flex-col gap-2">
-      <div className="flex items-baseline gap-3">
-        <Typography component="h3" variant="subtitle1">
-          {t(largeName)}
-        </Typography>
-        <Typography color="text.secondary" variant="body2">
-          {`${format({ date: start, formatString: 'lll' })} – ${format({ date: end, formatString: 'lll' })}`}
-        </Typography>
-      </div>
-      <div className="h-[340px]" ref={setChartElement}>
-        <MetricsChart
-          chartData={chartData}
-          data={data}
-          end={end}
-          error={error}
-          isLoading={isLoading}
-          showThresholds={showThresholds}
-          start={start}
-        />
-      </div>
-      <StatusBars end={end} plotInsets={plotInsets} start={start} />
-    </section>
-  );
-};
-
 /**
- * "Analyze trends": the selected metrics over four fixed periods, one under the other, to compare the short term with
- * the long term, with the current display and thresholds switch. "Back" returns to the chart and its period, which
- * this view leaves untouched.
+ * "Analyze trends": the metrics over four fixed periods, one under the other, to compare the short term with the
+ * long term, drawn with the given display. The period the caller had is left untouched, for "Back" to return to it.
  */
-const TrendsView = (): JSX.Element => {
+const TrendsView = ({
+  actions,
+  display,
+  isPageSelection,
+  metrics,
+  notice,
+  onBack,
+  title
+}: Props): ReactElement => {
   const { t } = useTranslation();
-  const selectedMetrics = useAtomValue(selectedMetricsAtom);
-  const setIsTrendsView = useSetAtom(isTrendsViewAtom);
-  const metricIds = useMemo(
-    () => selectedMetrics.map(({ id }) => id),
-    [selectedMetrics]
-  );
-  const title = useChartTitle();
+  const { drop, hasDropped, metrics: kept } = useDroppedMetrics(metrics);
+  // metrics dropped here stay in `metrics`, so the effect below does not go back: the view says they are gone instead
+  const isEveryMetricGone = !isPageSelection && kept.length === 0;
 
-  // nothing left to compare: back to the chart and its empty state
+  // the caller emptied `metrics`: back to where the view was opened from
   useEffect(() => {
-    if (metricIds.length === 0) {
-      setIsTrendsView(false);
+    if (metrics.length === 0) {
+      onBack();
     }
-  }, [metricIds.length, setIsTrendsView]);
+  }, [metrics.length, onBack]);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
@@ -117,7 +67,7 @@ const TrendsView = (): JSX.Element => {
           <Button
             icon={<ArrowBackIcon />}
             iconVariant="start"
-            onClick={(): void => setIsTrendsView(false)}
+            onClick={onBack}
             size="small"
             variant="ghost"
           >
@@ -127,21 +77,43 @@ const TrendsView = (): JSX.Element => {
             {`${t(labelTrends)} · ${title}`}
           </Typography>
         </div>
-        <ThresholdsSwitch />
+        {actions}
       </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-2">
-        {trendPeriods.map((period, index) => (
-          <Fragment key={period.largeName}>
-            {index > 0 && <Divider />}
-            <TrendChart
-              {...period}
-              metricIds={metricIds}
-              // the four charts draw the same metrics: only the first deselects and reports those no longer available
-              reportsMissingMetrics={index === 0}
-            />
-          </Fragment>
-        ))}
-      </div>
+      {notice && (
+        <Typography color="text.secondary" variant="caption">
+          {notice}
+        </Typography>
+      )}
+      {hasDropped && !isEveryMetricGone && (
+        <Alert className="py-0" severity="info">
+          {t(labelGraphMetricsLeftOut)}
+        </Alert>
+      )}
+      {isEveryMetricGone ? (
+        <Typography
+          className="flex flex-1 items-center justify-center"
+          color="text.secondary"
+          variant="body2"
+        >
+          {t(labelGraphMetricsGone)}
+        </Typography>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-2">
+          {trendPeriods.map((period, index) => (
+            <Fragment key={period.largeName}>
+              {index > 0 && <Divider />}
+              <TrendChart
+                {...period}
+                display={display}
+                isPageSelection={isPageSelection}
+                metrics={kept}
+                onMissingMetrics={isPageSelection ? undefined : drop}
+                reportsMissingMetrics={isPageSelection && index === 0}
+              />
+            </Fragment>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

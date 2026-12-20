@@ -1,5 +1,7 @@
 import { useFetchQuery } from '@centreon/ui';
 
+import { useTranslation } from 'react-i18next';
+
 import { performanceDataDecoder } from '../api/decoders';
 import {
   dataEndpoint,
@@ -7,7 +9,9 @@ import {
   performanceBaseEndpoint,
   type Sampling
 } from '../api/endpoints';
+import { errorsShownInPlace, isApiError, toShownError } from '../api/errors';
 import type { PerformanceData } from '../models';
+import { labelUnreadableAnswer } from '../translatedLabels';
 
 /**
  * The ids of the 422 "Metrics not found: 12, 13." the API returns when some requested metrics were deleted or are no
@@ -34,13 +38,9 @@ interface ChartData {
   isLoading: boolean;
   /** The metrics the API no longer draws for the user: deleted, or no longer granted. */
   missingMetricIds: Array<number>;
+  /** Asks for the series again if their request failed, for a "Retry" button. */
+  refetch: () => void;
 }
-
-/**
- * The errors shown in place of the chart rather than in the default snackbar: the chart is left empty, so its reason
- * belongs where the chart would be. 422 is also how missing metrics come back, which the caller reports itself.
- */
-const errorsShownInChart = [400, 403, 404, 422, 500, 502, 503, 504];
 
 /**
  * The series of the given metrics over a period, sampled as asked; nothing is requested without a metric or a period.
@@ -52,10 +52,11 @@ const useChartData = ({
   end,
   sampling
 }: Props): ChartData => {
+  const { t } = useTranslation();
   const canDraw = metricIds.length > 0 && Boolean(start) && Boolean(end);
 
-  const { data, error, isLoading, isFetching } = useFetchQuery<PerformanceData>(
-    {
+  const { data, error, isLoading, isFetching, refetch } =
+    useFetchQuery<PerformanceData>({
       baseEndpoint: performanceBaseEndpoint,
       decoder: performanceDataDecoder,
       getEndpoint: () =>
@@ -66,28 +67,34 @@ const useChartData = ({
           start: start ?? ''
         }),
       getQueryKey: () => [dataEndpoint, metricIds, start, end, sampling],
-      httpCodesBypassErrorSnackbar: errorsShownInChart,
+      httpCodesBypassErrorSnackbar: errorsShownInPlace,
       queryOptions: {
         enabled: canDraw,
         placeholderData: (previous) => previous
       }
-    }
-  );
+    });
 
-  const missingMetricIds = getMissingMetricIds(error?.message);
+  const missingMetricIds =
+    error && isApiError(error) ? getMissingMetricIds(error.message) : [];
 
   // A failed request draws nothing rather than the chart of the previous request. Missing metrics are not an error
   // to show: the caller deselects them, which sends a new request for the others.
   const shownError =
     canDraw && error && missingMetricIds.length === 0
-      ? error.message
+      ? toShownError(error, t(labelUnreadableAnswer))
       : undefined;
 
   return {
     data: canDraw && !error ? data : undefined,
     error: isFetching ? undefined : shownError,
     isLoading: canDraw && (isFetching || (!error && (isLoading || !data))),
-    missingMetricIds: canDraw ? missingMetricIds : []
+    missingMetricIds: canDraw ? missingMetricIds : [],
+    refetch: (): void => {
+      // a disabled query would be sent anyway, with no metric or period
+      if (canDraw && error) {
+        refetch();
+      }
+    }
   };
 };
 

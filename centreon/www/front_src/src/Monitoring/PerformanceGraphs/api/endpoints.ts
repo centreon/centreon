@@ -141,7 +141,7 @@ export const getMetricsPageEndpoint = ({
   metricIds?: Array<number>;
   name?: string;
   page: number;
-  /** "<host>" or "<host>;<service>", names matched exactly. */
+  /** "<host>" or "<host>;<service>", matched as isSameName describes. */
   resources?: Array<string>;
 }): string =>
   `${metricsEndpoint}?${toQueryString([
@@ -152,6 +152,21 @@ export const getMetricsPageEndpoint = ({
     { name: 'page', value: page },
     { name: 'itemsPerPage', value: maxItemsPerPage }
   ])}`;
+
+/**
+ * One page of the metrics of a host, by its id or by its name as the API matches it (see isSameName). The API leaves
+ * out what the user may not see, so a host they may not see answers as an unknown one.
+ */
+export const getHostMetricsEndpoint = ({
+  host,
+  page
+}: {
+  host: { id: number } | { name: string };
+  page: number;
+}): string =>
+  'id' in host
+    ? getMetricsPageEndpoint({ hostIds: [host.id], page })
+    : getMetricsPageEndpoint({ page, resources: [host.name] });
 
 /** Dashboards are served by the legacy API, under /api/latest, with its own listing format. */
 export const dashboardsEndpoint = './api/latest/configuration/dashboards';

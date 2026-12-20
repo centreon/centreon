@@ -6,10 +6,10 @@ import {
   Timeline,
   useFetchQuery
 } from '@centreon/ui';
+import { Button } from '@centreon/ui/components';
 
-import { useAtomValue } from 'jotai';
 import { uniqBy } from 'ramda';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { statusHistoryDecoder } from '../api/decoders';
@@ -18,8 +18,9 @@ import {
   performanceBaseEndpoint,
   statusHistoryEndpoint
 } from '../api/endpoints';
-import { selectedMetricsAtom } from '../atoms';
+import { errorsShownInPlace, toShownError } from '../api/errors';
 import {
+  type PerformanceMetric,
   type ServiceStatusHistory,
   type ServiceStatusName,
   toHostLabel
@@ -28,9 +29,11 @@ import {
   labelCritical,
   labelMetaServices,
   labelOk,
+  labelRetry,
   labelStatus,
   labelStatusUnavailable,
   labelUnknown,
+  labelUnreadableAnswer,
   labelWarning
 } from '../translatedLabels';
 import type { PlotInsets } from './usePlotInsets';
@@ -60,37 +63,43 @@ const timelineMargin = 20;
 
 interface Props {
   end: string;
+  /** The metrics of the chart above: one bar per service they belong to. */
+  metrics: Array<PerformanceMetric>;
   /** Where the chart above plots its values: the bars are aligned on it. */
   plotInsets?: PlotInsets;
   start: string;
 }
 
 /**
- * Under the chart, the hard states of each service of the selected metrics over the same period, one bar per
- * service, drawn by the Timeline of @centreon/ui, to relate a change of the curves to a change of state. A 422 (for
- * instance too many state changes over the period) is said in place of the bars, not in a snackbar.
+ * Under the chart, the hard states of each service of its metrics over the same period, one bar per service, drawn
+ * by the Timeline of @centreon/ui, to relate a change of the curves to a change of state. An error is shown in place
+ * of the bars, with a "Retry" button, never in a snackbar.
  */
-const StatusBars = ({ start, end, plotInsets }: Props): JSX.Element | null => {
+const StatusBars = ({
+  start,
+  end,
+  metrics,
+  plotInsets
+}: Props): ReactElement | null => {
   const { t } = useTranslation();
   const theme = useTheme();
-  const selectedMetrics = useAtomValue(selectedMetricsAtom);
 
   const services = uniqBy(
     ({ performanceServiceId }) => performanceServiceId,
-    selectedMetrics
+    metrics
   );
   const serviceIds = services.map(
     ({ performanceServiceId }) => performanceServiceId
   );
 
-  const { data, error } = useFetchQuery<{
+  const { data, error, isFetching, refetch } = useFetchQuery<{
     services: Array<ServiceStatusHistory>;
   }>({
     baseEndpoint: performanceBaseEndpoint,
     decoder: statusHistoryDecoder,
     getEndpoint: () => getStatusHistoryEndpoint({ end, serviceIds, start }),
     getQueryKey: () => [statusHistoryEndpoint, serviceIds, start, end],
-    httpCodesBypassErrorSnackbar: [422],
+    httpCodesBypassErrorSnackbar: errorsShownInPlace,
     queryOptions: {
       enabled: serviceIds.length > 0,
       placeholderData: (previous) => previous,
@@ -120,10 +129,26 @@ const StatusBars = ({ start, end, plotInsets }: Props): JSX.Element | null => {
       <Typography className="font-medium" variant="body2">
         {t(labelStatus)}
       </Typography>
-      {error && (
-        <Typography color="text.secondary" variant="body2">
-          {t(labelStatusUnavailable, { reason: error.message })}
-        </Typography>
+      {/* hidden while the bars are asked for again */}
+      {error && !isFetching && (
+        <div className="flex items-center gap-2">
+          <Typography color="text.secondary" variant="body2">
+            {t(labelStatusUnavailable, {
+              // React escapes the text: i18next escaping it too would show entities in the message of the API
+              interpolation: { escapeValue: false },
+              reason: toShownError(error, t(labelUnreadableAnswer))
+            })}
+          </Typography>
+          <Button
+            onClick={(): void => {
+              refetch();
+            }}
+            size="small"
+            variant="ghost"
+          >
+            {t(labelRetry)}
+          </Button>
+        </div>
       )}
       <div className="flex max-h-[200px] flex-col gap-1 overflow-y-auto">
         {/* the bars of another period would be drawn under this one */}

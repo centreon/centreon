@@ -140,3 +140,44 @@ export const labelMetricsWithoutData = 'No data is stored yet for: {{metrics}}';
 export const labelChartUnavailable = 'The chart could not be drawn';
 export const labelLinkTooManyMetrics =
   'This link names {{total}} metrics: the first {{count}} are drawn';
+export const labelHostGraphs = 'Host graphs';
+export const labelHostGraphsTitle = 'Graphs of {{host}}';
+export const labelHostGraphsDescription =
+  'Every graph of the host, over the same period';
+export const labelNoHostInLink = 'No host to show';
+export const labelNoHostInLinkDescription =
+  'The link does not name a host as this page expects: open it from a link to the graphs of a host.';
+export const labelHostNotFound = 'No graph to show';
+export const labelHostNotFoundDescription =
+  'This host does not exist, has no performance data, or you are not allowed to see it.';
+export const labelHostGraphsUnavailable =
+  'The graphs of this host could not be listed';
+export const labelRetry = 'Retry';
+export const labelOpenTrendsOf = 'Analyze the trends of {{name}}';
+export const labelResetZoom = 'Reset zoom';
+export const labelColumns = 'Columns';
+export const labelOneColumn = 'One column';
+export const labelTwoColumns = 'Two columns';
+export const labelExportToCsv = 'Export to CSV';
+export const labelCsvExportFailed = 'The CSV export failed';
+export const labelHostMetricsCut =
+  'This host has {{total}} metrics: the graphs of the first {{count}} are shown';
+export const labelGraphMetricsLeftOut =
+  'Some metrics of this graph are no longer available to you: they are left out';
+export const labelGraphMetricsGone =
+  'The metrics of this graph are no longer available to you';
+export const labelGraphMetricsCut =
+  'This service has {{total}} metrics: the first {{count}} are drawn';
+export const labelSeveralHostsMatch = 'Several hosts answer to this name';
+export const labelSeveralHostsMatchDescription =
+  'Open the graphs of the host from a link naming it by its id.';
+export const labelLinkPeriodIgnored =
+  'A period of the link could not be used: it is ignored';
+export const labelLinkGraphNotFound =
+  'The graph the link opens is not among the graphs of this host: every graph is shown';
+export const labelUnreadableAnswer =
+  'The server could not be reached, or its answer could not be read';
+export const labelGraphMetricsMayBeCut =
+  'This host has more metrics than are listed: this service may have more than the {{count}} drawn';
+export const labelCsvExportCut =
+  'This service has more metrics than the graph draws: the export holds only those drawn';

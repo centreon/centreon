@@ -7,7 +7,7 @@ import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Sampling } from '../api/endpoints';
-import { deselectMetricsDerivedAtom, displayAtom } from '../atoms';
+import { deselectMetricsDerivedAtom } from '../atoms';
 import {
   getBarSamplingInterval,
   getLineInterval,
@@ -16,18 +16,22 @@ import {
   isBarType
 } from '../Display/display';
 import { mergeSampledData } from '../Display/mergeSampledData';
-import type { SamplingInterval } from '../Display/models';
+import type { GraphDisplay, SamplingInterval } from '../Display/models';
 import type { PerformanceData } from '../models';
 import { labelMetaServices, labelMetricsRemoved } from '../translatedLabels';
 import { toLineChartData } from './toLineChartData';
 import useChartData from './useChartData';
 
 interface Props {
+  /** How the curves are drawn and sampled. */
+  display: GraphDisplay;
   end?: string;
   metricIds: Array<number>;
+  /** Called with the metrics the API no longer serves, for a caller that leaves them out itself (useDroppedMetrics). */
+  onMissingMetrics?: (ids: Array<number>) => void;
   /**
-   * Whether this chart deselects the metrics no longer available and tells the user. Only one chart of a view should,
-   * or the trends view would warn four times.
+   * Whether this chart deselects the metrics no longer available from the selection of the page and tells the user;
+   * only one chart of a view should, or the trends view would warn four times.
    */
   reportsMissingMetrics?: boolean;
   start?: string;
@@ -45,24 +49,28 @@ interface DisplayedChartData {
   isLoading: boolean;
   /** The interval of the lines and areas; 'auto' draws them as stored. */
   lineInterval: SamplingInterval;
+  /** Asks again for the series whose request failed, for a "Retry" button. */
+  refetch: () => void;
 }
 
 /**
  * The series of the chart, each sampled as its style asks, ready for LineChart. Lines and areas use the display
  * interval, as stored by default; bars always need a fixed interval, since one bar per stored point would be too thin
  * to read. When both intervals differ, lines and bars are two requests, merged onto the time axis of the lines because
- * LineChart draws every curve on one axis. Side effect: missing metrics are deselected and told once.
+ * LineChart draws every curve on one axis. Metrics the API no longer serves go to `onMissingMetrics` and, with
+ * `reportsMissingMetrics`, are deselected and told once.
  */
 const useDisplayedChartData = ({
+  display,
   metricIds,
   start,
   end,
+  onMissingMetrics,
   reportsMissingMetrics = true
 }: Props): DisplayedChartData => {
   const { t } = useTranslation();
   const { showWarningMessage } = useSnackbar();
   const deselectMetrics = useSetAtom(deselectMetricsDerivedAtom);
-  const display = useAtomValue(displayAtom);
   const { timezone } = useAtomValue(userAtom);
   const periodSeconds = start && end ? dayjs(end).diff(start, 'second') : 0;
 
@@ -112,21 +120,24 @@ const useDisplayedChartData = ({
     start
   });
 
-  // A metric deleted, or no longer granted, since it was selected: it is deselected and the others are drawn. Lines
-  // and bars may both report missing metrics: they are merged so that the user is told once. Keyed on a string so
-  // that a new array with the same ids does not warn again.
-  const missingMetricIds = [
+  // lines and bars may both report a missing metric: merged and keyed on a string, it is reported once, not on each
+  // new array
+  const missingKey = [
     ...new Set([...lines.missingMetricIds, ...bars.missingMetricIds])
-  ];
-  const missingKey = missingMetricIds.join(',');
+  ].join(',');
   useEffect(() => {
-    if (!reportsMissingMetrics || missingKey === '') {
+    if (missingKey === '') {
       return;
     }
-    deselectMetrics(missingKey.split(',').map(Number));
-    showWarningMessage(t(labelMetricsRemoved));
+    const ids = missingKey.split(',').map(Number);
+    onMissingMetrics?.(ids);
+    if (reportsMissingMetrics) {
+      deselectMetrics(ids);
+      showWarningMessage(t(labelMetricsRemoved));
+    }
   }, [
     missingKey,
+    onMissingMetrics,
     reportsMissingMetrics,
     deselectMetrics,
     showWarningMessage,
@@ -156,7 +167,11 @@ const useDisplayedChartData = ({
     error: lines.error ?? bars.error,
     hasLines: lineIds.length > 0,
     isLoading: lines.isLoading || bars.isLoading,
-    lineInterval
+    lineInterval,
+    refetch: (): void => {
+      lines.refetch();
+      bars.refetch();
+    }
   };
 };
 
