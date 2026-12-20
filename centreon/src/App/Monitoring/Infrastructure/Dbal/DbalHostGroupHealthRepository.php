@@ -243,6 +243,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
             ->from('tags', 't')
             ->innerJoin('t', 'resources_tags', 'rt', 'rt.tag_id = t.tag_id')
             ->innerJoin('rt', 'resources', 'h', "h.resource_id = rt.resource_id AND h.type = {$hostType} AND h.enabled = 1 AND h.is_module = 0")
+            // INNER, as Resources Status: a host whose poller has no `instances` row is left out, as it is there
             ->innerJoin('h', 'instances', 'i', 'i.instance_id = h.poller_id')
             ->leftJoin('h', '(' . $services->getSQL() . ')', 'sc', 'sc.parent_id = h.id')
             ->where("t.type = {$groupType}")

@@ -657,6 +657,51 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         self::assertSame(2, $group->hostsOnStoppedPoller);
     }
 
+    public function testAHostOnADeletedPollerIsOnAStoppedPollerEvenIfItRuns(): void
+    {
+        $deletedId = $this->insertHost('a-deleted-poller', $this->insertPoller(deleted: true));
+        $runningId = $this->insertHost('b-running', $this->pollerId);
+        $groupId = $this->insertHostGroup('Linux', $deletedId, $runningId);
+
+        $group = $this->find(TestActingUsers::unrestricted(), [$groupId])[0];
+
+        self::assertSame(1, $group->hostsOnStoppedPoller);
+        self::assertSame(
+            [['a-deleted-poller', false], ['b-running', true]],
+            array_map(static fn (HostHealth $host): array => [$host->name, $host->isPollerRunning], $this->hosts($group)),
+        );
+    }
+
+    /**
+     * Matches Resources Status, which joins `instances` the same way.
+     */
+    public function testAHostWhosePollerHasNoInstanceRowIsLeftOut(): void
+    {
+        $knownId = $this->insertHost('a-known-poller', $this->pollerId);
+        $orphanId = $this->insertHost('b-unknown-poller', random_int(100_000_000, 2_000_000_000), status: 1);
+        $groupId = $this->insertHostGroup('Linux', $knownId, $orphanId);
+
+        $group = $this->find(TestActingUsers::unrestricted(), [$groupId])[0];
+
+        self::assertSame(['a-known-poller'], $this->hostNames($group));
+        self::assertSame(1, $group->totalHosts());
+        self::assertSame(0, $group->hostsOnStoppedPoller);
+    }
+
+    public function testARestrictedActorDoesNotCountTheHiddenHostsOnAStoppedPoller(): void
+    {
+        $visibleId = $this->insertHost('a-visible', $this->pollerId);
+        $hiddenId = $this->insertHost('b-hidden-stopped', $this->insertPoller(running: false));
+        $groupId = $this->insertHostGroup('Linux', $visibleId, $hiddenId);
+        $this->grantInAclCache(self::ACCESS_GROUP_ID, $visibleId);
+
+        $restricted = $this->find(TestActingUsers::restricted(7), [$groupId])[0];
+
+        self::assertSame(['a-visible'], $this->hostNames($restricted));
+        self::assertSame(0, $restricted->hostsOnStoppedPoller);
+        self::assertSame(1, $this->find(TestActingUsers::unrestricted(), [$groupId])[0]->hostsOnStoppedPoller);
+    }
+
     /**
      * A host of each colour, two critical ones (unreachable, and with an acknowledged critical service), named in
      * alphabetical order from the healthiest when handled problems count.
