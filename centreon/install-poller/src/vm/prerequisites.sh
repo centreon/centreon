@@ -36,11 +36,6 @@ function _vmDetectDistribution() {
   local distrib="${ID}${VERSION_ID}"
 
   case "${distrib}" in
-    "debian12"*)
-      _PKG_COMMAND="apt"
-      consoleInfo "Distribution: Debian 12 (Bookworm): OK"
-      logInfo "Distribution: debian12, package manager: apt"
-      ;;
     "debian13"*)
       _PKG_COMMAND="apt"
       consoleInfo "Distribution: Debian 13 (Trixie): OK"
@@ -84,7 +79,7 @@ function _vmDetectDistribution() {
       ;;
     *)
       consoleError "Unsupported distribution: ${PRETTY_NAME:-${distrib}}."
-      consoleError "Supported: Debian 12, Debian 13, AlmaLinux 9/10, Oracle Linux 9/10, RHEL 9/10."
+      consoleError "Supported: Debian 13, AlmaLinux 9/10, Oracle Linux 9/10, RHEL 9/10."
       logError "Unsupported distribution: ${distrib}"
       exit 1
       ;;
@@ -118,26 +113,24 @@ function _vmCheckRam() {
   ram_kb=$(grep MemTotal /proc/meminfo | awk '{print $2}')
   local ram_mb=$(( ram_kb / 1024 ))
   if [ "${ram_mb}" -lt 1536 ]; then
-    consoleError "Insufficient RAM: ${ram_mb} MB. Minimum required: 1536 MB."
-    logError "Insufficient RAM: ${ram_mb} MB."
-    exit 1
+    consoleWarn "Insufficient RAM: ${ram_mb} MB. Minimum recommended: 1536 MB. Continuing."
+    logWarn "Insufficient RAM: ${ram_mb} MB."
+    return 0
   fi
   consoleInfo "RAM: ${ram_mb} MB: OK"
   logInfo "RAM check: ${ram_mb} MB OK"
 }
 
 function _vmCheckNetwork() {
-  local target
-  if [ "${CLOUD_MODE}" = "true" ]; then
-    target="https://${CENTRAL_URL}"
-  else
-    local host
-    host=$(echo "${CENTRAL_URL}" | cut -d: -f1)
-    target="http://${host}"
-  fi
+  # CENTRAL_HOST/CENTRAL_PORT already resolved by _installDeriveCentral;
+  # re-parsing CENTRAL_URL breaks on scheme-prefixed URLs.
+  local scheme="http"
+  [ "${GORGONE_SSL}" = "true" ] && scheme="https"
+  local target="${scheme}://${CENTRAL_HOST}:${CENTRAL_PORT}"
 
-  if curl -sf --max-time 10 "${target}" >/dev/null 2>&1; then
-    consoleInfo "Network connectivity to ${CENTRAL_URL}: OK"
+  # -k: reachability check only, a self-signed central cert must not fail it.
+  if curl -ksf --max-time 10 "${target}" >/dev/null 2>&1; then
+    consoleInfo "Network connectivity to ${target}: OK"
     logInfo "Network check to ${target}: OK"
   else
     consoleWarn "Cannot reach ${target} — check network connectivity before starting services."

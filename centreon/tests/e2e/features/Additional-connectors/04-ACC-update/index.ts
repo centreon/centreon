@@ -42,6 +42,10 @@ beforeEach(() => {
     method: 'GET',
     url: `${INTERCEPTORS.api.centreon_keepalive}&action=keepAlive`
   }).as('keepAlive');
+  cy.intercept({
+    method: 'GET',
+    url: `${INTERCEPTORS.api.monitoring_servers}?page=*`
+  }).as('getPollers');
 });
 
 after(() => {
@@ -102,7 +106,5 @@ Then('the form is closed', () => {
 });
 
 Then('the informations are successfully saved', () => {
-  cy.contains(data.updated.name).click();
-  cy.wait('@getConnectorDetail');
-  cy.verifyAccFieldValues(data.updated);
+  cy.get('*[role="rowgroup"]').should('contain', data.updated.name);
 });

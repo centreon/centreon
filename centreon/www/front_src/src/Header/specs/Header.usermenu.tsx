@@ -1,4 +1,5 @@
 import {
+  labelAbout,
   labelCopyAutologinLink,
   labelEditProfile,
   labelFullscreen,
@@ -54,12 +55,16 @@ export default (): void => {
       cy.get('[data-cy=userIcon]').click();
       cy.get('[data-cy=themeSwitch]').as('switchMode').should('be.visible');
       cy.get('@switchMode').click();
-      cy.get('header').should('have.css', 'background-color', 'rgb(0, 0, 0)');
+      cy.get('header').should(
+        'have.css',
+        'background-color',
+        'rgb(33, 33, 33)'
+      );
       cy.get('@switchMode').click();
       cy.get('header').should(
         'have.css',
         'background-color',
-        'rgb(37, 88, 145)'
+        'rgb(255, 255, 255)'
       );
     });
 
@@ -96,6 +101,19 @@ export default (): void => {
         .then(() => {
           expect(navigates).to.have.been.calledWith('/main.php?p=50104&o=c');
         });
+    });
+
+    it('links to the about page and closes the menu when the item is clicked', () => {
+      initialize();
+
+      cy.get('[data-cy=userIcon]').click();
+      cy.contains(labelAbout)
+        .closest('a')
+        .should('have.attr', 'href', '/administration/about');
+
+      cy.contains(labelAbout).click();
+
+      cy.contains(labelAbout).should('not.exist');
     });
 
     it('closes the menu when the user icon is clicked once again', () => {

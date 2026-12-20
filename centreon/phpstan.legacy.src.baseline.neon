@@ -184,6 +184,12 @@ parameters:
 			path: src/Centreon/Domain/Service/FrontendComponentService.php
 
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: src/Centreon/Domain/Service/JsonValidator/Validator.php
+
+		-
 			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -212,7 +218,7 @@ parameters:
 			path: src/Centreon/Infrastructure/HostConfiguration/Repository/HostConfigurationRepositoryRDB.php
 
 		-
-			message: '#^Method Centreon\\Infrastructure\\RequestParameters\\Interfaces\\NormalizerInterface@anonymous/centreon/src/Centreon/Infrastructure/MonitoringServer/Repository/RealTimeMonitoringServerRepositoryRDB\.php\:158\:\:normalize\(\) never returns bool so it can be removed from the return type\.$#'
+			message: '#^Method Centreon\\Infrastructure\\RequestParameters\\Interfaces\\NormalizerInterface@anonymous/centreon/src/Centreon/Infrastructure/MonitoringServer/Repository/RealTimeMonitoringServerRepositoryRDB\.php\:154\:\:normalize\(\) never returns bool so it can be removed from the return type\.$#'
 			identifier: return.unusedType
 			count: 1
 			path: src/Centreon/Infrastructure/MonitoringServer/Repository/RealTimeMonitoringServerRepositoryRDB.php
@@ -290,6 +296,12 @@ parameters:
 			message: '#^\[CENTREON\-RULE\]\: \(VariableLengthCustomRule\) ip must contain 3 or more characters\.$#'
 			count: 4
 			path: src/CentreonRemote/Application/Webservice/CentreonRemoteServer.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: src/CentreonRemote/Domain/Exporter/ConfigurationExporter.php
 
 		-
 			message: '#^\[CENTREON\-RULE\]\: \(VariableLengthCustomRule\) ip must contain 3 or more characters\.$#'

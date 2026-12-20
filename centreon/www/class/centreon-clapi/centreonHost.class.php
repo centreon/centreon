@@ -21,6 +21,7 @@
 
 namespace CentreonClapi;
 
+use App\MonitoringConfiguration\Domain\Aggregate\SnmpVersionEnum;
 use Centreon_Object_DependencyHostParent;
 use Centreon_Object_Host;
 use Centreon_Object_Host_Category;
@@ -95,7 +96,6 @@ class CentreonHost extends CentreonObject
     public const ORDER_HOSTGROUP = 5;
     public const MISSING_INSTANCE = 'Instance name is mandatory';
     public const UNKNOWN_NOTIFICATION_OPTIONS = 'Invalid notifications options';
-    public const INVALID_GEO_COORDS = 'Invalid geo coords';
     public const UNKNOWN_TIMEZONE = 'Invalid timezone';
     public const HOST_LOCATION = 'timezone';
     public const NAME_IS_EMPTY = 'Host name is mandatory and cannot be left empty';
@@ -775,10 +775,14 @@ class CentreonHost extends CentreonObject
                     $tpObj = new CentreonTimePeriod($this->dependencyInjector);
                     $params[2] = $tpObj->getTimeperiodId($params[2]);
                     break;
+                case 'snmp_version':
+                case 'host_snmp_version':
+                    // Mapped instead of rejected so that imports of older exports keep working.
+                    $params[1] = 'host_snmp_version';
+                    $params[2] = SnmpVersionEnum::tryFrom(strtolower(trim((string) $params[2])))?->value;
+                    break;
                 case 'geo_coords':
-                    if (! CentreonUtils::validateGeoCoords($params[2])) {
-                        throw new CentreonClapiException(self::INVALID_GEO_COORDS);
-                    }
+                    $params[2] = CentreonUtils::normalizeGeoCoords($params[2]);
                     break;
                 case 'contact_additive_inheritance':
                 case 'cg_additive_inheritance':

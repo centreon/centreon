@@ -48,15 +48,17 @@ properties:
           "username": "username2",
           "password": null
         }
-      ]
+        ]
   created_by:
-    type: object
-    nullable: true
+    type:
+      - object
+      - 'null'
     properties:
       id: { type: integer, description: "Creation contact ID", example: 1 }
       name: { type: string,  description: "Creation contact name", example: "admin" }
   created_at:
-    type: string
+    type:
+      - string
+      - 'null'
     format: date-time
-    nullable: true
     description: "Creation date (ISO8601)"

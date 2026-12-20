@@ -7,6 +7,24 @@ parameters:
 			path: www/api/class/centreon_metric.class.php
 
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/api/class/centreon_monitoring_externalcmd.class.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/api/class/centreon_results_acceptor.class.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/api/class/centreon_submit_results.class.php
+
+		-
 			message: '#^Function getChangeState not found\.$#'
 			identifier: function.notFound
 			count: 1
@@ -17,6 +35,12 @@ parameters:
 			identifier: class.nameCase
 			count: 1
 			path: www/class/centreon-clapi/CentreonLDAPContactRelation.class.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 8
+			path: www/class/centreon-clapi/centreon.Config.Poller.class.php
 
 		-
 			message: '#^Instantiated class CentreonClapiException not found\.$#'
@@ -73,6 +97,12 @@ parameters:
 			path: www/class/centreon-partition/options.class.php
 
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/class/centreonAuth.LDAP.class.php
+
+		-
 			message: '#^Undefined variable\: \$message$#'
 			identifier: variable.undefined
 			count: 1
@@ -91,16 +121,34 @@ parameters:
 			path: www/class/centreonDuration.class.php
 
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/class/centreonFileManager.php
+
+		-
 			message: '#^Method CentreonGMT\:\:getDelaySecondsForRRD\(\) should return string but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
 			path: www/class/centreonGMT.class.php
 
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 6
+			path: www/class/centreonGraph.class.php
+
+		-
 			message: '#^Result of method CentreonGraphNg\:\:getServiceGraphID\(\) \(void\) is used\.$#'
 			identifier: method.void
 			count: 1
 			path: www/class/centreonGraphNg.class.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 6
+			path: www/class/centreonGraphStatus.class.php
 
 		-
 			message: '#^Access to constant LM_HOST_CHECK on an unknown class CentreonLicense\\ServiceProvider\.$#'
@@ -145,6 +193,18 @@ parameters:
 			path: www/class/centreonImageManager.php
 
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 7
+			path: www/class/centreonLDAP.class.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/class/centreonMedia.class.php
+
+		-
 			message: '#^Class CentreonDB referenced with incorrect case\: centreonDB\.$#'
 			identifier: class.nameCase
 			count: 1
@@ -163,9 +223,21 @@ parameters:
 			path: www/class/centreonWidget/Params/Select2.class.php
 
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/class/config-generate-remote/Abstracts/AbstractObject.php
+
+		-
 			message: '#^Access to constant FETCH_ASSOC on an unknown class ConfigGenerateRemote\\PDO\.$#'
 			identifier: class.notFound
 			count: 1
+			path: www/class/config-generate-remote/Backend.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 2
 			path: www/class/config-generate-remote/Backend.php
 
 		-
@@ -193,6 +265,12 @@ parameters:
 			path: www/class/config-generate-remote/Generate.php
 
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/class/config-generate-remote/Media.php
+
+		-
 			message: '#^Undefined variable\: \$config_id$#'
 			identifier: variable.undefined
 			count: 2
@@ -203,6 +281,18 @@ parameters:
 			identifier: class.nameCase
 			count: 1
 			path: www/class/config-generate-remote/Relations/TrapsGroup.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/class/config-generate/abstract/object.class.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/class/config-generate/backend.class.php
 
 		-
 			message: '#^Function updateGeneralOpt not found\.$#'
@@ -217,16 +307,52 @@ parameters:
 			path: www/include/Administration/parameters/api/api.php
 
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 5
+			path: www/include/Administration/parameters/debug/form.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/include/Administration/parameters/remote/formRemote.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/include/Administration/parameters/rrdtool/formFunction.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/include/common/csvFunctions.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 3
+			path: www/include/common/getHiddenImage.php
+
+		-
 			message: '#^Undefined variable\: \$logger$#'
 			identifier: variable.undefined
 			count: 1
 			path: www/include/common/vault-functions.php
 
 		-
-			message: '#^Array has 2 duplicate keys with value ''generate'' \(''generate'', ''generate''\)\.$#'
-			identifier: array.duplicateKey
-			count: 1
-			path: www/include/configuration/configGenerateTraps/formGenerateTraps.php
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 4
+			path: www/include/configuration/configGenerate/xml/moveFiles.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 2
+			path: www/include/configuration/configGenerate/xml/restartPollers.php
 
 		-
 			message: '#^Undefined variable\: \$oreon$#'
@@ -264,12 +390,6 @@ parameters:
 			identifier: parameter.requiredAfterOptional
 			count: 1
 			path: www/include/configuration/configObject/service/DB-Func.php
-
-		-
-			message: '#^Class CentreonUtils referenced with incorrect case\: centreonUtils\.$#'
-			identifier: class.nameCase
-			count: 3
-			path: www/include/configuration/configObject/servicegroup/DB-Func.php
 
 		-
 			message: '#^Class CentreonTimeperiodRenderer referenced with incorrect case\: CentreonTimePeriodRenderer\.$#'
@@ -378,6 +498,18 @@ parameters:
 			identifier: return.missing
 			count: 2
 			path: www/include/options/accessLists/menusACL/DB-Func.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 7
+			path: www/include/options/media/images/DB-Func.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: www/include/options/media/images/syncDir.php
 
 		-
 			message: '#^Instantiated class graph not found\.$#'

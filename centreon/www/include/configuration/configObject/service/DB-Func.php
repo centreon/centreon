@@ -29,6 +29,7 @@ use App\Kernel;
 use Centreon\Domain\Log\Logger;
 use Core\ActionLog\Domain\Model\ActionLog;
 use Core\Command\Application\Repository\ReadCommandRepositoryInterface;
+use Core\Command\Domain\Model\Command;
 use Core\Common\Application\Repository\ReadVaultRepositoryInterface;
 use Core\Common\Application\Repository\WriteVaultRepositoryInterface;
 use Core\Common\Application\VaultEligibilityService;
@@ -1324,7 +1325,7 @@ function updateServiceForCloud($serviceId = null, $massiveChange = false, $param
         }
         if ($command->isCentreonMonitoringAgentCommand()) {
             $ret['service_check_freshness']['service_check_freshness'] = '1';
-            $ret['service_freshness_threshold'] = 120;
+            $ret['service_freshness_threshold'] = Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD;
         }
     }
     $ret['service_description'] = $service->checkIllegalChar($ret['service_description']);
@@ -1380,8 +1381,7 @@ function updateServiceForCloud($serviceId = null, $massiveChange = false, $param
     $rq .= 'contact_additive_inheritance = 0, cg_additive_inheritance = 0, ';
     $rq .= 'service_stalking_options = null, service_comment = null, ';
     $rq .= 'geo_coords = :geo_coords, ';
-    $bindParams[':geo_coords'] = isset($ret['geo_coords']) && $ret['geo_coords'] != null
-        ? $ret['geo_coords'] : null;
+    $bindParams[':geo_coords'] = CentreonUtils::normalizeGeoCoords($ret['geo_coords'] ?? null);
     $ret['command_command_id_arg'] = getCommandArgs($_POST, $ret);
     $rq .= 'command_command_id_arg = :command_command_id_arg, ';
     $bindParams[':command_command_id_arg'] = isset($ret['command_command_id_arg']) && $ret['command_command_id_arg'] != null
@@ -1498,7 +1498,7 @@ function updateService_MCForCloud($serviceId = null, $parameters = [])
         }
         if ($command->isCentreonMonitoringAgentCommand()) {
             $ret['service_check_freshness']['service_check_freshness'] = '1';
-            $ret['service_freshness_threshold'] = 120;
+            $ret['service_freshness_threshold'] = Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD;
         }
     }
 
@@ -1580,9 +1580,10 @@ function updateService_MCForCloud($serviceId = null, $parameters = [])
         $rq .= 'service_register = :service_register, ';
         $bindParams[':service_register'] = $ret['service_register'];
     }
-    if (isset($ret['geo_coords']) && $ret['geo_coords'] != null) {
+    $geoCoords = CentreonUtils::normalizeGeoCoords($ret['geo_coords'] ?? null);
+    if ($geoCoords !== null) {
         $rq .= 'geo_coords = :geo_coords, ';
-        $bindParams[':geo_coords'] = $ret['geo_coords'];
+        $bindParams[':geo_coords'] = $geoCoords;
     }
     if (isset($ret['service_activate']['service_activate']) && $ret['service_activate']['service_activate'] != null) {
         $rq .= 'service_activate = :service_activate, ';
@@ -2233,7 +2234,7 @@ function insertServiceForCloud($submittedValues = [], $onDemandMacro = null)
         }
         if ($command->isCentreonMonitoringAgentCommand()) {
             $submittedValues['service_check_freshness']['service_check_freshness'] = '1';
-            $submittedValues['service_freshness_threshold'] = 120;
+            $submittedValues['service_freshness_threshold'] = Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD;
         }
     }
 
@@ -2287,8 +2288,7 @@ function insertServiceForCloud($submittedValues = [], $onDemandMacro = null)
     $bindParams[':service_event_handler_enabled'] = isset($submittedValues['service_event_handler_enabled']['service_event_handler_enabled'])
         && $submittedValues['service_event_handler_enabled']['service_event_handler_enabled'] != 2
         ? $submittedValues['service_event_handler_enabled']['service_event_handler_enabled'] : '2';
-    $bindParams[':geo_coords'] = isset($submittedValues['geo_coords']) && $submittedValues['geo_coords'] != null
-        ? $submittedValues['geo_coords'] : null;
+    $bindParams[':geo_coords'] = CentreonUtils::normalizeGeoCoords($submittedValues['geo_coords'] ?? null);
     $bindParams[':command_command_id_arg'] = isset($submittedValues['command_command_id_arg']) && $submittedValues['command_command_id_arg'] != null
         ? $submittedValues['command_command_id_arg'] : null;
     $bindParams[':service_register'] = isset($submittedValues['service_register']) && $submittedValues['service_register'] != null
@@ -2405,7 +2405,7 @@ function insertServiceForOnPremise($submittedValues = [], $onDemandMacro = null)
         }
         if ($command->isCentreonMonitoringAgentCommand()) {
             $submittedValues['service_check_freshness']['service_check_freshness'] = '1';
-            $submittedValues['service_freshness_threshold'] = 120;
+            $submittedValues['service_freshness_threshold'] = Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD;
         }
     }
 
@@ -2518,8 +2518,7 @@ function insertServiceForOnPremise($submittedValues = [], $onDemandMacro = null)
         ? $submittedValues['service_recovery_notification_delay'] : null;
     $bindParams[':service_comment'] = isset($submittedValues['service_comment']) && $submittedValues['service_comment'] != null
         ? $submittedValues['service_comment'] : null;
-    $bindParams[':geo_coords'] = isset($submittedValues['geo_coords']) && $submittedValues['geo_coords'] != null
-        ? $submittedValues['geo_coords'] : null;
+    $bindParams[':geo_coords'] = CentreonUtils::normalizeGeoCoords($submittedValues['geo_coords'] ?? null);
     $bindParams[':command_command_id_arg'] = isset($submittedValues['command_command_id_arg']) && $submittedValues['command_command_id_arg'] != null
         ? $submittedValues['command_command_id_arg'] : null;
     $bindParams[':command_command_id_arg2'] = isset($submittedValues['command_command_id_arg2']) && $submittedValues['command_command_id_arg2'] != null
@@ -2705,7 +2704,7 @@ function updateService($service_id = null, $from_MC = false, $params = [])
         }
         if ($command->isCentreonMonitoringAgentCommand()) {
             $ret['service_check_freshness']['service_check_freshness'] = '1';
-            $ret['service_freshness_threshold'] = 120;
+            $ret['service_freshness_threshold'] = Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD;
         }
     }
     $ret['service_description'] = $service->checkIllegalChar($ret['service_description']);
@@ -2817,8 +2816,7 @@ function updateService($service_id = null, $from_MC = false, $params = [])
     $bindParams[':serviceComment'] = isset($ret['service_comment']) && $ret['service_comment'] != null
         ? $ret['service_comment'] : null;
     $rq .= 'geo_coords = :geoCoords, ';
-    $bindParams[':geoCoords'] = isset($ret['geo_coords']) && $ret['geo_coords'] != null
-        ? $ret['geo_coords'] : null;
+    $bindParams[':geoCoords'] = CentreonUtils::normalizeGeoCoords($ret['geo_coords'] ?? null);
     $ret['command_command_id_arg'] = getCommandArgs($_POST, $ret);
     $rq .= 'command_command_id_arg = :commandCommandIdArg, ';
     $bindParams[':commandCommandIdArg'] = isset($ret['command_command_id_arg']) && $ret['command_command_id_arg'] != null
@@ -2937,7 +2935,7 @@ function updateService_MC($service_id = null, $params = [])
         }
         if ($command->isCentreonMonitoringAgentCommand()) {
             $ret['service_check_freshness']['service_check_freshness'] = '1';
-            $ret['service_freshness_threshold'] = 120;
+            $ret['service_freshness_threshold'] = Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD;
         }
     }
 
@@ -3093,9 +3091,10 @@ function updateService_MC($service_id = null, $params = [])
         $rq .= 'service_register = :serviceRegister, ';
         $bindParams[':serviceRegister'] = $ret['service_register'];
     }
-    if (isset($ret['geo_coords']) && $ret['geo_coords'] != null) {
+    $geoCoords = CentreonUtils::normalizeGeoCoords($ret['geo_coords'] ?? null);
+    if ($geoCoords !== null) {
         $rq .= 'geo_coords = :geoCoords, ';
-        $bindParams[':geoCoords'] = $ret['geo_coords'];
+        $bindParams[':geoCoords'] = $geoCoords;
     }
 
     if (! $isServiceTemplate) {

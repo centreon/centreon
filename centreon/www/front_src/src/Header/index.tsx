@@ -1,56 +1,42 @@
 // @ts-nocheck
 // TODO: re-enable type-check after fixing this file
-import { Theme } from '@mui/material';
-
 import { useFullscreen } from '@centreon/ui';
-import { ThemeMode } from '@centreon/ui-context';
 
-import { equals } from 'ramda';
 import { useRef } from 'react';
 import { makeStyles } from 'tss-react/mui';
 
+import Breadcrumbs from '../BreadcrumbTrail';
 import FederatedComponent from '../components/FederatedComponents';
 import Poller from './Poller';
 import HostStatusCounter from './Resources/Host';
 import ServiceStatusCounter from './Resources/Service';
 import UserMenu from './UserMenu';
 
-export const isDarkMode = (theme: Theme): boolean =>
-  equals(theme.palette.mode, ThemeMode.dark);
-
-export const headerHeight = 7;
+export const headerHeight = 6;
 
 const useStyles = makeStyles()((theme) => ({
-  fullscreenActivated: {
-    display: 'none'
+  breadcrumbItem: {
+    flex: 'initial',
+    marginRight: 0
   },
-  header: {
-    alignItems: 'center',
-    display: 'flex',
-    maxHeight: theme.spacing(headerHeight),
-    minHeight: theme.spacing(headerHeight),
-    padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
-    zIndex: theme.zIndex.drawer
+  divider: {
+    backgroundColor: theme.palette.divider,
+    height: theme.spacing(3),
+    marginRight: theme.spacing(2),
+    width: '1px',
+    [theme.breakpoints.down(960)]: {
+      marginRight: theme.spacing(1.5)
+    }
   },
   item: {
     '&:empty, &:last-of-type': {
       marginRight: 0
     },
-    '&:first-of-type': {
-      borderRight: `solid 1px ${theme.palette.common.white}`,
-      marginRight: theme.spacing(3.5),
-      paddingRight: theme.spacing(3.5),
-
-      [theme.breakpoints.down(960)]: {
-        marginRight: theme.spacing(2.5),
-        paddingRight: theme.spacing(2.5)
-      }
-    },
     flex: 'initial',
-    marginRight: theme.spacing(6),
+    marginRight: theme.spacing(2),
 
     [theme.breakpoints.down(960)]: {
-      marginRight: theme.spacing(3.5)
+      marginRight: theme.spacing(1.5)
     }
   },
   leftContainer: {
@@ -65,18 +51,14 @@ const useStyles = makeStyles()((theme) => ({
 }));
 
 const Header = (): JSX.Element => {
-  const { classes, cx } = useStyles();
+  const { classes } = useStyles();
   const headerRef = useRef<HTMLElement>(null);
 
   const { isFullscreenActivated } = useFullscreen();
 
   return (
     <header
-      className={cx(
-        classes.header,
-        isFullscreenActivated && classes.fullscreenActivated,
-        'bg-primary-dark dark:bg-black'
-      )}
+      className={`z-[1200] max-h-12 min-h-12 items-center border-b border-divider bg-background-paper px-6 py-2 ${isFullscreenActivated ? 'hidden' : 'flex'}`}
       ref={headerRef}
     >
       <div className={classes.leftContainer}>
@@ -98,6 +80,14 @@ const Header = (): JSX.Element => {
       </div>
 
       <div className={classes.rigthContainer}>
+        {/* MON-200619: breadcrumb lives on the right side of the top banner.
+            Confirm final placement with product/design before merging. */}
+        <div className={classes.breadcrumbItem}>
+          <Breadcrumbs />
+        </div>
+
+        <div className={classes.divider} />
+
         <div className={classes.platformName}>
           <FederatedComponent path="/it-edition-extensions/header/platformName" />
         </div>

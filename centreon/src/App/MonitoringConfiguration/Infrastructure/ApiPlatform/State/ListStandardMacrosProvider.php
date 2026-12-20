@@ -24,14 +24,16 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\State;
 
 use ApiPlatform\Metadata\Operation;
-use ApiPlatform\State\Pagination\Pagination;
 use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
 use App\MonitoringConfiguration\Domain\Aggregate\StandardMacro\StandardMacro;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\StandardMacroCriteria;
 use App\MonitoringConfiguration\Domain\Repository\StandardMacroRepository;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\StandardMacroResource;
+use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
+use App\Shared\Infrastructure\ApiPlatform\State\FilterAwareProviderTrait;
+use App\Shared\Infrastructure\ApiPlatform\State\PaginationResolver;
 use App\Shared\Infrastructure\TransformerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -40,6 +42,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class ListStandardMacrosProvider implements ProviderInterface
 {
+    use FilterAwareProviderTrait;
+
     /**
      * @param TransformerInterface<StandardMacro,StandardMacroResource> $transformer
      */
@@ -47,7 +51,7 @@ final readonly class ListStandardMacrosProvider implements ProviderInterface
         #[Autowire(service: ResourceStandardMacroTransformer::class)]
         private TransformerInterface $transformer,
         private StandardMacroRepository $macroRepository,
-        private Pagination $pagination,
+        private PaginationResolver $paginationResolver,
     ) {
 
     }
@@ -58,27 +62,15 @@ final readonly class ListStandardMacrosProvider implements ProviderInterface
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): iterable
     {
         $criteria = new StandardMacroCriteria();
-        if ($this->pagination->isEnabled($operation, $context)) {
-            $criteria = $criteria->withPagination(
-                $this->pagination->getPage($context),
-                $this->pagination->getLimit($operation, $context)
-            );
+        if (($pagination = $this->paginationResolver->resolve($operation, $context)) instanceof Pagination) {
+            $criteria = $criteria->withPagination($pagination);
         }
 
-        /** @var array{filters: array{name?: array<string, string|array<string>>}} $context */
-        $nameFilter = $context['filters']['name'] ?? null;
-        if ($nameFilter) {
-            foreach ($nameFilter as $operator => $names) {
-                if (! in_array($operator, StandardMacroCriteria::ALLOWED_OPERATORS, true)) {
-                    continue;
-                }
-                if (is_string($names)) {
-                    $names = [$names];
-                }
-
-                foreach ($names as $name) {
-                    $criteria = $criteria->withName($name, $operator);
-                }
+        /** @var array<string, mixed> $filters */
+        $filters = $context['filters'] ?? [];
+        foreach ($this->handleOperatorFilter($filters['name'] ?? null, 'name', StandardMacroCriteria::ALLOWED_OPERATORS) as $operator => $names) {
+            foreach ($names as $name) {
+                $criteria = $criteria->withName($name, $operator);
             }
         }
         $standardMacros = $this->macroRepository->findAll($criteria);
