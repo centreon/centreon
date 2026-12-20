@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "complete/<digest>.bundle",
+  "description": "completion marker of a complete bundle, written once per package set; the S3 event of the cloud AMI build listens to it",
+  "type": "object",
+  "required": ["schema_version", "bundle", "scope", "type", "major", "release_number", "iteration", "digest", "written_at", "first_completed_at", "repos"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "bundle": {"type": "string"},
+    "scope": {"enum": ["cloud", "onprem"]},
+    "type": {"enum": ["release", "hotfix"]},
+    "major": {"type": "string"},
+    "release_number": {"type": "string"},
+    "iteration": {"type": "integer"},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "sha256 of the package set, as `ami-bundle.sh resolve` computes it"},
+    "written_at": {"type": "string", "format": "date-time", "description": "time of this completion"},
+    "first_completed_at": {"type": "string", "format": "date-time", "description": "completed_at of the status file: the first completion of the bundle"},
+    "repos": {"type": "object", "additionalProperties": {"type": "string"}, "description": "repository -> commit"}
+  }
+}

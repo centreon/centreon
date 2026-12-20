@@ -29,6 +29,7 @@ use App\Kernel;
 use Centreon\Domain\Log\Logger;
 use Core\ActionLog\Domain\Model\ActionLog;
 use Core\Command\Application\Repository\ReadCommandRepositoryInterface;
+use Core\Command\Domain\Model\Command;
 use Core\Common\Application\Repository\ReadVaultRepositoryInterface;
 use Core\Common\Application\Repository\WriteVaultRepositoryInterface;
 use Core\Common\Application\VaultEligibilityService;
@@ -344,6 +345,194 @@ function testServiceExistence($name = null, $hPars = [], $hgPars = [], $returnId
     }
 
     return ($returnId == false) ? true : 0;
+}
+
+/**
+ * Form rule for the service "Mass Change": forbids moving one or several services onto a
+ * host (or hostgroup) that already holds another service with the same description, and also
+ * catches the case where two selected services sharing the same description are moved onto the
+ * same host/hostgroup within the same mass change.
+ *
+ * @param array $fields submitted form values
+ *
+ * @return array|bool true when valid, otherwise an [elementName => errorMessage] array
+ */
+function checkServiceMassiveChangeExistence(array $fields): array|bool
+{
+    if (empty($fields['select'])) {
+        return true;
+    }
+
+    $targetHosts = is_array($fields['service_hPars'] ?? null) ? $fields['service_hPars'] : [];
+    $targetHostGroups = is_array($fields['service_hgPars'] ?? null) ? $fields['service_hgPars'] : [];
+
+    if ($targetHosts === [] && $targetHostGroups === []) {
+        return true;
+    }
+
+    $serviceIds = array_filter(array_map('intval', explode(',', (string) $fields['select'])));
+
+    // Descriptions already claimed on each target relation within this mass change,
+    // so two selected services with the same description cannot land on the same host.
+    $seenOnHost = [];
+    $seenOnHostGroup = [];
+
+    foreach ($serviceIds as $serviceId) {
+        $description = getServiceDescriptionById($serviceId);
+        if ($description === null) {
+            continue;
+        }
+
+        // Only newly created relations can introduce a duplicate: like the incremental
+        // mass change, skip the hosts/hostgroups the service is already linked to.
+        $currentRelations = getServiceLinkedRelations($serviceId);
+
+        foreach ($targetHosts as $hostId) {
+            $hostId = (int) $hostId;
+            if (isset($currentRelations['hosts'][$hostId])) {
+                continue;
+            }
+            if (
+                serviceDescriptionExistsOnHost($description, $hostId, $serviceId)
+                || isset($seenOnHost[$hostId][$description])
+            ) {
+                return ['service_hPars' => _(
+                    'One or more of the selected services cannot be moved: '
+                    . 'a service with the same description already exists on the target host(s).'
+                )];
+            }
+            $seenOnHost[$hostId][$description] = true;
+        }
+
+        foreach ($targetHostGroups as $hostGroupId) {
+            $hostGroupId = (int) $hostGroupId;
+            if (isset($currentRelations['hostGroups'][$hostGroupId])) {
+                continue;
+            }
+            if (
+                serviceDescriptionExistsOnHostGroup($description, $hostGroupId, $serviceId)
+                || isset($seenOnHostGroup[$hostGroupId][$description])
+            ) {
+                return ['service_hgPars' => _(
+                    'One or more of the selected services cannot be moved: '
+                    . 'a service with the same description already exists on the target host group(s).'
+                )];
+            }
+            $seenOnHostGroup[$hostGroupId][$description] = true;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * @param int $serviceId
+ *
+ * @return string|null the service description, or null when the service does not exist
+ */
+function getServiceDescriptionById(int $serviceId): ?string
+{
+    global $pearDB;
+
+    $statement = $pearDB->prepare(
+        'SELECT service_description FROM service WHERE service_id = :service_id'
+    );
+    $statement->bindValue(':service_id', $serviceId, PDO::PARAM_INT);
+    $statement->execute();
+    $description = $statement->fetchColumn();
+
+    return $description === false ? null : $description;
+}
+
+/**
+ * Returns the hosts and hostgroups a service is currently linked to.
+ *
+ * @param int $serviceId
+ *
+ * @return array{hosts: array<int, true>, hostGroups: array<int, true>} id-keyed sets of current relations
+ */
+function getServiceLinkedRelations(int $serviceId): array
+{
+    global $pearDB;
+
+    $statement = $pearDB->prepare(
+        'SELECT host_host_id, hostgroup_hg_id FROM host_service_relation WHERE service_service_id = :service_id'
+    );
+    $statement->bindValue(':service_id', $serviceId, PDO::PARAM_INT);
+    $statement->execute();
+
+    $hosts = [];
+    $hostGroups = [];
+    while ($row = $statement->fetch(PDO::FETCH_ASSOC)) {
+        if (! empty($row['host_host_id'])) {
+            $hosts[(int) $row['host_host_id']] = true;
+        }
+        if (! empty($row['hostgroup_hg_id'])) {
+            $hostGroups[(int) $row['hostgroup_hg_id']] = true;
+        }
+    }
+
+    return ['hosts' => $hosts, 'hostGroups' => $hostGroups];
+}
+
+/**
+ * @param string $description
+ * @param int $hostId
+ * @param int $excludeServiceId service to exclude from the lookup (the one being moved)
+ *
+ * @return bool true when another service with the same description is already linked to the host
+ */
+function serviceDescriptionExistsOnHost(string $description, int $hostId, int $excludeServiceId): bool
+{
+    global $pearDB;
+
+    $statement = $pearDB->prepare(
+        <<<'SQL'
+            SELECT 1
+            FROM service
+            INNER JOIN host_service_relation hsr
+                ON hsr.service_service_id = service.service_id
+            WHERE hsr.host_host_id = :host_id
+                AND service.service_description = :service_description
+                AND service.service_id != :service_id
+            SQL
+    );
+    $statement->bindValue(':host_id', $hostId, PDO::PARAM_INT);
+    $statement->bindValue(':service_description', $description, PDO::PARAM_STR);
+    $statement->bindValue(':service_id', $excludeServiceId, PDO::PARAM_INT);
+    $statement->execute();
+
+    return (bool) $statement->fetchColumn();
+}
+
+/**
+ * @param string $description
+ * @param int $hostGroupId
+ * @param int $excludeServiceId service to exclude from the lookup (the one being moved)
+ *
+ * @return bool true when another service with the same description is already linked to the hostgroup
+ */
+function serviceDescriptionExistsOnHostGroup(string $description, int $hostGroupId, int $excludeServiceId): bool
+{
+    global $pearDB;
+
+    $statement = $pearDB->prepare(
+        <<<'SQL'
+            SELECT 1
+            FROM service
+            INNER JOIN host_service_relation hsr
+                ON hsr.service_service_id = service.service_id
+            WHERE hsr.hostgroup_hg_id = :hostgroup_hg_id
+                AND service.service_description = :service_description
+                AND service.service_id != :service_id
+            SQL
+    );
+    $statement->bindValue(':hostgroup_hg_id', $hostGroupId, PDO::PARAM_INT);
+    $statement->bindValue(':service_description', $description, PDO::PARAM_STR);
+    $statement->bindValue(':service_id', $excludeServiceId, PDO::PARAM_INT);
+    $statement->execute();
+
+    return (bool) $statement->fetchColumn();
 }
 
 /**
@@ -1136,7 +1325,7 @@ function updateServiceForCloud($serviceId = null, $massiveChange = false, $param
         }
         if ($command->isCentreonMonitoringAgentCommand()) {
             $ret['service_check_freshness']['service_check_freshness'] = '1';
-            $ret['service_freshness_threshold'] = 120;
+            $ret['service_freshness_threshold'] = Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD;
         }
     }
     $ret['service_description'] = $service->checkIllegalChar($ret['service_description']);
@@ -1192,8 +1381,7 @@ function updateServiceForCloud($serviceId = null, $massiveChange = false, $param
     $rq .= 'contact_additive_inheritance = 0, cg_additive_inheritance = 0, ';
     $rq .= 'service_stalking_options = null, service_comment = null, ';
     $rq .= 'geo_coords = :geo_coords, ';
-    $bindParams[':geo_coords'] = isset($ret['geo_coords']) && $ret['geo_coords'] != null
-        ? $ret['geo_coords'] : null;
+    $bindParams[':geo_coords'] = CentreonUtils::normalizeGeoCoords($ret['geo_coords'] ?? null);
     $ret['command_command_id_arg'] = getCommandArgs($_POST, $ret);
     $rq .= 'command_command_id_arg = :command_command_id_arg, ';
     $bindParams[':command_command_id_arg'] = isset($ret['command_command_id_arg']) && $ret['command_command_id_arg'] != null
@@ -1310,7 +1498,7 @@ function updateService_MCForCloud($serviceId = null, $parameters = [])
         }
         if ($command->isCentreonMonitoringAgentCommand()) {
             $ret['service_check_freshness']['service_check_freshness'] = '1';
-            $ret['service_freshness_threshold'] = 120;
+            $ret['service_freshness_threshold'] = Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD;
         }
     }
 
@@ -1392,9 +1580,10 @@ function updateService_MCForCloud($serviceId = null, $parameters = [])
         $rq .= 'service_register = :service_register, ';
         $bindParams[':service_register'] = $ret['service_register'];
     }
-    if (isset($ret['geo_coords']) && $ret['geo_coords'] != null) {
+    $geoCoords = CentreonUtils::normalizeGeoCoords($ret['geo_coords'] ?? null);
+    if ($geoCoords !== null) {
         $rq .= 'geo_coords = :geo_coords, ';
-        $bindParams[':geo_coords'] = $ret['geo_coords'];
+        $bindParams[':geo_coords'] = $geoCoords;
     }
     if (isset($ret['service_activate']['service_activate']) && $ret['service_activate']['service_activate'] != null) {
         $rq .= 'service_activate = :service_activate, ';
@@ -2045,7 +2234,7 @@ function insertServiceForCloud($submittedValues = [], $onDemandMacro = null)
         }
         if ($command->isCentreonMonitoringAgentCommand()) {
             $submittedValues['service_check_freshness']['service_check_freshness'] = '1';
-            $submittedValues['service_freshness_threshold'] = 120;
+            $submittedValues['service_freshness_threshold'] = Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD;
         }
     }
 
@@ -2099,8 +2288,7 @@ function insertServiceForCloud($submittedValues = [], $onDemandMacro = null)
     $bindParams[':service_event_handler_enabled'] = isset($submittedValues['service_event_handler_enabled']['service_event_handler_enabled'])
         && $submittedValues['service_event_handler_enabled']['service_event_handler_enabled'] != 2
         ? $submittedValues['service_event_handler_enabled']['service_event_handler_enabled'] : '2';
-    $bindParams[':geo_coords'] = isset($submittedValues['geo_coords']) && $submittedValues['geo_coords'] != null
-        ? $submittedValues['geo_coords'] : null;
+    $bindParams[':geo_coords'] = CentreonUtils::normalizeGeoCoords($submittedValues['geo_coords'] ?? null);
     $bindParams[':command_command_id_arg'] = isset($submittedValues['command_command_id_arg']) && $submittedValues['command_command_id_arg'] != null
         ? $submittedValues['command_command_id_arg'] : null;
     $bindParams[':service_register'] = isset($submittedValues['service_register']) && $submittedValues['service_register'] != null
@@ -2217,7 +2405,7 @@ function insertServiceForOnPremise($submittedValues = [], $onDemandMacro = null)
         }
         if ($command->isCentreonMonitoringAgentCommand()) {
             $submittedValues['service_check_freshness']['service_check_freshness'] = '1';
-            $submittedValues['service_freshness_threshold'] = 120;
+            $submittedValues['service_freshness_threshold'] = Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD;
         }
     }
 
@@ -2330,8 +2518,7 @@ function insertServiceForOnPremise($submittedValues = [], $onDemandMacro = null)
         ? $submittedValues['service_recovery_notification_delay'] : null;
     $bindParams[':service_comment'] = isset($submittedValues['service_comment']) && $submittedValues['service_comment'] != null
         ? $submittedValues['service_comment'] : null;
-    $bindParams[':geo_coords'] = isset($submittedValues['geo_coords']) && $submittedValues['geo_coords'] != null
-        ? $submittedValues['geo_coords'] : null;
+    $bindParams[':geo_coords'] = CentreonUtils::normalizeGeoCoords($submittedValues['geo_coords'] ?? null);
     $bindParams[':command_command_id_arg'] = isset($submittedValues['command_command_id_arg']) && $submittedValues['command_command_id_arg'] != null
         ? $submittedValues['command_command_id_arg'] : null;
     $bindParams[':command_command_id_arg2'] = isset($submittedValues['command_command_id_arg2']) && $submittedValues['command_command_id_arg2'] != null
@@ -2517,7 +2704,7 @@ function updateService($service_id = null, $from_MC = false, $params = [])
         }
         if ($command->isCentreonMonitoringAgentCommand()) {
             $ret['service_check_freshness']['service_check_freshness'] = '1';
-            $ret['service_freshness_threshold'] = 120;
+            $ret['service_freshness_threshold'] = Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD;
         }
     }
     $ret['service_description'] = $service->checkIllegalChar($ret['service_description']);
@@ -2629,8 +2816,7 @@ function updateService($service_id = null, $from_MC = false, $params = [])
     $bindParams[':serviceComment'] = isset($ret['service_comment']) && $ret['service_comment'] != null
         ? $ret['service_comment'] : null;
     $rq .= 'geo_coords = :geoCoords, ';
-    $bindParams[':geoCoords'] = isset($ret['geo_coords']) && $ret['geo_coords'] != null
-        ? $ret['geo_coords'] : null;
+    $bindParams[':geoCoords'] = CentreonUtils::normalizeGeoCoords($ret['geo_coords'] ?? null);
     $ret['command_command_id_arg'] = getCommandArgs($_POST, $ret);
     $rq .= 'command_command_id_arg = :commandCommandIdArg, ';
     $bindParams[':commandCommandIdArg'] = isset($ret['command_command_id_arg']) && $ret['command_command_id_arg'] != null
@@ -2749,7 +2935,7 @@ function updateService_MC($service_id = null, $params = [])
         }
         if ($command->isCentreonMonitoringAgentCommand()) {
             $ret['service_check_freshness']['service_check_freshness'] = '1';
-            $ret['service_freshness_threshold'] = 120;
+            $ret['service_freshness_threshold'] = Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD;
         }
     }
 
@@ -2905,9 +3091,10 @@ function updateService_MC($service_id = null, $params = [])
         $rq .= 'service_register = :serviceRegister, ';
         $bindParams[':serviceRegister'] = $ret['service_register'];
     }
-    if (isset($ret['geo_coords']) && $ret['geo_coords'] != null) {
+    $geoCoords = CentreonUtils::normalizeGeoCoords($ret['geo_coords'] ?? null);
+    if ($geoCoords !== null) {
         $rq .= 'geo_coords = :geoCoords, ';
-        $bindParams[':geoCoords'] = $ret['geo_coords'];
+        $bindParams[':geoCoords'] = $geoCoords;
     }
 
     if (! $isServiceTemplate) {
@@ -4317,6 +4504,13 @@ function getServiceTemplatePayload(
         'service_categories' => isset($submittedValues['service_categories'])
             ? array_map('intval', $submittedValues['service_categories'])
             : CentreonUtils::mergeWithInitialValues($form, 'service_categories'),
+        'freshness_checked' => isset($submittedValues['service_check_freshness']['service_check_freshness'])
+            && $submittedValues['service_check_freshness']['service_check_freshness'] != 2
+                ? (int) $submittedValues['service_check_freshness']['service_check_freshness']
+                : 2,
+        'freshness_threshold' => $submittedValues['service_freshness_threshold']
+            ? (int) $submittedValues['service_freshness_threshold']
+            : null,
     ];
 
     if (! $isCloudPlatform) {
@@ -4338,13 +4532,6 @@ function getServiceTemplatePayload(
                 && $submittedValues['service_passive_checks_enabled']['service_passive_checks_enabled'] != 2
                     ? (int) $submittedValues['service_passive_checks_enabled']['service_passive_checks_enabled']
                     : 2,
-            'freshness_checked' => isset($submittedValues['service_check_freshness']['service_check_freshness'])
-                && $submittedValues['service_check_freshness']['service_check_freshness'] != 2
-                    ? (int) $submittedValues['service_check_freshness']['service_check_freshness']
-                    : 2,
-            'freshness_threshold' => $submittedValues['service_freshness_threshold']
-                ? (int) $submittedValues['service_freshness_threshold']
-                : null,
             'low_flap_threshold' => $submittedValues['service_low_flap_threshold']
                 ? (int) $submittedValues['service_low_flap_threshold']
                 : null,

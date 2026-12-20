@@ -237,7 +237,13 @@ if (isset($preferences['downtime_filter']) && $preferences['downtime_filter']) {
 }
 
 if (isset($preferences['poller_filter']) && $preferences['poller_filter']) {
-    $baseQuery = CentreonUtils::conditionBuilder($baseQuery, ' instance_id = ' . $preferences['poller_filter'] . ' ');
+    ['parameters' => $instanceParameters, 'placeholderList' => $instanceList] = createMultipleBindParameters(
+        getPollerRealtimeInstanceIds($configurationDatabase, [(int) $preferences['poller_filter']]),
+        'instance_id',
+        QueryParameterTypeEnum::INTEGER,
+    );
+    $mainQueryParameters = [...$mainQueryParameters, ...$instanceParameters];
+    $baseQuery = CentreonUtils::conditionBuilder($baseQuery, " h.instance_id IN ({$instanceList}) ");
 }
 
 if (isset($preferences['state_type_filter']) && $preferences['state_type_filter']) {
@@ -382,7 +388,7 @@ try {
                         data
                     FROM comments
                     WHERE host_id = :hostId
-                        AND service_id IS NULL
+                        AND service_id = 0
                     ORDER BY entry_time DESC
                     LIMIT 1
                     SQL

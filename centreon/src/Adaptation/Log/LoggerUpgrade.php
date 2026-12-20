@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Adaptation\Log;
 
+use Adaptation\Log\Adapter\MonologAdapter;
 use Adaptation\Log\Enum\LogChannelEnum;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
@@ -42,6 +43,11 @@ final class LoggerUpgrade
         }
 
         return self::$instance;
+    }
+
+    public static function logFile(): string
+    {
+        return MonologAdapter::logFile(LogChannelEnum::UPGRADE);
     }
 
     public function start(string $fromVersion, string $toVersion): void
@@ -76,6 +82,11 @@ final class LoggerUpgrade
     public function info(string $version, string $message): void
     {
         $this->write(LogLevel::INFO, $message, $this->versionContext('upgrade.info', 'info', $version));
+    }
+
+    public function warning(string $version, string $message, ?\Throwable $exception = null): void
+    {
+        $this->write(LogLevel::WARNING, $message, $this->versionContext('upgrade.warning', 'warning', $version, $exception));
     }
 
     public function error(string $version, string $message, ?\Throwable $exception = null): void

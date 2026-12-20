@@ -1,0 +1,74 @@
+# src/App architecture
+
+DDD + CQRS on API Platform, served by the new kernel (`config.new/`) under `/api`.
+Terms: see the PHP glossary.
+Decisions: ADRs whose scope includes `APIP` (files `NNNN-apip-*.md`);
+`Core` and `Legacy` ADRs do not apply here.
+
+## Bounded contexts
+
+One folder per bounded context: `src/App/<BoundedContext>/`. `Shared/` holds technical
+cross-context building blocks only (buses, kernel, DBAL, legacy bridges); never business logic.
+`src/App/Kernel.php` is the legacy kernel: see [`www/ARCHITECTURE.md`](../../www/ARCHITECTURE.md).
+
+Allowed dependencies between contexts: `ruleset` in `deptrac_bc.yaml`.
+
+## Layers
+
+| Layer             | Content                                                                                                               |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `Domain/`         | `Model/` (`Aggregate/` in older contexts), `Event/`, `Factory/`, `Repository/` (interfaces), `Service/`, `Exception/` |
+| `Application/`    | `Command/`, `Query/` (message + handler), `EventHandler/`, `Service/`                                                 |
+| `Infrastructure/` | `ApiPlatform/` (`Resource/`, `State/`), `Dbal/`, `Legacy/`, `Security/`, `Validator/`                                 |
+
+Allowed dependencies between layers: `ruleset` in `deptrac_hexa.yaml`. Legacy code (`Core\`,
+`Centreon\`, …) is reached only from a `Legacy/` folder under `Infrastructure/`, through the classes listed in its
+`skip_violations`. `src/Adaptation` is legacy code too; the `AdaptationLog` layer allowed by
+`deptrac_hexa.yaml` and `deptrac_bc.yaml` is a historical exception.
+
+## Request flow
+
+Write: `Resource/` → processor (`State/`) → `CommandBus` → handler (`Application/Command/`)
+→ aggregate via `Domain/Repository/` → `Infrastructure/Dbal/`. The command bus owns the transaction
+(`DoctrineTransactionMiddleware`, [ADR-0020](../../doc/php/adr/0020-apip-let-the-command-bus-own-the-transaction.md)):
+one command, one DBAL transaction, except a `NonTransactionalCommand` (upgrade commands); writes through legacy PDO connections are outside it.
+Known exception to one aggregate per command ([ADR-0014](../../doc/php/adr/0014-apip-one-aggregate-per-command.md)): `POST /configuration/pollers`
+also creates the Engine and Broker configurations, through `CreatePollerConfigurationsEventHandler`, in the same transaction.
+
+Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastructure/Dbal/`. No query, no `QueryBus`.
+
+`QueryBus` (`Application/Query/`): used by `Upgrade` console commands.
+
+- `Resource/` and `State/` live in `Infrastructure/ApiPlatform/`.
+- Buses: `config.new/packages/messenger.yaml`.
+- Service wiring: `config.new/services/<bounded_context>.php`.
+
+## Guides
+
+- [Permissions](../../doc/php/guide/permissions.md): implementing and checking permissions, from Domain to Infrastructure.
+- [Logging](../../doc/php/guide/logging.md): which logger, channel and level; secrets.
+- [Logging pipeline](../../doc/php/guide/logging-pipeline.md): bus middleware, processors, masking.
+- [Testing](../../doc/php/guide/testing.md): framework, placement, doubles, which test proves what.
+- [Vault](../../doc/php/guide/vault.md): ordering vault writes around the command-bus transaction.
+- [Host custom macros](../../doc/php/guide/host-macros-domain-rules.md): identity, inheritance, overrides and secrets of host macros.
+
+## Tests
+
+| Suite       | Path                                        | Command                                      |
+| ----------- | ------------------------------------------- | -------------------------------------------- |
+| Unit        | `tests/php/App/` except `*/Infrastructure/` | `composer test:new`                          |
+| Integration | `tests/php/App/*/Infrastructure/`           | `composer test:new:integration` (needs a DB) |
+
+Run: [`tests/php/README.md`](../../tests/php/README.md). Write: [testing guide](../../doc/php/guide/testing.md).
+
+## Checks
+
+`composer stan:new`, `composer dep:new`, `composer cs:new`, `composer rector:new`.
+API doc: `doc/API/centreon-api.yaml` is generated from the resources ([how](../../doc/API/README.md)). Selector
+operations stay out of it ([ADR-0011](../../doc/php/adr/0011-apip-keep-selector-endpoints-out-of-api-doc.md)).
+
+## Definition of done
+
+A change is done when the checks above and `composer test:new` pass. When it touches an
+`Infrastructure/` folder, `composer test:new:integration` passes too. When it changes an API operation,
+`centreon-api.yaml` is regenerated.

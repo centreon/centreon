@@ -1,7 +1,8 @@
 
 
 import 'cypress-wait-until';
-import '../../../packages/js-config/cypress/e2e/commands';
+// biome-ignore lint/style/noRestrictedImports: the single legitimate load that registers every command; specs must still import enums from ./enums.
+import '@centreon/e2e-config/cypress/e2e/commands';
 import { refreshButton } from '../features/Resources-status/common';
 import '../features/ACLs/commands';
 import '../features/Api-Token/commands';
@@ -17,9 +18,10 @@ import '../features/Logs/commands';
 import '../features/Notifications/commands';
 import '../features/Commands/commands';
 import '../features/Resources-status/commands';
-import '../features/Platform-upgrade-update/commands';
 import '../features/Additional-connectors/commands';
 import '../features/Macros/commands';
+
+import type { ActionClapi } from '../commons';
 
 
 Cypress.Commands.add('refreshListing', (): Cypress.Chainable => {
@@ -54,7 +56,7 @@ Cypress.Commands.add('loginKeycloak', (jsonName): Cypress.Chainable => {
 Cypress.Commands.add(
   'isInProfileMenu',
   (targetedMenu: string): Cypress.Chainable => {
-    cy.get('header svg[aria-label="Profile"]').click();
+    cy.get('header [aria-label="Profile"]').click();
 
     return cy.get('div[role="tooltip"]').contains(targetedMenu);
   }
@@ -78,6 +80,19 @@ Cypress.Commands.add('removeACL', (): Cypress.Chainable => {
     });
   });
 });
+
+Cypress.Commands.add(
+  'applyAclProfile',
+  (fixturePath: string): Cypress.Chainable => {
+    cy.fixture(fixturePath).then((actions: Array<ActionClapi>) => {
+      actions.forEach((action) => {
+        cy.executeActionViaClapi({ bodyContent: action });
+      });
+    });
+
+    return cy.applyAcl();
+  }
+);
 
 interface Serviceparams {
   name: string;
@@ -136,6 +151,7 @@ interface HtmlElt {
 declare global {
   namespace Cypress {
     interface Chainable {
+      applyAclProfile: (fixturePath: string) => Cypress.Chainable;
       disableListingAutoRefresh: () => Cypress.Chainable;
       isInProfileMenu: (targetedMenu: string) => Cypress.Chainable;
       loginKeycloak: (jsonName: string) => Cypress.Chainable;
