@@ -59,12 +59,11 @@ export interface HostGroupHealth {
 // The colour of a host, as the API sends it.
 export type Severity = 'critical' | 'warning' | 'unknown' | 'pending' | 'ok';
 
-// How strong the hue is, from 1 to 4: 4 is half or more of the services in
-// problem, the host itself down, or no problem.
+// Hue strength, 1 (faintest) to 4 (full); see getHostAppearance.
 export type Intensity = 1 | 2 | 3 | 4;
 
 export interface HostAppearance {
-  // The host counts when down or unreachable and handled; a service, when its
+  // True when the host is down or unreachable and handled, or any service
   // problem is handled.
   hasHandledProblem: boolean;
   intensity: Intensity;

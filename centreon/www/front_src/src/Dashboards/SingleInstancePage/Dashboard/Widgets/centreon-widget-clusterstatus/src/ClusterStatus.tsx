@@ -88,7 +88,9 @@ const ClusterStatus = ({
     return <NoResourcesFound label={labelNoValidHostGroup} />;
   }
 
-  // Only the selected host groups, whatever the response holds.
+  // The public endpoint answers the panel as saved on the server, which its
+  // publisher may have changed since this page loaded: show only the groups
+  // this widget selects.
   const hostGroups = fetchedHostGroups?.filter(({ id }) =>
     hostGroupIds.includes(id)
   );

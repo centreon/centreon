@@ -76,7 +76,7 @@ export const clusterStateDotClasses: Record<ClusterState, string> = {
 export const getSquareSize = (hostCount: number): string =>
   hostCount > 300 ? 'size-5' : 'size-6';
 
-// A plain dot of each hue, for the legends and lists of the tooltip.
+// Plain fill of each hue, for the tooltip's dots and breakdown bar.
 export const severityDotClasses: Record<Severity, string> = {
   critical: 'bg-status-background-error',
   ok: 'bg-status-background-success',

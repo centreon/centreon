@@ -11,8 +11,8 @@ import type {
   SortBy
 } from './models';
 
-// The share of a host's services in problem from which each intensity applies,
-// the strongest first.
+// Minimum share of a host's services counted in its colour for each
+// intensity, strongest first.
 export const intensitySteps: Array<{ from: number; intensity: Intensity }> = [
   { from: 0.5, intensity: 4 },
   { from: 0.25, intensity: 3 },
@@ -47,9 +47,8 @@ export const getIntensity = (share: number): Intensity =>
 const getShare = ({ affectedServices, services }: HostHealth): number =>
   services.total === 0 ? 0 : affectedServices / services.total;
 
-// How a host square looks: the colour comes from the API; the intensity, from
-// the share of the host's services whose problem counts, is full for a host
-// down, ok or pending.
+// Colour from the API; intensity from the share of services counted in the
+// colour, full for a host down, ok or pending.
 export const getHostAppearance = (host: HostHealth): HostAppearance => {
   const { color, isHostDown, services } = host;
 
@@ -76,9 +75,9 @@ interface SortHostsProps {
 const compareNames = (a: HostHealth, b: HostHealth): number =>
   a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id - b.id;
 
-// By name, or the most severe first, as the API ranks them: by colour, a host
-// down before a host whose services are critical, then by the share and the
-// number of services in problem, then by name.
+// By name, or most severe first: the severity order mirrors the API ranking
+// (DbalHostGroupHealthRepository), keep them in step; ties fall back to a
+// natural name order.
 export const sortHosts = ({
   hosts,
   sortBy
