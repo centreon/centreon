@@ -373,8 +373,20 @@ describe('Cluster status widget', () => {
       const background = (name: string): string =>
         getComputedStyle(getSquare(linux, name)).backgroundColor;
 
+      // web-01 down: the full critical hue; db-01, 1 service of 40: the faintest
+      expect(getSquare(linux, 'web-01')).toHaveClass(
+        'bg-status-background-error',
+        'border-status-background-error'
+      );
+      expect(getSquare(linux, 'db-01')).toHaveClass(
+        'bg-status-background-error/40',
+        'border-status-background-error'
+      );
+      expect(getSquare(linux, 'web-02')).toHaveClass(
+        'bg-status-background-success'
+      );
+      // and the classes do paint
       expect(background('web-01')).not.toBe('rgba(0, 0, 0, 0)');
-      expect(background('db-01')).not.toBe('rgba(0, 0, 0, 0)');
       expect(background('db-01')).not.toBe(background('web-01'));
       expect(background('web-02')).not.toBe(background('web-01'));
     });
@@ -594,6 +606,65 @@ describe('Cluster status widget', () => {
           : host
       )
     };
+
+    it('recovers from a failed refresh with the new data', async () => {
+      respondInTurn([
+        { body: healthResponse() },
+        { body: failure, status: 500 },
+        { body: healthResponse([emptyGroup, refreshedLinux]) }
+      ]);
+      const { update } = initialize({ isMocked: false });
+
+      await findCluster('Linux');
+      update({ refreshCount: 1 });
+      expect(await screen.findByRole('alert')).toBeVisible();
+
+      update({ refreshCount: 2 });
+
+      await waitFor(() => {
+        expect(
+          getSquare(screen.getByRole('region', { name: 'Linux' }), 'db-01')
+            .parentElement
+        ).toHaveAttribute('data-severity', 'warning');
+      });
+      const linux = await findCluster('Linux');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(linux.parentElement).toHaveAttribute('data-stale', 'false');
+      expect(linux.parentElement).not.toHaveClass('opacity-60');
+    });
+
+    it('hides how many host groups are not available while the data is stale', async () => {
+      respondInTurn([
+        { body: healthResponse([linuxGroup]) },
+        { body: failure, status: 500 }
+      ]);
+      const { update } = initialize({
+        isMocked: false,
+        resources: selectedHostGroups([
+          { id: 3, name: 'Linux' },
+          { id: 9, name: 'Hidden group' }
+        ])
+      });
+
+      expect(
+        await screen.findByText(
+          'Host groups no longer existing or not available to you: 1'
+        )
+      ).toBeVisible();
+
+      update({
+        refreshCount: 1,
+        resources: selectedHostGroups([
+          { id: 3, name: 'Linux' },
+          { id: 9, name: 'Hidden group' }
+        ])
+      });
+
+      expect(await screen.findByRole('alert')).toBeVisible();
+      expect(
+        screen.queryByText(/not available to you/)
+      ).not.toBeInTheDocument();
+    });
 
     it('repaints a square whose host changed on a refetch', async () => {
       respondInTurn([
