@@ -37,6 +37,6 @@ enum SessionActionRefusalEnum: string
     /** The user does not log in through LDAP: there is nothing to read again from a directory. */
     case NotAnLdapUser = 'not_an_ldap_user';
 
-    /** LDAP authentication is disabled: nobody logs in through a directory. */
+    /** LDAP authentication is disabled: nobody logs in through a directory, so the voter refuses every user. */
     case LdapAuthenticationDisabled = 'ldap_authentication_disabled';
 }

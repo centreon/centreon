@@ -105,8 +105,9 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
 
         $this->requestAs($adminSession, 'POST', $this->ldapSynchronizationUrl($ldapId));
 
-        self::assertResponseStatusCodeSame(409);
-        self::assertJsonContains(['message' => 'LDAP authentication is disabled']);
+        // as the listing tells it: the voter refuses the action on every user
+        self::assertResponseStatusCodeSame(403);
+        self::assertJsonContains(['message' => 'You are not allowed to request an LDAP synchronization of this user']);
         self::assertSame('0', $this->requiredSync($ldapId));
         self::assertSame(1, $this->sessionCount($ldapId));
         // nothing was done: the audit log tells nothing

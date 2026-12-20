@@ -26,6 +26,7 @@ namespace App\Security\Infrastructure\Security;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\Permission;
 use App\Security\Domain\Model\Session\SessionUser;
+use App\Security\Domain\Repository\LdapSettingsRepository;
 use App\Security\Domain\Security\SessionActionEnum;
 use App\Security\Domain\Security\SessionActionRefusalEnum;
 use App\Security\Domain\Security\SessionPermissionEnum;
@@ -42,7 +43,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  *   end the very session the request comes from;
  * - acting on a Centreon or a Cloud administrator, to anybody but a Centreon administrator: a menu right must not
  *   let its holder log out the administrators who granted it;
- * - requesting the LDAP synchronization of a user who does not log in through LDAP.
+ * - requesting the LDAP synchronization of a user who does not log in through LDAP, or of anybody while LDAP
+ *   authentication is disabled.
  *
  * @extends Voter<value-of<SessionActionEnum>, ?SessionUser>
  */
@@ -53,6 +55,7 @@ final class SessionActionVoter extends Voter
 
     public function __construct(
         private readonly WebSessionRequest $webSessionRequest,
+        private readonly LdapSettingsRepository $ldapSettings,
     ) {
     }
 
@@ -116,6 +119,11 @@ final class SessionActionVoter extends Voter
 
         if ($action === SessionActionEnum::RequestLdapSynchronization && ! $subject->isLdap) {
             return SessionActionRefusalEnum::NotAnLdapUser;
+        }
+
+        // without LDAP authentication, nobody logs in through a directory: there is nothing to synchronize
+        if ($action === SessionActionEnum::RequestLdapSynchronization && ! $this->ldapSettings->isAuthenticationEnabled()) {
+            return SessionActionRefusalEnum::LdapAuthenticationDisabled;
         }
 
         return null;

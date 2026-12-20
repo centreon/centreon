@@ -43,6 +43,7 @@ use Symfony\Component\Security\Core\Authentication\Token\NullToken;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
+use Tests\App\Security\Infrastructure\Double\FakeLdapSettingsRepository;
 use Tests\App\Security\Infrastructure\Double\SessionFixtures;
 
 final class SessionActionVoterTest extends TestCase
@@ -174,6 +175,13 @@ final class SessionActionVoterTest extends TestCase
             SessionFixtures::user(2, isLdap: false),
             SessionActionRefusalEnum::NotAnLdapUser,
         ];
+
+        yield 'an administrator who does not log in through LDAP, to a user with the page in read-write mode' => [
+            'editor',
+            SessionActionEnum::RequestLdapSynchronization,
+            SessionFixtures::user(2, isLdap: false, isAdmin: true),
+            SessionActionRefusalEnum::AdministratorSessions,
+        ];
     }
 
     #[DataProvider('provideRefusals')]
@@ -195,6 +203,51 @@ final class SessionActionVoterTest extends TestCase
         self::assertSame(VoterInterface::ACCESS_DENIED, $result);
         self::assertSame($refusal, $vote->extraData[SessionActionVoter::REFUSAL] ?? null);
         self::assertNotEmpty($vote->reasons);
+    }
+
+    public function testItDeniesEveryLdapSynchronizationWhileLdapAuthenticationIsDisabled(): void
+    {
+        $vote = new Vote();
+        $token = new UsernamePasswordToken(new CredentialUser($this->administrator()), 'api');
+
+        $result = $this->voter([], isLdapAuthenticationEnabled: false)
+            ->vote($token, $this->user(2), [SessionActionEnum::RequestLdapSynchronization->value], $vote);
+
+        self::assertSame(VoterInterface::ACCESS_DENIED, $result);
+        self::assertSame(SessionActionRefusalEnum::LdapAuthenticationDisabled, $vote->extraData[SessionActionVoter::REFUSAL] ?? null);
+        self::assertNotEmpty($vote->reasons);
+        // the logout does not depend on it
+        self::assertSame(
+            VoterInterface::ACCESS_GRANTED,
+            $this->voter([], isLdapAuthenticationEnabled: false)->vote($token, $this->user(2), [SessionActionEnum::CloseUserSessions->value]),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{SessionUser, SessionActionRefusalEnum}>
+     */
+    public static function provideRefusalsBeforeTheLdapSettings(): iterable
+    {
+        yield 'their own sessions' => [SessionFixtures::user(1, isLdap: true), SessionActionRefusalEnum::OwnSessions];
+
+        yield 'a user who does not log in through LDAP' => [SessionFixtures::user(2, isLdap: false), SessionActionRefusalEnum::NotAnLdapUser];
+    }
+
+    #[DataProvider('provideRefusalsBeforeTheLdapSettings')]
+    public function testItTellsTheRefusalOfTheUserBeforeTheDisabledLdapAuthentication(
+        SessionUser $subject,
+        SessionActionRefusalEnum $refusal,
+    ): void {
+        $vote = new Vote();
+
+        $this->voter([], isLdapAuthenticationEnabled: false)->vote(
+            new UsernamePasswordToken(new CredentialUser($this->administrator()), 'api'),
+            $subject,
+            [SessionActionEnum::RequestLdapSynchronization->value],
+            $vote,
+        );
+
+        self::assertSame($refusal, $vote->extraData[SessionActionVoter::REFUSAL] ?? null);
     }
 
     public function testItTellsNoReasonOfTheUserWhenTheViewerMayNotActAtAll(): void
@@ -241,12 +294,15 @@ final class SessionActionVoterTest extends TestCase
     /**
      * @param array<string, string> $server
      */
-    private function voter(array $server): SessionActionVoter
+    private function voter(array $server, bool $isLdapAuthenticationEnabled = true): SessionActionVoter
     {
         $requestStack = new RequestStack();
         $requestStack->push(Request::create('/api/administration/sessions/users/2', Request::METHOD_DELETE, server: $server));
 
-        return new SessionActionVoter(new WebSessionRequest($requestStack));
+        return new SessionActionVoter(
+            new WebSessionRequest($requestStack),
+            new FakeLdapSettingsRepository($isLdapAuthenticationEnabled),
+        );
     }
 
     private function editor(): Credential

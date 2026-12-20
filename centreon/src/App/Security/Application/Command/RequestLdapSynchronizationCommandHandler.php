@@ -59,7 +59,7 @@ final readonly class RequestLdapSynchronizationCommandHandler
      */
     public function __invoke(RequestLdapSynchronizationCommand $command): int
     {
-        // without LDAP authentication, nobody logs in through the directory: there is nothing to synchronize
+        // SessionActionVoter refuses it first; checked again here, as LDAP authentication may be disabled in between
         if (! $this->ldapSettings->isAuthenticationEnabled()) {
             throw new LdapAuthenticationDisabledException($command->userId);
         }

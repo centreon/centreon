@@ -27,7 +27,6 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\Security\Domain\Model\Session\SessionUser;
 use App\Security\Domain\Model\Session\UserSession;
-use App\Security\Domain\Repository\LdapSettingsRepository;
 use App\Security\Domain\Repository\UserSessionRepository;
 use App\Security\Domain\Security\SessionActionEnum;
 use App\Security\Domain\Security\SessionActionRefusalEnum;
@@ -51,7 +50,6 @@ final readonly class ListSessionsProvider implements ProviderInterface
      */
     public function __construct(
         private UserSessionRepository $repository,
-        private LdapSettingsRepository $ldapSettings,
         private Security $security,
         #[Autowire(service: SessionResourceTransformer::class)]
         private TransformerInterface $transformer,
@@ -65,8 +63,6 @@ final readonly class ListSessionsProvider implements ProviderInterface
     {
         $mayLogOut = $this->security->isGranted(SessionActionEnum::CloseUserSessions->value);
         $mayRequestLdapSynchronization = $this->security->isGranted(SessionActionEnum::RequestLdapSynchronization->value);
-        // read once: while it is disabled, the request endpoint refuses every user
-        $isLdapAuthenticationEnabled = $mayRequestLdapSynchronization && $this->ldapSettings->isAuthenticationEnabled();
         // withheld, not hidden by the page: sent as null
         $withConnectionDetails = $this->security->isGranted(SessionPermissionEnum::CanReadConnectionDetails->value);
 
@@ -78,7 +74,7 @@ final readonly class ListSessionsProvider implements ProviderInterface
                 'withLdap' => $mayRequestLdapSynchronization,
                 'actions' => $mayLogOut || $mayRequestLdapSynchronization ? [
                     'logOut' => $this->decide(SessionActionEnum::CloseUserSessions, $session->user),
-                    'requestLdapSynchronization' => $this->decideLdapSynchronization($session->user, $isLdapAuthenticationEnabled),
+                    'requestLdapSynchronization' => $this->decide(SessionActionEnum::RequestLdapSynchronization, $session->user),
                 ] : null,
             ]),
             $this->repository->findAll()->toArray(),
@@ -102,17 +98,5 @@ final readonly class ListSessionsProvider implements ProviderInterface
             'isGranted' => $decision->isGranted,
             'refusal' => ! $decision->isGranted && $refusal instanceof SessionActionRefusalEnum ? $refusal : null,
         ];
-    }
-
-    /**
-     * @return SessionActionDecisionTypeAlias
-     */
-    private function decideLdapSynchronization(SessionUser $user, bool $isLdapAuthenticationEnabled): array
-    {
-        $decision = $this->decide(SessionActionEnum::RequestLdapSynchronization, $user);
-
-        return $decision['isGranted'] && ! $isLdapAuthenticationEnabled
-            ? ['isGranted' => false, 'refusal' => SessionActionRefusalEnum::LdapAuthenticationDisabled]
-            : $decision;
     }
 }
