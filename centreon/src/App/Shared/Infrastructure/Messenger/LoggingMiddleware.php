@@ -131,7 +131,7 @@ final readonly class LoggingMiddleware implements MiddlewareInterface
     {
         // the first class matching decides, as API Platform reads the map
         foreach ($this->exceptionToStatus as $class => $status) {
-            if (is_a($exception, $class)) {
+            if ($exception instanceof $class) {
                 return $status >= 400 && $status < 500;
             }
         }

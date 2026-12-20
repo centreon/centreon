@@ -33,8 +33,8 @@ use App\Security\Infrastructure\ApiPlatform\State\Session\SessionActionAudit;
 use App\Shared\Application\Command\CommandBus;
 use Doctrine\DBAL\Connection;
 use Monolog\Level;
-use Symfony\Bundle\SecurityBundle\Security;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Bundle\SecurityBundle\Security;
 use Tests\App\Security\Infrastructure\ApiPlatform\SessionsApiTestTrait;
 use Tests\App\Shared\ApiTestCase;
 use Tests\App\Shared\Double\CommandBusSpy;
@@ -249,15 +249,15 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         self::assertIsArray($members);
+        /** @var list<array{user: array{id: int, is_admin: bool, is_cloud_admin: bool}, actions: array<string, mixed>}> $members */
         $cloudAdminRows = array_values(array_filter(
             $members,
-            static fn (mixed $member): bool => \is_array($member) && ($member['user']['id'] ?? null) === $cloudAdminId,
+            static fn (array $member): bool => $member['user']['id'] === $cloudAdminId,
         ));
         self::assertCount(1, $cloudAdminRows);
         [$cloudAdminRow] = $cloudAdminRows;
-        self::assertIsArray($cloudAdminRow);
-        self::assertSame(['is_admin' => false, 'is_cloud_admin' => true], array_intersect_key($cloudAdminRow['user'], ['is_admin' => true, 'is_cloud_admin' => true]));
-        self::assertIsArray($cloudAdminRow['actions']);
+        self::assertFalse($cloudAdminRow['user']['is_admin']);
+        self::assertTrue($cloudAdminRow['user']['is_cloud_admin']);
         self::assertFalse($cloudAdminRow['actions']['log_out']);
         self::assertSame('administrator_sessions', $cloudAdminRow['actions']['log_out_refusal']);
 
@@ -473,7 +473,7 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
         $exceptionToStatus = self::getContainer()->getParameter('api_platform.exception_to_status');
         self::assertIsArray($exceptionToStatus);
         foreach ($exceptionToStatus as $class => $status) {
-            if (\is_string($class) && is_a($exception, $class) && \is_int($status)) {
+            if (\is_string($class) && $exception instanceof $class && \is_int($status)) {
                 return $status;
             }
         }

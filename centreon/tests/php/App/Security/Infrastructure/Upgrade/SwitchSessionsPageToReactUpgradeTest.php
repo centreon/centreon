@@ -343,10 +343,15 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
         $tokens = $this->tryBlockTokens($script ?? (string) file_get_contents(self::UPGRADE_SCRIPT));
         $calls = [];
         foreach ($tokens as $index => $token) {
-            if (! $token->is(\T_VARIABLE) || $token->text !== '$' . $closure || ($tokens[$index + 1]->text ?? null) !== '(') {
+            if (! $token->is(\T_VARIABLE)) {
                 continue;
             }
-
+            if ($token->text !== '$' . $closure) {
+                continue;
+            }
+            if (($tokens[$index + 1]->text ?? null) !== '(') {
+                continue;
+            }
             $arguments = [];
             for ($next = $index + 2; ($tokens[$next]->text ?? ')') !== ')'; $next++) {
                 $argument = $tokens[$next];
@@ -393,7 +398,7 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
                 return $this->blockAfter($tokens, $index + 1);
             }
 
-            if (self::opensABlock($token)) {
+            if ($this->opensABlock($token)) {
                 $depth++;
             } elseif ($token->text === '}') {
                 $depth--;
@@ -414,7 +419,7 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
         $depth = 0;
         for ($index = $opening + 1; isset($tokens[$index]); $index++) {
             $token = $tokens[$index];
-            if (self::opensABlock($token)) {
+            if ($this->opensABlock($token)) {
                 $depth++;
             } elseif ($token->text === '}') {
                 if ($depth === 0) {
@@ -428,7 +433,7 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
         self::fail('the try block of the upgrade script is not closed');
     }
 
-    private static function opensABlock(\PhpToken $token): bool
+    private function opensABlock(\PhpToken $token): bool
     {
         return $token->text === '{' || $token->is([\T_CURLY_OPEN, \T_DOLLAR_OPEN_CURLY_BRACES]);
     }

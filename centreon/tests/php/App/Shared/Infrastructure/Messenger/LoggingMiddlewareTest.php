@@ -66,7 +66,7 @@ final class LoggingMiddlewareTest extends TestCase
             $this->logger,
             new LogPayloadNormalizer(new CamelCaseToSnakeCaseNameConverter()),
             new PayloadSanitizer(),
-            self::exceptionToStatus(),
+            $this->exceptionToStatus(),
         );
     }
 
@@ -508,7 +508,7 @@ final class LoggingMiddlewareTest extends TestCase
             $this->logger,
             new LogPayloadNormalizer($throwingConverter),
             new PayloadSanitizer(),
-            self::exceptionToStatus(),
+            $this->exceptionToStatus(),
         );
         $message = new class () {
             public string $field = 'value';
@@ -527,10 +527,11 @@ final class LoggingMiddlewareTest extends TestCase
      *
      * @return array<class-string, int>
      */
-    private static function exceptionToStatus(): array
+    private function exceptionToStatus(): array
     {
         $config = Yaml::parseFile(__DIR__ . '/../../../../../../config.new/packages/api_platform.yaml', Yaml::PARSE_CONSTANT);
         self::assertIsArray($config);
+        self::assertIsArray($config['api_platform'] ?? null);
         $exceptionToStatus = $config['api_platform']['exception_to_status'] ?? null;
         self::assertIsArray($exceptionToStatus);
 
