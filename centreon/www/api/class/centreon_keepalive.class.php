@@ -76,7 +76,7 @@ class CentreonKeepalive extends CentreonWebService
         );
         if ($page === false) {
             $logger->warning('Keep-alive: the page sent is no topology page, the page last recorded is kept', [
-                // encoded, so a line break sent cannot forge a log line
+                // JSON encoded and cut short: the value stays on one short log line
                 'page' => mb_substr((string) json_encode($arguments['page']), 0, 64),
             ]);
 

@@ -69,7 +69,7 @@ final class CentreonKeepaliveTest extends TestCase
 
         yield 'a list' => [['504'], '["504"]'];
 
-        yield 'a line break' => ["504\nforged", '"504\nforged"'];
+        yield 'two lines' => ["504\nnext", '"504\nnext"'];
     }
 
     #[DataProvider('provideInvalidPages')]
