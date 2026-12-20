@@ -38,19 +38,30 @@ trait InsertsRealTimeResources
     private Connection $configurationConnection;
 
     /**
-     * A poller as the broker records it, running and alive now unless told otherwise.
+     * A poller as the broker records it, running, not deleted and alive now unless told otherwise.
+     *
+     * @param ?int $silentForSeconds null for a poller never heard from (no last_alive)
      */
-    private function insertPoller(bool $running = true, int $silentForSeconds = 0): int
+    private function insertPoller(bool $running = true, ?int $silentForSeconds = 0, bool $deleted = false): int
     {
         $pollerId = random_int(100_000_000, 2_000_000_000);
         $this->realTimeConnection->insert('instances', [
             'instance_id' => $pollerId,
             'name' => "poller-{$pollerId}",
             'running' => $running ? 1 : 0,
-            'last_alive' => time() - $silentForSeconds,
+            'last_alive' => $silentForSeconds === null ? null : $this->realTimeNow() - $silentForSeconds,
+            'deleted' => $deleted ? 1 : 0,
         ]);
 
         return $pollerId;
+    }
+
+    /**
+     * The current time of the code under test, as a timestamp: a test that fixes the clock overrides it.
+     */
+    private function realTimeNow(): int
+    {
+        return time();
     }
 
     /**

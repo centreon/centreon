@@ -40,6 +40,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -71,11 +72,6 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
     private const SERVICE_RESOURCE_TYPE = 0;
 
     /**
-     * A poller silent for this many seconds counts as not running, as the poller status of the header shows it.
-     */
-    private const POLLER_ALIVE_TIMEOUT = 600;
-
-    /**
      * @param TransformerInterface<HostGroupHealthSourceTypeAlias, HostGroupHealth> $groupTransformer
      * @param TransformerInterface<ServiceProblemRowTypeAlias, ServiceProblem> $problemTransformer
      */
@@ -89,6 +85,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
         private TransformerInterface $groupTransformer,
         #[Autowire(service: ServiceProblemTransformer::class)]
         private TransformerInterface $problemTransformer,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -227,7 +224,12 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
         $counts = ['service_count', 'ok_count', 'pending_count', 'warning_unhandled', 'warning_handled', 'critical_unhandled',
             'critical_handled', 'unknown_unhandled', 'unknown_handled'];
         $aggregated = $this->realTimeConnection->createQueryBuilder();
-        $aliveTimeout = $qb->createNamedParameter(self::POLLER_ALIVE_TIMEOUT, ParameterType::INTEGER);
+        // alive when heard from less than the timeout ago: a poller silent for exactly the timeout is stopped
+        $aliveSince = $qb->createNamedParameter(
+            $this->clock->now()->getTimestamp() - HostHealth::POLLER_ALIVE_TIMEOUT,
+            ParameterType::INTEGER,
+            ':aliveSince',
+        );
         $aggregated->select(
             't.id AS host_group_id',
             'h.id AS host_id',
@@ -235,7 +237,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
             'h.status',
             'h.acknowledged',
             'h.in_downtime',
-            "CASE WHEN i.running = 1 AND i.deleted = 0 AND i.last_alive >= UNIX_TIMESTAMP() - {$aliveTimeout} THEN 1 ELSE 0 END AS poller_running",
+            "CASE WHEN i.running = 1 AND i.deleted = 0 AND i.last_alive > {$aliveSince} THEN 1 ELSE 0 END AS poller_running",
             ...array_map(static fn (string $count): string => "COALESCE(sc.{$count}, 0) AS {$count}", $counts),
         )
             ->from('tags', 't')

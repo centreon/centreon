@@ -38,6 +38,12 @@ final readonly class HostHealth
     public const MAX_LISTED_PROBLEMS = 5;
 
     /**
+     * A poller silent for this many seconds or more counts as not running, as the poller status of the header shows
+     * it.
+     */
+    public const POLLER_ALIVE_TIMEOUT = 600;
+
+    /**
      * @param Collection<ServiceProblem> $problems
      * @param bool $isPollerRunning false when its poller is stopped or silent: its statuses may be out of date
      */

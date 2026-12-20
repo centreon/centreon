@@ -45,6 +45,7 @@ use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Domain\Collection;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\MockClock;
 use Tests\App\Monitoring\Infrastructure\InsertsRealTimeResources;
 use Tests\App\Security\Infrastructure\Double\FakeResourceAccessRepository;
 use Tests\App\Security\Infrastructure\Double\TestActingUsers;
@@ -61,8 +62,11 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
 
     private int $pollerId;
 
+    private MockClock $clock;
+
     protected function setUp(): void
     {
+        $this->clock = new MockClock(new \DateTimeImmutable('2026-12-20T10:00:00+00:00'));
         /** @var Connection $connection */
         $connection = self::getContainer()->get('doctrine.dbal.default_connection');
         $this->configurationConnection = $connection;
@@ -79,6 +83,7 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
             new AccessScopeResolver($this->resourceAccess),
             new HostGroupHealthTransformer(new HostHealthTransformer()),
             new ServiceProblemTransformer(),
+            $this->clock,
         );
 
         $this->pollerId = $this->insertPoller();
@@ -634,6 +639,25 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
     }
 
     /**
+     * The header's poller indicator says stopped from the timeout on: the boundary is the same here.
+     */
+    public function testAPollerIsAliveForLessThanTheTimeoutSinceItWasLastHeardFrom(): void
+    {
+        $justAliveId = $this->insertHost('a-just-alive', $this->insertPoller(silentForSeconds: HostHealth::POLLER_ALIVE_TIMEOUT - 1));
+        $timedOutId = $this->insertHost('b-timed-out', $this->insertPoller(silentForSeconds: HostHealth::POLLER_ALIVE_TIMEOUT));
+        $neverHeardId = $this->insertHost('c-never-heard', $this->insertPoller(silentForSeconds: null));
+        $groupId = $this->insertHostGroup('Linux', $justAliveId, $timedOutId, $neverHeardId);
+
+        $group = $this->find(TestActingUsers::unrestricted(), [$groupId])[0];
+
+        self::assertSame(
+            [['a-just-alive', true], ['b-timed-out', false], ['c-never-heard', false]],
+            array_map(static fn (HostHealth $host): array => [$host->name, $host->isPollerRunning], $this->hosts($group)),
+        );
+        self::assertSame(2, $group->hostsOnStoppedPoller);
+    }
+
+    /**
      * A host of each colour, two critical ones (unreachable, and with an acknowledged critical service), named in
      * alphabetical order from the healthiest when handled problems count.
      */
@@ -699,6 +723,14 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
             static fn (HostHealth $host): array => [$host->name, $host->color, $host->isHostDown, $host->affectedServices],
             $this->hosts($group),
         );
+    }
+
+    /**
+     * The time of the fixed clock: the pollers' last_alive is written against it.
+     */
+    private function realTimeNow(): int
+    {
+        return $this->clock->now()->getTimestamp();
     }
 
     /**

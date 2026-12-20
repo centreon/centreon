@@ -28,6 +28,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\NotExposed;
 use ApiPlatform\OpenApi\Model;
+use App\Monitoring\Domain\Model\HostGroupHealth\HostHealth;
 use App\Monitoring\Domain\Repository\Criteria\HostGroupHealthCriteria;
 use App\Monitoring\Domain\Security\HostGroupHealthPermissionEnum;
 use App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\ListHostGroupHealthProvider;
@@ -52,7 +53,8 @@ use App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\ListHostGrou
                     . 'services that count in the colour, then by name. Only the hosts and services the user may see '
                     . 'are listed and counted. A requested host group the user may not see, or that does not exist, '
                     . 'is left out; a host group without host has none. A host whose poller is stopped, or silent for '
-                    . '10 minutes, keeps its last colour; "is_poller_running" tells it apart.',
+                    . HostHealth::POLLER_ALIVE_TIMEOUT . ' seconds or more, keeps its last colour; "is_poller_running" '
+                    . 'tells it apart.',
                 parameters: [
                     new Model\Parameter(
                         name: 'host_group_id[]',
