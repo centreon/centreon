@@ -23,9 +23,6 @@ declare(strict_types=1);
 
 namespace Tests\www\class;
 
-use Adaptation\Database\Connection\Collection\QueryParameters;
-use Adaptation\Database\Connection\ValueObject\QueryParameter;
-use CentreonDB;
 use CentreonSession;
 use PHPUnit\Framework\TestCase;
 use Tests\www\class\Double\FakeSessionDatabase;
@@ -36,13 +33,13 @@ final class CentreonSessionTest extends TestCase
 {
     public function testItRecordsTheLastContactAndThePageOfAReactPage(): void
     {
-        $db = $this->recordingDatabase();
+        $db = new FakeSessionDatabase();
         $before = time();
 
         CentreonSession::recordActivity($db, 'abc', '192.0.2.1', 50120);
 
-        self::assertCount(1, $db->statements);
-        [$query, $parameters] = $db->statements[0];
+        self::assertCount(1, $db->writes);
+        ['query' => $query, 'parameters' => $parameters] = $db->writes[0];
         self::assertSame(
             'UPDATE `session` SET `last_reload` = :lastReload, `ip_address` = :ipAddress, `current_page` = :currentPage'
             . ' WHERE `session_id` = :sessionId',
@@ -56,18 +53,22 @@ final class CentreonSessionTest extends TestCase
 
     public function testItKeepsThePageWhenNoneIsGiven(): void
     {
-        $db = $this->recordingDatabase();
+        $db = new FakeSessionDatabase();
 
         CentreonSession::recordActivity($db, 'abc', '192.0.2.1');
 
-        [$query, $parameters] = $db->statements[0];
-        self::assertStringNotContainsString('current_page', $query);
+        ['query' => $query, 'parameters' => $parameters] = $db->writes[0];
+        self::assertSame(
+            'UPDATE `session` SET `last_reload` = :lastReload, `ip_address` = :ipAddress WHERE `session_id` = :sessionId',
+            $query,
+        );
         self::assertArrayNotHasKey('currentPage', $parameters);
         self::assertSame('192.0.2.1', $parameters['ipAddress']);
     }
 
     /**
-     * What updateSession() runs once the PHP session started, which PHPUnit forbids once it wrote to the output.
+     * Runs keepAlive(), the part of updateSession() after session_start(), which PHPUnit forbids once it has written
+     * output.
      */
     public function testKeepAliveRecordsTheActivityAndThePageOfAKnownSession(): void
     {
@@ -82,6 +83,26 @@ final class CentreonSessionTest extends TestCase
         self::assertNotNull($db->sessions['known-session']['last_reload']);
     }
 
+    public function testKeepAliveExtendsTheTokenByTheSessionExpiration(): void
+    {
+        $db = new FakeSessionDatabase();
+        $db->addSession('known-session', currentPage: 504);
+        $before = time();
+
+        self::assertTrue(CentreonSession::keepAlive($db, 'known-session'));
+
+        self::assertCount(2, $db->writes);
+        ['query' => $query, 'parameters' => $parameters] = $db->writes[1];
+        self::assertSame(
+            'UPDATE `security_token` SET `expiration_date` = :expirationDate WHERE `token` = :sessionId',
+            $query,
+        );
+        self::assertSame('known-session', $parameters['sessionId']);
+        // the fake database sets the session expiration to 120 minutes
+        self::assertGreaterThanOrEqual($before + 120 * 60, $parameters['expirationDate']);
+        self::assertLessThanOrEqual(time() + 120 * 60, $parameters['expirationDate']);
+    }
+
     public function testKeepAliveWritesNothingForAnUnknownSession(): void
     {
         $db = new FakeSessionDatabase();
@@ -92,32 +113,5 @@ final class CentreonSessionTest extends TestCase
 
         self::assertSame([], $db->writes);
         self::assertSame(['last_reload' => null, 'ip_address' => null, 'current_page' => 504], $db->sessions['another-session']);
-    }
-
-    /**
-     * @return CentreonDB&object{statements: list<array{string, array<string, mixed>}>}
-     */
-    private function recordingDatabase(): CentreonDB
-    {
-        return new class () extends CentreonDB {
-            /** @var list<array{string, array<string, mixed>}> */
-            public array $statements = [];
-
-            public function __construct()
-            {
-            }
-
-            public function executeStatement(string $query, ?QueryParameters $queryParameters = null): int
-            {
-                $parameters = [];
-                /** @var QueryParameter $queryParameter */
-                foreach ($queryParameters ?? [] as $queryParameter) {
-                    $parameters[$queryParameter->getName()] = $queryParameter->getValue();
-                }
-                $this->statements[] = [$query, $parameters];
-
-                return 1;
-            }
-        };
     }
 }

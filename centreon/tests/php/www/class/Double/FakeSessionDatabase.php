@@ -25,19 +25,24 @@ namespace Tests\www\class\Double;
 
 use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
+use Adaptation\Database\ExpressionBuilder\Adapter\Dbal\DbalExpressionBuilderAdapter;
+use Adaptation\Database\ExpressionBuilder\ExpressionBuilderInterface;
+use Adaptation\Database\QueryBuilder\QueryBuilderInterface;
 use CentreonDB;
-use CentreonDBStatement;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Query\Expression\ExpressionBuilder;
+use Tests\CentreonLegacy\Core\Module\Double\OfflineQueryBuilder;
 
 /**
  * The `session` rows of a configuration database, and the queries the keep-alive sends it: it checks the session,
- * records the browser's activity on its row, then extends its token.
+ * records the browser's activity on its row, then extends its token. The builders run offline: no server is reached.
  */
 final class FakeSessionDatabase extends CentreonDB
 {
     /** @var array<string, array{last_reload: ?int, ip_address: ?string, current_page: ?int}> by session id */
     public array $sessions = [];
 
-    /** @var list<string> the queries that write, in the order they ran */
+    /** @var list<array{query: string, parameters: array<string, mixed>}> the queries that write, in the order they ran */
     public array $writes = [];
 
     public function __construct()
@@ -49,14 +54,39 @@ final class FakeSessionDatabase extends CentreonDB
         $this->sessions[$sessionId] = ['last_reload' => null, 'ip_address' => null, 'current_page' => $currentPage];
     }
 
-    public function executeStatement(string $query, ?QueryParameters $queryParameters = null): int
+    public function createQueryBuilder(): QueryBuilderInterface
     {
-        $this->writes[] = $query;
-        $parameters = [];
-        /** @var QueryParameter $queryParameter */
-        foreach ($queryParameters ?? [] as $queryParameter) {
-            $parameters[$queryParameter->getName()] = $queryParameter->getValue();
+        return OfflineQueryBuilder::create();
+    }
+
+    public function createExpressionBuilder(): ExpressionBuilderInterface
+    {
+        return new DbalExpressionBuilderAdapter(
+            new ExpressionBuilder(DriverManager::getConnection(['driver' => 'pdo_mysql', 'serverVersion' => '8.4.0']))
+        );
+    }
+
+    /**
+     * Reads a session id, or the session expiration option.
+     */
+    public function fetchOne(string $query, ?QueryParameters $queryParameters = null): mixed
+    {
+        $parameters = self::values($queryParameters);
+        if (($parameters['optionKey'] ?? null) === 'session_expire') {
+            return '120';
         }
+
+        $sessionId = $parameters['sessionId'] ?? null;
+
+        return str_contains($query, 'FROM `session`') && is_string($sessionId) && isset($this->sessions[$sessionId])
+            ? $sessionId
+            : false;
+    }
+
+    public function update(string $query, ?QueryParameters $queryParameters = null): int
+    {
+        $parameters = self::values($queryParameters);
+        $this->writes[] = ['query' => $query, 'parameters' => $parameters];
 
         $sessionId = $parameters['sessionId'] ?? null;
         if (! str_starts_with($query, 'UPDATE `session` SET') || ! is_string($sessionId) || ! isset($this->sessions[$sessionId])) {
@@ -72,32 +102,17 @@ final class FakeSessionDatabase extends CentreonDB
         return 1;
     }
 
-    public function prepare(string $query, array $options = []): \PDOStatement|false
-    {
-        return new FakeStatement(function (array $bound) use ($query): array {
-            if (str_starts_with($query, 'SELECT `session_id` FROM session')) {
-                $sessionId = $bound[':session_id'] ?? null;
-
-                return is_string($sessionId) && isset($this->sessions[$sessionId]) ? [['session_id' => $sessionId]] : [];
-            }
-
-            $this->writes[] = $query;
-
-            return [];
-        });
-    }
-
     /**
-     * Only the session expiration option is read.
-     *
-     * @param mixed $queryString
-     * @param null|mixed $parameters
+     * @return array<string, mixed> each value by its parameter name
      */
-    public function query($queryString, $parameters = null, ...$parametersArgs): CentreonDBStatement|false
+    private static function values(?QueryParameters $queryParameters): array
     {
-        $statement = new FakeStatement(static fn (): array => [['value' => '120']]);
-        $statement->execute();
+        $values = [];
+        /** @var QueryParameter $queryParameter */
+        foreach ($queryParameters ?? [] as $queryParameter) {
+            $values[$queryParameter->getName()] = $queryParameter->getValue();
+        }
 
-        return $statement;
+        return $values;
     }
 }

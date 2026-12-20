@@ -96,7 +96,7 @@ final class CentreonKeepaliveTest extends TestCase
         self::assertGreaterThanOrEqual($before, $db->sessions[self::SESSION_ID]['last_reload']);
         // the session token is extended too
         self::assertCount(2, $db->writes);
-        self::assertStringContainsString('UPDATE `security_token`', $db->writes[1]);
+        self::assertStringContainsString('UPDATE `security_token`', $db->writes[1]['query']);
     }
 
     public function testWithoutAPageItKeepsThePageLastRecorded(): void
