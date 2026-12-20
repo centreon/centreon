@@ -297,7 +297,7 @@ final readonly class DbalHostGroupHealthRepository implements HostGroupHealthRep
         )
             ->from('(' . $classified->getSQL() . ')', 'c');
 
-        // one named window for the per-group counts
+        // QueryBuilder has no WINDOW clause: append the named window the per-group counts share to the subquery's SQL
         $qb->select('ranked.*')
             ->from('(' . $ranked->getSQL() . ' WINDOW per_group AS (PARTITION BY c.host_group_id))', 'ranked')
             ->where($qb->expr()->lte('ranked.position', $qb->createNamedParameter($hostLimit, ParameterType::INTEGER)))

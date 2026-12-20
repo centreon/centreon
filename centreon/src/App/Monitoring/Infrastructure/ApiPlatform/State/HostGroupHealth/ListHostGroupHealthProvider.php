@@ -78,7 +78,8 @@ final readonly class ListHostGroupHealthProvider implements ProviderInterface
         }
 
         $groups = array_values($this->repository->find($criteria)->toArray());
-        // ids only: an empty widget can then be told apart from an ACL that grants nothing
+        // ids, never names: enough to tell an empty group from one the ACL hides, without logging what the actor may
+        // not see
         $this->logger->debug('Host group health: read the host groups the actor may see among the requested ones', [
             'user_id' => $credentialUser->credential->userId->value,
             'requested_host_group_ids' => $criteria->getHostGroupIds(),

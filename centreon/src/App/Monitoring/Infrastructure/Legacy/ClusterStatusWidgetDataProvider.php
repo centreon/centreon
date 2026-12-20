@@ -113,7 +113,8 @@ final readonly class ClusterStatusWidgetDataProvider implements WidgetDataProvid
             ->withIgnoreHandledProblems($this->ignoresHandledProblems($settings));
 
         $groups = array_values($this->repository->find($criteria)->toArray());
-        // ids only: an empty widget can then be told apart from an ACL that grants nothing
+        // ids, never names: enough to tell an empty group from one the ACL hides, without logging what the actor may
+        // not see
         $this->logger->debug('Host group health: read the host groups the publisher may see among the selected ones', [
             'user_id' => $credential->userId->value,
             'panel_id' => $panel->getId(),

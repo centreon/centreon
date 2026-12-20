@@ -91,7 +91,8 @@ final readonly class HostHealthTransformer implements TransformerInterface
             isInDowntime: (int) $row['in_downtime'] === 1,
             services: $services,
             problems: new Collection(
-                // Two reads: trim the list so it never lists more problems than were counted.
+                // Counts and problems come from two queries: a problem that ended in between may still be listed,
+                // so cut the list to the count.
                 array_slice($from['problems'], 0, min(HostHealth::MAX_LISTED_PROBLEMS, $services->problems())),
                 ServiceProblem::class,
             ),

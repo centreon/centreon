@@ -31,8 +31,8 @@ interface HostGroupHealthRepository
 {
     /**
      * The health of the requested host groups the actor may see, ordered by name. A requested host group the actor
-     * may not see, or that is not configured, is left out; one the engines do not know yet has no host. Only the
-     * hosts and services the actor may see are listed and counted.
+     * may not see, or that is not configured, is left out; one without any host the broker tagged is returned with no
+     * host. Only the hosts and services the actor may see are listed and counted.
      *
      * @return Collection<HostGroupHealth>
      */

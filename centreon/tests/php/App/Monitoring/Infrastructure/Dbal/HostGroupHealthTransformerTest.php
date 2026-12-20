@@ -73,7 +73,7 @@ final class HostGroupHealthTransformerTest extends TestCase
     }
 
     /**
-     * A row of the ranked hosts, which repeats the counts of the group's hosts by colour, 15 hosts, and on a stopped poller.
+     * A ranked host row; each row repeats the group's counts: 15 hosts by colour, 6 on a stopped poller.
      *
      * @return RankedHostRowTypeAlias
      */

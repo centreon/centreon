@@ -548,7 +548,7 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         $group = $this->find(TestActingUsers::restricted(7), [$groupId], hostLimit: 1)[0];
 
         self::assertSame(['a-down'], $this->hostNames($group));
-        // its only critical service is hidden: it counts as ok
+        // c-hidden-critical's only service is hidden: it counts as ok
         self::assertEquals(new HostCounts(critical: 1, warning: 0, unknown: 0, pending: 0, okCount: 2), $group->hostCounts);
     }
 
