@@ -23,14 +23,25 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\ApiPlatform\Resource\Session;
 
+use App\Security\Domain\Security\SessionActionRefusalEnum;
+
 /**
- * What the user browsing the page may do to the user of the session, as the actions would answer it.
+ * What the viewer may do to the user of the session, as the action endpoints would decide it for that user.
  */
 final readonly class SessionActionsOutput
 {
+    /**
+     * @param ?value-of<SessionActionRefusalEnum> $logOutRefusal why the logout is refused, when the refusal is
+     *                                                           about that user; null otherwise
+     * @param ?value-of<SessionActionRefusalEnum> $requestLdapSynchronizationRefusal why the LDAP synchronization is
+     *                                                                               refused, when the refusal is about
+     *                                                                               that user or LDAP; null otherwise
+     */
     public function __construct(
         public bool $logOut,
+        public ?string $logOutRefusal,
         public bool $requestLdapSynchronization,
+        public ?string $requestLdapSynchronizationRefusal,
     ) {
     }
 }

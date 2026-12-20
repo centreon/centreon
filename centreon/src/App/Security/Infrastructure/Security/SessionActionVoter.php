@@ -23,28 +23,34 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Security;
 
+use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\Permission;
 use App\Security\Domain\Model\Session\SessionUser;
 use App\Security\Domain\Security\SessionActionEnum;
+use App\Security\Domain\Security\SessionActionRefusalEnum;
 use App\Security\Domain\Security\SessionPermissionEnum;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
 /**
- * The read-write access to the Sessions menu grants the actions, as administrators have it. From the web interface
- * only: an API token never does.
+ * Grants the actions with the read-write access to the Sessions menu, which a Centreon administrator has. From the
+ * web interface only: never to a request authenticated by an API token.
  *
- * Given the user acted on as subject, it also refuses:
+ * Given the user acted on as subject, it also refuses, and records why in the vote's extra data:
  * - acting on one's own sessions: logging oneself out, or ending one's sessions for an LDAP synchronization, would
  *   end the very session the request comes from;
- * - acting on an administrator, a Centreon or a Cloud one, to anybody but a Centreon administrator: a menu right must
- *   not let its holder log out the administrators who granted it.
+ * - acting on a Centreon or a Cloud administrator, to anybody but a Centreon administrator: a menu right must not
+ *   let its holder log out the administrators who granted it;
+ * - requesting the LDAP synchronization of a user who does not log in through LDAP.
  *
  * @extends Voter<value-of<SessionActionEnum>, ?SessionUser>
  */
 final class SessionActionVoter extends Voter
 {
+    /** The key of the {@see SessionActionRefusalEnum} in the extra data of a vote refusing an action on a user. */
+    public const REFUSAL = 'refusal';
+
     public function __construct(
         private readonly WebSessionRequest $webSessionRequest,
     ) {
@@ -80,18 +86,38 @@ final class SessionActionVoter extends Voter
             return true;
         }
 
-        if ($subject->id->value === $user->credential->userId->value) {
-            $vote?->addReason('The user may not act on their own sessions.');
-
-            return false;
+        $refusal = $this->refusal(SessionActionEnum::from($attribute), $user->credential, $subject);
+        if (! $refusal instanceof SessionActionRefusalEnum) {
+            return true;
         }
 
-        if (($subject->isAdmin || $subject->isCloudAdmin) && ! $user->credential->isSuperAdmin()) {
-            $vote?->addReason('Only an administrator may act on the sessions of an administrator.');
-
-            return false;
+        if ($vote !== null) {
+            $vote->addReason(match ($refusal) {
+                SessionActionRefusalEnum::OwnSessions => 'The user may not act on their own sessions.',
+                SessionActionRefusalEnum::AdministratorSessions => 'Only an administrator may act on the sessions of an administrator.',
+                SessionActionRefusalEnum::NotAnLdapUser => 'The user acted on does not log in through LDAP.',
+                SessionActionRefusalEnum::LdapAuthenticationDisabled => 'LDAP authentication is disabled.',
+            });
+            $vote->extraData[self::REFUSAL] = $refusal;
         }
 
-        return true;
+        return false;
+    }
+
+    private function refusal(SessionActionEnum $action, Credential $actor, SessionUser $subject): ?SessionActionRefusalEnum
+    {
+        if ($subject->id->value === $actor->userId->value) {
+            return SessionActionRefusalEnum::OwnSessions;
+        }
+
+        if (($subject->isAdmin || $subject->isCloudAdmin) && ! $actor->isSuperAdmin()) {
+            return SessionActionRefusalEnum::AdministratorSessions;
+        }
+
+        if ($action === SessionActionEnum::RequestLdapSynchronization && ! $subject->isLdap) {
+            return SessionActionRefusalEnum::NotAnLdapUser;
+        }
+
+        return null;
     }
 }

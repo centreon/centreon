@@ -35,7 +35,7 @@ use Tests\App\Shared\ApiTestCase;
  *     last_request: ?string,
  *     position: ?array<string, string>,
  *     ldap: ?array<string, ?string>,
- *     actions: ?array<string, bool|string>,
+ *     actions: ?array<string, bool|string|null>,
  * }
  */
 final class ListSessionsProviderTest extends ApiTestCase
@@ -55,6 +55,7 @@ final class ListSessionsProviderTest extends ApiTestCase
         /** @var Connection $connection */
         $connection = self::getContainer()->get('doctrine.dbal.default_connection');
         $this->connection = $connection;
+        $this->enableLdapAuthentication(true);
     }
 
     public function testItRefusesAnAnonymousRequest(): void
@@ -157,10 +158,10 @@ final class ListSessionsProviderTest extends ApiTestCase
         self::assertSame(['@type' => 'SessionLdapOutput', 'last_synchronization' => '2023-07-22T04:26:40+00:00'], $members[$ldapId]['ldap']);
         self::assertSame(['@type' => 'SessionLdapOutput', 'last_synchronization' => null], $members[$adminId]['ldap']);
         self::assertNull($members[$editorId]['ldap']);
-        // never on themselves, nor on an administrator
-        self::assertSame(['@type' => 'SessionActionsOutput', 'log_out' => true, 'request_ldap_synchronization' => true], $members[$ldapId]['actions']);
-        self::assertSame(['@type' => 'SessionActionsOutput', 'log_out' => false, 'request_ldap_synchronization' => false], $members[$adminId]['actions']);
-        self::assertSame(['@type' => 'SessionActionsOutput', 'log_out' => false, 'request_ldap_synchronization' => false], $members[$editorId]['actions']);
+        // never on themselves, nor on an administrator, and the synchronization of an LDAP user only
+        self::assertSame($this->actions(true, null, true, null), $members[$ldapId]['actions']);
+        self::assertSame($this->actions(false, 'administrator_sessions', false, 'administrator_sessions'), $members[$adminId]['actions']);
+        self::assertSame($this->actions(false, 'own_sessions', false, 'own_sessions'), $members[$editorId]['actions']);
         // where the users are stays an administrator's
         foreach ($members as $member) {
             self::assertNull($member['ip_address']);
@@ -237,14 +238,40 @@ final class ListSessionsProviderTest extends ApiTestCase
         $members = $this->membersByUser($this->requestAs($adminSession, 'GET', self::ENDPOINT)->toArray());
 
         self::assertResponseIsSuccessful();
-        self::assertSame(
-            ['@type' => 'SessionActionsOutput', 'log_out' => false, 'request_ldap_synchronization' => false],
-            $members[$adminId]['actions'],
-        );
-        self::assertSame(
-            ['@type' => 'SessionActionsOutput', 'log_out' => true, 'request_ldap_synchronization' => true],
-            $members[$userId]['actions'],
-        );
+        self::assertSame($this->actions(false, 'own_sessions', false, 'own_sessions'), $members[$adminId]['actions']);
+        self::assertSame($this->actions(true, null, true, null), $members[$userId]['actions']);
+    }
+
+    public function testItTellsTheLdapSynchronizationOfAUserWhoDoesNotLogInThroughLdapRefused(): void
+    {
+        $adminSession = $this->createWebSession($this->createContact('acting-admin', admin: true));
+        $localId = $this->createContact('local-user');
+        $this->createWebSession($localId);
+
+        $members = $this->membersByUser($this->requestAs($adminSession, 'GET', self::ENDPOINT)->toArray());
+
+        self::assertResponseIsSuccessful();
+        self::assertSame($this->actions(true, null, false, 'not_an_ldap_user'), $members[$localId]['actions']);
+    }
+
+    public function testItTellsTheLdapSynchronizationRefusedWhileLdapAuthenticationIsDisabled(): void
+    {
+        $this->enableLdapAuthentication(false);
+        $editorId = $this->createContact('b-editor');
+        $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
+        $ldapId = $this->createContact('a-ldap-user', authType: 'ldap', ldapLastSync: 1_690_000_000);
+        $this->createWebSession($ldapId);
+        $adminId = $this->createContact('c-admin', admin: true, authType: 'ldap');
+        $this->createWebSession($adminId);
+
+        $members = $this->membersByUser($this->requestAs($this->createWebSession($editorId), 'GET', self::ENDPOINT)->toArray());
+
+        self::assertResponseIsSuccessful();
+        // the user is still told an LDAP user, whose synchronization waits for LDAP authentication
+        self::assertNotNull($members[$ldapId]['ldap']);
+        self::assertSame($this->actions(true, null, false, 'ldap_authentication_disabled'), $members[$ldapId]['actions']);
+        // a refusal about the user stays the reason told
+        self::assertSame($this->actions(false, 'administrator_sessions', false, 'administrator_sessions'), $members[$adminId]['actions']);
     }
 
     public function testItGivesAnAdministratorTheLdapDetails(): void
@@ -320,6 +347,20 @@ final class ListSessionsProviderTest extends ApiTestCase
         self::assertStringNotContainsString($apiToken, $body);
         self::assertStringNotContainsString('session_id', $body);
         self::assertStringNotContainsString('token', $body);
+    }
+
+    /**
+     * @return array<string, bool|string|null> the actions the listing tells, in the order it tells them
+     */
+    private function actions(bool $logOut, ?string $logOutRefusal, bool $requestLdapSynchronization, ?string $requestLdapSynchronizationRefusal): array
+    {
+        return [
+            '@type' => 'SessionActionsOutput',
+            'log_out' => $logOut,
+            'log_out_refusal' => $logOutRefusal,
+            'request_ldap_synchronization' => $requestLdapSynchronization,
+            'request_ldap_synchronization_refusal' => $requestLdapSynchronizationRefusal,
+        ];
     }
 
     /**

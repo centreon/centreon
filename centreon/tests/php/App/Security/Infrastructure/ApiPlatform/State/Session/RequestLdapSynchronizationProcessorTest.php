@@ -118,8 +118,9 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
 
         $this->requestAs($adminSession, 'POST', $this->ldapSynchronizationUrl($localId));
 
-        self::assertResponseStatusCodeSame(409);
-        self::assertJsonContains(['message' => 'This user does not log in through LDAP']);
+        // as the listing tells it: the voter refuses the action on that user
+        self::assertResponseStatusCodeSame(403);
+        self::assertJsonContains(['message' => 'You are not allowed to request an LDAP synchronization of this user']);
         self::assertSame('0', $this->requiredSync($localId));
         self::assertSame(1, $this->sessionCount($localId));
     }
@@ -229,12 +230,6 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(403);
         self::assertSame('0', $this->requiredSync($ldapId));
-    }
-
-    private function enableLdapAuthentication(bool $isEnabled): void
-    {
-        $this->connection->executeStatement("DELETE FROM options WHERE `key` = 'ldap_auth_enable'");
-        $this->connection->insert('options', ['`key`' => 'ldap_auth_enable', 'value' => $isEnabled ? '1' : '0']);
     }
 
     private function requiredSync(int $contactId): string

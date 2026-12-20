@@ -107,6 +107,12 @@ trait SessionsApiTestTrait
         }
     }
 
+    private function enableLdapAuthentication(bool $isEnabled): void
+    {
+        $this->connection->executeStatement("DELETE FROM options WHERE `key` = 'ldap_auth_enable'");
+        $this->connection->insert('options', ['`key`' => 'ldap_auth_enable', 'value' => $isEnabled ? '1' : '0']);
+    }
+
     /**
      * Records what the authentication channel logs: call it before the first request of the test, as the client
      * reboots the kernel before the next ones.

@@ -27,6 +27,7 @@ use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Model\Session\SessionPosition;
 use App\Security\Domain\Model\Session\SessionUser;
 use App\Security\Domain\Model\Session\UserSession;
+use App\Security\Domain\Security\SessionActionRefusalEnum;
 use App\Security\Infrastructure\ApiPlatform\State\Session\SessionResourceTransformer;
 use PHPUnit\Framework\TestCase;
 
@@ -108,11 +109,16 @@ final class SessionResourceTransformerTest extends TestCase
             'session' => $this->session(null),
             'withConnectionDetails' => true,
             'withLdap' => false,
-            'actions' => ['logOut' => true, 'requestLdapSynchronization' => false],
+            'actions' => [
+                'logOut' => ['isGranted' => true, 'refusal' => null],
+                'requestLdapSynchronization' => ['isGranted' => false, 'refusal' => SessionActionRefusalEnum::LdapAuthenticationDisabled],
+            ],
         ]);
 
         self::assertTrue($resource->actions?->logOut);
+        self::assertNull($resource->actions->logOutRefusal);
         self::assertFalse($resource->actions->requestLdapSynchronization);
+        self::assertSame('ldap_authentication_disabled', $resource->actions->requestLdapSynchronizationRefusal);
     }
 
     public function testItGivesTheLdapDetailsOfAnLdapUserWhenAsked(): void

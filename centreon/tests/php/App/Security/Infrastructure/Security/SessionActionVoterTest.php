@@ -30,6 +30,7 @@ use App\Security\Domain\Aggregate\Role;
 use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Model\Session\SessionUser;
 use App\Security\Domain\Security\SessionActionEnum;
+use App\Security\Domain\Security\SessionActionRefusalEnum;
 use App\Security\Domain\Security\SessionPermissionEnum;
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Security\Infrastructure\Security\SessionActionVoter;
@@ -40,6 +41,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
+use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
 use Tests\App\Security\Infrastructure\Double\SessionFixtures;
 
@@ -134,6 +136,76 @@ final class SessionActionVoterTest extends TestCase
     public function testItDeniesAnAdministratorTheActionOnThemselves(SessionActionEnum $action): void
     {
         self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($this->administrator(), $action->value, subject: $this->user(1)));
+    }
+
+    public function testItDeniesTheLdapSynchronizationOfAUserWhoDoesNotLogInThroughLdap(): void
+    {
+        $localUser = SessionFixtures::user(2, isLdap: false);
+
+        self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($this->administrator(), SessionActionEnum::RequestLdapSynchronization->value, subject: $localUser));
+        self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($this->plainEditor(), SessionActionEnum::RequestLdapSynchronization->value, subject: $localUser));
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $this->vote($this->administrator(), SessionActionEnum::CloseUserSessions->value, subject: $localUser));
+    }
+
+    /**
+     * @return iterable<string, array{string, SessionActionEnum, SessionUser, SessionActionRefusalEnum}>
+     */
+    public static function provideRefusals(): iterable
+    {
+        yield 'their own sessions' => ['administrator', SessionActionEnum::CloseUserSessions, SessionFixtures::user(1, isLdap: true), SessionActionRefusalEnum::OwnSessions];
+
+        yield 'an administrator, to a user with the page in read-write mode' => [
+            'plainEditor',
+            SessionActionEnum::CloseUserSessions,
+            SessionFixtures::user(2, isAdmin: true),
+            SessionActionRefusalEnum::AdministratorSessions,
+        ];
+
+        yield 'a Cloud administrator, to a Cloud administrator' => [
+            'editor',
+            SessionActionEnum::RequestLdapSynchronization,
+            SessionFixtures::user(2, isLdap: true, isCloudAdmin: true),
+            SessionActionRefusalEnum::AdministratorSessions,
+        ];
+
+        yield 'a user who does not log in through LDAP' => [
+            'administrator',
+            SessionActionEnum::RequestLdapSynchronization,
+            SessionFixtures::user(2, isLdap: false),
+            SessionActionRefusalEnum::NotAnLdapUser,
+        ];
+    }
+
+    #[DataProvider('provideRefusals')]
+    public function testItTellsWhyItRefusesAnActionOnAUser(
+        string $actor,
+        SessionActionEnum $action,
+        SessionUser $subject,
+        SessionActionRefusalEnum $refusal,
+    ): void {
+        $credential = match ($actor) {
+            'administrator' => $this->administrator(),
+            'editor' => $this->editor(),
+            default => $this->plainEditor(),
+        };
+        $vote = new Vote();
+
+        $result = $this->voter([])->vote(new UsernamePasswordToken(new CredentialUser($credential), 'api'), $subject, [$action->value], $vote);
+
+        self::assertSame(VoterInterface::ACCESS_DENIED, $result);
+        self::assertSame($refusal, $vote->extraData[SessionActionVoter::REFUSAL] ?? null);
+        self::assertNotEmpty($vote->reasons);
+    }
+
+    public function testItTellsNoReasonOfTheUserWhenTheViewerMayNotActAtAll(): void
+    {
+        $credential = $this->credential();
+        $credential->grantPermission(new Permission(SessionPermissionEnum::CanRead->value));
+        $vote = new Vote();
+
+        $this->voter([])->vote(new UsernamePasswordToken(new CredentialUser($credential), 'api'), SessionFixtures::user(1), [SessionActionEnum::CloseUserSessions->value], $vote);
+
+        self::assertArrayNotHasKey(SessionActionVoter::REFUSAL, $vote->extraData);
     }
 
     public function testItAbstainsOnAnotherSubject(): void
