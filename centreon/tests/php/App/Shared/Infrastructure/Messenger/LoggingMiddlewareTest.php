@@ -31,6 +31,7 @@ use App\Shared\Infrastructure\Logging\LogPayloadNormalizer;
 use App\Shared\Infrastructure\Logging\PayloadSanitizer;
 use App\Shared\Infrastructure\Logging\SensitiveKeywordDenylist;
 use App\Shared\Infrastructure\Messenger\LoggingMiddleware;
+use Centreon\Domain\Common\Assertion\AssertionException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Envelope;
@@ -46,7 +47,9 @@ use Symfony\Component\Messenger\Stamp\BusNameStamp;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
+use Symfony\Component\Yaml\Yaml;
 use Tests\App\Shared\Infrastructure\Messenger\Double\LoggerSpy;
+use Webmozart\Assert\InvalidArgumentException as WebmozartInvalidArgumentException;
 
 final class LoggingMiddlewareTest extends TestCase
 {
@@ -63,6 +66,7 @@ final class LoggingMiddlewareTest extends TestCase
             $this->logger,
             new LogPayloadNormalizer(new CamelCaseToSnakeCaseNameConverter()),
             new PayloadSanitizer(),
+            self::exceptionToStatus(),
         );
     }
 
@@ -113,32 +117,40 @@ final class LoggingMiddlewareTest extends TestCase
         self::assertSame('Something broke', $exception['exceptions'][0]['message']);
     }
 
-    public function testDomainValidationFailureLogsWarningNotCritical(): void
+    /**
+     * Assertion failures no status maps: API Platform answers them with a 500.
+     *
+     * @return iterable<string, array{\Throwable}>
+     */
+    public static function provideAssertionFailures(): iterable
     {
-        // A value-object constructor rejection (\InvalidArgumentException, the
-        // parent of Centreon's AssertionException) is expected client input
-        // mapped to a 4xx — it must stay at warning, never escalate to the
-        // critical level reserved for unexpected server-side failures.
-        $exception = new \InvalidArgumentException('Service category name cannot be empty');
+        yield 'a Webmozart assertion of a repository' => [new WebmozartInvalidArgumentException('Expected an integer')];
+
+        yield 'a Centreon assertion' => [new AssertionException('Service category name cannot be empty')];
+
+        yield 'an invalid argument' => [new \InvalidArgumentException('Service category name cannot be empty')];
+    }
+
+    #[DataProvider('provideAssertionFailures')]
+    public function testAnAssertionFailureLogsCritical(\Throwable $exception): void
+    {
         $envelope = new Envelope(new \stdClass(), [new BusNameStamp('command.bus')]);
-        $stack = $this->createFailingStack($exception);
 
         try {
-            $this->middleware->handle($envelope, $stack);
+            $this->middleware->handle($envelope, $this->createFailingStack($exception));
             self::fail('Expected exception was not thrown.');
-        } catch (\InvalidArgumentException $caught) {
+        } catch (\Throwable $caught) {
             self::assertSame($exception, $caught);
         }
 
-        self::assertCount(0, $this->logger->criticalMessages);
-        self::assertCount(1, $this->logger->warningMessages);
+        self::assertCount(0, $this->logger->warningMessages);
+        self::assertCount(1, $this->logger->criticalMessages);
 
-        $warningContext = $this->logger->warningMessages[0]['context'];
-        $formatted = $warningContext['exception'];
+        $formatted = $this->logger->criticalMessages[0]['context']['exception'];
         \assert(\is_array($formatted));
         \assert(\is_array($formatted['exceptions']));
         \assert(\is_array($formatted['exceptions'][0]));
-        self::assertSame(\InvalidArgumentException::class, $formatted['exceptions'][0]['type']);
+        self::assertSame($exception::class, $formatted['exceptions'][0]['type']);
     }
 
     /**
@@ -183,18 +195,38 @@ final class LoggingMiddlewareTest extends TestCase
         self::assertCount(1, $this->logger->warningMessages);
     }
 
-    public function testADomainValidationFailureAHandlerThrowsThroughTheBusLogsWarningNotCritical(): void
+    #[DataProvider('provideAssertionFailures')]
+    public function testAnAssertionFailureAHandlerThrowsThroughTheBusLogsCritical(\Throwable $exception): void
     {
-        $bus = $this->busWithHandlers([static fn () => throw new \InvalidArgumentException('Name cannot be empty')]);
+        $bus = $this->busWithHandlers([static fn () => throw $exception]);
 
         try {
             $bus->dispatch(new \stdClass(), [new BusNameStamp('command.bus')]);
             self::fail('Expected exception was not thrown.');
-        } catch (HandlerFailedException) {
+        } catch (HandlerFailedException $caught) {
+            self::assertSame([$exception], array_values($caught->getWrappedExceptions()));
         }
 
-        self::assertCount(0, $this->logger->criticalMessages);
-        self::assertCount(1, $this->logger->warningMessages);
+        self::assertCount(0, $this->logger->warningMessages);
+        self::assertCount(1, $this->logger->criticalMessages);
+    }
+
+    public function testAnExpectedRefusalAmongAssertionFailuresLogsCritical(): void
+    {
+        $bus = $this->busWithHandlers([
+            static fn () => throw new class (['id' => [1]]) extends AggregateConflictException {},
+            static fn () => throw new WebmozartInvalidArgumentException('Expected an integer'),
+        ]);
+
+        try {
+            $bus->dispatch(new \stdClass(), [new BusNameStamp('command.bus')]);
+            self::fail('Expected exception was not thrown.');
+        } catch (HandlerFailedException $caught) {
+            self::assertCount(2, $caught->getWrappedExceptions());
+        }
+
+        self::assertCount(0, $this->logger->warningMessages);
+        self::assertCount(1, $this->logger->criticalMessages);
     }
 
     public function testAnUnexpectedFailureAHandlerThrowsThroughTheBusLogsCritical(): void
@@ -476,6 +508,7 @@ final class LoggingMiddlewareTest extends TestCase
             $this->logger,
             new LogPayloadNormalizer($throwingConverter),
             new PayloadSanitizer(),
+            self::exceptionToStatus(),
         );
         $message = new class () {
             public string $field = 'value';
@@ -487,6 +520,22 @@ final class LoggingMiddlewareTest extends TestCase
         self::assertCount(1, $this->logger->warningMessages);
         self::assertStringContainsString('Normalizer failed for', $this->logger->warningMessages[0]['message']);
         self::assertSame(['__class' => $message::class], $this->logger->infoMessages[0]['context']['payload']);
+    }
+
+    /**
+     * The HTTP status of each exception, as the application configures API Platform.
+     *
+     * @return array<class-string, int>
+     */
+    private static function exceptionToStatus(): array
+    {
+        $config = Yaml::parseFile(__DIR__ . '/../../../../../../config.new/packages/api_platform.yaml', Yaml::PARSE_CONSTANT);
+        self::assertIsArray($config);
+        $exceptionToStatus = $config['api_platform']['exception_to_status'] ?? null;
+        self::assertIsArray($exceptionToStatus);
+
+        /** @var array<class-string, int> $exceptionToStatus */
+        return $exceptionToStatus;
     }
 
     /**

@@ -60,7 +60,10 @@ final class LoggingMiddlewareIntegrationTest extends KernelTestCase
         $payloadNormalizer = $container->get(LogPayloadNormalizer::class);
         \assert($payloadNormalizer instanceof LogPayloadNormalizer);
 
-        $this->middleware = new LoggingMiddleware($logger, $payloadNormalizer, new PayloadSanitizer());
+        /** @var array<class-string, int> $exceptionToStatus */
+        $exceptionToStatus = $container->getParameter('api_platform.exception_to_status');
+
+        $this->middleware = new LoggingMiddleware($logger, $payloadNormalizer, new PayloadSanitizer(), $exceptionToStatus);
     }
 
     public function testSuccessfulCommandProducesDispatchAndHandledInfoLogs(): void

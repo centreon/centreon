@@ -23,13 +23,12 @@ declare(strict_types=1);
 
 namespace App\Shared\Infrastructure\Messenger;
 
-use App\Shared\Domain\Exception\AggregateConflictException;
-use App\Shared\Domain\Exception\AggregateNotFoundException;
 use App\Shared\Infrastructure\Logging\ExceptionFormatter;
 use App\Shared\Infrastructure\Logging\LogPayloadNormalizer;
 use App\Shared\Infrastructure\Logging\PayloadSanitizer;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\WrappedExceptionsInterface;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
@@ -39,10 +38,15 @@ use Symfony\Component\Messenger\Stamp\HandledStamp;
 
 final readonly class LoggingMiddleware implements MiddlewareInterface
 {
+    /**
+     * @param array<class-string, int> $exceptionToStatus the HTTP status API Platform answers for each exception
+     */
     public function __construct(
         private LoggerInterface $logger,
         private LogPayloadNormalizer $payloadNormalizer,
         private PayloadSanitizer $sanitizer,
+        #[Autowire(param: 'api_platform.exception_to_status')]
+        private array $exceptionToStatus,
     ) {
     }
 
@@ -93,18 +97,16 @@ final readonly class LoggingMiddleware implements MiddlewareInterface
     }
 
     /**
-     * A value-object / domain rejection surfaces as \InvalidArgumentException
-     * (Centreon's AssertionException extends it) and maps to a 4xx response —
-     * expected client input, logged as a warning. So does a missing aggregate
-     * (404) or a conflict with its state (409): the request names something
-     * that is not there, or that cannot take the change.
+     * A failure is a warning when it is a refusal of the client's request, which API Platform answers with a 4xx
+     * status: its exception maps to one in api_platform.exception_to_status, such as AggregateNotFoundException (404)
+     * or AggregateConflictException (409). The level then follows the status, as in LegacyHttpExceptionListener.
      *
-     * The bus hands this middleware what a handler throws wrapped, in a
-     * HandlerFailedException: the failure is a warning only when every
-     * exception it wraps, however deep, is one of those. Anything else, or a
-     * wrapper with nothing inside, is an unexpected server-side failure (DB
-     * down, OOM, bug) and is critical, mirroring LegacyHttpExceptionListener's
-     * CRITICAL-vs-WARNING split.
+     * Anything else is an unexpected server-side failure (DB down, OOM, bug), answered with a 500, and is critical:
+     * an assertion failure among them, Webmozart's or Centreon's AssertionException, which no status maps.
+     *
+     * The bus hands this middleware what a handler throws wrapped, in a HandlerFailedException: the failure is a
+     * warning only when every exception it wraps, however deep, is a refusal. A wrapper with nothing inside is
+     * critical.
      */
     private function resolveFailureLevel(\Throwable $exception): string
     {
@@ -117,7 +119,7 @@ final readonly class LoggingMiddleware implements MiddlewareInterface
         }
 
         foreach ($failures as $failure) {
-            if (! $this->isExpectedRefusal($failure)) {
+            if (! $this->isClientRefusal($failure)) {
                 return LogLevel::CRITICAL;
             }
         }
@@ -125,11 +127,16 @@ final readonly class LoggingMiddleware implements MiddlewareInterface
         return LogLevel::WARNING;
     }
 
-    private function isExpectedRefusal(\Throwable $exception): bool
+    private function isClientRefusal(\Throwable $exception): bool
     {
-        return $exception instanceof \InvalidArgumentException
-            || $exception instanceof AggregateNotFoundException
-            || $exception instanceof AggregateConflictException;
+        // the first class matching decides, as API Platform reads the map
+        foreach ($this->exceptionToStatus as $class => $status) {
+            if (is_a($exception, $class)) {
+                return $status >= 400 && $status < 500;
+            }
+        }
+
+        return false;
     }
 
     /**
