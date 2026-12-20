@@ -3862,6 +3862,10 @@ msgid "Services in problem"
 msgstr "Services en problème"
 
 #: centreon/www/install/front_translate.php
+msgid "The degraded threshold is above the critical threshold: the lower one is used as the degraded threshold."
+msgstr "Le seuil dégradé est au-dessus du seuil critique : le plus bas des deux sert de seuil dégradé."
+
+#: centreon/www/install/front_translate.php
 msgid "You are not allowed to see the cluster status"
 msgstr "Vous n'êtes pas autorisé à voir le statut des clusters"
 

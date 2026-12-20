@@ -1,4 +1,5 @@
 import {
+  areThresholdsInverted,
   getClusterState,
   getClusterSummary,
   getHostAppearance,
@@ -294,6 +295,18 @@ describe('getClusterState', () => {
     expect(getClusterState({ problemHosts: 5, totalHosts: 10 })).toBe(
       'degraded'
     );
+  });
+});
+
+describe('areThresholdsInverted', () => {
+  it.each([
+    [{}, false],
+    [{ criticalThreshold: 30, degradedThreshold: 30 }, false],
+    [{ criticalThreshold: 10, degradedThreshold: 60 }, true],
+    [{ degradedThreshold: 70 }, true],
+    [{ criticalThreshold: 150, degradedThreshold: 120 }, false]
+  ] as const)('tells %o inverted: %s', (thresholds, inverted) => {
+    expect(areThresholdsInverted(thresholds)).toBe(inverted);
   });
 });
 

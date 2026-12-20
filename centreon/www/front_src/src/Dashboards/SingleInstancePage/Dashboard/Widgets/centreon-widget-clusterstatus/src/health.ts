@@ -103,6 +103,16 @@ interface GetClusterSummaryProps {
 
 const toPercentage = clamp(0, 100);
 
+// The options form cannot compare two of its fields: the widget tells it.
+export const areThresholdsInverted = ({
+  degradedThreshold = defaultDegradedThreshold,
+  criticalThreshold = defaultCriticalThreshold
+}: {
+  criticalThreshold?: number;
+  degradedThreshold?: number;
+}): boolean =>
+  toPercentage(degradedThreshold) > toPercentage(criticalThreshold);
+
 // The state of a cluster from the share of its checked hosts in problem,
 // pending hosts left out: critical strictly above the critical threshold,
 // degraded strictly above the degraded one, healthy otherwise. Empty without

@@ -232,6 +232,32 @@ describe('Cluster status widget', () => {
       ).toBeVisible();
     });
 
+    it('tells when the degraded threshold is above the critical one', async () => {
+      initialize({
+        panelOptions: { criticalThreshold: 10, degradedThreshold: 60 }
+      });
+
+      await findCluster('Linux');
+
+      expect(
+        screen.getByText(
+          'The degraded threshold is above the critical threshold: the lower one is used as the degraded threshold.'
+        )
+      ).toBeVisible();
+    });
+
+    it('says nothing of thresholds set in order', async () => {
+      initialize({
+        panelOptions: { criticalThreshold: 60, degradedThreshold: 10 }
+      });
+
+      await findCluster('Linux');
+
+      expect(
+        screen.queryByText(/degraded threshold is above/)
+      ).not.toBeInTheDocument();
+    });
+
     it('links the hosts the limit left out to Resources Status', async () => {
       initialize();
 

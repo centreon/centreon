@@ -12,6 +12,7 @@ import { NoResourcesFound } from '../../NoResourcesFound';
 import { maxHostGroups } from './api/endpoints';
 import { getSquareSize } from './appearanceClasses';
 import Cluster from './Cluster';
+import { areThresholdsInverted } from './health';
 import LoadingSkeleton from './LoadingSkeleton';
 import { formatLoadedAt } from './loadedAt';
 import type { WidgetProps } from './models';
@@ -23,6 +24,7 @@ import {
   labelClusterStatusUnreachable,
   labelNoHostGroupAvailable,
   labelNoValidHostGroup,
+  labelThresholdsInverted,
   labelTooManyHostGroups,
   labelUnavailableHostGroups
 } from './translatedLabels';
@@ -149,6 +151,15 @@ const ClusterStatus = ({
       {unavailableCount > 0 && (
         <Typography className="text-text-secondary" variant="caption">
           {t(labelUnavailableHostGroups, { count: unavailableCount })}
+        </Typography>
+      )}
+      {areThresholdsInverted(panelOptions) && (
+        <Typography
+          className="text-text-secondary"
+          role="status"
+          variant="caption"
+        >
+          {t(labelThresholdsInverted)}
         </Typography>
       )}
       {selectedHostGroupIds.length > maxHostGroups && (

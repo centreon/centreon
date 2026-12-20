@@ -38,6 +38,8 @@ export const labelNoHostGroupAvailable =
   'None of the selected host groups is available: they no longer exist, or you are not allowed to see them.';
 export const labelUnavailableHostGroups =
   'Host groups no longer existing or not available to you: {{count}}';
+export const labelThresholdsInverted =
+  'The degraded threshold is above the critical threshold: the lower one is used as the degraded threshold.';
 export const labelTooManyHostGroups =
   'Only the first {{count}} selected host groups are displayed.';
 export const labelClusterStatusError = 'The cluster status cannot be loaded.';
