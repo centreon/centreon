@@ -25,13 +25,20 @@ namespace Tests\Core\User\Application\UseCase\FindUserPermissions;
 
 use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
+use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 use Core\User\Application\UseCase\FindUserPermissions\FindUserPermissions;
 use Core\User\Application\UseCase\FindUserPermissions\FindUserPermissionsResponse;
 use Core\User\Domain\Model\Permission;
+use Tests\Core\User\Double\FakeAccessGroupRepository;
 use Tests\Core\User\Double\FakeContact;
+use Tests\Core\User\Double\FakeImageFolderRepository;
 
 beforeEach(function (): void {
-    $this->useCase = new FindUserPermissions();
+    $this->accessGroupRepository = new FakeAccessGroupRepository([
+        1 => [new AccessGroup(10, 'all-folders', 'all-folders')],
+        2 => [new AccessGroup(20, 'some-folders', 'some-folders')],
+    ]);
+    $this->useCase = new FindUserPermissions($this->accessGroupRepository, new FakeImageFolderRepository([10]));
     $this->user = $this->createMock(ContactInterface::class);
     $this->getPermissionNames = static fn (FindUserPermissionsResponse $response): array => array_map(
         static fn (Permission $permission): string => (string) $permission->getName(),
@@ -62,6 +69,8 @@ it('should return every permission as active when the user is an admin', functio
             'see_miscellaneous_commands',
             'manage_miscellaneous_commands',
             'create_edit_poller_cfg',
+            'administration_images_write',
+            'administration_images_folders_write',
         ]);
 
     foreach ($response->permissions as $permission) {
@@ -109,6 +118,7 @@ it(
     'see miscellaneous commands' => [Contact::ROLE_SEE_MISCELLANEOUS_COMMANDS, 'see_miscellaneous_commands'],
     'manage miscellaneous commands' => [Contact::ROLE_MANAGE_MISCELLANEOUS_COMMANDS, 'manage_miscellaneous_commands'],
     'create and edit pollers' => [Contact::ROLE_CREATE_EDIT_POLLER_CFG, 'create_edit_poller_cfg'],
+    'images write' => [Contact::ROLE_ADMINISTRATION_IMAGES_RW, 'administration_images_write'],
 ]);
 
 it('should return the permission when the user has the corresponding topology role', function (): void {
@@ -137,4 +147,33 @@ it('should return the service group write permission for the read-write service 
     $response = ($this->useCase)($user);
 
     expect(($this->getPermissionNames)($response))->toBe(['configuration_service_group_write']);
+});
+
+it('should let an admin manage the image folders without looking up their access groups', function (): void {
+    $response = ($this->useCase)(new FakeContact(admin: true, id: 2));
+
+    expect(($this->getPermissionNames)($response))->toContain('administration_images_folders_write')
+        ->and($this->accessGroupRepository->askedContactIds)->toBe([]);
+});
+
+it('should let a user writing images with access to every image folder manage the folders', function (): void {
+    $response = ($this->useCase)(new FakeContact(topologyRoles: [Contact::ROLE_ADMINISTRATION_IMAGES_RW], id: 1));
+
+    expect(($this->getPermissionNames)($response))->toBe([
+        'administration_images_write',
+        'administration_images_folders_write',
+    ]);
+});
+
+it('should not let a user writing images restricted to some image folders manage the folders', function (): void {
+    $response = ($this->useCase)(new FakeContact(topologyRoles: [Contact::ROLE_ADMINISTRATION_IMAGES_RW], id: 2));
+
+    expect(($this->getPermissionNames)($response))->toBe(['administration_images_write']);
+});
+
+it('should not let a user reading images only manage the folders, even with access to every image folder', function (): void {
+    $response = ($this->useCase)(new FakeContact(topologyRoles: [Contact::ROLE_ADMINISTRATION_IMAGES_R], id: 1));
+
+    expect($response->permissions)->toBe([])
+        ->and($this->accessGroupRepository->askedContactIds)->toBe([]);
 });

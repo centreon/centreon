@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Domain\Aggregate\Media;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class MediaDirectoryTest extends TestCase
@@ -75,10 +76,84 @@ final class MediaDirectoryTest extends TestCase
         self::assertSame(['centreon-map', 'dashboards', 'ppm'], $systemNames);
     }
 
+    public function testRejectsATrailingNewline(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new MediaDirectory("logos\n");
+    }
+
     public function testRejectsASpace(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
         new MediaDirectory('foo bar');
+    }
+
+    public function testRejectsADot(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new MediaDirectory('cisco.v2');
+    }
+
+    public function testAStoredDirectoryKeepsANameLegacyAcceptedButIsNotManageable(): void
+    {
+        foreach (['cisco.v2', 'my icons', 'Réseau'] as $value) {
+            $directory = MediaDirectory::stored($value);
+
+            self::assertSame($value, $directory->value);
+            self::assertFalse($directory->isManageable(), "\"{$value}\" must not reach a file operation.");
+        }
+    }
+
+    public function testAStoredDirectoryOfAValidNameIsManageable(): void
+    {
+        self::assertTrue(MediaDirectory::stored('logos')->isManageable());
+        self::assertTrue((new MediaDirectory('logos'))->isManageable());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideValuesThatAreNoSinglePathSegment(): iterable
+    {
+        yield 'empty' => [''];
+
+        yield 'slash' => ['foo/bar'];
+
+        yield 'backslash' => ['foo\bar'];
+
+        yield 'null byte' => ["foo\0bar"];
+
+        yield 'current directory' => ['.'];
+
+        yield 'parent directory' => ['..'];
+
+        yield 'over the max length' => [str_repeat('a', MediaDirectory::MAX_LENGTH + 1)];
+    }
+
+    #[DataProvider('provideValuesThatAreNoSinglePathSegment')]
+    public function testAStoredDirectoryIsStillASinglePathSegment(string $value): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        MediaDirectory::stored($value);
+    }
+
+    public function testASystemFolderIsMatchedExactly(): void
+    {
+        self::assertTrue((new MediaDirectory('dashboards'))->isSystem());
+        self::assertTrue((new MediaDirectory('centreon-map'))->isSystem());
+        self::assertTrue((new MediaDirectory('ppm'))->isSystem());
+        // the case differs: a folder of its own on disk
+        self::assertFalse((new MediaDirectory('PPM'))->isSystem());
+        self::assertFalse((new MediaDirectory('logos'))->isSystem());
+    }
+
+    public function testEqualsComparesWithRegardToCase(): void
+    {
+        self::assertTrue((new MediaDirectory('logos'))->equals(new MediaDirectory('logos')));
+        self::assertFalse((new MediaDirectory('logos'))->equals(new MediaDirectory('Logos')));
     }
 }

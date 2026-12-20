@@ -27,10 +27,18 @@ use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Core\Application\Common\UseCase\ResponseStatusInterface;
 use Core\Common\Domain\NotEmptyString;
+use Core\Media\Application\Repository\ReadImageFolderRepositoryInterface;
+use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 use Core\User\Domain\Model\Permission;
 
 final class FindUserPermissions
 {
+    /**
+     * Creating, renaming and deleting image folders, and synchronizing them, also needs access to every image folder:
+     * a user restricted to some folders cannot manage the folder list.
+     */
+    private const IMAGE_FOLDERS_WRITE = 'administration_images_folders_write';
+
     /** @var array<string, string> */
     private array $permissions = [
         'top_counter' => Contact::ROLE_DISPLAY_TOP_COUNTER,
@@ -49,7 +57,14 @@ final class FindUserPermissions
         'see_miscellaneous_commands' => Contact::ROLE_SEE_MISCELLANEOUS_COMMANDS,
         'manage_miscellaneous_commands' => Contact::ROLE_MANAGE_MISCELLANEOUS_COMMANDS,
         'create_edit_poller_cfg' => Contact::ROLE_CREATE_EDIT_POLLER_CFG,
+        'administration_images_write' => Contact::ROLE_ADMINISTRATION_IMAGES_RW,
     ];
+
+    public function __construct(
+        private readonly ReadAccessGroupRepositoryInterface $readAccessGroupRepository,
+        private readonly ReadImageFolderRepositoryInterface $readImageFolderRepository,
+    ) {
+    }
 
     public function __invoke(ContactInterface $user): FindUserPermissionsResponse|ResponseStatusInterface
     {
@@ -70,6 +85,26 @@ final class FindUserPermissions
             }
         }
 
+        if ($this->canManageImageFolders($user)) {
+            $permissions[] = new Permission(new NotEmptyString(self::IMAGE_FOLDERS_WRITE), true);
+        }
+
         return $permissions;
+    }
+
+    private function canManageImageFolders(ContactInterface $user): bool
+    {
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        // Only looked up for the users who may write images, to spare the others the access group queries.
+        if (! $user->hasTopologyRole(Contact::ROLE_ADMINISTRATION_IMAGES_RW)) {
+            return false;
+        }
+
+        return $this->readImageFolderRepository->hasAccessToAllImageFolders(
+            $this->readAccessGroupRepository->findByContact($user)
+        );
     }
 }

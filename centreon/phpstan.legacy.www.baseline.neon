@@ -121,12 +121,6 @@ parameters:
 			path: www/class/centreonDuration.class.php
 
 		-
-			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
-			identifier: errorSuppression.forbidden
-			count: 1
-			path: www/class/centreonFileManager.php
-
-		-
 			message: '#^Method CentreonGMT\:\:getDelaySecondsForRRD\(\) should return string but return statement is missing\.$#'
 			identifier: return.missing
 			count: 1
@@ -173,24 +167,6 @@ parameters:
 			identifier: variable.undefined
 			count: 2
 			path: www/class/centreonHostgroups.class.php
-
-		-
-			message: '#^Class CentreonFileManager referenced with incorrect case\: centreonFileManager\.$#'
-			identifier: class.nameCase
-			count: 1
-			path: www/class/centreonImageManager.php
-
-		-
-			message: '#^Method CentreonImageManager\:\:upload\(\) should return array\|bool but return statement is missing\.$#'
-			identifier: return.missing
-			count: 1
-			path: www/class/centreonImageManager.php
-
-		-
-			message: '#^Method CentreonImageManager\:\:uploadFromDirectory\(\) should return array\|bool but return statement is missing\.$#'
-			identifier: return.missing
-			count: 1
-			path: www/class/centreonImageManager.php
 
 		-
 			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
@@ -498,18 +474,6 @@ parameters:
 			identifier: return.missing
 			count: 2
 			path: www/include/options/accessLists/menusACL/DB-Func.php
-
-		-
-			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
-			identifier: errorSuppression.forbidden
-			count: 7
-			path: www/include/options/media/images/DB-Func.php
-
-		-
-			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
-			identifier: errorSuppression.forbidden
-			count: 1
-			path: www/include/options/media/images/syncDir.php
 
 		-
 			message: '#^Instantiated class graph not found\.$#'

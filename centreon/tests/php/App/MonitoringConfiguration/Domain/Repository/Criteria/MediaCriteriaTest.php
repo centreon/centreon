@@ -23,7 +23,9 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Domain\Repository\Criteria;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\MediaCriteria;
+use App\Shared\Domain\Repository\SortDirectionEnum;
 use PHPUnit\Framework\TestCase;
 
 final class MediaCriteriaTest extends TestCase
@@ -56,5 +58,73 @@ final class MediaCriteriaTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         MediaCriteria::unscoped()->withName('');
+    }
+
+    public function testWithSearchReturnsANewInstanceAndLeavesTheOriginalUnchanged(): void
+    {
+        $criteria = MediaCriteria::unscoped();
+
+        $withSearch = $criteria->withSearch('logo');
+
+        self::assertNotSame($criteria, $withSearch);
+        self::assertNull($criteria->getSearch());
+        self::assertSame('logo', $withSearch->getSearch());
+    }
+
+    public function testWithSearchAcceptsTheLiteralZero(): void
+    {
+        self::assertSame('0', MediaCriteria::unscoped()->withSearch('0')->getSearch());
+    }
+
+    public function testWithSearchRejectsAnEmptyString(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        MediaCriteria::unscoped()->withSearch('');
+    }
+
+    public function testWithFolderReturnsANewInstanceAndLeavesTheOriginalUnchanged(): void
+    {
+        $criteria = MediaCriteria::unscoped();
+
+        $withFolder = $criteria->withFolder(new MediaDirectoryId(4));
+
+        self::assertNotSame($criteria, $withFolder);
+        self::assertNull($criteria->getFolderId());
+        self::assertSame(4, $withFolder->getFolderId()?->value);
+    }
+
+    public function testInUserFoldersOnlyReturnsANewInstanceAndLeavesTheOriginalUnchanged(): void
+    {
+        $criteria = MediaCriteria::unscoped();
+
+        $userFoldersOnly = $criteria->inUserFoldersOnly();
+
+        self::assertNotSame($criteria, $userFoldersOnly);
+        self::assertFalse($criteria->isInUserFoldersOnly());
+        self::assertTrue($userFoldersOnly->isInUserFoldersOnly());
+    }
+
+    public function testForImageManagementReturnsANewInstanceAndLeavesTheOriginalUnchanged(): void
+    {
+        $criteria = MediaCriteria::unscoped();
+
+        $forImageManagement = $criteria->forImageManagement();
+
+        self::assertNotSame($criteria, $forImageManagement);
+        self::assertFalse($criteria->isForImageManagement());
+        self::assertTrue($forImageManagement->isForImageManagement());
+    }
+
+    public function testTheSortableFieldsMapToTheirColumns(): void
+    {
+        self::assertSame(['name' => 'img.img_path', 'folder' => 'dir.dir_name'], MediaCriteria::unscoped()->getFieldMapping());
+    }
+
+    public function testSortsAreKeptInTheOrderGiven(): void
+    {
+        $criteria = MediaCriteria::unscoped()->withSort('folder', SortDirectionEnum::ASC)->withSort('name', 'DESC');
+
+        self::assertSame(['folder' => SortDirectionEnum::ASC, 'name' => SortDirectionEnum::DESC], $criteria->getSort());
     }
 }

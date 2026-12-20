@@ -24,6 +24,10 @@ declare(strict_types=1);
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
+    // The image folders, served by the web server under /img/media (shared.media_img_folder_path).
+    $containerConfigurator->parameters()
+        ->set('monitoring_configuration.media_root_path', '%kernel.project_dir%/www/img/media');
+
     $services = $containerConfigurator->services();
 
     $services->defaults()

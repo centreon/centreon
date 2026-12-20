@@ -58,7 +58,7 @@ final class MediaVoters extends Voter
         }
 
         return match ($attribute) {
-            self::CREATE_MEDIA, self::UPDATE_MEDIA, self::DELETE_MEDIA => $user->hasTopologyRole(Contact::ROLE_ADMINISTRATION_PARAMETERS_IMAGES_RW),
+            self::CREATE_MEDIA, self::UPDATE_MEDIA, self::DELETE_MEDIA => $user->hasTopologyRole(Contact::ROLE_ADMINISTRATION_IMAGES_RW),
             default => throw new \LogicException('Action on media not handled'),
         };
     }

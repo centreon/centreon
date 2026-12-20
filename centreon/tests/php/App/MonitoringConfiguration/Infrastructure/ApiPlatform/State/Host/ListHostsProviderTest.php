@@ -122,6 +122,39 @@ final class ListHostsProviderTest extends ApiTestCase
         ]);
     }
 
+    public function testItIncludesAnIconLegacyStoredInADottedFolderOrUnderASpacedName(): void
+    {
+        $pollerId = $this->insertPoller('Central');
+        $tag = bin2hex(random_bytes(4));
+        $routerId = $this->insertImage('router.png');
+        $this->linkImageToFolder($routerId, $this->insertImageFolder("cisco.v2-{$tag}"));
+        $spacedId = $this->insertImage(' switch.png ');
+        $this->linkImageToFolder($spacedId, $this->insertImageFolder("dir-{$tag}"));
+        $this->insertHost("router-{$tag}", $pollerId, iconId: $routerId);
+        $this->insertHost("switch-{$tag}", $pollerId, iconId: $spacedId);
+
+        $this->login();
+
+        $response = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['name' => ['lk' => $tag]]]);
+        self::assertResponseIsSuccessful();
+
+        /** @var list<array{name: string, icon?: array{id: int, name: string, url: string}}> $member */
+        $member = $response->toArray()['member'];
+        $icons = [];
+        foreach ($member as $host) {
+            $icons[$host['name']] = array_diff_key($host['icon'] ?? [], ['@type' => true, '@id' => true]);
+        }
+        ksort($icons);
+        self::assertSame(
+            [
+                "router-{$tag}" => ['id' => $routerId, 'name' => 'router.png', 'url' => "/img/media/cisco.v2-{$tag}/router.png"],
+                // the stored name is trimmed, as before the image management
+                "switch-{$tag}" => ['id' => $spacedId, 'name' => 'switch.png', 'url' => "/img/media/dir-{$tag}/switch.png"],
+            ],
+            $icons,
+        );
+    }
+
     public function testItOmitsTheIconKeyWhenTheHostHasNoIcon(): void
     {
         $pollerId = $this->insertPoller('Central');

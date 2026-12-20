@@ -23,16 +23,28 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Repository\Criteria;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\Shared\Domain\Repository\PaginableCriteria;
 use App\Shared\Domain\Repository\PaginableCriteriaTrait;
+use App\Shared\Domain\Repository\SortableCriteria;
+use App\Shared\Domain\Repository\SortableCriteriaTrait;
 use Webmozart\Assert\Assert;
 
-final class MediaCriteria implements PaginableCriteria
+final class MediaCriteria implements PaginableCriteria, SortableCriteria
 {
     use PaginableCriteriaTrait;
+    use SortableCriteriaTrait;
     use ActorScopedCriteriaTrait;
 
     private ?string $name = null;
+
+    private ?string $search = null;
+
+    private ?MediaDirectoryId $folderId = null;
+
+    private bool $userFoldersOnly = false;
+
+    private bool $imageManagement = false;
 
     public function withName(string $name): self
     {
@@ -48,5 +60,84 @@ final class MediaCriteria implements PaginableCriteria
     public function getName(): ?string
     {
         return $this->name;
+    }
+
+    /**
+     * Matches the media whose file name or folder name contains the value.
+     */
+    public function withSearch(string $search): self
+    {
+        Assert::stringNotEmpty($search);
+
+        $new = clone $this;
+        $new->search = $search;
+
+        return $new;
+    }
+
+    public function getSearch(): ?string
+    {
+        return $this->search;
+    }
+
+    public function withFolder(MediaDirectoryId $folderId): self
+    {
+        $new = clone $this;
+        $new->folderId = $folderId;
+
+        return $new;
+    }
+
+    public function getFolderId(): ?MediaDirectoryId
+    {
+        return $this->folderId;
+    }
+
+    /**
+     * Leaves out the system folders, which the image folder access always lets a user read but the image
+     * management does not list.
+     */
+    public function inUserFoldersOnly(): self
+    {
+        $new = clone $this;
+        $new->userFoldersOnly = true;
+
+        return $new;
+    }
+
+    public function isInUserFoldersOnly(): bool
+    {
+        return $this->userFoldersOnly;
+    }
+
+    /**
+     * The media as the image management works on them: only those it can name on disk, a file name kept as stored
+     * in a folder whose directory a folder may have now, with the directory legacy serves their files from. Without
+     * it, every media linked to a folder, as the icon lookups and selectors always read them.
+     */
+    public function forImageManagement(): self
+    {
+        $new = clone $this;
+        $new->imageManagement = true;
+
+        return $new;
+    }
+
+    public function isForImageManagement(): bool
+    {
+        return $this->imageManagement;
+    }
+
+    /**
+     * The sortable fields exposed by the API, mapped to the column of the listing query they sort on.
+     *
+     * @return array<string, string>
+     */
+    public function getFieldMapping(): array
+    {
+        return [
+            'name' => 'img.img_path',
+            'folder' => 'dir.dir_name',
+        ];
     }
 }

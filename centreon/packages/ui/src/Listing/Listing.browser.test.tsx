@@ -6,7 +6,7 @@ import { rs } from '@rstest/core';
 import { render } from '@test-setup/render';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 
 import Listing from '.';
 import {
@@ -472,6 +472,118 @@ describe('Listing', () => {
       expect(screen.getByLabelText('Toggle E0')).toBeChecked();
     });
     expect(onRowClick).not.toHaveBeenCalled();
+  });
+
+  describe('Group rows', () => {
+    interface GroupedRow {
+      id: string;
+      isGroup?: boolean;
+      name: string;
+    }
+
+    const groupedRows: Array<GroupedRow> = [
+      { id: 'group-a', isGroup: true, name: 'Group A' },
+      { id: 'a1', name: 'A1' },
+      { id: 'a2', name: 'A2' },
+      { id: 'group-b', isGroup: true, name: 'Group B' },
+      { id: 'b1', name: 'B1' }
+    ];
+
+    const GroupHeader = ({ row }: { row: GroupedRow }): ReactElement => (
+      <strong>Header of {row.name}</strong>
+    );
+
+    const renderGrouped = ({
+      onRowClick = rs.fn(),
+      onSelectRows = rs.fn(),
+      selectedRows = []
+    }: {
+      onRowClick?: (row: GroupedRow) => void;
+      onSelectRows?: (rows: Array<GroupedRow>) => void;
+      selectedRows?: Array<GroupedRow>;
+    } = {}): void => {
+      render(
+        <div style={{ height: '100vh' }}>
+          <Listing<GroupedRow>
+            checkable
+            columns={defaultColumn.slice(0, 2)}
+            currentPage={0}
+            groupRows={{
+              Component: GroupHeader,
+              isGroupRow: (row) => !!row.isGroup
+            }}
+            limit={10}
+            onRowClick={onRowClick}
+            onSelectRows={onSelectRows}
+            rows={groupedRows}
+            selectedRows={selectedRows}
+            totalRows={3}
+          />
+        </div>
+      );
+    };
+
+    it('draws a group row as a header across the whole table, without a checkbox', async () => {
+      renderGrouped();
+
+      const cell = await screen.findByRole('rowheader', {
+        name: 'Header of Group A'
+      });
+      const table = cell.closest('.MuiTable-root') as Element;
+
+      expect(cell.getBoundingClientRect().width).toBeCloseTo(
+        table.getBoundingClientRect().width,
+        0
+      );
+      expect(screen.queryByLabelText('Select row group-a')).toBeNull();
+      expect(screen.getByLabelText('Select row a1')).toBeInTheDocument();
+    });
+
+    it('starts the content of a group row where the rows start, without padding', async () => {
+      renderGrouped();
+
+      const header = await screen.findByText('Header of Group A');
+      const firstCell = screen
+        .getByLabelText('Select row a1')
+        .closest('.MuiTableCell-root') as Element;
+
+      expect(header.getBoundingClientRect().left).toBeCloseTo(
+        firstCell.getBoundingClientRect().left,
+        0
+      );
+    });
+
+    it('leaves the group rows out of the selection of all rows', async () => {
+      const onSelectRows = rs.fn();
+      renderGrouped({ onSelectRows });
+
+      await userEvent.click(await screen.findByLabelText('Select all'));
+
+      expect(onSelectRows).toHaveBeenCalledWith([
+        groupedRows[1],
+        groupedRows[2],
+        groupedRows[4]
+      ]);
+    });
+
+    it('checks the select-all box once every selectable row is selected', async () => {
+      renderGrouped({
+        selectedRows: [groupedRows[1], groupedRows[2], groupedRows[4]]
+      });
+
+      expect(await screen.findByLabelText('Select all')).toBeChecked();
+    });
+
+    it('does not report a click on a group row as a row click', async () => {
+      const onRowClick = rs.fn();
+      renderGrouped({ onRowClick });
+
+      await userEvent.click(await screen.findByText('Header of Group B'));
+      await userEvent.click(screen.getByText('B1'));
+
+      expect(onRowClick).toHaveBeenCalledTimes(1);
+      expect(onRowClick).toHaveBeenCalledWith(groupedRows[4]);
+    });
   });
 
   describe('Rows per page', () => {

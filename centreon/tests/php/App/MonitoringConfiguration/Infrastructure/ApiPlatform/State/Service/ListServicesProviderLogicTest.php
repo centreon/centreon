@@ -35,6 +35,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\Media;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectory;
+use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaName;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
@@ -439,6 +440,6 @@ final class ListServicesProviderLogicTest extends TestCase
 
     private function media(int $id, string $name): Media
     {
-        return new Media(new MediaId($id), new MediaName($name), new MediaDirectory('dir'));
+        return new Media(new MediaId($id), new MediaName($name), new MediaDirectory('dir'), new MediaDirectoryId(1));
     }
 }
