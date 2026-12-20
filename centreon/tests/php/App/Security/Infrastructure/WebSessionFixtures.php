@@ -60,6 +60,30 @@ trait WebSessionFixtures
     }
 
     /**
+     * Makes the user a Cloud administrator, as a Cloud platform does: a member of the customer administrators' access
+     * group, directly or through a contact group.
+     */
+    private function makeCloudAdmin(int $contactId, bool $throughContactGroup = false, bool $isGroupEnabled = true): void
+    {
+        $this->connection->insert('acl_groups', [
+            'acl_group_name' => 'customer_admin_acl',
+            'acl_group_alias' => 'customer_admin_acl',
+            'acl_group_activate' => $isGroupEnabled ? '1' : '0',
+        ]);
+        $aclGroupId = (int) $this->connection->lastInsertId();
+        if (! $throughContactGroup) {
+            $this->connection->insert('acl_group_contacts_relations', ['acl_group_id' => $aclGroupId, 'contact_contact_id' => $contactId]);
+
+            return;
+        }
+
+        $this->connection->insert('contactgroup', ['cg_name' => "admins-of-{$contactId}", 'cg_alias' => "admins-of-{$contactId}", 'cg_activate' => '1']);
+        $contactGroupId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('contactgroup_contact_relation', ['contactgroup_cg_id' => $contactGroupId, 'contact_contact_id' => $contactId]);
+        $this->connection->insert('acl_group_contactgroups_relations', ['acl_group_id' => $aclGroupId, 'cg_cg_id' => $contactGroupId]);
+    }
+
+    /**
      * @return string the session id, which the browser sends as its session cookie
      */
     private function createWebSession(

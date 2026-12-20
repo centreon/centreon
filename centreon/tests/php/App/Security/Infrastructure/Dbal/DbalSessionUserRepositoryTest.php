@@ -42,7 +42,7 @@ final class DbalSessionUserRepositoryTest extends KernelTestCase
         $connection = self::getContainer()->get('doctrine.dbal.default_connection');
         $this->connection = $connection;
 
-        $this->repository = new DbalSessionUserRepository($this->connection, new SessionUserTransformer());
+        $this->repository = new DbalSessionUserRepository($this->connection, new SessionUserTransformer(), isCloudPlatform: false);
     }
 
     public function testItFindsAUser(): void
@@ -58,6 +58,34 @@ final class DbalSessionUserRepositoryTest extends KernelTestCase
         self::assertTrue($user->isEnabled);
         self::assertTrue($user->isLdap);
         self::assertSame(1_690_000_000, $user->lastLdapSynchronization?->getTimestamp());
+    }
+
+    public function testOnACloudPlatformItFindsTheCloudAdministrators(): void
+    {
+        $repository = new DbalSessionUserRepository($this->connection, new SessionUserTransformer(), isCloudPlatform: true);
+        $memberId = $this->createContact('cloud-admin');
+        $this->makeCloudAdmin($memberId);
+        $groupMemberId = $this->createContact('cloud-admin-by-contact-group');
+        $this->makeCloudAdmin($groupMemberId, throughContactGroup: true);
+        $disabledGroupMemberId = $this->createContact('disabled-group-member');
+        $this->makeCloudAdmin($disabledGroupMemberId, isGroupEnabled: false);
+        $userId = $this->createContact('tenant-user');
+
+        $member = $repository->find(new UserId($memberId));
+        self::assertNotNull($member);
+        self::assertTrue($member->isCloudAdmin);
+        self::assertFalse($member->isAdmin);
+        self::assertTrue($repository->find(new UserId($groupMemberId))?->isCloudAdmin);
+        self::assertFalse($repository->find(new UserId($disabledGroupMemberId))?->isCloudAdmin);
+        self::assertFalse($repository->find(new UserId($userId))?->isCloudAdmin);
+    }
+
+    public function testOffACloudPlatformNobodyIsACloudAdministrator(): void
+    {
+        $memberId = $this->createContact('cloud-admin');
+        $this->makeCloudAdmin($memberId);
+
+        self::assertFalse($this->repository->find(new UserId($memberId))?->isCloudAdmin);
     }
 
     public function testItFindsADisabledUser(): void

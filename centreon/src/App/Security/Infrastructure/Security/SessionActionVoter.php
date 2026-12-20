@@ -38,8 +38,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  * Given the user acted on as subject, it also refuses:
  * - acting on one's own sessions: logging oneself out, or ending one's sessions for an LDAP synchronization, would
  *   end the very session the request comes from;
- * - acting on an administrator to anybody but an administrator: a menu right must not let its holder log out the
- *   administrators who granted it.
+ * - acting on an administrator, a Centreon or a Cloud one, to anybody but a Centreon administrator: a menu right must
+ *   not let its holder log out the administrators who granted it.
  *
  * @extends Voter<value-of<SessionActionEnum>, ?SessionUser>
  */
@@ -86,7 +86,7 @@ final class SessionActionVoter extends Voter
             return false;
         }
 
-        if ($subject->isAdmin && ! $user->credential->isSuperAdmin()) {
+        if (($subject->isAdmin || $subject->isCloudAdmin) && ! $user->credential->isSuperAdmin()) {
             $vote?->addReason('Only an administrator may act on the sessions of an administrator.');
 
             return false;

@@ -44,17 +44,21 @@ final readonly class DbalSessionUserRepository extends DbalRepository implements
         private Connection $connection,
         #[Autowire(service: SessionUserTransformer::class)]
         private TransformerInterface $transformer,
+        #[Autowire(env: 'bool:default::IS_CLOUD_PLATFORM')]
+        private bool $isCloudPlatform,
     ) {
     }
 
     public function find(UserId $userId): ?SessionUser
     {
+        $queryBuilder = $this->connection->createQueryBuilder()
+            ->select('c.contact_id', 'c.contact_name', 'c.contact_admin', 'c.contact_activate', 'c.contact_auth_type', 'c.contact_ldap_last_sync')
+            ->from('contact', 'c')
+            ->where('c.contact_id = :userId')
+            ->setParameter('userId', $userId->value);
+
         /** @var SessionUserRowTypeAlias|false $row */
-        $row = $this->connection->createQueryBuilder()
-            ->select('contact_id', 'contact_name', 'contact_admin', 'contact_activate', 'contact_auth_type', 'contact_ldap_last_sync')
-            ->from('contact')
-            ->where('contact_id = :userId')
-            ->setParameter('userId', $userId->value)
+        $row = CloudAdminColumn::addTo($queryBuilder, 'c.`contact_id`', $this->isCloudPlatform)
             ->executeQuery()
             ->fetchAssociative();
 

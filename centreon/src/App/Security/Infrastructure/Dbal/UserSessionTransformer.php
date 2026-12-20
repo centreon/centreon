@@ -44,6 +44,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *     contact_id: int|string,
  *     contact_name: ?string,
  *     contact_admin: ?string,
+ *     is_cloud_admin: int|string|bool,
  *     contact_activate: ?string,
  *     contact_auth_type: ?string,
  *     contact_ldap_last_sync: int|string|null,

@@ -139,6 +139,7 @@ final class SessionResourceTransformerTest extends TestCase
                 id: new UserId(3),
                 name: 'jane',
                 isAdmin: true,
+                isCloudAdmin: false,
                 isEnabled: false,
                 isLdap: $isLdap,
                 lastLdapSynchronization: new \DateTimeImmutable('@1690000000'),

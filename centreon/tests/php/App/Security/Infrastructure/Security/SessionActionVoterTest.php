@@ -41,6 +41,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
+use Tests\App\Security\Infrastructure\Double\SessionFixtures;
 
 final class SessionActionVoterTest extends TestCase
 {
@@ -87,6 +88,25 @@ final class SessionActionVoterTest extends TestCase
     {
         self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($this->editor(), $action->value, subject: $this->user(2, isAdmin: true)));
         self::assertSame(VoterInterface::ACCESS_GRANTED, $this->vote($this->administrator(), $action->value, subject: $this->user(2, isAdmin: true)));
+    }
+
+    #[DataProvider('provideActions')]
+    public function testItDeniesTheActionOnACloudAdministratorToAnybodyButAnAdministrator(SessionActionEnum $action): void
+    {
+        $cloudAdmin = $this->user(2, isCloudAdmin: true);
+
+        self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($this->editor(), $action->value, subject: $cloudAdmin));
+        self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($this->plainEditor(), $action->value, subject: $cloudAdmin));
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $this->vote($this->administrator(), $action->value, subject: $cloudAdmin));
+    }
+
+    #[DataProvider('provideActions')]
+    public function testItGrantsAUserWithThePageInReadAndWriteModeWhoIsNoCloudAdministrator(SessionActionEnum $action): void
+    {
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $this->vote($this->plainEditor(), $action->value));
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $this->vote($this->plainEditor(), $action->value, subject: $this->user(2)));
+        self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($this->plainEditor(), $action->value, subject: $this->user(2, isAdmin: true)));
+        self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($this->plainEditor(), $action->value, subject: $this->user(1)));
     }
 
     #[DataProvider('provideActions')]
@@ -140,9 +160,9 @@ final class SessionActionVoterTest extends TestCase
         return $this->voter($server)->vote(new UsernamePasswordToken(new CredentialUser($credential), 'api'), $subject, [$attribute]);
     }
 
-    private function user(int $id, bool $isAdmin = false): SessionUser
+    private function user(int $id, bool $isAdmin = false, bool $isCloudAdmin = false): SessionUser
     {
-        return new SessionUser(id: new UserId($id), name: "user-{$id}", isAdmin: $isAdmin, isEnabled: true, isLdap: true, lastLdapSynchronization: null);
+        return SessionFixtures::user($id, isLdap: true, isAdmin: $isAdmin, isCloudAdmin: $isCloudAdmin);
     }
 
     /**
@@ -158,10 +178,17 @@ final class SessionActionVoterTest extends TestCase
 
     private function editor(): Credential
     {
-        $credential = $this->credential();
-        $credential->grantPermission(new Permission(SessionPermissionEnum::CanReadAndWrite->value));
+        $credential = $this->plainEditor();
         // a cloud administrator escapes the resource ACL, but is no administrator
         $credential->assignRole(new Role('ROLE_CLOUD_ADMIN'));
+
+        return $credential;
+    }
+
+    private function plainEditor(): Credential
+    {
+        $credential = $this->credential();
+        $credential->grantPermission(new Permission(SessionPermissionEnum::CanReadAndWrite->value));
 
         return $credential;
     }

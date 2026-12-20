@@ -48,6 +48,7 @@ final class DbalUserSessionRepositoryTest extends KernelTestCase
         $this->repository = new DbalUserSessionRepository(
             $this->connection,
             new UserSessionTransformer(new SessionUserTransformer()),
+            isCloudPlatform: false,
         );
     }
 
@@ -120,6 +121,26 @@ final class DbalUserSessionRepositoryTest extends KernelTestCase
         self::assertNull($noPage->position);
         self::assertFalse($unknownPage->user->isLdap);
         self::assertNull($unknownPage->user->lastLdapSynchronization);
+    }
+
+    public function testOnACloudPlatformItTellsTheSessionsOfTheCloudAdministrators(): void
+    {
+        $repository = new DbalUserSessionRepository(
+            $this->connection,
+            new UserSessionTransformer(new SessionUserTransformer()),
+            isCloudPlatform: true,
+        );
+        $cloudAdminId = $this->createContact('a-cloud-admin');
+        $this->makeCloudAdmin($cloudAdminId, throughContactGroup: true);
+        $this->createWebSession($cloudAdminId);
+        $this->createWebSession($this->createContact('b-tenant-user'));
+
+        [$cloudAdminSession, $userSession] = $repository->findAll()->toArray();
+
+        self::assertTrue($cloudAdminSession->user->isCloudAdmin);
+        self::assertFalse($userSession->user->isCloudAdmin);
+        // off a Cloud platform, the same membership makes nobody a Cloud administrator
+        self::assertFalse($this->repository->findAll()->toArray()[0]->user->isCloudAdmin);
     }
 
     public function testItKeepsTheSessionsOfADisabledUser(): void

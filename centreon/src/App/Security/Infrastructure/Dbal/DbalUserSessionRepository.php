@@ -48,13 +48,14 @@ final readonly class DbalUserSessionRepository extends DbalRepository implements
         private Connection $connection,
         #[Autowire(service: UserSessionTransformer::class)]
         private TransformerInterface $transformer,
+        #[Autowire(env: 'bool:default::IS_CLOUD_PLATFORM')]
+        private bool $isCloudPlatform,
     ) {
     }
 
     public function findAll(): Collection
     {
-        /** @var list<UserSessionRowTypeAlias> $rows */
-        $rows = $this->connection->createQueryBuilder()
+        $queryBuilder = $this->connection->createQueryBuilder()
             ->select(
                 's.id',
                 's.ip_address',
@@ -77,7 +78,10 @@ final readonly class DbalUserSessionRepository extends DbalRepository implements
             // administrators after the other users of the same name; the session row keeps a user's sessions in order
             ->orderBy('c.contact_name')
             ->addOrderBy('c.contact_admin')
-            ->addOrderBy('s.id')
+            ->addOrderBy('s.id');
+
+        /** @var list<UserSessionRowTypeAlias> $rows */
+        $rows = CloudAdminColumn::addTo($queryBuilder, 'c.`contact_id`', $this->isCloudPlatform)
             ->executeQuery()
             ->fetchAllAssociative();
 

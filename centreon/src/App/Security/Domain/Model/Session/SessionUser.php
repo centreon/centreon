@@ -32,7 +32,8 @@ use App\Security\Domain\Exception\NotAnLdapUserException;
 final readonly class SessionUser
 {
     /**
-     * @param bool $isAdmin whether the user is a Centreon administrator
+     * @param bool $isAdmin a Centreon administrator (contact_admin), not a Cloud administrator
+     * @param bool $isCloudAdmin the top-level administrator of a Cloud tenant, who is no Centreon administrator
      * @param bool $isEnabled whether the user may log in: a disabled user keeps the sessions they opened before
      * @param bool $isLdap whether the user logs in through an LDAP directory
      * @param ?\DateTimeImmutable $lastLdapSynchronization when the user's data was last read from the directory;
@@ -42,6 +43,7 @@ final readonly class SessionUser
         public UserId $id,
         public string $name,
         public bool $isAdmin,
+        public bool $isCloudAdmin,
         public bool $isEnabled,
         public bool $isLdap,
         public ?\DateTimeImmutable $lastLdapSynchronization,

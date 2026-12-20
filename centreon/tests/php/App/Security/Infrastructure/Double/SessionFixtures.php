@@ -29,12 +29,13 @@ use App\Security\Domain\Model\Session\UserSession;
 
 final class SessionFixtures
 {
-    public static function user(int $id, bool $isLdap = false, bool $isAdmin = false): SessionUser
+    public static function user(int $id, bool $isLdap = false, bool $isAdmin = false, bool $isCloudAdmin = false): SessionUser
     {
         return new SessionUser(
             id: new UserId($id),
             name: "user-{$id}",
             isAdmin: $isAdmin,
+            isCloudAdmin: $isCloudAdmin,
             isEnabled: true,
             isLdap: $isLdap,
             lastLdapSynchronization: null,
