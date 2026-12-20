@@ -125,42 +125,54 @@ class CentreonSession
      */
     public function updateSession($pearDB, ?int $currentPage = null): bool
     {
-        $sessionUpdated = false;
-
         session_start();
-        $sessionId = session_id();
 
-        if (self::checkSession($sessionId, $pearDB)) {
-            self::recordActivity($pearDB, $sessionId, (string) ($_SERVER['REMOTE_ADDR'] ?? ''), $currentPage);
+        return self::keepAlive($pearDB, (string) session_id(), $currentPage);
+    }
 
-            $sessionExpire = 120;
-            $optionResult = $pearDB->query(
-                "SELECT `value`
-                    FROM `options`
-                    WHERE `key` = 'session_expire'"
-            );
-            if (($option = $optionResult->fetch()) && ! empty($option['value'])) {
-                $sessionExpire = (int) $option['value'];
-            }
-
-            $expirationDate = (new Datetime())
-                ->add(new DateInterval('PT' . $sessionExpire . 'M'))
-                ->getTimestamp();
-            $tokenStatement = $pearDB->prepare(
-                'UPDATE `security_token`
-                    SET `expiration_date` = :expirationDate
-                    WHERE `token` = :sessionId'
-            );
-            $tokenStatement->bindValue(':expirationDate', $expirationDate, PDO::PARAM_INT);
-            $tokenStatement->bindValue(':sessionId', $sessionId, PDO::PARAM_STR);
-            $tokenStatement->execute();
-
-            $sessionUpdated = true; // return true if session is properly updated
-        } else {
-            $sessionUpdated = false; // return false if session does not exist
+    /**
+     * Keeps the session alive: records the browser's activity on it and extends its token. Writes nothing for a
+     * session that does not exist, such as one a logout ended.
+     *
+     * @param CentreonDB $pearDB
+     * @param string $sessionId
+     * @param int|null $currentPage the topology page the browser is on, when the caller knows it
+     *
+     * @throws PDOException
+     * @throws ConnectionException
+     * @return bool whether the session exists, and was kept alive
+     */
+    public static function keepAlive(CentreonDB $pearDB, string $sessionId, ?int $currentPage = null): bool
+    {
+        if (! self::checkSession($sessionId, $pearDB)) {
+            return false;
         }
 
-        return $sessionUpdated;
+        self::recordActivity($pearDB, $sessionId, (string) ($_SERVER['REMOTE_ADDR'] ?? ''), $currentPage);
+
+        $sessionExpire = 120;
+        $optionResult = $pearDB->query(
+            "SELECT `value`
+                FROM `options`
+                WHERE `key` = 'session_expire'"
+        );
+        if (($option = $optionResult->fetch()) && ! empty($option['value'])) {
+            $sessionExpire = (int) $option['value'];
+        }
+
+        $expirationDate = (new Datetime())
+            ->add(new DateInterval('PT' . $sessionExpire . 'M'))
+            ->getTimestamp();
+        $tokenStatement = $pearDB->prepare(
+            'UPDATE `security_token`
+                SET `expiration_date` = :expirationDate
+                WHERE `token` = :sessionId'
+        );
+        $tokenStatement->bindValue(':expirationDate', $expirationDate, PDO::PARAM_INT);
+        $tokenStatement->bindValue(':sessionId', $sessionId, PDO::PARAM_STR);
+        $tokenStatement->execute();
+
+        return true;
     }
 
     /**

@@ -27,8 +27,6 @@ use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use CentreonDB;
 use CentreonSession;
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Tests\www\class\Double\FakeSessionDatabase;
 
@@ -69,44 +67,31 @@ final class CentreonSessionTest extends TestCase
     }
 
     /**
-     * The session starts in a process of its own: PHPUnit has already written to the output.
+     * What updateSession() runs once the PHP session started, which PHPUnit forbids once it wrote to the output.
      */
-    #[RunInSeparateProcess]
-    #[PreserveGlobalState(false)]
-    public function testUpdateSessionRecordsTheActivityAndThePageOfAKnownSession(): void
+    public function testKeepAliveRecordsTheActivityAndThePageOfAKnownSession(): void
     {
         $db = new FakeSessionDatabase();
         $db->addSession('known-session', currentPage: 504);
-        $this->startSessionAs('known-session');
+        $_SERVER['REMOTE_ADDR'] = '192.0.2.60';
 
-        self::assertTrue((new CentreonSession())->updateSession($db, 50120));
+        self::assertTrue(CentreonSession::keepAlive($db, 'known-session', 50120));
 
         self::assertSame(50120, $db->sessions['known-session']['current_page']);
         self::assertSame('192.0.2.60', $db->sessions['known-session']['ip_address']);
         self::assertNotNull($db->sessions['known-session']['last_reload']);
     }
 
-    #[RunInSeparateProcess]
-    #[PreserveGlobalState(false)]
-    public function testUpdateSessionWritesNothingForAnUnknownSession(): void
+    public function testKeepAliveWritesNothingForAnUnknownSession(): void
     {
         $db = new FakeSessionDatabase();
         $db->addSession('another-session', currentPage: 504);
-        $this->startSessionAs('unknown-session');
 
-        self::assertFalse((new CentreonSession())->updateSession($db, 50120));
+        self::assertFalse(CentreonSession::keepAlive($db, 'unknown-session', 50120));
+        self::assertFalse(CentreonSession::keepAlive($db, '', 50120));
 
         self::assertSame([], $db->writes);
         self::assertSame(['last_reload' => null, 'ip_address' => null, 'current_page' => 504], $db->sessions['another-session']);
-    }
-
-    private function startSessionAs(string $sessionId): void
-    {
-        ini_set('session.use_cookies', '0');
-        ini_set('session.cache_limiter', '');
-        ini_set('session.save_path', sys_get_temp_dir());
-        session_id($sessionId);
-        $_SERVER['REMOTE_ADDR'] = '192.0.2.60';
     }
 
     /**

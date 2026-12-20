@@ -24,9 +24,8 @@ declare(strict_types=1);
 namespace Tests\www\api\class;
 
 use CentreonKeepalive;
+use CentreonSession;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use RestUnauthorizedException;
@@ -84,11 +83,6 @@ final class CentreonKeepaliveTest extends TestCase
         self::assertSame(['page' => $loggedPage], $logger->records[0]['context']);
     }
 
-    /**
-     * The session starts in a process of its own: PHPUnit has already written to the output.
-     */
-    #[RunInSeparateProcess]
-    #[PreserveGlobalState(false)]
     public function testItKeepsTheSessionAliveAndRecordsThePageSent(): void
     {
         $db = new FakeSessionDatabase();
@@ -105,8 +99,6 @@ final class CentreonKeepaliveTest extends TestCase
         self::assertStringContainsString('UPDATE `security_token`', $db->writes[1]);
     }
 
-    #[RunInSeparateProcess]
-    #[PreserveGlobalState(false)]
     public function testWithoutAPageItKeepsThePageLastRecorded(): void
     {
         $db = new FakeSessionDatabase();
@@ -118,8 +110,6 @@ final class CentreonKeepaliveTest extends TestCase
         self::assertSame('192.0.2.50', $db->sessions[self::SESSION_ID]['ip_address']);
     }
 
-    #[RunInSeparateProcess]
-    #[PreserveGlobalState(false)]
     public function testItRefusesAnUnknownSessionAndWritesNothing(): void
     {
         $db = new FakeSessionDatabase();
@@ -136,23 +126,39 @@ final class CentreonKeepaliveTest extends TestCase
     }
 
     /**
-     * The web service as the internal API runs it for the session's browser.
+     * The web service as the internal API runs it for the browser of the session. Only the start of the PHP session
+     * is left out: PHPUnit has already written to the output, which forbids it.
      *
      * @param array<string, mixed> $arguments
      */
     private function keepalive(FakeSessionDatabase $db, array $arguments): CentreonKeepalive
     {
-        ini_set('session.use_cookies', '0');
-        ini_set('session.cache_limiter', '');
-        ini_set('session.save_path', sys_get_temp_dir());
-        session_id(self::SESSION_ID);
         $_SERVER['REMOTE_ADDR'] = '192.0.2.50';
 
-        $keepalive = (new \ReflectionClass(CentreonKeepalive::class))->newInstanceWithoutConstructor();
-        (new \ReflectionProperty(CentreonKeepalive::class, 'pearDB'))->setValue($keepalive, $db);
-        (new \ReflectionProperty(CentreonKeepalive::class, 'arguments'))->setValue($keepalive, $arguments);
+        return new class ($db, $arguments, self::SESSION_ID) extends CentreonKeepalive {
+            /**
+             * @param array<string, mixed> $arguments
+             */
+            public function __construct(FakeSessionDatabase $db, array $arguments, private readonly string $sessionId)
+            {
+                $this->pearDB = $db;
+                $this->arguments = $arguments;
+            }
 
-        return $keepalive;
+            protected function createSession(): CentreonSession
+            {
+                return new class ($this->sessionId) extends CentreonSession {
+                    public function __construct(private readonly string $sessionId)
+                    {
+                    }
+
+                    public function updateSession($pearDB, ?int $currentPage = null): bool
+                    {
+                        return self::keepAlive($pearDB, $this->sessionId, $currentPage);
+                    }
+                };
+            }
+        };
     }
 
     /**

@@ -48,9 +48,8 @@ class CentreonKeepalive extends CentreonWebService
      */
     public function getKeepAlive(): void
     {
-        $session = new CentreonSession();
         $currentPage = self::readCurrentPage($this->arguments, Logger::create(LogChannelEnum::WEB));
-        if (! $session->updateSession($this->pearDB, $currentPage)) {
+        if (! $this->createSession()->updateSession($this->pearDB, $currentPage)) {
             // return 401 if session is not updated (session expired)
             throw new RestUnauthorizedException(_('Session is expired'));
         }
@@ -98,5 +97,13 @@ class CentreonKeepalive extends CentreonWebService
     public function authorize($action, $user, $isInternal = false)
     {
         return $isInternal;
+    }
+
+    /**
+     * The session of the browser calling.
+     */
+    protected function createSession(): CentreonSession
+    {
+        return new CentreonSession();
     }
 }
