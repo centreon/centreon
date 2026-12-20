@@ -1011,10 +1011,9 @@ describe('Host graphs', () => {
       await waitFor(() => {
         expect(lowerCard).toBeVisible();
       });
-      expect(container.scrollTop, 'restored on Back').toBe(scrollTop);
-      expect(await waitForScrollSettled(container), 'kept after Back').toBe(
-        scrollTop
-      );
+      // restored on Back, and kept once the scroll settles
+      expect(container.scrollTop).toBe(scrollTop);
+      expect(await waitForScrollSettled(container)).toBe(scrollTop);
 
       // a new period: once the graph in view asks for it, any graph drawing again over the period before has asked
       await userEvent.click(
