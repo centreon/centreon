@@ -57,10 +57,10 @@ interface MediaFolderRepository
 
     /**
      * Whether a folder has that name or directory, without regard to case, legacy folders that cannot be shown
-     * included: a new or renamed folder never takes a name a folder already has. A locking read of the last
-     * committed rows: call it once every folder is locked.
+     * included, the excepted one left out: a new or renamed folder never takes a name another folder already has.
+     * A locking read of the last committed rows: call it once every folder is locked.
      */
-    public function existsByName(MediaDirectory $name): bool;
+    public function existsByName(MediaDirectory $name, ?MediaDirectoryId $except = null): bool;
 
     /**
      * How many media each folder holds, as the image listing shows them: legacy rows whose stored name cannot name

@@ -210,7 +210,7 @@ final class UpdateMediaFolderCommandHandlerTest extends TestCase
 
         ($this->handler)($this->command(name: 'brands'));
 
-        self::assertSame(['db:lock-all-folders', 'read:folder:3', 'read:folder-named:brands', 'read:folder-name-taken:brands'], array_slice($this->journal->entries, 0, 4));
+        self::assertSame(['db:lock-all-folders', 'read:folder:3', 'read:folder-name-taken:brands'], array_slice($this->journal->entries, 0, 3));
         self::assertSame([], $this->folderRepository->locked, 'Every folder is locked at once, not this one first.');
     }
 
@@ -260,6 +260,30 @@ final class UpdateMediaFolderCommandHandlerTest extends TestCase
 
         self::assertSame([], $this->folderRepository->updated);
         self::assertSame([], $this->storage->calls);
+    }
+
+    public function testANameOfAnotherFolderIsAConflictEvenWhenItIsTheDirectoryOfThisOne(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(self::FOLDER_ID), new MediaDirectory('Brand_logos'), null, new MediaDirectory('icons')));
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(4), new MediaDirectory('icons'), null, new MediaDirectory('icons_v1')));
+
+        $this->expectException(MediaFolderAlreadyExistsException::class);
+
+        try {
+            ($this->handler)($this->command(name: 'icons'));
+        } finally {
+            self::assertSame([], $this->journal->entries);
+        }
+    }
+
+    public function testALegacyFolderCanTakeTheNameOfItsOwnDirectory(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(self::FOLDER_ID), new MediaDirectory('Brand_logos'), null, new MediaDirectory('logos')));
+
+        ($this->handler)($this->command(name: 'logos'));
+
+        self::assertSame('logos', $this->folder()->name->value);
+        self::assertSame(['db:update-folder:3'], $this->journal->entries);
     }
 
     public function testANameTakenByALegacyFolderThatCannotBeShownIsAConflict(): void

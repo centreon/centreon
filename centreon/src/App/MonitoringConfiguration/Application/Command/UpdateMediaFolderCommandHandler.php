@@ -75,11 +75,7 @@ final readonly class UpdateMediaFolderCommandHandler
                 throw new ReservedMediaFolderNameException($command->name);
             }
 
-            $holder = $this->folderRepository->findOneByName($command->name);
-            $takenByAnother = $holder instanceof MediaFolder
-                ? $holder->id()->value !== $folder->id()->value
-                : $this->folderRepository->existsByName($command->name);
-            if ($takenByAnother) {
+            if ($this->folderRepository->existsByName($command->name, except: $folder->id())) {
                 throw new MediaFolderAlreadyExistsException($command->name);
             }
 

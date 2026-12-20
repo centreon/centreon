@@ -95,6 +95,7 @@ final readonly class UpdateMediaCommandHandler
 
         $this->assertNoOtherLinkIsBroken($media, $fromFolderId, $fromName);
 
+        $moved = ! $media->isIn($fromFolderId);
         $relocated = ! $media->directory->equals($fromDirectory) || ! $media->name->equals($fromName);
         if ($relocated) {
             if (! $fromName->isPlainFileName()) {
@@ -112,7 +113,11 @@ final readonly class UpdateMediaCommandHandler
                 }
             }
 
-            $this->assertNameIsFree($media);
+        }
+
+        // into a folder of the same directory, the file stays: only the database is checked
+        if ($relocated || $moved) {
+            $this->assertNameIsFree($media, onDisk: $relocated);
         }
 
         if (! $command->comment instanceof NoValue) {
@@ -148,14 +153,14 @@ final readonly class UpdateMediaCommandHandler
         }
     }
 
-    private function assertNameIsFree(Media $media): void
+    private function assertNameIsFree(Media $media, bool $onDisk): void
     {
         $holder = $this->mediaRepository->findOneByName($media->directoryId, $media->name);
         if ($holder instanceof Media && $holder->id()->value !== $media->id()->value) {
             throw new MediaAlreadyExistsException($media->name);
         }
 
-        if (! $holder instanceof Media && $this->storage->exists($media->directory, $media->name)) {
+        if ($onDisk && ! $holder instanceof Media && $this->storage->exists($media->directory, $media->name)) {
             throw new MediaAlreadyExistsException($media->name);
         }
     }

@@ -184,12 +184,17 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
             ->where($qb->expr()->in('rel.dir_dir_parent_id', $qb->createNamedParameter($idValues, ArrayParameterType::INTEGER)))
             ->andWhere('rel.img_img_id IS NOT NULL');
 
-        /** @var array<int|string, int|string> $folderOfMedia */
-        $folderOfMedia = $qb->executeQuery()->fetchAllKeyValue();
+        // legacy may have linked an image to several of these folders: each of them counts its usage
+        $foldersOfMedia = [];
+        /** @var array{media_id: int|string, folder_id: int|string} $link */
+        foreach ($qb->executeQuery()->iterateAssociative() as $link) {
+            $foldersOfMedia[(int) $link['media_id']][] = (int) $link['folder_id'];
+        }
 
-        foreach ($this->countUsages($this->connection, array_map(intval(...), array_keys($folderOfMedia))) as $mediaId => $usage) {
-            $folderId = (int) $folderOfMedia[$mediaId];
-            $result[$folderId] = $result[$folderId]->add($usage);
+        foreach ($this->countUsages($this->connection, array_keys($foldersOfMedia)) as $mediaId => $usage) {
+            foreach ($foldersOfMedia[$mediaId] as $folderId) {
+                $result[$folderId] = $result[$folderId]->add($usage);
+            }
         }
 
         return new Collection($result, MediaUsage::class);
@@ -217,7 +222,7 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
             ->fetchFirstColumn();
     }
 
-    public function existsByName(MediaDirectory $name): bool
+    public function existsByName(MediaDirectory $name, ?MediaDirectoryId $except = null): bool
     {
         // every row, legacy folders that cannot be shown included
         $qb = $this->connection->createQueryBuilder();
@@ -226,8 +231,11 @@ final readonly class DbalMediaFolderRepository extends DbalRepository implements
             ->where($qb->expr()->or(
                 $qb->expr()->eq('dir.dir_name', $qb->createNamedParameter($name->value)),
                 $qb->expr()->eq('dir.dir_alias', $qb->createNamedParameter($name->value)),
-            ))
-            ->setMaxResults(1)
+            ));
+        if ($except instanceof MediaDirectoryId) {
+            $qb->andWhere($qb->expr()->neq('dir.dir_id', $qb->createNamedParameter($except->value, ParameterType::INTEGER)));
+        }
+        $qb->setMaxResults(1)
             // sees a folder committed after the transaction first read, which a plain read would miss
             ->forUpdate();
 

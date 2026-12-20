@@ -174,6 +174,18 @@ final class DbalMediaFolderRepositoryTest extends KernelTestCase
         self::assertFalse($this->repository->existsByName(new MediaDirectory("juniper-{$this->tag}")));
     }
 
+    public function testExistsByNameLeavesOutTheExceptedFolderOnly(): void
+    {
+        // a legacy folder shown under another name than its directory, and another folder named after that directory
+        $this->connection->insert('view_img_dir', ['dir_name' => "Shown-{$this->tag}", 'dir_alias' => "icons-{$this->tag}"]);
+        $legacyId = (int) $this->connection->lastInsertId();
+        $otherId = $this->insertFolder("other-{$this->tag}");
+
+        self::assertFalse($this->repository->existsByName(new MediaDirectory("icons-{$this->tag}"), except: new MediaDirectoryId($legacyId)));
+        self::assertTrue($this->repository->existsByName(new MediaDirectory("other-{$this->tag}"), except: new MediaDirectoryId($legacyId)));
+        self::assertTrue($this->repository->existsByName(new MediaDirectory("icons-{$this->tag}"), except: new MediaDirectoryId($otherId)));
+    }
+
     public function testFindOneByNameComparesWithoutRegardToCase(): void
     {
         $folderId = $this->insertFolder("Logos-{$this->tag}");
@@ -202,6 +214,20 @@ final class DbalMediaFolderRepositoryTest extends KernelTestCase
         self::assertSame(1, $usages[$fullId]->count(MediaUsageKindEnum::HostCategoryIcon));
         self::assertSame(3, $usages[$fullId]->total());
         self::assertSame(0, $usages[$emptyId]->total());
+    }
+
+    public function testFindUsagesCreditsAnImageLinkedToSeveralFoldersToEachOfThem(): void
+    {
+        $firstId = $this->insertFolder("first-{$this->tag}");
+        $secondId = $this->insertFolder("second-{$this->tag}");
+        $imageId = $this->insertMedia($firstId, 'shared.png');
+        $this->connection->insert('view_img_dir_relation', ['dir_dir_parent_id' => $secondId, 'img_img_id' => $imageId]);
+        $this->connection->insert('hostgroup', ['hg_name' => "hg-{$this->tag}", 'hg_icon_image' => $imageId]);
+
+        $usages = $this->repository->findUsages(new Collection([new MediaDirectoryId($firstId), new MediaDirectoryId($secondId)], MediaDirectoryId::class))->toArray();
+
+        self::assertSame(1, $usages[$firstId]->total());
+        self::assertSame(1, $usages[$secondId]->total());
     }
 
     public function testCountMediaCountsOnlyTheImagesTheListingShows(): void

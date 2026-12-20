@@ -183,13 +183,16 @@ final class FakeMediaFolderRepository implements MediaFolderRepository
         $this->journal?->recordLock('db:lock-all-folders');
     }
 
-    public function existsByName(MediaDirectory $name): bool
+    public function existsByName(MediaDirectory $name, ?MediaDirectoryId $except = null): bool
     {
         $this->journal?->recordRead("folder-name-taken:{$name->value}");
 
         // a lookup of its own, as the SQL: every folder, the ones that cannot be shown included
         $names = $this->unbuildableNames;
-        foreach ($this->stored as $folder) {
+        foreach ($this->stored as $id => $folder) {
+            if ($id === $except?->value) {
+                continue;
+            }
             $names[] = $folder->name->value;
             $names[] = $folder->directory->value;
         }

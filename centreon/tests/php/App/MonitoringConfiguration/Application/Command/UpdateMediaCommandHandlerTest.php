@@ -200,6 +200,32 @@ final class UpdateMediaCommandHandlerTest extends TestCase
         }
     }
 
+    public function testMovingToAFolderSharingItsDirectoryChecksTheNameThere(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(5), new MediaDirectory('Logos_old'), null, new MediaDirectory('logos')));
+        $this->storeImage(41, 'logo.png', 5, 'logos');
+
+        $this->expectException(MediaAlreadyExistsException::class);
+
+        try {
+            ($this->handler)($this->command(folderId: 5));
+        } finally {
+            self::assertSame([], $this->journal->entries);
+            self::assertSame([], $this->mediaRepository->updated);
+        }
+    }
+
+    public function testMovingToAFolderSharingItsDirectoryMovesTheLinkOnly(): void
+    {
+        $this->folderRepository->store(new MediaFolder(new MediaDirectoryId(5), new MediaDirectory('Logos_old'), null, new MediaDirectory('logos')));
+
+        ($this->handler)($this->command(folderId: 5));
+
+        self::assertSame(5, $this->image()->directoryId->value);
+        self::assertSame(['logos/logo.png' => 'bytes'], $this->storage->files);
+        self::assertSame(['db:update:40'], $this->journal->entries);
+    }
+
     public function testANameTakenByAFileLeftOnDiskIsAConflict(): void
     {
         $this->storage->addFile('logos', 'brand.png', 'stray');
