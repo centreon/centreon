@@ -50,7 +50,7 @@ class CentreonKeepalive extends CentreonWebService
     {
         $currentPage = self::readCurrentPage($this->arguments, Logger::create(LogChannelEnum::WEB));
         if (! $this->createSession()->updateSession($this->pearDB, $currentPage)) {
-            // return 401 if session is not updated (session expired)
+            // 401: the session no longer exists, expired or ended by a logout
             throw new RestUnauthorizedException(_('Session is expired'));
         }
     }
@@ -100,7 +100,8 @@ class CentreonKeepalive extends CentreonWebService
     }
 
     /**
-     * The session of the browser calling.
+     * The session of the browser calling. A seam: tests return a session that skips session_start(), which fails once
+     * PHPUnit has written output.
      */
     protected function createSession(): CentreonSession
     {

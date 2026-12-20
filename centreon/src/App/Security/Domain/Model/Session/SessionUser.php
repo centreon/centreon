@@ -34,8 +34,8 @@ use App\Security\Domain\Exception\OwnSessionsException;
 final readonly class SessionUser
 {
     /**
-     * @param bool $isAdmin a Centreon administrator (contact_admin), not a Cloud administrator
-     * @param bool $isCloudAdmin the top-level administrator of a Cloud tenant, who is no Centreon administrator
+     * @param bool $isAdmin contact_admin only: Cloud administration does not set it
+     * @param bool $isCloudAdmin a Cloud administrator, as CloudAdminColumn reads it; independent of $isAdmin
      * @param bool $isEnabled whether the user may log in: a disabled user keeps the sessions they opened before
      * @param bool $isLdap whether the user logs in through an LDAP directory
      * @param ?\DateTimeImmutable $lastLdapSynchronization when the user's data was last read from the directory;

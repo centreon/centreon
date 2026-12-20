@@ -39,7 +39,7 @@ const initializeListing = async (
   await screen.findByText('192.0.2.10');
 };
 
-// The API client logs every refused request.
+// The API client and the action hooks log failed requests to the console.
 const silenceRefusals = () =>
   rs.spyOn(console, 'error').mockImplementation(() => undefined);
 

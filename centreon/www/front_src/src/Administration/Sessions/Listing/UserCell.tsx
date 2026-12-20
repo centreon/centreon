@@ -17,8 +17,6 @@ import {
 import { toSession } from './toSession';
 import { contactsPage, getContactUrl } from './utils';
 
-// Whether the user is an administrator, their name linking to their contact
-// form when the viewer may open it, and whether they are disabled.
 const UserCell = ({ row }: ComponentColumnProps): ReactElement => {
   const { t } = useTranslation();
   const { user } = toSession(row);

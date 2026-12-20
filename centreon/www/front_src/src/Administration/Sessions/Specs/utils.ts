@@ -147,7 +147,7 @@ interface Viewer {
   viewerId: number;
 }
 
-interface SessionsResponseProps extends Viewer {
+export interface SessionsResponseProps extends Viewer {
   // LDAP authentication is disabled: no LDAP synchronization is granted.
   isLdapAuthenticationDisabled?: boolean;
   // The listing also has a Cloud administrator.
@@ -162,9 +162,9 @@ interface SessionsResponseProps extends Viewer {
 // - the address and the position go to an administrator only;
 // - the LDAP details and the actions to whoever may act: an administrator, or
 //   a user with the read-write access;
-// - never an action on oneself, nor on an administrator but by one, nor an
-//   LDAP synchronization but of an LDAP user while LDAP authentication is
-//   enabled; with the reason of a refusal about the user.
+// - an action is refused on oneself, and on an administrator unless the
+//   viewer is one; the LDAP synchronization also on a non-LDAP user, and on
+//   everyone while LDAP authentication is disabled; each with its reason.
 export const getSessionsResponse = ({
   canWrite,
   isAdmin,

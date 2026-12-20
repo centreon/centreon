@@ -1,6 +1,6 @@
 export interface SessionUser {
   id: number;
-  // A Centreon administrator, not a Cloud administrator.
+  // contact_admin only: Cloud administration does not set it.
   isAdmin: boolean;
   // A Cloud administrator, independent of isAdmin.
   isCloudAdmin: boolean;

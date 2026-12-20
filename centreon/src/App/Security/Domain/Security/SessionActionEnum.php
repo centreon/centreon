@@ -24,8 +24,7 @@ declare(strict_types=1);
 namespace App\Security\Domain\Security;
 
 /**
- * The actions of the Administration > Sessions page, granted by the read-write access to its menu. Never on oneself,
- * and on an administrator, a Centreon or a Cloud one, by a Centreon administrator only.
+ * The actions of the Administration > Sessions page; SessionActionVoter decides who may take them, and on whom.
  */
 enum SessionActionEnum: string
 {

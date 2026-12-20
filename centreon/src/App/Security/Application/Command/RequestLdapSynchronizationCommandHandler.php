@@ -36,7 +36,7 @@ use App\Shared\Application\Command\AsCommandHandler;
 /**
  * Changes two aggregates, an exception to ADR-0014's one per command: the user is flagged for synchronization, and
  * their sessions end. Both commit or roll back together, in the command's transaction: a flag without the logout would
- * wait for a next login that may not come soon, a logout without the flag would read nothing from the directory at
+ * wait for a next login that may not come soon, a logout without the flag might read nothing from the directory at
  * that login.
  */
 #[AsCommandHandler]

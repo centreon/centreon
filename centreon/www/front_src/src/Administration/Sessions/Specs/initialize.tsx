@@ -16,18 +16,20 @@ import {
   getLdapSynchronizationEndpoint,
   sessionsEndpoint
 } from '../api/endpoints';
-import { adminUserId, getSessionsResponse, ldapUserId } from './utils';
+import { contactsPage } from '../Listing/utils';
+import {
+  adminUserId,
+  getSessionsResponse,
+  ldapUserId,
+  type SessionsResponseProps
+} from './utils';
 
-export interface InitializeProps {
+// The viewer and the sessions listed, as getSessionsResponse documents them.
+export type InitializeProps = Partial<
+  Omit<SessionsResponseProps, 'withoutLdapUser'>
+> & {
   // The menu pages the user browsing the page may open.
   allowedPages?: Array<string>;
-  // Whether the user browsing the page has the read-write access to it.
-  canWrite?: boolean;
-  // Whether the user browsing the page is an administrator.
-  isAdmin?: boolean;
-  // LDAP authentication is disabled: the listing grants no LDAP
-  // synchronization.
-  isLdapAuthenticationDisabled?: boolean;
   // The listing answers an error.
   listFails?: boolean;
   // The logout answers 403, as when a non-administrator targets an
@@ -36,16 +38,7 @@ export interface InitializeProps {
   // The LDAP synchronization answers 403, as when LDAP authentication was
   // disabled after the listing loaded.
   ldapSynchronizationRefused?: boolean;
-  // The user browsing the page.
-  viewerId?: number;
-  // The listing also has a Cloud administrator.
-  withCloudAdministrator?: boolean;
-  // The listing also has an administrator who logs in through LDAP.
-  withLdapAdministrator?: boolean;
-}
-
-// Configuration > Users > Contacts / Users, the contact forms.
-export const contactsPage = '60301';
+};
 
 // The API's own words.
 export const logoutRefusedMessage =

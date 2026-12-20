@@ -27,7 +27,7 @@ final readonly class SessionUserOutput
 {
     /**
      * @param string $name as the user was named, markup included: to render as text
-     * @param bool $isAdmin a Centreon administrator (contact_admin), not a Cloud administrator
+     * @param bool $isAdmin contact_admin only: Cloud administration does not set it
      * @param bool $isCloudAdmin a Cloud administrator, independent of $isAdmin
      * @param bool $isEnabled false for a disabled user, whose open sessions are still listed
      */

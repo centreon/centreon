@@ -23,7 +23,6 @@ import { toSession } from './toSession';
 import UserCell from './UserCell';
 
 interface Props {
-  // Whether the user browsing the page may take any action.
   mayAct: boolean;
 }
 

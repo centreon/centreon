@@ -45,7 +45,7 @@ trait SessionsApiTestTrait
     private const SESSION_COOKIE = 'MOCKSESSID';
     private const ENDPOINT = '/api/administration/sessions';
 
-    // CentreonACL access rights, see Centreon\Domain\Repository\TopologyRepository
+    // CentreonACL::ACL_ACCESS_READ_WRITE and ACL_ACCESS_READ_ONLY
     private const ACL_ACCESS_READ_WRITE = 1;
     private const ACL_ACCESS_READ_ONLY = 2;
 

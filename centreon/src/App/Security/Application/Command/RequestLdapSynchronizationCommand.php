@@ -33,7 +33,7 @@ use App\Security\Domain\Aggregate\UserId;
 final readonly class RequestLdapSynchronizationCommand
 {
     /**
-     * @param ActingUser $actor the user who asks, never the user acted on
+     * @param ActingUser $actor the user who asks; refused when it is the user acted on
      */
     public function __construct(
         public UserId $userId,

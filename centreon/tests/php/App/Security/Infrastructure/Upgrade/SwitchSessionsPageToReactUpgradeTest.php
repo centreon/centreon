@@ -148,7 +148,7 @@ final class SwitchSessionsPageToReactUpgradeTest extends KernelTestCase
     }
 
     /**
-     * The single checkbox the menu had was stored as read-write: its holders keep viewing the page, and only them.
+     * The single checkbox was stored as read-write: its holders keep viewing the page, without gaining the actions.
      */
     public function testTheReadOnlyAccessIsOfferedAndTheGrantsGivenBeforeItTurnReadOnlyOnce(): void
     {

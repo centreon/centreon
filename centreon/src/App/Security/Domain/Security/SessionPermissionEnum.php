@@ -31,6 +31,9 @@ enum SessionPermissionEnum: string
     case CanRead = 'can_read_sessions';
     case CanReadAndWrite = 'can_read_and_write_sessions';
 
-    /** Where the users are: their IP address and the page they are on. Administrators only: no menu right grants it. */
+    /**
+     * Where the users are: their IP address and the page they are on. Centreon administrators only (contact_admin): no
+     * menu right grants it, nor Cloud administration.
+     */
     case CanReadConnectionDetails = 'can_read_session_connection_details';
 }

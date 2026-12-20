@@ -162,8 +162,8 @@ $switchPageToReact = function (int $page, string $url, string $label) use ($pear
  * Offers the read-only access to a menu entry that had one access level only: its menu access form then offers No
  * access, Read/Write and Read Only instead of a single checkbox, which it stored as read-write. The existing grants
  * become read-only, so their holders keep what they had, viewing the page; an administrator grants read-write
- * explicitly. The grants are converted only in the run that switches the entry: a later run finds it switched and
- * leaves alone the read-write grants given since.
+ * explicitly. The grants are converted only in the run that sets `readonly` to '0': a later run finds it '0' and leaves
+ * alone the read-write grants given since.
  */
 $offerReadOnlyMenuAccess = function (int $page, string $label) use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = "Unable to offer the read-only access to the {$label} menu";
