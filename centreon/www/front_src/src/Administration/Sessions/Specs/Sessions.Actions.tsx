@@ -22,7 +22,7 @@ import initialize, {
   answerLdapSynchronizationWith,
   answerLogoutWith,
   type InitializeProps,
-  ldapDisabledMessage,
+  ldapSynchronizationRefusedMessage,
   listWithoutLdapUser,
   logoutRefusedMessage,
   unconfirmedAnswerMessages,
@@ -308,7 +308,7 @@ export default () => {
       );
 
       await waitForRequest('@requestLdapSynchronization');
-      expect(await screen.findByText(ldapDisabledMessage)).toBeVisible();
+      expect(await screen.findByText(ldapSynchronizationRefusedMessage)).toBeVisible();
       expect(screen.getByRole('dialog')).toBeVisible();
       expect(consoleError).toHaveBeenCalled();
     });

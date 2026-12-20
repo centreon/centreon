@@ -33,7 +33,8 @@ export interface InitializeProps {
   // The logout answers 403, as when a non-administrator targets an
   // administrator.
   logoutRefused?: boolean;
-  // The LDAP synchronization answers 409: LDAP authentication is disabled.
+  // The LDAP synchronization answers 403, as when LDAP authentication was
+  // disabled after the listing loaded.
   ldapSynchronizationRefused?: boolean;
   // The user browsing the page.
   viewerId?: number;
@@ -47,7 +48,8 @@ export const contactsPage = '60301';
 // The API's own words.
 export const logoutRefusedMessage =
   'You are not allowed to disconnect this user';
-export const ldapDisabledMessage = 'LDAP authentication is disabled';
+export const ldapSynchronizationRefusedMessage =
+  'You are not allowed to request an LDAP synchronization of this user';
 
 const initialize = ({
   allowedPages = [contactsPage],
@@ -112,9 +114,9 @@ const initialize = ({
     method: Method.POST,
     path: `**${getLdapSynchronizationEndpoint({ userId: ldapUserId })}`,
     response: ldapSynchronizationRefused
-      ? { code: 409, message: ldapDisabledMessage }
+      ? { code: 403, message: ldapSynchronizationRefusedMessage }
       : undefined,
-    statusCode: ldapSynchronizationRefused ? 409 : 204
+    statusCode: ldapSynchronizationRefused ? 403 : 204
   });
 
   // The page alone, over the store the app keeps across pages.
