@@ -52,3 +52,5 @@ export const labelClusterStatusUnreachable =
 export const labelClusterStatusStale =
   'The cluster status could not be refreshed. Last loaded at {{time}}.';
 export const labelUpdatedAt = 'Updated at {{time}}';
+export const labelDashboardChanged =
+  'This dashboard has changed: reload the page to see it';

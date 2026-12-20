@@ -4,7 +4,7 @@ import { useLocaleDateTimeFormat } from '@centreon/ui';
 import { isOnPublicPageAtom } from '@centreon/ui-context';
 
 import { useAtomValue } from 'jotai';
-import { isNil } from 'ramda';
+import { isNil, symmetricDifference } from 'ramda';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -23,6 +23,7 @@ import {
   labelClusterStatusPublisherForbidden,
   labelClusterStatusStale,
   labelClusterStatusUnreachable,
+  labelDashboardChanged,
   labelNoHostGroupAvailable,
   labelNoValidHostGroup,
   labelThresholdsInverted,
@@ -122,6 +123,16 @@ const ClusterStatus = ({
   const hostGroups = fetchedHostGroups?.filter(({ id }) =>
     hostGroupIds.includes(id)
   );
+  // There, groups answered other than those selected here mean the dashboard
+  // changed: neither missing nor hidden, it is to be reloaded.
+  const hasDashboardChanged =
+    isOnPublicPage &&
+    Boolean(playlistHash) &&
+    !isNil(fetchedHostGroups) &&
+    symmetricDifference(
+      fetchedHostGroups.map(({ id }) => id),
+      hostGroupIds
+    ).length > 0;
 
   if (isNil(hostGroups) || (hostGroups.length === 0 && hasError)) {
     return hasError ? (
@@ -137,13 +148,19 @@ const ClusterStatus = ({
     return isLoading ? (
       <LoadingSkeleton />
     ) : (
-      <NoResourcesFound label={labelNoHostGroupAvailable} />
+      <NoResourcesFound
+        label={
+          hasDashboardChanged
+            ? labelDashboardChanged
+            : labelNoHostGroupAvailable
+        }
+      />
     );
   }
 
   // How many, never which: their names would tell what the user may not see.
   const unavailableCount =
-    isLoading || isStale
+    isLoading || isStale || hasDashboardChanged
       ? 0
       : Math.max(hostGroupIds.length - hostGroups.length, 0);
   const squareSizeClassName = getSquareSize(
@@ -190,6 +207,15 @@ const ClusterStatus = ({
           />
         ))}
       </div>
+      {hasDashboardChanged && !isLoading && !isStale && (
+        <Typography
+          className="text-text-secondary"
+          role="status"
+          variant="caption"
+        >
+          {t(labelDashboardChanged)}
+        </Typography>
+      )}
       {unavailableCount > 0 && (
         <Typography className="text-text-secondary" variant="caption">
           {t(labelUnavailableHostGroups, { count: unavailableCount })}

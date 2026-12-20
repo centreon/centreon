@@ -15,6 +15,7 @@ import {
   labelClusterStatusForbidden,
   labelClusterStatusPublisherForbidden,
   labelClusterStatusUnreachable,
+  labelDashboardChanged,
   labelNoHostGroupAvailable,
   labelNoHostToDisplay
 } from '../translatedLabels';
@@ -987,6 +988,56 @@ describe('Cluster status widget', () => {
       expect(alert).toHaveTextContent(
         /^The cluster status could not be refreshed\. Last loaded at .+\. The publisher of this playlist can no longer see these host groups$/
       );
+    });
+
+    it('says the dashboard has changed when the server answers other host groups than selected', async () => {
+      interceptAPIRequest({
+        alias: 'getPublicWidget',
+        method: Method.GET,
+        path: publicWidgetPath,
+        // the publisher replaced Empty (5) with another group since the page loaded
+        response: {
+          member: [
+            publicResponse.member[1],
+            { ...publicResponse.member[0], id: 7, name: 'Windows' }
+          ]
+        }
+      });
+      initialize({
+        isMocked: false,
+        isOnPublicPage: true,
+        playlistHash: 'abc123'
+      });
+
+      expect(await findCluster('Linux')).toBeVisible();
+      expect(screen.getByText(labelDashboardChanged)).toBeVisible();
+      expect(
+        screen.queryByRole('region', { name: 'Windows' })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(/not available to you/)
+      ).not.toBeInTheDocument();
+    });
+
+    it('says the dashboard has changed when none of the selected host groups is answered', async () => {
+      interceptAPIRequest({
+        alias: 'getPublicWidget',
+        method: Method.GET,
+        path: publicWidgetPath,
+        response: {
+          member: [{ ...publicResponse.member[0], id: 7, name: 'Windows' }]
+        }
+      });
+      initialize({
+        isMocked: false,
+        isOnPublicPage: true,
+        playlistHash: 'abc123'
+      });
+
+      expect(await screen.findByText(labelDashboardChanged)).toBeVisible();
+      expect(
+        screen.queryByText(labelNoHostGroupAvailable)
+      ).not.toBeInTheDocument();
     });
 
     it('does not offer to open Resources Status in the tooltip', async () => {
