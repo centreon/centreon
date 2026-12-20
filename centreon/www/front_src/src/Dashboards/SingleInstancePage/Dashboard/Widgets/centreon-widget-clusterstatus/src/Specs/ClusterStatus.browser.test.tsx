@@ -576,6 +576,103 @@ describe('Cluster status widget', () => {
       expect(getSquare(linux, 'web-02')).toHaveAccessibleName('web-02: OK');
     });
 
+    it('shows a host down and handled in the colour of its state, the cluster still healthy', async () => {
+      const handledDown = (
+        id: number,
+        name: string,
+        handled: { is_acknowledged: boolean; is_in_downtime: boolean }
+      ): (typeof linuxGroup.hosts)[number] => ({
+        ...linuxGroup.hosts[3],
+        ...handled,
+        id,
+        is_host_down: false,
+        name,
+        status: 'down'
+      });
+      initialize({
+        resources: selectedHostGroups([{ id: 3, name: 'Linux' }]),
+        response: healthResponse([
+          {
+            ...linuxGroup,
+            host_counts: {
+              critical: 0,
+              ok: 3,
+              pending: 0,
+              unknown: 0,
+              warning: 0
+            },
+            hosts: [
+              handledDown(21, 'acked-01', {
+                is_acknowledged: true,
+                is_in_downtime: false
+              }),
+              handledDown(22, 'maint-01', {
+                is_acknowledged: false,
+                is_in_downtime: true
+              }),
+              linuxGroup.hosts[3]
+            ],
+            total_hosts: 3
+          }
+        ])
+      });
+
+      const linux = await findCluster('Linux');
+
+      expect(getSquare(linux, 'acked-01')).toHaveAccessibleName(
+        'acked-01: Down (Acknowledged)'
+      );
+      expect(getSquare(linux, 'acked-01')).toHaveClass(
+        'bg-action-acknowledged-background'
+      );
+      expect(getSquare(linux, 'acked-01').parentElement).toHaveAttribute(
+        'data-handled',
+        'acknowledged'
+      );
+      expect(
+        getSquare(linux, 'acked-01').querySelector('[data-handled-marker]')
+      ).not.toBeInTheDocument();
+      expect(getSquare(linux, 'maint-01')).toHaveAccessibleName(
+        'maint-01: Down (In downtime)'
+      );
+      expect(getSquare(linux, 'maint-01')).toHaveClass(
+        'bg-action-in-downtime-background'
+      );
+      expect(
+        getComputedStyle(getSquare(linux, 'acked-01')).backgroundColor
+      ).not.toBe(getComputedStyle(getSquare(linux, 'web-02')).backgroundColor);
+      expect(within(linux).getByText('Healthy')).toBeVisible();
+    });
+
+    it('keeps the critical hue of a host down and handled when handled problems count', async () => {
+      initialize({
+        panelOptions: { ignoreHandledProblems: false },
+        resources: selectedHostGroups([{ id: 3, name: 'Linux' }]),
+        response: healthResponse([
+          {
+            ...linuxGroup,
+            hosts: [
+              {
+                ...linuxGroup.hosts[0],
+                is_acknowledged: true,
+                name: 'acked-01'
+              }
+            ],
+            total_hosts: 1
+          }
+        ])
+      });
+
+      const linux = await findCluster('Linux');
+
+      expect(getSquare(linux, 'acked-01')).toHaveClass(
+        'bg-status-background-error'
+      );
+      expect(getSquare(linux, 'acked-01').parentElement).not.toHaveAttribute(
+        'data-handled'
+      );
+    });
+
     it('paints the hue of the worst problem, lighter when fewer services are affected', async () => {
       initialize();
 

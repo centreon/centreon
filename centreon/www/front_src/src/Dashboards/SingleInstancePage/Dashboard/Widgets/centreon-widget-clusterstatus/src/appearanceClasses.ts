@@ -1,4 +1,10 @@
-import type { ClusterState, HostStatus, Intensity, Severity } from './models';
+import type {
+  ClusterState,
+  HandledLook,
+  HostStatus,
+  Intensity,
+  Severity
+} from './models';
 
 // By hue and intensity, written out in full for Tailwind to find the classes.
 const fills: Record<Severity, Record<Intensity, string>> = {
@@ -45,20 +51,35 @@ const borders: Record<Severity, string> = {
   warning: 'border-status-background-warning'
 };
 
+// The colours of Resources Status for these states.
+const handledLooks: Record<HandledLook, string> = {
+  acknowledged:
+    'border-solid border-action-acknowledged bg-action-acknowledged-background',
+  downtime:
+    'border-solid border-action-in-downtime bg-action-in-downtime-background'
+};
+
 // A host on a stopped poller takes the disabled look, dashed: its colour is
 // only the last one known.
 export const getSquareClasses = ({
+  handledLook,
   intensity,
   isStale,
   severity
 }: {
+  handledLook: HandledLook | null;
   intensity: Intensity;
   isStale: boolean;
   severity: Severity;
-}): string =>
-  isStale
-    ? 'border-dashed border-action-disabled bg-action-disabled-background'
+}): string => {
+  if (isStale) {
+    return 'border-dashed border-action-disabled bg-action-disabled-background';
+  }
+
+  return handledLook
+    ? handledLooks[handledLook]
     : `border-solid ${fills[severity][intensity]} ${borders[severity]}`;
+};
 
 // The marker of a host on a stopped poller, on its square and in the legends.
 export const staleMarkerClasses =

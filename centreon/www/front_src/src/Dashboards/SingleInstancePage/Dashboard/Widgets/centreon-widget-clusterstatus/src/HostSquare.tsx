@@ -9,10 +9,13 @@ import HostTooltip from './HostTooltip';
 import { getHostAppearance } from './health';
 import { getHostUrl } from './links';
 import type { HostHealth } from './models';
-import { severityLabels } from './statusLabels';
+import { hostStatusLabels, severityLabels } from './statusLabels';
 import {
+  labelAcknowledged,
   labelAffectedServices,
+  labelHandledHostSquare,
   labelHostSquare,
+  labelInDowntime,
   labelKnownProblem,
   labelStalePoller
 } from './translatedLabels';
@@ -28,21 +31,32 @@ const HostSquare = ({ host, sizeClassName, hasLinks }: Props): ReactElement => {
 
   const appearance = useMemo(() => getHostAppearance(host), [host]);
 
+  const { handledLook } = appearance;
+
   // The state in words, so that it never relies on the colour alone.
   const label = [
-    t(labelHostSquare, {
-      // React escapes the attribute: i18next must not escape it too
-      interpolation: { escapeValue: false },
-      name: host.name,
-      severity: t(severityLabels[appearance.severity])
-    }),
+    handledLook
+      ? t(labelHandledHostSquare, {
+          handled: t(
+            handledLook === 'downtime' ? labelInDowntime : labelAcknowledged
+          ),
+          // React escapes the attribute: i18next must not escape it too
+          interpolation: { escapeValue: false },
+          name: host.name,
+          status: t(hostStatusLabels[host.status])
+        })
+      : t(labelHostSquare, {
+          interpolation: { escapeValue: false },
+          name: host.name,
+          severity: t(severityLabels[appearance.severity])
+        }),
     host.affectedServices > 0
       ? t(labelAffectedServices, {
           count: host.affectedServices,
           total: host.services.total
         })
       : null,
-    appearance.hasHandledProblem ? t(labelKnownProblem) : null,
+    appearance.hasHandledProblem && !handledLook ? t(labelKnownProblem) : null,
     appearance.isStale ? t(labelStalePoller) : null
   ]
     .filter(Boolean)
@@ -50,14 +64,16 @@ const HostSquare = ({ host, sizeClassName, hasLinks }: Props): ReactElement => {
 
   const className = `relative block rounded-sm border ${sizeClassName} ${getSquareClasses(appearance)} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-main focus-visible:outline-solid`;
 
-  // A dot rather than a colour: the colour already tells the problems that count.
-  const marker = appearance.hasHandledProblem ? (
-    <span
-      aria-hidden
-      className="absolute -top-0.5 -right-0.5 size-2 rounded-full border border-background-paper border-solid bg-text-secondary"
-      data-handled-marker
-    />
-  ) : null;
+  // A dot rather than a colour: the colour already tells the problems that
+  // count. A host shown as handled says it with its colour.
+  const marker =
+    appearance.hasHandledProblem && !handledLook ? (
+      <span
+        aria-hidden
+        className="absolute -top-0.5 -right-0.5 size-2 rounded-full border border-background-paper border-solid bg-text-secondary"
+        data-handled-marker
+      />
+    ) : null;
   const staleMarker = appearance.isStale ? (
     <span
       aria-hidden
@@ -68,6 +84,7 @@ const HostSquare = ({ host, sizeClassName, hasLinks }: Props): ReactElement => {
 
   return (
     <li
+      data-handled={handledLook ?? undefined}
       data-intensity={appearance.intensity}
       data-severity={appearance.severity}
       data-stale={appearance.isStale}

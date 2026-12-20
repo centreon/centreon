@@ -3917,6 +3917,10 @@ msgstr "Le statut des clusters ne peut pas être chargé."
 msgid "{{name}}: {{severity}}"
 msgstr "{{name}} : {{severity}}"
 
+#: centreon/www/install/front_translate.php
+msgid "{{name}}: {{status}} ({{handled}})"
+msgstr "{{name}} : {{status}} ({{handled}})"
+
 msgid "{{status}} — {{unhandled}} unhandled out of {{total}}"
 msgstr "{{status}} — {{unhandled}} non traité(s) sur {{total}}"
 

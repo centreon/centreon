@@ -20348,6 +20348,10 @@ msgid "{{name}}: {{severity}}"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "{{name}}: {{status}} ({{handled}})"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "{{status}}: {{count}}"
 msgstr ""
 

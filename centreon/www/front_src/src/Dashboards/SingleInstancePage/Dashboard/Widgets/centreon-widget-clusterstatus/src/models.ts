@@ -62,7 +62,14 @@ export type Severity = 'critical' | 'warning' | 'unknown' | 'pending' | 'ok';
 // Hue strength, 1 (faintest) to 4 (full); see getHostAppearance.
 export type Intensity = 1 | 2 | 3 | 4;
 
+// How a host down or unreachable, handled, and whose colour leaves it out is
+// shown: it does not weigh on the cluster, but is not up either.
+export type HandledLook = 'acknowledged' | 'downtime';
+
 export interface HostAppearance {
+  // Set when the host is down or unreachable, handled, and its colour is ok:
+  // shown as handled rather than in the colour.
+  handledLook: HandledLook | null;
   // True when the host is down or unreachable and handled, or any service
   // problem is handled.
   hasHandledProblem: boolean;

@@ -3,6 +3,7 @@ import { clamp, sort } from 'ramda';
 import type {
   ClusterState,
   ClusterSummary,
+  HandledLook,
   HostAppearance,
   HostGroupHealth,
   HostHealth,
@@ -47,12 +48,23 @@ export const getIntensity = (share: number): Intensity =>
 const getShare = ({ affectedServices, services }: HostHealth): number =>
   services.total === 0 ? 0 : affectedServices / services.total;
 
+// A host down and handled whose colour is ok: the API left it out. Downtime
+// first, as Resources Status does.
+const getHandledLook = (host: HostHealth): HandledLook | null => {
+  if (host.color !== 'ok' || !isHostProblem(host) || !isHandled(host)) {
+    return null;
+  }
+
+  return host.isInDowntime ? 'downtime' : 'acknowledged';
+};
+
 // Colour from the API; intensity from the share of services counted in the
 // colour, full for a host down, ok or pending.
 export const getHostAppearance = (host: HostHealth): HostAppearance => {
   const { color, isHostDown, services } = host;
 
   return {
+    handledLook: getHandledLook(host),
     hasHandledProblem:
       (isHostProblem(host) && isHandled(host)) ||
       [services.critical, services.warning, services.unknown].some(

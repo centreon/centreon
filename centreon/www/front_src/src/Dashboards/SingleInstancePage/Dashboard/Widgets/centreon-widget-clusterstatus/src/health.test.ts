@@ -104,6 +104,35 @@ describe('getHostAppearance', () => {
     expect(getHostAppearance(buildHost()).isStale).toBe(false);
   });
 
+  it.each([
+    ['acknowledged', { isAcknowledged: true }],
+    ['downtime', { isInDowntime: true }],
+    ['downtime', { isAcknowledged: true, isInDowntime: true }]
+  ] as const)(
+    'shows a host down whose colour leaves it out as handled: %s',
+    (look, handled) => {
+      expect(
+        getHostAppearance(buildHost({ ...handled, status: 'down' })).handledLook
+      ).toBe(look);
+    }
+  );
+
+  it.each([
+    [
+      'counted in its colour',
+      {
+        color: 'critical',
+        isAcknowledged: true,
+        isHostDown: true,
+        status: 'down'
+      }
+    ],
+    ['up', { isAcknowledged: true }],
+    ['down and not handled', { status: 'down' }]
+  ] as const)('keeps the colour of a host %s', (_, host) => {
+    expect(getHostAppearance(buildHost(host)).handledLook).toBeNull();
+  });
+
   it('marks a host whose service problem is handled', () => {
     expect(
       getHostAppearance(

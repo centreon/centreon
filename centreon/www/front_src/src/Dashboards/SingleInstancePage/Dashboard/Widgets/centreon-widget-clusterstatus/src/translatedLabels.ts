@@ -28,6 +28,7 @@ export const labelStalePoller =
   'Its poller is not running: this status may be out of date';
 export const labelHostsOnStoppedPoller = 'Hosts on a stopped poller: {{count}}';
 export const labelHostSquare = '{{name}}: {{severity}}';
+export const labelHandledHostSquare = '{{name}}: {{status}} ({{handled}})';
 export const labelAffectedServices =
   'Services in problem: {{count}} of {{total}}';
 export const labelShowOtherHosts =
