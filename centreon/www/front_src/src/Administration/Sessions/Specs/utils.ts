@@ -52,7 +52,7 @@ const session = (fields: SessionFields) => ({
   user: fields.user
 });
 
-export const xssName = '<img src=x onerror=alert(1)>';
+export const markupName = '<img src=x onerror=alert(1)>';
 
 export const adminUserId = 1;
 export const ldapUserId = 2;
@@ -97,7 +97,7 @@ const localSession = session({
   lastRequest: '2026-12-18T23:59:00+00:00',
   ldap: null,
   position: position('Centreon UI', '/main.php?p=50110&o=general'),
-  user: user(localUserId, xssName)
+  user: user(localUserId, markupName)
 });
 
 const neverSyncedSession = session({

@@ -28,7 +28,7 @@ import initialize, {
   unconfirmedAnswerMessages,
   unconfirmedAnswers
 } from './initialize';
-import { ldapUserId, rowOf, xssName } from './utils';
+import { ldapUserId, markupName, rowOf } from './utils';
 
 const initializeListing = async (
   props: InitializeProps = {}
@@ -188,7 +188,7 @@ export default () => {
 
       expect(
         within(dialog).getByText(
-          `${xssName} will be logged out of every browser, and will have to log in again.`
+          `${markupName} will be logged out of every browser, and will have to log in again.`
         )
       ).toBeVisible();
       expect(document.querySelector('img[src="x"]')).toBeNull();

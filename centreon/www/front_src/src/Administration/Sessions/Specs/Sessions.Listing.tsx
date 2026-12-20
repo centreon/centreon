@@ -18,7 +18,7 @@ import {
   labelUsers
 } from '../translatedLabels';
 import initialize, { answerListing } from './initialize';
-import { rowOf, xssName } from './utils';
+import { markupName, rowOf } from './utils';
 
 const initializeListing = async (): Promise<void> => {
   initialize();
@@ -130,7 +130,7 @@ export default () => {
       await initializeListing();
 
       expect(
-        within(rowOf('2001:db8::13')).getByRole('link', { name: xssName })
+        within(rowOf('2001:db8::13')).getByRole('link', { name: markupName })
       ).toBeVisible();
       expect(document.querySelector('img[src="x"]')).toBeNull();
     });
