@@ -1,13 +1,14 @@
 import { Tooltip } from '@centreon/ui/components';
 
-import { memo, type ReactElement } from 'react';
+import { memo, type ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { getSquareClasses } from './appearanceClasses';
 import HostTooltip from './HostTooltip';
+import { getHostAppearance } from './health';
 import { getHostUrl } from './links';
-import type { HostAppearance, HostHealth } from './models';
+import type { HostHealth } from './models';
 import { severityLabels } from './statusLabels';
 import {
   labelAffectedServices,
@@ -16,19 +17,15 @@ import {
 } from './translatedLabels';
 
 interface Props {
-  appearance: HostAppearance;
   host: HostHealth;
   hasLinks: boolean;
   sizeClassName: string;
 }
 
-const HostSquare = ({
-  host,
-  appearance,
-  sizeClassName,
-  hasLinks
-}: Props): ReactElement => {
+const HostSquare = ({ host, sizeClassName, hasLinks }: Props): ReactElement => {
   const { t } = useTranslation();
+
+  const appearance = useMemo(() => getHostAppearance(host), [host]);
 
   // The state in words, so that it never relies on the colour alone.
   const label = [
@@ -102,6 +99,6 @@ const HostSquare = ({
   );
 };
 
-// Its props keep their identity while the data does: React Query shares the
-// unchanged parts of a refreshed response, and Cluster memoizes the appearances.
+// Re-renders only when its own host changes: a refetch of the same query keeps
+// the unchanged hosts of the response, and the appearance is memoized per host.
 export default memo(HostSquare);

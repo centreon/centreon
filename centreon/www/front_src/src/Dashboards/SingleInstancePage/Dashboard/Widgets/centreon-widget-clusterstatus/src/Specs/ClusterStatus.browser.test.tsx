@@ -458,6 +458,53 @@ describe('Cluster status widget', () => {
     });
   });
 
+  describe('refreshes', () => {
+    // db-01's critical service turned into a warning; the other hosts are the same
+    const refreshedLinux = {
+      ...linuxGroup,
+      host_counts: { ...linuxGroup.host_counts, critical: 1, warning: 1 },
+      hosts: linuxGroup.hosts.map((host) =>
+        host.name === 'db-01'
+          ? {
+              ...host,
+              color: 'warning',
+              problems: [{ ...host.problems[0], status: 'warning' }],
+              services: {
+                ...host.services,
+                critical: { handled: 0, unhandled: 0 },
+                warning: { handled: 0, unhandled: 1 }
+              }
+            }
+          : host
+      )
+    };
+
+    it('repaints a square whose host changed on a refetch', async () => {
+      respondInTurn([
+        { body: healthResponse() },
+        { body: healthResponse([emptyGroup, refreshedLinux]) }
+      ]);
+      initialize({
+        isMocked: false,
+        panelOptions: { refreshInterval: 'custom', refreshIntervalCustom: 1 }
+      });
+      const linux = await findCluster('Linux');
+
+      await waitFor(
+        () => {
+          expect(getSquare(linux, 'db-01').parentElement).toHaveAttribute(
+            'data-severity',
+            'warning'
+          );
+        },
+        { timeout: 3000 }
+      );
+      expect(getSquare(linux, 'db-01')).toHaveAccessibleName(
+        'db-01: Warning. Services in problem: 1 of 40'
+      );
+    });
+  });
+
   describe('tooltip details', () => {
     const busyHost = {
       ...linuxGroup.hosts[1],

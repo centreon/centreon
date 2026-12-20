@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import ClusterStateBadge from './ClusterStateBadge';
 import ClusterSummaryLine from './ClusterSummaryLine';
 import HostSquare from './HostSquare';
-import { getClusterSummary, getHostAppearance, sortHosts } from './health';
+import { getClusterSummary, sortHosts } from './health';
 import MoreHostsLink from './MoreHostsLink';
 import type { HostGroupHealth, SortBy } from './models';
 import { labelNoHostToDisplay } from './translatedLabels';
@@ -40,11 +40,7 @@ const Cluster = ({
   );
 
   const hosts = useMemo(
-    () =>
-      sortHosts({ hosts: hostGroup.hosts, sortBy }).map((host) => ({
-        appearance: getHostAppearance(host),
-        host
-      })),
+    () => sortHosts({ hosts: hostGroup.hosts, sortBy }),
     [hostGroup, sortBy]
   );
 
@@ -66,9 +62,8 @@ const Cluster = ({
         </Typography>
       ) : (
         <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
-          {hosts.map(({ host, appearance }) => (
+          {hosts.map((host) => (
             <HostSquare
-              appearance={appearance}
               hasLinks={hasLinks}
               host={host}
               key={host.id}
