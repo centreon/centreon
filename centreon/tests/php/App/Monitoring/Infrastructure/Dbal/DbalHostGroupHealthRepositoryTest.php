@@ -48,7 +48,6 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Tests\App\Monitoring\Infrastructure\InsertsRealTimeResources;
 use Tests\App\Security\Infrastructure\Double\FakeResourceAccessRepository;
 use Tests\App\Security\Infrastructure\Double\TestActingUsers;
-use Tests\App\Shared\Infrastructure\Legacy\Double\RecordingLogger;
 
 final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
 {
@@ -59,8 +58,6 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
     private DbalHostGroupHealthRepository $repository;
 
     private FakeResourceAccessRepository $resourceAccess;
-
-    private RecordingLogger $logger;
 
     private int $pollerId;
 
@@ -82,7 +79,6 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
             new AccessScopeResolver($this->resourceAccess),
             new HostGroupHealthTransformer(new HostHealthTransformer()),
             new ServiceProblemTransformer(),
-            $this->logger = new RecordingLogger(),
         );
 
         $this->pollerId = $this->insertPoller();
@@ -462,42 +458,6 @@ final class DbalHostGroupHealthRepositoryTest extends KernelTestCase
         $this->resourceAccess->hostGroupScope = AccessScope::restrictedTo(HostGroupId::class, []);
 
         self::assertSame([], $this->find(TestActingUsers::restricted(7), [$groupId]));
-    }
-
-    public function testItLogsWhoReadWhichHostGroupsByIdOnly(): void
-    {
-        $grantedId = $this->insertHostGroup('secret-granted');
-        $notGrantedId = $this->insertHostGroup('secret-not-granted');
-        $this->resourceAccess->hostGroupScope = AccessScope::restrictedTo(HostGroupId::class, [new HostGroupId($grantedId)]);
-
-        $this->find(TestActingUsers::restricted(7), [$grantedId, $notGrantedId]);
-
-        self::assertSame(
-            [
-                'level' => 'debug',
-                'message' => 'Host group health: read the host groups the actor may see among the requested ones',
-                'context' => ['user_id' => 7, 'requested_host_group_ids' => [$grantedId, $notGrantedId], 'returned_host_group_ids' => [$grantedId]],
-            ],
-            $this->logger->lastRecord(),
-        );
-        self::assertStringNotContainsString('secret', json_encode($this->logger->records(), flags: JSON_THROW_ON_ERROR));
-    }
-
-    public function testItLogsApartThatTheScopeAllowsNothing(): void
-    {
-        $groupId = $this->insertHostGroup('Linux');
-        $this->resourceAccess->hostGroupScope = AccessScope::restrictedTo(HostGroupId::class, []);
-
-        $this->find(TestActingUsers::restricted(7), [$groupId]);
-
-        self::assertSame(
-            [
-                'level' => 'debug',
-                'message' => 'Host group health: the actor may see no host group or no host, nothing is read',
-                'context' => ['user_id' => 7, 'requested_host_group_ids' => [$groupId]],
-            ],
-            $this->logger->lastRecord(),
-        );
     }
 
     /**

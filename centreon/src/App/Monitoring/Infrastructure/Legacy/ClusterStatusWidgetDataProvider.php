@@ -36,6 +36,7 @@ use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Dashboard\Application\Repository\WidgetDataProviderInterface;
 use Core\Dashboard\Domain\Model\DashboardPanel;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
@@ -64,6 +65,7 @@ final readonly class ClusterStatusWidgetDataProvider implements WidgetDataProvid
         private CredentialRepository $credentials,
         #[Autowire(service: 'serializer')]
         private NormalizerInterface $normalizer,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -92,7 +94,15 @@ final readonly class ClusterStatusWidgetDataProvider implements WidgetDataProvid
             ->withHostGroupIds($hostGroupIds)
             ->withIgnoreHandledProblems($this->ignoresHandledProblems($settings));
 
-        $resources = array_map($this->transformer->transform(...), array_values($this->repository->find($criteria)->toArray()));
+        $groups = array_values($this->repository->find($criteria)->toArray());
+        // ids only: an empty widget can then be told apart from an ACL that grants nothing
+        $this->logger->debug('Host group health: read the host groups the publisher may see among the selected ones', [
+            'user_id' => $credential->userId->value,
+            'panel_id' => $panel->getId(),
+            'requested_host_group_ids' => $hostGroupIds,
+            'returned_host_group_ids' => array_map(static fn (HostGroupHealth $group): int => $group->hostGroupId->value, $groups),
+        ]);
+        $resources = array_map($this->transformer->transform(...), $groups);
 
         /** @var list<mixed> $member */
         $member = $this->normalizer->normalize($resources, 'json');

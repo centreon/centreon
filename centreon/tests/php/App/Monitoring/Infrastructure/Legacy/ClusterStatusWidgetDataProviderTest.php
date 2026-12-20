@@ -57,6 +57,7 @@ use Symfony\Component\Serializer\NameConverter\MetadataAwareNameConverter;
 use Symfony\Component\Serializer\Normalizer\BackedEnumNormalizer;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
 use Symfony\Component\Serializer\Serializer;
+use Tests\App\Shared\Infrastructure\Legacy\Double\RecordingLogger;
 
 final class ClusterStatusWidgetDataProviderTest extends TestCase
 {
@@ -69,8 +70,11 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
 
     private Credential $publisher;
 
+    private RecordingLogger $logger;
+
     protected function setUp(): void
     {
+        $this->logger = new RecordingLogger();
         $this->publisher = new Credential(new CredentialIdentifier('publisher'), new UserId(self::PUBLISHER_ID), true);
         $this->publisher->grantPermission(new Permission(HostGroupHealthPermissionEnum::CanRead->value));
     }
@@ -223,6 +227,25 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
         );
     }
 
+    public function testItLogsWhoReadWhichHostGroupsByIdOnly(): void
+    {
+        $this->found = [new HostGroupHealth(new HostGroupId(3), 'secret-granted', HostCounts::none(), new Collection([], HostHealth::class))];
+
+        $this->provider()->getData($this->panel(['data' => [
+            'resources' => [['resourceType' => 'host-group', 'resources' => [['id' => 3, 'name' => 'secret-granted'], ['id' => 5, 'name' => 'secret-other']]]],
+        ]]), $this->contact());
+
+        self::assertSame(
+            [
+                'level' => 'debug',
+                'message' => 'Host group health: read the host groups the publisher may see among the selected ones',
+                'context' => ['user_id' => self::PUBLISHER_ID, 'panel_id' => 1, 'requested_host_group_ids' => [3, 5], 'returned_host_group_ids' => [3]],
+            ],
+            $this->logger->lastRecord(),
+        );
+        self::assertStringNotContainsString('secret', json_encode($this->logger->records(), flags: JSON_THROW_ON_ERROR));
+    }
+
     /**
      * @internal the repository double reports the criteria it was given here
      *
@@ -275,7 +298,7 @@ final class ClusterStatusWidgetDataProviderTest extends TestCase
             new ObjectNormalizer($metadata, new MetadataAwareNameConverter($metadata, new CamelCaseToSnakeCaseNameConverter())),
         ]);
 
-        return new ClusterStatusWidgetDataProvider($repository, new HostGroupHealthResourceTransformer(), $credentials, $serializer);
+        return new ClusterStatusWidgetDataProvider($repository, new HostGroupHealthResourceTransformer(), $credentials, $serializer, $this->logger);
     }
 
     /**
