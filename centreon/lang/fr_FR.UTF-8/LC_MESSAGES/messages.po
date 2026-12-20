@@ -2190,6 +2190,10 @@ msgid "CA Common Name (CN)"
 msgstr "Nom commun CA (CN)"
 
 #: centreon/www/install/front_translate.php
+msgid "Centreon cannot be reached"
+msgstr "Centreon ne peut pas être joint"
+
+#: centreon/www/install/front_translate.php
 msgid "Cluster state: {{state}}"
 msgstr "État du cluster : {{state}}"
 
@@ -3852,6 +3856,10 @@ msgstr "Seuls les {{count}} premiers groupes d'hôtes sélectionnés sont affich
 #: centreon/www/install/front_translate.php
 msgid "Services in problem"
 msgstr "Services en problème"
+
+#: centreon/www/install/front_translate.php
+msgid "You are not allowed to see the cluster status"
+msgstr "Vous n'êtes pas autorisé à voir le statut des clusters"
 
 #: centreon/www/install/front_translate.php
 msgid "{{count}} handled"

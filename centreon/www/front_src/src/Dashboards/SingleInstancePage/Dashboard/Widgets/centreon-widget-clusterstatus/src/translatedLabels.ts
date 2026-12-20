@@ -40,5 +40,8 @@ export const labelUnavailableHostGroups =
 export const labelTooManyHostGroups =
   'Only the first {{count}} selected host groups are displayed.';
 export const labelClusterStatusError = 'The cluster status cannot be loaded.';
+export const labelClusterStatusForbidden =
+  'You are not allowed to see the cluster status';
+export const labelClusterStatusUnreachable = 'Centreon cannot be reached';
 export const labelClusterStatusStale =
   'The cluster status could not be refreshed. Last loaded at {{time}}.';

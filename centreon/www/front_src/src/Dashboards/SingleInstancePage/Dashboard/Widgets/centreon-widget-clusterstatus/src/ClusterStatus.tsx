@@ -18,12 +18,25 @@ import type { WidgetProps } from './models';
 import { getSelectedHostGroupIds } from './selection';
 import {
   labelClusterStatusError,
+  labelClusterStatusForbidden,
   labelClusterStatusStale,
+  labelClusterStatusUnreachable,
   labelNoHostGroupAvailable,
   labelTooManyHostGroups,
   labelUnavailableHostGroups
 } from './translatedLabels';
 import { useHostGroupHealth } from './useHostGroupHealth';
+
+// The cause in words when the widget can tell it, the generic text otherwise;
+// 0 is a request that never reached Centreon.
+const errorLabels: Record<number, string> = {
+  0: labelClusterStatusUnreachable,
+  403: labelClusterStatusForbidden
+};
+
+const getErrorLabel = (statusCode?: number): string =>
+  (statusCode === undefined ? undefined : errorLabels[statusCode]) ??
+  labelClusterStatusError;
 
 const ClusterStatus = ({
   dashboardId,
@@ -48,7 +61,7 @@ const ClusterStatus = ({
 
   const {
     hostGroups: fetchedHostGroups,
-    hasError,
+    error,
     isLoading,
     lastLoadedAt
   } = useHostGroupHealth({
@@ -65,6 +78,8 @@ const ClusterStatus = ({
     widgetPrefixQuery
   });
 
+  const hasError = error !== null;
+
   // Only the selected host groups, whatever the response holds.
   const hostGroups = fetchedHostGroups?.filter(({ id }) =>
     hostGroupIds.includes(id)
@@ -72,7 +87,7 @@ const ClusterStatus = ({
 
   if (isNil(hostGroups) || (hostGroups.length === 0 && hasError)) {
     return hasError ? (
-      <NoResourcesFound label={labelClusterStatusError} />
+      <NoResourcesFound label={getErrorLabel(error?.statusCode)} />
     ) : (
       <LoadingSkeleton />
     );

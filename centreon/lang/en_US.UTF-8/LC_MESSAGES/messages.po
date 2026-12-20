@@ -2184,6 +2184,10 @@ msgid "CA Common Name (CN)"
 msgstr "CA Common Name (CN)"
 
 #: centreon/www/install/front_translate.php
+msgid "Centreon cannot be reached"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Cluster state: {{state}}"
 msgstr ""
 
@@ -14437,6 +14441,10 @@ msgstr "SCP export enabled"
 
 #: centreon/www/install/front_translate.php
 msgid "Services in problem"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "You are not allowed to see the cluster status"
 msgstr ""
 
 #: centreon/www/install/front_translate.php

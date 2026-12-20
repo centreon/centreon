@@ -62,7 +62,7 @@ describe('useHostGroupHealth', () => {
 
     await waitFor(
       () => {
-        expect(result.current.hasError).toBe(true);
+        expect(result.current.error).not.toBeNull();
       },
       { timeout: 5000 }
     );
@@ -71,5 +71,6 @@ describe('useHostGroupHealth', () => {
     expect(loadedAt).toBeGreaterThanOrEqual(answeredAt[1]);
     expect(loadedAt).toBeLessThan(answeredAt[2]);
     expect(result.current.hostGroups).toHaveLength(2);
+    expect(result.current.error).toEqual({ message: 'Boom', statusCode: 500 });
   });
 });

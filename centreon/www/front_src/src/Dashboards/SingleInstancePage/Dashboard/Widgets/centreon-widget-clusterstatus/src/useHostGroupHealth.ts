@@ -26,8 +26,15 @@ interface UseHostGroupHealthProps {
   widgetPrefixQuery: string;
 }
 
+export interface HostGroupHealthError {
+  message: string;
+  // 0 when Centreon could not be reached
+  statusCode: number;
+}
+
 interface UseHostGroupHealthState {
-  hasError: boolean;
+  // The last request's failure, null once a request succeeds.
+  error: HostGroupHealthError | null;
   // Undefined until a response answers the current host groups and options.
   hostGroups?: Array<HostGroupHealth>;
   isLoading: boolean;
@@ -120,7 +127,9 @@ export const useHostGroupHealth = ({
   const answer = equals(success?.request, request) ? success : undefined;
 
   return {
-    hasError,
+    error: error
+      ? { message: error.message, statusCode: error.statusCode }
+      : null,
     hostGroups: answer?.data,
     isLoading,
     lastLoadedAt: answer ? new Date(answer.loadedAt) : undefined

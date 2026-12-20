@@ -12,6 +12,8 @@ import { labelPreviewRemainsEmpty } from '../../../translatedLabels';
 import { hostGroupHealthEndpoint } from '../api/endpoints';
 import {
   labelClusterStatusError,
+  labelClusterStatusForbidden,
+  labelClusterStatusUnreachable,
   labelNoHostGroupAvailable,
   labelNoHostToDisplay
 } from '../translatedLabels';
@@ -102,6 +104,34 @@ describe('Cluster status widget', () => {
       initialize({ response: { code: 500, message: 'Boom' }, statusCode: 500 });
 
       expect(await screen.findByText(labelClusterStatusError)).toBeVisible();
+    });
+
+    it('says when the user is not allowed to see the cluster status', async () => {
+      initialize({
+        response: { code: 403, message: 'Forbidden' },
+        statusCode: 403
+      });
+
+      expect(
+        await screen.findByText('You are not allowed to see the cluster status')
+      ).toBeVisible();
+      expect(
+        screen.queryByText(labelClusterStatusError)
+      ).not.toBeInTheDocument();
+    });
+
+    it('says when Centreon cannot be reached', async () => {
+      interceptRequest(
+        Method.GET,
+        `**${hostGroupHealthEndpoint}`,
+        () => HttpResponse.error(),
+        'getHostGroupHealth'
+      );
+      initialize({ isMocked: false });
+
+      expect(
+        await screen.findByText(labelClusterStatusUnreachable)
+      ).toBeVisible();
     });
   });
 
@@ -688,6 +718,25 @@ describe('Cluster status widget', () => {
         'Show the 2 other hosts of Linux in Resources Status'
       ]);
       expect(screen.queryAllByRole('link')).toHaveLength(0);
+    });
+
+    it('says when the publisher may no longer share the cluster status', async () => {
+      interceptAPIRequest({
+        alias: 'getPublicWidget',
+        method: Method.GET,
+        path: publicWidgetPath,
+        response: { code: 403, message: 'The publisher is disabled' },
+        statusCode: 403
+      });
+      initialize({
+        isMocked: false,
+        isOnPublicPage: true,
+        playlistHash: 'abc123'
+      });
+
+      expect(
+        await screen.findByText(labelClusterStatusForbidden)
+      ).toBeVisible();
     });
 
     it('does not offer to open Resources Status in the tooltip', async () => {
