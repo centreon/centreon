@@ -29,7 +29,6 @@ namespace App\Security\Domain\Model\Session;
 final readonly class SessionPosition
 {
     /**
-     * @param int $page the topology page number
      * @param string $name the untranslated menu name
      * @param ?string $urlOptions the query string the legacy page is opened with, such as "&o=c"
      * @param ?string $reactUrl the route of the page when it is a React page, null for a legacy page

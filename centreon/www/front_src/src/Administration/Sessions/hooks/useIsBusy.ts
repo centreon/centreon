@@ -2,7 +2,7 @@ import { useIsFetching, useIsMutating } from '@tanstack/react-query';
 
 import { sessionsQueryKey } from './useSessions';
 
-// While the sessions load again or an action runs, a row may still show a
+// While the sessions load again or any mutation runs, a row may still show a
 // user an action just logged out: acting on it would send that action twice.
 export const useIsBusy = (): boolean => {
   const fetchingCount = useIsFetching({ queryKey: [sessionsQueryKey] });

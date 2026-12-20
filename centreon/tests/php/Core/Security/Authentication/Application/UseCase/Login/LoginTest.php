@@ -373,7 +373,7 @@ it('should create one session, bound to the session id, for an OpenID login', fu
     $this->writeSessionRepository->method('start')->willReturn(true);
     $this->readTokenRepository->method('hasAuthenticationTokensByToken')->willReturn(false);
 
-    // a token of no session would be a second, orphan row of the Sessions page
+    // one session per login: a second one, for a token no browser holds, would be an orphan row of the Sessions page
     $this->writeSessionTokenRepository
         ->expects($this->once())
         ->method('createSession')

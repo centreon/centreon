@@ -29,7 +29,7 @@ interface Props {
 
 // The API withholds the address and the position from a viewer who is not an
 // administrator, and sends the LDAP details and the actions only to a viewer
-// who may act: columns it would leave empty are not shown.
+// who may act: the columns it leaves empty for this viewer are not shown.
 export const useColumns = ({ mayAct }: Props): Array<Column> => {
   const { t } = useTranslation();
   const { isAdmin } = useAtomValue(userAtom);

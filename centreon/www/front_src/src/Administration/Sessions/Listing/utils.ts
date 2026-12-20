@@ -1,4 +1,4 @@
-// Configuration > Users > Contacts / Users, whose form the user links to.
+// Configuration > Users > Contacts / Users: the user cell links to its form.
 export const contactsPage = '60301';
 
 // The contact form, opened read only.

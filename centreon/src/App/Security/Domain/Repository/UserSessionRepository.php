@@ -30,7 +30,7 @@ use App\Shared\Domain\Collection;
 interface UserSessionRepository
 {
     /**
-     * Every session, by user name, then administrators after the other users of that name.
+     * Every session of an existing user, by user name, administrators after the other users of that name.
      *
      * @return Collection<UserSession>
      */

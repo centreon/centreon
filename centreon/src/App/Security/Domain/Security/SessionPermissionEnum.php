@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace App\Security\Domain\Security;
 
 /**
- * Seeing the Administration > Sessions page: who is logged in, and when they were last active.
+ * Access to the Administration > Sessions page: reading it, acting on it, and seeing where users are.
  */
 enum SessionPermissionEnum: string
 {

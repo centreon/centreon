@@ -11,8 +11,8 @@ interface Props {
   isFetching: boolean;
 }
 
-// Shown instead of the listing when the first load failed: there are no rows
-// to keep.
+// Shown instead of the listing until a load succeeds: there are no rows to
+// show.
 const LoadFailure = ({ isFetching }: Props): ReactElement => {
   const { t } = useTranslation();
   const reload = useReloadSessions();

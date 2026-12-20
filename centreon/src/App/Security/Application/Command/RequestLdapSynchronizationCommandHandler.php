@@ -34,10 +34,10 @@ use App\Security\Domain\Repository\UserSessionRepository;
 use App\Shared\Application\Command\AsCommandHandler;
 
 /**
- * Changes two aggregates, against ADR-0014's default of one per command: the user is flagged for synchronization,
- * and their sessions end. Both must commit or roll back together, as the legacy request did in one transaction: a
- * flag without the logout would wait for a login that does not come, a logout without the flag would read nothing
- * from the directory at the next login.
+ * Changes two aggregates, an exception to ADR-0014's one per command: the user is flagged for synchronization, and
+ * their sessions end. Both commit or roll back together, in the command's transaction: a flag without the logout would
+ * wait for a next login that may not come soon, a logout without the flag would read nothing from the directory at
+ * that login.
  */
 #[AsCommandHandler]
 final readonly class RequestLdapSynchronizationCommandHandler

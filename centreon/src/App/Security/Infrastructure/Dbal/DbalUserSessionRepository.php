@@ -34,7 +34,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * A web session is a `session` row, whose `session_id` is also the token of a `security_authentication_tokens`
- * row: the new API authenticates the session cookie through that token, the legacy pages through the row.
+ * row: the new API authenticates the session cookie through that token, the legacy pages through the row. A legacy
+ * autologin session has a row and no token.
  *
  * @phpstan-import-type UserSessionRowTypeAlias from UserSessionTransformer
  */
@@ -75,7 +76,7 @@ final readonly class DbalUserSessionRepository extends DbalRepository implements
             ->from('session', 's')
             ->innerJoin('s', 'contact', 'c', 'c.contact_id = s.user_id')
             ->leftJoin('s', 'topology', 't', 't.topology_page = s.current_page')
-            // administrators after the other users of the same name; the session row keeps a user's sessions in order
+            // administrators after the other users of the same name, then each user's sessions oldest first
             ->orderBy('c.contact_name')
             ->addOrderBy('c.contact_admin')
             ->addOrderBy('s.id');
@@ -109,7 +110,7 @@ final readonly class DbalUserSessionRepository extends DbalRepository implements
                 SQL,
             $parameters,
         );
-        // an authentication token whose provider token was already deleted has nothing to cascade from
+        // an authentication token without a provider token (provider_token_id NULL) is out of the cascade's reach
         $this->connection->executeStatement(
             <<<'SQL'
                 DELETE sat

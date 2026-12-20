@@ -1,4 +1,4 @@
-// Served by API Platform at `./api`, not the legacy `./api/latest`.
+// Served by API Platform at `./api`, not under the default `./api/latest`.
 export const sessionsBaseEndpoint = './api';
 
 export const sessionsEndpoint = '/administration/sessions';

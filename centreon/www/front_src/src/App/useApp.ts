@@ -238,9 +238,9 @@ const useApp = (): UseAppState => {
     });
   };
 
-  // Sent at once when the React page changes, so the position is not 15
-  // seconds late: at most one request per page change. On a legacy page, the
-  // keep-alive sends no page, not to overwrite the one its header records.
+  // Sent at once when the React page changes, instead of at the next
+  // keep-alive tick: at most one request per page change. On a legacy page,
+  // the keep-alive sends no page, not to overwrite the one its header records.
   useEffect(() => {
     const hasChanged = !equals(topologyPage, topologyPageRef.current);
     topologyPageRef.current = topologyPage;

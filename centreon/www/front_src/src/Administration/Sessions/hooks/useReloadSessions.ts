@@ -3,7 +3,8 @@ import { useCallback } from 'react';
 
 import { sessionsQueryKey } from './useSessions';
 
-// After an action, the listing must show the sessions it ended as gone.
+// Refetches the listing: after an action, so the sessions it ended disappear,
+// and on a retry.
 export const useReloadSessions = (): (() => void) => {
   const queryClient = useQueryClient();
 

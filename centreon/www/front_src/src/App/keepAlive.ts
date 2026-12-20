@@ -3,8 +3,8 @@ import { isNil } from 'ramda';
 const keepAliveEndpoint =
   './api/internal.php?object=centreon_keepalive&action=keepAlive';
 
-// With the page the user is on, for Administration > Sessions to show it: a
-// React page has no server-side load that would record it.
+// Adds the React page the user is on, for Administration > Sessions to show:
+// a React page has no server-side load to record it.
 export const getKeepAliveEndpoint = (page?: string): string =>
   isNil(page)
     ? keepAliveEndpoint
