@@ -40,7 +40,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
 /**
- * The operation grants the action; the voter then decides it for the user acted on, who must be loaded first.
+ * The operation's security checks the action without a target; the voter is asked again here with the target user,
+ * once loaded.
  *
  * @implements ProcessorInterface<mixed, void>
  */
@@ -62,6 +63,9 @@ final readonly class RequestLdapSynchronizationProcessor implements ProcessorInt
      */
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): void
     {
+        $actor = $this->security->getUser();
+        Assert::isInstanceOf($actor, CredentialUser::class);
+
         // the route only matches a positive integer, which may still exceed the integer range
         $userId = filter_var($uriVariables['userId'] ?? null, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if ($userId === false) {
@@ -78,11 +82,9 @@ final readonly class RequestLdapSynchronizationProcessor implements ProcessorInt
             throw new AccessDeniedException('You are not allowed to request an LDAP synchronization of this user');
         }
 
-        $endedSessions = $this->commandBus->execute(new RequestLdapSynchronizationCommand($userId));
+        $endedSessions = $this->commandBus->execute(new RequestLdapSynchronizationCommand($userId, $actor->credential->actingUser()));
         Assert::integer($endedSessions);
 
-        $actor = $this->security->getUser();
-        Assert::isInstanceOf($actor, CredentialUser::class);
         // ids only: no name reaches the logs
         $this->logger->notice('The LDAP synchronization of a user was requested: their sessions ended', [
             'actor_id' => $actor->credential->userId->value,

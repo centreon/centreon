@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Security\Application\Command;
 
+use App\Security\Domain\Exception\OwnSessionsException;
 use App\Security\Domain\Exception\SessionUserNotFoundException;
 use App\Security\Domain\Model\Session\SessionUser;
 use App\Security\Domain\Repository\SessionUserRepository;
@@ -43,14 +44,18 @@ final readonly class CloseUserSessionsCommandHandler
 
     /**
      * @throws SessionUserNotFoundException
+     * @throws OwnSessionsException
      *
      * @return int the number of sessions ended
      */
     public function __invoke(CloseUserSessionsCommand $command): int
     {
-        if (! $this->users->find($command->userId) instanceof SessionUser) {
+        $user = $this->users->find($command->userId);
+        if (! $user instanceof SessionUser) {
             throw new SessionUserNotFoundException($command->userId);
         }
+
+        $user->assertNotActedOnBy($command->actor);
 
         return $this->sessions->deleteByUser($command->userId);
     }

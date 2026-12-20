@@ -25,7 +25,9 @@ namespace Tests\App\Security\Application\Command;
 
 use App\Security\Application\Command\CloseUserSessionsCommand;
 use App\Security\Application\Command\CloseUserSessionsCommandHandler;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Exception\OwnSessionsException;
 use App\Security\Domain\Exception\SessionUserNotFoundException;
 use App\Security\Domain\Model\Session\UserSession;
 use PHPUnit\Framework\TestCase;
@@ -35,6 +37,8 @@ use Tests\App\Security\Infrastructure\Double\SessionFixtures;
 
 final class CloseUserSessionsCommandHandlerTest extends TestCase
 {
+    private const ACTOR_ID = 99;
+
     private FakeSessionUserRepository $users;
 
     private FakeUserSessionRepository $sessions;
@@ -59,7 +63,7 @@ final class CloseUserSessionsCommandHandlerTest extends TestCase
         $this->sessions->add(SessionFixtures::session(11, $other));
         $this->sessions->add(SessionFixtures::session(12, $user));
 
-        self::assertSame(2, ($this->handler)(new CloseUserSessionsCommand(new UserId(1))));
+        self::assertSame(2, ($this->handler)($this->command(1)));
 
         self::assertSame([11], array_map(static fn (UserSession $session): int => $session->id, $this->sessions->sessions));
     }
@@ -68,7 +72,7 @@ final class CloseUserSessionsCommandHandlerTest extends TestCase
     {
         $this->users->add(SessionFixtures::user(1));
 
-        self::assertSame(0, ($this->handler)(new CloseUserSessionsCommand(new UserId(1))));
+        self::assertSame(0, ($this->handler)($this->command(1)));
 
         self::assertSame([], $this->sessions->sessions);
     }
@@ -78,7 +82,7 @@ final class CloseUserSessionsCommandHandlerTest extends TestCase
         $this->sessions->add(SessionFixtures::session(10, SessionFixtures::user(1)));
 
         try {
-            ($this->handler)(new CloseUserSessionsCommand(new UserId(1)));
+            ($this->handler)($this->command(1));
             self::fail('An unknown user must be refused.');
         } catch (SessionUserNotFoundException $exception) {
             self::assertSame(['id' => [1]], $exception->criteria);
@@ -86,5 +90,26 @@ final class CloseUserSessionsCommandHandlerTest extends TestCase
 
         // a session left by a deleted user is not touched
         self::assertCount(1, $this->sessions->sessions);
+    }
+
+    public function testItRefusesToEndTheSessionsOfTheActor(): void
+    {
+        $actor = SessionFixtures::user(self::ACTOR_ID);
+        $this->users->add($actor);
+        $this->sessions->add(SessionFixtures::session(10, $actor));
+
+        try {
+            ($this->handler)($this->command(self::ACTOR_ID));
+            self::fail('The actor must not end their own sessions.');
+        } catch (OwnSessionsException $exception) {
+            self::assertSame(['id' => [self::ACTOR_ID]], $exception->criteria);
+        }
+
+        self::assertCount(1, $this->sessions->sessions);
+    }
+
+    private function command(int $userId): CloseUserSessionsCommand
+    {
+        return new CloseUserSessionsCommand(new UserId($userId), new ActingUser(new UserId(self::ACTOR_ID), true));
     }
 }

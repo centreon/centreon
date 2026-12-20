@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Security\Application\Command;
 
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Security\Domain\Aggregate\UserId;
 
 /**
@@ -30,8 +31,12 @@ use App\Security\Domain\Aggregate\UserId;
  */
 final readonly class CloseUserSessionsCommand
 {
+    /**
+     * @param ActingUser $actor the user who asks, never the user acted on
+     */
     public function __construct(
         public UserId $userId,
+        public ActingUser $actor,
     ) {
     }
 }

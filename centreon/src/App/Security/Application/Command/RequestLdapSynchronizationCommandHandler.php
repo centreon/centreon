@@ -25,6 +25,7 @@ namespace App\Security\Application\Command;
 
 use App\Security\Domain\Exception\LdapAuthenticationDisabledException;
 use App\Security\Domain\Exception\NotAnLdapUserException;
+use App\Security\Domain\Exception\OwnSessionsException;
 use App\Security\Domain\Exception\SessionUserNotFoundException;
 use App\Security\Domain\Model\Session\SessionUser;
 use App\Security\Domain\Repository\LdapSettingsRepository;
@@ -51,6 +52,7 @@ final readonly class RequestLdapSynchronizationCommandHandler
     /**
      * @throws LdapAuthenticationDisabledException
      * @throws SessionUserNotFoundException
+     * @throws OwnSessionsException
      * @throws NotAnLdapUserException
      *
      * @return int the number of sessions ended
@@ -67,6 +69,7 @@ final readonly class RequestLdapSynchronizationCommandHandler
             throw new SessionUserNotFoundException($command->userId);
         }
 
+        $user->assertNotActedOnBy($command->actor);
         $user->assertLdapSynchronizable();
 
         $this->users->requireLdapSynchronization($command->userId);

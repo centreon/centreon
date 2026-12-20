@@ -23,7 +23,10 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Domain\Model\Session;
 
+use App\Security\Domain\Aggregate\ActingUser;
+use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Exception\NotAnLdapUserException;
+use App\Security\Domain\Exception\OwnSessionsException;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Security\Infrastructure\Double\SessionFixtures;
 
@@ -42,6 +45,23 @@ final class SessionUserTest extends TestCase
             SessionFixtures::user(1, isLdap: false)->assertLdapSynchronizable();
             self::fail('A user who does not log in through LDAP must be refused.');
         } catch (NotAnLdapUserException $exception) {
+            self::assertSame(['id' => [1]], $exception->criteria);
+        }
+    }
+
+    public function testAnotherUserMayActOnTheUser(): void
+    {
+        SessionFixtures::user(1)->assertNotActedOnBy(new ActingUser(new UserId(2), false));
+
+        $this->expectNotToPerformAssertions();
+    }
+
+    public function testTheUserMayNotActOnThemselves(): void
+    {
+        try {
+            SessionFixtures::user(1)->assertNotActedOnBy(new ActingUser(new UserId(1), true));
+            self::fail('A user must not act on their own sessions.');
+        } catch (OwnSessionsException $exception) {
             self::assertSame(['id' => [1]], $exception->criteria);
         }
     }

@@ -23,8 +23,10 @@ declare(strict_types=1);
 
 namespace App\Security\Domain\Model\Session;
 
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Exception\NotAnLdapUserException;
+use App\Security\Domain\Exception\OwnSessionsException;
 
 /**
  * The user a session belongs to.
@@ -48,6 +50,18 @@ final readonly class SessionUser
         public bool $isLdap,
         public ?\DateTimeImmutable $lastLdapSynchronization,
     ) {
+    }
+
+    /**
+     * Nobody ends their own sessions from the Sessions page: it would end the very session they act from.
+     *
+     * @throws OwnSessionsException
+     */
+    public function assertNotActedOnBy(ActingUser $actor): void
+    {
+        if ($actor->userId->value === $this->id->value) {
+            throw new OwnSessionsException($this->id);
+        }
     }
 
     /**

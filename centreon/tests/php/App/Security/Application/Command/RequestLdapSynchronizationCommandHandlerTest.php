@@ -25,9 +25,11 @@ namespace Tests\App\Security\Application\Command;
 
 use App\Security\Application\Command\RequestLdapSynchronizationCommand;
 use App\Security\Application\Command\RequestLdapSynchronizationCommandHandler;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Exception\LdapAuthenticationDisabledException;
 use App\Security\Domain\Exception\NotAnLdapUserException;
+use App\Security\Domain\Exception\OwnSessionsException;
 use App\Security\Domain\Exception\SessionUserNotFoundException;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Security\Infrastructure\Double\FakeLdapSettingsRepository;
@@ -38,6 +40,8 @@ use Tests\App\Security\Infrastructure\Double\SessionFixtures;
 
 final class RequestLdapSynchronizationCommandHandlerTest extends TestCase
 {
+    private const ACTOR_ID = 99;
+
     private FakeLdapSettingsRepository $ldapSettings;
 
     private OperationJournal $journal;
@@ -64,7 +68,7 @@ final class RequestLdapSynchronizationCommandHandlerTest extends TestCase
         $this->sessions->add(SessionFixtures::session(10, $user));
         $this->sessions->add(SessionFixtures::session(11, SessionFixtures::user(2, isLdap: true)));
 
-        self::assertSame(1, ($this->handler)(new RequestLdapSynchronizationCommand(new UserId(1))));
+        self::assertSame(1, ($this->handler)($this->command(1)));
 
         self::assertSame(
             ['require LDAP synchronization of 1', 'delete the sessions of 1'],
@@ -82,7 +86,7 @@ final class RequestLdapSynchronizationCommandHandlerTest extends TestCase
         $this->expectException(LdapAuthenticationDisabledException::class);
 
         try {
-            ($this->handler)(new RequestLdapSynchronizationCommand(new UserId(1)));
+            ($this->handler)($this->command(1));
         } finally {
             self::assertSame([], $this->journal->operations);
         }
@@ -93,7 +97,7 @@ final class RequestLdapSynchronizationCommandHandlerTest extends TestCase
         $this->expectException(SessionUserNotFoundException::class);
 
         try {
-            ($this->handler)(new RequestLdapSynchronizationCommand(new UserId(1)));
+            ($this->handler)($this->command(1));
         } finally {
             self::assertSame([], $this->journal->operations);
         }
@@ -108,10 +112,31 @@ final class RequestLdapSynchronizationCommandHandlerTest extends TestCase
         $this->expectException(NotAnLdapUserException::class);
 
         try {
-            ($this->handler)(new RequestLdapSynchronizationCommand(new UserId(1)));
+            ($this->handler)($this->command(1));
         } finally {
             self::assertSame([], $this->journal->operations);
             self::assertCount(1, $this->sessions->sessions);
         }
+    }
+
+    public function testItRefusesTheSynchronizationOfTheActor(): void
+    {
+        $actor = SessionFixtures::user(self::ACTOR_ID, isLdap: true);
+        $this->users->add($actor);
+        $this->sessions->add(SessionFixtures::session(10, $actor));
+
+        $this->expectException(OwnSessionsException::class);
+
+        try {
+            ($this->handler)($this->command(self::ACTOR_ID));
+        } finally {
+            self::assertSame([], $this->journal->operations);
+            self::assertCount(1, $this->sessions->sessions);
+        }
+    }
+
+    private function command(int $userId): RequestLdapSynchronizationCommand
+    {
+        return new RequestLdapSynchronizationCommand(new UserId($userId), new ActingUser(new UserId(self::ACTOR_ID), true));
     }
 }
