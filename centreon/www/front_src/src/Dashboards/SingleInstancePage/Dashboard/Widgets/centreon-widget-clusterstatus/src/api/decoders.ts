@@ -80,6 +80,7 @@ const hostHealthDecoder = JsonDecoder.object<HostHealth>(
     isAcknowledged: JsonDecoder.boolean,
     isHostDown: JsonDecoder.boolean,
     isInDowntime: JsonDecoder.boolean,
+    isPollerRunning: JsonDecoder.boolean,
     name: JsonDecoder.string,
     problems: JsonDecoder.array(serviceProblemDecoder, 'ServiceProblems'),
     services: serviceCountsDecoder,
@@ -90,7 +91,8 @@ const hostHealthDecoder = JsonDecoder.object<HostHealth>(
     affectedServices: 'affected_services',
     isAcknowledged: 'is_acknowledged',
     isHostDown: 'is_host_down',
-    isInDowntime: 'is_in_downtime'
+    isInDowntime: 'is_in_downtime',
+    isPollerRunning: 'is_poller_running'
   }
 );
 
@@ -109,12 +111,17 @@ const hostGroupHealthDecoder = JsonDecoder.object<HostGroupHealth>(
   {
     hostCounts: hostCountsDecoder,
     hosts: JsonDecoder.array(hostHealthDecoder, 'HostHealths'),
+    hostsOnStoppedPoller: JsonDecoder.number,
     id: JsonDecoder.number,
     name: JsonDecoder.string,
     totalHosts: JsonDecoder.number
   },
   'HostGroupHealth',
-  { hostCounts: 'host_counts', totalHosts: 'total_hosts' }
+  {
+    hostCounts: 'host_counts',
+    hostsOnStoppedPoller: 'hosts_on_stopped_poller',
+    totalHosts: 'total_hosts'
+  }
 );
 
 // The JSON-LD collection, not paginated: its members only.

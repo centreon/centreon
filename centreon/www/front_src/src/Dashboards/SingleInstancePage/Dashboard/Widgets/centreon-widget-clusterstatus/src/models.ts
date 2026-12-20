@@ -36,6 +36,8 @@ export interface HostHealth {
   isAcknowledged: boolean;
   isHostDown: boolean;
   isInDowntime: boolean;
+  // False when its poller is stopped or silent: its statuses may be out of date.
+  isPollerRunning: boolean;
   name: string;
   // The first services in problem, the most severe first; the counts cover
   // them all.
@@ -47,6 +49,8 @@ export interface HostHealth {
 export interface HostGroupHealth {
   hostCounts: Record<Severity, number>;
   hosts: Array<HostHealth>;
+  // Over every visible host, the hosts the limit left out included.
+  hostsOnStoppedPoller: number;
   id: number;
   name: string;
   totalHosts: number;
@@ -64,6 +68,8 @@ export interface HostAppearance {
   // problem is handled.
   hasHandledProblem: boolean;
   intensity: Intensity;
+  // Its poller is not running: the colour is the last one known.
+  isStale: boolean;
   severity: Severity;
 }
 
@@ -76,6 +82,7 @@ export type ClusterState =
 
 export interface ClusterSummary {
   counts: Record<Severity, number>;
+  hostsOnStoppedPoller: number;
   notShown: number;
   state: ClusterState;
   total: number;

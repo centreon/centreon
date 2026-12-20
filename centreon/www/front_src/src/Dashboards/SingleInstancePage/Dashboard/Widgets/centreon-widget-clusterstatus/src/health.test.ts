@@ -35,6 +35,7 @@ const buildHost = (host: Partial<HostHealth> = {}): HostHealth => ({
   isAcknowledged: false,
   isHostDown: false,
   isInDowntime: false,
+  isPollerRunning: true,
   name: 'web-01',
   problems: [],
   services: buildServices({ ok: 10 }),
@@ -91,6 +92,15 @@ describe('getHostAppearance', () => {
     expect(
       getHostAppearance(buildHost({ isAcknowledged: true })).hasHandledProblem
     ).toBe(false);
+  });
+
+  it('tells a host on a stopped poller, keeping its colour', () => {
+    const appearance = getHostAppearance(
+      buildHost({ color: 'critical', isHostDown: true, isPollerRunning: false })
+    );
+
+    expect(appearance).toMatchObject({ isStale: true, severity: 'critical' });
+    expect(getHostAppearance(buildHost()).isStale).toBe(false);
   });
 
   it('marks a host whose service problem is handled', () => {
@@ -292,6 +302,7 @@ describe('getClusterSummary', () => {
     // the counts the API makes over every visible host, listed or not
     hostCounts: { critical: 1, ok: 4, pending: 1, unknown: 0, warning: 1 },
     hosts: [buildHost({ id: 1, status: 'down' }), buildHost({ id: 2 })],
+    hostsOnStoppedPoller: 2,
     id: 3,
     name: 'Linux',
     totalHosts: 7
@@ -300,6 +311,7 @@ describe('getClusterSummary', () => {
   it('takes the counts of the API, the hosts the limit left out included', () => {
     expect(getClusterSummary({ hostGroup })).toEqual({
       counts: { critical: 1, ok: 4, pending: 1, unknown: 0, warning: 1 },
+      hostsOnStoppedPoller: 2,
       notShown: 5,
       // 2 hosts in problem out of the 6 checked: 33 %, above the 20 % default
       state: 'degraded',

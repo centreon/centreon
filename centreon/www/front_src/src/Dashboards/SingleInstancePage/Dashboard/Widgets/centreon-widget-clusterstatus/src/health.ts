@@ -63,6 +63,7 @@ export const getHostAppearance = (host: HostHealth): HostAppearance => {
       isHostDown || color === 'ok' || color === 'pending'
         ? 4
         : getIntensity(getShare(host)),
+    isStale: !host.isPollerRunning,
     severity: color
   };
 };
@@ -154,6 +155,7 @@ export const getClusterSummary = ({
 
   return {
     counts,
+    hostsOnStoppedPoller: hostGroup.hostsOnStoppedPoller,
     notShown: Math.max(hostGroup.totalHosts - hostGroup.hosts.length, 0),
     state: getClusterState({
       criticalThreshold,

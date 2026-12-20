@@ -3,7 +3,11 @@ import { Divider, Typography } from '@mui/material';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { getSquareClasses, hostStatusDotClasses } from './appearanceClasses';
+import {
+  getSquareClasses,
+  hostStatusDotClasses,
+  staleMarkerClasses
+} from './appearanceClasses';
 import HandledStateIcons from './HandledStateIcons';
 import type { HostAppearance, HostHealth } from './models';
 import ServiceBreakdown from './ServiceBreakdown';
@@ -13,7 +17,8 @@ import {
   labelKnownProblem,
   labelMoreProblems,
   labelOpenInResourcesStatus,
-  labelServicesInProblem
+  labelServicesInProblem,
+  labelStalePoller
 } from './translatedLabels';
 
 interface Props {
@@ -39,7 +44,7 @@ const HostTooltip = ({ host, appearance, hasLinks }: Props): ReactElement => {
       <header className="flex items-center gap-2 px-3 py-2">
         <span
           aria-hidden
-          className={`size-3 shrink-0 rounded-sm border border-solid ${getSquareClasses(appearance)}`}
+          className={`size-3 shrink-0 rounded-sm border ${getSquareClasses(appearance)}`}
         />
         <Typography
           className="min-w-0 flex-1 truncate font-bold"
@@ -87,10 +92,22 @@ const HostTooltip = ({ host, appearance, hasLinks }: Props): ReactElement => {
           </section>
         )}
       </div>
-      {(appearance.hasHandledProblem || hasLinks) && (
+      {(appearance.hasHandledProblem || appearance.isStale || hasLinks) && (
         <>
           <Divider />
           <footer className="flex flex-col gap-0.5 px-3 py-1.5">
+            {appearance.isStale && (
+              <Typography
+                className="flex items-center gap-1.5 text-text-primary"
+                variant="caption"
+              >
+                <span
+                  aria-hidden
+                  className={`shrink-0 ${staleMarkerClasses}`}
+                />
+                {t(labelStalePoller)}
+              </Typography>
+            )}
             {appearance.hasHandledProblem && (
               <Typography
                 className="flex items-center gap-1.5 text-text-secondary"

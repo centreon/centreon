@@ -50,6 +50,7 @@ export const linuxGroup = {
       is_acknowledged: false,
       is_host_down: true,
       is_in_downtime: false,
+      is_poller_running: true,
       name: 'web-01',
       problems: [],
       services: services({ ok: 10 }),
@@ -62,6 +63,7 @@ export const linuxGroup = {
       is_acknowledged: false,
       is_host_down: false,
       is_in_downtime: false,
+      is_poller_running: true,
       name: 'db-01',
       problems: [
         {
@@ -81,6 +83,7 @@ export const linuxGroup = {
       is_acknowledged: false,
       is_host_down: false,
       is_in_downtime: false,
+      is_poller_running: true,
       name: 'app-01',
       problems: [
         {
@@ -100,12 +103,14 @@ export const linuxGroup = {
       is_acknowledged: false,
       is_host_down: false,
       is_in_downtime: false,
+      is_poller_running: true,
       name: 'web-02',
       problems: [],
       services: services({ ok: 5 }),
       status: 'up'
     }
   ],
+  hosts_on_stopped_poller: 0,
   id: 3,
   name: 'Linux',
   total_hosts: 6
@@ -116,6 +121,7 @@ export const emptyGroup = {
   '@type': 'HostGroupHealth',
   host_counts: { critical: 0, ok: 0, pending: 0, unknown: 0, warning: 0 },
   hosts: [],
+  hosts_on_stopped_poller: 0,
   id: 5,
   name: 'Empty',
   total_hosts: 0

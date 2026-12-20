@@ -45,13 +45,24 @@ const borders: Record<Severity, string> = {
   warning: 'border-status-background-warning'
 };
 
+// A host on a stopped poller takes the disabled look, dashed: its colour is
+// only the last one known.
 export const getSquareClasses = ({
   intensity,
+  isStale,
   severity
 }: {
   intensity: Intensity;
+  isStale: boolean;
   severity: Severity;
-}): string => `${fills[severity][intensity]} ${borders[severity]}`;
+}): string =>
+  isStale
+    ? 'border-dashed border-action-disabled bg-action-disabled-background'
+    : `border-solid ${fills[severity][intensity]} ${borders[severity]}`;
+
+// The marker of a host on a stopped poller, on its square and in the legends.
+export const staleMarkerClasses =
+  'size-2 rounded-full border-2 border-action-active border-solid bg-background-paper';
 
 export const clusterStateDotClasses: Record<ClusterState, string> = {
   critical: 'bg-status-background-error',

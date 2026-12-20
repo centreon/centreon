@@ -8098,6 +8098,10 @@ msgid "Host groups no longer existing or not available to you: {{count}}"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Hosts on a stopped poller: {{count}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Hosts: {{count}}"
 msgstr ""
 
@@ -9550,6 +9554,10 @@ msgstr "It will be permanently deleted and users will no longer have this permis
 #: centreon/www/install/front_translate.php
 msgid "It's possible to specify the criteria you precisely want to search, by using the following syntax:"
 msgstr "It's possible to specify the criteria you precisely want to search, by using the following syntax:"
+
+#: centreon/www/install/front_translate.php
+msgid "Its poller is not running: this status may be out of date"
+msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Join The Watch"

@@ -4,7 +4,7 @@ import { memo, type ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { getSquareClasses } from './appearanceClasses';
+import { getSquareClasses, staleMarkerClasses } from './appearanceClasses';
 import HostTooltip from './HostTooltip';
 import { getHostAppearance } from './health';
 import { getHostUrl } from './links';
@@ -13,7 +13,8 @@ import { severityLabels } from './statusLabels';
 import {
   labelAffectedServices,
   labelHostSquare,
-  labelKnownProblem
+  labelKnownProblem,
+  labelStalePoller
 } from './translatedLabels';
 
 interface Props {
@@ -41,12 +42,13 @@ const HostSquare = ({ host, sizeClassName, hasLinks }: Props): ReactElement => {
           total: host.services.total
         })
       : null,
-    appearance.hasHandledProblem ? t(labelKnownProblem) : null
+    appearance.hasHandledProblem ? t(labelKnownProblem) : null,
+    appearance.isStale ? t(labelStalePoller) : null
   ]
     .filter(Boolean)
     .join('. ');
 
-  const className = `relative block rounded-sm border border-solid ${sizeClassName} ${getSquareClasses(appearance)} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-main focus-visible:outline-solid`;
+  const className = `relative block rounded-sm border ${sizeClassName} ${getSquareClasses(appearance)} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-main focus-visible:outline-solid`;
 
   // A dot rather than a colour: the colour already tells the problems that count.
   const marker = appearance.hasHandledProblem ? (
@@ -56,11 +58,19 @@ const HostSquare = ({ host, sizeClassName, hasLinks }: Props): ReactElement => {
       data-handled-marker
     />
   ) : null;
+  const staleMarker = appearance.isStale ? (
+    <span
+      aria-hidden
+      className={`absolute -bottom-0.5 -left-0.5 ${staleMarkerClasses}`}
+      data-stale-marker
+    />
+  ) : null;
 
   return (
     <li
       data-intensity={appearance.intensity}
       data-severity={appearance.severity}
+      data-stale={appearance.isStale}
     >
       <Tooltip
         followCursor={false}
@@ -82,6 +92,7 @@ const HostSquare = ({ host, sizeClassName, hasLinks }: Props): ReactElement => {
         {!hasLinks ? (
           <span aria-label={label} className={className} role="img">
             {marker}
+            {staleMarker}
           </span>
         ) : (
           <Link
@@ -92,6 +103,7 @@ const HostSquare = ({ host, sizeClassName, hasLinks }: Props): ReactElement => {
             to={getHostUrl(host)}
           >
             {marker}
+            {staleMarker}
           </Link>
         )}
       </Tooltip>

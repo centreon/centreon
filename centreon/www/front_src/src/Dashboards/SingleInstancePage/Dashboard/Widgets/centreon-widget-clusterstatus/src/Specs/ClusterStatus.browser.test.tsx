@@ -458,6 +458,66 @@ describe('Cluster status widget', () => {
     });
   });
 
+  describe('stopped pollers', () => {
+    // db-01's poller stopped, and so did the poller of a host the limit left out
+    const staleLinux = {
+      ...linuxGroup,
+      hosts: linuxGroup.hosts.map((host) =>
+        host.name === 'db-01' ? { ...host, is_poller_running: false } : host
+      ),
+      hosts_on_stopped_poller: 2
+    };
+
+    it('shows a host on a stopped poller as stale, its last colour still counted', async () => {
+      initialize({ response: healthResponse([emptyGroup, staleLinux]) });
+
+      const linux = await findCluster('Linux');
+      const square = getSquare(linux, 'db-01');
+
+      expect(square).toHaveAccessibleName(
+        'db-01: Critical. Services in problem: 1 of 40. Its poller is not running: this status may be out of date'
+      );
+      expect(square.parentElement).toHaveAttribute('data-stale', 'true');
+      expect(square.parentElement).toHaveAttribute('data-severity', 'critical');
+      expect(square).toHaveClass(
+        'border-dashed',
+        'bg-action-disabled-background'
+      );
+      expect(square.querySelector('[data-stale-marker]')).toBeInTheDocument();
+      expect(getSquare(linux, 'web-02').parentElement).toHaveAttribute(
+        'data-stale',
+        'false'
+      );
+      expect(
+        getSquare(linux, 'web-02').querySelector('[data-stale-marker]')
+      ).not.toBeInTheDocument();
+
+      // the state still counts its last colour; the group says it may be stale
+      expect(within(linux).getByText('Degraded')).toBeVisible();
+      expect(within(linux).getByText('Critical: 2')).toBeVisible();
+      expect(
+        within(linux).getByText('Hosts on a stopped poller: 2')
+      ).toBeVisible();
+      expect(
+        within(await findCluster('Empty')).queryByText(
+          /Hosts on a stopped poller/
+        )
+      ).not.toBeInTheDocument();
+    });
+
+    it('says in the tooltip that the status may be out of date', async () => {
+      initialize({ response: healthResponse([emptyGroup, staleLinux]) });
+
+      await userEvent.hover(getSquare(await findCluster('Linux'), 'db-01'));
+
+      expect(
+        within(await screen.findByRole('tooltip')).getByText(
+          'Its poller is not running: this status may be out of date'
+        )
+      ).toBeVisible();
+    });
+  });
+
   describe('refreshes', () => {
     // db-01's critical service turned into a warning; the other hosts are the same
     const refreshedLinux = {

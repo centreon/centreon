@@ -3,10 +3,12 @@ import { Typography } from '@mui/material';
 import { Fragment, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { staleMarkerClasses } from './appearanceClasses';
 import type { ClusterSummary, Severity } from './models';
 import { severityLabels } from './statusLabels';
 import {
   labelHostCount,
+  labelHostsOnStoppedPoller,
   labelNotShownCount,
   labelStatusCount
 } from './translatedLabels';
@@ -42,14 +44,28 @@ const ClusterSummaryLine = ({
   ];
 
   return (
-    <Typography className="text-text-secondary" variant="caption">
-      {parts.map((part, index) => (
-        <Fragment key={part}>
-          {index > 0 && <span aria-hidden> · </span>}
-          <span>{part}</span>
-        </Fragment>
-      ))}
-    </Typography>
+    <>
+      <Typography className="text-text-secondary" variant="caption">
+        {parts.map((part, index) => (
+          <Fragment key={part}>
+            {index > 0 && <span aria-hidden> · </span>}
+            <span>{part}</span>
+          </Fragment>
+        ))}
+      </Typography>
+      {/* Their last colour still counts above: this line tells it may be out of date. */}
+      {summary.hostsOnStoppedPoller > 0 && (
+        <Typography
+          className="flex items-center gap-1.5 text-text-primary"
+          variant="caption"
+        >
+          <span aria-hidden className={`shrink-0 ${staleMarkerClasses}`} />
+          {t(labelHostsOnStoppedPoller, {
+            count: summary.hostsOnStoppedPoller
+          })}
+        </Typography>
+      )}
+    </>
   );
 };
 

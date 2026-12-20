@@ -24,6 +24,9 @@ export const labelHandledHint = 'Acknowledged or in downtime';
 export const labelOpenInResourcesStatus = 'Click to open in Resources Status';
 export const labelMoreProblems = 'And {{count}} more';
 export const labelKnownProblem = 'Known problem: acknowledged or in downtime';
+export const labelStalePoller =
+  'Its poller is not running: this status may be out of date';
+export const labelHostsOnStoppedPoller = 'Hosts on a stopped poller: {{count}}';
 export const labelHostSquare = '{{name}}: {{severity}}';
 export const labelAffectedServices =
   'Services in problem: {{count}} of {{total}}';

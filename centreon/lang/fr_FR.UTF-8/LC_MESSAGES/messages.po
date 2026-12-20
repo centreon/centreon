@@ -3806,12 +3806,20 @@ msgid "Host groups no longer existing or not available to you: {{count}}"
 msgstr "Groupes d'hôtes qui n'existent plus ou qui ne vous sont pas accessibles : {{count}}"
 
 #: centreon/www/install/front_translate.php
+msgid "Hosts on a stopped poller: {{count}}"
+msgstr "Hôtes sur un collecteur arrêté : {{count}}"
+
+#: centreon/www/install/front_translate.php
 msgid "Hosts: {{count}}"
 msgstr "Hôtes : {{count}}"
 
 #: centreon/www/install/front_translate.php
 msgid "Ignore acknowledged problems and problems in downtime in the colours"
 msgstr "Ignorer dans les couleurs les problèmes acquittés et en maintenance"
+
+#: centreon/www/install/front_translate.php
+msgid "Its poller is not running: this status may be out of date"
+msgstr "Son collecteur n'est pas démarré : ce statut n'est peut-être plus à jour"
 
 #: centreon/www/install/front_translate.php
 msgid "Known problem: acknowledged or in downtime"
