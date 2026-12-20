@@ -24776,3 +24776,39 @@ msgstr "Navigation principale"
 #: centreon/www/install/front_translate.php
 msgid "Open panel"
 msgstr "Ouvrir le panneau"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "The sessions could not be loaded"
+msgstr "Les sessions n'ont pas pu être chargées"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "You cannot log yourself out"
+msgstr "Vous ne pouvez pas vous déconnecter vous-même"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "You cannot request your own LDAP synchronization"
+msgstr "Vous ne pouvez pas demander votre propre synchronisation LDAP"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "{{name}} will be logged out of every browser, and will have to log in again."
+msgstr "{{name}} sera déconnecté de tous les navigateurs et devra se reconnecter."
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "{{name}} will be logged out of every browser: their data is read again from the LDAP directory when they log in again."
+msgstr "{{name}} sera déconnecté de tous les navigateurs : ses données seront relues depuis l'annuaire LDAP à sa prochaine connexion."
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "Only an administrator can act on the sessions of an administrator"
+msgstr "Seul un administrateur peut agir sur les sessions d'un administrateur"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "The server did not confirm the action: check the sessions listed"
+msgstr "Le serveur n'a pas confirmé l'action : vérifiez les sessions listées"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "LDAP authentication is disabled"
+msgstr "L'authentification LDAP est désactivée"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "LDAP synchronization requested: the user was logged out"
+msgstr "Synchronisation LDAP demandée : l'utilisateur a été déconnecté"

@@ -31,6 +31,7 @@ use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\Permission;
+use App\Security\Domain\Security\SessionPermissionEnum;
 use App\Security\Infrastructure\Dbal\CredentialTransformer;
 use App\Security\Infrastructure\Dbal\DbalCredentialRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -92,6 +93,20 @@ final class CredentialTransformerTest extends TestCase
         yield 'read' => ['ROLE_ADMINISTRATION_LOGS_R'];
 
         yield 'read/write' => ['ROLE_ADMINISTRATION_LOGS_RW'];
+    }
+
+    /**
+     * The read-only access to Administration > Sessions lets its users list the sessions; the read-write one also
+     * lets them act on them.
+     */
+    public function testSessionsTopologyGrantsTheSessionPermissions(): void
+    {
+        $reader = $this->transform(contactAdmin: false, isCloudAdmin: false, topologyPermissions: ['ROLE_ADMINISTRATION_SESSIONS_R']);
+        $editor = $this->transform(contactAdmin: false, isCloudAdmin: false, topologyPermissions: ['ROLE_ADMINISTRATION_SESSIONS_RW']);
+
+        self::assertTrue($reader->isPermissionGranted(new Permission(SessionPermissionEnum::CanRead->value)));
+        self::assertFalse($reader->isPermissionGranted(new Permission(SessionPermissionEnum::CanReadAndWrite->value)));
+        self::assertTrue($editor->isPermissionGranted(new Permission(SessionPermissionEnum::CanReadAndWrite->value)));
     }
 
     /**

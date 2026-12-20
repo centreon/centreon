@@ -20,7 +20,11 @@
  */
 
 use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\ConnectionInterface;
+use Adaptation\Database\Connection\Exception\ConnectionException;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
+use Adaptation\Database\ExpressionBuilder\Exception\ExpressionBuilderException;
+use Adaptation\Database\QueryBuilder\Exception\QueryBuilderException;
 
 /**
  * Class
@@ -115,57 +119,122 @@ class CentreonSession
     /**
      * Update session to keep alive
      *
-     * @param CentreonDB $pearDB
+     * @param ConnectionInterface $pearDB
+     * @param int|null $currentPage the topology page the browser is on, when the caller knows it
      *
-     * @throws PDOException
+     * @throws ConnectionException
+     * @throws QueryBuilderException
+     * @throws ExpressionBuilderException
      * @return bool If the session is updated or not
      */
-    public function updateSession($pearDB): bool
+    public function updateSession($pearDB, ?int $currentPage = null): bool
     {
-        $sessionUpdated = false;
-
         session_start();
-        $sessionId = session_id();
 
-        if (self::checkSession($sessionId, $pearDB)) {
-            $sessionStatement = $pearDB->prepare(
-                'UPDATE `session`
-                    SET `last_reload` = :lastReload, `ip_address` = :ipAddress
-                    WHERE `session_id` = :sessionId'
-            );
-            $sessionStatement->bindValue(':lastReload', time(), PDO::PARAM_INT);
-            $sessionStatement->bindValue(':ipAddress', $_SERVER['REMOTE_ADDR'], PDO::PARAM_STR);
-            $sessionStatement->bindValue(':sessionId', $sessionId, PDO::PARAM_STR);
-            $sessionStatement->execute();
+        return self::keepAlive($pearDB, (string) session_id(), $currentPage);
+    }
 
-            $sessionExpire = 120;
-            $optionResult = $pearDB->query(
-                "SELECT `value`
-                    FROM `options`
-                    WHERE `key` = 'session_expire'"
-            );
-            if (($option = $optionResult->fetch()) && ! empty($option['value'])) {
-                $sessionExpire = (int) $option['value'];
-            }
-
-            $expirationDate = (new Datetime())
-                ->add(new DateInterval('PT' . $sessionExpire . 'M'))
-                ->getTimestamp();
-            $tokenStatement = $pearDB->prepare(
-                'UPDATE `security_token`
-                    SET `expiration_date` = :expirationDate
-                    WHERE `token` = :sessionId'
-            );
-            $tokenStatement->bindValue(':expirationDate', $expirationDate, PDO::PARAM_INT);
-            $tokenStatement->bindValue(':sessionId', $sessionId, PDO::PARAM_STR);
-            $tokenStatement->execute();
-
-            $sessionUpdated = true; // return true if session is properly updated
-        } else {
-            $sessionUpdated = false; // return false if session does not exist
+    /**
+     * Keeps the session alive: records the browser's activity on it and extends its token. Writes nothing for a
+     * session that does not exist, such as one a logout ended.
+     *
+     * @param ConnectionInterface $db
+     * @param string $sessionId
+     * @param int|null $currentPage the topology page the browser is on, when the caller knows it
+     *
+     * @throws ConnectionException
+     * @throws QueryBuilderException
+     * @throws ExpressionBuilderException
+     * @return bool whether the session exists, and was kept alive
+     */
+    public static function keepAlive(ConnectionInterface $db, string $sessionId, ?int $currentPage = null): bool
+    {
+        if ($sessionId === '') {
+            return false;
         }
 
-        return $sessionUpdated;
+        $expressionBuilder = $db->createExpressionBuilder();
+        $sessionIdParameters = QueryParameters::create([QueryParameter::string('sessionId', $sessionId)]);
+        $existingSessionId = $db->fetchOne(
+            $db->createQueryBuilder()
+                ->select('`session_id`')
+                ->from('`session`')
+                ->where($expressionBuilder->equal('`session_id`', ':sessionId'))
+                ->getQuery(),
+            $sessionIdParameters
+        );
+        if ($existingSessionId === false) {
+            return false;
+        }
+
+        self::recordActivity($db, $sessionId, (string) ($_SERVER['REMOTE_ADDR'] ?? ''), $currentPage);
+
+        $sessionExpire = 120;
+        $sessionExpireOption = $db->fetchOne(
+            $db->createQueryBuilder()
+                ->select('`value`')
+                ->from('`options`')
+                ->where($expressionBuilder->equal('`key`', ':optionKey'))
+                ->getQuery(),
+            QueryParameters::create([QueryParameter::string('optionKey', 'session_expire')])
+        );
+        if (! empty($sessionExpireOption)) {
+            $sessionExpire = (int) $sessionExpireOption;
+        }
+
+        $expirationDate = (new DateTime())
+            ->add(new DateInterval('PT' . $sessionExpire . 'M'))
+            ->getTimestamp();
+        $db->update(
+            $db->createQueryBuilder()
+                ->update('`security_token`')
+                ->set('`expiration_date`', ':expirationDate')
+                ->where($expressionBuilder->equal('`token`', ':sessionId'))
+                ->getQuery(),
+            QueryParameters::create([
+                QueryParameter::int('expirationDate', $expirationDate),
+                QueryParameter::string('sessionId', $sessionId),
+            ])
+        );
+
+        return true;
+    }
+
+    /**
+     * Records the browser's last contact with the session: when, and from which address. Also records the page when
+     * given: a React page sends it with its keep-alive, a legacy page records it in its header on every load.
+     *
+     * @param ConnectionInterface $db
+     * @param string $sessionId
+     * @param string $ipAddress
+     * @param int|null $currentPage the topology page the browser is on
+     *
+     * @throws ConnectionException
+     * @throws QueryBuilderException
+     * @throws ExpressionBuilderException
+     */
+    public static function recordActivity(
+        ConnectionInterface $db,
+        string $sessionId,
+        string $ipAddress,
+        ?int $currentPage = null,
+    ): void {
+        $queryBuilder = $db->createQueryBuilder()
+            ->update('`session`')
+            ->set('`last_reload`', ':lastReload')
+            ->set('`ip_address`', ':ipAddress')
+            ->where($db->createExpressionBuilder()->equal('`session_id`', ':sessionId'));
+        $parameters = [
+            QueryParameter::int('lastReload', time()),
+            QueryParameter::string('ipAddress', $ipAddress),
+            QueryParameter::string('sessionId', $sessionId),
+        ];
+        if ($currentPage !== null) {
+            $queryBuilder->set('`current_page`', ':currentPage');
+            $parameters[] = QueryParameter::int('currentPage', $currentPage);
+        }
+
+        $db->update($queryBuilder->getQuery(), QueryParameters::create($parameters));
     }
 
     /**

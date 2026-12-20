@@ -28,7 +28,9 @@ use App\Shared\Infrastructure\Logging\LogPayloadNormalizer;
 use App\Shared\Infrastructure\Logging\PayloadSanitizer;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\WrappedExceptionsInterface;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 use Symfony\Component\Messenger\Stamp\BusNameStamp;
@@ -36,10 +38,15 @@ use Symfony\Component\Messenger\Stamp\HandledStamp;
 
 final readonly class LoggingMiddleware implements MiddlewareInterface
 {
+    /**
+     * @param array<class-string, int> $exceptionToStatus the HTTP status API Platform answers for each exception
+     */
     public function __construct(
         private LoggerInterface $logger,
         private LogPayloadNormalizer $payloadNormalizer,
         private PayloadSanitizer $sanitizer,
+        #[Autowire(param: 'api_platform.exception_to_status')]
+        private array $exceptionToStatus,
     ) {
     }
 
@@ -90,17 +97,46 @@ final readonly class LoggingMiddleware implements MiddlewareInterface
     }
 
     /**
-     * A value-object / domain rejection surfaces as \InvalidArgumentException
-     * (Centreon's AssertionException extends it) and maps to a 4xx response —
-     * expected client input, logged as a warning. Anything else is an
-     * unexpected server-side failure (DB down, OOM, bug) and is critical,
-     * mirroring LegacyHttpExceptionListener's CRITICAL-vs-WARNING split.
+     * A failure is a warning when it is a refusal of the client's request, which API Platform answers with a 4xx
+     * status: its exception maps to one in api_platform.exception_to_status, such as AggregateNotFoundException (404)
+     * or AggregateConflictException (409). The level then follows the status, as in LegacyHttpExceptionListener.
+     *
+     * Anything else is an unexpected server-side failure (DB down, OOM, bug), answered with a 500, and is critical:
+     * an assertion failure among them, Webmozart's or Centreon's AssertionException, which no status maps.
+     *
+     * The bus hands this middleware what a handler throws wrapped, in a HandlerFailedException: the failure is a
+     * warning only when every exception it wraps, however deep, is a refusal. A wrapper with nothing inside is
+     * critical.
      */
     private function resolveFailureLevel(\Throwable $exception): string
     {
-        return $exception instanceof \InvalidArgumentException
-            ? LogLevel::WARNING
-            : LogLevel::CRITICAL;
+        $failures = $exception instanceof WrappedExceptionsInterface
+            ? $exception->getWrappedExceptions(recursive: true)
+            : [$exception];
+
+        if ($failures === []) {
+            return LogLevel::CRITICAL;
+        }
+
+        foreach ($failures as $failure) {
+            if (! $this->isClientRefusal($failure)) {
+                return LogLevel::CRITICAL;
+            }
+        }
+
+        return LogLevel::WARNING;
+    }
+
+    private function isClientRefusal(\Throwable $exception): bool
+    {
+        // the first class matching decides, as API Platform reads the map
+        foreach ($this->exceptionToStatus as $class => $status) {
+            if ($exception instanceof $class) {
+                return $status >= 400 && $status < 500;
+            }
+        }
+
+        return false;
     }
 
     /**

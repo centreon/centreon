@@ -23,21 +23,33 @@ declare(strict_types=1);
 
 namespace Tests\App\Shared\Infrastructure\Messenger;
 
+use App\Shared\Domain\Exception\AggregateConflictException;
+use App\Shared\Domain\Exception\AggregateNotFoundException;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
 use App\Shared\Infrastructure\Logging\Attribute\SensitivityScanner;
 use App\Shared\Infrastructure\Logging\LogPayloadNormalizer;
 use App\Shared\Infrastructure\Logging\PayloadSanitizer;
 use App\Shared\Infrastructure\Logging\SensitiveKeywordDenylist;
 use App\Shared\Infrastructure\Messenger\LoggingMiddleware;
+use Centreon\Domain\Common\Assertion\AssertionException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
+use Symfony\Component\Messenger\Exception\WrappedExceptionsInterface;
+use Symfony\Component\Messenger\Handler\HandlerDescriptor;
+use Symfony\Component\Messenger\Handler\HandlersLocator;
+use Symfony\Component\Messenger\MessageBus;
+use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 use Symfony\Component\Messenger\Stamp\BusNameStamp;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
+use Symfony\Component\Yaml\Yaml;
 use Tests\App\Shared\Infrastructure\Messenger\Double\LoggerSpy;
+use Webmozart\Assert\InvalidArgumentException as WebmozartInvalidArgumentException;
 
 final class LoggingMiddlewareTest extends TestCase
 {
@@ -54,6 +66,7 @@ final class LoggingMiddlewareTest extends TestCase
             $this->logger,
             new LogPayloadNormalizer(new CamelCaseToSnakeCaseNameConverter()),
             new PayloadSanitizer(),
+            $this->exceptionToStatus(),
         );
     }
 
@@ -104,32 +117,186 @@ final class LoggingMiddlewareTest extends TestCase
         self::assertSame('Something broke', $exception['exceptions'][0]['message']);
     }
 
-    public function testDomainValidationFailureLogsWarningNotCritical(): void
+    /**
+     * Assertion failures no status maps: API Platform answers them with a 500.
+     *
+     * @return iterable<string, array{\Throwable}>
+     */
+    public static function provideAssertionFailures(): iterable
     {
-        // A value-object constructor rejection (\InvalidArgumentException, the
-        // parent of Centreon's AssertionException) is expected client input
-        // mapped to a 4xx — it must stay at warning, never escalate to the
-        // critical level reserved for unexpected server-side failures.
-        $exception = new \InvalidArgumentException('Service category name cannot be empty');
+        yield 'a Webmozart assertion of a repository' => [new WebmozartInvalidArgumentException('Expected an integer')];
+
+        yield 'a Centreon assertion' => [new AssertionException('Service category name cannot be empty')];
+
+        yield 'an invalid argument' => [new \InvalidArgumentException('Service category name cannot be empty')];
+    }
+
+    #[DataProvider('provideAssertionFailures')]
+    public function testAnAssertionFailureLogsCritical(\Throwable $exception): void
+    {
         $envelope = new Envelope(new \stdClass(), [new BusNameStamp('command.bus')]);
-        $stack = $this->createFailingStack($exception);
 
         try {
-            $this->middleware->handle($envelope, $stack);
+            $this->middleware->handle($envelope, $this->createFailingStack($exception));
             self::fail('Expected exception was not thrown.');
-        } catch (\InvalidArgumentException $caught) {
+        } catch (\Throwable $caught) {
+            self::assertSame($exception, $caught);
+        }
+
+        self::assertCount(0, $this->logger->warningMessages);
+        self::assertCount(1, $this->logger->criticalMessages);
+
+        $formatted = $this->logger->criticalMessages[0]['context']['exception'];
+        \assert(\is_array($formatted));
+        \assert(\is_array($formatted['exceptions']));
+        \assert(\is_array($formatted['exceptions'][0]));
+        self::assertSame($exception::class, $formatted['exceptions'][0]['type']);
+    }
+
+    /**
+     * @return iterable<string, array{\Throwable}>
+     */
+    public static function provideExpectedRefusals(): iterable
+    {
+        yield 'a missing aggregate, a 404' => [new class (['id' => [1]]) extends AggregateNotFoundException {}];
+
+        yield 'a conflict with the state of an aggregate, a 409' => [new class (['id' => [1]]) extends AggregateConflictException {}];
+    }
+
+    #[DataProvider('provideExpectedRefusals')]
+    public function testExpectedRefusalLogsWarningNotCritical(\Throwable $exception): void
+    {
+        $envelope = new Envelope(new \stdClass(), [new BusNameStamp('command.bus')]);
+
+        try {
+            $this->middleware->handle($envelope, $this->createFailingStack($exception));
+            self::fail('Expected exception was not thrown.');
+        } catch (\Throwable $caught) {
             self::assertSame($exception, $caught);
         }
 
         self::assertCount(0, $this->logger->criticalMessages);
         self::assertCount(1, $this->logger->warningMessages);
+    }
 
-        $warningContext = $this->logger->warningMessages[0]['context'];
-        $formatted = $warningContext['exception'];
-        \assert(\is_array($formatted));
-        \assert(\is_array($formatted['exceptions']));
-        \assert(\is_array($formatted['exceptions'][0]));
-        self::assertSame(\InvalidArgumentException::class, $formatted['exceptions'][0]['type']);
+    #[DataProvider('provideExpectedRefusals')]
+    public function testAnExpectedRefusalAHandlerThrowsThroughTheBusLogsWarningNotCritical(\Throwable $exception): void
+    {
+        $bus = $this->busWithHandlers([static fn () => throw $exception]);
+
+        try {
+            $bus->dispatch(new \stdClass(), [new BusNameStamp('command.bus')]);
+            self::fail('Expected exception was not thrown.');
+        } catch (HandlerFailedException $caught) {
+            self::assertSame([$exception], array_values($caught->getWrappedExceptions()));
+        }
+
+        self::assertCount(0, $this->logger->criticalMessages);
+        self::assertCount(1, $this->logger->warningMessages);
+    }
+
+    #[DataProvider('provideAssertionFailures')]
+    public function testAnAssertionFailureAHandlerThrowsThroughTheBusLogsCritical(\Throwable $exception): void
+    {
+        $bus = $this->busWithHandlers([static fn () => throw $exception]);
+
+        try {
+            $bus->dispatch(new \stdClass(), [new BusNameStamp('command.bus')]);
+            self::fail('Expected exception was not thrown.');
+        } catch (HandlerFailedException $caught) {
+            self::assertSame([$exception], array_values($caught->getWrappedExceptions()));
+        }
+
+        self::assertCount(0, $this->logger->warningMessages);
+        self::assertCount(1, $this->logger->criticalMessages);
+    }
+
+    public function testAnExpectedRefusalAmongAssertionFailuresLogsCritical(): void
+    {
+        $bus = $this->busWithHandlers([
+            static fn () => throw new class (['id' => [1]]) extends AggregateConflictException {},
+            static fn () => throw new WebmozartInvalidArgumentException('Expected an integer'),
+        ]);
+
+        try {
+            $bus->dispatch(new \stdClass(), [new BusNameStamp('command.bus')]);
+            self::fail('Expected exception was not thrown.');
+        } catch (HandlerFailedException $caught) {
+            self::assertCount(2, $caught->getWrappedExceptions());
+        }
+
+        self::assertCount(0, $this->logger->warningMessages);
+        self::assertCount(1, $this->logger->criticalMessages);
+    }
+
+    public function testAnUnexpectedFailureAHandlerThrowsThroughTheBusLogsCritical(): void
+    {
+        $bus = $this->busWithHandlers([static fn () => throw new \RuntimeException('Something broke')]);
+
+        try {
+            $bus->dispatch(new \stdClass(), [new BusNameStamp('command.bus')]);
+            self::fail('Expected exception was not thrown.');
+        } catch (HandlerFailedException) {
+        }
+
+        self::assertCount(0, $this->logger->warningMessages);
+        self::assertCount(1, $this->logger->criticalMessages);
+    }
+
+    public function testAnUnexpectedFailureAmongExpectedRefusalsLogsCritical(): void
+    {
+        $bus = $this->busWithHandlers([
+            static fn () => throw new class (['id' => [1]]) extends AggregateNotFoundException {},
+            static fn () => throw new \RuntimeException('Something broke'),
+        ]);
+
+        try {
+            $bus->dispatch(new \stdClass(), [new BusNameStamp('command.bus')]);
+            self::fail('Expected exception was not thrown.');
+        } catch (HandlerFailedException $caught) {
+            self::assertCount(2, $caught->getWrappedExceptions());
+        }
+
+        self::assertCount(0, $this->logger->warningMessages);
+        self::assertCount(1, $this->logger->criticalMessages);
+    }
+
+    public function testAnExpectedRefusalWrappedTwiceLogsWarning(): void
+    {
+        $refusal = new class (['id' => [1]]) extends AggregateConflictException {};
+        $envelope = new Envelope(new \stdClass(), [new BusNameStamp('command.bus')]);
+        // a handler that dispatches a nested command gets the nested failure wrapped once more
+        $nested = new HandlerFailedException($envelope, [new HandlerFailedException($envelope, [$refusal])]);
+
+        try {
+            $this->middleware->handle($envelope, $this->createFailingStack($nested));
+            self::fail('Expected exception was not thrown.');
+        } catch (HandlerFailedException $caught) {
+            self::assertSame($nested, $caught);
+        }
+
+        self::assertCount(0, $this->logger->criticalMessages);
+        self::assertCount(1, $this->logger->warningMessages);
+    }
+
+    public function testAWrapperWithNothingInsideLogsCritical(): void
+    {
+        $empty = new class ('nothing wrapped') extends \RuntimeException implements WrappedExceptionsInterface {
+            public function getWrappedExceptions(?string $class = null, bool $recursive = false): array
+            {
+                return [];
+            }
+        };
+        $envelope = new Envelope(new \stdClass(), [new BusNameStamp('command.bus')]);
+
+        try {
+            $this->middleware->handle($envelope, $this->createFailingStack($empty));
+            self::fail('Expected exception was not thrown.');
+        } catch (\RuntimeException) {
+        }
+
+        self::assertCount(0, $this->logger->warningMessages);
+        self::assertCount(1, $this->logger->criticalMessages);
     }
 
     public function testExceptionChainCapturesAllLevels(): void
@@ -341,6 +508,7 @@ final class LoggingMiddlewareTest extends TestCase
             $this->logger,
             new LogPayloadNormalizer($throwingConverter),
             new PayloadSanitizer(),
+            $this->exceptionToStatus(),
         );
         $message = new class () {
             public string $field = 'value';
@@ -352,6 +520,44 @@ final class LoggingMiddlewareTest extends TestCase
         self::assertCount(1, $this->logger->warningMessages);
         self::assertStringContainsString('Normalizer failed for', $this->logger->warningMessages[0]['message']);
         self::assertSame(['__class' => $message::class], $this->logger->infoMessages[0]['context']['payload']);
+    }
+
+    /**
+     * The HTTP status of each exception, as the application configures API Platform.
+     *
+     * @return array<class-string, int>
+     */
+    private function exceptionToStatus(): array
+    {
+        $config = Yaml::parseFile(__DIR__ . '/../../../../../../config.new/packages/api_platform.yaml', Yaml::PARSE_CONSTANT);
+        self::assertIsArray($config);
+        self::assertIsArray($config['api_platform'] ?? null);
+        $exceptionToStatus = $config['api_platform']['exception_to_status'] ?? null;
+        self::assertIsArray($exceptionToStatus);
+
+        /** @var array<class-string, int> $exceptionToStatus */
+        return $exceptionToStatus;
+    }
+
+    /**
+     * The middleware in a bus as the application runs it: handlers run by HandleMessageMiddleware, which wraps what
+     * they throw.
+     *
+     * @param list<callable> $handlers
+     */
+    private function busWithHandlers(array $handlers): MessageBus
+    {
+        // named apart: the bus keys what each handler throws by its name
+        $descriptors = array_map(
+            static fn (callable $handler, int $index): HandlerDescriptor => new HandlerDescriptor($handler, ['alias' => "handler-{$index}"]),
+            $handlers,
+            array_keys($handlers),
+        );
+
+        return new MessageBus([
+            $this->middleware,
+            new HandleMessageMiddleware(new HandlersLocator([\stdClass::class => $descriptors])),
+        ]);
     }
 
     private function createPassThroughStack(Envelope $envelope): StackInterface

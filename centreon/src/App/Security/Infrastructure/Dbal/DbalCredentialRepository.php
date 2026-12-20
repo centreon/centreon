@@ -48,7 +48,7 @@ use Webmozart\Assert\Assert;
 final readonly class DbalCredentialRepository extends DbalRepository implements CredentialRepository
 {
     public const TABLE_NAME = 'contact';
-    private const CUSTOMER_ADMIN_ACCESS_GROUP_NAME = 'customer_admin_acl';
+    public const CUSTOMER_ADMIN_ACCESS_GROUP_NAME = 'customer_admin_acl';
     private const MENU_ACCESS_NO_ACCESS = 0;
     private const MENU_ACCESS_READ_WRITE = 1;
     private const MENU_ACCESS_READ_ONLY = 2;

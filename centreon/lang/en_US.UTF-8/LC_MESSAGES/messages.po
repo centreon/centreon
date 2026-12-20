@@ -20440,3 +20440,39 @@ msgstr "and"
 #: unknown
 msgid "the community"
 msgstr "the community"
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "The sessions could not be loaded"
+msgstr ""
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "You cannot log yourself out"
+msgstr ""
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "You cannot request your own LDAP synchronization"
+msgstr ""
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "{{name}} will be logged out of every browser, and will have to log in again."
+msgstr ""
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "{{name}} will be logged out of every browser: their data is read again from the LDAP directory when they log in again."
+msgstr ""
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "Only an administrator can act on the sessions of an administrator"
+msgstr ""
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "The server did not confirm the action: check the sessions listed"
+msgstr ""
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "LDAP authentication is disabled"
+msgstr ""
+
+#: centreon/www/front_src/src/Administration/Sessions/translatedLabels.ts
+msgid "LDAP synchronization requested: the user was logged out"
+msgstr ""
