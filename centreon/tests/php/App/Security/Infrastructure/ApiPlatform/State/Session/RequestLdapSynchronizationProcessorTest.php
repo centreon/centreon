@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Infrastructure\ApiPlatform\State\Session;
 
+use App\Security\Application\Command\RequestLdapSynchronizationCommand;
 use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Exception\LdapAuthenticationDisabledException;
 use App\Security\Domain\Exception\NotAnLdapUserException;
@@ -191,6 +192,26 @@ final class RequestLdapSynchronizationProcessorTest extends ApiTestCase
             $this->warnings($log),
         );
         self::assertSame([], $this->notices($log));
+    }
+
+    public function testItGivesTheCommandTheAuthenticatedUserAsTheActor(): void
+    {
+        $editorId = $this->createContact('acting-editor');
+        $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
+        $editorSession = $this->createWebSession($editorId);
+        $ldapId = $this->createContact('acted-on-ldap-user', authType: 'ldap');
+        $bus = new CommandBusSpy();
+        $bus->result = 0;
+        $this->replaceCommandBus($bus);
+
+        $this->requestAs($editorSession, 'POST', $this->ldapSynchronizationUrl($ldapId));
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertCount(1, $bus->executed);
+        $command = $bus->executed[0];
+        self::assertInstanceOf(RequestLdapSynchronizationCommand::class, $command);
+        self::assertSame($editorId, $command->actor->userId->value);
+        self::assertSame($ldapId, $command->userId->value);
     }
 
     public function testItRefusesAnonymousRequests(): void

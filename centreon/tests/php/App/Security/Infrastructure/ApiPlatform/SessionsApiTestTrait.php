@@ -89,6 +89,14 @@ trait SessionsApiTestTrait
 
     private function grantSessionsPage(int $contactId, int $accessRight = self::ACL_ACCESS_READ_ONLY): void
     {
+        $this->grantSessionsPages($contactId, array_fill_keys(self::SESSIONS_TOPOLOGY_PAGES, $accessRight));
+    }
+
+    /**
+     * @param array<int, int> $accessRights the access right to each of the topology pages of the Sessions menu
+     */
+    private function grantSessionsPages(int $contactId, array $accessRights): void
+    {
         $name = "sessions-{$contactId}";
         $this->connection->insert('acl_groups', ['acl_group_name' => $name, 'acl_group_alias' => $name, 'acl_group_activate' => '1']);
         $aclGroupId = (int) $this->connection->lastInsertId();
@@ -97,7 +105,7 @@ trait SessionsApiTestTrait
 
         $aclTopologyId = (int) $this->connection->lastInsertId();
         $this->connection->insert('acl_group_topology_relations', ['acl_group_id' => $aclGroupId, 'acl_topology_id' => $aclTopologyId]);
-        foreach (self::SESSIONS_TOPOLOGY_PAGES as $page) {
+        foreach ($accessRights as $page => $accessRight) {
             $topologyId = $this->connection->fetchOne('SELECT topology_id FROM topology WHERE topology_page = :page', ['page' => $page]);
             self::assertIsNumeric($topologyId, "the topology page {$page} is missing from the fixtures");
             $this->connection->insert('acl_topology_relations', [

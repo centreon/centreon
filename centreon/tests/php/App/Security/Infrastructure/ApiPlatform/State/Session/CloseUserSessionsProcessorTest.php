@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Infrastructure\ApiPlatform\State\Session;
 
+use App\Security\Application\Command\CloseUserSessionsCommand;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Exception\OwnSessionsException;
 use App\Security\Domain\Repository\SessionUserRepository;
@@ -41,6 +43,9 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
 {
     use SessionsApiTestTrait;
 
+    /** @var array{?string, ?string}|null the platform before forceCloudPlatform() */
+    private ?array $previousPlatform = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -48,6 +53,25 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
         /** @var Connection $connection */
         $connection = self::getContainer()->get('doctrine.dbal.default_connection');
         $this->connection = $connection;
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->previousPlatform !== null) {
+            [$previousEnv, $previousServer] = $this->previousPlatform;
+            if ($previousEnv === null) {
+                unset($_ENV['IS_CLOUD_PLATFORM']);
+            } else {
+                $_ENV['IS_CLOUD_PLATFORM'] = $previousEnv;
+            }
+            if ($previousServer === null) {
+                unset($_SERVER['IS_CLOUD_PLATFORM']);
+            } else {
+                $_SERVER['IS_CLOUD_PLATFORM'] = $previousServer;
+            }
+        }
+
+        parent::tearDown();
     }
 
     public function testAnAdministratorLogsAUserOutOfEveryBrowser(): void
@@ -211,6 +235,106 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
         self::assertSame([], $this->notices($log));
     }
 
+    public function testOnACloudPlatformAUserWithThePageInReadAndWriteModeCannotLogACloudAdministratorOut(): void
+    {
+        $this->forceCloudPlatform();
+        $editorId = $this->createContact('cloud-sessions-editor');
+        $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
+        $editorSession = $this->createWebSession($editorId);
+        $cloudAdminId = $this->createContact('cloud-admin');
+        $this->makeCloudAdmin($cloudAdminId);
+        $this->createWebSession($cloudAdminId);
+
+        $members = $this->requestAs($editorSession, 'GET', self::ENDPOINT)->toArray()['member'] ?? null;
+
+        self::assertResponseIsSuccessful();
+        self::assertIsArray($members);
+        $cloudAdminRows = array_values(array_filter(
+            $members,
+            static fn (mixed $member): bool => \is_array($member) && ($member['user']['id'] ?? null) === $cloudAdminId,
+        ));
+        self::assertCount(1, $cloudAdminRows);
+        [$cloudAdminRow] = $cloudAdminRows;
+        self::assertIsArray($cloudAdminRow);
+        self::assertSame(['is_admin' => false, 'is_cloud_admin' => true], array_intersect_key($cloudAdminRow['user'], ['is_admin' => true, 'is_cloud_admin' => true]));
+        self::assertIsArray($cloudAdminRow['actions']);
+        self::assertFalse($cloudAdminRow['actions']['log_out']);
+        self::assertSame('administrator_sessions', $cloudAdminRow['actions']['log_out_refusal']);
+
+        $this->requestAs($editorSession, 'DELETE', $this->closeSessionsUrl($cloudAdminId));
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame(1, $this->sessionCount($cloudAdminId));
+    }
+
+    /**
+     * The read-write access to the Administration menu does not stand for the one to its Sessions page.
+     */
+    public function testAUserWithTheSessionsPageInReadOnlyModeUnderAReadAndWriteMenuTakesNoAction(): void
+    {
+        $viewerId = $this->createContact('mixed-grant-user');
+        $this->grantSessionsPages($viewerId, [5 => self::ACL_ACCESS_READ_WRITE, 504 => self::ACL_ACCESS_READ_ONLY]);
+        $viewerSession = $this->createWebSession($viewerId);
+        $targetId = $this->createContact('mixed-grant-target');
+        $this->createWebSession($targetId);
+
+        $members = $this->requestAs($viewerSession, 'GET', self::ENDPOINT)->toArray()['member'] ?? null;
+
+        self::assertResponseIsSuccessful();
+        self::assertIsArray($members);
+        self::assertNotEmpty($members);
+        foreach ($members as $member) {
+            self::assertIsArray($member);
+            self::assertNull($member['actions']);
+        }
+
+        $this->requestAs($viewerSession, 'DELETE', $this->closeSessionsUrl($targetId));
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame(1, $this->sessionCount($targetId));
+    }
+
+    public function testItGivesTheCommandTheAuthenticatedUserAsTheActor(): void
+    {
+        $editorId = $this->createContact('acting-editor');
+        $this->grantSessionsPage($editorId, self::ACL_ACCESS_READ_WRITE);
+        $editorSession = $this->createWebSession($editorId);
+        $targetId = $this->createContact('acted-on-user');
+        $bus = new CommandBusSpy();
+        $bus->result = 0;
+        $this->replaceCommandBus($bus);
+
+        $this->requestAs($editorSession, 'DELETE', $this->closeSessionsUrl($targetId));
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertCount(1, $bus->executed);
+        $command = $bus->executed[0];
+        self::assertInstanceOf(CloseUserSessionsCommand::class, $command);
+        self::assertSame($editorId, $command->actor->userId->value);
+        self::assertSame($targetId, $command->userId->value);
+    }
+
+    /**
+     * Through the bus the processor dispatches to, should the voter let it through: the handler refuses, and API
+     * Platform answers its refusal with a 409.
+     */
+    public function testTheHandlerRefusesTheOwnSessionsThroughTheBusAsAConflict(): void
+    {
+        $userId = $this->createContact('self-acting-user');
+        $this->createWebSession($userId);
+        $bus = self::getContainer()->get(CommandBus::class);
+        self::assertInstanceOf(CommandBus::class, $bus);
+
+        try {
+            $bus->execute(new CloseUserSessionsCommand(new UserId($userId), new ActingUser(new UserId($userId), false)));
+            self::fail('A user ending their own sessions must be refused.');
+        } catch (OwnSessionsException $exception) {
+            self::assertSame(409, $this->statusOf($exception));
+        }
+
+        self::assertSame(1, $this->sessionCount($userId));
+    }
+
     public function testAUserWithThePageInReadAndWriteModeCannotLogThemselvesOut(): void
     {
         $editorId = $this->createContact('sessions-editor');
@@ -327,5 +451,33 @@ final class CloseUserSessionsProcessorTest extends ApiTestCase
         self::assertInstanceOf(SessionActionAudit::class, $audit);
 
         $container->set(CloseUserSessionsProcessor::class, new CloseUserSessionsProcessor($commandBus, $users, $security, $audit));
+    }
+
+    /**
+     * Runs the next requests on a Cloud platform, as PatchServiceCommandHandlerTestCase does: the repositories read
+     * IS_CLOUD_PLATFORM when the container builds them, which the client does again before each request.
+     */
+    private function forceCloudPlatform(): void
+    {
+        $previousEnv = $_ENV['IS_CLOUD_PLATFORM'] ?? null;
+        $previousServer = $_SERVER['IS_CLOUD_PLATFORM'] ?? null;
+        $this->previousPlatform ??= [\is_string($previousEnv) ? $previousEnv : null, \is_string($previousServer) ? $previousServer : null];
+        $_ENV['IS_CLOUD_PLATFORM'] = $_SERVER['IS_CLOUD_PLATFORM'] = '1';
+    }
+
+    /**
+     * The HTTP status API Platform answers for the exception: the first class of its map the exception is one of.
+     */
+    private function statusOf(\Throwable $exception): ?int
+    {
+        $exceptionToStatus = self::getContainer()->getParameter('api_platform.exception_to_status');
+        self::assertIsArray($exceptionToStatus);
+        foreach ($exceptionToStatus as $class => $status) {
+            if (\is_string($class) && is_a($exception, $class) && \is_int($status)) {
+                return $status;
+            }
+        }
+
+        return null;
     }
 }
