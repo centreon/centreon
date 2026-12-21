@@ -449,6 +449,42 @@ export default (resourceType, { hasSnapshots }: Options): void => {
         );
       });
 
+      it('asks before the browser history takes the panel away from unsaved edits', () => {
+        const otherResource = `${resourceType.replace(' ', '_')} 3`;
+
+        mount();
+
+        openForEdition();
+
+        cy.contains(otherResource).click();
+        cy.location('search').should('contain', 'id=3');
+        cy.get(`[data-testid="${panelDataTestIds.header}"]`).should(
+          'have.text',
+          otherResource
+        );
+
+        cy.findAllByTestId('Name').eq(1).clear().type('edited');
+
+        cy.go('back');
+
+        cy.get('[role="dialog"]').should('be.visible');
+        cy.get(`[data-testid="${panelDataTestIds.header}"]`).should(
+          'have.text',
+          otherResource
+        );
+        cy.findAllByTestId('Name').eq(1).should('have.value', 'edited');
+        // The URL stays on the form shown while the operator decides.
+        cy.location('search').should('contain', 'id=3');
+
+        cy.get('[role="dialog"]').contains('button', 'Discard').click();
+
+        cy.get(`[data-testid="${panelDataTestIds.header}"]`).should(
+          'have.text',
+          resourceName
+        );
+        cy.location('search').should('contain', 'id=1');
+      });
+
       it('closes the panel and clears the URL when the open resource is deleted', () => {
         mount();
 

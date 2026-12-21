@@ -1,3 +1,4 @@
+import { equals } from 'ramda';
 import { createSearchParams } from 'react-router';
 
 import type { ResourceRow } from '../models';
@@ -23,5 +24,8 @@ export const columnsAtomKey = 'columns_service_templates';
 export const getServiceTemplateSearch = (id: number): string =>
   createSearchParams({ id: String(id), mode: 'edit' }).toString();
 
-// A locked template cannot be selected, duplicated, deleted or changed.
-export const isUnlocked = (row?: ResourceRow): boolean => !row?.isLocked;
+// A locked template cannot be selected, duplicated, deleted or changed. Only
+// a template known to be unlocked is: a deep link opens the panel on an id
+// alone, before its detail answers or after it fails.
+export const isUnlocked = (row?: ResourceRow): boolean =>
+  equals(row?.isLocked, false);
