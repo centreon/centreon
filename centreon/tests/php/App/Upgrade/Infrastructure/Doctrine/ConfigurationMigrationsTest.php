@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Infrastructure\Doctrine;
 
+use App\Upgrade\Domain\Exception\MigrationSetRefusedException;
 use App\Upgrade\Domain\Model\MigrationSet;
 use App\Upgrade\Domain\Model\WebMigrationSetEnum;
 use App\Upgrade\Infrastructure\Doctrine\MigrationFactoryProvider;
@@ -32,6 +33,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Tests\App\Shared\Infrastructure\Legacy\Double\RecordingLogger;
 use Tests\App\Upgrade\Infrastructure\Double\NamedConnectionRegistry;
 
 /**
@@ -45,6 +47,8 @@ final class ConfigurationMigrationsTest extends TestCase
     private Connection $connection;
 
     private MigrationRunner $runner;
+
+    private RecordingLogger $logger;
 
     protected function setUp(): void
     {
@@ -83,11 +87,12 @@ final class ConfigurationMigrationsTest extends TestCase
             . '`contact_address5` VARCHAR(200) DEFAULT NULL, `contact_address6` VARCHAR(200) DEFAULT NULL)'
         );
 
+        $this->logger = new RecordingLogger();
         $this->runner = new MigrationRunner(
             new MigrationSetRegistry(dirname(__DIR__, 6), '/nonexistent', new NullLogger()),
             new MigrationFactoryProvider(
                 new NamedConnectionRegistry(['default' => $this->connection, 'realtime' => $this->connection]),
-                new NullLogger(),
+                $this->logger,
                 '26.12.0',
             ),
         );
@@ -107,6 +112,20 @@ final class ConfigurationMigrationsTest extends TestCase
         self::assertSame(1024, $columns->getColumn('contact_pager')->getLength());
         self::assertSame(1024, $columns->getColumn('contact_address6')->getLength());
         self::assertSame(2048, $columns->getColumn('contact_address1')->getLength());
+    }
+
+    public function testTheContactColumnsAlreadyEnlargedAreLeftAlone(): void
+    {
+        $this->connection->executeStatement(
+            'ALTER TABLE `contact` MODIFY COLUMN `contact_pager` VARCHAR(1024) DEFAULT NULL, '
+            . 'MODIFY COLUMN `contact_address2` VARCHAR(1024) DEFAULT NULL, MODIFY COLUMN `contact_address3` VARCHAR(1024) DEFAULT NULL, '
+            . 'MODIFY COLUMN `contact_address4` VARCHAR(1024) DEFAULT NULL, MODIFY COLUMN `contact_address5` VARCHAR(1024) DEFAULT NULL, '
+            . 'MODIFY COLUMN `contact_address6` VARCHAR(1024) DEFAULT NULL'
+        );
+
+        $this->migrate();
+
+        self::assertContains('The pager and address columns of contacts are already enlarged', array_column($this->logger->records(), 'message'));
     }
 
     public function testTheGeographicCoordinatesAreNormalizedOrCleared(): void
@@ -150,6 +169,67 @@ final class ConfigurationMigrationsTest extends TestCase
             [['https://example.com/hook?a=1&b=2', null], ['&lt;', '"quoted\''], ['plain', 'plain']],
             array_map(array_values(...), $this->connection->fetchAllAssociative('SELECT `contact_pager`, `contact_address6` FROM `contact` ORDER BY `contact_id`')),
         );
+    }
+
+    public function testALegacyScriptRecordingAMigrationKeepsItFromRunning(): void
+    {
+        $this->connection->executeStatement("INSERT INTO `contact` (`contact_id`, `contact_pager`) VALUES (1, 'a&amp;b')");
+        foreach ($this->guideStatements() as $statement) {
+            $this->connection->executeStatement($statement);
+        }
+
+        $this->migrate();
+
+        self::assertSame('a&amp;b', $this->connection->fetchOne('SELECT `contact_pager` FROM `contact`'), 'Recorded as executed, the decoding never runs');
+        self::assertSame(1024, $this->connection->createSchemaManager()->introspectTableByUnquotedName('contact')->getColumn('contact_pager')->getLength());
+        $status = $this->runner->status(MigrationSet::web(WebMigrationSetEnum::Configuration));
+        self::assertNull($status->readError);
+        self::assertSame([], $status->pending);
+        self::assertCount(4, $status->executed);
+    }
+
+    public function testAMigrationRecordedButNotShippedBlocksTheSet(): void
+    {
+        $this->connection->executeStatement($this->guideStatements()[0]);
+        $this->connection->insert('doctrine_migration_versions', ['version' => 'Centreon\\Migrations\\Configuration\\Version20000101000000']);
+
+        $this->expectException(MigrationSetRefusedException::class);
+        $this->expectExceptionMessage('executed migrations that are not available anymore: Centreon\\Migrations\\Configuration\\Version20000101000000');
+
+        $this->migrate();
+    }
+
+    public function testTheMigrationsRollBackWithoutTouchingTheData(): void
+    {
+        $this->connection->executeStatement("INSERT INTO `host` (`host_id`, `geo_coords`, `host_snmp_version`) VALUES (1, 'Paris', 'v9')");
+        $this->connection->executeStatement("INSERT INTO `contact` (`contact_id`, `contact_pager`) VALUES (1, 'a&amp;b')");
+
+        $set = MigrationSet::web(WebMigrationSetEnum::Configuration);
+        $this->migrate();
+
+        $this->runner->rollback($set, 'first', $this->runner->planRollback($set, 'first'));
+
+        self::assertSame([null, null], array_values($this->connection->fetchAssociative('SELECT `geo_coords`, `host_snmp_version` FROM `host`') ?: []));
+        self::assertSame('a&b', $this->connection->fetchOne('SELECT `contact_pager` FROM `contact`'));
+        self::assertSame(1024, $this->connection->createSchemaManager()->introspectTableByUnquotedName('contact')->getColumn('contact_pager')->getLength());
+        self::assertSame([], $this->runner->status($set)->executed);
+        self::assertContains('The decoded contact values stay: encoding them again would break the URLs passed to the notification commands', array_column($this->logger->records(), 'message'));
+    }
+
+    /**
+     * The statements of the upgrade guide recording a migration as executed, as a legacy script would copy them.
+     *
+     * @return non-empty-list<string>
+     */
+    private function guideStatements(): array
+    {
+        $guide = file_get_contents(dirname(__DIR__, 6) . '/doc/php/guide/upgrade.md');
+        self::assertIsString($guide);
+        self::assertSame(1, preg_match('/```sql\n(.+?)```/s', $guide, $matches));
+        $statements = array_values(array_filter(array_map(trim(...), explode(";\n", $matches[1])), static fn (string $statement): bool => $statement !== ''));
+        self::assertCount(2, $statements);
+
+        return $statements;
     }
 
     /**
