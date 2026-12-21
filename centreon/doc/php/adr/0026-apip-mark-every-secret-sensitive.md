@@ -53,4 +53,5 @@ Do not use `#[\SensitiveParameter]` for this purpose.
 
 ## Relates to
 
-- [logging.md — 10. Masking sensitive fields with #[Sensitive]](../guide/logging.md#10-masking-sensitive-fields-with-sensitive)
+- [logging.md — Secrets](../guide/logging.md#secrets)
+- [logging-pipeline.md — Processors](../guide/logging-pipeline.md#processors)
