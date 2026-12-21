@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Domain\Exception;
 
+use App\Shared\Domain\Collection;
 use App\Upgrade\Domain\Exception\ModuleUpdatesFailedException;
 use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 use PHPUnit\Framework\TestCase;
@@ -31,10 +32,10 @@ final class ModuleUpdatesFailedExceptionTest extends TestCase
 {
     public function testNamesEachFailedModule(): void
     {
-        $exception = new ModuleUpdatesFailedException([
+        $exception = new ModuleUpdatesFailedException(new Collection([
             new ModuleUpdateFailure('bam', 'upgrade.sql failed'),
             new ModuleUpdateFailure('map', 'conf.php unreadable'),
-        ]);
+        ], ModuleUpdateFailure::class));
 
         self::assertSame('Some module updates failed. bam: upgrade.sql failed map: conf.php unreadable', $exception->getMessage());
     }

@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Upgrade\Infrastructure\Legacy;
 
+use App\Shared\Domain\Collection;
 use App\Upgrade\Domain\Exception\ModuleUpdatesFailedException;
 use App\Upgrade\Domain\Model\MigrationSet;
 use App\Upgrade\Domain\Model\ModuleUpdateFailure;
@@ -68,7 +69,7 @@ final readonly class LegacyModuleRepository implements ModuleRepository
                 $failures[] = new ModuleUpdateFailure($module, $reason);
             }
 
-            throw new ModuleUpdatesFailedException($failures, $exception);
+            throw new ModuleUpdatesFailedException(new Collection($failures, ModuleUpdateFailure::class), $exception);
         }
     }
 

@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Upgrade\Domain\Exception;
 
+use App\Shared\Domain\Collection;
 use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 
 /**
@@ -31,9 +32,9 @@ use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 final class ModuleUpdatesFailedException extends \RuntimeException
 {
     /**
-     * @param non-empty-list<ModuleUpdateFailure> $failures
+     * @param Collection<ModuleUpdateFailure> $failures
      */
-    public function __construct(public readonly array $failures, ?\Throwable $previous = null)
+    public function __construct(public readonly Collection $failures, ?\Throwable $previous = null)
     {
         $messages = [];
         foreach ($failures as $failure) {

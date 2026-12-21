@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\Upgrade\Application\Command;
 
 use App\Shared\Application\Command\AsCommandHandler;
+use App\Shared\Domain\Collection;
 use App\Upgrade\Application\CacheClearerInterface;
 use App\Upgrade\Application\DbmsVersionValidatorInterface;
 use App\Upgrade\Application\EngineContextWriterInterface;
@@ -64,9 +65,9 @@ final readonly class UpdateCommandHandler
      * @throws ClosingStepsFailedException when closing steps failed, after all of them ran
      * @throws \Throwable any failure thrown by validation, the repositories or the migrations (re-thrown after the lock is released and the failure is logged)
      *
-     * @return list<ModuleUpdateFailure> the modules left outdated, to retry from the Extension Manager: the update itself succeeded
+     * @return Collection<ModuleUpdateFailure> the modules left outdated, to retry from the Extension Manager: the update itself succeeded
      */
-    public function __invoke(UpdateCommand $command): array
+    public function __invoke(UpdateCommand $command): Collection
     {
         $startedAt = microtime(true);
         $currentVersion = null;
@@ -123,7 +124,7 @@ final readonly class UpdateCommandHandler
                         $failures[$step] = $exception;
                     }
                 }
-                $moduleFailures = [];
+                $moduleFailures = new Collection([], ModuleUpdateFailure::class);
                 if (array_keys($failures) === ['modules_update'] && $failures['modules_update'] instanceof ModuleUpdatesFailedException) {
                     // As the wizard does: the platform is up to date, the modules are retried from the Extension Manager.
                     $moduleFailures = $failures['modules_update']->failures;

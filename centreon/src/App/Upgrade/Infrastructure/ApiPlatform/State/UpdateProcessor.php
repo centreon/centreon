@@ -26,6 +26,7 @@ namespace App\Upgrade\Infrastructure\ApiPlatform\State;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Shared\Application\Command\CommandBus;
+use App\Shared\Domain\Collection;
 use App\Upgrade\Application\Command\UpdateCommand;
 use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 use App\Upgrade\Infrastructure\ApiPlatform\Resource\UpdateResource;
@@ -45,15 +46,15 @@ final readonly class UpdateProcessor implements ProcessorInterface
 
     public function process($data, Operation $operation, array $uriVariables = [], array $context = []): UpdateResource|Response
     {
-        /** @var list<ModuleUpdateFailure> $failures */
+        /** @var Collection<ModuleUpdateFailure> $failures */
         $failures = $this->commandBus->execute(new UpdateCommand());
-        if ($failures === []) {
+        if ($failures->count() === 0) {
             return new Response(status: Response::HTTP_NO_CONTENT);
         }
 
         return new UpdateResource(array_map(
             static fn (ModuleUpdateFailure $failure): array => ['module' => $failure->module, 'reason' => $failure->reason],
-            $failures,
+            array_values($failures->toArray()),
         ));
     }
 }

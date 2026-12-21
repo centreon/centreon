@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Upgrade\Infrastructure\ApiPlatform\State;
 
 use ApiPlatform\Metadata\Post;
+use App\Shared\Domain\Collection;
 use App\Upgrade\Application\Command\UpdateCommand;
 use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 use App\Upgrade\Infrastructure\ApiPlatform\Resource\UpdateResource;
@@ -37,7 +38,7 @@ final class UpdateProcessorTest extends TestCase
     public function testAnswersNoContentWhenEveryModuleIsUpdated(): void
     {
         $commandBus = new CommandBusSpy();
-        $commandBus->result = [];
+        $commandBus->result = new Collection([], ModuleUpdateFailure::class);
 
         $response = (new UpdateProcessor($commandBus))->process(new UpdateResource(), new Post());
 
@@ -49,10 +50,20 @@ final class UpdateProcessorTest extends TestCase
     public function testListsTheModulesLeftOutdated(): void
     {
         $commandBus = new CommandBusSpy();
-        $commandBus->result = [new ModuleUpdateFailure('bam', 'upgrade.sql failed')];
+        $commandBus->result = new Collection([new ModuleUpdateFailure('bam', 'upgrade.sql failed')], ModuleUpdateFailure::class);
 
         $resource = (new UpdateProcessor($commandBus))->process(new UpdateResource(), new Post());
 
         self::assertEquals(new UpdateResource([['module' => 'bam', 'reason' => 'upgrade.sql failed']]), $resource);
+    }
+
+    public function testListsEveryModuleLeftOutdatedInOrder(): void
+    {
+        $commandBus = new CommandBusSpy();
+        $commandBus->result = new Collection([new ModuleUpdateFailure('bam', 'a'), new ModuleUpdateFailure('map', 'b')], ModuleUpdateFailure::class);
+
+        $resource = (new UpdateProcessor($commandBus))->process(new UpdateResource(), new Post());
+
+        self::assertEquals(new UpdateResource([['module' => 'bam', 'reason' => 'a'], ['module' => 'map', 'reason' => 'b']]), $resource);
     }
 }

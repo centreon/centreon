@@ -106,8 +106,9 @@ final class LegacyModuleRepositoryTest extends TestCase
         } catch (ModuleUpdatesFailedException $exception) {
             self::assertEquals(
                 [new ModuleUpdateFailure('bam', 'upgrade.sql failed'), new ModuleUpdateFailure('map', 'conf.php unreadable')],
-                $exception->failures,
+                $exception->failures->toArray(),
             );
+            self::assertInstanceOf(UpdatesFailedException::class, $exception->getPrevious());
         }
 
         // The cache_clear step that follows must not be suspended.
