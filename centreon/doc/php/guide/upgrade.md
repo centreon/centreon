@@ -63,7 +63,8 @@ before the modules, and updates the widgets at its last step.
   ([README](../../../migrations/README.md#writing-a-migration)).
 - **No `BEGIN ... END` body**: a trigger, procedure, function or event cannot be created through a migration
   ([README](../../../migrations/README.md#known-limits)).
-- **Module sets target `centreon` only** ([README](../../../migrations/README.md#known-limits)).
+- **Module sets run on `centreon`**: reach a `centreon_storage` table through `realtimeTable()`, never a hardcoded
+  database name ([README](../../../migrations/README.md#writing-a-migration)).
 - **Web timeouts.** The wizard, the update API and the Extension Manager run migrations behind a web request: a long
   change on a large table can hit the web server timeout, which the console does not have. Keep them short.
 - **Irreversible legacy scripts.** A migration rollback reverts its set only, and changes neither the recorded version

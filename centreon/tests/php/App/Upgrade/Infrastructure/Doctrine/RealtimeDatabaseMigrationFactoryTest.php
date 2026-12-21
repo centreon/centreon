@@ -45,4 +45,16 @@ final class RealtimeDatabaseMigrationFactoryTest extends TestCase
             array_map(static fn ($query): string => $query->getStatement(), $migration->getSql()),
         );
     }
+
+    public function testRefusesAMigrationWithoutABaseClassOfTheEngine(): void
+    {
+        require_once __DIR__ . '/Fixtures/invalid-modules/no-base-class/migrations/Version20260101000001.php';
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('must extend DdlMigration or DmlMigration');
+
+        (new RealtimeDatabaseMigrationFactory($connection, new NullLogger(), 'centreon_storage'))
+            ->createVersion(\NoBaseClass\Migrations\Version20260101000001::class);
+    }
 }
