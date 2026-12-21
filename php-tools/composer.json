@@ -27,7 +27,8 @@
   "autoload-dev": {
     "psr-4": {
       "Tools\\PhpStan\\Tests\\": "phpstan/tests/",
-      "Tools\\Rector\\Tests\\": "rector/tests/"
+      "Tools\\Rector\\Tests\\": "rector/tests/",
+      "Tools\\Tests\\": "tests/"
     },
     "classmap": [
       "phpstan/tests/CustomRules/ArchitectureRules/Fixture/transformer_names.php.inc",

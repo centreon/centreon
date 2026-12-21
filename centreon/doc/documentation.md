@@ -16,7 +16,7 @@ How the repository documents itself: an agent or a developer finds each piece of
 | Doc-type processes   | [`adr.md`](adr.md), [`guides.md`](guides.md); a `README.md` per stack in `php/adr/`, `front/adr/`, `php/guide/`, `front/guide/` | How to write and change an ADR or a guide; the README gives the stack's scopes, tools and examples       | From the ADR index and the stack README             |
 | Glossaries           | [`php/glossary.md`](php/glossary.md), [`front/glossary.md`](front/glossary.md)                                                  | Team definitions                                                                                         | Linked from `AGENTS.md`                             |
 | READMEs              | Next to the code                                                                                                                | How to run, build or use that folder                                                                     | When working in the folder                          |
-| Tool configs         | PHPStan, deptrac, Rector, PHP CS Fixer, Biome, TypeScript                                                                       | Every rule a tool checks                                                                                 | Enforced, not read                                  |
+| Tool configs         | PHPStan, deptrac, Rector, PHP CS Fixer ([custom rules](../../php-tools/README.md)), Biome, TypeScript                           | Every rule a tool checks                                                                                 | Enforced, not read                                  |
 
 ## Where a piece of information goes
 
