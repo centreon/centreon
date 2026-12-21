@@ -29,26 +29,40 @@ Controller (`Infrastructure/API/<UseCase>/`) → use case (`Application/UseCase/
 
 - No bus, no middleware: the use case opens its own transaction.
 - Logging: the use case logs nothing and hands the failure to the presenter in an `ErrorResponse`; the presenter
-  logs through `Adaptation\Log` ([ADR-0016](../../doc/php/adr/0016-core-log-src-core-through-adaptation-logger.md),
-  [ADR-0057](../../doc/php/adr/0057-core-log-only-from-the-src-core-infrastructure-layer.md)). Use cases still on `LoggerTrait`
-  predate the rule: align them when touched. A module's `src/Core` uses a `ModuleLogChannel`.
+  logs through `Adaptation\Log` ([ADR-0016](../../doc/php/adr/0016-core-log-src-core-through-adaptation-logger.md)).
+  Use cases and Domain classes that still log predate the rule: align them when touched. A module's `src/Core` uses a `ModuleLogChannel`.
 - OnPrem and SaaS can have separate presenters and schemas (`*OnPremPresenter`, `*SaasPresenter`).
 - Routes: `*Route.yaml` and `#[Route]` on `*Controller.php`, loaded by `config/routes/centreon.yaml`.
 - Service wiring: `config/packages/Centreon.yaml`, plus the context's `Infrastructure/Configuration/symfony.yaml`.
 
-## Guides
+## Rules
 
-<!-- Work in progress: the guides are being reworked; this list is incomplete. -->
+- A new `json_encode()` / `json_decode()` call passes `JSON_THROW_ON_ERROR`; an existing call gets the flag only once
+  its callers no longer rely on a `false` or `null` result (enforced in review only).
+- A new method returning a set of objects returns an `App\Shared\Domain\Collection` built with the class of its items;
+  no new `ObjectCollection` subclass. Arrays of scalars or enums stay arrays.
+- A new throw of a Domain or Application exception builds it through a named static factory of its context's exception
+  class (`HostGroupException::errorWhileDeleting()`), never with `new` and a message written at the throw site.
+  `RepositoryException` is built with `new` ([ADR-0029](../../doc/php/adr/0029-core-make-src-core-repositories-throw-repository-exception.md)).
+- A new fetch of a set is named `find*` and returns an empty set when nothing matches; a new `get*` declares the
+  exception it throws when the object is missing in its `@throws`; a port or service method that fetches follows the
+  repository names (`RepositoryFetchNamingRule` checks repositories only).
+
+## Guides
 
 - [Database access](../../doc/php/guide/database.md): applying the database ADRs outside `src/App`.
 - [Logging](../../doc/php/guide/logging.md): which logger, channel and level; authentication events.
+- [Authentication providers](../../doc/php/guide/auth-provider.md): SAML, OpenID Connect, Web SSO and LDAP configuration and logout.
+- [Testing](../../doc/php/guide/testing.md): framework, placement, doubles, which test proves what.
 
 ## Tests
 
-| Suite       | Path                                    | Command                            |
-| ----------- | --------------------------------------- | ---------------------------------- |
-| Unit        | `tests/php/Core/`, mirroring `src/Core` | `composer test`                    |
-| Integration | `tests/php/Core/Integration/`           | `composer test:core` (needs MySQL) |
+| Suite       | Path                                    | Command                           |
+| ----------- | --------------------------------------- | --------------------------------- |
+| Unit        | `tests/php/Core/`, mirroring `src/Core` | `composer test`                   |
+| Integration | `tests/php/Core/Integration/`           | `composer test:core` (needs a DB) |
+
+Run: [`tests/php/README.md`](../../tests/php/README.md). Write: [testing guide](../../doc/php/guide/testing.md).
 
 ## Checks
 

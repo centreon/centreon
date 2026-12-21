@@ -30,8 +30,46 @@ parameters:
 rules:
     - Tools\PhpStan\CustomRules\ArchitectureRules\EnumAreSuffixedRule
     - Tools\PhpStan\CustomRules\MiscRules\CommandHandlerCannotUseCommandBus
+    - Tools\PhpStan\CustomRules\RepositoryRules\RepositoryFetchNamingRule
 
 services:
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\InterfaceSuffixRule
+      arguments:
+          namespacePatterns:
+              - '#^App\\#'
+          noSuffixPatterns:
+              - '#^App\\[^\\]+\\Domain\\Repository\\\w+Repository(Interface)?$#'
+          exemptPatterns:
+              - '/(able|Criteria)$/'
+      tags: [phpstan.rules.rule]
+
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\SetOfObjectsIsACollectionRule
+      arguments:
+          collectionClass: App\Shared\Domain\Collection
+          classPatterns:
+              - '#^App\\#'
+          exemptClassPatterns:
+              - '#\\Infrastructure\\ApiPlatform\\Resource\\#'
+      tags: [phpstan.rules.rule]
+
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\TransformerNamedAfterOutputRule
+      arguments:
+          transformerInterface: App\Shared\Infrastructure\TransformerInterface
+      tags: [phpstan.rules.rule]
+
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\CurrentTimeFromClockRule
+      arguments:
+          namespacePatterns:
+              - '#^App\\#'
+      tags: [phpstan.rules.rule]
+
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\LoggerOnlyInInfrastructureRule
+      arguments:
+          classPatterns:
+              - '#^App\\[^\\]+\\(Application|Domain)\\#'
+              - '#^App\\.+Repository$#'
+      tags: [phpstan.rules.rule]
+
     - class: Tools\PhpStan\CustomRules\ArchitectureRules\MarkedClassesAreFinalRule
       arguments:
           attributes:

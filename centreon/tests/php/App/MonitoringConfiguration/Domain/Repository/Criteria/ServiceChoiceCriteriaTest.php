@@ -23,10 +23,12 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Domain\Repository\Criteria;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceChoiceCriteria;
 use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\AccessScope;
 use App\Security\Domain\Aggregate\ActingUser;
+use App\Shared\Domain\Collection;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 
@@ -48,6 +50,18 @@ final class ServiceChoiceCriteriaTest extends TestCase
         self::assertNotSame($criteria, $filtered);
         self::assertNull($criteria->getHostOrServiceName());
         self::assertSame('0', $filtered->getHostOrServiceName());
+        self::assertSame([7], $filtered->accessScope($this->scopeOf(...), AccessGroupId::class)->allowedIdValues());
+    }
+
+    public function testWithServiceIdsReturnsACopyKeepingTheActor(): void
+    {
+        $criteria = ServiceChoiceCriteria::forActor(TestActingUsers::restricted(7));
+        $ids = new Collection([new ServiceId(3)], ServiceId::class);
+
+        $filtered = $criteria->withServiceIds($ids);
+
+        self::assertNull($criteria->getServiceIds());
+        self::assertSame($ids, $filtered->getServiceIds());
         self::assertSame([7], $filtered->accessScope($this->scopeOf(...), AccessGroupId::class)->allowedIdValues());
     }
 
