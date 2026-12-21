@@ -236,4 +236,23 @@ interface ResourceAccessRepository
      * @return AccessScope<AccessGroupId>
      */
     public function findResourceAccessRuleScope(UserId $userId): AccessScope;
+
+    /**
+     * Those of the given ids that are resource access rules, active or not.
+     *
+     * @param Collection<AccessGroupId> $ids
+     *
+     * @return Collection<AccessGroupId>
+     */
+    public function findExistingRuleIds(Collection $ids): Collection;
+
+    /**
+     * Adds the service group to every active ACL resource of the given Access Groups and flags these resources, so
+     * the members of every Access Group using them see it once the `centAcl` cron recomputes them.
+     *
+     * @param Collection<AccessGroupId> $accessGroupIds
+     *
+     * @return int the number of ACL resources the group joined
+     */
+    public function grantServiceGroupAccess(ServiceGroupId $serviceGroupId, Collection $accessGroupIds): int;
 }

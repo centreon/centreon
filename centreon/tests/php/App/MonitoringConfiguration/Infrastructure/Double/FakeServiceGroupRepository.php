@@ -23,12 +23,14 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Double;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\ServiceGroupCriteria;
 use App\MonitoringConfiguration\Domain\Repository\ServiceGroupRepository;
 use App\Security\Domain\Aggregate\ActingUser;
+use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Collection;
 
 final class FakeServiceGroupRepository implements ServiceGroupRepository
@@ -47,6 +49,14 @@ final class FakeServiceGroupRepository implements ServiceGroupRepository
 
     /** @var list<int> ids of stored groups findOne() hides from an actor whose access is restricted */
     public array $outOfRestrictedScopeIds = [];
+
+    /** @var list<ServiceGroup> what add() stored, in order */
+    public array $added = [];
+
+    public int $nextId = 1;
+
+    /** @var array<int, list<int>> poller ids indexed by service group id, what findPollerIdsToFlag() knows */
+    public array $pollerIdsToFlag = [];
 
     public function __construct()
     {
@@ -79,5 +89,33 @@ final class FakeServiceGroupRepository implements ServiceGroupRepository
         }
 
         return $this->stored[$id->value] ?? null;
+    }
+
+    /**
+     * Case-insensitive, as the column's collation.
+     */
+    public function isNameUsed(ServiceGroupName $name): bool
+    {
+        $names = [
+            ...array_values($this->names),
+            ...array_map(static fn (ServiceGroup $group): string => $group->name->value, [...array_values($this->stored), ...$this->added]),
+        ];
+
+        return in_array(mb_strtolower($name->value), array_map(mb_strtolower(...), $names), true);
+    }
+
+    public function add(ServiceGroup $serviceGroup): void
+    {
+        $property = new \ReflectionProperty(AggregateRoot::class, 'id');
+        $property->setValue($serviceGroup, new ServiceGroupId($this->nextId++));
+        $this->added[] = $serviceGroup;
+    }
+
+    public function findPollerIdsToFlag(ServiceGroupId $id): Collection
+    {
+        return new Collection(
+            array_map(static fn (int $pollerId): PollerId => new PollerId($pollerId), $this->pollerIdsToFlag[$id->value] ?? []),
+            PollerId::class,
+        );
     }
 }
