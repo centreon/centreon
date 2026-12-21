@@ -43,6 +43,12 @@ parameters:
 			path: src/Core/AdditionalConnectorConfiguration/Domain/Model/NewAcc.php
 
 		-
+			message: '#^The enum Core\\AdditionalConnectorConfiguration\\Domain\\Model\\Type name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/AdditionalConnectorConfiguration/Domain/Model/Type.php
+
+		-
 			message: '#^Strict comparison using \=\=\= between Core\\AdditionalConnectorConfiguration\\Domain\\Model\\Type and Core\\AdditionalConnectorConfiguration\\Domain\\Model\\Type\:\:VMWARE_V6 will always evaluate to true\.$#'
 			identifier: identical.alwaysTrue
 			count: 1
@@ -61,6 +67,18 @@ parameters:
 			path: src/Core/AgentConfiguration/Domain/Model/AgentConfiguration.php
 
 		-
+			message: '#^The enum Core\\AgentConfiguration\\Domain\\Model\\Type name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/AgentConfiguration/Domain/Model/Type.php
+
+		-
+			message: '#^The repository method Core\\Application\\Common\\Session\\Repository\\ReadSessionRepositoryInterface\:\:getValueFromSession\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Application/Common/Session/Repository/ReadSessionRepositoryInterface.php
+
+		-
 			message: '#^Strict comparison using \!\=\= between int and null will always evaluate to true\.$#'
 			identifier: notIdentical.alwaysTrue
 			count: 1
@@ -70,6 +88,12 @@ parameters:
 			message: '#^\[CENTREON\-RULE\]\: \(RepositoryNameValidationByInterfaceCustomRule\) Repository name should match the implemented Interface name with exception of data storage prefix and ''Interface'' mention\.$#'
 			count: 1
 			path: src/Core/Broker/Infrastructure/Repository/FileBrokerRepository.php
+
+		-
+			message: '#^The enum Core\\Command\\Domain\\Model\\CommandType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Command/Domain/Model/CommandType.php
 
 		-
 			message: '#^Method Core\\Common\\Infrastructure\\Repository\\AbstractRepositoryRDB@anonymous/centreon/src/Core/Command/Infrastructure/Repository/DbReadCommandRepository\.php\:305\:\:count\(\) should return int\<0, max\> but returns int\.$#'
@@ -90,16 +114,34 @@ parameters:
 			path: src/Core/Command/Infrastructure/Repository/DbReadCommandRepository.php
 
 		-
+			message: '#^The enum Core\\CommandMacro\\Domain\\Model\\CommandMacroType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/CommandMacro/Domain/Model/CommandMacroType.php
+
+		-
 			message: '#^Cannot call method jsonSerialize\(\) on \(class\-string&TItem of mixed\)\|\(object&TItem of mixed\)\.$#'
 			identifier: method.nonObject
 			count: 1
 			path: src/Core/Common/Domain/Collection/ObjectCollection.php
 
 		-
+			message: '#^The enum Core\\Common\\Domain\\HostType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Common/Domain/HostType.php
+
+		-
 			message: '#^Unsafe usage of new static\(\)\.$#'
 			identifier: new.static
 			count: 5
 			path: src/Core/Common/Domain/ValueObject/LiteralString.php
+
+		-
+			message: '#^The enum Core\\Common\\Domain\\YesNoDefault name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Common/Domain/YesNoDefault.php
 
 		-
 			message: '#^Class Core\\Common\\Infrastructure\\Repository\\ApiCallIterator implements generic interface IteratorAggregate but does not specify its types\: TKey, TValue$#'
@@ -159,6 +201,24 @@ parameters:
 			identifier: throws.unusedType
 			count: 1
 			path: src/Core/Common/Infrastructure/Upload/ZipFileIterator.php
+
+		-
+			message: '#^The repository method Core\\Contact\\Application\\Repository\\ReadContactRepositoryInterface\:\:retrieveExistingContactIds\(\) fetches with another verb\: name it find\* \(may be missing\) or get\* \(must exist\)\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Contact/Application/Repository/ReadContactRepositoryInterface.php
+
+		-
+			message: '#^The enum Core\\Contact\\Domain\\Model\\ContactGroupType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Contact/Domain/Model/ContactGroupType.php
+
+		-
+			message: '#^The repository method Core\\Contact\\Infrastructure\\Repository\\DbReadContactRepository\:\:retrieveExistingContactIds\(\) fetches with another verb\: name it find\* \(may be missing\) or get\* \(must exist\)\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Contact/Infrastructure/Repository/DbReadContactRepository.php
 
 		-
 			message: '#^PHPDoc tag @var with type array\<string, string\> is not subtype of native type non\-empty\-array\|false\.$#'
@@ -233,6 +293,24 @@ parameters:
 			path: src/Core/Dashboard/Domain/Model/Dashboard.php
 
 		-
+			message: '#^The enum Core\\Dashboard\\Domain\\Model\\Refresh\\RefreshType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Dashboard/Domain/Model/Refresh/RefreshType.php
+
+		-
+			message: '#^The enum Core\\Dashboard\\Domain\\Model\\Role\\DashboardGlobalRole name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Dashboard/Domain/Model/Role/DashboardGlobalRole.php
+
+		-
+			message: '#^The enum Core\\Dashboard\\Domain\\Model\\Role\\DashboardSharingRole name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Dashboard/Domain/Model/Role/DashboardSharingRole.php
+
+		-
 			message: '#^Method Core\\Dashboard\\Infrastructure\\API\\PartialUpdateDashboard\\PartialUpdateDashboardInput\:\:__construct\(\) has Symfony\\Component\\Validator\\Exception\\ConstraintDefinitionException in PHPDoc @throws tag but it''s not thrown\.$#'
 			identifier: throws.unusedType
 			count: 1
@@ -293,6 +371,11 @@ parameters:
 			path: src/Core/Domain/RealTime/Model/Service.php
 
 		-
+			message: '#^\[CENTREON\-RULE\]\: \(RepositoryInterfaceNameCustomRule\) At least one Interface name must start with ''Read'' or ''Write'' and end with ''RepositoryInterface''\.$#'
+			count: 1
+			path: src/Core/Engine/Infrastructure/Repository/FsEngineRepository.php
+
+		-
 			message: '#^Parameter \#2 \$values of method Utility\\SqlConcatenator\:\:storeBindValueMultiple\(\) expects list\<int\|string\>, non\-empty\-array\<int\> given\.$#'
 			identifier: argument.type
 			count: 1
@@ -309,6 +392,18 @@ parameters:
 			identifier: notIdentical.alwaysTrue
 			count: 1
 			path: src/Core/Host/Application/UseCase/PartialUpdateHost/PartialUpdateHostValidation.php
+
+		-
+			message: '#^The enum Core\\Host\\Domain\\Model\\HostEvent name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Host/Domain/Model/HostEvent.php
+
+		-
+			message: '#^The enum Core\\Host\\Domain\\Model\\SnmpVersion name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Host/Domain/Model/SnmpVersion.php
 
 		-
 			message: '#^Instanceof between Psr\\Log\\LoggerInterface and Psr\\Log\\LoggerInterface will always evaluate to true\.$#'
@@ -407,16 +502,51 @@ parameters:
 			path: src/Core/HostSeverity/Infrastructure/Repository/DbReadHostSeverityRepository.php
 
 		-
+			message: '#^The repository method Core\\HostTemplate\\Application\\Repository\\ReadHostLicenseRepositoryInterface\:\:getMaxHosts\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/HostTemplate/Application/Repository/ReadHostLicenseRepositoryInterface.php
+
+		-
+			message: '#^The repository method Core\\HostTemplate\\Infrastructure\\Repository\\DbReadHostLicenseRepository\:\:getMaxHosts\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/HostTemplate/Infrastructure/Repository/DbReadHostLicenseRepository.php
+
+		-
 			message: '#^Parameter \#2 \$values of method Utility\\SqlConcatenator\:\:storeBindValueMultiple\(\) expects list\<int\|string\>, non\-empty\-array\<int\> given\.$#'
 			identifier: argument.type
 			count: 2
 			path: src/Core/HostTemplate/Infrastructure/Repository/DbReadHostTemplateRepository.php
 
 		-
+			message: '#^The repository method Core\\Infrastructure\\Common\\Repository\\DbReadSessionRepository\:\:getValueFromSession\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Infrastructure/Common/Repository/DbReadSessionRepository.php
+
+		-
+			message: '#^The repository method Core\\Infrastructure\\Common\\Repository\\MultiReadSessionRepository\:\:getValueFromSession\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Infrastructure/Common/Repository/MultiReadSessionRepository.php
+
+		-
+			message: '#^The repository method Core\\Infrastructure\\Common\\Repository\\SystemReadSessionRepository\:\:getValueFromSession\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Infrastructure/Common/Repository/SystemReadSessionRepository.php
+
+		-
 			message: '#^Instanceof between Psr\\Log\\LoggerInterface and Psr\\Log\\LoggerInterface will always evaluate to true\.$#'
 			identifier: instanceof.alwaysTrue
 			count: 1
 			path: src/Core/Media/Infrastructure/Repository/ApiWriteMediaRepository.php
+
+		-
+			message: '#^\[CENTREON\-RULE\]\: \(RepositoryInterfaceNameCustomRule\) At least one Interface name must start with ''Read'' or ''Write'' and end with ''RepositoryInterface''\.$#'
+			count: 1
+			path: src/Core/Module/Infrastructure/Repository/DbReadModuleInformationRepository.php
 
 		-
 			message: '#^Parameter \#2 \$values of method Utility\\SqlConcatenator\:\:storeBindValueMultiple\(\) expects list\<int\|string\>, non\-empty\-array\<int\> given\.$#'
@@ -431,6 +561,30 @@ parameters:
 			path: src/Core/Notification/Application/UseCase/FindNotifiableRule/FindNotifiableRule.php
 
 		-
+			message: '#^The enum Core\\Notification\\Domain\\Model\\Channel name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Notification/Domain/Model/Channel.php
+
+		-
+			message: '#^The enum Core\\Notification\\Domain\\Model\\HostEvent name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Notification/Domain/Model/HostEvent.php
+
+		-
+			message: '#^The enum Core\\Notification\\Domain\\Model\\ResponseCode name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Notification/Domain/Model/ResponseCode.php
+
+		-
+			message: '#^The enum Core\\Notification\\Domain\\Model\\ServiceEvent name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Notification/Domain/Model/ServiceEvent.php
+
+		-
 			message: '#^Call to function method_exists\(\) with Core\\Notification\\Domain\\Model\\NotificationResource and ''getServiceEvents'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -443,6 +597,11 @@ parameters:
 			path: src/Core/Notification/Infrastructure/Repository/DbHostGroupResourceRepository.php
 
 		-
+			message: '#^\[CENTREON\-RULE\]\: \(RepositoryInterfaceNameCustomRule\) At least one Interface name must start with ''Read'' or ''Write'' and end with ''RepositoryInterface''\.$#'
+			count: 1
+			path: src/Core/Notification/Infrastructure/Repository/DbHostGroupResourceRepository.php
+
+		-
 			message: '#^\[CENTREON\-RULE\]\: \(RepositoryNameValidationByInterfaceCustomRule\) Repository name should match the implemented Interface name with exception of data storage prefix and ''Interface'' mention\.$#'
 			count: 1
 			path: src/Core/Notification/Infrastructure/Repository/DbHostGroupResourceRepository.php
@@ -451,6 +610,11 @@ parameters:
 			message: '#^Parameter \#2 \$values of method Utility\\SqlConcatenator\:\:storeBindValueMultiple\(\) expects list\<int\|string\>, non\-empty\-array\<int\> given\.$#'
 			identifier: argument.type
 			count: 6
+			path: src/Core/Notification/Infrastructure/Repository/DbServiceGroupResourceRepository.php
+
+		-
+			message: '#^\[CENTREON\-RULE\]\: \(RepositoryInterfaceNameCustomRule\) At least one Interface name must start with ''Read'' or ''Write'' and end with ''RepositoryInterface''\.$#'
+			count: 1
 			path: src/Core/Notification/Infrastructure/Repository/DbServiceGroupResourceRepository.php
 
 		-
@@ -470,6 +634,23 @@ parameters:
 			path: src/Core/Notification/Infrastructure/Repository/NotificationResourceRepositoryProvider.php
 
 		-
+			message: '#^\[CENTREON\-RULE\]\: \(RepositoryInterfaceNameCustomRule\) At least one Interface name must start with ''Read'' or ''Write'' and end with ''RepositoryInterface''\.$#'
+			count: 1
+			path: src/Core/Platform/Infrastructure/Repository/SymfonyUpdateLockerRepository.php
+
+		-
+			message: '#^The repository method Core\\Proxy\\Application\\Repository\\ReadProxyRepositoryInterface\:\:getProxy\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Proxy/Application/Repository/ReadProxyRepositoryInterface.php
+
+		-
+			message: '#^The repository method Core\\Proxy\\Infrastructure\\Repository\\DbReadProxyRepository\:\:getProxy\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Proxy/Infrastructure/Repository/DbReadProxyRepository.php
+
+		-
 			message: '#^Parameter \#1 \$serviceGroupIds of method Core\\ServiceGroup\\Application\\Repository\\ReadServiceGroupRepositoryInterface\:\:exist\(\) expects list\<int\>, array\<int\> given\.$#'
 			identifier: argument.type
 			count: 1
@@ -486,6 +667,12 @@ parameters:
 			identifier: varTag.nativeType
 			count: 1
 			path: src/Core/ResourceAccess/Application/UseCase/UpdateRule/UpdateRule.php
+
+		-
+			message: '#^The enum Core\\ResourceAccess\\Domain\\Model\\ResponseCode name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/ResourceAccess/Domain/Model/ResponseCode.php
 
 		-
 			message: '#^\[CENTREON\-RULE\]\: \(RepositoryNameValidationByInterfaceCustomRule\) Repository name should match the implemented Interface name with exception of data storage prefix and ''Interface'' mention\.$#'
@@ -576,6 +763,12 @@ parameters:
 			path: src/Core/Security/Authentication/Domain/Provider/OpenIdProvider.php
 
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: src/Core/Security/Authentication/Infrastructure/Api/Login/SAML/SLSController.php
+
+		-
 			message: '#^\[CENTREON\-RULE\]\: \(RepositoryNameCustomRule\) Repository name must start with data storage prefix \(i\.e\. ''Db'', ''Redis'', etc\.\), which may be followed by ''Read'' or ''Write'' and context mention\.$#'
 			count: 1
 			path: src/Core/Security/Authentication/Infrastructure/Repository/DbReadTokenRepositoryInterface.php
@@ -631,6 +824,12 @@ parameters:
 			path: src/Core/Security/User/Domain/Model/UserPasswordFactory.php
 
 		-
+			message: '#^The repository method Core\\Security\\Vault\\Application\\Repository\\ReadVaultConfigurationRepositoryInterface\:\:getLocation\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Security/Vault/Application/Repository/ReadVaultConfigurationRepositoryInterface.php
+
+		-
 			message: '#^Strict comparison using \=\=\= between Core\\AdditionalConnectorConfiguration\\Domain\\Model\\Type and Core\\AdditionalConnectorConfiguration\\Domain\\Model\\Type\:\:VMWARE_V6 will always evaluate to true\.$#'
 			identifier: identical.alwaysTrue
 			count: 1
@@ -653,6 +852,12 @@ parameters:
 			identifier: throws.unusedType
 			count: 1
 			path: src/Core/Security/Vault/Domain/Model/NewVaultConfiguration.php
+
+		-
+			message: '#^The repository method Core\\Security\\Vault\\Infrastructure\\Repository\\FsReadVaultConfigurationRepository\:\:getLocation\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Security/Vault/Infrastructure/Repository/FsReadVaultConfigurationRepository.php
 
 		-
 			message: '#^Parameter \#1 \$serviceGroupIds of method Core\\ServiceGroup\\Application\\Repository\\ReadServiceGroupRepositoryInterface\:\:exist\(\) expects list\<int\>, non\-empty\-array\<int\> given\.$#'
@@ -743,6 +948,12 @@ parameters:
 			identifier: return.type
 			count: 1
 			path: src/Core/Service/Domain/Model/NewService.php
+
+		-
+			message: '#^The enum Core\\Service\\Domain\\Model\\NotificationType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/Service/Domain/Model/NotificationType.php
 
 		-
 			message: '#^Parameter \#3 \$subject of function preg_replace expects array\<float\|int\|string\>\|string, string\|null given\.$#'
@@ -931,6 +1142,12 @@ parameters:
 			path: src/Core/ServiceTemplate/Domain/Model/NewServiceTemplate.php
 
 		-
+			message: '#^The enum Core\\ServiceTemplate\\Domain\\Model\\NotificationType name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/ServiceTemplate/Domain/Model/NotificationType.php
+
+		-
 			message: '#^Parameter \#2 \$values of method Utility\\SqlConcatenator\:\:storeBindValueMultiple\(\) expects list\<int\|string\>, non\-empty\-array\<int\> given\.$#'
 			identifier: argument.type
 			count: 2
@@ -1002,3 +1219,14 @@ parameters:
 			count: 1
 			path: src/Core/User/Application/UseCase/FindUserPermissions/FindUserPermissions.php
 
+		-
+			message: '#^The enum Core\\User\\Domain\\Model\\UserInterfaceDensity name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/User/Domain/Model/UserInterfaceDensity.php
+
+		-
+			message: '#^The enum Core\\User\\Domain\\Model\\UserTheme name must end with "Enum"$#'
+			identifier: enum.suffix
+			count: 1
+			path: src/Core/User/Domain/Model/UserTheme.php

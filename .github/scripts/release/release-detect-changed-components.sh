@@ -14,11 +14,15 @@ echo "[DEBUG] Using BASE_SHA $BASE_SHA and HEAD_SHA $HEAD_SHA for diff..."
 # Paths to identify changes in components, from the mapping read at the target ref; the extras having
 # paths (libs) count too, under the key release-trigger-builds gives them: workflow name without extension
 declare -A COMPONENT_PATHS
-ENTRIES=$(jq -r '(.components | to_entries[] | "\(.key)\t\(.value.paths | join(" "))"),
+# "exclude" (optional): paths of a component that never mark it as changed (tests nested in its folders);
+# same matching as "paths", and "*" stands for any characters, "/" included
+declare -A COMPONENT_EXCLUDES
+ENTRIES=$(jq -r '(.components | to_entries[] | "\(.key)\t\(.value.paths | join(" "))\t\(.value.exclude // [] | join(" "))"),
   (.full_extras[]? | select((.paths // []) | length > 0)
-   | "\(.workflow | sub("\\.ya?ml$"; ""))\t\(.paths | join(" "))")' "$COMPONENTS_FILE")
-while IFS=$'\t' read -r component paths; do
+   | "\(.workflow | sub("\\.ya?ml$"; ""))\t\(.paths | join(" "))\t\(.exclude // [] | join(" "))")' "$COMPONENTS_FILE")
+while IFS=$'\t' read -r component paths excludes; do
   COMPONENT_PATHS[$component]="$paths"
+  COMPONENT_EXCLUDES[$component]="$excludes"
 done <<< "$ENTRIES"
 
 # Prepare list of changed-components
@@ -34,7 +38,7 @@ mapfile -t CHANGED_FILES < <(
 # Declare COMPONENT_CHANGED array
 declare -A COMPONENTS_CHANGED
 
-# Changed files matching no path of the mapping: nothing is built for them
+# Changed files matching no path of the mapping, or only excluded ones: nothing is built for them
 UNMAPPED_FILES=()
 
 # Flag component as changed if one of its paths has changed
@@ -42,6 +46,16 @@ for file in "${CHANGED_FILES[@]}"; do
   echo "Checking changes for file $file ..."
   mapped=false
   for component in "${!COMPONENT_PATHS[@]}"; do
+    excluded=false
+    read -r -a excludes <<< "${COMPONENT_EXCLUDES[$component]}"
+    for pattern in "${excludes[@]}"; do
+      # shellcheck disable=SC2053 # $pattern is a glob
+      if [[ "$file" == $pattern || "$file" == $pattern/* ]]; then
+        excluded=true
+        break
+      fi
+    done
+    [[ "$excluded" == "true" ]] && continue
     for path in ${COMPONENT_PATHS[$component]}; do
       #echo "Checking change(s) for file $file of component $component in path $path ..."
       if [[ "$file" == "$path" || "$file" == "$path/"* ]]; then

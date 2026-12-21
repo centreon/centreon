@@ -12,14 +12,14 @@ The upgrade engine runs on `doctrine/migrations`. It records each migration once
 
 The alternatives weighed:
 
-- **Keep `Update-*.php` for every change.** No per-change tracking, no rollback, and modules keep a separate mechanism.
+- **Switch every change to migrations now.** Not every update path runs the migrations yet, and the switch changes how every database change is written: it comes as its own change.
 - **Plain Doctrine migrations, extending `AbstractMigration`.** Nothing stops a DDL statement from breaking the atomicity of a data change, nor a misplaced class from being silently ignored, and nothing ties the logs to the upgrade lifecycle.
 
-Settled in [#12170](https://github.com/centreon/centreon/pull/12170).
+The engine was settled in [#12170](https://github.com/centreon/centreon/pull/12170), keeping the legacy scripts as the rule until the switch in [#12915](https://github.com/centreon/centreon/pull/12915).
 
 ## Decision
 
-Schema and data changes are still written as legacy scripts (`Update-next.php`, `Update-DB-*.sql`, `Update-CSTG-*.sql`, a module's `upgrade/<version>/`), as [ADR-0041](0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md) governs them. The upgrade engine runs every pending Doctrine migration after them. A migration, when one is written, follows these rules:
+Schema and data changes are still written as legacy scripts (`Update-next.php`, `Update-DB-*.sql`, `Update-CSTG-*.sql`, a module's `upgrade/<version>/`); `Update-next.php` follows [ADR-0041](0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md). The upgrade engine runs every pending Doctrine migration after them. Until the switch, the Centreon Web sets ship no migration; a migration, once written, follows these rules:
 
 - **Split schema and data changes:** a `DdlMigration` holds a single idempotent statement, a `DmlMigration` runs in a transaction.
 - **Let the engine log:** describe the change in `getDescription()`, do not log the statements nor a secret, trace a decision with `$this->write()` and a degraded outcome with `$this->warnIf()`.

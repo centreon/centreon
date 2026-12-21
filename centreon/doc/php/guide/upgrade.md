@@ -5,14 +5,15 @@ in [`migrations/README.md`](../../../migrations/README.md).
 
 ## Rules
 
-- A schema or data change is still written as a legacy script, following
+- A schema or data change is still written as a legacy script; `Update-next.php` follows
   [ADR-0041](../adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md). A Doctrine migration
   (`DdlMigration` for the schema, `DmlMigration` for the data) follows
   [ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md).
 - A released migration deleted or renamed makes a platform where it ran refuse to upgrade until it is restored
   ([ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md)).
   A migration fix shipped on a maintained branch is forward-ported with the same class name, in a release published no
-  later than the maintenance one.
+  later than the maintenance one: a platform upgrading from that maintenance release to a version without the class
+  refuses to upgrade.
 - A fix shipped both as a legacy script on a maintained branch and as a migration runs twice on a platform upgraded
   through that branch: the migration must be idempotent
   ([ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md)).
@@ -50,8 +51,7 @@ The upgrade wizard (`www/install/step_upgrade/`) runs the same steps across its 
 before the modules, and updates the widgets at its last step.
 
 - The web sets refuse to run while legacy scripts are pending ([README](../../../migrations/README.md#operating)).
-  [`Update-next.php`](../../../www/install/php/Update-next.php) holds back the recorded version on development
-  builds.
+  `Update-next.php` holds back the recorded version on development builds.
 - A module upgrade from the Extension Manager runs its legacy scripts, then its set.
 
 ## Pitfalls
