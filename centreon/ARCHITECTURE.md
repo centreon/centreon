@@ -35,6 +35,14 @@
   still bound: an upsert or a recursive CTE, any `UNION` or CTE with the `ConnectionInterface` builder, and in a legacy
   upgrade script DDL and a joined `UPDATE` or `DELETE`. Examples: [database guide](doc/php/guide/database.md).
 
+### Review
+
+- An ADR applies only to the code of its scope (`APIP`, `Core`, `Legacy`); a breach of it in that code blocks.
+  "Enforced in review" names who enforces a rule, not a lower severity.
+- A runtime bug, a security or data-integrity problem, a CI failure or a missing test for the change
+  blocks in every backend zone.
+- Any other finding is graded by the layer file's § Review.
+
 ## Frontend (React / TypeScript)
 
 - App: `www/front_src/src/`. Shared packages: `packages/` (`@centreon/ui`, `@centreon/ui-context`,

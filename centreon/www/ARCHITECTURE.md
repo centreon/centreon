@@ -38,7 +38,8 @@ Decisions: ADRs whose scope includes `Legacy` (files `NNNN-legacy-*.md`); `APIP`
 
 ## Guides
 
-- [Database access](../doc/php/guide/database.md#2-legacy-code): applying the database ADRs in legacy code.
+- [Database access](../doc/php/guide/database.md#2-legacy-code): applying the database ADRs in legacy code;
+  [transactions](../doc/php/guide/database.md#4-transactions).
 - [HTML escaping](../doc/php/guide/html-escaping.md): escaping values in `www/` output, per context.
 - [Logging](../doc/php/guide/logging.md): which logger, channel and level; upgrade scripts.
 - [Logging pipeline](../doc/php/guide/logging-pipeline.md): the `Adaptation\Log` bridge.
@@ -59,6 +60,10 @@ Run: [`tests/php/README.md`](../tests/php/README.md). Write: [testing guide](../
 `src/Adaptation/`: the `src/App` checks instead — `composer stan:new`, `composer cs:new`, `composer rector:new`
 (`new` sets of `phpstan.new.neon`, `.php-cs-fixer.conf.php`, `rector.conf.php`); no deptrac.
 `tests/php/Adaptation/`: `composer cs:new`, `composer rector:new`, PHPStan through `composer stan:core`.
+
+## Review
+
+No architecture, naming or style finding that no ADR and no rule above covers.
 
 ## Definition of done
 

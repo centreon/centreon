@@ -36,3 +36,4 @@ In any new repository, method or class of `src/Core`, **type the connection as `
 ## Relates to
 
 - [database.md — 1. Core repository](../guide/database.md#1-core-repository)
+- [database.md — 4. Transactions](../guide/database.md#4-transactions)
