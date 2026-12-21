@@ -26,6 +26,7 @@ namespace Tools\PhpStan\CustomRules\ArchitectureRules;
 use PhpParser\Node;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\InClassNode;
+use PHPStan\Reflection\ClassReflection;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\ObjectType;
@@ -91,7 +92,7 @@ final readonly class TransformerWithoutIoRule implements Rule
         $dependencyType = new ObjectType($dependency);
         $reflection = $dependencyType->getClassReflection();
         $names = [$dependency];
-        if ($reflection !== null) {
+        if ($reflection instanceof ClassReflection) {
             foreach ([...$reflection->getParents(), ...$reflection->getInterfaces()] as $ancestor) {
                 $names[] = $ancestor->getName();
             }
