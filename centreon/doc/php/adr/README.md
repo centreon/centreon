@@ -26,4 +26,4 @@ PHPStan, deptrac, Rector, PHP CS Fixer.
 ## Exceptions
 
 - A record before ADR-0016 may list several scopes and may lack the `Settled in` line.
-- A Core or Legacy record may also cite an APIP record or ADR-0010.
+- A Core or Legacy record may also cite an APIP record.

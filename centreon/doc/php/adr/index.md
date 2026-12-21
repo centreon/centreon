@@ -54,21 +54,13 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 
 ## Database
 
-| ADR                                                                                     | Decision                                                                                      | Scope            | Status   |
-| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------- | -------- |
-| [0010](0010-apip-core-legacy-parameterize-repository-queries.md)                        | Build repository SQL with the `QueryBuilder` and bound parameters, never string concatenation | APIP/Core/Legacy | Accepted |
-| [0027](0027-core-reach-the-database-from-src-core-through-connection-interface.md)      | Reach the database from `src/Core` only through `ConnectionInterface` and its builders        | Core             | Accepted |
-| [0029](0029-core-make-src-core-repositories-throw-repository-exception.md)              | Make `src/Core` repositories throw a `RepositoryException`, never log or swallow a failure    | Core             | Accepted |
-| [0050](0050-core-extend-database-repository-in-every-new-src-core-repository.md)        | Extend `DatabaseRepository` in every new `src/Core` repository                                | Core             | Accepted |
-| [0028](0028-legacy-reach-the-database-from-legacy-code-through-connection-interface.md) | Reach the database from legacy code only through `ConnectionInterface` and its builders       | Legacy           | Accepted |
-| [0030](0030-legacy-make-legacy-repositories-throw-repository-exception.md)              | Make legacy repositories throw a `RepositoryException`, never log or swallow a failure        | Legacy           | Accepted |
-| [0051](0051-legacy-extend-database-repository-in-every-new-legacy-repository.md)        | Extend `DatabaseRepository` in every new legacy repository                                    | Legacy           | Accepted |
+| ADR                                                                                     | Decision                                                                                   | Scope  | Status   |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------ | -------- |
+| [0027](0027-core-reach-the-database-from-src-core-through-connection-interface.md)      | Reach the database from `src/Core` only through `ConnectionInterface` and its builders     | Core   | Accepted |
+| [0029](0029-core-make-src-core-repositories-throw-repository-exception.md)              | Make `src/Core` repositories throw a `RepositoryException`, never log or swallow a failure | Core   | Accepted |
+| [0028](0028-legacy-reach-the-database-from-legacy-code-through-connection-interface.md) | Reach the database from legacy code only through `ConnectionInterface` and its builders    | Legacy | Accepted |
+| [0030](0030-legacy-make-legacy-repositories-throw-repository-exception.md)              | Make legacy repositories throw a `RepositoryException`, never log or swallow a failure     | Legacy | Accepted |
 
-## Upgrade
-
-| ADR                                                                       | Decision                                                             | Scope  | Status   |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------ | -------- |
-| [0041](0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md) | Write upgrade scripts as logged, re-entrant actions that fail loudly | Legacy | Accepted |
 
 ## API
 
