@@ -143,6 +143,7 @@ final readonly class MigrationFactoryProvider
     {
         $shared = $this->connections->getConnection($configuration->connection);
         Assert::isInstanceOf($shared, Connection::class, sprintf('The "%s" connection is not a DBAL connection.', $configuration->connection));
+        $realtimeDatabase = $this->realtimeDatabase();
 
         // The migrations run on a connection of their own: they would wait for the locks of an open transaction.
         if ($initialize) {
@@ -178,7 +179,6 @@ final readonly class MigrationFactoryProvider
             new ExistingConnection($connection),
             new MigrationStepLogger($this->logger, $this->platformVersion, $step),
         );
-        $realtimeDatabase = $this->realtimeDatabase();
         $factory->setDefinition(
             MigrationFactory::class,
             static fn (DependencyFactory $factory): MigrationFactory => new RealtimeDatabaseMigrationFactory($factory->getConnection(), $factory->getLogger(), $realtimeDatabase),
