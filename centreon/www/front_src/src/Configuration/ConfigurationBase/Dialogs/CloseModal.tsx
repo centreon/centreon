@@ -12,6 +12,7 @@ import {
   isCloseConfirmationDialogOpenAtom,
   isMassChangeConfirmationDialogOpenAtom
 } from '../atoms';
+import { toSearchParams } from '../useSyncFormStateWithUrl';
 
 const CloseModal = (): JSX.Element => {
   const { isValid, dirty, isSubmitting, submitForm } = useFormikContext();
@@ -34,10 +35,7 @@ const CloseModal = (): JSX.Element => {
     setFormStateOnDiscard(null);
 
     if (formStateOnDiscard) {
-      setSearchParams({
-        id: String(formStateOnDiscard.id),
-        mode: formStateOnDiscard.mode
-      });
+      setSearchParams(toSearchParams(formStateOnDiscard));
       setFormState(formStateOnDiscard);
 
       return;
