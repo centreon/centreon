@@ -28,6 +28,7 @@ use PHPStan\Collectors\Collector;
 use PHPStan\Rules\Rule;
 use PHPUnit\Framework\TestCase;
 use Rector\Contract\Rector\RectorInterface;
+use Tools\PhpCsFixer\PhpCsFixerRuleSet;
 
 /** Keeps the rule catalogue of README.md in step with the rule classes, their identifiers and their registration. */
 final class ReadmeCatalogueTest extends TestCase
@@ -63,10 +64,10 @@ final class ReadmeCatalogueTest extends TestCase
 
     public function testShowsTheIdentifiersEachRuleReports(): void
     {
-        $files = $this->customClasses();
+        $classes = $this->customClasses();
         foreach ($this->rows() as $row) {
-            self::assertArrayHasKey($row['class'], $files, "{$row['class']} is no custom rule");
-            $source = file_get_contents($files[$row['class']]);
+            self::assertArrayHasKey($row['class'], $classes, "{$row['class']} is no custom rule");
+            $source = file_get_contents((string) (new \ReflectionClass($classes[$row['class']]))->getFileName());
             self::assertIsString($source);
             preg_match_all('/->identifier\\([\'"]([^\'"]+)[\'"]\\)/', $source, $reported);
             self::assertSame(mb_substr_count($source, '->identifier('), count($reported[1]), "{$row['class']} builds an identifier the test cannot read");
@@ -86,20 +87,26 @@ final class ReadmeCatalogueTest extends TestCase
         foreach (self::CONFIGURATIONS as $pattern) {
             foreach (glob($pattern) ?: [] as $file) {
                 if (! str_ends_with($file, '.baseline.neon')) {
-                    $configurations .= preg_replace(['~^\s*(#|//).*$~m', '~^\s*use\s+[^;]+;~m'], '', (string) file_get_contents($file));
+                    $configurations .= preg_replace(['~/\*.*?\*/~s', '~^\s*(#|//).*$~m', '~^\s*use\s+[^;]+;~m'], '', (string) file_get_contents($file));
                 }
             }
         }
+        $classes = $this->customClasses();
+        $fixerRules = PhpCsFixerRuleSet::getRules();
         foreach ($this->rows() as $row) {
             $class = $row['class'];
             $registered = preg_match("/\\\\{$class}\\b|\\b{$class}::class|new {$class}\\(/", $configurations) === 1;
+            $fixer = $classes[$class] ?? '';
+            if ($registered && is_subclass_of($fixer, FixerInterface::class)) {
+                $registered = ($fixerRules[(new $fixer())->getName()] ?? false) === true;
+            }
 
             self::assertSame($row['table'] !== self::NOT_REGISTERED, $registered, "Registration of {$row['class']}");
         }
     }
 
     /**
-     * @return array<string, string> short class name => file
+     * @return array<string, class-string> short class name => class
      */
     private function customClasses(): array
     {
@@ -132,7 +139,7 @@ final class ReadmeCatalogueTest extends TestCase
                 foreach (self::TOOL_TYPES as $type) {
                     if (is_subclass_of($class, $type)) {
                         self::assertArrayNotHasKey($reflection->getShortName(), $classes, "Two custom rules named {$reflection->getShortName()}");
-                        $classes[$reflection->getShortName()] = $file->getPathname();
+                        $classes[$reflection->getShortName()] = $class;
 
                         break;
                     }
