@@ -28,22 +28,33 @@ Controller (`Infrastructure/API/<UseCase>/`) → use case (`Application/UseCase/
 → presenter (`Infrastructure/API/<UseCase>/`) builds the response.
 
 - No bus, no middleware: the use case opens its own transaction.
+- Logging: the use case logs nothing and hands the failure to the presenter in an `ErrorResponse`; the presenter
+  logs through `Adaptation\Log` ([ADR-0016](../../doc/php/adr/0016-core-log-src-core-through-adaptation-logger.md)).
+  Use cases and Domain classes that still log predate the rule: align them when touched. A module's `src/Core` uses a `ModuleLogChannel`.
 - OnPrem and SaaS can have separate presenters and schemas (`*OnPremPresenter`, `*SaasPresenter`).
 - Routes: `*Route.yaml` and `#[Route]` on `*Controller.php`, loaded by `config/routes/centreon.yaml`.
 - Service wiring: `config/packages/Centreon.yaml`, plus the context's `Infrastructure/Configuration/symfony.yaml`.
 
+## Rules
+
+- A new `json_encode()` / `json_decode()` call passes `JSON_THROW_ON_ERROR`; an existing call gets the flag only once
+  its callers no longer rely on a `false` or `null` result (enforced in review only).
+
 ## Guides
 
-<!-- Work in progress: the guides are being reworked; this list is incomplete. -->
-
 - [Database access](../../doc/php/guide/database.md): applying the database ADRs outside `src/App`.
+- [Logging](../../doc/php/guide/logging.md): which logger, channel and level; authentication events.
+- [Authentication providers](../../doc/php/guide/auth-provider.md): SAML, OpenID Connect, Web SSO and LDAP configuration and logout.
+- [Testing](../../doc/php/guide/testing.md): framework, placement, doubles, which test proves what.
 
 ## Tests
 
-| Suite       | Path                                    | Command                            |
-| ----------- | --------------------------------------- | ---------------------------------- |
-| Unit        | `tests/php/Core/`, mirroring `src/Core` | `composer test`                    |
-| Integration | `tests/php/Core/Integration/`           | `composer test:core` (needs MySQL) |
+| Suite       | Path                                    | Command                           |
+| ----------- | --------------------------------------- | --------------------------------- |
+| Unit        | `tests/php/Core/`, mirroring `src/Core` | `composer test`                   |
+| Integration | `tests/php/Core/Integration/`           | `composer test:core` (needs a DB) |
+
+Run: [`tests/php/README.md`](../../tests/php/README.md). Write: [testing guide](../../doc/php/guide/testing.md).
 
 ## Checks
 

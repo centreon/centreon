@@ -1,0 +1,1 @@
+{ "version": "1", "name": "Downtime", "type": "collection", "ignore": ["node_modules", ".git"] }
