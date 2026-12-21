@@ -63,10 +63,9 @@ Identifier "none": the rule reports a `[CENTREON-RULE]: (<Rule>)` message instea
 
 ### PHPStan collectors
 
-| Rule                  | Identifier | Scopes | Checks that                                                                 | Documented in |
-| --------------------- | ---------- | ------ | --------------------------------------------------------------------------- | ------------- |
-| `MethodCallCollector` | none       | all    | nothing: it collects use case method calls and no rule reads them           | none          |
-| `UseUseCollector`     | none       | all    | nothing: it collects the `use` imports for `DomainCallNamespacesCustomRule` | none          |
+| Rule              | Identifier | Scopes | Checks that                                                                 | Documented in |
+| ----------------- | ---------- | ------ | --------------------------------------------------------------------------- | ------------- |
+| `UseUseCollector` | none       | all    | nothing: it collects the `use` imports for `DomainCallNamespacesCustomRule` | none          |
 
 ### Rector and PHP CS Fixer
 
