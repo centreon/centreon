@@ -26,6 +26,6 @@ export const getServiceTemplateSearch = (id: number): string =>
 
 // A locked template cannot be selected, duplicated, deleted or changed. Only
 // a template known to be unlocked is: a deep link opens the panel on an id
-// alone, before its detail answers or after it fails.
+// alone, so its header offers Delete and Duplicate once the detail answers.
 export const isUnlocked = (row?: ResourceRow): boolean =>
   equals(row?.isLocked, false);

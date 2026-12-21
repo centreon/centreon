@@ -27,10 +27,23 @@ export const toSearchParams = ({
   return equals(mode, 'add') ? { mode } : {};
 };
 
+// Whether the query string already names this form.
+export const isFormInUrl = (
+  searchParams: URLSearchParams,
+  formState: FormState
+): boolean =>
+  equals(
+    {
+      id: searchParams.get('id') ?? undefined,
+      mode: searchParams.get('mode') ?? undefined
+    },
+    { id: undefined, mode: undefined, ...toSearchParams(formState) }
+  );
+
 // Deep links (`?mode=`, `?id=`) are handled here rather than in the form: the
 // panel is mounted only while open, so it cannot react to the URL opening it.
 const useSyncFormStateWithUrl = ({ hasFormAccess }: Props): void => {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   const [formState, setFormState] = useAtom(formStateAtom);
   const isFormDirty = useAtomValue(isFormDirtyAtom);
@@ -75,12 +88,12 @@ const useSyncFormStateWithUrl = ({ hasFormAccess }: Props): void => {
     };
 
     // Back or Forward to another record asks before dropping unsaved edits,
-    // as a row click does. The URL goes back to the open form until the
-    // operator discards them; discarding then opens the record it named.
+    // as a row click does. The history entry it landed on is left alone:
+    // discarding opens that record, cancelling pushes the open form back on
+    // top of it (see `CloseModal`), so Back can still reach it.
     if (currentFormState.isOpen && isFormDirtyRef.current) {
       setFormStateOnDiscard(urlFormState);
       setIsCloseConfirmationDialogOpen(true);
-      setSearchParams(toSearchParams(currentFormState), { replace: true });
 
       return;
     }
@@ -91,8 +104,7 @@ const useSyncFormStateWithUrl = ({ hasFormAccess }: Props): void => {
     setFormState,
     hasFormAccess,
     setFormStateOnDiscard,
-    setIsCloseConfirmationDialogOpen,
-    setSearchParams
+    setIsCloseConfirmationDialogOpen
   ]);
 };
 
