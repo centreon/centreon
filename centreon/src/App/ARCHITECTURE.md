@@ -85,8 +85,10 @@ Run: [`tests/php/README.md`](../../tests/php/README.md). Write: [testing guide](
 ## Checks
 
 `composer stan:new`, `composer dep:new`, `composer cs:new`, `composer rector:new`.
-API doc: `doc/API/centreon-api.yaml` is generated from the resources ([how](../../doc/API/README.md)). Selector
-operations stay out of it ([ADR-0011](../../doc/php/adr/0011-apip-keep-selector-endpoints-out-of-api-doc.md)).
+API doc: `doc/API/centreon-api.yaml` is generated from the resources ([how](../../doc/API/README.md)); the
+`backend-lint` job of `web.yml` fails when the committed file differs.
+[Selector](../../doc/php/glossary.md#selector-endpoint) operations set `openapi: false` and stay out of it: no stability
+guarantee. They still declare a `security` expression and apply the access scope.
 
 ## Definition of done
 

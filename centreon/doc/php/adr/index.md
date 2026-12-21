@@ -57,11 +57,10 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 
 ## API
 
-| ADR                                                         | Decision                                                                                            | Scope | Status   |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----- | -------- |
-| [0007](0007-apip-serve-new-endpoints-under-api-only.md)     | Run legacy and new endpoints side by side, and serve new endpoints under `/api` only                | APIP  | Accepted |
-| [0008](0008-apip-one-resource-per-path.md)                  | Keep one API Platform resource as far as possible, and add Input or Output DTOs when formats differ | APIP  | Accepted |
-| [0011](0011-apip-keep-selector-endpoints-out-of-api-doc.md) | Keep selector endpoints out of the published API documentation                                      | APIP  | Accepted |
+| ADR                                                     | Decision                                                                                            | Scope | Status   |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----- | -------- |
+| [0007](0007-apip-serve-new-endpoints-under-api-only.md) | Run legacy and new endpoints side by side, and serve new endpoints under `/api` only                | APIP  | Accepted |
+| [0008](0008-apip-one-resource-per-path.md)              | Keep one API Platform resource as far as possible, and add Input or Output DTOs when formats differ | APIP  | Accepted |
 
 ## Messaging
 
