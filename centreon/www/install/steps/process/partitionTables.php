@@ -54,8 +54,10 @@ try {
             $centreonDb
         );
         $mysqlTable = $config->getTable($table);
-        // Created by an attempt that failed at a later step: Refresh runs this step again.
+        // Created by an attempt that failed afterwards: Refresh completes its partitions.
         if ($mysqlTable->exists()) {
+            $partEngine->updateParts($mysqlTable, $database);
+
             continue;
         }
 

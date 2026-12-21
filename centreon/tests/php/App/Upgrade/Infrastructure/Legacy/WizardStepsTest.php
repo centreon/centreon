@@ -103,15 +103,15 @@ final class WizardStepsTest extends TestCase
         }
 
         try {
-            // A Refresh after a later step failed runs the step again.
-            foreach (['first run', 'refresh'] as $run) {
-                $output = $this->runCode("chdir('www/install/steps/process'); include 'partitionTables.php';");
-                self::assertSame(
-                    ['id' => 'dbpartitioning', 'result' => 0, 'msg' => ''],
-                    json_decode($output, true, flags: JSON_THROW_ON_ERROR),
-                    $run,
-                );
-            }
+            $this->assertPartitioningSucceeds('first run');
+            // As left by a first run failing before its MAXVALUE partition: a Refresh runs the step again.
+            $db->executeStatement("ALTER TABLE `{$storage}`.`data_bin` DROP PARTITION `pmax`");
+            $this->assertPartitioningSucceeds('refresh');
+
+            $createTable = $db->fetchAssociative("SHOW CREATE TABLE `{$storage}`.`data_bin`");
+            self::assertIsArray($createTable);
+            self::assertIsString($createTable['Create Table']);
+            self::assertMatchesRegularExpression('/PARTITION `?pmax`? VALUES LESS THAN MAXVALUE/', $createTable['Create Table']);
         } finally {
             foreach ($tables as $table) {
                 $db->executeStatement("DROP TABLE IF EXISTS `{$storage}`.`{$table}`");
@@ -597,6 +597,12 @@ final class WizardStepsTest extends TestCase
             'SELECT `mod_release` FROM `modules_informations` WHERE `name` = :name',
             QueryParameters::create([QueryParameter::string('name', $module)]),
         );
+    }
+
+    private function assertPartitioningSucceeds(string $run): void
+    {
+        $output = $this->runCode("chdir('www/install/steps/process'); include 'partitionTables.php';");
+        self::assertSame(['id' => 'dbpartitioning', 'result' => 0, 'msg' => ''], json_decode($output, true, flags: JSON_THROW_ON_ERROR), $run);
     }
 
     private function db(): \CentreonDB
