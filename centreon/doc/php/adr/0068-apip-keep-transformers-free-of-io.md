@@ -6,7 +6,7 @@
 
 ## Context
 
-A Transformer maps one representation to another ([ADR-0003](0003-apip-name-transformers-after-their-output.md), [ADR-0004](0004-apip-transformers-are-dedicated-classes.md)). Most of them only map, but some also fetch: `HostNotificationsTransformer` loads contact, contact group and time period names through three repositories, and `OpenIdConfigurationTransformer` reads the client secret from the vault.
+A Transformer maps one representation to another ([ADR-0004](0004-apip-transformers-are-dedicated-classes.md)). Most of them only map, but some also fetch: `HostNotificationsTransformer` loads contact, contact group and time period names through three repositories, and `OpenIdConfigurationTransformer` reads the client secret from the vault.
 
 A Transformer that fetches hides a query in a mapping, runs it once per transformed object, and cannot be tested without fakes for what it reads.
 

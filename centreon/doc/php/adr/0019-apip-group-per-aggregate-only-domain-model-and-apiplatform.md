@@ -29,7 +29,7 @@ Group classes per aggregate in exactly **two** layers:
 ## Consequences
 
 - A new aggregate-owned file directly in `ApiPlatform/Resource/` or `ApiPlatform/State/` is a violation.
-- This refines the paths of [ADR-0003](0003-apip-name-transformers-after-their-output.md) and [ADR-0008](0008-apip-one-resource-per-path.md): their `State/` transformers and `Resource/<Context>/` DTOs go in the `<Agg>/` subfolder.
+- This refines the paths of the `State/` transformers and of [ADR-0008](0008-apip-one-resource-per-path.md): the transformers and `Resource/<Context>/` DTOs go in the `<Agg>/` subfolder.
 - The rule applies to new files. ApiPlatform classes placed flat before this decision move in a dedicated refactor, one bounded context at a time, never inside a feature change. Until then, unlike [ADR-0002](0002-apip-name-domain-folder-model.md) for the Domain, a new file follows the rule even if its neighbours are flat.
 - The rule is enforced in review.
 
