@@ -57,4 +57,4 @@ An `Update-<version>.php` script logs through [`LoggerUpgrade`](../../../src/Ada
 - `warning($version, …, $e)` for a degraded but non-fatal outcome, with the throwable when decided in a `catch`.
 - An action that writes a secret throws a generic message with no `previous` and logs no throwable.
 
-A Doctrine migration logs through the engine (`UpgradeLoggerInterface`, same keys as `LoggerUpgrade`): see the [upgrade guide](upgrade.md#rules).
+A Doctrine migration logs through the engine, its lines read as one with `LoggerUpgrade`'s: see the [upgrade guide](upgrade.md#rules).
