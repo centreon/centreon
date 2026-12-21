@@ -5,8 +5,8 @@ in [`migrations/README.md`](../../../migrations/README.md).
 
 ## Rules
 
-- A schema or data change is still written as a legacy script; `Update-next.php` follows
-  [ADR-0041](../adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md). A Doctrine migration
+- A schema or data change is still written as a legacy script: `Update-next.php`, shaped as set in
+  [Legacy upgrade scripts](#legacy-upgrade-scripts). A Doctrine migration
   (`DdlMigration` for the schema, `DmlMigration` for the data) follows
   [ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md).
 - A released migration deleted or renamed makes a platform where it ran refuse to upgrade until it is restored
@@ -54,7 +54,29 @@ before the modules, and updates the widgets at its last step.
   `Update-next.php` holds back the recorded version on development builds.
 - A module upgrade from the Extension Manager runs its legacy scripts, then its set.
 
+## Legacy upgrade scripts
+
+Start from [`Update-next.php.tpl`](../../../www/install/php/Update-next.php.tpl) and keep its shape, so that a failed
+run names the action that failed and can be repeated.
+
+- **One callable per business action.** Set `$errorMessage` to a description of the action before running it, including
+  before `startTransaction()` and `commitTransaction()`.
+- **Log every action**, its intent and its outcome, and keep a [secret](../glossary.md#secret) out of a failure, as set
+  in [logging.md — Upgrade scripts](logging.md#upgrade-scripts).
+- **Make every action re-entrant**: check the current state before changing it, so that a second run after a partial
+  failure is safe.
+- **DML runs in a transaction** guarded by `isTransactionActive()`. DDL is not transactional on MySQL and MariaDB: it
+  runs before the transaction, each statement re-entrant on its own.
+- **Reach the database through the `ConnectionInterface` methods** of `$pearDB` and `$pearDBO`
+  ([ADR-0028](../adr/0028-legacy-reach-the-database-from-legacy-code-through-connection-interface.md)).
+- **On failure, keep the template's `catch`**: it rolls back and rethrows a `RuntimeException` whose message starts with
+  `UPGRADE - <version>:` and carries `$errorMessage`, with the caught exception as `previous`. Do not return silently,
+  and do not log the `php_script` or `php_post_script` failure yourself: the runner does.
+
 ## Pitfalls
+
+- `CentreonDB`, `DatabaseConnection` and `DbalConnectionAdapter` log the driver message themselves before they throw: a
+  failed secret write through them still reaches the log, whatever the script does.
 
 - **Re-entrancy.** A `DdlMigration` runs outside any transaction: one idempotent statement, guarded by reading the
   table at stake ([README](../../../migrations/README.md#writing-a-migration)).
