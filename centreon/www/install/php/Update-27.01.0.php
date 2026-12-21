@@ -115,3 +115,4 @@ try {
         previous: $throwable
     );
 }
+// Throwaway line probing the check-legacy-update-scripts job: never merged.
