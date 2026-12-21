@@ -4,7 +4,7 @@ How a schema or data change ships, and how a legacy upgrade script is written. H
 
 ## Rules
 
-- **Every new schema or data change is a doctrine/migrations class**: a `DdlMigration` or a `DmlMigration` in `migrations/{configuration,realtime}/` or `www/modules/<name>/migrations/`.
+- **Every new schema or data change is a doctrine/migrations class**: a `DdlMigration` or a `DmlMigration` in `migrations/{configuration,realtime}/` or `www/modules/<name>/migrations/`. A module change to `centreon_storage` stays in its legacy script until module sets support that database ([known limits](../../../migrations/README.md#known-limits)).
 - **`www/install/php/Update-<version>.php` scripts and `www/install/sql/*/Update-DB-*.sql` are legacy**: no new change goes there. A change to an existing script follows the rules below.
 
 ## How an update runs
