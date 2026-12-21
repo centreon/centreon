@@ -100,9 +100,8 @@ bin/console.new centreon:migrations:rollback <version|prev|first> (--set=realtim
   lists it, or its timestamp), whatever order they ran in, after listing them for confirmation (skipped with
   `--no-interaction`). It changes neither `informations.version`, nor `mod_release`, nor the code. The legacy scripts
   stay irreversible.
-- A rollback deletes the record of each migration it reverts, so the next run applies it again. A data migration that
-  cannot run twice, such as a decoding, leaves its data changed when reverted: record it by hand, with the `INSERT`
-  above, before running again.
+- A rollback deletes the record of each migration it reverts, so the next run applies it again: a data migration that
+  cannot run twice is a [pitfall](../doc/php/guide/upgrade.md#pitfalls).
 
 ## Known limits
 

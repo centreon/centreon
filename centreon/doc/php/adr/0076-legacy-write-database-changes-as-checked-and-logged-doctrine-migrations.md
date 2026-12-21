@@ -22,7 +22,7 @@ The engine was settled in [#12170](https://github.com/centreon/centreon/pull/121
 
 Every new schema or data change is a Doctrine migration: no new `Update-*.php`, `Update-DB-*.sql` or `Update-CSTG-*.sql`, nor a module `upgrade/<version>/` in a module that ships migrations. The shipped legacy scripts still run first, and a fix to a shipped `Update-<version>.php` follows the [upgrade guide](../guide/upgrade.md#legacy-upgrade-scripts). A migration follows these rules:
 
-- **Split schema and data changes:** a `DmlMigration` runs in a transaction with its metadata row, all or nothing. A `DdlMigration` holds a single statement, as MySQL commits DDL on its own: a failure leaves the change either not applied, replayed by the next run, or applied but not recorded, recorded by hand. Two statements could leave a half-applied change that only a manual repair of the schema undoes.
+- **Split schema and data changes:** a `DmlMigration` runs in a transaction with its metadata row, all or nothing. A `DdlMigration` holds a single statement, as MySQL commits DDL on its own: a failure never leaves it half applied.
 - **Let the engine log:** describe the change in `getDescription()`, do not log the statements nor a secret, trace a decision with `$this->write()` and a degraded outcome with `$this->warnIf()`.
 - **Never delete nor rename a released migration:** forward-port a fix with the same class name.
 - **Record a change shipped twice:** a fix shipped as a legacy script on a maintained branch, and as a migration on the development branch, is recorded as executed by that legacy script, so that the engine never replays it. The migration class ships on every branch with the engine, which refuses an executed migration it does not have.

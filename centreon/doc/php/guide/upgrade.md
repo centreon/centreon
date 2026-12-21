@@ -7,17 +7,16 @@ in [`migrations/README.md`](../../../migrations/README.md).
 
 - A schema or data change is a Doctrine migration (`DdlMigration` for the schema, `DmlMigration` for the data),
   following [ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md): the
-  CI refuses a new `Update-*.php`, `Update-DB-*.sql` or `Update-CSTG-*.sql`. Only a fix to a shipped legacy script
-  stays legacy; a fixed `Update-<version>.php` follows
-  [Legacy upgrade scripts](#legacy-upgrade-scripts).
+  CI refuses a new `Update-*.php`, `Update-DB-*.sql` or `Update-CSTG-*.sql`. Only a fix to a shipped legacy script,
+  or the script of a maintained branch, stays legacy, and follows [Legacy upgrade scripts](#legacy-upgrade-scripts).
 - A released migration deleted or renamed makes a platform where it ran refuse to upgrade until it is restored
   ([ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md)).
   A migration fix shipped on a maintained branch is forward-ported with the same class name, in a release published no
   later than the maintenance one: a platform upgrading from that maintenance release to a version without the class
   refuses to upgrade.
 - A fix shipped as a legacy script on a maintained branch and as a migration on the development branch would run
-  twice on a platform upgraded through that branch, as the legacy script leaves no trace the engine reads: the legacy
-  script records the migration as executed
+  twice on a platform upgraded through that branch, as the engine reads only its metadata table: the legacy script
+  records the migration as executed
   ([ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md),
   [how](#shipping-a-fix-on-a-maintained-branch)).
 - The engine logs each set and each migration, its description and duration included: a migration logs only the
@@ -123,7 +122,8 @@ so that a failed run names the action that failed and can be repeated.
   nor the code ([README](../../../migrations/README.md#operating)).
 - **A data change that cannot be undone nor run twice**, such as decoding values: its `revert()` leaves the data and
   says so through `$this->write()`. A rollback still deletes its record, so the next run would change the data a second
-  time: before running again, record it by hand ([README](../../../migrations/README.md#operating)).
+  time: before running again, record it by hand in the metadata table of its set
+  ([README](../../../migrations/README.md#operating)).
 - **Console user.** Run the consoles as the web server user, or the cache and the upgrade log become unwritable for
   the wizard and the API ([README](../../../migrations/README.md#operating)).
 - **Concurrent upgrades.** Do not migrate a module with the console while the platform is being updated: a module set
