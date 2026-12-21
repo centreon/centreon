@@ -9,7 +9,7 @@ in [`migrations/README.md`](../../../migrations/README.md).
   following [ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md): the
   CI refuses a new `Update-*.php`, `Update-DB-*.sql` or `Update-CSTG-*.sql`. Only a fix to a shipped legacy script
   stays legacy; a fixed `Update-<version>.php` follows
-  [ADR-0041](../adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md).
+  [Legacy upgrade scripts](#legacy-upgrade-scripts).
 - A released migration deleted or renamed makes a platform where it ran refuse to upgrade until it is restored
   ([ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md)).
   A migration fix shipped on a maintained branch is forward-ported with the same class name, in a release published no
@@ -84,8 +84,29 @@ Record only a migration already merged on the development branch, under its exac
 the engine does not have blocks every later update. In PHP, bind the version as a parameter: a backslash lost to a
 PHP string records a name the engine does not know.
 
+## Legacy upgrade scripts
+
+A fix to a shipped `Update-<version>.php`, and the script of a maintained branch, keep the shape of the shipped scripts,
+so that a failed run names the action that failed and can be repeated.
+
+- **One callable per business action.** Set `$errorMessage` to a description of the action before running it, including
+  before `startTransaction()` and `commitTransaction()`.
+- **Log every action**, its intent and its outcome, and keep a [secret](../glossary.md#secret) out of a failure, as set
+  in [logging.md — Upgrade scripts](logging.md#upgrade-scripts).
+- **Make every action re-entrant**: check the current state before changing it, so that a second run after a partial
+  failure is safe.
+- **DML runs in a transaction** guarded by `isTransactionActive()`. DDL is not transactional on MySQL and MariaDB: it
+  runs before the transaction, each statement re-entrant on its own.
+- **Reach the database through the `ConnectionInterface` methods** of `$pearDB` and `$pearDBO`
+  ([ADR-0028](../adr/0028-legacy-reach-the-database-from-legacy-code-through-connection-interface.md)).
+- **On failure, keep the shipped scripts' `catch`**: it rolls back and rethrows a `RuntimeException` whose message
+  starts with `UPGRADE - <version>:` and carries `$errorMessage`, with the caught exception as `previous`. Do not return
+  silently, and do not log the `php_script` or `php_post_script` failure yourself: the runner does.
+
 ## Pitfalls
 
+- `CentreonDB`, `DatabaseConnection` and `DbalConnectionAdapter` log the driver message themselves before they throw: a
+  failed secret write through them still reaches the log, whatever the script does.
 - **DDL outside transactions.** MySQL commits a `DdlMigration` statement on its own, before the engine records the
   migration: a crash in between leaves it applied but not recorded, and the next run fails on it until it is recorded
   by hand ([README](../../../migrations/README.md#operating)).
