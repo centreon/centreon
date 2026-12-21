@@ -20,7 +20,7 @@
 # install), not a TODO.
 
 ARG NODE_VERSION=24
-ARG PHP_VERSION=8.4
+ARG PHP_VERSION=8.4.29
 # Matches the repo root's .version/.version.centreon-web (MAJOR=26.12,
 # MINOR=0) — not read automatically from those files at build time since
 # the build context only copies the centreon/ subdirectory (COPY centreon/
