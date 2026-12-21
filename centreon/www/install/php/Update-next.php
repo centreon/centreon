@@ -38,6 +38,65 @@ $errorMessage = '';
 
 // TODO add your functions here
 
+$cleanHostSnmpVersions = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to normalize the SNMP versions of hosts and host templates';
+    LoggerUpgrade::create()->info($version, 'Normalizing the case and spaces of host and host template SNMP versions');
+
+    // BINARY: the column collation ignores case and trailing spaces, which SnmpVersionEnum does not.
+    // Configuration generation passes the value verbatim, so a '2C' host is SNMP v2c today and must stay so.
+    $updatedRows = $pearDB->update(
+        <<<'SQL'
+            UPDATE `host`
+            SET `host_snmp_version` = LOWER(TRIM(`host_snmp_version`))
+            WHERE BINARY `host_snmp_version` NOT IN ('1', '2c', '3')
+                AND LOWER(TRIM(`host_snmp_version`)) IN ('1', '2c', '3')
+            SQL
+    );
+
+    LoggerUpgrade::create()->info($version, "Normalized the SNMP version of {$updatedRows} hosts and host templates");
+
+    $errorMessage = 'Unable to reset the invalid SNMP versions of hosts and host templates';
+    LoggerUpgrade::create()->info($version, 'Resetting the invalid SNMP versions of hosts and host templates to NULL');
+
+    /** @var array<int|string, string> $invalidVersions */
+    $invalidVersions = $pearDB->fetchAllKeyValue(
+        <<<'SQL'
+            SELECT `host_id`, `host_snmp_version`
+            FROM `host`
+            WHERE `host_snmp_version` IS NOT NULL
+                AND BINARY `host_snmp_version` NOT IN ('1', '2c', '3')
+            SQL
+    );
+
+    if ($invalidVersions === []) {
+        LoggerUpgrade::create()->info($version, 'No invalid SNMP version on hosts and host templates');
+
+        return;
+    }
+
+    $pearDB->update(
+        <<<'SQL'
+            UPDATE `host`
+            SET `host_snmp_version` = NULL
+            WHERE `host_snmp_version` IS NOT NULL
+                AND BINARY `host_snmp_version` NOT IN ('1', '2c', '3')
+            SQL
+    );
+
+    LoggerUpgrade::create()->warning(
+        $version,
+        sprintf(
+            'Reset %d invalid SNMP versions of hosts and host templates to NULL (host_id => previous value: [%s])',
+            count($invalidVersions),
+            implode(', ', array_map(
+                static fn (int|string $id, string $snmpVersion): string => sprintf("%d => '%s'", $id, $snmpVersion),
+                array_keys($invalidVersions),
+                $invalidVersions
+            ))
+        )
+    );
+};
+
 $enlargeContactPagerAndAddressColumns = function () use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = 'Unable to enlarge the pager and address columns of the contact table';
     LoggerUpgrade::create()->info($version, 'Enlarging the pager and address columns of the contact table to 1024');
@@ -164,6 +223,7 @@ try {
     }
 
     // TODO add your function calls to update the configuration database data here
+    $cleanHostSnmpVersions();
     $decodeContactPagerAndAddressHtmlEntities();
 
     $errorMessage = 'Unable to commit the configuration database transaction';

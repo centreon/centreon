@@ -35,15 +35,23 @@ use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceName;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceNotifications;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceSchedulingOptions;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceCategory\ServiceCategoryId;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
+use App\MonitoringConfiguration\Domain\Aggregate\ServiceSeverity\ServiceSeverityId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceTemplate\ServiceTemplateId;
+use App\MonitoringConfiguration\Domain\Aggregate\Trap\TrapId;
+use App\Shared\Domain\Collection;
 use App\Shared\Domain\Event\EventInterface;
 
 /**
- * A service as a mass change saved it, without its own macros: the activity log leaves them out.
+ * A service as a mass change saved it, with its own macros and its relations, which the activity log records.
  */
 final readonly class ServiceMassChanged implements EventInterface
 {
     /**
+     * @param Collection<ServiceGroupId> $serviceGroupIds
+     * @param Collection<ServiceCategoryId> $categoryIds
+     * @param Collection<TrapId> $trapIds
      * @param ?PollerId $pollerId the poller of its host to flag, null when that host is disabled or has none
      * @param ?PollerId $previousPollerId the enabled previous host's poller, unless $pollerId already flags it
      * @param ?HostId $previousHostId the host the service left, null when it stayed
@@ -60,6 +68,10 @@ final readonly class ServiceMassChanged implements EventInterface
         public ServiceDataProcessing $dataProcessing,
         public ?ServiceExtendedInformations $extendedInformations,
         public ?GraphTemplateId $graphTemplateId,
+        public ?ServiceSeverityId $severityId,
+        public Collection $serviceGroupIds,
+        public Collection $categoryIds,
+        public Collection $trapIds,
         public ?PollerId $pollerId,
         public int $creatorId,
         public ?PollerId $previousPollerId = null,
@@ -82,12 +94,16 @@ final readonly class ServiceMassChanged implements EventInterface
             hostId: $service->hostId,
             activated: $service->activated,
             templateId: $service->templateId,
-            checkOptions: new ServiceCheckOptions($service->checkOptions->checkCommandId, $service->checkOptions->args),
+            checkOptions: $service->checkOptions,
             schedulingOptions: $service->schedulingOptions,
             notifications: $service->notifications,
             dataProcessing: $service->dataProcessing,
             extendedInformations: $service->extendedInformations,
             graphTemplateId: $service->graphTemplateId,
+            severityId: $service->severityId,
+            serviceGroupIds: $service->serviceGroupIds,
+            categoryIds: $service->categoryIds,
+            trapIds: $service->trapIds,
             pollerId: $service->pollerToFlag(),
             creatorId: $creatorId,
             previousPollerId: $previousPollerId,
