@@ -19,7 +19,7 @@ The engine was settled in [#12170](https://github.com/centreon/centreon/pull/121
 
 ## Decision
 
-Schema and data changes are still written as legacy scripts (`Update-next.php`, `Update-DB-*.sql`, `Update-CSTG-*.sql`, a module's `upgrade/<version>/`); `Update-next.php` follows [ADR-0041](0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md). The upgrade engine runs every pending Doctrine migration after them. Until the switch, the Centreon Web sets ship no migration; a migration, once written, follows these rules:
+Schema and data changes are still written as legacy scripts (`Update-next.php`, `Update-DB-*.sql`, `Update-CSTG-*.sql`, a module's `upgrade/<version>/`); `Update-next.php` follows the [upgrade guide](../guide/upgrade.md#legacy-upgrade-scripts). The upgrade engine runs every pending Doctrine migration after them. Until the switch, the Centreon Web sets ship no migration; a migration, once written, follows these rules:
 
 - **Split schema and data changes:** a `DdlMigration` holds a single idempotent statement, a `DmlMigration` runs in a transaction.
 - **Let the engine log:** describe the change in `getDescription()`, do not log the statements nor a secret, trace a decision with `$this->write()` and a degraded outcome with `$this->warnIf()`.
