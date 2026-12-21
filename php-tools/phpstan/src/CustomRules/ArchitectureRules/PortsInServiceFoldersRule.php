@@ -89,9 +89,6 @@ final readonly class PortsInServiceFoldersRule implements Rule
     private function usesDomainType(ClassReflection $class): bool
     {
         foreach ($class->getNativeReflection()->getMethods() as $method) {
-            if ($method->getDeclaringClass()->getName() !== $class->getName()) {
-                continue;
-            }
             $variant = $class->getNativeMethod($method->getName())->getOnlyVariant();
             $types = [$variant->getReturnType()];
             foreach ($variant->getParameters() as $parameter) {

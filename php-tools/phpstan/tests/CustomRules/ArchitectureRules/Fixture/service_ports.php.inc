@@ -15,6 +15,10 @@ interface Resolver
     public function resolve(Address $address): ?string;
 }
 
+interface SpecializedResolver extends Resolver
+{
+}
+
 interface AddressSource
 {
     /**

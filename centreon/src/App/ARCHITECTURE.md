@@ -56,7 +56,8 @@ Read: `Resource/` → provider (`State/`) → `Domain/Repository/` → `Infrastr
 `QueryBus` (`Application/Query/`): used by `Upgrade` console commands.
 
 Commands, queries and events carry scalars, arrays, collections and value objects (IDs included), never an aggregate
-or an entity: the handler loads what it needs from the ID, so a message can move to an asynchronous transport unchanged.
+or an entity: the handler loads what it needs from the ID. Before a route goes asynchronous, its messages drop their
+`Collection` (its closures do not serialize) and `PollerCreated` stops carrying its aggregate.
 
 - `Resource/` and `State/` live in `Infrastructure/ApiPlatform/`.
 - Buses: `config.new/packages/messenger.yaml`.

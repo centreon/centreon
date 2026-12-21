@@ -35,8 +35,8 @@ final class PortsInServiceFoldersRuleTest extends RuleTestCase
     public function testReportsPortsInTheWrongServiceFolder(): void
     {
         $this->analyse([__DIR__ . '/Fixture/service_ports.php.inc'], [
-            ['The port FixtureApp\Ports\Domain\Service\Synchronizer takes or returns no Domain type: a technical port lives in the Application layer.', 26],
-            ['The interface FixtureApp\Ports\Application\Service\Locker is in an Application service folder: a port whose signatures use a Domain type goes in Domain/Service, a technical port next to the handlers that call it.', 41],
+            ['The port FixtureApp\Ports\Domain\Service\Synchronizer takes or returns no Domain type: a technical port lives in the Application layer.', 30],
+            ['The interface FixtureApp\Ports\Application\Service\Locker is in an Application service folder: a port whose signatures use a Domain type goes in Domain/Service, a technical port next to the handlers that call it.', 45],
         ]);
     }
 
