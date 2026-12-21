@@ -47,6 +47,23 @@ final class HandlerWithExtraMethod
     }
 }
 
+trait Invokes
+{
+    public function __invoke(): void
+    {
+    }
+}
+
+#[AsHandler]
+final class TraitInvokedHandler
+{
+    use Invokes;
+
+    public function __construct()
+    {
+    }
+}
+
 final class UnmarkedService
 {
     public function run(): void

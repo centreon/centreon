@@ -10,6 +10,9 @@ on:
     paths:
       - "php-tools/**"
       - "centreon/phpstan.*.neon"
+      - "centreon-awie/phpstan.*.neon"
+      - "centreon-dsm/phpstan.*.neon"
+      - "centreon-open-tickets/phpstan.*.neon"
   push:
     branches:
       - develop
@@ -19,6 +22,9 @@ on:
     paths:
       - "php-tools/**"
       - "centreon/phpstan.*.neon"
+      - "centreon-awie/phpstan.*.neon"
+      - "centreon-dsm/phpstan.*.neon"
+      - "centreon-open-tickets/phpstan.*.neon"
 
 jobs:
   dependency-scan:

@@ -46,6 +46,7 @@ final class ReadmeCatalogueTest extends TestCase
     ];
     private const array CONFIGURATIONS = [
         __DIR__ . '/../../centreon/phpstan.*.neon',
+        __DIR__ . '/../../centreon-{awie,dsm,open-tickets}/phpstan.*.neon',
         __DIR__ . '/../phpstan/config/*.neon',
         __DIR__ . '/../rector/config/*.php',
         __DIR__ . '/../php-cs-fixer/config/*.php',
@@ -85,7 +86,7 @@ final class ReadmeCatalogueTest extends TestCase
     {
         $configurations = '';
         foreach (self::CONFIGURATIONS as $pattern) {
-            foreach (glob($pattern) ?: [] as $file) {
+            foreach (glob($pattern, GLOB_BRACE) ?: [] as $file) {
                 if (! str_ends_with($file, '.baseline.neon')) {
                     $configurations .= preg_replace(['~/\*.*?\*/~s', '~^\s*(#|//).*$~m', '~^\s*use\s+[^;]+;~m'], '', (string) file_get_contents($file));
                 }

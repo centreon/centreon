@@ -67,12 +67,7 @@ final readonly class MarkedClassesAreOnlyInvokableRule implements Rule
 
         $errors = [];
 
-        $hasInvokableMethod = (bool) array_filter(
-            $node->getMethods(),
-            static fn (ClassMethod $method): bool => $method->isPublic() && (string) $method->name === '__invoke',
-        );
-
-        if (! $hasInvokableMethod) {
+        if (! $reflection->hasNativeMethod('__invoke') || ! $reflection->getNativeMethod('__invoke')->isPublic()) {
             $errors[] = RuleErrorBuilder::message(\sprintf('The class %s must have "__invoke" method', $className))
                 ->identifier('invokable.missing')
                 ->build();
