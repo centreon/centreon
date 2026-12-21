@@ -23,6 +23,9 @@ printf '{"app_secret":"%s","salt":"%s"}\n' "$(openssl rand -hex 32)" "$(openssl 
 sudo install -d /etc/centreon-engine
 sudo install -m 644 "${engine_context}" /etc/centreon-engine/engine-context.json
 sudo install -d -o "${USER}" -g "$(id -gn)" /var/cache/centreon/config /var/lib/centreon
+# The VMWare connector file is given to the centreon group, which a Centreon server has but the runner has not. A
+# centreon group sharing the runner's own group id lets that chgrp succeed without changing the generated files.
+getent group centreon > /dev/null || sudo groupadd --non-unique --gid "$(id -g)" centreon
 
 # Extracts the code of a commit into a new directory, from the repository root: run from a subdirectory, git archive
 # keeps only the paths under it.

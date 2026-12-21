@@ -765,11 +765,72 @@ function cut(string $line): string
 function publish(string $title, array $markdownLines): void
 {
     $markdown = "### {$title}\n\n" . implode("\n", $markdownLines) . "\n";
-    echo (string) preg_replace(['/^\s*```[a-z]*\s*\n/m', '/\*\*([^*]+)\*\*/', '/`([^`]+)`/'], ['', '$1', '$1'], $markdown);
+    $plainText = (string) preg_replace(['/^\s*```[a-z]*\s*\n/m', '/\*\*([^*]+)\*\*/', '/`([^`]+)`/'], ['', '$1', '$1'], $markdown);
+    echo alignTables($plainText);
     $summary = getenv('GITHUB_STEP_SUMMARY');
     if (is_string($summary) && $summary !== '') {
         file_put_contents($summary, $markdown . "\n", FILE_APPEND);
     }
+}
+
+/**
+ * Draws the Markdown tables of a text as aligned text tables, for the job log where Markdown is not rendered.
+ */
+function alignTables(string $text): string
+{
+    $output = [];
+    $table = [];
+    foreach ([...explode("\n", $text), ''] as $line) {
+        if (str_starts_with($line, '|')) {
+            $table[] = array_map('trim', explode('|', trim($line, '|')));
+
+            continue;
+        }
+        if ($table !== []) {
+            array_push($output, ...textTable($table));
+            $table = [];
+        }
+        $output[] = $line;
+    }
+    array_pop($output);
+
+    return implode("\n", $output);
+}
+
+/**
+ * @param non-empty-list<list<string>> $rows the header, the Markdown separator row, then the data rows
+ *
+ * @return list<string>
+ */
+function textTable(array $rows): array
+{
+    $header = array_shift($rows);
+    $alignments = array_map(static fn (string $cell): bool => str_ends_with($cell, ':'), array_shift($rows) ?? []);
+    $widths = [];
+    foreach ([$header, ...$rows] as $row) {
+        foreach ($row as $index => $cell) {
+            $widths[$index] = max($widths[$index] ?? 0, mb_strlen($cell));
+        }
+    }
+    $border = '+' . implode('+', array_map(static fn (int $width): string => str_repeat('-', $width + 2), $widths)) . '+';
+    $format = static function (array $row, bool $isHeader) use ($widths, $alignments): string {
+        $cells = [];
+        foreach ($widths as $index => $width) {
+            $cell = $row[$index] ?? '';
+            $padding = str_repeat(' ', $width - mb_strlen($cell));
+            $cells[] = ! $isHeader && ($alignments[$index] ?? false) ? $padding . $cell : $cell . $padding;
+        }
+
+        return '| ' . implode(' | ', $cells) . ' |';
+    };
+
+    return [
+        $border,
+        $format($header, true),
+        $border,
+        ...array_map(static fn (array $row): string => $format($row, false), $rows),
+        $border,
+    ];
 }
 
 /**
