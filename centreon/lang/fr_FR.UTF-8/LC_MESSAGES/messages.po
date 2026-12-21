@@ -24767,11 +24767,11 @@ msgstr "affichera les ressources avec un nom d'hôte commençant par"
 
 #: unknown
 msgid "Service templates"
-msgstr "Modèles de services"
+msgstr "Modèles de service"
 
 #: unknown
 msgid "Welcome to the Service templates interface!"
-msgstr "Bienvenue dans l'interface des modèles de services !"
+msgstr "Bienvenue dans l'interface des modèles de service !"
 
 #: unknown
 msgid "Create a service template"
@@ -24783,7 +24783,7 @@ msgstr "Modèle de service supprimé"
 
 #: unknown
 msgid "Service templates deleted"
-msgstr "Modèles de services supprimés"
+msgstr "Modèles de service supprimés"
 
 #: unknown
 msgid "Service template duplicated"
@@ -24791,7 +24791,7 @@ msgstr "Modèle de service dupliqué"
 
 #: unknown
 msgid "Service templates duplicated"
-msgstr "Modèles de services dupliqués"
+msgstr "Modèles de service dupliqués"
 
 #: centreon/www/install/front_translate.php
 msgid "Close panel"
