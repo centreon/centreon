@@ -19,7 +19,8 @@ export enum ResourceType {
   ServiceGroup = 'service group',
   AdditionalConfiguration = 'additional configuration',
   Command = 'command',
-  HostTemplate = 'host template'
+  HostTemplate = 'host template',
+  ServiceTemplate = 'service template'
 }
 
 export interface Form {
