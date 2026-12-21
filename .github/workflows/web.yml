@@ -598,7 +598,7 @@ jobs:
       fail-fast: false
       matrix:
         # MariaDB only with the database label, as for the e2e database matrix.
-        database: ${{ fromJSON(contains(needs.get-environment.outputs.labels, 'database') && '[{"image":"mysql:8.4","health_cmd":"mysqladmin ping -h 127.0.0.1 -uroot -ppassword --silent"},{"image":"mariadb:11.8","health_cmd":"healthcheck.sh --connect --innodb_initialized"}]' || '[{"image":"mysql:8.4","health_cmd":"mysqladmin ping -h 127.0.0.1 -uroot -ppassword --silent"}]') }}
+        database: ${{ fromJSON(contains(fromJSON(needs.get-environment.outputs.labels), 'database') && '[{"image":"mysql:8.4","health_cmd":"mysqladmin ping -h 127.0.0.1 -uroot -ppassword --silent"},{"image":"mariadb:11.8","health_cmd":"healthcheck.sh --connect --innodb_initialized"}]' || '[{"image":"mysql:8.4","health_cmd":"mysqladmin ping -h 127.0.0.1 -uroot -ppassword --silent"}]') }}
     name: backend-integration-test (${{ matrix.database.image }})
     services:
       db:

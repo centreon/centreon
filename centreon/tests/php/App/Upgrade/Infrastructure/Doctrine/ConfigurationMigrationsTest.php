@@ -77,7 +77,7 @@ final class ConfigurationMigrationsTest extends TestCase
                 'CREATE TABLE `%s` (`%s` INT PRIMARY KEY, `geo_coords` VARCHAR(32) DEFAULT NULL%s)',
                 $table,
                 $idColumn,
-                $table === 'host' ? ', `host_snmp_version` VARCHAR(5) DEFAULT NULL' : '',
+                $table === 'host' ? ', `host_snmp_version` VARCHAR(5) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL' : '',
             ));
         }
         $this->connection->executeStatement(
@@ -148,12 +148,12 @@ final class ConfigurationMigrationsTest extends TestCase
 
     public function testTheHostSnmpVersionsAreNormalizedOrReset(): void
     {
-        $this->connection->executeStatement("INSERT INTO `host` (`host_id`, `host_snmp_version`) VALUES (1, '2c'), (2, '2C '), (3, 'v9'), (4, NULL), (5, '0')");
+        $this->connection->executeStatement("INSERT INTO `host` (`host_id`, `host_snmp_version`) VALUES (1, '2c'), (2, '2C '), (3, 'v9'), (4, NULL), (5, '0'), (6, '2ç')");
 
         $warnings = $this->migrate();
 
-        self::assertSame(['2c', '2c', null, null, null], $this->connection->fetchFirstColumn('SELECT `host_snmp_version` FROM `host` ORDER BY `host_id`'));
-        self::assertContains("Centreon\\Migrations\\Configuration\\Version20261218170002: Reset 2 invalid SNMP versions of hosts and host templates to NULL (host_id => previous value: [3 => 'v9', 5 => '0'])", $warnings);
+        self::assertSame(['2c', '2c', null, null, null, null], $this->connection->fetchFirstColumn('SELECT `host_snmp_version` FROM `host` ORDER BY `host_id`'));
+        self::assertContains("Centreon\\Migrations\\Configuration\\Version20261218170002: Reset 3 invalid SNMP versions of hosts and host templates to NULL (host_id => previous value: [3 => 'v9', 5 => '0', 6 => '2ç'])", $warnings);
     }
 
     public function testTheContactHtmlEntitiesAreDecodedOnce(): void

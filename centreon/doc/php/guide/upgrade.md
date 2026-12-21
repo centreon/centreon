@@ -58,14 +58,16 @@ before the modules, and updates the widgets at its last step.
 
 ## Shipping a fix on a maintained branch
 
-The migration is written on the development branch first, then the maintained branch ships the same change:
+The migration is written on the development branch first, then the maintained branch ships the same change in its
+legacy script. The legacy scripts run before the engine, so the script creates the metadata table when missing, before
+its transaction: a `CREATE TABLE` commits implicitly. It then records the migration as executed in the transaction of
+the change, so both commit together. The metadata table is the one of the set
+([README](../../../migrations/README.md#migration-sets)), in its database.
 
-- **With the engine** (`migrations/` present): the legacy script makes the change, then records the migration as
-  executed; the migration class ships too, unchanged, in its set directory. The engine refuses to run when its metadata
-  table holds a migration it does not have: without the class, the next update of that branch would fail.
-- **Without the engine:** the legacy script makes the change, creates the metadata table when missing, then records
-  the migration; the class is not shipped. The metadata table is the one of the set
-  ([README](../../../migrations/README.md#migration-sets)), in its database.
+- **With the engine** (`migrations/` present): the migration class ships too, unchanged, in its set directory, on
+  every maintained branch with the engine a platform can upgrade to. The engine refuses to run when its metadata table
+  holds a migration it does not have: without the class, the next update would fail.
+- **Without the engine:** the class is not shipped.
 
 ```sql
 CREATE TABLE IF NOT EXISTS `doctrine_migration_versions` (
@@ -79,7 +81,8 @@ VALUES ('Centreon\\Migrations\\Configuration\\Version20261218170003', NOW(), 0);
 ```
 
 Record only a migration already merged on the development branch, under its exact class name: a recorded migration
-the engine does not have blocks every later update.
+the engine does not have blocks every later update. In PHP, bind the version as a parameter: a backslash lost to a
+PHP string records a name the engine does not know.
 
 ## Pitfalls
 

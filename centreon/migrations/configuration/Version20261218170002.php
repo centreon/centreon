@@ -49,7 +49,8 @@ final class Version20261218170002 extends DmlMigration
             SELECT `host_id`, `host_snmp_version`
             FROM `host`
             WHERE `host_snmp_version` IS NOT NULL
-                AND LOWER(TRIM(`host_snmp_version`)) NOT IN ('1', '2c', '3')
+                AND BINARY LOWER(TRIM(`host_snmp_version`)) NOT IN ('1', '2c', '3')
+            ORDER BY `host_id`
             SQL);
         if ($invalid === []) {
             return;
