@@ -84,8 +84,12 @@ final class FindResourcesByParent
             // create specific filter for parent search
             $parentFilter = (new ResourceFilter())->setTypes([ResourceFilter::TYPE_HOST]);
 
-            // Creating a new sort to search children as we want a specific order priority
-            $servicesSort = ['parent_id' => 'ASC', ...$this->sortProvided];
+            // Keep each host's services together, hosts ordered by name in the requested direction
+            $servicesSort = [
+                'parent_name' => $this->sortProvided['name'] ?? 'ASC',
+                'parent_id' => 'ASC',
+                ...$this->sortProvided,
+            ];
 
             $parents = new FindResourcesResponse([]);
 

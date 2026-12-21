@@ -3,7 +3,11 @@ import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
 import { PAGES } from 'fixtures/shared/constants/pages';
 
 import { submitResultsViaClapi } from '../../../commons';
-import { downtimeLifecycleQuery, monitoredServiceQuery } from '../common';
+import {
+  downtimeLifecycleQuery,
+  monitoredServiceQuery,
+  stubIframeAlert
+} from '../common';
 
 interface ResolvedService {
   hostId: number;
@@ -128,11 +132,17 @@ const scheduleDowntime = (fixed: boolean): void => {
     `${PAGES.monitoring.downtimesLegacy}&o=a&host_id=${service.hostId}&service_id=${service.serviceId}`
   );
   cy.waitForElementInIframe('#main-content', 'input[name="start_time"]');
+  stubIframeAlert();
 
   cy.getIframeBody().find('input[name="start"]').clear().type(start.date);
-  cy.getIframeBody().find('input[name="start_time"]').clear().type(start.time);
+  // The datepicker JS may refill this field after a clear(): replace the whole value.
+  cy.getIframeBody()
+    .find('input[name="start_time"]')
+    .type(`{selectall}${start.time}`);
   cy.getIframeBody().find('input[name="end"]').clear().type(end.date);
-  cy.getIframeBody().find('input[name="end_time"]').clear().type(end.time);
+  cy.getIframeBody()
+    .find('input[name="end_time"]')
+    .type(`{selectall}${end.time}`);
 
   // Drive the "Fixed" flag explicitly rather than trusting its default state
   // (its input name is "persistant"; the id is "fixed"). An unchecked box means
