@@ -35,7 +35,8 @@
       "phpstan/tests/CustomRules/ArchitectureRules/Fixture/set_of_objects.php.inc",
       "phpstan/tests/CustomRules/ArchitectureRules/Fixture/transformer_interface.php.inc",
       "phpstan/tests/CustomRules/ArchitectureRules/Fixture/transformer_io.php.inc",
-      "phpstan/tests/CustomRules/ArchitectureRules/Fixture/service_ports.php.inc"
+      "phpstan/tests/CustomRules/ArchitectureRules/Fixture/service_ports.php.inc",
+      "phpstan/tests/CustomRules/ArchitectureRules/Fixture/invokable_handlers.php.inc"
     ]
   },
   "config": {

@@ -69,7 +69,7 @@ final readonly class MarkedClassesAreOnlyInvokableRule implements Rule
 
         $hasInvokableMethod = (bool) array_filter(
             $node->getMethods(),
-            static fn (ClassMethod $method): bool => $method->isPublic() && (string) $method->name !== '__invoke',
+            static fn (ClassMethod $method): bool => $method->isPublic() && (string) $method->name === '__invoke',
         );
 
         if (! $hasInvokableMethod) {
