@@ -46,6 +46,11 @@
       "matchDepTypes": ["uses-with", "container", "service", "github-runner"],
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "The java-version datasource reports no release timestamp, so minimumReleaseAge would hold these updates pending forever",
+      "matchDatasources": ["java-version"],
+      "minimumReleaseAge": null
     }
   ]
 }
