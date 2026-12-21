@@ -173,6 +173,9 @@ When('the user changes some properties of the configured host group', () => {
 });
 
 Then('these properties are updated', () => {
+  // A reload drops the client query cache, which may still hold the details from before the update.
+  cy.visit(PAGES.configuration.hostGroups);
+  cy.wait('@getGroups');
   cy.contains('p', hostGroups.forTest.name).eq(0).should('exist');
   cy.contains('p', hostGroups.forTest.name).eq(0).click();
   cy.wait('@getGroupDetails');
