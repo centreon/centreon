@@ -282,11 +282,17 @@ final class ChannelFilterIntegrationTest extends KernelTestCase
         $appHandler = new TestHandler();
         $appLogger->pushHandler($appHandler);
 
-        $upgradeLogger->info('from the upgrade channel');
-        $appLogger->info('from the app channel');
+        try {
+            $upgradeLogger->info('from the upgrade channel');
+            $appLogger->info('from the app channel');
 
-        self::assertSame(UpgradeRunIdProcessor::runId(), $upgradeHandler->getRecords()[0]->extra['run_id'] ?? null);
-        self::assertArrayNotHasKey('run_id', $appHandler->getRecords()[0]->extra);
+            self::assertSame(UpgradeRunIdProcessor::runId(), $upgradeHandler->getRecords()[0]->extra['run_id'] ?? null);
+            self::assertArrayNotHasKey('run_id', $appHandler->getRecords()[0]->extra);
+        } finally {
+            // The run id is adopted process-wide: the next tests and their child processes must not inherit it.
+            putenv(UpgradeRunIdProcessor::ENV);
+            unset($_ENV[UpgradeRunIdProcessor::ENV], $_SERVER[UpgradeRunIdProcessor::ENV]);
+        }
     }
 
     public function testWebFingerCrossedExcludesHttp404And405(): void
