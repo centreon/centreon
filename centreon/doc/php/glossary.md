@@ -43,6 +43,10 @@ The single entity that is the aggregate's entry point, one per aggregate. Change
 
 A behaviourless data structure built for one use, possibly crossing several aggregates. It holds scalars and value objects only, and is never validated against business rules.
 
+### Model
+
+Any domain object: value object, entity, aggregate root or read model. An aggregate is made of models; a model is not always part of an aggregate.
+
 ### Output
 
 A read model dedicated to API Platform.
