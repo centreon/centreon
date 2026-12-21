@@ -7,17 +7,17 @@
   ],
   "semanticCommitScope": "deps",
   "labels": ["dependencies"],
-  "baseBranchPatterns": ["develop", "dev-24.10.x", "dev-25.10.x", "dev-26.10.x"],
-  "enabledManagers": ["github-actions", "npm", "composer"],
-  "ignorePaths": ["**/node_modules/**", "**/vendor/**"],
+  "baseBranchPatterns": [
+    "develop",
+    "dev-24.10.x",
+    "dev-25.10.x",
+    "dev-26.10.x"
+  ],
+  "enabledManagers": ["github-actions"],
   "prHourlyLimit": 0,
   "prConcurrentLimit": 20,
   "minimumReleaseAge": "7 days",
   "internalChecksFilter": "strict",
-  "osvVulnerabilityAlerts": true,
-  "vulnerabilityAlerts": {
-    "enabled": true
-  },
   "packageRules": [
     {
       "description": "One pull request per branch for the minor, patch and digest updates of all actions, one for the majors",
@@ -28,7 +28,10 @@
     {
       "description": "Centreon's own workflows and actions are called by a branch or a floating major tag on purpose",
       "matchManagers": ["github-actions"],
-      "matchPackageNames": ["centreon/security-tools", "centreon/github-actions"],
+      "matchPackageNames": [
+        "centreon/security-tools",
+        "centreon/github-actions"
+      ],
       "enabled": false
     },
     {
@@ -43,19 +46,6 @@
       "matchDepTypes": ["uses-with", "container", "service", "github-runner"],
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
-    },
-    {
-      "description": "npm and Composer dependencies only get security fixes, which the vulnerability alerts re-enable",
-      "matchManagers": ["npm", "composer"],
-      "enabled": false
-    },
-    {
-      "matchManagers": ["npm"],
-      "addLabels": ["javascript"]
-    },
-    {
-      "matchManagers": ["composer"],
-      "addLabels": ["php"]
     }
   ]
 }
