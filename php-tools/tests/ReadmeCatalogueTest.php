@@ -29,10 +29,7 @@ use PHPStan\Rules\Rule;
 use PHPUnit\Framework\TestCase;
 use Rector\Contract\Rector\RectorInterface;
 
-/**
- * Keeps the README catalogue in step with the custom rules: every rule, collector, Rector rule and fixer of
- * php-tools has a row, and every row names an existing one.
- */
+/** Keeps the rule catalogue of README.md in step with the rule classes, their identifiers and their registration. */
 final class ReadmeCatalogueTest extends TestCase
 {
     private const array SOURCES = [
@@ -46,18 +43,63 @@ final class ReadmeCatalogueTest extends TestCase
         RectorInterface::class,
         FixerInterface::class,
     ];
+    private const array CONFIGURATIONS = [
+        __DIR__ . '/../../centreon/phpstan.*.neon',
+        __DIR__ . '/../phpstan/config/*.neon',
+        __DIR__ . '/../rector/config/*.php',
+        __DIR__ . '/../php-cs-fixer/config/*.php',
+    ];
+    private const string NOT_REGISTERED = 'Not registered';
 
-    public function testCataloguesEveryCustomRuleAndNothingElse(): void
+    public function testCataloguesEveryCustomRuleOnce(): void
     {
-        $catalogued = $this->cataloguedClasses();
-        $custom = $this->customClasses();
+        $custom = array_keys($this->customClasses());
+        $catalogued = array_column($this->rows(), 'class');
 
         self::assertSame([], array_values(array_diff($custom, $catalogued)), 'Custom rules missing from README.md');
         self::assertSame([], array_values(array_diff($catalogued, $custom)), 'README.md rows naming no custom rule');
+        self::assertSame([], array_keys(array_filter(array_count_values($catalogued), static fn (int $count): bool => $count > 1)), 'Rules catalogued more than once in README.md');
+    }
+
+    public function testShowsTheIdentifiersEachRuleReports(): void
+    {
+        $files = $this->customClasses();
+        foreach ($this->rows() as $row) {
+            self::assertArrayHasKey($row['class'], $files, "{$row['class']} is no custom rule");
+            $source = file_get_contents($files[$row['class']]);
+            self::assertIsString($source);
+            preg_match_all('/->identifier\\([\'"]([^\'"]+)[\'"]\\)/', $source, $reported);
+            self::assertSame(mb_substr_count($source, '->identifier('), count($reported[1]), "{$row['class']} builds an identifier the test cannot read");
+            preg_match_all('/`([^`]+)`/', $row['identifier'], $shown);
+            $reported = array_values(array_unique($reported[1]));
+            $shown = $shown[1];
+            sort($reported);
+            sort($shown);
+
+            self::assertSame($reported, $shown, "Identifier column of {$row['class']}");
+        }
+    }
+
+    public function testFilesUnderNotRegisteredExactlyTheRulesNoConfigurationRegisters(): void
+    {
+        $configurations = '';
+        foreach (self::CONFIGURATIONS as $pattern) {
+            foreach (glob($pattern) ?: [] as $file) {
+                if (! str_ends_with($file, '.baseline.neon')) {
+                    $configurations .= preg_replace(['~^\s*(#|//).*$~m', '~^\s*use\s+[^;]+;~m'], '', (string) file_get_contents($file));
+                }
+            }
+        }
+        foreach ($this->rows() as $row) {
+            $class = $row['class'];
+            $registered = preg_match("/\\\\{$class}\\b|\\b{$class}::class|new {$class}\\(/", $configurations) === 1;
+
+            self::assertSame($row['table'] !== self::NOT_REGISTERED, $registered, "Registration of {$row['class']}");
+        }
     }
 
     /**
-     * @return list<string>
+     * @return array<string, string> short class name => file
      */
     private function customClasses(): array
     {
@@ -73,38 +115,53 @@ final class ReadmeCatalogueTest extends TestCase
                 }
                 $relative = mb_substr($file->getPathname(), mb_strlen($directory) + 1, -4);
                 $class = $namespace . str_replace('/', '\\', $relative);
-                if (! class_exists($class)) {
+                if (interface_exists($class)) {
                     continue;
                 }
-                if ((new \ReflectionClass($class))->isAbstract()) {
+                if (trait_exists($class)) {
+                    continue;
+                }
+                if (enum_exists($class)) {
+                    continue;
+                }
+                self::assertTrue(class_exists($class), "{$file->getPathname()} does not declare {$class}");
+                $reflection = new \ReflectionClass($class);
+                if ($reflection->isAbstract()) {
                     continue;
                 }
                 foreach (self::TOOL_TYPES as $type) {
                     if (is_subclass_of($class, $type)) {
-                        $classes[] = (new \ReflectionClass($class))->getShortName();
+                        self::assertArrayNotHasKey($reflection->getShortName(), $classes, "Two custom rules named {$reflection->getShortName()}");
+                        $classes[$reflection->getShortName()] = $file->getPathname();
 
                         break;
                     }
                 }
             }
         }
-        sort($classes);
+        ksort($classes);
 
         return $classes;
     }
 
     /**
-     * @return list<string>
+     * @return list<array{class: string, identifier: string, table: string}>
      */
-    private function cataloguedClasses(): array
+    private function rows(): array
     {
         $readme = file_get_contents(__DIR__ . '/../README.md');
         self::assertIsString($readme);
-        self::assertSame(1, preg_match('/^## Custom rules$(.*?)^## /ms', $readme, $section), 'README.md has no "## Custom rules" section');
-        preg_match_all('/^\| `(\w+)` +\|/m', $section[1], $matches);
-        $classes = array_values(array_unique($matches[1]));
-        sort($classes);
+        self::assertSame(1, preg_match('/^## Custom rules$(.*?)(?=^## |\z)/ms', $readme, $section), 'README.md has no "## Custom rules" section');
+        $rows = [];
+        $table = '';
+        foreach (explode("\n", $section[1]) as $line) {
+            if (str_starts_with($line, '### ')) {
+                $table = mb_substr($line, 4);
+            } elseif (preg_match('/^\| `(\w+)` +\|([^|]*)\|/', $line, $cells) === 1) {
+                $rows[] = ['class' => $cells[1], 'identifier' => $cells[2], 'table' => $table];
+            }
+        }
 
-        return $classes;
+        return $rows;
     }
 }
