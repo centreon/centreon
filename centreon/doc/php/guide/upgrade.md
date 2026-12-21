@@ -8,11 +8,13 @@ in [`migrations/README.md`](../../../migrations/README.md).
 - A schema or data change is a Doctrine migration (`DdlMigration` for the schema, `DmlMigration` for the data),
   following [ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md): the
   CI refuses a new `Update-*.php`, `Update-DB-*.sql` or `Update-CSTG-*.sql`. Only a fix to a shipped legacy script
-  stays legacy, following [ADR-0041](../adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md).
+  stays legacy; a fixed `Update-<version>.php` follows
+  [ADR-0041](../adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md).
 - A released migration deleted or renamed makes a platform where it ran refuse to upgrade until it is restored
   ([ADR-0076](../adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md)).
   A migration fix shipped on a maintained branch is forward-ported with the same class name, in a release published no
-  later than the maintenance one.
+  later than the maintenance one: a platform upgrading from that maintenance release to a version without the class
+  refuses to upgrade.
 - A fix shipped as a legacy script on a maintained branch and as a migration on the development branch would run
   twice on a platform upgraded through that branch, as the legacy script leaves no trace the engine reads: the legacy
   script records the migration as executed

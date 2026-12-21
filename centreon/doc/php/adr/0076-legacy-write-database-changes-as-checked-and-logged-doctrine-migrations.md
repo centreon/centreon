@@ -12,15 +12,15 @@ The upgrade engine runs on `doctrine/migrations`. It records each migration once
 
 The alternatives weighed:
 
-- **Keep `Update-*.php` for every change.** No per-change tracking, no rollback, and modules keep a separate mechanism.
+- **Keep `Update-*.php` for every change.** No per-change tracking, no rollback, and modules keep a separate mechanism; a legacy script written after a migration it depends on fails on a platform skipping both versions.
 - **Plain Doctrine migrations, extending `AbstractMigration`.** Nothing stops a DDL statement from breaking the atomicity of a data change, nor a misplaced class from being silently ignored, and nothing ties the logs to the upgrade lifecycle.
 - **Idempotent migrations.** A guard on every statement, for a crash between a DDL statement and its metadata row: rare, and repaired by recording the migration by hand.
 
-Settled in [#12170](https://github.com/centreon/centreon/pull/12170); made mandatory for every new change once the engine ran the migrations of every update path (API, wizard, module upgrade).
+The engine was settled in [#12170](https://github.com/centreon/centreon/pull/12170), keeping the legacy scripts as the rule in [#12915](https://github.com/centreon/centreon/pull/12915); migrations were made mandatory for every new change in [#13304](https://github.com/centreon/centreon/pull/13304), once the engine ran the migrations of every update path (API, wizard, module upgrade).
 
 ## Decision
 
-Every new schema or data change is a Doctrine migration: no new `Update-*.php`, `Update-DB-*.sql` or `Update-CSTG-*.sql`, nor a module `upgrade/<version>/` in a module that ships migrations. The shipped legacy scripts still run first, and a fix to one of them follows [ADR-0041](0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md). A migration follows these rules:
+Every new schema or data change is a Doctrine migration: no new `Update-*.php`, `Update-DB-*.sql` or `Update-CSTG-*.sql`, nor a module `upgrade/<version>/` in a module that ships migrations. The shipped legacy scripts still run first, and a fix to a shipped `Update-<version>.php` follows [ADR-0041](0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md). A migration follows these rules:
 
 - **Split schema and data changes:** a `DmlMigration` runs in a transaction with its metadata row, all or nothing. A `DdlMigration` holds a single statement, as MySQL commits DDL on its own: a failure leaves the change either not applied, replayed by the next run, or applied but not recorded, recorded by hand. Two statements could leave a half-applied change that only a manual repair of the schema undoes.
 - **Let the engine log:** describe the change in `getDescription()`, do not log the statements nor a secret, trace a decision with `$this->write()` and a degraded outcome with `$this->warnIf()`.
