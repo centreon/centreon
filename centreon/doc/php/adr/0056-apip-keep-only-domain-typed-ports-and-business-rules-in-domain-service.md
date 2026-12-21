@@ -6,9 +6,7 @@
 
 ## Context
 
-A `src/App` context has two `Service/` folders, and nothing says what goes where. In `MonitoringConfiguration`, `Domain/Service` holds [ports](../glossary.md#port) such as `DnsResolver`, `ServiceDeployer` and `GorgoneNodesSynchronizer` next to pure business rules such as `HostAddressResolver`, while `Application/Service` holds concrete classes shared by several handlers. `DnsResolver` and `ServiceDeployer` take value objects of the Domain; `GorgoneNodesSynchronizer::synchronize(): void` takes none.
-
-The question came up in the review of [PR 12170](https://github.com/centreon/centreon/pull/12170), which first moved every port of the `Upgrade` context to `Domain/Service`, including technical ones (locks, cache, logging) that no Domain class uses and whose signatures carry no Domain type.
+A `src/App` context has two `Service/` folders, and nothing said what goes where. `Domain/Service` mixed [ports](../glossary.md#port) that take Domain value objects (`DnsResolver`), ports that take none (`GorgoneNodesSynchronizer::synchronize(): void`) and pure business rules (`HostAddressResolver`). The review of [PR 12170](https://github.com/centreon/centreon/pull/12170) raised it when every port of the `Upgrade` context, technical ones included (locks, cache, logging), moved to `Domain/Service`.
 
 Two alternatives were weighed:
 
@@ -19,16 +17,15 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 
 ## Decision
 
-- **`Domain/Service/` holds only two kinds of classes:** the ports of the context, other than repositories, **whose signatures take or return a Domain type**, and **stateless business rules**, concrete classes that depend only on the Domain.
+- **`Domain/Service/` holds** the ports of the context, other than repositories, **whose signatures take or return a Domain type**, and **stateless business rules**: concrete classes that depend only on the Domain.
 - **A port whose signatures use no Domain type** (a lock, a cache, a file to write) is a technical capability: it lives in **`Application/`**, next to the handlers that call it.
-- **`Application/Service/` holds only concrete classes** shared by several handlers of the context: they call ports and repositories, take locks and chain steps. No interface goes there.
+- **`Application/Service/` holds only concrete classes** shared by several handlers of the context. No interface goes there.
 
 ## Consequences
 
-- Whether a port belongs to the Domain is read from its signatures, without a debate in review.
-- The Domain never declares a logging port ([ADR-0055](0055-apip-log-only-from-the-src-app-infrastructure-layer.md)), nor a lock or cache port whose signatures carry no Domain type.
-- The rule applies to new ports. An existing port that breaks it, such as `GorgoneNodesSynchronizer`, moves in a dedicated refactor, never in the middle of a feature.
-- The rule is enforced in review.
+- Whether a port belongs to the Domain is read from its signatures: `PortsInServiceFoldersRule` in `phpstan.new.neon` checks both port placements. `GorgoneNodesSynchronizer` is in the baseline until a dedicated refactor moves it.
+- The Domain never declares a logging port, nor a lock or cache port whose signatures carry no Domain type.
+- That a concrete class of `Domain/Service` is a stateless business rule is enforced in review; deptrac keeps its dependencies in the Domain.
 
 ## When to Amend
 

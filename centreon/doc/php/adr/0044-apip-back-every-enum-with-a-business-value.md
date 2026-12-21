@@ -6,9 +6,7 @@
 
 ## Context
 
-Most `src/App` enums are string-backed. Nothing says an enum must be backed, and the exceptions get copied. `ServiceNotificationOptionEnum` is pure, so its API strings live in a hand-written `ServiceNotificationOptionEnumResolver`, with its own test, and the pattern was copied into `ServiceStalkingOptionEnumResolver`. `GorgoneCommunicationTypeEnum` is pure too, and `ResourcePollerTransformer` spells out its API strings by hand. `CommandTypeEnum` is backed by the `command_type` column codes (`1` to `4`), so the API, which speaks the case names, needs a hand-written `fromName()` and a hand-written list of names in `CommandResource`.
-
-A string-backed enum needs none of that: API Platform and the Symfony serializer read and write it by its value, validate an unknown value, and list the cases in the OpenAPI doc. `TriStateEnum` is backed with the strings the API speaks, and the mapping to its database columns stays in the Dbal layer (`TriStateColumnTrait`).
+Most `src/App` enums are string-backed, but nothing says an enum must be backed, and the exceptions get copied. A pure enum exposed by the API needs a hand-written resolver and its test (`ServiceNotificationOptionEnumResolver`, copied into `ServiceStalkingOptionEnumResolver`). An enum backed by storage codes (`CommandTypeEnum`, `1` to `4`) needs a hand-written `fromName()` and list of names for the API. A string-backed enum needs none of that: API Platform and the Symfony serializer read, write and validate it by its value, and list its cases in the OpenAPI doc.
 
 Two alternatives were weighed:
 
@@ -29,8 +27,8 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 
 - API Platform reads and writes an enum without a resolver, and its cases appear in the generated API doc.
 - The backing value of a case exposed by the API is part of its contract: renaming it is a breaking change, unless an ApiPlatform transformer keeps the old value.
-- The existing pure and `int`-backed enums keep their shape: the rule applies to new enums, and backing an existing one is a change of its own, as [#12522](https://github.com/centreon/centreon/pull/12522) did for `NotificationOptionEnum`.
-- The rule is enforced in review.
+- Backing an existing enum is a change of its own, as [#12522](https://github.com/centreon/centreon/pull/12522) did for `NotificationOptionEnum`. `EnumIsBackedRule` checks that an enum is backed; it is not registered until the remaining pure enums are backed ([MON-214471](https://centreon.atlassian.net/browse/MON-214471)).
+- The choice of the backing value is enforced in review.
 
 ## When to Amend
 
