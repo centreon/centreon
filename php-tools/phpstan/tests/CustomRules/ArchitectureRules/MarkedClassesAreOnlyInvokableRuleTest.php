@@ -37,6 +37,7 @@ final class MarkedClassesAreOnlyInvokableRuleTest extends RuleTestCase
         $this->analyse([__DIR__ . '/Fixture/invokable_handlers.php.inc'], [
             ['The class FixtureApp\Invokable\HandlerWithoutInvoke must have "__invoke" method', 30],
             ['The class FixtureApp\Invokable\HandlerWithExtraMethod has public methods other than "__construct" and "__invoke"', 38],
+            ['The class FixtureApp\Invokable\TraitResetHandler has public methods other than "__construct" and "__invoke"', 78],
         ]);
     }
 

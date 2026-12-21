@@ -64,6 +64,23 @@ final class TraitInvokedHandler
     }
 }
 
+trait InvokesAndResets
+{
+    public function __invoke(): void
+    {
+    }
+
+    public function reset(): void
+    {
+    }
+}
+
+#[AsHandler]
+final class TraitResetHandler
+{
+    use InvokesAndResets;
+}
+
 final class UnmarkedService
 {
     public function run(): void

@@ -25,7 +25,6 @@ namespace Tools\PhpStan\CustomRules\ArchitectureRules;
 
 use PhpParser\Node;
 use PhpParser\Node\Stmt\Class_;
-use PhpParser\Node\Stmt\ClassMethod;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
@@ -73,16 +72,12 @@ final readonly class MarkedClassesAreOnlyInvokableRule implements Rule
                 ->build();
         }
 
-        $extraPublicMethodsCount = \count(
-            array_values(
-                array_filter(
-                    $node->getMethods(),
-                    static fn (ClassMethod $method): bool => $method->isPublic() && ((string) $method->name !== '__construct' && (string) $method->name !== '__invoke'),
-                ),
-            ),
+        $extraPublicMethods = array_filter(
+            $reflection->getNativeReflection()->getMethods(\ReflectionMethod::IS_PUBLIC),
+            static fn (\ReflectionMethod $method): bool => ! \in_array($method->getName(), ['__construct', '__invoke'], true),
         );
 
-        if ($extraPublicMethodsCount !== 0) {
+        if ($extraPublicMethods !== []) {
             $errors[] = RuleErrorBuilder::message(\sprintf('The class %s has public methods other than "__construct" and "__invoke"', $className))
                 ->identifier('invokable.extra')
                 ->build();
