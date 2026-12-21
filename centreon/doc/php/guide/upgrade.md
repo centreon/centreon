@@ -121,6 +121,9 @@ so that a failed run names the action that failed and can be repeated.
   change on a large table can hit the web server timeout, which the console does not have. Keep them short.
 - **Irreversible legacy scripts.** A migration rollback reverts its set only, and changes neither the recorded version
   nor the code ([README](../../../migrations/README.md#operating)).
+- **A data change that cannot be undone nor run twice**, such as decoding values: its `revert()` leaves the data and
+  says so through `$this->write()`. A rollback still deletes its record, so the next run would change the data a second
+  time: before running again, record it by hand ([README](../../../migrations/README.md#operating)).
 - **Console user.** Run the consoles as the web server user, or the cache and the upgrade log become unwritable for
   the wizard and the API ([README](../../../migrations/README.md#operating)).
 - **Concurrent upgrades.** Do not migrate a module with the console while the platform is being updated: a module set
