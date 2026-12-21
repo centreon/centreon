@@ -24113,3 +24113,31 @@ msgstr "período de tempo"
 #: unknown
 msgid "topology_name"
 msgstr "Nome da Topologia"
+
+#: unknown
+msgid "Service templates"
+msgstr ""
+
+#: unknown
+msgid "Welcome to the Service templates interface!"
+msgstr ""
+
+#: unknown
+msgid "Create a service template"
+msgstr ""
+
+#: unknown
+msgid "Service template deleted"
+msgstr ""
+
+#: unknown
+msgid "Service templates deleted"
+msgstr ""
+
+#: unknown
+msgid "Service template duplicated"
+msgstr ""
+
+#: unknown
+msgid "Service templates duplicated"
+msgstr ""

@@ -26,8 +26,13 @@
   },
   "autoload-dev": {
     "psr-4": {
+      "Tools\\PhpStan\\Tests\\": "phpstan/tests/",
       "Tools\\Rector\\Tests\\": "rector/tests/"
-    }
+    },
+    "classmap": [
+      "phpstan/tests/CustomRules/ArchitectureRules/Fixture/transformer_names.php.inc",
+      "phpstan/tests/CustomRules/ArchitectureRules/Fixture/set_of_objects.php.inc"
+    ]
   },
   "config": {
     "sort-packages": true,
