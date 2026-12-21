@@ -63,7 +63,29 @@ final readonly class ServiceGroupRulesLinker
 
         $this->datasetRepository->unlinkServiceGroup($serviceGroupId);
         $this->leaveRulesExcept($serviceGroupId, $ruleIds);
+        $this->joinRules($serviceGroupId, $ruleIds);
+    }
 
+    /**
+     * {@see link()} for a group just created: it is in no dataset nor filter yet, so there is nothing to leave, and
+     * only the filters of the given rules are read.
+     *
+     * @param Collection<AccessGroupId> $ruleIds
+     */
+    public function linkNewGroup(ServiceGroupId $serviceGroupId, Collection $ruleIds): void
+    {
+        if (! $this->isCloudPlatform) {
+            return;
+        }
+
+        $this->joinRules($serviceGroupId, $this->distinct($ruleIds));
+    }
+
+    /**
+     * @param array<int, AccessGroupId> $ruleIds by rule id
+     */
+    private function joinRules(ServiceGroupId $serviceGroupId, array $ruleIds): void
+    {
         foreach ($ruleIds as $ruleId) {
             $filters = array_values($this->datasetRepository->findFiltersByRule($ruleId)->toArray());
             $serviceGroupFilter = array_find(

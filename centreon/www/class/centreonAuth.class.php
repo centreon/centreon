@@ -359,6 +359,26 @@ class CentreonAuth
     }
 
     /**
+     * Authentication against the given LDAP configuration
+     *
+     * @param int $arId
+     *
+     * @throws PDOException
+     * @return CentreonAuthLDAP
+     */
+    protected function createLdapAuthentication(int $arId): CentreonAuthLDAP
+    {
+        return new CentreonAuthLDAP(
+            $this->pearDB,
+            $this->CentreonLog,
+            $this->login,
+            $this->password,
+            $this->userInfos,
+            $arId
+        );
+    }
+
+    /**
      * @return mixed
      */
     protected function userExists()
@@ -442,6 +462,18 @@ class CentreonAuth
             $authResources[$index] = $row['ar_id'];
         }
 
+        // A contact linked to a directory account is only checked against its own configuration
+        if (! empty($this->userInfos['contact_ldap_dn']) && ! empty($this->userInfos['ar_id'])) {
+            $contactArId = (int) $this->userInfos['ar_id'];
+            $authResources = in_array($contactArId, array_map('intval', $authResources), true) ? [$contactArId] : [];
+            if ($authResources === []) {
+                // Its configuration is disabled
+                $this->passwdOk = self::PASSWORD_INVALID;
+
+                return;
+            }
+        }
+
         foreach ($authResources as $arId) {
             if ($autoImport && ! isset($this->ldap_auto_import[$arId])) {
                 continue;
@@ -449,14 +481,7 @@ class CentreonAuth
             if ($this->passwdOk == self::PASSWORD_VALID) {
                 break;
             }
-            $authLDAP = new CentreonAuthLDAP(
-                $this->pearDB,
-                $this->CentreonLog,
-                $this->login,
-                $this->password,
-                $this->userInfos,
-                $arId
-            );
+            $authLDAP = $this->createLdapAuthentication((int) $arId);
             $this->passwdOk = $authLDAP->checkPassword();
 
             if ($this->passwdOk == self::PASSWORD_VALID) {
