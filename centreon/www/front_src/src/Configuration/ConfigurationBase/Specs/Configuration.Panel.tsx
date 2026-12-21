@@ -451,6 +451,7 @@ export default (resourceType, { hasSnapshots }: Options): void => {
 
       it('asks before the browser history takes the panel away from unsaved edits', () => {
         const otherResource = `${resourceType.replace(' ', '_')} 3`;
+        const header = `[data-testid="${panelDataTestIds.header}"]`;
 
         mount();
 
@@ -458,31 +459,37 @@ export default (resourceType, { hasSnapshots }: Options): void => {
 
         cy.contains(otherResource).click();
         cy.location('search').should('contain', 'id=3');
-        cy.get(`[data-testid="${panelDataTestIds.header}"]`).should(
-          'have.text',
-          otherResource
-        );
+        cy.get(header).should('have.text', otherResource);
 
         cy.findAllByTestId('Name').eq(1).clear().type('edited');
 
         cy.go('back');
 
         cy.get('[role="dialog"]').should('be.visible');
-        cy.get(`[data-testid="${panelDataTestIds.header}"]`).should(
-          'have.text',
-          otherResource
-        );
+        cy.get(header).should('have.text', otherResource);
         cy.findAllByTestId('Name').eq(1).should('have.value', 'edited');
-        // The URL stays on the form shown while the operator decides.
+
+        // Cancelling keeps the edits and puts the URL back on them, on a new
+        // entry: the record Back moved to stays one Back away.
+        cy.get('[role="dialog"]').find('[aria-label="close"]').click();
+
+        cy.get('[role="dialog"]').should('not.exist');
+        cy.get(header).should('have.text', otherResource);
+        cy.findAllByTestId('Name').eq(1).should('have.value', 'edited');
         cy.location('search').should('contain', 'id=3');
 
+        cy.go('back');
+
+        cy.location('search').should('contain', 'id=1');
         cy.get('[role="dialog"]').contains('button', 'Discard').click();
 
-        cy.get(`[data-testid="${panelDataTestIds.header}"]`).should(
-          'have.text',
-          resourceName
-        );
+        cy.get(header).should('have.text', resourceName);
         cy.location('search').should('contain', 'id=1');
+
+        // Discarding added no entry of its own.
+        cy.go('back');
+
+        cy.location('search').should('eq', '');
       });
 
       it('closes the panel and clears the URL when the open resource is deleted', () => {
