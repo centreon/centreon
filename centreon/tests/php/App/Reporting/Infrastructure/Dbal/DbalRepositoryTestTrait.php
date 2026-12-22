@@ -32,6 +32,7 @@ use App\Reporting\Domain\Model\Period\ArchiveWindow;
 use App\Reporting\Domain\Model\Period\ReportingDuration;
 use App\Reporting\Domain\Model\Period\ReportingPeriod;
 use App\Reporting\Domain\Model\Period\ReportingTimeSettings;
+use App\Reporting\Infrastructure\Dbal\ArchiveReader;
 use App\Reporting\Infrastructure\Dbal\ArchiveSql;
 use App\Reporting\Infrastructure\Dbal\ArchiveTotalsTransformer;
 use App\Reporting\Infrastructure\Dbal\DailyArchiveTransformer;
@@ -77,14 +78,17 @@ trait DbalRepositoryTestTrait
         return $resolver;
     }
 
-    private function archiveTotalsTransformer(): ArchiveTotalsTransformer
+    private function archiveReader(): ArchiveReader
     {
-        return new ArchiveTotalsTransformer();
-    }
+        $totalsTransformer = new ArchiveTotalsTransformer();
 
-    private function dailyArchiveTransformer(): DailyArchiveTransformer
-    {
-        return new DailyArchiveTransformer(new ArchiveTotalsTransformer());
+        return new ArchiveReader(
+            $this->connection,
+            $this->archiveSql(),
+            $totalsTransformer,
+            new DailyArchiveTransformer($totalsTransformer),
+            new MembersArchiveTransformer($totalsTransformer),
+        );
     }
 
     private function hostArchiveTransformer(): HostArchiveTransformer
@@ -95,11 +99,6 @@ trait DbalRepositoryTestTrait
     private function serviceArchiveTransformer(): ServiceArchiveTransformer
     {
         return new ServiceArchiveTransformer(new ArchiveTotalsTransformer());
-    }
-
-    private function membersArchiveTransformer(): MembersArchiveTransformer
-    {
-        return new MembersArchiveTransformer(new ArchiveTotalsTransformer());
     }
 
     /**

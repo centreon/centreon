@@ -46,9 +46,8 @@ final class DbalServiceGroupAvailabilityRepositoryTest extends KernelTestCase
             $this->connection,
             $this->archiveSql(),
             $this->accessScopes(),
+            $this->archiveReader(),
             $this->serviceArchiveTransformer(),
-            $this->dailyArchiveTransformer(),
-            $this->membersArchiveTransformer(),
         );
     }
 

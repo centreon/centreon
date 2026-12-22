@@ -52,7 +52,6 @@ use Webmozart\Assert\Assert;
  * cache grants them only: the other hosts of the group are neither listed nor counted, nor averaged.
  *
  * @phpstan-import-type ArchiveRowTypeAlias from ArchiveTotalsTransformer
- * @phpstan-import-type ArchiveTotalsToTransformTypeAlias from ArchiveTotalsTransformer
  */
 final readonly class DbalHostGroupAvailabilityRepository extends DbalRepository implements HostGroupAvailabilityRepository
 {
@@ -60,20 +59,15 @@ final readonly class DbalHostGroupAvailabilityRepository extends DbalRepository 
 
     /**
      * @param TransformerInterface<ArchiveRowTypeAlias, HostArchive> $hostArchiveTransformer
-     * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, DailyArchive> $dailyArchiveTransformer
-     * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, MembersArchive> $membersArchiveTransformer
      */
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.default_connection')]
         private Connection $connection,
         private ArchiveSql $sql,
         private AccessScopeResolver $accessScopes,
+        private ArchiveReader $archive,
         #[Autowire(service: HostArchiveTransformer::class)]
         private TransformerInterface $hostArchiveTransformer,
-        #[Autowire(service: DailyArchiveTransformer::class)]
-        private TransformerInterface $dailyArchiveTransformer,
-        #[Autowire(service: MembersArchiveTransformer::class)]
-        private TransformerInterface $membersArchiveTransformer,
     ) {
     }
 
@@ -107,7 +101,7 @@ final readonly class DbalHostGroupAvailabilityRepository extends DbalRepository 
         $members = $this->members($hostGroupId, $scope, null);
         $this->joinArchive($members, $hostGroupId, $window);
 
-        return $this->averageMembers($members, ResourceTypeEnum::Host, $duration, $this->membersArchiveTransformer);
+        return $this->archive->average($members, ResourceTypeEnum::Host, $duration);
     }
 
     public function findMembers(HostGroupId $hostGroupId, AvailabilityMemberCriteria $criteria): Collection|Paginator
@@ -122,8 +116,7 @@ final readonly class DbalHostGroupAvailabilityRepository extends DbalRepository 
         $counting = $this->members($hostGroupId, $scope, $criteria->getName());
 
         $this->joinArchive($listing, $hostGroupId, $criteria->window);
-        $listing
-            ->addSelect('h.host_id', 'h.host_name', ...ArchiveSql::joinedAggregates(ResourceTypeEnum::Host, 'a'));
+        $listing->select('h.host_id', 'h.host_name');
 
         return $this->listMembers(
             $listing,
@@ -138,50 +131,35 @@ final readonly class DbalHostGroupAvailabilityRepository extends DbalRepository 
     public function findDailyArchives(HostGroupId $hostGroupId, ActingUser $actor, ArchiveWindow $window): Collection
     {
         $scope = $this->accessScopes->serviceAccessGroups($actor);
-        if ($window->isEmpty() || $scope->allowsNothing()) {
+        if ($scope->allowsNothing()) {
             return new Collection([], DailyArchive::class);
         }
 
         $members = $this->members($hostGroupId, $scope, null, 'member')->select('h.host_id');
-        $queryBuilder = $this->connection->createQueryBuilder()
-            ->select('lah.date_start', 'lah.date_end', ...ArchiveSql::aggregates(ResourceTypeEnum::Host, 'lah', 'AVG'))
-            ->from($this->sql->realTimeTable(ArchiveSql::HOST_ARCHIVE), 'lah')
-            ->where('lah.host_id IN (' . $members->getSQL() . ')')
-            ->groupBy('lah.date_start', 'lah.date_end')
-            ->orderBy('lah.date_start');
-        ArchiveSql::copyParameters($members, $queryBuilder);
-        $this->sql->applyWindow($queryBuilder, 'lah', $window);
 
-        return new Collection(
-            array_map(
-                fn (array $row): DailyArchive => $this->dailyArchiveTransformer->transform(['type' => ResourceTypeEnum::Host->value, 'row' => $row]),
-                ArchiveSql::fetchRows($queryBuilder),
-            ),
-            DailyArchive::class,
+        return $this->archive->days(
+            ResourceTypeEnum::Host,
+            $window,
+            static function (QueryBuilder $archive) use ($members): void {
+                $archive->andWhere('la.host_id IN (' . $members->getSQL() . ')');
+                ArchiveSql::copyParameters($members, $archive);
+            },
+            'AVG',
         );
     }
 
-    /**
-     * Joins to the members, as `a`, what the archive holds for each over the window; nothing for a member without any
-     * archived day.
-     */
     private function joinArchive(QueryBuilder $members, HostGroupId $hostGroupId, ArchiveWindow $window): void
     {
-        $archive = $this->connection->createQueryBuilder()
-            ->select('lah.host_id', ...ArchiveSql::aggregates(ResourceTypeEnum::Host, 'lah'))
-            ->from($this->sql->realTimeTable(ArchiveSql::HOST_ARCHIVE), 'lah')
-            ->where('lah.host_id IN (SELECT hgr_a.host_host_id FROM hostgroup_relation hgr_a WHERE hgr_a.hostgroup_hg_id = :archive_hostGroupId)')
-            ->setParameter('archive_hostGroupId', $hostGroupId->value, ParameterType::INTEGER)
-            ->groupBy('lah.host_id');
-        if ($window->isEmpty()) {
-            // no reporting day: nothing archived counts
-            $archive->andWhere('1 = 0');
-        } else {
-            $this->sql->applyWindow($archive, 'lah', $window);
-        }
-
-        $members->leftJoin('h', '(' . $archive->getSQL() . ')', 'a', 'a.host_id = h.host_id');
-        ArchiveSql::copyParameters($archive, $members);
+        $this->archive->joinTo(
+            $members,
+            'h',
+            ['host_id' => 'h.host_id'],
+            ResourceTypeEnum::Host,
+            $window,
+            static fn (QueryBuilder $archive): QueryBuilder => $archive
+                ->andWhere('la.host_id IN (SELECT hgr_a.host_host_id FROM hostgroup_relation hgr_a WHERE hgr_a.hostgroup_hg_id = :archive_hostGroupId)')
+                ->setParameter('archive_hostGroupId', $hostGroupId->value, ParameterType::INTEGER),
+        );
     }
 
     /**

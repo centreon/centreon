@@ -510,4 +510,3 @@ parameters:
 			identifier: errorSuppression.forbidden
 			count: 1
 			path: www/include/options/media/images/syncDir.php
-

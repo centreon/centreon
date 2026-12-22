@@ -66,6 +66,17 @@ final class SwitchAvailabilityPagesToReactUpgradeTest extends KernelTestCase
     }
 
     #[DataProvider('provideLegacyPages')]
+    public function testANewPlatformIsInstalledWithTheMenuAnUpgradedOneGets(int $page, string $reactUrl, ?string $legacyUrl, string $legacyShown, string $shown): void
+    {
+        $menu = $this->menu($page);
+
+        self::assertSame(
+            [$reactUrl, null, '1', $shown],
+            [$menu['topology_url'], $menu['topology_url_opt'], $menu['is_react'], $menu['topology_show']],
+        );
+    }
+
+    #[DataProvider('provideLegacyPages')]
     public function testALegacyMenuIsServedByItsReactPageAndASecondRunChangesNothing(int $page, string $reactUrl, ?string $legacyUrl, string $legacyShown, string $shown): void
     {
         $this->connection->update(
@@ -105,7 +116,7 @@ final class SwitchAvailabilityPagesToReactUpgradeTest extends KernelTestCase
         }
         $removeLegacyPageScripts = $this->closure('$removeLegacyPageScripts');
         $script = (string) file_get_contents(self::UPGRADE_SCRIPT);
-        self::assertStringContainsString("\$removeLegacyPageScripts([307, 30701, 30702, 30703, 30704], 'Reporting > Availability');", $script);
+        self::assertStringContainsString("\n    \$removeLegacyPageScripts([307, 30701, 30702, 30703, 30704], 'Reporting > Availability');", $script);
 
         $removeLegacyPageScripts([307, 30701, 30702, 30703, 30704], 'Reporting > Availability');
         $removeLegacyPageScripts([307, 30701, 30702, 30703, 30704], 'Reporting > Availability');
@@ -162,7 +173,7 @@ final class SwitchAvailabilityPagesToReactUpgradeTest extends KernelTestCase
         self::assertSame(
             1,
             preg_match(
-                sprintf('/\$switchPageToReact\(\s*%d\s*,\s*\'([^\']+)\'\s*,\s*\'([^\']+)\'\s*(?:,\s*(true|false)\s*)?,?\s*\)\s*;/', $page),
+                sprintf('/^ {4}\$switchPageToReact\(\s*%d\s*,\s*\'([^\']+)\'\s*,\s*\'([^\']+)\'\s*(?:,\s*(true|false)\s*)?,?\s*\)\s*;/m', $page),
                 $script,
                 $matches,
             ),

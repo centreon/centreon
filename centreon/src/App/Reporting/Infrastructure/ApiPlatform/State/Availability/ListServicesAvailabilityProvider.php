@@ -29,17 +29,21 @@ use ApiPlatform\State\ProviderInterface;
 use App\Reporting\Domain\Model\Availability\Availability;
 use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
 use App\Reporting\Domain\Model\Availability\ServiceArchive;
+use App\Reporting\Domain\Repository\Criteria\AvailabilityMemberCriteria;
+use App\Reporting\Domain\Repository\ServiceAvailabilityRepository;
 use App\Reporting\Domain\Repository\ServiceGroupAvailabilityRepository;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\ServiceAvailabilityRowOutput;
 use App\Shared\Infrastructure\TransformerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
+ * The services of a host or of a service group, as the path names it.
+ *
  * @phpstan-import-type ServiceRowToTransformTypeAlias from ServiceAvailabilityRowOutputTransformer
  *
  * @implements ProviderInterface<ServiceAvailabilityRowOutput>
  */
-final readonly class ListServiceGroupServicesAvailabilityProvider implements ProviderInterface
+final readonly class ListServicesAvailabilityProvider implements ProviderInterface
 {
     use MemberPageTrait;
 
@@ -50,7 +54,8 @@ final readonly class ListServiceGroupServicesAvailabilityProvider implements Pro
         private ReportingRequestResolver $requestResolver,
         private MemberCriteriaResolver $criteriaResolver,
         private AvailabilityReports $reports,
-        private ServiceGroupAvailabilityRepository $repository,
+        private ServiceAvailabilityRepository $services,
+        private ServiceGroupAvailabilityRepository $serviceGroups,
         #[Autowire(service: ServiceAvailabilityRowOutputTransformer::class)]
         private TransformerInterface $rowTransformer,
     ) {
@@ -62,11 +67,21 @@ final readonly class ListServiceGroupServicesAvailabilityProvider implements Pro
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array|TraversablePaginator
     {
         $request = $this->requestResolver->resolve($context);
-        $serviceGroup = $this->reports->getServiceGroup(UriVariables::id($uriVariables, 'serviceGroupId'), $request);
-        $criteria = $this->criteriaResolver->resolve($this->reports->memberCriteria(ResourceTypeEnum::Service, $request), $operation, $context);
+        $criteria = fn (): AvailabilityMemberCriteria => $this->criteriaResolver->resolve(
+            $this->reports->memberCriteria(ResourceTypeEnum::Service, $request),
+            $operation,
+            $context,
+        );
+        if (isset($uriVariables['serviceGroupId'])) {
+            $serviceGroup = $this->reports->getServiceGroup(UriVariables::id($uriVariables, 'serviceGroupId'), $request);
+            $members = $this->serviceGroups->findMembers($serviceGroup->id, $criteria());
+        } else {
+            $host = $this->reports->getHost(UriVariables::id($uriVariables, 'hostId'), $request);
+            $members = $this->services->findHostServices($host->id, $criteria());
+        }
 
         return $this->pageOf(
-            $this->repository->findMembers($serviceGroup->id, $criteria),
+            $members,
             fn (ServiceArchive $member): ServiceAvailabilityRowOutput => $this->rowTransformer->transform([
                 'member' => $member,
                 'availability' => Availability::overPeriod($member->archive, $request->duration),

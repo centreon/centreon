@@ -46,9 +46,6 @@ use Webmozart\Assert\Assert;
  */
 final readonly class ArchiveSql
 {
-    public const HOST_ARCHIVE = 'log_archive_host';
-    public const SERVICE_ARCHIVE = 'log_archive_service';
-
     /**
      * The archive column of each status, and of the alerts of each known one.
      */
@@ -81,9 +78,9 @@ final readonly class ArchiveSql
         return $this->connection->quoteSingleIdentifier($this->realTimeDatabaseName) . '.' . $table;
     }
 
-    public static function archiveTable(ResourceTypeEnum $type): string
+    public function archiveTable(ResourceTypeEnum $type): string
     {
-        return $type === ResourceTypeEnum::Host ? self::HOST_ARCHIVE : self::SERVICE_ARCHIVE;
+        return $this->realTimeTable($type === ResourceTypeEnum::Host ? 'log_archive_host' : 'log_archive_service');
     }
 
     /**

@@ -48,10 +48,8 @@ final class DbalServiceAvailabilityRepositoryTest extends KernelTestCase
             $this->connection,
             $this->archiveSql(),
             $this->accessScopes(),
-            $this->archiveTotalsTransformer(),
-            $this->dailyArchiveTransformer(),
+            $this->archiveReader(),
             $this->serviceArchiveTransformer(),
-            $this->membersArchiveTransformer(),
         );
     }
 

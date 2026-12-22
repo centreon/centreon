@@ -52,10 +52,21 @@ final class HostAvailabilityApiTest extends ApiTestCase
     {
         $this->loginWithPages('rp-no-page', [...AvailabilityPages::SERVICES, ...AvailabilityPages::HOST_GROUPS]);
 
-        $this->request('GET', $this->url('web01'));
+        foreach (['', '/days'] as $suffix) {
+            $this->request('GET', $this->url('web01', $suffix));
+
+            self::assertResponseStatusCodeSame(403, $suffix);
+            self::assertJsonContains(['message' => 'You are not allowed to report on hosts']);
+        }
+    }
+
+    public function testTheServicesOfTheHostNeedTheHostsOrTheServicesPage(): void
+    {
+        $this->loginWithPages('rp-groups-only', [...AvailabilityPages::HOST_GROUPS, ...AvailabilityPages::SERVICE_GROUPS]);
+
+        $this->request('GET', $this->url('web01', '/services'));
 
         self::assertResponseStatusCodeSame(403);
-        self::assertJsonContains(['message' => 'You are not allowed to report on hosts']);
     }
 
     public function testItReportsAsTheLegacyPageComputedIt(): void
@@ -213,6 +224,18 @@ final class HostAvailabilityApiTest extends ApiTestCase
     public function testTheServicesOfTheHostAreListedWithTheServicesPageOnly(): void
     {
         $accessGroupId = $this->loginWithPages('rp-services-only', AvailabilityPages::SERVICES);
+        $this->grantHost($accessGroupId, $this->ids['web01']);
+        $this->grantService($accessGroupId, $this->ids['web01'], $this->ids['disk']);
+
+        $body = $this->request('GET', $this->url('web01', '/services'))->toArray();
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['Disk'], array_column(self::members($body), 'name'));
+    }
+
+    public function testTheServicesOfTheHostAreListedWithTheHostsPageOnly(): void
+    {
+        $accessGroupId = $this->loginWithPages('rp-hosts-only', AvailabilityPages::HOSTS);
         $this->grantHost($accessGroupId, $this->ids['web01']);
         $this->grantService($accessGroupId, $this->ids['web01'], $this->ids['disk']);
 

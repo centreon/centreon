@@ -26,31 +26,17 @@ namespace App\Reporting\Infrastructure\ApiPlatform\State\Availability;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\Reporting\Domain\Model\Availability\Availability;
-use App\Reporting\Domain\Model\Availability\StatusAvailability;
-use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\ReportingPeriodOutput;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\ServiceGroupAvailabilityResource;
-use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\StatusAvailabilityOutput;
-use App\Shared\Infrastructure\TransformerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * @implements ProviderInterface<ServiceGroupAvailabilityResource>
  */
 final readonly class GetServiceGroupAvailabilityProvider implements ProviderInterface
 {
-    use StatusOutputsTrait;
-
-    /**
-     * @param TransformerInterface<StatusAvailability, StatusAvailabilityOutput> $statusTransformer
-     * @param TransformerInterface<ReportingRequest, ReportingPeriodOutput> $periodTransformer
-     */
     public function __construct(
         private ReportingRequestResolver $requestResolver,
         private AvailabilityReports $reports,
-        #[Autowire(service: StatusAvailabilityOutputTransformer::class)]
-        private TransformerInterface $statusTransformer,
-        #[Autowire(service: ReportingPeriodOutputTransformer::class)]
-        private TransformerInterface $periodTransformer,
+        private ReportOutputs $outputs,
     ) {
     }
 
@@ -64,9 +50,9 @@ final readonly class GetServiceGroupAvailabilityProvider implements ProviderInte
         return new ServiceGroupAvailabilityResource(
             id: $serviceGroup->id->value,
             name: $serviceGroup->name,
-            period: $this->periodTransformer->transform($request),
+            period: $this->outputs->period($request),
             memberCount: $services->count,
-            statuses: $this->statusOutputs($availability),
+            statuses: [...$this->outputs->statuses($availability)],
             totalAlerts: $availability->totalAlerts,
         );
     }

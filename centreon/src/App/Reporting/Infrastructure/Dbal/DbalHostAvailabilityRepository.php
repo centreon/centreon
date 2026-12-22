@@ -25,7 +25,6 @@ namespace App\Reporting\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\Reporting\Domain\Model\Availability\ArchiveTotals;
-use App\Reporting\Domain\Model\Availability\DailyArchive;
 use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
 use App\Reporting\Domain\Model\Period\ArchiveWindow;
 use App\Reporting\Domain\Model\Resource\ReportedHost;
@@ -34,32 +33,23 @@ use App\Security\Domain\Aggregate\ActingUser;
 use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Domain\Collection;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
-use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * A host is accessible to a restricted user when the real-time ACL cache grants it to one of their Access Groups,
  * as on the legacy pages.
- *
- * @phpstan-import-type ArchiveTotalsToTransformTypeAlias from ArchiveTotalsTransformer
  */
 final readonly class DbalHostAvailabilityRepository extends DbalRepository implements HostAvailabilityRepository
 {
-    /**
-     * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, ArchiveTotals> $archiveTotalsTransformer
-     * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, DailyArchive> $dailyArchiveTransformer
-     */
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.default_connection')]
         private Connection $connection,
         private ArchiveSql $sql,
         private AccessScopeResolver $accessScopes,
-        #[Autowire(service: ArchiveTotalsTransformer::class)]
-        private TransformerInterface $archiveTotalsTransformer,
-        #[Autowire(service: DailyArchiveTransformer::class)]
-        private TransformerInterface $dailyArchiveTransformer,
+        private ArchiveReader $archive,
     ) {
     }
 
@@ -87,45 +77,21 @@ final readonly class DbalHostAvailabilityRepository extends DbalRepository imple
 
     public function getArchiveTotals(HostId $hostId, ArchiveWindow $window): ArchiveTotals
     {
-        if ($window->isEmpty()) {
-            return ArchiveTotals::none(ResourceTypeEnum::Host);
-        }
-
-        $queryBuilder = $this->connection->createQueryBuilder();
-        $queryBuilder
-            ->select(...ArchiveSql::aggregates(ResourceTypeEnum::Host, 'lah'))
-            ->from($this->sql->realTimeTable(ArchiveSql::HOST_ARCHIVE), 'lah')
-            ->where('lah.host_id = :hostId')
-            ->setParameter('hostId', $hostId->value, ParameterType::INTEGER);
-        $this->sql->applyWindow($queryBuilder, 'lah', $window);
-
-        $row = ArchiveSql::fetchAggregate($queryBuilder);
-
-        return $this->archiveTotalsTransformer->transform(['type' => ResourceTypeEnum::Host->value, 'row' => $row]);
+        return $this->archive->totals(ResourceTypeEnum::Host, $window, $this->ofHost($hostId));
     }
 
     public function findDailyArchives(HostId $hostId, ArchiveWindow $window): Collection
     {
-        if ($window->isEmpty()) {
-            return new Collection([], DailyArchive::class);
-        }
+        return $this->archive->days(ResourceTypeEnum::Host, $window, $this->ofHost($hostId));
+    }
 
-        $queryBuilder = $this->connection->createQueryBuilder();
-        $queryBuilder
-            ->select('lah.date_start', 'lah.date_end', ...ArchiveSql::aggregates(ResourceTypeEnum::Host, 'lah'))
-            ->from($this->sql->realTimeTable(ArchiveSql::HOST_ARCHIVE), 'lah')
-            ->where('lah.host_id = :hostId')
-            ->setParameter('hostId', $hostId->value, ParameterType::INTEGER)
-            ->groupBy('lah.date_start', 'lah.date_end')
-            ->orderBy('lah.date_start');
-        $this->sql->applyWindow($queryBuilder, 'lah', $window);
-
-        return new Collection(
-            array_map(
-                fn (array $row): DailyArchive => $this->dailyArchiveTransformer->transform(['type' => ResourceTypeEnum::Host->value, 'row' => $row]),
-                ArchiveSql::fetchRows($queryBuilder),
-            ),
-            DailyArchive::class,
-        );
+    /**
+     * @return \Closure(QueryBuilder): QueryBuilder
+     */
+    private function ofHost(HostId $hostId): \Closure
+    {
+        return static fn (QueryBuilder $archive): QueryBuilder => $archive
+            ->andWhere('la.host_id = :hostId')
+            ->setParameter('hostId', $hostId->value, ParameterType::INTEGER);
     }
 }

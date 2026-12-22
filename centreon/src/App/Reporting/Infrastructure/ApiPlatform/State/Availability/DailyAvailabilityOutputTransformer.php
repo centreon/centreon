@@ -25,11 +25,8 @@ namespace App\Reporting\Infrastructure\ApiPlatform\State\Availability;
 
 use App\Reporting\Domain\Model\Availability\Availability;
 use App\Reporting\Domain\Model\Availability\DailyArchive;
-use App\Reporting\Domain\Model\Availability\StatusAvailability;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\DailyAvailabilityOutput;
-use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\StatusAvailabilityOutput;
 use App\Shared\Infrastructure\TransformerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * A day as archived, in the time zone of the period.
@@ -40,14 +37,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class DailyAvailabilityOutputTransformer implements TransformerInterface
 {
-    use StatusOutputsTrait;
-
-    /**
-     * @param TransformerInterface<StatusAvailability, StatusAvailabilityOutput> $statusTransformer
-     */
     public function __construct(
-        #[Autowire(service: StatusAvailabilityOutputTransformer::class)]
-        private TransformerInterface $statusTransformer,
+        private ReportOutputs $outputs,
     ) {
     }
 
@@ -60,7 +51,7 @@ final readonly class DailyAvailabilityOutputTransformer implements TransformerIn
             date: $day->dayIn($from['timezone'])->format('Y-m-d'),
             start: (new \DateTimeImmutable('@' . $day->start))->setTimezone($from['timezone']),
             end: (new \DateTimeImmutable('@' . $day->end))->setTimezone($from['timezone']),
-            statuses: $this->statusOutputs($availability),
+            statuses: [...$this->outputs->statuses($availability)],
             totalAlerts: $availability->totalAlerts,
         );
     }

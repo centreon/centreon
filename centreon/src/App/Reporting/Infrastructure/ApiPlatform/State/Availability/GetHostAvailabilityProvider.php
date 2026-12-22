@@ -26,32 +26,18 @@ namespace App\Reporting\Infrastructure\ApiPlatform\State\Availability;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\Reporting\Domain\Model\Availability\Availability;
-use App\Reporting\Domain\Model\Availability\StatusAvailability;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\HostAvailabilityResource;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\MembersAvailabilityOutput;
-use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\ReportingPeriodOutput;
-use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\StatusAvailabilityOutput;
-use App\Shared\Infrastructure\TransformerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * @implements ProviderInterface<HostAvailabilityResource>
  */
 final readonly class GetHostAvailabilityProvider implements ProviderInterface
 {
-    use StatusOutputsTrait;
-
-    /**
-     * @param TransformerInterface<StatusAvailability, StatusAvailabilityOutput> $statusTransformer
-     * @param TransformerInterface<ReportingRequest, ReportingPeriodOutput> $periodTransformer
-     */
     public function __construct(
         private ReportingRequestResolver $requestResolver,
         private AvailabilityReports $reports,
-        #[Autowire(service: StatusAvailabilityOutputTransformer::class)]
-        private TransformerInterface $statusTransformer,
-        #[Autowire(service: ReportingPeriodOutputTransformer::class)]
-        private TransformerInterface $periodTransformer,
+        private ReportOutputs $outputs,
     ) {
     }
 
@@ -66,12 +52,12 @@ final readonly class GetHostAvailabilityProvider implements ProviderInterface
         return new HostAvailabilityResource(
             id: $host->id->value,
             name: $host->name,
-            period: $this->periodTransformer->transform($request),
-            statuses: $this->statusOutputs($availability),
+            period: $this->outputs->period($request),
+            statuses: [...$this->outputs->statuses($availability)],
             totalAlerts: $availability->totalAlerts,
             services: new MembersAvailabilityOutput(
                 count: $services->count,
-                statuses: $this->statusOutputs($averageService),
+                statuses: [...$this->outputs->statuses($averageService)],
                 totalAlerts: $averageService->totalAlerts,
             ),
         );

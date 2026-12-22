@@ -200,7 +200,7 @@ final readonly class AvailabilityOpenApiFactory implements OpenApiFactoryInterfa
     private function isMemberListing(string $path): bool
     {
         foreach (self::MEMBER_LISTING_SUFFIXES as $suffix) {
-            if (str_ends_with($path, $suffix) && ! str_ends_with($path, self::PATH_PREFIX . 'hosts')) {
+            if (str_ends_with($path, $suffix)) {
                 return true;
             }
         }

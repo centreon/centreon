@@ -54,7 +54,6 @@ use Webmozart\Assert\Assert;
  * listed nor counted, nor averaged.
  *
  * @phpstan-import-type ArchiveRowTypeAlias from ArchiveTotalsTransformer
- * @phpstan-import-type ArchiveTotalsToTransformTypeAlias from ArchiveTotalsTransformer
  */
 final readonly class DbalServiceGroupAvailabilityRepository extends DbalRepository implements ServiceGroupAvailabilityRepository
 {
@@ -62,20 +61,15 @@ final readonly class DbalServiceGroupAvailabilityRepository extends DbalReposito
 
     /**
      * @param TransformerInterface<ArchiveRowTypeAlias, ServiceArchive> $serviceArchiveTransformer
-     * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, DailyArchive> $dailyArchiveTransformer
-     * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, MembersArchive> $membersArchiveTransformer
      */
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.default_connection')]
         private Connection $connection,
         private ArchiveSql $sql,
         private AccessScopeResolver $accessScopes,
+        private ArchiveReader $archive,
         #[Autowire(service: ServiceArchiveTransformer::class)]
         private TransformerInterface $serviceArchiveTransformer,
-        #[Autowire(service: DailyArchiveTransformer::class)]
-        private TransformerInterface $dailyArchiveTransformer,
-        #[Autowire(service: MembersArchiveTransformer::class)]
-        private TransformerInterface $membersArchiveTransformer,
     ) {
     }
 
@@ -109,7 +103,7 @@ final readonly class DbalServiceGroupAvailabilityRepository extends DbalReposito
         $members = $this->members($serviceGroupId, $scope, null);
         $this->joinArchive($members, $serviceGroupId, $window);
 
-        return $this->averageMembers($members, ResourceTypeEnum::Service, $duration, $this->membersArchiveTransformer);
+        return $this->archive->average($members, ResourceTypeEnum::Service, $duration);
     }
 
     public function findMembers(ServiceGroupId $serviceGroupId, AvailabilityMemberCriteria $criteria): Collection|Paginator
@@ -124,14 +118,7 @@ final readonly class DbalServiceGroupAvailabilityRepository extends DbalReposito
         $counting = $this->members($serviceGroupId, $scope, $criteria->getName());
 
         $this->joinArchive($listing, $serviceGroupId, $criteria->window);
-        $listing
-            ->addSelect(
-                's.service_id',
-                's.service_description AS service_name',
-                'h.host_id',
-                'h.host_name',
-                ...ArchiveSql::joinedAggregates(ResourceTypeEnum::Service, 'a'),
-            );
+        $listing->select('s.service_id', 's.service_description AS service_name', 'h.host_id', 'h.host_name');
 
         return $this->listMembers(
             $listing,
@@ -146,58 +133,43 @@ final readonly class DbalServiceGroupAvailabilityRepository extends DbalReposito
     public function findDailyArchives(ServiceGroupId $serviceGroupId, ActingUser $actor, ArchiveWindow $window): Collection
     {
         $scope = $this->accessScopes->serviceAccessGroups($actor);
-        if ($window->isEmpty() || $scope->allowsNothing()) {
+        if ($scope->allowsNothing()) {
             return new Collection([], DailyArchive::class);
         }
 
         $members = $this->members($serviceGroupId, $scope, null, 'member')
             ->select('1')
-            ->andWhere('ssg.host_id = las.host_id')
-            ->andWhere('ssg.service_id = las.service_id');
-        $queryBuilder = $this->connection->createQueryBuilder()
-            ->select('las.date_start', 'las.date_end', ...ArchiveSql::aggregates(ResourceTypeEnum::Service, 'las', 'AVG'))
-            ->from($this->sql->realTimeTable(ArchiveSql::SERVICE_ARCHIVE), 'las')
-            ->where('EXISTS (' . $members->getSQL() . ')')
-            ->groupBy('las.date_start', 'las.date_end')
-            ->orderBy('las.date_start');
-        ArchiveSql::copyParameters($members, $queryBuilder);
-        $this->sql->applyWindow($queryBuilder, 'las', $window);
+            ->andWhere('ssg.host_id = la.host_id')
+            ->andWhere('ssg.service_id = la.service_id');
 
-        return new Collection(
-            array_map(
-                fn (array $row): DailyArchive => $this->dailyArchiveTransformer->transform(['type' => ResourceTypeEnum::Service->value, 'row' => $row]),
-                ArchiveSql::fetchRows($queryBuilder),
-            ),
-            DailyArchive::class,
+        return $this->archive->days(
+            ResourceTypeEnum::Service,
+            $window,
+            static function (QueryBuilder $archive) use ($members): void {
+                $archive->andWhere('EXISTS (' . $members->getSQL() . ')');
+                ArchiveSql::copyParameters($members, $archive);
+            },
+            'AVG',
         );
     }
 
-    /**
-     * Joins to the members, as `a`, what the archive holds for each over the window; nothing for a member without any
-     * archived day.
-     */
     private function joinArchive(QueryBuilder $members, ServiceGroupId $serviceGroupId, ArchiveWindow $window): void
     {
-        $archive = $this->connection->createQueryBuilder()
-            ->select('las.host_id', 'las.service_id', ...ArchiveSql::aggregates(ResourceTypeEnum::Service, 'las'))
-            ->from($this->sql->realTimeTable(ArchiveSql::SERVICE_ARCHIVE), 'las')
-            ->innerJoin(
-                'las',
-                $this->sql->realTimeTable('services_servicegroups'),
-                'ssg_a',
-                'ssg_a.host_id = las.host_id AND ssg_a.service_id = las.service_id AND ssg_a.servicegroup_id = :archive_serviceGroupId',
-            )
-            ->setParameter('archive_serviceGroupId', $serviceGroupId->value, ParameterType::INTEGER)
-            ->groupBy('las.host_id', 'las.service_id');
-        if ($window->isEmpty()) {
-            // no reporting day: nothing archived counts
-            $archive->andWhere('1 = 0');
-        } else {
-            $this->sql->applyWindow($archive, 'las', $window);
-        }
-
-        $members->leftJoin('ssg', '(' . $archive->getSQL() . ')', 'a', 'a.host_id = ssg.host_id AND a.service_id = ssg.service_id');
-        ArchiveSql::copyParameters($archive, $members);
+        $this->archive->joinTo(
+            $members,
+            'ssg',
+            ['host_id' => 'ssg.host_id', 'service_id' => 'ssg.service_id'],
+            ResourceTypeEnum::Service,
+            $window,
+            fn (QueryBuilder $archive): QueryBuilder => $archive
+                ->innerJoin(
+                    'la',
+                    $this->sql->realTimeTable('services_servicegroups'),
+                    'ssg_a',
+                    'ssg_a.host_id = la.host_id AND ssg_a.service_id = la.service_id AND ssg_a.servicegroup_id = :archive_serviceGroupId',
+                )
+                ->setParameter('archive_serviceGroupId', $serviceGroupId->value, ParameterType::INTEGER),
+        );
     }
 
     /**

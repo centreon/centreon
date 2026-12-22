@@ -48,9 +48,8 @@ final class DbalHostGroupAvailabilityRepositoryTest extends KernelTestCase
             $this->connection,
             $this->archiveSql(),
             $this->accessScopes(),
+            $this->archiveReader(),
             $this->hostArchiveTransformer(),
-            $this->dailyArchiveTransformer(),
-            $this->membersArchiveTransformer(),
         );
     }
 

@@ -32,8 +32,7 @@ use ApiPlatform\OpenApi\Model;
 use App\Reporting\Domain\Security\AvailabilityPermissionEnum;
 use App\Reporting\Infrastructure\ApiPlatform\OpenApi\AvailabilityOpenApiFactory;
 use App\Reporting\Infrastructure\ApiPlatform\State\Availability\GetServiceAvailabilityProvider;
-use App\Reporting\Infrastructure\ApiPlatform\State\Availability\ListHostServicesAvailabilityProvider;
-use App\Reporting\Infrastructure\ApiPlatform\State\Availability\ListServiceGroupServicesAvailabilityProvider;
+use App\Reporting\Infrastructure\ApiPlatform\State\Availability\ListServicesAvailabilityProvider;
 
 /**
  * The availability of a service of a host over a reporting period: Reporting > Availability > Services.
@@ -69,7 +68,7 @@ use App\Reporting\Infrastructure\ApiPlatform\State\Availability\ListServiceGroup
             uriTemplate: '/reporting/availability/hosts/{hostId}/services',
             requirements: ['hostId' => '[1-9]\d*'],
             uriVariables: ['hostId' => new Link(fromClass: HostAvailabilityResource::class, identifiers: ['id'])],
-            provider: ListHostServicesAvailabilityProvider::class,
+            provider: ListServicesAvailabilityProvider::class,
             output: ServiceAvailabilityRowOutput::class,
             openapi: new Model\Operation(
                 tags: [AvailabilityOpenApiFactory::TAG],
@@ -91,7 +90,7 @@ use App\Reporting\Infrastructure\ApiPlatform\State\Availability\ListServiceGroup
             uriTemplate: '/reporting/availability/service_groups/{serviceGroupId}/services',
             requirements: ['serviceGroupId' => '[1-9]\d*'],
             uriVariables: ['serviceGroupId' => new Link(fromClass: ServiceGroupAvailabilityResource::class, identifiers: ['id'])],
-            provider: ListServiceGroupServicesAvailabilityProvider::class,
+            provider: ListServicesAvailabilityProvider::class,
             output: ServiceAvailabilityRowOutput::class,
             openapi: new Model\Operation(
                 tags: [AvailabilityOpenApiFactory::TAG],

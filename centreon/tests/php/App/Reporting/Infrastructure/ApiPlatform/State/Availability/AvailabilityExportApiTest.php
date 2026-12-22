@@ -51,6 +51,15 @@ final class AvailabilityExportApiTest extends ApiTestCase
         self::assertResponseStatusCodeSame(403);
     }
 
+    public function testAServiceIsNotExportedWithTheHostsPageOnly(): void
+    {
+        $this->loginWithPages('rp-export-hosts-only', AvailabilityPages::HOSTS);
+
+        $this->request('GET', $this->url("hosts/{$this->ids['web01']}/services/{$this->ids['ping']}"), self::CSV);
+
+        self::assertResponseStatusCodeSame(403);
+    }
+
     public function testAHostIsExportedWithItsServicesAndItsDays(): void
     {
         $this->login('admin');

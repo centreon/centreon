@@ -25,12 +25,9 @@ namespace App\Reporting\Infrastructure\ApiPlatform\State\Availability;
 
 use App\Reporting\Domain\Model\Availability\Availability;
 use App\Reporting\Domain\Model\Availability\ServiceArchive;
-use App\Reporting\Domain\Model\Availability\StatusAvailability;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\ResourceReferenceOutput;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\ServiceAvailabilityRowOutput;
-use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\StatusAvailabilityOutput;
 use App\Shared\Infrastructure\TransformerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * @phpstan-type ServiceRowToTransformTypeAlias = array{member: ServiceArchive, availability: Availability}
@@ -39,14 +36,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class ServiceAvailabilityRowOutputTransformer implements TransformerInterface
 {
-    use StatusOutputsTrait;
-
-    /**
-     * @param TransformerInterface<StatusAvailability, StatusAvailabilityOutput> $statusTransformer
-     */
     public function __construct(
-        #[Autowire(service: StatusAvailabilityOutputTransformer::class)]
-        private TransformerInterface $statusTransformer,
+        private ReportOutputs $outputs,
     ) {
     }
 
@@ -58,7 +49,7 @@ final readonly class ServiceAvailabilityRowOutputTransformer implements Transfor
             id: $service->id->value,
             name: $service->name,
             host: new ResourceReferenceOutput($service->host->id->value, $service->host->name),
-            statuses: $this->statusOutputs($from['availability']),
+            statuses: [...$this->outputs->statuses($from['availability'])],
             totalAlerts: $from['availability']->totalAlerts,
         );
     }

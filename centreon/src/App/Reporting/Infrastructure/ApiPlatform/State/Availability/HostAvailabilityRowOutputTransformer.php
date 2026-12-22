@@ -25,11 +25,8 @@ namespace App\Reporting\Infrastructure\ApiPlatform\State\Availability;
 
 use App\Reporting\Domain\Model\Availability\Availability;
 use App\Reporting\Domain\Model\Availability\HostArchive;
-use App\Reporting\Domain\Model\Availability\StatusAvailability;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\HostAvailabilityRowOutput;
-use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\StatusAvailabilityOutput;
 use App\Shared\Infrastructure\TransformerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * @phpstan-type HostRowToTransformTypeAlias = array{member: HostArchive, availability: Availability}
@@ -38,14 +35,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class HostAvailabilityRowOutputTransformer implements TransformerInterface
 {
-    use StatusOutputsTrait;
-
-    /**
-     * @param TransformerInterface<StatusAvailability, StatusAvailabilityOutput> $statusTransformer
-     */
     public function __construct(
-        #[Autowire(service: StatusAvailabilityOutputTransformer::class)]
-        private TransformerInterface $statusTransformer,
+        private ReportOutputs $outputs,
     ) {
     }
 
@@ -56,7 +47,7 @@ final readonly class HostAvailabilityRowOutputTransformer implements Transformer
         return new HostAvailabilityRowOutput(
             id: $host->id->value,
             name: $host->name,
-            statuses: $this->statusOutputs($from['availability']),
+            statuses: [...$this->outputs->statuses($from['availability'])],
             totalAlerts: $from['availability']->totalAlerts,
         );
     }

@@ -26,7 +26,6 @@ namespace App\Reporting\Infrastructure\Dbal;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\Reporting\Domain\Model\Availability\ArchiveTotals;
-use App\Reporting\Domain\Model\Availability\DailyArchive;
 use App\Reporting\Domain\Model\Availability\MembersArchive;
 use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
 use App\Reporting\Domain\Model\Availability\ServiceArchive;
@@ -55,31 +54,22 @@ use Webmozart\Assert\Assert;
  * (host, service) pairs the real-time ACL cache grants to one of their Access Groups only, as on the legacy pages.
  *
  * @phpstan-import-type ArchiveRowTypeAlias from ArchiveTotalsTransformer
- * @phpstan-import-type ArchiveTotalsToTransformTypeAlias from ArchiveTotalsTransformer
  */
 final readonly class DbalServiceAvailabilityRepository extends DbalRepository implements ServiceAvailabilityRepository
 {
     use MemberListingTrait;
 
     /**
-     * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, ArchiveTotals> $archiveTotalsTransformer
-     * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, DailyArchive> $dailyArchiveTransformer
      * @param TransformerInterface<ArchiveRowTypeAlias, ServiceArchive> $serviceArchiveTransformer
-     * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, MembersArchive> $membersArchiveTransformer
      */
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.default_connection')]
         private Connection $connection,
         private ArchiveSql $sql,
         private AccessScopeResolver $accessScopes,
-        #[Autowire(service: ArchiveTotalsTransformer::class)]
-        private TransformerInterface $archiveTotalsTransformer,
-        #[Autowire(service: DailyArchiveTransformer::class)]
-        private TransformerInterface $dailyArchiveTransformer,
+        private ArchiveReader $archive,
         #[Autowire(service: ServiceArchiveTransformer::class)]
         private TransformerInterface $serviceArchiveTransformer,
-        #[Autowire(service: MembersArchiveTransformer::class)]
-        private TransformerInterface $membersArchiveTransformer,
     ) {
     }
 
@@ -107,48 +97,12 @@ final readonly class DbalServiceAvailabilityRepository extends DbalRepository im
 
     public function getArchiveTotals(HostId $hostId, ServiceId $serviceId, ArchiveWindow $window): ArchiveTotals
     {
-        if ($window->isEmpty()) {
-            return ArchiveTotals::none(ResourceTypeEnum::Service);
-        }
-
-        $queryBuilder = $this->connection->createQueryBuilder()
-            ->select(...ArchiveSql::aggregates(ResourceTypeEnum::Service, 'las'))
-            ->from($this->sql->realTimeTable(ArchiveSql::SERVICE_ARCHIVE), 'las')
-            ->where('las.host_id = :hostId')
-            ->andWhere('las.service_id = :serviceId')
-            ->setParameter('hostId', $hostId->value, ParameterType::INTEGER)
-            ->setParameter('serviceId', $serviceId->value, ParameterType::INTEGER);
-        $this->sql->applyWindow($queryBuilder, 'las', $window);
-
-        $row = ArchiveSql::fetchAggregate($queryBuilder);
-
-        return $this->archiveTotalsTransformer->transform(['type' => ResourceTypeEnum::Service->value, 'row' => $row]);
+        return $this->archive->totals(ResourceTypeEnum::Service, $window, $this->ofService($hostId, $serviceId));
     }
 
     public function findDailyArchives(HostId $hostId, ServiceId $serviceId, ArchiveWindow $window): Collection
     {
-        if ($window->isEmpty()) {
-            return new Collection([], DailyArchive::class);
-        }
-
-        $queryBuilder = $this->connection->createQueryBuilder()
-            ->select('las.date_start', 'las.date_end', ...ArchiveSql::aggregates(ResourceTypeEnum::Service, 'las'))
-            ->from($this->sql->realTimeTable(ArchiveSql::SERVICE_ARCHIVE), 'las')
-            ->where('las.host_id = :hostId')
-            ->andWhere('las.service_id = :serviceId')
-            ->setParameter('hostId', $hostId->value, ParameterType::INTEGER)
-            ->setParameter('serviceId', $serviceId->value, ParameterType::INTEGER)
-            ->groupBy('las.date_start', 'las.date_end')
-            ->orderBy('las.date_start');
-        $this->sql->applyWindow($queryBuilder, 'las', $window);
-
-        return new Collection(
-            array_map(
-                fn (array $row): DailyArchive => $this->dailyArchiveTransformer->transform(['type' => ResourceTypeEnum::Service->value, 'row' => $row]),
-                ArchiveSql::fetchRows($queryBuilder),
-            ),
-            DailyArchive::class,
-        );
+        return $this->archive->days(ResourceTypeEnum::Service, $window, $this->ofService($hostId, $serviceId));
     }
 
     public function getHostServicesArchive(HostId $hostId, ActingUser $actor, ArchiveWindow $window, ReportingDuration $duration): MembersArchive
@@ -161,7 +115,7 @@ final readonly class DbalServiceAvailabilityRepository extends DbalRepository im
         $members = $this->enabledServicesOf($hostId, $scope, null);
         $this->joinArchive($members, $hostId, $window);
 
-        return $this->averageMembers($members, ResourceTypeEnum::Service, $duration, $this->membersArchiveTransformer);
+        return $this->archive->average($members, ResourceTypeEnum::Service, $duration);
     }
 
     public function findHostServices(HostId $hostId, AvailabilityMemberCriteria $criteria): Collection|Paginator
@@ -176,14 +130,7 @@ final readonly class DbalServiceAvailabilityRepository extends DbalRepository im
         $counting = $this->enabledServicesOf($hostId, $scope, $criteria->getName());
 
         $this->joinArchive($listing, $hostId, $criteria->window);
-        $listing
-            ->addSelect(
-                's.service_id',
-                's.service_description AS service_name',
-                'h.host_id',
-                'h.host_name',
-                ...ArchiveSql::joinedAggregates(ResourceTypeEnum::Service, 'a'),
-            );
+        $listing->select('s.service_id', 's.service_description AS service_name', 'h.host_id', 'h.host_name');
 
         return $this->listMembers(
             $listing,
@@ -196,26 +143,29 @@ final readonly class DbalServiceAvailabilityRepository extends DbalRepository im
     }
 
     /**
-     * Joins to the members, as `a`, what the archive holds for each over the window; nothing for a member without any
-     * archived day.
+     * @return \Closure(QueryBuilder): QueryBuilder
      */
+    private function ofService(HostId $hostId, ServiceId $serviceId): \Closure
+    {
+        return static fn (QueryBuilder $archive): QueryBuilder => $archive
+            ->andWhere('la.host_id = :hostId')
+            ->andWhere('la.service_id = :serviceId')
+            ->setParameter('hostId', $hostId->value, ParameterType::INTEGER)
+            ->setParameter('serviceId', $serviceId->value, ParameterType::INTEGER);
+    }
+
     private function joinArchive(QueryBuilder $members, HostId $hostId, ArchiveWindow $window): void
     {
-        $archive = $this->connection->createQueryBuilder()
-            ->select('las.service_id', ...ArchiveSql::aggregates(ResourceTypeEnum::Service, 'las'))
-            ->from($this->sql->realTimeTable(ArchiveSql::SERVICE_ARCHIVE), 'las')
-            ->where('las.host_id = :archive_hostId')
-            ->setParameter('archive_hostId', $hostId->value, ParameterType::INTEGER)
-            ->groupBy('las.service_id');
-        if ($window->isEmpty()) {
-            // no reporting day: nothing archived counts
-            $archive->andWhere('1 = 0');
-        } else {
-            $this->sql->applyWindow($archive, 'las', $window);
-        }
-
-        $members->leftJoin('s', '(' . $archive->getSQL() . ')', 'a', 'a.service_id = s.service_id');
-        ArchiveSql::copyParameters($archive, $members);
+        $this->archive->joinTo(
+            $members,
+            's',
+            ['host_id' => 'h.host_id', 'service_id' => 's.service_id'],
+            ResourceTypeEnum::Service,
+            $window,
+            static fn (QueryBuilder $archive): QueryBuilder => $archive
+                ->andWhere('la.host_id = :archive_hostId')
+                ->setParameter('archive_hostId', $hostId->value, ParameterType::INTEGER),
+        );
     }
 
     /**
