@@ -61,4 +61,5 @@ enum ConfigurationPageEnum: string
     case HostSeverity = 'host_severity';
     case ServiceCategory = 'service_category';
     case ServiceSeverity = 'service_severity';
+    case AiProvider = 'ai_provider';
 }

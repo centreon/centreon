@@ -135,7 +135,7 @@ final class DbalTargetPageRepositoryTest extends KernelTestCase
 
         yield 'actionaccess' => [TargetTypeEnum::ActionAccess, static fn (self $test, string $name): int => $test->insert('acl_actions', ['acl_action_name' => $name]), ConfigurationPageEnum::ActionAccess];
 
-        yield 'ai provider' => [TargetTypeEnum::AiProvider, static fn (self $test, string $name): int => random_int(1, PHP_INT_MAX), null];
+        yield 'ai provider' => [TargetTypeEnum::AiProvider, static fn (self $test, string $name): int => $test->insert('ai_provider_configuration', ['type' => 'openai', 'name' => $name, 'configuration' => '{}', 'created_at' => 1, 'updated_at' => 1]), ConfigurationPageEnum::AiProvider];
     }
 
     /**
