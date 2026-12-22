@@ -14,9 +14,9 @@ const wizard = (() => {
   /** The server may still be working behind a request that got no answer. */
   const isUnanswered = (status) => [0, 502, 504].includes(status);
 
-  const describe = (status) => (isUnanswered(status)
-    ? 'No answer. The server may still be working: wait a little, then reload the page.'
-    : `The server returned an error (${status}). Check its logs, then reload the page.`);
+  const describe = (status, advice = 'reload the page') => (isUnanswered(status)
+    ? `No answer. The server may still be working: wait a little, then ${advice}.`
+    : `The server returned an error (${status}). Check its logs, then ${advice}.`);
 
   /** Hold the buttons back during a request, then give them their state back: Next may already be disabled. */
   const setBusy = (isBusy) => {
@@ -55,14 +55,7 @@ const wizard = (() => {
   /** The text of a message that the server formats as HTML. */
   const toText = (html) => new DOMParser().parseFromString(html ?? '', 'text/html').body.textContent.trim();
 
-  // The server may have changed step without this page: the next click shows the step it is at.
-  let isStepLost = false;
-
   const load = (url, message = '') => {
-    const fail = (error) => {
-      isStepLost = true;
-      giveBack(error);
-    };
     alert('');
     // A second click would skip a step.
     setBusy(true);
@@ -71,25 +64,25 @@ const wizard = (() => {
       success: (html) => {
         if (! html.includes('wizard-step')) {
           console.error(html);
-          fail(UNREADABLE);
+          giveBack(UNREADABLE);
 
           return;
         }
-        isStepLost = false;
         self.onNext = null;
         jQuery(content()).html(html);
         alert(message);
         drawScenes();
         window.scrollTo(0, 0);
       },
-      error: ({ status }) => fail(describe(status))
+      error: ({ status }) => giveBack(describe(
+        status,
+        // A reload would run the tasks of the current step again; the first screen has no button yet.
+        content().querySelector('button') ? 'select the button again' : undefined
+      ))
     });
   };
 
-  const go = (direction, message) => load(
-    content().firstElementChild.dataset[isStepLost ? 'refresh' : direction],
-    message
-  );
+  const go = (direction, message) => load(content().firstElementChild.dataset[direction], message);
 
   /**
    * Send the form of the step. The handler gets the response and returns true to go to the next step, or the URL of
@@ -166,7 +159,10 @@ const wizard = (() => {
         }
         giveBack(error);
       },
-      error: ({ status }) => giveBack(describe(status))
+      // The end removes the wizard: without its answer, a new request may find nothing.
+      error: ({ status }) => giveBack(isUnanswered(status) || status === 404
+        ? 'No answer. The wizard may be closed already: wait a little, then open Centreon.'
+        : describe(status))
     });
   };
 
@@ -324,7 +320,7 @@ const wizard = (() => {
     load,
     previous: () => go('previous'),
     refresh: (message) => go('refresh', message),
-    next: () => (self.onNext && ! isStepLost ? self.onNext() : go('next')),
+    next: () => (self.onNext ? self.onNext() : go('next')),
     submit,
     finish,
     fieldError,

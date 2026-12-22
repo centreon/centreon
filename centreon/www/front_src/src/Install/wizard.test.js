@@ -90,7 +90,7 @@ describe('Wizard form', () => {
     expect(byId('next').disabled).toBe(false);
   });
 
-  it('shows the step of the server, and skips none, when the next one could not be loaded', () => {
+  it('asks for the same step again when it could not be loaded', () => {
     respond = (url) => (url === 'process' ? '{}' : 502);
     window.wizard.submit('process', () => true);
 
@@ -98,9 +98,8 @@ describe('Wizard form', () => {
 
     respond = () => form;
     window.wizard.next();
-    window.wizard.next();
 
-    expect(requests).toEqual(['process', 'next', 'refresh', 'next']);
+    expect(requests).toEqual(['process', 'next', 'next']);
   });
 
   it('refuses a page that is not a step', () => {
@@ -218,4 +217,16 @@ describe('End of the upgrade', () => {
 
     expect(getError).toHaveBeenCalledWith(expected);
   });
+
+  it.each([[404], [504]])(
+    'opens Centreon rather than the removed wizard after a %s',
+    (status) => {
+      setUp(form);
+      respond = () => status;
+
+      window.wizard.finish('process', () => null);
+
+      expect(byId('wizard-toast').textContent).toContain('open Centreon');
+    }
+  );
 });

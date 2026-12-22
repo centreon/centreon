@@ -437,7 +437,7 @@ const installCentreon = (
 
   cy.intercept({
     method: 'GET',
-    url: '/centreon/install/steps/step.php?action=nextStep'
+    url: '/centreon/install/steps/step.php?action=nextStep*'
   }).as('nextStep');
 
   cy.intercept({

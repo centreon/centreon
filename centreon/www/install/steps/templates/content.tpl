@@ -2,9 +2,10 @@
 {$total = 9}
 {if $step == '6.1'}{$number = 6}{else}{$number = $step}{/if}
 {$scenePhase = 0}
-{$previousUrl = './steps/step.php?action=previousStep'}
 {$refreshUrl = './steps/step.php?action=stepContent'}
-{$nextUrl = './steps/step.php?action=nextStep'}
+{if $step == '6.1'}{$from = '6Vault'}{else}{$from = $step}{/if}
+{$previousUrl = "./steps/step.php?action=previousStep&amp;from=`$from`"}
+{$nextUrl = "./steps/step.php?action=nextStep&amp;from=`$from`"}
 {capture name='check'}{t}Check{/t}{/capture}
 {capture name='configure'}{t}Configure{/t}{/capture}
 {capture name='install'}{t}Install{/t}{/capture}

@@ -62,3 +62,13 @@ it('goes back from the vault to the database, and to the previous step otherwise
 it('goes from the vault to the installation', function (): void {
     expect(installInformationAt('6Vault')->nextStepContent())->toBe('step 7');
 });
+
+it('does not move twice when a request is sent again', function (): void {
+    $information = installInformationAt(7);
+
+    expect($information->nextStepContent('7'))->toBe('step 8')
+        ->and($information->nextStepContent('7'))->toBe('step 8')
+        ->and($information->previousStepContent('8'))->toBe('step 7')
+        ->and($information->previousStepContent('8'))->toBe('step 7')
+        ->and(installInformationAt('6Vault')->nextStepContent('6Vault'))->toBe('step 7');
+});

@@ -161,6 +161,8 @@ jobs:
         "centreon/tests/php/**"
         "php-tools/**"
       frontend_test_paths: |
+        "centreon/www/install/wizard.js"
+        "centreon/www/install/step_upgrade/templates/step4_run.tpl"
         "centreon/cypress.config.ts"
         "centreon/**/cypress/**"
         "centreon/**/*.cypress.*"

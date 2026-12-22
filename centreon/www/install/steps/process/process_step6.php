@@ -90,7 +90,7 @@ try {
             . '/installation-of-a-central-server/using-packages/#secure-the-database">secured your DBMS</a>';
     } else {
         // Shown as HTML, for the link above.
-        $err['connection'] = htmlspecialchars($e->getMessage(), ENT_QUOTES);
+        $err['connection'] = htmlspecialchars($e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE);
     }
 }
 

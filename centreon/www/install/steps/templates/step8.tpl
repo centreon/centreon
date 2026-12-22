@@ -36,8 +36,11 @@
 
         // Part of the selection may be installed: only the server knows, and a retry would install it twice.
         const showInstalled = (message) => {
+            const showList = () => wizard.refresh(message);
             button.disabled = false;
-            wizard.refresh(message);
+            // Until the list is loaded.
+            wizard.onNext = showList;
+            showList();
         };
 
         const install = () => {
@@ -84,7 +87,7 @@
 
         boxes.forEach((box) => box.addEventListener('change', showState));
         showState();
-        wizard.onNext = () => (selected().length ? install() : wizard.load('./steps/step.php?action=nextStep'));
+        wizard.onNext = () => (selected().length ? install() : wizard.load('./steps/step.php?action=nextStep&from=8'));
     })();
 </script>
 {/literal}

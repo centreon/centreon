@@ -57,7 +57,7 @@
 <script>
     document.getElementById('finish').addEventListener('click', () => wizard.finish(
         './steps/process/process_step9.php',
-        (data) => (data?.result ? null : data?.message || 'Unexpected response')
+        (data) => (data?.result ? null : data?.message || 'The response cannot be read. Check the logs, then open Centreon.')
     ));
 </script>
 {/literal}

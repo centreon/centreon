@@ -32,10 +32,10 @@ switch ($action) {
         echo $information->getStepContent();
         break;
     case 'nextStep':
-        echo $information->nextStepContent();
+        echo $information->nextStepContent($parameters['from'] ?? null);
         break;
     case 'previousStep':
-        echo $information->previousStepContent();
+        echo $information->previousStepContent($parameters['from'] ?? null);
         break;
     case 'vaultStep':
         echo $information->vaultStepContent();
