@@ -73,6 +73,12 @@ parameters:
 			path: src/Core/AgentConfiguration/Domain/Model/Type.php
 
 		-
+			message: '#^The repository method Core\\Application\\Common\\Session\\Repository\\ReadSessionRepositoryInterface\:\:getValueFromSession\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Application/Common/Session/Repository/ReadSessionRepositoryInterface.php
+
+		-
 			message: '#^Strict comparison using \!\=\= between int and null will always evaluate to true\.$#'
 			identifier: notIdentical.alwaysTrue
 			count: 1
@@ -197,10 +203,22 @@ parameters:
 			path: src/Core/Common/Infrastructure/Upload/ZipFileIterator.php
 
 		-
+			message: '#^The repository method Core\\Contact\\Application\\Repository\\ReadContactRepositoryInterface\:\:retrieveExistingContactIds\(\) fetches with another verb\: name it find\* \(may be missing\) or get\* \(must exist\)\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Contact/Application/Repository/ReadContactRepositoryInterface.php
+
+		-
 			message: '#^The enum Core\\Contact\\Domain\\Model\\ContactGroupType name must end with "Enum"$#'
 			identifier: enum.suffix
 			count: 1
 			path: src/Core/Contact/Domain/Model/ContactGroupType.php
+
+		-
+			message: '#^The repository method Core\\Contact\\Infrastructure\\Repository\\DbReadContactRepository\:\:retrieveExistingContactIds\(\) fetches with another verb\: name it find\* \(may be missing\) or get\* \(must exist\)\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Contact/Infrastructure/Repository/DbReadContactRepository.php
 
 		-
 			message: '#^PHPDoc tag @var with type array\<string, string\> is not subtype of native type non\-empty\-array\|false\.$#'
@@ -353,6 +371,11 @@ parameters:
 			path: src/Core/Domain/RealTime/Model/Service.php
 
 		-
+			message: '#^\[CENTREON\-RULE\]\: \(RepositoryInterfaceNameCustomRule\) At least one Interface name must start with ''Read'' or ''Write'' and end with ''RepositoryInterface''\.$#'
+			count: 1
+			path: src/Core/Engine/Infrastructure/Repository/FsEngineRepository.php
+
+		-
 			message: '#^Parameter \#2 \$values of method Utility\\SqlConcatenator\:\:storeBindValueMultiple\(\) expects list\<int\|string\>, non\-empty\-array\<int\> given\.$#'
 			identifier: argument.type
 			count: 1
@@ -479,16 +502,51 @@ parameters:
 			path: src/Core/HostSeverity/Infrastructure/Repository/DbReadHostSeverityRepository.php
 
 		-
+			message: '#^The repository method Core\\HostTemplate\\Application\\Repository\\ReadHostLicenseRepositoryInterface\:\:getMaxHosts\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/HostTemplate/Application/Repository/ReadHostLicenseRepositoryInterface.php
+
+		-
+			message: '#^The repository method Core\\HostTemplate\\Infrastructure\\Repository\\DbReadHostLicenseRepository\:\:getMaxHosts\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/HostTemplate/Infrastructure/Repository/DbReadHostLicenseRepository.php
+
+		-
 			message: '#^Parameter \#2 \$values of method Utility\\SqlConcatenator\:\:storeBindValueMultiple\(\) expects list\<int\|string\>, non\-empty\-array\<int\> given\.$#'
 			identifier: argument.type
 			count: 2
 			path: src/Core/HostTemplate/Infrastructure/Repository/DbReadHostTemplateRepository.php
 
 		-
+			message: '#^The repository method Core\\Infrastructure\\Common\\Repository\\DbReadSessionRepository\:\:getValueFromSession\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Infrastructure/Common/Repository/DbReadSessionRepository.php
+
+		-
+			message: '#^The repository method Core\\Infrastructure\\Common\\Repository\\MultiReadSessionRepository\:\:getValueFromSession\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Infrastructure/Common/Repository/MultiReadSessionRepository.php
+
+		-
+			message: '#^The repository method Core\\Infrastructure\\Common\\Repository\\SystemReadSessionRepository\:\:getValueFromSession\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Infrastructure/Common/Repository/SystemReadSessionRepository.php
+
+		-
 			message: '#^Instanceof between Psr\\Log\\LoggerInterface and Psr\\Log\\LoggerInterface will always evaluate to true\.$#'
 			identifier: instanceof.alwaysTrue
 			count: 1
 			path: src/Core/Media/Infrastructure/Repository/ApiWriteMediaRepository.php
+
+		-
+			message: '#^\[CENTREON\-RULE\]\: \(RepositoryInterfaceNameCustomRule\) At least one Interface name must start with ''Read'' or ''Write'' and end with ''RepositoryInterface''\.$#'
+			count: 1
+			path: src/Core/Module/Infrastructure/Repository/DbReadModuleInformationRepository.php
 
 		-
 			message: '#^Parameter \#2 \$values of method Utility\\SqlConcatenator\:\:storeBindValueMultiple\(\) expects list\<int\|string\>, non\-empty\-array\<int\> given\.$#'
@@ -539,6 +597,11 @@ parameters:
 			path: src/Core/Notification/Infrastructure/Repository/DbHostGroupResourceRepository.php
 
 		-
+			message: '#^\[CENTREON\-RULE\]\: \(RepositoryInterfaceNameCustomRule\) At least one Interface name must start with ''Read'' or ''Write'' and end with ''RepositoryInterface''\.$#'
+			count: 1
+			path: src/Core/Notification/Infrastructure/Repository/DbHostGroupResourceRepository.php
+
+		-
 			message: '#^\[CENTREON\-RULE\]\: \(RepositoryNameValidationByInterfaceCustomRule\) Repository name should match the implemented Interface name with exception of data storage prefix and ''Interface'' mention\.$#'
 			count: 1
 			path: src/Core/Notification/Infrastructure/Repository/DbHostGroupResourceRepository.php
@@ -547,6 +610,11 @@ parameters:
 			message: '#^Parameter \#2 \$values of method Utility\\SqlConcatenator\:\:storeBindValueMultiple\(\) expects list\<int\|string\>, non\-empty\-array\<int\> given\.$#'
 			identifier: argument.type
 			count: 6
+			path: src/Core/Notification/Infrastructure/Repository/DbServiceGroupResourceRepository.php
+
+		-
+			message: '#^\[CENTREON\-RULE\]\: \(RepositoryInterfaceNameCustomRule\) At least one Interface name must start with ''Read'' or ''Write'' and end with ''RepositoryInterface''\.$#'
+			count: 1
 			path: src/Core/Notification/Infrastructure/Repository/DbServiceGroupResourceRepository.php
 
 		-
@@ -564,6 +632,23 @@ parameters:
 			message: '#^\[CENTREON\-RULE\]\: \(RepositoryNameValidationByInterfaceCustomRule\) Repository name should match the implemented Interface name with exception of data storage prefix and ''Interface'' mention\.$#'
 			count: 1
 			path: src/Core/Notification/Infrastructure/Repository/NotificationResourceRepositoryProvider.php
+
+		-
+			message: '#^\[CENTREON\-RULE\]\: \(RepositoryInterfaceNameCustomRule\) At least one Interface name must start with ''Read'' or ''Write'' and end with ''RepositoryInterface''\.$#'
+			count: 1
+			path: src/Core/Platform/Infrastructure/Repository/SymfonyUpdateLockerRepository.php
+
+		-
+			message: '#^The repository method Core\\Proxy\\Application\\Repository\\ReadProxyRepositoryInterface\:\:getProxy\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Proxy/Application/Repository/ReadProxyRepositoryInterface.php
+
+		-
+			message: '#^The repository method Core\\Proxy\\Infrastructure\\Repository\\DbReadProxyRepository\:\:getProxy\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Proxy/Infrastructure/Repository/DbReadProxyRepository.php
 
 		-
 			message: '#^Parameter \#1 \$serviceGroupIds of method Core\\ServiceGroup\\Application\\Repository\\ReadServiceGroupRepositoryInterface\:\:exist\(\) expects list\<int\>, array\<int\> given\.$#'
@@ -739,6 +824,12 @@ parameters:
 			path: src/Core/Security/User/Domain/Model/UserPasswordFactory.php
 
 		-
+			message: '#^The repository method Core\\Security\\Vault\\Application\\Repository\\ReadVaultConfigurationRepositoryInterface\:\:getLocation\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Security/Vault/Application/Repository/ReadVaultConfigurationRepositoryInterface.php
+
+		-
 			message: '#^Strict comparison using \=\=\= between Core\\AdditionalConnectorConfiguration\\Domain\\Model\\Type and Core\\AdditionalConnectorConfiguration\\Domain\\Model\\Type\:\:VMWARE_V6 will always evaluate to true\.$#'
 			identifier: identical.alwaysTrue
 			count: 1
@@ -761,6 +852,12 @@ parameters:
 			identifier: throws.unusedType
 			count: 1
 			path: src/Core/Security/Vault/Domain/Model/NewVaultConfiguration.php
+
+		-
+			message: '#^The repository method Core\\Security\\Vault\\Infrastructure\\Repository\\FsReadVaultConfigurationRepository\:\:getLocation\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
+			identifier: repository.fetchName
+			count: 1
+			path: src/Core/Security/Vault/Infrastructure/Repository/FsReadVaultConfigurationRepository.php
 
 		-
 			message: '#^Parameter \#1 \$serviceGroupIds of method Core\\ServiceGroup\\Application\\Repository\\ReadServiceGroupRepositoryInterface\:\:exist\(\) expects list\<int\>, non\-empty\-array\<int\> given\.$#'
