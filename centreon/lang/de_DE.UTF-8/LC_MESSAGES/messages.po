@@ -3656,6 +3656,10 @@ msgid "Create a service"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Create a service group"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Create a ticket"
 msgstr ""
 
@@ -15227,6 +15231,10 @@ msgstr "Servicegruppenzustand"
 msgid "Service groups"
 msgstr "Servicegruppen"
 
+#: centreon/www/install/front_translate.php
+msgid "Group services to filter, view and report on them together"
+msgstr ""
+
 #: centreon/src/Centreon/Domain/Monitoring/Exception/MonitoringServiceException.php
 msgid "Service id cannot be null"
 msgstr "Die Service-ID kann nicht NULL sein"
@@ -18771,6 +18779,10 @@ msgid "Welcome to the Services interface!"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Welcome to the Service groups interface!"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Welcome to the additional configurations page"
 msgstr ""
 
@@ -21610,3 +21622,31 @@ msgstr "Standard"
 #: unknown
 msgid "it's required"
 msgstr "es ist erforderlich"
+
+#: unknown
+msgid "Service templates"
+msgstr ""
+
+#: unknown
+msgid "Welcome to the Service templates interface!"
+msgstr ""
+
+#: unknown
+msgid "Create a service template"
+msgstr ""
+
+#: unknown
+msgid "Service template deleted"
+msgstr ""
+
+#: unknown
+msgid "Service templates deleted"
+msgstr ""
+
+#: unknown
+msgid "Service template duplicated"
+msgstr ""
+
+#: unknown
+msgid "Service templates duplicated"
+msgstr ""

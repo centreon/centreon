@@ -11,6 +11,11 @@ CHAIN=(centreon-collect centreon centreon-modules)
 LABELS_VALUE=system,database
 YQ=${YQ:-yq}
 UNMAPPED_SHOWN=50
+# staged dispatch ("stages" of the mapping): a failed run gets its failed jobs re-run until this many attempts
+STAGE_MAX_ATTEMPTS=${STAGE_MAX_ATTEMPTS:-4}
+STAGE_POLL_SECONDS=${STAGE_POLL_SECONDS:-60}
+STAGE_WAIT_MINUTES=${STAGE_WAIT_MINUTES:-300}
+STAGE_MISSING_POLLS=${STAGE_MISSING_POLLS:-5}
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 
 out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
@@ -167,6 +172,9 @@ prepare() {
   if [[ "$mode" == "legacy" && -n "${RELEASE_NUMBER:-}" ]]; then
     echo "::warning::release_number $RELEASE_NUMBER is ignored: $branch is not in testing-tag mode"
   fi
+  if [[ "$mode" == "legacy" && "${REPLACE_UNRECORDED_TAG:-false}" == "true" ]]; then
+    echo "::warning::replace_unrecorded_tag is ignored: $branch is not in testing-tag mode (no testing tag)"
+  fi
 
   if [[ "$exists" == "false" && "$mode" == "legacy" ]]; then
     create_branch "$branch" "$base" "$head_sha"
@@ -192,15 +200,23 @@ check_mapping() {
     and (.components | type == "object" and length > 0 and all(.[];
           (.workflow | type == "string") and (.bundle_component | type == "string" or . == null)
           and (.paths | type == "array" and length > 0 and all(.[]; type == "string" and length > 0))
+          and ((.exclude // []) | type == "array" and all(.[]; type == "string" and test("\\A(?!/)(?!.*/\\z)(?!.*//)(?!(.*/)?\\.{1,2}(/|\\z))[^\\s\\[?\\\\(]+\\z")))
           and ((.scopes // ["cloud", "onprem"]) | type == "array" and length > 0
                and all(.[]; . == "cloud" or . == "onprem"))))
     and ((.full_extras // []) | type == "array" and all(.[];
           (.workflow | type == "string") and (.bundle_component | type == "string" or . == null)
           and ((has("paths") | not)
-               or (.paths | type == "array" and length > 0 and all(.[]; type == "string" and length > 0)))))
+               or (.paths | type == "array" and length > 0 and all(.[]; type == "string" and length > 0)))
+          and ((.regular // false) | type == "boolean")
+          and ((.exclude // []) | type == "array" and all(.[]; type == "string" and test("\\A(?!/)(?!.*/\\z)(?!.*//)(?!(.*/)?\\.{1,2}(/|\\z))[^\\s\\[?\\\\(]+\\z")))))
     and ((.components | keys) as $keys | all(.full_extras[]?; extra_key | IN($keys[]) | not))
     and ([.full_extras[]? | extra_key] | length == (unique | length))
     and ((.testing_tag_builds // false) | type == "boolean")
+    and ((.stages // []) | type == "array"
+         and all(.[]; type == "array" and length > 0
+                  and all(.[]; type == "string" and test("^[A-Za-z0-9._-]+\\.ya?ml$"))))
+    and (([.components[].workflow] + [.full_extras[]?.workflow]) as $known
+         | [.stages[]?[]] | (length == (unique | length)) and all(.[]; IN($known[])))
     and ((.pre_tag_workflows // []) | type == "array" and all(.[];
           (type == "string" and length > 0)
           or (type == "object" and (.workflow | type == "string" and length > 0)
@@ -268,7 +284,7 @@ bundle_iterations() {
 
 status_root() { if [[ "${STATUS_DRY_RUN:-false}" == "true" ]]; then echo dry-run/bundles; else echo bundles; fi; }
 
-# reads the global file of a bundle into $1; returns 0 read, 3 missing, 1 unreadable
+# reads a status file of a bundle (global file, record) into $1; returns 0 read, 3 missing, 1 unreadable
 read_global() {
   local out=$1 key=$2
   [[ "${S3_AVAILABLE:-false}" == "true" ]] || return 1
@@ -296,8 +312,9 @@ pre_tag_failure_allowed() {
 #   MAJOR, COMPONENTS_FILE, PREVIOUS_STABLE_BUNDLE_TAG_SHA, DISPATCH_CONTENT, DRY_RUN, GITHUB_REPOSITORY,
 #   REMOTE_TOKEN (PAT, reads the 3 repositories), GH_TOKEN (runs of this repository), BUCKET, S3_AVAILABLE,
 #   ABANDON_PREVIOUS_BUNDLE (opener only: open N+1 although bundle N has components without state),
-#   BUNDLE_REPOSITORIES (opener only: repositories taking part in the bundle, default the whole chain)
-# out: tag, iteration, role, bundle_repos, bundle_path, upstream, stop_after_branch,
+#   BUNDLE_REPOSITORIES (opener only: repositories taking part in the bundle, default the whole chain),
+#   REPLACE_UNRECORDED_TAG (re-create the tag of the latest bundle here, while its job 2 recorded nothing)
+# out: tag, iteration, role, bundle_repos, bundle_path, upstream, stop_after_branch, replace_tag,
 #      abandoned_bundle, abandoned_components, abandoned_repos (only when a bundle is abandoned)
 # shellcheck disable=SC2153 # inputs come from the environment
 validate() {
@@ -384,36 +401,50 @@ validate() {
     n=$(bundle_iterations "$r" "$prefix" | tail -n 1)
     [[ -n "$n" ]] && (( n > latest )) && latest=$n
   done
-  local role iteration root global abandon=${ABANDON_PREVIOUS_BUNDLE:-false}
+  local role iteration root global abandon=${ABANDON_PREVIOUS_BUNDLE:-false} replace=${REPLACE_UNRECORDED_TAG:-false}
   local abandoned_bundle="" abandoned_components="" abandoned_repos="" finding
   root=$(status_root)
   global="$RUNNER_TEMP/global-build-status.json"
+  if [[ "$replace" == "true" ]]; then
+    (( latest > 0 )) || fail "replace_unrecorded_tag: no bundle of $number yet, nothing to replace (a wrong release_number is not replaced: its bundle is superseded by the right one)"
+  fi
   if (( ${#upstream[@]} == 0 )); then
     role=opener
+    # previous bundle: N, or N-1 when this run opens N again (replace_unrecorded_tag): its checks apply again
+    local prev=$latest
     iteration=$(( latest + 1 ))
-    if (( latest > 0 )); then
+    if [[ "$replace" == "true" ]]; then
+      prev=$(( latest - 1 ))
+      iteration=$latest
+    fi
+    if (( prev > 0 )); then
       # the previous bundle must be finished: every expected component has a state
       local rc=0
-      read_global "$global" "$root/$scope/$major/$type/$number/$latest/global-build-status.json" || rc=$?
+      read_global "$global" "$root/$scope/$major/$type/$number/$prev/global-build-status.json" || rc=$?
       if (( rc == 0 )); then
         # a repository tagged in it without a record yet is still starting: its plan is not known
         local pending unrecorded=""
         for r in "${CHAIN[@]}"; do
-          grep -Fqx "$latest" <<< "$(bundle_iterations "$r" "$prefix")" || continue
+          grep -Fqx "$prev" <<< "$(bundle_iterations "$r" "$prefix")" || continue
           [[ "$(jq --arg r "$r" '(.repos // {}) | has($r)' "$global")" == "true" ]] || unrecorded+=" $r"
         done
         pending=$(jq -r '([.repos[]?.expected[]?] | unique) - (.components | keys) | join(" ")' "$global")
+        # tagged without a record in a closed bundle: a late join, its job 2 is or will be refused
+        if [[ -n "$unrecorded" ]] && jq -e "$BUNDLE_CLOSED_JQ" "$global" > /dev/null; then
+          echo "::warning::Bundle $prefix-$prev was complete; tagged without a record in:$unrecorded (a late join, refused by its job 2): not waited for"
+          unrecorded=""
+        fi
         if [[ -n "$unrecorded" ]]; then
-          finding="Bundle $prefix-$latest is tagged but not recorded yet in:$unrecorded."
+          finding="Bundle $prefix-$prev is tagged but not recorded yet in:$unrecorded."
           if [[ "$abandon" == "true" ]]; then
             echo "::warning::$finding Abandoned (abandon_previous_bundle): $prefix-$iteration opens without it"
             abandoned_repos=${unrecorded# }
           else
-            errors+=("$finding Wait for their release-trigger-builds, or re-run its failed jobs; if that run can't be re-run any more, ask the delivery team to delete the tag $prefix-$latest there. Last resort, once re-running failed: dispatch again with abandon_previous_bundle ticked")
+            errors+=("$finding Wait for their release-trigger-builds, or re-run its failed jobs; if that run recorded nothing because of wrong inputs, dispatch it again there with replace_unrecorded_tag. Last resort, once re-running failed: dispatch again with abandon_previous_bundle ticked")
           fi
         fi
         if [[ -n "$pending" ]]; then
-          finding="Bundle $prefix-$latest is still building, no state yet for: $pending."
+          finding="Bundle $prefix-$prev is still building, no state yet for: $pending."
           if [[ "$abandon" == "true" ]]; then
             echo "::warning::$finding Abandoned (abandon_previous_bundle): $prefix-$iteration opens without them"
             abandoned_components=$pending
@@ -422,11 +453,11 @@ validate() {
           fi
         fi
         if [[ -n "$abandoned_repos$abandoned_components" ]]; then
-          abandoned_bundle="$prefix-$latest"
+          abandoned_bundle="$prefix-$prev"
           # a run of N already past get-environment would still deliver over N+1: none may be in progress
           local busy="" runs_n
           for r in "${CHAIN[@]}"; do
-            grep -Fqx "$latest" <<< "$(bundle_iterations "$r" "$prefix")" || continue
+            grep -Fqx "$prev" <<< "$(bundle_iterations "$r" "$prefix")" || continue
             if ! runs_n=$(GH_TOKEN=$REMOTE_TOKEN gh run list -R "${GITHUB_REPOSITORY%%/*}/$r" --branch "$abandoned_bundle" \
                             --limit 100 --json status,workflowName); then
               soft_fail "Cannot list the runs of $abandoned_bundle in $r"
@@ -437,13 +468,13 @@ validate() {
           done
           [[ -z "$busy" ]] || errors+=("Bundle $abandoned_bundle still has runs in progress:$busy. Cancel them first, then dispatch again with abandon_previous_bundle ticked")
         elif [[ "$abandon" == "true" ]]; then
-          echo "::warning::abandon_previous_bundle is ticked but bundle $prefix-$latest is finished: nothing to abandon"
+          echo "::warning::abandon_previous_bundle is ticked but bundle $prefix-$prev is finished: nothing to abandon"
         fi
       elif (( rc == 3 )); then
-        echo "::warning::Bundle $prefix-$latest has no status file: nothing to wait for"
-        [[ "$abandon" != "true" ]] || echo "::warning::abandon_previous_bundle is ticked but bundle $prefix-$latest has no status file: nothing to abandon"
+        echo "::warning::Bundle $prefix-$prev has no status file: nothing to wait for"
+        [[ "$abandon" != "true" ]] || echo "::warning::abandon_previous_bundle is ticked but bundle $prefix-$prev has no status file: nothing to abandon"
       else
-        soft_fail "Cannot read the status of bundle $prefix-$latest (bucket unreachable?)"
+        soft_fail "Cannot read the status of bundle $prefix-$prev (bucket unreachable?)"
       fi
     fi
   else
@@ -455,14 +486,18 @@ validate() {
       grep -Fqx "$latest" <<< "$(bundle_iterations "$r" "$prefix")" \
         || errors+=("$r has $BRANCH but is not tagged in $prefix-$latest: dispatch $r first")
     done
-    if grep -Fqx "$latest" <<< "$(bundle_iterations "$repo" "$prefix")"; then
-      errors+=("$prefix-$latest is already started here: to rebuild, start bundle $((latest + 1)) from ${upstream[0]}")
+    if [[ "$replace" != "true" ]] && grep -Fqx "$latest" <<< "$(bundle_iterations "$repo" "$prefix")"; then
+      errors+=("$prefix-$latest is already started here: to rebuild, start bundle $((latest + 1)) from ${upstream[0]}. If its release-trigger-builds run recorded nothing (wrong inputs, job 2 cancelled) and $BRANCH has not moved since, dispatch again with replace_unrecorded_tag")
     fi
     # chain guard: every component expected by the earlier repositories delivered successfully
     if (( ${#errors[@]} == 0 )); then
       local rc=0
       read_global "$global" "$root/$scope/$major/$type/$number/$latest/global-build-status.json" || rc=$?
       if (( rc == 0 )); then
+        # a bundle complete once is closed: what it holds never changes after its first complete (MON-219380)
+        if jq -e "$BUNDLE_CLOSED_JQ" "$global" > /dev/null; then
+          errors+=("Bundle $prefix-$latest was complete: it takes no new repository. To add $repo, start bundle $((latest + 1)) from ${upstream[0]} with $repo in bundle_repositories (or create $BRANCH in $repo first)")
+        fi
         for r in "${upstream[@]}"; do
           if [[ "$(jq --arg r "$r" '.repos | has($r)' "$global")" != "true" ]]; then
             errors+=("$r has no record in bundle $prefix-$latest: re-run the failed jobs of its release-trigger-builds")
@@ -482,6 +517,71 @@ validate() {
     fi
   fi
   tag="$prefix-$iteration"
+
+  # replace_unrecorded_tag: only while nothing used the tag here (no record, so nothing dispatched on it)
+  # and only on the same commit; after that, bundle N+1 from the opener
+  if [[ "$replace" == "true" ]]; then
+    local opener_repo=${upstream[0]:-$repo} tagged_sha rc_record=0
+    if ! grep -Fqx "$latest" <<< "$(bundle_iterations "$repo" "$prefix")"; then
+      errors+=("replace_unrecorded_tag: $repo has no tag $tag, nothing to replace. To join a newer bundle, dispatch without it")
+    else
+      for (( i = 0; i < ${#CHAIN[@]}; i++ )); do
+        (( i != self_index )) || continue
+        grep -Fqx "$latest" <<< "$(bundle_iterations "${CHAIN[$i]}" "$prefix")" || continue
+        if (( i > self_index )); then
+          errors+=("replace_unrecorded_tag: ${CHAIN[$i]} already joined $tag after $repo: start bundle $((latest + 1)) from $opener_repo")
+        elif [[ "$role" == "opener" ]]; then
+          # an earlier repository lost its branch since it opened N: N is not this repository's to open again
+          errors+=("replace_unrecorded_tag: ${CHAIN[$i]} opened $tag and has no $BRANCH any more, $repo can't open it again: start bundle $((latest + 1)) from $repo")
+        fi
+      done
+      # a run on the tag (started by hand, or by a tag made by hand) used it without any record
+      local tag_runs
+      if ! tag_runs=$(gh run list -R "$GITHUB_REPOSITORY" --branch "$tag" --limit 100 --json workflowName \
+                        --jq '[.[].workflowName] | unique | join(", ")'); then
+        soft_fail "Cannot list the runs on $tag in $repo"
+      elif [[ -n "$tag_runs" ]]; then
+        errors+=("replace_unrecorded_tag: $tag already has runs in $repo ($tag_runs): start bundle $((latest + 1)) from $opener_repo")
+      fi
+      read_global "$RUNNER_TEMP/replaced-record.json" "$root/$scope/$major/$type/$number/$latest/repos/$repo.json" || rc_record=$?
+      if (( rc_record == 0 )); then
+        errors+=("replace_unrecorded_tag: $tag is already recorded for $repo ($(jq -r '.run_url // "unknown run" | tostring | gsub("[^A-Za-z0-9:/._-]"; "")' "$RUNNER_TEMP/replaced-record.json")): its builds may have started, start bundle $((latest + 1)) from $opener_repo")
+      elif (( rc_record != 3 )); then
+        soft_fail "Cannot read the record of $repo in $tag (bucket unreachable?)"
+      fi
+      # the global section can be written before repos/<repo>.json: both count as a record
+      rc_record=0
+      read_global "$RUNNER_TEMP/replaced-global.json" "$root/$scope/$major/$type/$number/$latest/global-build-status.json" || rc_record=$?
+      if (( rc_record == 0 )); then
+        jq -e --arg r "$repo" '(.repos // {}) | has($r)' "$RUNNER_TEMP/replaced-global.json" > /dev/null || rc_record=$?
+        if (( rc_record == 0 )); then
+          errors+=("replace_unrecorded_tag: $tag is already recorded for $repo in the bundle status: its builds may have started, start bundle $((latest + 1)) from $opener_repo")
+        elif (( rc_record != 1 )); then
+          soft_fail "Cannot read the status of $tag (not a valid status file)"
+        fi
+      elif (( rc_record != 3 )); then
+        soft_fail "Cannot read the status of $tag (bucket unreachable?)"
+      fi
+      tagged_sha=$(remote_git ls-remote "$(remote_url "$repo")" "refs/tags/$tag" "refs/tags/$tag^{}" \
+                     | awk -v t="refs/tags/$tag" '$2 == t { p = $1 } $2 == t "^{}" { c = $1 } END { print (c != "" ? c : p) }') \
+        || tagged_sha=""
+      if [[ -z "$tagged_sha" ]]; then
+        soft_fail "Cannot read the commit of $tag in $repo"
+      elif [[ "$tagged_sha" != "$HEAD_SHA" ]]; then
+        errors+=("replace_unrecorded_tag: $tag is on $tagged_sha, $BRANCH is now at $HEAD_SHA: a replaced tag stays on its commit, start bundle $((latest + 1)) from $opener_repo")
+      fi
+      # the branch may have moved since this run read it: the replacement would build a commit already left behind
+      local head_now rc_head=0
+      head_now=$(remote_git ls-remote "$(remote_url "$repo")" "refs/heads/$BRANCH" | cut -f1) || rc_head=$?
+      if (( rc_head != 0 )); then
+        soft_fail "Cannot read the head of $BRANCH in $repo"
+      elif [[ -z "$head_now" ]]; then
+        errors+=("replace_unrecorded_tag: $BRANCH no longer exists in $repo: start bundle $((latest + 1)) from $opener_repo")
+      elif [[ "$head_now" != "$HEAD_SHA" ]]; then
+        errors+=("replace_unrecorded_tag: $BRANCH moved to $head_now since this run started: a replaced tag stays on its commit, start bundle $((latest + 1)) from $opener_repo")
+      fi
+    fi
+  fi
 
   # workflows committing to the branch must be done before it is tagged
   local stop_after_branch=false wf runs conclusion allowed failed_steps rc_steps
@@ -606,6 +706,7 @@ validate() {
     echo "| release number | $number |"
     echo "| dry run | $DRY_RUN |"
     [[ "$stop_after_branch" == "true" ]] && echo "| note | the branch is created first; re-run once ${pre_tag[*]} is done |"
+    [[ "$replace" == "true" ]] && echo "| replaces | $tag (not recorded, no run on it, same commit): a new tag object on the same commit |"
     [[ -n "$abandoned_bundle" ]] && echo "| abandoned | $abandoned_bundle (no state: ${abandoned_components:-none}; not recorded: ${abandoned_repos:-none}) |"
     echo ""
     echo "| component | workflow | action |"
@@ -620,6 +721,7 @@ validate() {
   out bundle_path "bundles/$scope/$major/$type/$number/$iteration"
   out upstream "$upstream_list"
   out stop_after_branch "$stop_after_branch"
+  out replace_tag "$replace"
   if [[ -n "$abandoned_bundle" ]]; then
     out abandoned_bundle "$abandoned_bundle"
     out abandoned_components "$abandoned_components"
@@ -627,10 +729,13 @@ validate() {
   fi
 }
 
-# in: BRANCH, BRANCH_EXISTS, BRANCH_BASE, HEAD_SHA, TAG, STOP_AFTER_BRANCH, DRY_RUN, GITHUB_REPOSITORY, BRANCH_TOKEN
-# out: tagged (true|false), stopped (true|false)
+# in: BRANCH, BRANCH_EXISTS, BRANCH_BASE, HEAD_SHA, TAG, STOP_AFTER_BRANCH, DRY_RUN, GITHUB_REPOSITORY, BRANCH_TOKEN,
+#   REPLACE_TAG (validate checked the tag is unrecorded, unused and on HEAD_SHA)
+# out: tagged (true|false), stopped (true|false), tag_object (the annotated tag object this run created)
 # shellcheck disable=SC2153 # inputs come from the environment
 tag() {
+  # the run in the message: each run creates its own tag object, record() compares it (TAG_OBJECT)
+  local message="$TAG"$'\n\n'"release-trigger-builds run ${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/${GITHUB_RUN_ID:-0}"
   if [[ "$BRANCH_EXISTS" != "true" ]]; then
     create_branch "$BRANCH" "$BRANCH_BASE" "$HEAD_SHA"
     if [[ "$STOP_AFTER_BRANCH" == "true" ]]; then
@@ -640,21 +745,41 @@ tag() {
       return 0
     fi
   fi
+  local object ref
+  if [[ "${REPLACE_TAG:-false}" == "true" ]]; then
+    if [[ "$DRY_RUN" == "true" ]]; then
+      echo "[dry-run] would replace the tag $TAG by a new annotated tag at $HEAD_SHA (replace_unrecorded_tag)"
+      out tagged false
+      out stopped false
+      return 0
+    fi
+    # one ref update: the tag is never missing, a failure leaves the old one in place
+    object=$(GH_TOKEN=$BRANCH_TOKEN gh api -X POST "repos/$GITHUB_REPOSITORY/git/tags" \
+      -f tag="$TAG" -f message="$message" -f object="$HEAD_SHA" -f type=commit --jq .sha) \
+      || fail "Cannot create the tag object $TAG: the old tag is unchanged, dispatch again"
+    GH_TOKEN=$BRANCH_TOKEN gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$object" -F force=true > /dev/null \
+      || fail "Cannot move refs/tags/$TAG to the new tag object: the old tag is unchanged, dispatch again"
+    echo "Replaced $TAG at $HEAD_SHA (replace_unrecorded_tag)"
+    out tag_object "$object"
+    out tagged true
+    out stopped false
+    return 0
+  fi
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "[dry-run] would create the annotated tag $TAG at $HEAD_SHA"
     out tagged false
     out stopped false
     return 0
   fi
-  local object ref
   object=$(GH_TOKEN=$BRANCH_TOKEN gh api -X POST "repos/$GITHUB_REPOSITORY/git/tags" \
-    -f tag="$TAG" -f message="$TAG" -f object="$HEAD_SHA" -f type=commit --jq .sha) \
+    -f tag="$TAG" -f message="$message" -f object="$HEAD_SHA" -f type=commit --jq .sha) \
     || fail "Cannot create the tag object $TAG"
   ref=$(GH_TOKEN=$BRANCH_TOKEN gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
     -f ref="refs/tags/$TAG" -f sha="$object" --jq .ref) \
     || fail "Cannot create refs/tags/$TAG (does it already exist?)"
   [[ "$ref" == "refs/tags/$TAG" ]] || fail "Unexpected ref $ref for $TAG"
   echo "Tagged $TAG at $HEAD_SHA"
+  out tag_object "$object"
   out tagged true
   out stopped false
 }
@@ -691,6 +816,7 @@ build_manifest() {
      + [.full_extras[]? | {key: extra_key, workflow,
         bundle_component: (.bundle_component // null), scopes: ["cloud", "onprem"],
         selected: ($content == "FULL"
+                   or ($mode == "testing" and $content == "REGULAR" and (.regular // false))
                    or ($mode == "testing" and $content == "CHANGED_ONLY" and (extra_key | IN($changed[]))))}])
     | map(. as $c
         | (($mode == "legacy") or any($c.scopes[]; . == $scope)) as $in_scope
@@ -786,6 +912,33 @@ record() {
   # shellcheck source=../../actions/release-bundle-status/bundle-s3.sh
   source "$SCRIPT_DIR/../../actions/release-bundle-status/bundle-s3.sh"
   bundle_s3_check_aws
+  # a bundle complete once is closed (MON-219380): checked again here, it may have turned complete since
+  # job 1; bundle_s3_update_global refuses it too, for a bundle turning complete during this record
+  local rc_global=0
+  bundle_s3_get_global "$prefix/global-build-status.json" "$work/global.json" || rc_global=$?
+  if (( rc_global == 0 )); then
+    if jq -e --arg r "$repo" "($BUNDLE_CLOSED_JQ) and ((.repos // {}) | has(\$r) | not)" "$work/global.json" > /dev/null; then
+      fail "Bundle $TAG was complete before $repo recorded in it: it takes no new repository. Nothing recorded nor dispatched; to add $repo, start the next bundle from the first repository of the chain having $BRANCH, with $repo in bundle_repositories"
+    fi
+  elif (( rc_global != 3 )); then
+    fail "Cannot read s3://$BUCKET/$prefix/global-build-status.json"
+  fi
+  # the tag replaced by a later run (replace_unrecorded_tag): this run's plan is not the bundle's any more
+  [[ -n "${TAG_OBJECT:-}" ]] || fail "No tag object from job 1: nothing recorded nor dispatched"
+  local current attempt
+  # a ref just moved can read old for a few seconds
+  for attempt in 1 2 3; do
+    current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha) || fail "Cannot read refs/tags/$TAG"
+    [[ "$current" != "$TAG_OBJECT" && "$attempt" -lt 3 ]] || break
+    sleep "${TAG_READ_RETRY_DELAY:-5}"
+  done
+  [[ "$current" == "$TAG_OBJECT" ]] \
+    || fail "$TAG was replaced by a later run (tag object $current, this run created $TAG_OBJECT): nothing recorded nor dispatched by this run. If this run made the replacement, re-run its failed jobs"
+  # the global section first: it admits $repo (or refuses it, a bundle turned complete), nothing else is
+  # written before; a re-run of this job overwrites its own section
+  local status
+  status=$(bundle_s3_update_global "$prefix/global-build-status.json" "$TAG" repos "$repo" "$work/section.json") \
+    || fail "$repo not recorded in $TAG (see the error above): no repos/$repo.json, no event, nothing dispatched"
   aws s3api put-object --bucket "$BUCKET" --key "$prefix/repos/$repo.json" --body "$work/repo.json" \
     --content-type application/json > /dev/null || fail "Cannot write s3://$BUCKET/$prefix/repos/$repo.json"
   bundle_s3_put_event "$prefix/events/$(date -u +%Y%m%dT%H%M%SZ)_${repo}_trigger_${GITHUB_RUN_ID:-0}-${GITHUB_RUN_ATTEMPT:-1}.json" \
@@ -795,24 +948,186 @@ record() {
       "$work/abandoned.json"
     echo "Recorded $ABANDONED_BUNDLE as abandoned by $repo"
   fi
-  local status
-  status=$(bundle_s3_update_global "$prefix/global-build-status.json" "$TAG" repos "$repo" "$work/section.json")
   echo "Recorded $repo in $TAG (bundle $status)"
   rm -rf "$work"
 }
 
-# number of workflow_dispatch runs of a workflow on a ref (0 or 1), listed up to 3 times; returns 1 if unreadable
+# number of workflow_dispatch runs of a workflow on a ref, at the tagged commit only (a run of a same-named
+# branch is not ours), listed up to 3 times; returns 1 if unreadable
 runs_on_ref() {
   local attempt count
   for (( attempt = 1; attempt <= 3; attempt++ )); do
-    if count=$(gh run list --workflow "$1" --branch "$2" --event workflow_dispatch --limit 1 \
-                 --json databaseId --jq length); then
+    if count=$(gh run list --workflow "$1" --branch "$2" --event workflow_dispatch --limit 100 \
+                 --json databaseId,headSha --jq "[.[] | select(.headSha == \"$HEAD_SHA\")] | length"); then
       echo "$count"
       return 0
     fi
     (( attempt < 3 )) && sleep $(( attempt * ${RETRY_DELAY:-5} ))
   done
   return 1
+}
+
+# latest workflow_dispatch run of a workflow on a ref, at the tagged commit only (a run of a same-named branch
+# is not ours): "id status conclusion attempt" (conclusion "-" while running), nothing when there is none;
+# listed up to 3 times, returns 1 if unreadable
+latest_run_on_ref() {
+  local attempt line
+  for (( attempt = 1; attempt <= 3; attempt++ )); do
+    if line=$(gh run list --workflow "$1" --branch "$2" --event workflow_dispatch --limit 100 \
+                --json databaseId,status,conclusion,attempt,headSha \
+                --jq "[.[] | select(.headSha == \"$HEAD_SHA\")][0] | select(. != null)"' | "\(.databaseId) \(.status) \(if (.conclusion // "") == "" then "-" else .conclusion end) \(.attempt)"'); then
+      echo "$line"
+      return 0
+    fi
+    (( attempt < 3 )) && sleep $(( attempt * ${RETRY_DELAY:-5} ))
+  done
+  return 1
+}
+
+# dispatches one workflow on the tag unless it already has a run there; each dispatch is retried, a fresh tag
+# can take a few seconds to be visible. usage: dispatch_on_tag <workflow> <ref> [gh flags]; returns 1 on failure
+dispatch_on_tag() {
+  local wf=$1 ref=$2 attempt existing
+  shift 2
+  existing=$(runs_on_ref "$wf" "$ref") || existing=""
+  if [[ ! "$existing" =~ ^[0-9]+$ ]]; then
+    echo "::error::Cannot list the runs of $wf on $ref: not dispatched, to never start it twice"
+    return 1
+  fi
+  if [[ "$existing" != "0" ]]; then
+    echo "$wf already has a run on $ref, not dispatched again"
+    return 0
+  fi
+  for (( attempt = 1; attempt <= 3; attempt++ )); do
+    # a dispatch reported as failed may still have started the run: look before sending it again
+    if (( attempt > 1 )); then
+      existing=$(runs_on_ref "$wf" "$ref") || existing=""
+      if [[ ! "$existing" =~ ^[0-9]+$ ]]; then
+        echo "::error::Cannot list the runs of $wf on $ref: not dispatched again, to never start it twice"
+        return 1
+      fi
+      if [[ "$existing" != "0" ]]; then
+        echo "$wf has a run on $ref after a failed dispatch, not dispatched again"
+        return 0
+      fi
+    fi
+    echo "Dispatching $wf on $ref${*:+ $*}"
+    if gh workflow run "$wf" --ref "$ref" "$@"; then return 0; fi
+    (( attempt < 3 )) && sleep $(( attempt * ${RETRY_DELAY:-5} ))
+  done
+  return 1
+}
+
+# the selected workflows grouped by stage, one line per group, in order: "-" first for the workflows the
+# mapping puts in no stage (no order, not waited for), then one line per stage that has selected workflows
+# usage: stage_plan <workflow>...
+stage_plan() {
+  local selected
+  selected=$(printf '%s\n' "$@" | jq -R . | jq -s -c .)
+  jq -r --argjson sel "$selected" '
+    ([.stages[]?[]]) as $staged
+    | (($sel - $staged) | if length > 0 then "- " + join(" ") else empty end),
+      (.stages[]? | [.[] | select(IN($sel[]))] | select(length > 0) | "+ " + join(" "))
+  ' "$COMPONENTS_FILE"
+}
+
+# dispatches the workflows of one stage and waits until each of their runs succeeded. The state comes from
+# GitHub, so a re-run of job 2 goes on where it stopped: succeeded = skipped, running = waited for, never
+# run = dispatched, failed = failed jobs re-run until STAGE_MAX_ATTEMPTS attempts. A cancelled run is a
+# human decision: never re-run here. Returns 1 when a run did not succeed, 2 when the wait is over.
+# usage: run_stage <number> <ref> <workflow>...
+# in: takes_labels (workflows taking the labels input), STAGE_DEADLINE (in $SECONDS)
+run_stage() {
+  local number=$1 ref=$2 wf run id status conclusion attempt try
+  shift 2
+  local -a pending=("$@") left failed=() refused=() args
+  if (( number > 1 && SECONDS >= STAGE_DEADLINE )); then
+    echo "::error::Stage $number is not dispatched: the build sequence is still running after $STAGE_WAIT_MINUTES minutes. Re-run this job (\"Re-run failed jobs\") to go on"
+    return 2
+  fi
+  for wf in "${pending[@]}"; do
+    args=()
+    [[ -n "${takes_labels[$wf]:-}" ]] && args=(-f "labels=$LABELS_VALUE")
+    dispatch_on_tag "$wf" "$ref" "${args[@]}" || { refused+=("$wf"); continue; }
+    # the dispatch returns no run id: wait for the run to be listed
+    run=""
+    for (( try = 1; try <= 24; try++ )); do
+      run=$(latest_run_on_ref "$wf" "$ref") || run=""
+      [[ -n "$run" ]] && break
+      sleep "${RETRY_DELAY:-5}"
+    done
+    [[ -n "$run" ]] || failed+=("$wf (no run listed on $ref after the dispatch)")
+  done
+  if (( ${#refused[@]} > 0 )); then
+    echo "::error::Dispatch failed for: ${refused[*]}"
+  fi
+  if (( ${#failed[@]} > 0 )); then
+    echo "::error::Stage $number: ${failed[*]}"
+  fi
+  (( ${#refused[@]} + ${#failed[@]} == 0 )) || return 1
+
+  declare -A seen=() rerun_at=() rerun_polls=() unread=()
+  while :; do
+    left=()
+    for wf in "${pending[@]}"; do
+      if ! run=$(latest_run_on_ref "$wf" "$ref") || [[ -z "$run" ]]; then
+        # a run that stays unlisted is not waited for until the deadline
+        unread[$wf]=$(( ${unread[$wf]:-0} + 1 ))
+        if (( unread[$wf] >= STAGE_MISSING_POLLS )); then
+          failed+=("$wf (its run on $ref could not be read $STAGE_MISSING_POLLS times in a row)")
+        else
+          echo "::warning::Cannot read the run of $wf on $ref, trying again"
+          left+=("$wf")
+        fi
+        continue
+      fi
+      unread[$wf]=0
+      read -r id status conclusion attempt <<< "$run"
+      if [[ "$status $conclusion $attempt" != "${seen[$wf]:-}" ]]; then
+        echo "$(date -u +%H:%M) stage $number: $wf $status$([[ "$conclusion" == "-" ]] || echo " $conclusion") (attempt $attempt) ${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/$id"
+        seen[$wf]="$status $conclusion $attempt"
+      fi
+      if [[ "$status" != "completed" ]]; then
+        left+=("$wf")
+      elif [[ "$conclusion" == "success" ]]; then
+        :
+      elif [[ "$conclusion" == "cancelled" ]]; then
+        failed+=("$wf (cancelled, run $id)")
+      elif [[ "${rerun_at[$wf]:-}" == "$attempt" ]]; then
+        # the re-run just asked is not visible yet: the run still shows its previous attempt
+        rerun_polls[$wf]=$(( ${rerun_polls[$wf]:-0} + 1 ))
+        if (( rerun_polls[$wf] > 5 )); then
+          failed+=("$wf ($conclusion, its re-run never started, run $id)")
+        else
+          left+=("$wf")
+        fi
+      elif (( attempt < STAGE_MAX_ATTEMPTS )); then
+        echo "Stage $number: $wf ended in $conclusion, re-running its failed jobs (attempt $((attempt + 1))/$STAGE_MAX_ATTEMPTS)"
+        if gh run rerun "$id" --failed; then
+          rerun_at[$wf]=$attempt
+          rerun_polls[$wf]=0
+          left+=("$wf")
+        else
+          failed+=("$wf ($conclusion, re-run refused, run $id)")
+        fi
+      else
+        failed+=("$wf ($conclusion after $attempt attempts, run $id)")
+      fi
+    done
+    # a workflow out of the loop is not looked at again
+    pending=("${left[@]}")
+    (( ${#pending[@]} == 0 )) && break
+    if (( SECONDS >= STAGE_DEADLINE )); then
+      echo "::error::Stage $number: the build sequence is still running after $STAGE_WAIT_MINUTES minutes: ${pending[*]}. Re-run this job (\"Re-run failed jobs\") to keep waiting"
+      return 2
+    fi
+    sleep "$STAGE_POLL_SECONDS"
+  done
+  if (( ${#failed[@]} > 0 )); then
+    echo "::error::Stage $number did not succeed: ${failed[*]}. The next stages are not dispatched. Fix or re-run these runs, then re-run this job (\"Re-run failed jobs\"): it goes on from this stage"
+    return 1
+  fi
+  echo "Stage $number done: $*"
 }
 
 # in: MODE (legacy|testing), DISPATCH_CONTENT, BRANCH, HEAD_SHA, COMPONENTS_FILE, CHANGED_FILE, DRY_RUN, GH_TOKEN
@@ -867,6 +1182,33 @@ dispatch() {
     exit 1
   fi
 
+  # build order: only in testing-tag mode, when the mapping of the tagged commit has stages
+  local staged=false line number
+  local -a plan=()
+  if [[ "$mode" == "testing" ]] && jq -e '(.stages // []) | length > 0' "$COMPONENTS_FILE" > /dev/null; then
+    staged=true
+    local plan_lines
+    if ! plan_lines=$(stage_plan "${workflows[@]}") || [[ -z "$plan_lines" ]]; then
+      echo "::error::Cannot compute the build order from the stages of the mapping"
+      exit 1
+    fi
+    mapfile -t plan <<< "$plan_lines"
+    {
+      echo ""
+      echo "Build order (a stage starts once every run of the previous one succeeded):"
+      echo ""
+      number=0
+      for line in "${plan[@]}"; do
+        if [[ "$line" == "- "* ]]; then
+          echo "- no stage, dispatched first and not waited for: ${line#- }"
+        else
+          number=$(( number + 1 ))
+          echo "- stage $number: ${line#+ }"
+        fi
+      done
+    } | summary
+  fi
+
   local -a args
   if [[ "$DRY_RUN" == "true" ]]; then
     for wf in "${workflows[@]}"; do
@@ -874,6 +1216,47 @@ dispatch() {
       [[ "$mode" == "testing" && -n "${takes_labels[$wf]:-}" ]] && args=(-f "labels=$LABELS_VALUE")
       echo "[dry-run] gh workflow run $wf --ref $ref${args[*]:+ ${args[*]}}"
     done
+    if [[ "$staged" == "true" ]]; then
+      number=0
+      for line in "${plan[@]}"; do
+        if [[ "$line" == "- "* ]]; then
+          echo "[dry-run] no stage (dispatched first, not waited for): ${line#- }"
+        else
+          number=$(( number + 1 ))
+          echo "[dry-run] stage $number (a stage starts once the previous one succeeded): ${line#+ }"
+        fi
+      done
+    fi
+    return 0
+  fi
+
+  # staged dispatch: the workflows of a stage start together, the next stage starts once each succeeded
+  if [[ "$staged" == "true" ]]; then
+    local -a members
+    local unstaged_failed=()
+    # one deadline for the whole sequence, below the timeout of the job
+    STAGE_DEADLINE=$(( SECONDS + STAGE_WAIT_MINUTES * 60 ))
+    number=0
+    for line in "${plan[@]}"; do
+      read -r -a members <<< "${line:2}"
+      if [[ "$line" == "- "* ]]; then
+        echo "No stage (dispatched first, not waited for): ${members[*]}"
+        for wf in "${members[@]}"; do
+          args=()
+          [[ -n "${takes_labels[$wf]:-}" ]] && args=(-f "labels=$LABELS_VALUE")
+          dispatch_on_tag "$wf" "$ref" "${args[@]}" || unstaged_failed+=("$wf")
+        done
+        if (( ${#unstaged_failed[@]} > 0 )); then
+          echo "::error::Dispatch failed for: ${unstaged_failed[*]}"
+          exit 1
+        fi
+      else
+        number=$(( number + 1 ))
+        echo "Stage $number: ${members[*]}"
+        run_stage "$number" "$ref" "${members[@]}" || exit 1
+      fi
+    done
+    echo "Runs: ${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions?query=branch%3A$ref"
     return 0
   fi
 

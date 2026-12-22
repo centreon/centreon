@@ -52,7 +52,7 @@ parameters:
               - { type: classNameRegex, value: '#^Security\\#' }
               - { type: classNameRegex, value: '#^Utility\\#' }
 
-        - name: TypeAliases # needed because deptrac does not parse phpstan type aliases
+        - name: TypeAliases # deptrac reads @phpstan-type names as classes: suffix every alias with TypeAlias
           collectors:
               - { type: classNameRegex, value: '#TypeAlias$#' }
 
