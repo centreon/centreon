@@ -38,6 +38,7 @@ final class MarkedClassesAreOnlyInvokableRuleTest extends RuleTestCase
             ['The class FixtureApp\Invokable\HandlerWithoutInvoke must have "__invoke" method', 30],
             ['The class FixtureApp\Invokable\HandlerWithExtraMethod has public methods other than "__construct" and "__invoke"', 38],
             ['The class FixtureApp\Invokable\TraitResetHandler has public methods other than "__construct" and "__invoke"', 78],
+            ['The class FixtureApp\Invokable\KelvinSignInvokedHandler has public methods other than "__construct" and "__invoke"', 101],
         ]);
     }
 

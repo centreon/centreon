@@ -98,6 +98,18 @@ final class UpperCaseInvokedHandler
     }
 }
 
+#[AsHandler]
+final class KelvinSignInvokedHandler
+{
+    public function __invoke(): void
+    {
+    }
+
+    public function __invoKe(): void
+    {
+    }
+}
+
 final class UnmarkedService
 {
     public function run(): void
