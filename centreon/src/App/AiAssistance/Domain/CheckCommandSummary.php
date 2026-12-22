@@ -127,7 +127,8 @@ final class CheckCommandSummary
         $current = '';
         $inToken = false;
         $quote = null;
-        $length = \strlen($commandLine);
+        // bytes, as the index below: every character that matters here is ASCII
+        $length = mb_strlen($commandLine, '8bit');
 
         for ($index = 0; $index < $length; ++$index) {
             $char = $commandLine[$index];
