@@ -227,6 +227,8 @@ export default () => {
       initialize({ search: '?mode=edit&id=9' });
 
       await waitForRequest('@getServiceTemplate9');
+      // Checked once the page has taken the failure in, not while loading.
+      await screen.findByText('Internal error');
 
       await screen.findByTestId(panelDataTestIds.header);
       expect(
@@ -234,6 +236,35 @@ export default () => {
       ).not.toBeInTheDocument();
       expect(
         screen.queryByTestId(panelDataTestIds.duplicate)
+      ).not.toBeInTheDocument();
+    });
+
+    it('never shows the previous template under the id of one that failed to load', async () => {
+      interceptAPIRequest({
+        alias: 'getServiceTemplate9',
+        method: Method.GET,
+        path: `**${getServiceTemplateEndpoint({ id: 9 })}`,
+        response: { message: 'Internal error' },
+        statusCode: 500
+      });
+      initialize({ search: '?mode=edit&id=1' });
+
+      await waitForRequest('@getServiceTemplate1');
+      await expectHeader('generic-service-custom');
+
+      // Forward to a template whose detail fails, as Back or Forward would.
+      act(() => {
+        window.history.pushState({}, '', '?mode=edit&id=9');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+
+      await waitForRequest('@getServiceTemplate9');
+      await screen.findByText('Internal error');
+
+      const header = await screen.findByTestId(panelDataTestIds.header);
+      expect(header).not.toHaveTextContent('generic-service-custom');
+      expect(
+        screen.queryByTestId(panelDataTestIds.delete)
       ).not.toBeInTheDocument();
     });
 
