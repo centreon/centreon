@@ -25,7 +25,7 @@ flowchart LR
 
 ## Bus middleware
 
-Chain on `command.bus` ([`messenger.yaml`](../../../config.new/packages/messenger.yaml)): `validation → LoggingMiddleware → ThrowResultFailureMiddleware → DoctrineTransactionMiddleware → handler`. `query.bus` has the same chain without the transaction. The transaction is owned by the bus ([ADR-0020](../adr/0020-apip-let-the-command-bus-own-the-transaction.md)); `LoggingMiddleware` sits outside it, so a failure is logged **after** the rollback.
+Chain on `command.bus` ([`messenger.yaml`](../../../config.new/packages/messenger.yaml)): `validation → LoggingMiddleware → ThrowResultFailureMiddleware → DoctrineTransactionMiddleware → handler`. `query.bus` only has `validation → LoggingMiddleware → handler`: no transaction, and a failure carried by a result is not thrown. The transaction is owned by the bus ([ADR-0020](../adr/0020-apip-let-the-command-bus-own-the-transaction.md)); `LoggingMiddleware` sits outside it, so a handler exception is logged **after** the rollback, and a failure carried by a result **after** the commit: its writes are kept.
 
 [`LoggingMiddleware`](../../../src/App/Shared/Infrastructure/Messenger/LoggingMiddleware.php) writes three records on the `app` channel per dispatch:
 

@@ -49,7 +49,7 @@ import {
   lazy,
   type RefObject,
   Suspense,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState
 } from 'react';
@@ -272,7 +272,10 @@ const Filter = (): JSX.Element => {
     }, debounceTimeInMs);
   };
 
-  useEffect(() => {
+  // The three effects below are layout effects so that what they set is rendered
+  // with the keystroke. Set from passive effects, it stays pending after each
+  // commit, and React stops fast typing with "Maximum update depth exceeded".
+  useLayoutEffect(() => {
     setSelectedSuggestionIndex(0);
 
     if (isEmpty(search.charAt(dec(cursorPosition)).trim())) {
@@ -313,11 +316,11 @@ const Filter = (): JSX.Element => {
     setCursorPosition(searchRef?.current?.selectionStart || 0);
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     updateCursorPosition();
   }, [searchRef?.current?.selectionStart]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dynamicCriteriaParameters = getDynamicCriteriaParametersAndValue({
       cursorPosition,
       newSelectableCriterias,
