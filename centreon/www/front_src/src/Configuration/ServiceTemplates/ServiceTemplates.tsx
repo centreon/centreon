@@ -63,10 +63,13 @@ const ServiceTemplates = (): ReactElement => {
     isAdditiveInheritanceEnabled,
     isCloudPlatform
   });
-  const { validationSchema } = useValidationSchema({ isCloudPlatform });
+  const { validationSchema } = useValidationSchema({
+    isAdditiveInheritanceEnabled,
+    isCloudPlatform
+  });
   const defaultValues = useMemo(
-    () => getDefaultValues({ isCloudPlatform }),
-    [isCloudPlatform]
+    () => getDefaultValues({ isAdditiveInheritanceEnabled, isCloudPlatform }),
+    [isAdditiveInheritanceEnabled, isCloudPlatform]
   );
   // The same form without what belongs to one template: name, alias, parent
   // template and macros. Locked templates cannot be selected.
