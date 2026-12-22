@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAtomValue } from 'jotai';
 
 import { configurationAtom } from '../atoms';
+import { conflictStatus } from './conflict';
 
 interface UseUpdateProps {
   updateMutation: (
@@ -28,7 +29,10 @@ const useUpdate = (): UseUpdateProps => {
     baseEndpoint: writeBaseEndpoint,
     getEndpoint,
     // The form reports those on its fields.
-    httpCodesBypassErrorSnackbar: configuration?.api?.fieldErrorStatuses,
+    httpCodesBypassErrorSnackbar: [
+      ...(configuration?.api?.fieldErrorStatuses ?? []),
+      ...(configuration?.api?.conflictField ? [conflictStatus] : [])
+    ],
     method: method || Method.PUT,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['listResources'] });
