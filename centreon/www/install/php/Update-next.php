@@ -308,9 +308,11 @@ $addAiProvidersTopology = function () use ($pearDB, &$errorMessage, $version): v
     LoggerUpgrade::create()->info($version, 'Adding AI Providers topology entry');
 
     $alreadyExists = $pearDB->fetchOne(
-        <<<'SQL'
-            SELECT 1 FROM `topology` WHERE `topology_page` = :topology_page
-            SQL,
+        $pearDB->createQueryBuilder()
+            ->select('1')
+            ->from('topology')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':topology_page'))
+            ->getQuery(),
         QueryParameters::create([
             QueryParameter::int('topology_page', 50116),
         ])
@@ -321,15 +323,30 @@ $addAiProvidersTopology = function () use ($pearDB, &$errorMessage, $version): v
         return;
     }
 
-    $pearDB->executeStatement(
-        <<<'SQL'
-            INSERT INTO `topology`
-                (`topology_name`, `topology_url`, `readonly`, `is_react`, `topology_parent`,
-                 `topology_page`, `topology_order`, `topology_group`)
-            VALUES
-                ('AI Providers', '/administration/parameters/ai-providers', '1', '1', 501,
-                 50116, 110, 1)
-            SQL
+    $pearDB->insert(
+        $pearDB->createQueryBuilder()
+            ->insert('topology')
+            ->values([
+                'topology_name' => ':topology_name',
+                'topology_url' => ':topology_url',
+                '`readonly`' => ':readonly',
+                'is_react' => ':is_react',
+                'topology_parent' => ':topology_parent',
+                'topology_page' => ':topology_page',
+                'topology_order' => ':topology_order',
+                'topology_group' => ':topology_group',
+            ])
+            ->getQuery(),
+        QueryParameters::create([
+            QueryParameter::string('topology_name', 'AI Providers'),
+            QueryParameter::string('topology_url', '/administration/parameters/ai-providers'),
+            QueryParameter::string('readonly', '1'),
+            QueryParameter::string('is_react', '1'),
+            QueryParameter::int('topology_parent', 501),
+            QueryParameter::int('topology_page', 50116),
+            QueryParameter::int('topology_order', 110),
+            QueryParameter::int('topology_group', 1),
+        ])
     );
 
     LoggerUpgrade::create()->info($version, 'AI Providers topology entry added successfully');
