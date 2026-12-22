@@ -1,4 +1,9 @@
-import { getRequestCalls, waitForRequest } from '@test-setup/api';
+import {
+  getRequestCalls,
+  interceptAPIRequest,
+  Method,
+  waitForRequest
+} from '@test-setup/api';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { pick } from 'ramda';
@@ -17,6 +22,7 @@ import {
   labelRequired
 } from '../../ResourceForm/translatedLabels';
 import { labelHost, labelServiceGroups } from '../../Services/translatedLabels';
+import { getServiceTemplateEndpoint } from '../api/endpoints';
 import initialize from './initialize';
 
 const initializeListing = async (
@@ -208,6 +214,27 @@ export default () => {
         expect(await getName()).toHaveValue('OS-Linux-SNMP-cpu-custom')
       );
       await expectReadOnly();
+    });
+
+    it('offers neither delete nor duplicate on a deep link whose detail failed', async () => {
+      interceptAPIRequest({
+        alias: 'getServiceTemplate9',
+        method: Method.GET,
+        path: `**${getServiceTemplateEndpoint({ id: 9 })}`,
+        response: { message: 'Internal error' },
+        statusCode: 500
+      });
+      initialize({ search: '?mode=edit&id=9' });
+
+      await waitForRequest('@getServiceTemplate9');
+
+      await screen.findByTestId(panelDataTestIds.header);
+      expect(
+        screen.queryByTestId(panelDataTestIds.delete)
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId(panelDataTestIds.duplicate)
+      ).not.toBeInTheDocument();
     });
 
     it('shows none of the fields only a service has', async () => {
