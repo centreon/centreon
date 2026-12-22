@@ -80,6 +80,7 @@ const ServiceTemplates = (): ReactElement => {
     isMassChange: true
   });
   const { validationSchema: massChangeValidationSchema } = useValidationSchema({
+    isAdditiveInheritanceEnabled,
     isCloudPlatform,
     isMassChange: true
   });
