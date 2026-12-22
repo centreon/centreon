@@ -116,6 +116,8 @@ collections:
     path: "collections/Monitoring_Timeline"
   - name: "Comment"
     path: "collections/Comment"
+  - name: "Downtime"
+    path: "collections/Downtime"
   - name: "Submit_Result"
     path: "collections/Submit_Result"
   - name: "Search_Parameters"

@@ -1,0 +1,7 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Parameter \#1 \$criteria of class App\\Shared\\Domain\\Exception\\AggregateNotFoundException@anonymous/centreon/tests/php/App/Shared/Infrastructure/ApiPlatform/InvalidReferenceExceptionListenerTest\.php\:110 constructor expects array\<string, mixed\>, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: tests/php/App/Shared/Infrastructure/ApiPlatform/InvalidReferenceExceptionListenerTest.php

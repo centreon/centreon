@@ -30,7 +30,6 @@ use ApiPlatform\State\ProviderInterface;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\AiConfiguration\Domain\Repository\Criteria\AiProviderCriteria;
-use App\AiConfiguration\Domain\Security\AiProviderActionEnum;
 use App\AiConfiguration\Domain\Usage\UsageSummaryProvider;
 use App\AiConfiguration\Infrastructure\AiFeatureAvailability;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderCollectionOutput;
@@ -39,7 +38,6 @@ use App\Shared\Domain\Repository\Paginator;
 use App\Shared\Infrastructure\ApiPlatform\State\FilterAwareProviderTrait;
 use App\Shared\Infrastructure\ApiPlatform\State\PaginationResolver;
 use App\Shared\Infrastructure\ApiPlatform\State\SortAwareProviderTrait;
-use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
@@ -54,14 +52,13 @@ final readonly class ListAiProvidersProvider implements ProviderInterface
         private AiProviderCollectionOutputTransformer $transformer,
         private AiProviderRepository $repository,
         private PaginationResolver $paginationResolver,
-        private Security $security,
         private AiFeatureAvailability $availability,
         private UsageSummaryProvider $usageSummaryProvider,
     ) {
     }
 
     /**
-     * @throws AccessDeniedException when AI features are not available or the user may not read the configurations
+     * @throws AccessDeniedException when AI features are not available
      * @throws BadRequestHttpException when a filter is malformed
      *
      * @return iterable<AiProviderCollectionOutput>
@@ -69,10 +66,6 @@ final readonly class ListAiProvidersProvider implements ProviderInterface
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): iterable
     {
         $this->availability->assertAvailable();
-
-        if (! $this->security->isGranted(AiProviderActionEnum::Read->value)) {
-            throw new AccessDeniedException('You are not allowed to access AI provider configurations');
-        }
 
         /** @var array<string, mixed> $filters */
         $filters = $context['filters'] ?? [];

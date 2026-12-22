@@ -59,15 +59,19 @@ final readonly class DbalAiProviderUsageRepository extends DbalRepository implem
 
     public function sumCostSince(int $providerId, string $currency, int $sinceTimestamp): float
     {
-        $sum = $this->connection->fetchOne(
-            'SELECT COALESCE(SUM(cost), 0) FROM ' . self::TABLE_NAME
-            . ' WHERE ai_provider_id = :provider_id AND currency = :currency AND requested_at >= :since',
-            [
+        $sum = $this->connection->createQueryBuilder()
+            ->select('COALESCE(SUM(cost), 0)')
+            ->from(self::TABLE_NAME)
+            ->where('ai_provider_id = :provider_id')
+            ->andWhere('currency = :currency')
+            ->andWhere('requested_at >= :since')
+            ->setParameters([
                 'provider_id' => $providerId,
                 'currency' => $currency,
                 'since' => $sinceTimestamp,
-            ]
-        );
+            ])
+            ->executeQuery()
+            ->fetchOne();
 
         return is_numeric($sum) ? (float) $sum : 0.0;
     }

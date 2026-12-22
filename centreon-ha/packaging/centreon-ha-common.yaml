@@ -83,6 +83,8 @@ scripts:
 overrides:
   rpm:
     depends:
+      - centreon-perl-libs >= ${MAJOR_VERSION}
+      - centreon-perl-libs < ${NEXT_MAJOR_VERSION}
       - bc
       - perl-common-sense
       - perl-Linux-Inotify2
@@ -93,6 +95,8 @@ overrides:
 
   deb:
     depends:
+      - "centreon-perl-libs (>= ${MAJOR_VERSION}~)"
+      - "centreon-perl-libs (<< ${NEXT_MAJOR_VERSION}~)"
       - bc
       - libcommon-sense-perl
       - liblinux-inotify2-perl
