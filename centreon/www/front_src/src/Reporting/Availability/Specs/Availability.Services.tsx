@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
+  labelBackToHost,
   labelDays,
   labelExportCsv,
   labelHost,
@@ -114,7 +115,9 @@ export default () => {
       expect(screen.getByRole('combobox', { name: labelService })).toHaveValue(
         'Ping'
       );
-      expect(screen.getByRole('link', { name: /web-01$/ })).toHaveAttribute(
+      expect(
+        screen.getByRole('link', { name: labelBackToHost })
+      ).toHaveAttribute(
         'href',
         `/reporting/availability/hosts?host=${hostId}&period=this_week`
       );
@@ -139,7 +142,7 @@ export default () => {
       });
 
       await screen.findByRole('heading', { name: 'web-01 / Ping' });
-      expect(screen.queryByRole('link', { name: /web-01$/ })).toBeNull();
+      expect(screen.queryByRole('link', { name: labelBackToHost })).toBeNull();
     });
   });
 };

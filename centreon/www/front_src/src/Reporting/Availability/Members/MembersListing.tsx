@@ -7,23 +7,22 @@ import { useTranslation } from 'react-i18next';
 import { membersLimitAtom } from '../atoms';
 import { useMembers } from '../hooks/useMembers';
 import { useMembersState } from '../hooks/useMembersState';
-import type {
-  MemberAvailability,
-  PeriodQuery,
-  ResourceType,
-  SortOrder
-} from '../models';
+import { useReportPath } from '../hooks/useReportPath';
+import { useReportSearchParams } from '../hooks/useReportSearchParams';
+import type { MemberAvailability, ResourceType, SortOrder } from '../models';
 import LoadFailure from '../Report/LoadFailure';
 import Section from '../Report/Section';
-import { labelMembersLoadFailed, labelNoMember } from '../translatedLabels';
+import {
+  labelHosts,
+  labelMembersLoadFailed,
+  labelNoMember,
+  labelServices
+} from '../translatedLabels';
 import MembersSearch from './MembersSearch';
 import { useMemberColumns } from './useMemberColumns';
 
 interface Props {
   endpoint: string;
-  getLink: (member: MemberAvailability) => string | null;
-  period: PeriodQuery;
-  title: string;
   type: ResourceType;
   withHost?: boolean;
 }
@@ -32,28 +31,33 @@ interface Props {
 // the user may see.
 const MembersListing = ({
   endpoint,
-  getLink,
-  period,
-  title,
   type,
   withHost = false
 }: Props): ReactElement => {
   const { t } = useTranslation();
+  const { period } = useReportSearchParams();
+  const { getMemberLink } = useReportPath(type);
   const { data, hasFailed, isLoading, refetch } = useMembers({
     endpoint,
     period
   });
   const { change, state } = useMembersState(endpoint);
   const [limit, setLimit] = useAtom(membersLimitAtom);
-  const columns = useMemberColumns({ getLink, type, withHost });
+  const columns = useMemberColumns({
+    getLink: getMemberLink,
+    type,
+    withHost
+  });
 
   if (hasFailed) {
     return <LoadFailure message={labelMembersLoadFailed} retry={refetch} />;
   }
 
   return (
-    <Section actions={<MembersSearch endpoint={endpoint} />} title={title}>
+    <Section title={t(type === 'host' ? labelHosts : labelServices)}>
       <Listing<MemberAvailability>
+        actions={<MembersSearch endpoint={endpoint} />}
+        actionsBarMemoProps={[endpoint]}
         columns={columns}
         // the listing counts pages from 0, the API from 1
         currentPage={state.page - 1}

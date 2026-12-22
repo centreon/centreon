@@ -78,4 +78,6 @@ export const labelMembersLoadFailed = 'The members could not be loaded.';
 export const labelRetry = 'Retry';
 export const labelResourceNotFound =
   'This resource does not exist, or you are not allowed to report on it.';
-export const labelBackToHost = 'Back to the host {{name}}';
+export const labelBackToHost = 'Back to the host';
+export const labelBackToHostGroup = 'Back to the host group';
+export const labelBackToServiceGroup = 'Back to the service group';

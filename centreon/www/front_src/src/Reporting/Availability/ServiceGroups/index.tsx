@@ -1,12 +1,26 @@
 import type { ReactElement } from 'react';
 
-import AllowedReport from '../Report/AllowedReport';
-import ServiceGroupsPage from './ServiceGroupsPage';
+import { serviceGroupsEndpoint } from '../api/endpoints';
+import MembersListing from '../Members/MembersListing';
+import GroupDetails from '../Report/GroupDetails';
+import ResourceReport from '../Report/ResourceReport';
 
-const ServiceGroups = (): ReactElement => (
-  <AllowedReport type="serviceGroup">
-    <ServiceGroupsPage />
-  </AllowedReport>
+// The availability of the average service of a group, and of each of its
+// services.
+const ServiceGroupsPage = (): ReactElement => (
+  <ResourceReport
+    collectionEndpoint={serviceGroupsEndpoint}
+    details={(report) => <GroupDetails {...report} />}
+    type="serviceGroup"
+  >
+    {(_, endpoint) => (
+      <MembersListing
+        endpoint={`${endpoint}/services`}
+        type="service"
+        withHost
+      />
+    )}
+  </ResourceReport>
 );
 
-export default ServiceGroups;
+export default ServiceGroupsPage;

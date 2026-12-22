@@ -24886,8 +24886,16 @@ msgid "This resource does not exist, or you are not allowed to report on it."
 msgstr "Cette ressource n'existe pas, ou vous n'êtes pas autorisé à en voir le rapport."
 
 #: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Back to the host {{name}}"
-msgstr "Retour à l'hôte {{name}}"
+msgid "Back to the host"
+msgstr "Retour à l'hôte"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Back to the host group"
+msgstr "Retour au groupe d'hôtes"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Back to the service group"
+msgstr "Retour au groupe de services"
 
 msgid "Availability of {{name}}"
 msgstr "Disponibilité de {{name}}"

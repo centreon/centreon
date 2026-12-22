@@ -13,13 +13,20 @@ interface MembersStateHandle {
 
 // The page, filter and sort of the members of a report.
 export const useMembersState = (endpoint: string): MembersStateHandle => {
-  const [stored, setStored] = useAtom(membersStateAtom);
-  const state =
-    stored.endpoint === endpoint ? stored.state : defaultMembersState;
+  const [states, setStates] = useAtom(membersStateAtom);
+  const state = states[endpoint] ?? defaultMembersState;
 
   return {
     change: (changes) =>
-      setStored({ endpoint, state: { ...state, ...changes } }),
+      setStates((current) => ({
+        ...current,
+        // not `state`: the listing memoizes its header, whose callbacks may
+        // date from an earlier state
+        [endpoint]: {
+          ...(current[endpoint] ?? defaultMembersState),
+          ...changes
+        }
+      })),
     state
   };
 };

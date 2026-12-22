@@ -1,8 +1,17 @@
 import { waitForRequest } from '@test-setup/api';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { labelHostGroup, labelHosts, labelServices } from '../translatedLabels';
+import {
+  labelBackToHost,
+  labelBackToHostGroup,
+  labelBackToServiceGroup,
+  labelHostGroup,
+  labelHosts,
+  labelLastMonth,
+  labelReportingPeriod,
+  labelServices
+} from '../translatedLabels';
 import initialize from './initialize';
 import { hostGroupId, hostId, serviceGroupId, serviceId } from './utils';
 
@@ -26,7 +35,7 @@ export default () => {
         await within(hosts).findByRole('link', { name: 'web-01' })
       ).toHaveAttribute(
         'href',
-        `/reporting/availability/hosts?host=${hostId}&period=last_7_days`
+        `/reporting/availability/hosts?host=${hostId}&hostGroup=${hostGroupId}&period=last_7_days`
       );
       expect(
         within(hosts).getByLabelText('Availability of web-02')
@@ -72,7 +81,68 @@ export default () => {
         within(services).getByRole('link', { name: 'Ping' })
       ).toHaveAttribute(
         'href',
-        `/reporting/availability/services?host=${hostId}&service=${serviceId}&period=yesterday`
+        `/reporting/availability/services?host=${hostId}&service=${serviceId}&serviceGroup=${serviceGroupId}&period=yesterday`
+      );
+    });
+
+    it('goes down from the host group to a service, then back up over the period picked on the way', async () => {
+      initialize({
+        page: 'hostGroups',
+        query: `?hostGroup=${hostGroupId}&period=last_7_days`
+      });
+      await screen.findByRole('link', { name: 'web-01' });
+      expect(screen.queryByRole('link', { name: /^Back/ })).toBeNull();
+      await userEvent.click(screen.getByLabelText('Next page'));
+      await waitFor(() =>
+        expect(screen.getByLabelText('Previous page')).toBeEnabled()
+      );
+
+      await userEvent.click(
+        await screen.findByRole('link', { name: 'web-01' })
+      );
+      await userEvent.click(await screen.findByRole('link', { name: 'Ping' }));
+      await screen.findByRole('heading', { name: 'web-01 / Ping' });
+      await userEvent.click(
+        screen.getByRole('combobox', { name: labelReportingPeriod })
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: labelLastMonth })
+      );
+
+      await userEvent.click(
+        await screen.findByRole('link', { name: labelBackToHost })
+      );
+      expect(
+        await screen.findByRole('heading', { name: 'web-01' })
+      ).toBeVisible();
+      expect(window.location.search).toBe(
+        `?host=${hostId}&hostGroup=${hostGroupId}&period=last_month`
+      );
+
+      await userEvent.click(
+        screen.getByRole('link', { name: labelBackToHostGroup })
+      );
+      expect(
+        await screen.findByRole('heading', { name: 'hg-web' })
+      ).toBeVisible();
+      expect(window.location.search).toBe(
+        `?hostGroup=${hostGroupId}&period=last_month`
+      );
+      // the listing is found on the page it was left on
+      expect(await screen.findByLabelText('Previous page')).toBeEnabled();
+    });
+
+    it('goes back to the service group a service was opened from', async () => {
+      initialize({
+        page: 'services',
+        query: `?host=${hostId}&service=${serviceId}&serviceGroup=${serviceGroupId}`
+      });
+
+      expect(
+        await screen.findByRole('link', { name: labelBackToServiceGroup })
+      ).toHaveAttribute(
+        'href',
+        `/reporting/availability/service-groups?serviceGroup=${serviceGroupId}&period=yesterday`
       );
     });
 

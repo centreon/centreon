@@ -1,12 +1,35 @@
 import type { ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import AllowedReport from '../Report/AllowedReport';
-import HostsPage from './HostsPage';
+import { hostsEndpoint } from '../api/endpoints';
+import MembersListing from '../Members/MembersListing';
+import ResourceReport from '../Report/ResourceReport';
+import AverageMember from '../Summary/AverageMember';
+import {
+  labelAverageService,
+  labelAverageServiceOf
+} from '../translatedLabels';
 
-const Hosts = (): ReactElement => (
-  <AllowedReport type="host">
-    <HostsPage />
-  </AllowedReport>
-);
+// The availability of a host, and of each of its services.
+const HostsPage = (): ReactElement => {
+  const { t } = useTranslation();
 
-export default Hosts;
+  return (
+    <ResourceReport collectionEndpoint={hostsEndpoint} type="host">
+      {({ services }, endpoint) => (
+        <>
+          {services && (
+            <AverageMember
+              description={t(labelAverageServiceOf, { count: services.count })}
+              members={services}
+              title={t(labelAverageService)}
+            />
+          )}
+          <MembersListing endpoint={`${endpoint}/services`} type="service" />
+        </>
+      )}
+    </ResourceReport>
+  );
+};
+
+export default HostsPage;

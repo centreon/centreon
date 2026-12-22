@@ -1,8 +1,8 @@
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { waitForRequest } from '@test-setup/api';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { getYesterday } from '../Period/yesterday';
 import {
   labelCustomPeriod,
   labelFrom,
@@ -15,6 +15,18 @@ import { hostId } from './utils';
 
 export default () => {
   describe('Period: ', () => {
+    // only the date: the requests and the page keep their timers
+    beforeEach(() => {
+      rs.useFakeTimers({
+        now: new Date('2026-12-16T12:00:00Z'),
+        toFake: ['Date']
+      });
+    });
+
+    afterEach(() => {
+      rs.useRealTimers();
+    });
+
     it('reports over a preset', async () => {
       initialize({ page: 'hosts', query: `?host=${hostId}` });
       await waitForRequest('@getReport');
@@ -33,8 +45,7 @@ export default () => {
     it('reports over whole days, yesterday at the latest', async () => {
       initialize({ page: 'hosts', query: `?host=${hostId}` });
       await waitForRequest('@getReport');
-      // the time zone the report names
-      const yesterday = getYesterday('UTC');
+      const yesterday = '2026-12-15';
       await screen.findByRole('heading', { name: 'web-01' });
 
       await userEvent.click(
@@ -82,7 +93,7 @@ export default () => {
     });
 
     it('ends a custom period on the last day over on the platform', async () => {
-      // the report names the platform time zone, ahead of the user's
+      // already the 17th there, still the 16th for the user
       initialize({
         page: 'hosts',
         platformTimezone: 'Pacific/Kiritimati',
@@ -90,7 +101,7 @@ export default () => {
       });
       await waitForRequest('@getReport');
       await screen.findByRole('heading', { name: 'web-01' });
-      const yesterday = getYesterday('Pacific/Kiritimati');
+      const yesterday = '2026-12-16';
 
       await userEvent.click(
         screen.getByRole('combobox', { name: labelReportingPeriod })

@@ -25,12 +25,6 @@ export const getServiceEndpoint = ({
   serviceId: number;
 }): string => `${getHostServicesEndpoint(hostId)}/${serviceId}`;
 
-export const getHostGroupEndpoint = (hostGroupId: number): string =>
-  `${hostGroupsEndpoint}/${hostGroupId}`;
-
-export const getServiceGroupEndpoint = (serviceGroupId: number): string =>
-  `${serviceGroupsEndpoint}/${serviceGroupId}`;
-
 export const getPeriodParameters = (
   period: PeriodQuery
 ): Array<{ name: string; value: string }> =>

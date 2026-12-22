@@ -3,6 +3,7 @@ import { LoadingSkeleton } from '@centreon/ui';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { ReportQuery } from '../hooks/useReport';
 import type { Report } from '../models';
 import {
   labelReportLoadFailed,
@@ -11,12 +12,8 @@ import {
 import LoadFailure from './LoadFailure';
 import Message from './Message';
 
-interface Props {
+interface Props extends ReportQuery {
   children: (report: Report) => ReactElement;
-  data?: Report;
-  hasFailed: boolean;
-  isNotFound: boolean;
-  refetch: () => void;
 }
 
 // A report once loaded; while it loads, or why it does not show.

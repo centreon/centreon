@@ -29,15 +29,17 @@ const MembersSearch = ({ endpoint }: { endpoint: string }): ReactElement => {
   };
 
   return (
-    <div className="w-72">
-      <SearchField
-        ariaLabel={t(labelSearchByName)}
-        dataTestId={labelSearchByName}
-        fullWidth
-        onChange={change}
-        placeholder={t(labelSearchByName)}
-        value={draft ?? state.search}
-      />
+    <div className="flex justify-center px-2">
+      <div className="w-full min-w-40 max-w-120">
+        <SearchField
+          ariaLabel={t(labelSearchByName)}
+          dataTestId={labelSearchByName}
+          fullWidth
+          onChange={change}
+          placeholder={t(labelSearchByName)}
+          value={draft ?? state.search}
+        />
+      </div>
     </div>
   );
 };

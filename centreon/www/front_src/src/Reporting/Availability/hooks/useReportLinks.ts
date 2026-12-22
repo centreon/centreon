@@ -31,12 +31,11 @@ interface ReportLinks {
   // not open reports of this type
   getLink: (
     type: ReportType,
-    ids: Partial<Record<ReportType, number>>
+    ids: Partial<Record<ReportType, number | null>>
   ) => string | null;
 }
 
-// Links between the reports, keeping their period: from a group to its
-// members, from a host to its services and back.
+// Links between the reports, keeping their period.
 export const useReportLinks = (period: PeriodQuery): ReportLinks => {
   const navigation = useAtomValue(navigationAtom);
 
@@ -48,12 +47,15 @@ export const useReportLinks = (period: PeriodQuery): ReportLinks => {
         return null;
       }
 
-      const parameters = [
-        ...Object.entries(ids).map(([name, value]) => ({ name, value })),
-        ...Object.entries(toPeriodSearchParams(period))
-          .filter((entry): entry is [string, string] => entry[1] !== null)
-          .map(([name, value]) => ({ name, value }))
-      ];
+      const parameters = Object.entries<string | number | null>({
+        ...ids,
+        ...toPeriodSearchParams(period)
+      })
+        .map(([name, value]) => ({ name, value }))
+        .filter(
+          (parameter): parameter is { name: string; value: string | number } =>
+            parameter.value !== null
+        );
 
       return `${url}?${toQueryString(parameters)}`;
     }

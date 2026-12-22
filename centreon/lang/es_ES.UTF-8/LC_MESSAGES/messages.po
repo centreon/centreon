@@ -25639,7 +25639,15 @@ msgid "This resource does not exist, or you are not allowed to report on it."
 msgstr ""
 
 #: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Back to the host {{name}}"
+msgid "Back to the host"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Back to the host group"
+msgstr ""
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Back to the service group"
 msgstr ""
 
 #: unknown

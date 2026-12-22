@@ -9,7 +9,9 @@ import {
   labelDaysLoadFailed,
   labelExportCsv,
   labelHost,
+  labelLastMonth,
   labelMembersLoadFailed,
+  labelReportingPeriod,
   labelReportLoadFailed,
   labelResourceNotFound,
   labelRetry,
@@ -17,10 +19,18 @@ import {
   labelSelectAHost,
   labelServices,
   labelStatusBreakdown,
-  labelUnavailableTime
+  labelUnavailableTime,
+  labelYesterday
 } from '../translatedLabels';
 import initialize from './initialize';
-import { days, hostId, hostReport, serviceId, xssName } from './utils';
+import {
+  days,
+  hostId,
+  hostReport,
+  hostServices,
+  serviceId,
+  xssName
+} from './utils';
 
 const openHostReport = async (): Promise<void> => {
   initialize({ page: 'hosts', query: `?host=${hostId}` });
@@ -256,6 +266,97 @@ export default () => {
       expect(screen.getByRole('combobox', { name: labelHost })).toHaveValue(
         'web-02'
       );
+    });
+
+    it('never shows the figures of a period for another one', async () => {
+      await openHostReport();
+      await screen.findByRole('link', { name: 'Ping' });
+      // the answers never come
+      ['', '/days', '/services'].forEach((part) => {
+        interceptAPIRequest({
+          alias: `getOther${part}`,
+          delay: 60_000,
+          method: Method.GET,
+          path: `**/api/reporting/availability/hosts/${hostId}${part}`,
+          response: {}
+        });
+      });
+
+      await userEvent.click(
+        screen.getByRole('combobox', { name: labelReportingPeriod })
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: labelLastMonth })
+      );
+
+      await waitFor(() => expect(screen.queryByText('95.45%')).toBeNull());
+      expect(screen.queryByRole('link', { name: 'Ping' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Nov 2/ })).toBeNull();
+      expect(screen.getByRole('combobox', { name: labelHost })).toHaveValue(
+        'web-01'
+      );
+    });
+
+    it('goes back to the previous report with the browser', async () => {
+      await openHostReport();
+      await userEvent.click(
+        screen.getByRole('combobox', { name: labelReportingPeriod })
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: labelLastMonth })
+      );
+      await waitFor(() =>
+        expect(window.location.search).toContain('period=last_month')
+      );
+
+      act(() => window.history.back());
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('combobox', { name: labelReportingPeriod })
+        ).toHaveTextContent(labelYesterday)
+      );
+    });
+
+    it('returns to the first page of the services once they are sorted', async () => {
+      initialize({ page: 'hosts', query: `?host=${hostId}` });
+      interceptAPIRequest({
+        alias: 'getHostServices',
+        method: Method.GET,
+        path: `**/api/reporting/availability/hosts/${hostId}/services`,
+        response: { ...hostServices, totalItems: 24 }
+      });
+      const services = await screen.findByRole('region', {
+        name: labelServices
+      });
+      await within(services).findByRole('link', { name: 'Ping' });
+      await waitForRequest('@getHostServices');
+
+      await userEvent.click(within(services).getByLabelText('Next page'));
+      const { request: second } = await waitForRequest('@getHostServices');
+      expect(second.url.searchParams.get('page')).toBe('2');
+
+      await userEvent.click(within(services).getByLabelText('Column Critical'));
+      const { request: sorted } = await waitForRequest('@getHostServices');
+      expect(sorted.url.searchParams.get('sort[critical]')).toBe('desc');
+      expect(sorted.url.searchParams.get('page')).toBe('1');
+    });
+
+    it('keeps the filter of the services once they are sorted', async () => {
+      initialize({ page: 'hosts', query: `?host=${hostId}` });
+      await screen.findByRole('link', { name: 'Ping' });
+      await waitForRequest('@getHostServices');
+
+      await userEvent.type(
+        screen.getByRole('textbox', { name: labelSearchByName }),
+        'pin'
+      );
+      const { request: filtered } = await waitForRequest('@getHostServices');
+      expect(filtered.url.search).toContain('pin');
+
+      await userEvent.click(screen.getByLabelText('Column Critical'));
+      const { request: sorted } = await waitForRequest('@getHostServices');
+      expect(sorted.url.search).toContain('pin');
     });
 
     it('shows the days once a retry succeeds', async () => {

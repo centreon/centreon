@@ -14,11 +14,8 @@ export const defaultMembersState: MembersState = {
   sort: { field: 'name', order: 'asc' }
 };
 
-// The members listing shown, by the endpoint it lists: another report starts
-// on the first page, unfiltered, by name, as its sortable fields differ.
-export const membersStateAtom = atom<{
-  endpoint: string | null;
-  state: MembersState;
-}>({ endpoint: null, state: defaultMembersState });
+// By the endpoint listed: another report starts on the first page, unfiltered,
+// by name; going back to one finds its listing as it was left.
+export const membersStateAtom = atom<Record<string, MembersState>>({});
 
 export const membersLimitAtom = atom(10);

@@ -3,7 +3,7 @@ import { withPeriod } from '../api/endpoints';
 import type { PeriodQuery, Report } from '../models';
 import { useAvailabilityQuery } from './useAvailabilityQuery';
 
-interface ReportState {
+export interface ReportQuery {
   data?: Report;
   hasFailed: boolean;
   // unknown, or out of the user's access: the API answers both alike
@@ -18,7 +18,7 @@ export const useReport = ({
 }: {
   endpoint: string | null;
   period: PeriodQuery;
-}): ReportState => {
+}): ReportQuery => {
   const { data, hasFailed, refetch, statusCode } = useAvailabilityQuery({
     decoder: reportDecoder,
     endpoint: endpoint === null ? null : withPeriod({ endpoint, period }),
